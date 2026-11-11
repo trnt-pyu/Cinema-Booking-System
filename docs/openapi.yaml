@@ -1,0 +1,64 @@
+openapi: 3.1.0
+info:
+  title: Cinema Booking API – Foundation
+  version: 0.1.0
+  description: "Tài liệu D1–D4. Các API nghiệp vụ hiện trả 501, chưa triển khai."
+servers:
+  - url: http://localhost:3000/api/v1
+paths:
+  /health:
+    get:
+      summary: Liveness check
+      responses:
+        '200':
+          description: Express đang chạy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: ok }
+                  service: { type: string }
+                  phase: { type: string, const: foundation }
+  /ready:
+    get:
+      summary: Database readiness
+      responses:
+        '200': { description: PostgreSQL có thể truy cập }
+        '503': { description: PostgreSQL không sẵn sàng }
+  /auth/login:
+    post:
+      summary: Role A – API stub
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /movies:
+    get:
+      summary: Role B – API stub
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /bookings:
+    post:
+      summary: Role C – API stub
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+  /tickets/lookup:
+    get:
+      summary: Role D – API stub
+      responses:
+        '501': { $ref: '#/components/responses/NotImplemented' }
+components:
+  responses:
+    NotImplemented:
+      description: Chức năng chưa được triển khai trong Foundation
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message]
+                properties:
+                  code: { type: string, const: NOT_IMPLEMENTED }
+                  message: { type: string }
