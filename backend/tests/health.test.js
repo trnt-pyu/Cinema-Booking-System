@@ -1,0 +1,30 @@
+import { describe, it, expect } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+
+const app = createApp({ database: { raw: async () => [{ '?column?': 1 }] } });
+
+describe('Foundation API', () => {
+  it('GET /api/v1/health returns 200', async () => {
+    const res = await request(app).get('/api/v1/health');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'ok', phase: 'foundation' });
+  });
+
+  it('GET /api/v1/ready returns 200 when database replies', async () => {
+    const res = await request(app).get('/api/v1/ready');
+    expect(res.status).toBe(200);
+    expect(res.body.database).toBe('connected');
+  });
+
+  it('GET /api/v1/ready returns 503 without database', async () => {
+    const res = await request(createApp()).get('/api/v1/ready');
+    expect(res.status).toBe(503);
+  });
+
+  it('unimplemented endpoint returns explicit 501', async () => {
+    const res = await request(app).get('/api/v1/movies');
+    expect(res.status).toBe(501);
+    expect(res.body.error.code).toBe('NOT_IMPLEMENTED');
+  });
+});
