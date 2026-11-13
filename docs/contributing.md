@@ -1,18 +1,185 @@
-# Git Workflow
+# Contributing – Team Development Workflow
 
-- Một repository, `main` ổn định, mỗi Issue một feature branch ngắn.
-- Tên branch: `chore/D-01-foundation`, `feat/A-03-auth`, `feat/C-03-seat-availability`.
-- PR vào `main`, thêm Issue ở mô tả `Closes #123`, chờ reviewer + CI.
-- Không commit `.env`, secrets, thư mục `node_modules`, dữ liệu PostgreSQL.
-- Commit `frontend/package-lock.json` và `backend/package-lock.json` sau khi `npm install`.
-- Các migration chỉ bổ sung; thay đổi shared files phải nhờ owner review.
-- Ghi rõ AI hỗ trợ khi có sử dụng, tuân thủ quy định học thuật; code và báo cáo cần do nhóm hiểu, kiểm thử và chịu trách nhiệm.
+## 1. Quy tắc chung
 
-## Commit mẫu
+Nhóm phát triển trên một repository GitHub, sử dụng `main` làm nhánh tích hợp ổn định.
 
+Mỗi công việc được quản lý bằng GitHub Issue. Các thành viên phát triển trên branch riêng, tạo Pull Request và thực hiện review trước khi merge.
+
+Mỗi người chịu trách nhiệm với code, tài liệu, kiểm thử và những thay đổi thuộc module mình phụ trách.
+
+## 2. Branch naming
+
+Cấu trúc:
+
+`type/ROLE-ISSUE-description`
+
+Ví dụ:
+
+- `feat/A-03-auth`
+- `feat/B-05-showtime`
+- `feat/C-04-seat-hold`
+- `feat/D-05-ticket`
+- `chore/D-01-workflow`
+- `docs/D-01-git-history`
+
+Sử dụng `feat` cho chức năng, `fix` cho sửa lỗi, `docs` cho tài liệu, `test` cho kiểm thử, `chore` cho cấu hình và bảo trì.
+
+Các branch mới được tạo từ `main` đã cập nhật. Không tự ý push trực tiếp lên `main` đối với thay đổi cần review.
+
+## 3. Commit convention
+
+Sử dụng định dạng:
+
+`type(scope): description`
+
+Ví dụ:
+
+```text
+feat(auth): implement email verification
+feat(booking): add seat reservation transaction
+fix(ticket): reject duplicate check-in
+test(booking): add payment failure tests
+docs(devops): update git contribution guidelines
+chore(devops): update Docker configuration
+ci: improve frontend build checks
 ```
-chore(devops): add Docker Compose for foundation
-feat(ticket): define initial ticket contract
-feat(booking): add seat map preview
-fix(api): return readiness 503 when db unavailable
+
+Commit cần rõ nội dung, không gộp những thay đổi không liên quan nếu có thể tách riêng.
+
+Không commit `.env`, secrets, mật khẩu, API keys, `node_modules`, thư mục build hoặc dữ liệu nhạy cảm.
+
+## 4. Quy trình thực hiện một Issue
+
+1. Nhận Issue và đọc Acceptance Criteria.
+2. Xác định các module, API hoặc dữ liệu phụ thuộc.
+3. Tạo branch riêng.
+4. Thực hiện code và kiểm thử trong phạm vi được phân công.
+5. Cập nhật tài liệu nếu thay đổi API, DB hoặc cách sử dụng.
+6. Tạo Pull Request vào `main`.
+7. Gắn reviewer và xử lý các nhận xét.
+8. Kiểm tra CI trước khi merge.
+9. Merge và cập nhật Issue kèm link PR, kết quả test.
+
+Nếu chưa đáp ứng Acceptance Criteria, giữ Issue ở trạng thái đang thực hiện và ghi rõ phần còn thiếu.
+
+## 5. Pull Request
+
+Mỗi PR cần:
+
+- Liên kết Issue tương ứng.
+- Mô tả mục tiêu và nội dung đã làm.
+- Nêu các module và file quan trọng bị thay đổi.
+- Ghi cách chạy và kiểm tra.
+- Ghi kết quả lint/test/build có thật.
+- Có hình ảnh hoặc log khi cần chứng minh UI, API, Docker, CI.
+- Cập nhật OpenAPI, API Contract và migration nếu thay đổi cấu trúc liên quan.
+
+Sử dụng Pull Request Template tại `.github/pull_request_template.md`.
+
+Không đánh dấu checklist đã hoàn thành khi chưa chạy kiểm tra hoặc chưa có kết quả.
+
+## 6. Review và merge
+
+PR cần được ít nhất một thành viên khác review trước khi merge theo quy trình nhóm thống nhất.
+
+Thay đổi ở module riêng: reviewer kiểm tra đúng chức năng, dữ liệu, lỗi và khả năng tích hợp.
+
+Thay đổi API/Database dùng chung: phải có ý kiến của owner module bị ảnh hưởng.
+
+Thay đổi Docker, CI/CD và môi trường: Role D rà soát tác động đối với những module khác.
+
+Điều kiện merge:
+
+- Đáp ứng Acceptance Criteria của Issue.
+- Không còn lỗi nghiêm trọng chưa giải quyết.
+- Lint, test, build cần thiết đã đạt.
+- CI thành công nếu áp dụng.
+- Reviewer đã chấp thuận.
+- Tài liệu liên quan đã cập nhật.
+
+Không tự merge chỉ để hoàn thành tiến độ nếu vẫn còn lỗi hoặc xung đột chưa xử lý.
+
+## 7. Code ownership
+
+| Role | Phạm vi |
+|---|---|
+| A – Đan Thần | Auth, Cinema, RBAC, Shared Design System |
+| B – Trung | Movie, Showtime, Pricing, Reports, Layout |
+| C – Hoàng Anh | Booking, SeatMap, Payment, Checkout |
+| D – Trâm | Ticket, Check-in, Email, Docker, CI/CD, Deployment |
+
+Những file dùng chung như API Contract, OpenAPI, migrations, cấu hình app/router, shared styles và CI phải được trao đổi trước khi sửa.
+
+Code ownership là trách nhiệm quản lý module, không thay thế bằng chứng đóng góp của từng người trong lịch sử Git.
+
+## 8. Quy định về Database và API
+
+- Không tự ý thay đổi endpoint hoặc JSON contract đang được module khác sử dụng.
+- Thay đổi schema phải có migration và được review.
+- Không sửa migration cũ đã được chạy trên database chung nếu thay đổi làm mất tính tương thích; tạo migration mới.
+- Những endpoint bảo vệ cần xác thực và kiểm tra quyền trên server.
+- API phải cập nhật OpenAPI hoặc tài liệu liên quan khi có thay đổi.
+- Thống nhất base path, status code và định dạng lỗi trước khi triển khai tích hợp.
+
+## 9. Kiểm tra trước Pull Request
+
+Backend:
+
+```bash
+cd backend
+npm ci
+npm run lint
+npm run test:ci
 ```
+
+Frontend:
+
+```bash
+cd frontend
+npm ci
+npm run lint
+npm run test:ci
+npm run build
+```
+
+Các bài test cần PostgreSQL hoặc dịch vụ khác phải chạy với môi trường phù hợp. Không coi unit tests thành công là bằng chứng cho toàn bộ integration/E2E tests.
+
+Kết quả Docker Compose runtime phải được kiểm tra riêng khi Issue yêu cầu.
+
+## 10. Branch protection và bảo mật
+
+Ưu tiên áp dụng các quy định sau nếu cấu hình repository cho phép:
+
+- Không push trực tiếp lên `main`.
+- Merge qua Pull Request.
+- Có review trước khi merge.
+- Yêu cầu CI checks thành công.
+- Không force push hoặc xóa `main` ngoài các thao tác quản trị được cho phép.
+
+Trạng thái đã bật hay chưa phải được kiểm tra trong Settings của repository. Không mặc định các quy tắc này đã được kích hoạt.
+
+Sử dụng `.env.example` cho biến cấu hình mẫu và giữ secret thật ngoài repository. Nếu phát hiện secret đã bị commit, phải xử lý và thu hồi/đổi secret trước khi chỉ đơn giản xóa nội dung khỏi file.
+
+## 11. Theo dõi đóng góp
+
+Các thành viên cập nhật Issues, commits, PRs và test evidence để ghi nhận kết quả thực hiện.
+
+Google Docs Tab `11 - Git History & Contributions` tổng hợp các minh chứng này cho báo cáo cuối kỳ.
+
+Chỉ ghi đóng góp có thể xác minh. Trường hợp code được làm chung hoặc push bằng một tài khoản, cần ghi nhận đúng quá trình thực hiện và các bằng chứng bổ sung, không tự chia số commit.
+
+## 12. Definition of Done
+
+Một Issue chỉ hoàn thành khi:
+
+- Acceptance Criteria đã đáp ứng.
+- Code hoặc tài liệu đã hoàn thiện trong phạm vi Issue.
+- Kiểm thử cần thiết đã thực hiện và kết quả đạt.
+- Không còn lỗi nghiêm trọng chưa xử lý.
+- Thay đổi API/DB/shared files đã được review.
+- PR đã merge nếu có thay đổi repository.
+- Issue có link PR, tài liệu và evidence liên quan.
+- Người phụ trách có thể giải thích công việc mình thực hiện.
+
+Các Issue chỉ làm tài liệu hoặc điều phối không bắt buộc có mã nguồn mới, nhưng phải có sản phẩm bàn giao và xác nhận tương ứng.
