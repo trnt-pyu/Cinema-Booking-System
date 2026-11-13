@@ -69,7 +69,8 @@ npm run test:ci
 npm run build
 ```
 
-**Quan trọng:** Bộ ZIP chưa có `package-lock.json` vì môi trường tạo file không truy cập npm registry. Sau khi chạy `npm install` thành công ở `frontend/` và `backend/`, **commit cả hai `package-lock.json`** trước khi mở PR. GitHub Actions sử dụng `npm ci` và cần các lockfile này.
+**Lưu ý về dependencies:** Repository đã có `frontend/package-lock.json` và `backend/package-lock.json`. Sử dụng `npm ci` để cài đặt đúng các phiên bản dependency được khóa trong hai file này.
+Khi thêm hoặc cập nhật dependency, cần cập nhật `package.json` và `package-lock.json` tương ứng trong cùng Pull Request. GitHub Actions sử dụng `npm ci` để cài đặt dependencies khi chạy CI.
 
 ## Module ownership
 
