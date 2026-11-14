@@ -590,6 +590,9 @@ paths:
         - name: cinemaId
           in: query
           schema: { type: string, format: uuid }
+        - name: movieId
+          in: query
+          schema: { type: string, format: uuid }
         - name: fromDate
           in: query
           schema: { type: string, format: date }
@@ -599,13 +602,122 @@ paths:
       responses:
         '200':
           description: Số liệu doanh thu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      summary:
+                        type: object
+                        properties:
+                          totalRevenueVnd: { type: integer }
+                          ticketsSold: { type: integer }
+                          confirmedBookings: { type: integer }
+                      byMovie:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            movieId: { type: string, format: uuid }
+                            movieTitle: { type: string }
+                            totalRevenueVnd: { type: integer }
+                            ticketsSold: { type: integer }
+                            confirmedBookings: { type: integer }
+                      byCinema:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            cinemaId: { type: string, format: uuid }
+                            cinemaName: { type: string }
+                            totalRevenueVnd: { type: integer }
+                            ticketsSold: { type: integer }
+                            confirmedBookings: { type: integer }
+                      byDate:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            date: { type: string }
+                            totalRevenueVnd: { type: integer }
+                            ticketsSold: { type: integer }
+                            confirmedBookings: { type: integer }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
 
   /api/v1/reports/occupancy:
     get:
       summary: Báo cáo tỷ lệ lấp đầy ghế theo suất chiếu
+      parameters:
+        - name: cinemaId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: movieId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: fromDate
+          in: query
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          schema: { type: string, format: date }
       responses:
         '200':
           description: Thống kê tỷ lệ lấp đầy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      summary:
+                        type: object
+                        properties:
+                          totalSeats: { type: integer }
+                          bookedSeats: { type: integer }
+                          occupancyRatePercent: { type: number }
+                      byShowtime:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            showtimeId: { type: string, format: uuid }
+                            movieTitle: { type: string }
+                            cinemaName: { type: string }
+                            roomName: { type: string }
+                            startsAt: { type: string, format: date-time }
+                            totalSeats: { type: integer }
+                            bookedSeats: { type: integer }
+                            occupancyRatePercent: { type: number }
+                      byCinema:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            cinemaId: { type: string, format: uuid }
+                            cinemaName: { type: string }
+                            totalSeats: { type: integer }
+                            bookedSeats: { type: integer }
+                            occupancyRatePercent: { type: number }
+                      byMovie:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            movieId: { type: string, format: uuid }
+                            movieTitle: { type: string }
+                            totalSeats: { type: integer }
+                            bookedSeats: { type: integer }
+                            occupancyRatePercent: { type: number }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
 
   # ==========================================
   # Role C - Bookings, Seat Map & Products (Core:3000)
