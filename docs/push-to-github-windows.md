@@ -81,7 +81,7 @@ Mở trình duyệt:
 
 ## 5. Quy Trình Commit & Tạo Pull Request
 
-Tuân thủ nghiêm ngặt quy tắc [contributing.md](file:///d:/Cinema-Booking-System/docs/contributing.md):
+Tuân thủ nghiêm ngặt quy tắc [contributing.md](./contributing.md):
 
 ```powershell
 # Kiểm tra các file thay đổi
