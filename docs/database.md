@@ -3,10 +3,9 @@
 Migration chia theo role, chạy theo thứ tự:
 
 1. `001_auth_cinema`: users, cinemas, rooms, seats. (Role A)
-2. `002_movie_showtime`: movies, showtimes, prices. (Role B)
+2. `002_movie_showtime`: movies, showtimes, prices. (Role B – đã hoàn thiện schema chi tiết theo Issue B-01)
 3. `003_booking`: showtime_seats, bookings, booking_seats, products, booking_items, payments. (Role C)
 4. `004_ticket`: tickets, ticket_checkins. (Role D)
-5. `20261114000100_enhance_movie_showtime`: Mở rộng trường chi tiết Movie, Showtime cleaning buffer và Price timestamps. (Role B)
 
 ## 1. Thiết Kế Chi Tiết Module Movie, Showtime & Pricing (Role B)
 
