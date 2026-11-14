@@ -112,7 +112,24 @@ export class ShowtimeService {
     const movieId = payload.movieId || existing.row.movie_id;
     const roomId = payload.roomId || existing.row.room_id;
     const movie = await this.repo.findMovieById(movieId);
-    const durationMinutes = Number(movie?.duration_minutes || 100);
+    if (!movie) {
+      const error = new Error('Phim không tồn tại.');
+      error.code = 'RESOURCE_NOT_FOUND';
+      error.status = 404;
+      throw error;
+    }
+
+    if (payload.roomId) {
+      const room = await this.repo.findRoomById(payload.roomId);
+      if (!room) {
+        const error = new Error('Phòng chiếu không tồn tại.');
+        error.code = 'RESOURCE_NOT_FOUND';
+        error.status = 404;
+        throw error;
+      }
+    }
+
+    const durationMinutes = Number(movie.duration_minutes || 100);
 
     const startsAtDate = payload.startsAt ? new Date(payload.startsAt) : new Date(existing.row.starts_at);
     const endsAtDate = new Date(startsAtDate.getTime() + durationMinutes * 60 * 1000);

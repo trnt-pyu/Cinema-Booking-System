@@ -88,7 +88,7 @@ export class ShowtimeRepository {
       .where('room_id', roomId)
       .whereNot('status', 'cancelled')
       .whereRaw(
-        '? < (ends_at + (cleaning_buffer_minutes || \' minutes\')::interval)',
+        '?::timestamptz < (ends_at + (cleaning_buffer_minutes || \' minutes\')::interval)',
         [startsAtIso],
       )
       .whereRaw(
@@ -114,7 +114,11 @@ export class ShowtimeRepository {
             seat_type: p.seatType,
             amount_vnd: p.amountVnd,
           }));
-          createdPrices = await trx('prices').insert(priceRows).returning('*');
+          createdPrices = await trx('prices')
+            .insert(priceRows)
+            .onConflict(['showtime_id', 'seat_type'])
+            .merge(['amount_vnd'])
+            .returning('*');
         }
 
         if (seats.length > 0) {
@@ -139,7 +143,11 @@ export class ShowtimeRepository {
         seat_type: p.seatType,
         amount_vnd: p.amountVnd,
       }));
-      createdPrices = await this.db('prices').insert(priceRows).returning('*');
+      createdPrices = await this.db('prices')
+        .insert(priceRows)
+        .onConflict(['showtime_id', 'seat_type'])
+        .merge(['amount_vnd'])
+        .returning('*');
     }
     if (seats.length > 0) {
       const seatRows = seats.map((seat) => ({
@@ -181,7 +189,11 @@ export class ShowtimeRepository {
   }
 
   async createPrice(data) {
-    const [created] = await this.db('prices').insert(data).returning('*');
+    const [created] = await this.db('prices')
+      .insert(data)
+      .onConflict(['showtime_id', 'seat_type'])
+      .merge({ amount_vnd: data.amount_vnd })
+      .returning('*');
     return created;
   }
 

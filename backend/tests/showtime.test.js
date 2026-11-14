@@ -317,6 +317,16 @@ describe('ShowtimeService Domain Logic (Overlap Conflict & Creation)', () => {
     const priceRes = await service.updatePrice('p-01', { amountVnd: 95000 });
     expect(priceRes.data.amountVnd).toBe(95000);
   });
+
+  it('validates movie and room existence on updateShowtime', async () => {
+    await expect(service.updateShowtime(existingShowtimeId, {
+      movieId: '00000000-0000-0000-0000-000000000000',
+    })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
+
+    await expect(service.updateShowtime(existingShowtimeId, {
+      roomId: '00000000-0000-0000-0000-000000000000',
+    })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
+  });
 });
 
 describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
