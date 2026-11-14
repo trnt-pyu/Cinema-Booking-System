@@ -1,13 +1,213 @@
-import { Link, Outlet } from 'react-router';
+import { useState } from 'react';
+import { NavLink, Link, Outlet, useLocation } from 'react-router';
+
 export function DashboardLayout() {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [currentRole, setCurrentRole] = useState('admin'); // 'admin' | 'manager' | 'staff'
+  const location = useLocation();
+
+  // Danh mục navigation phân nhóm theo module và vai trò
+  const navGroups = [
+    {
+      title: 'Tổng Quan',
+      items: [
+        { to: '/admin', label: 'Bảng Điều Khiển', icon: '📊', roles: ['admin', 'manager', 'staff'], end: true },
+      ],
+    },
+    {
+      title: 'Quản Lý Rạp & Phòng (Role A)',
+      items: [
+        { to: '/admin/cinemas', label: 'Cụm Rạp', icon: '🏢', roles: ['admin'] },
+        { to: '/admin/rooms', label: 'Phòng Chiếu & Sơ Đồ', icon: '💺', roles: ['admin', 'manager'] },
+        { to: '/admin/users', label: 'Tài Khoản & RBAC', icon: '👥', roles: ['admin'] },
+      ],
+    },
+    {
+      title: 'Phim & Lịch Chiếu (Role B)',
+      items: [
+        { to: '/admin/movies', label: 'Quản Lý Phim', icon: '🎬', roles: ['admin'] },
+        { to: '/admin/showtimes', label: 'Lịch Chiếu Suất', icon: '🗓️', roles: ['admin', 'manager'] },
+        { to: '/admin/prices', label: 'Bảng Giá Vé', icon: '🏷️', roles: ['admin', 'manager'] },
+        { to: '/admin/reports', label: 'Báo Cáo Doanh Thu', icon: '📈', roles: ['admin', 'manager'] },
+      ],
+    },
+    {
+      title: 'Đặt Chỗ & Giao Dịch (Role C)',
+      items: [
+        { to: '/admin/bookings', label: 'Quản Lý Đơn Vé', icon: '🎟️', roles: ['admin', 'manager'] },
+        { to: '/admin/payments', label: 'Lịch Sử Giao Dịch', icon: '💳', roles: ['admin'] },
+      ],
+    },
+    {
+      title: 'Vận Hành & Soát Vé (Role D)',
+      items: [
+        { to: '/admin/checkin', label: 'Soát Vé Check-in', icon: '🔍', roles: ['admin', 'manager', 'staff'] },
+        { to: '/admin/system', label: 'Giám Sát Hệ Thống', icon: '🛡️', roles: ['admin'] },
+      ],
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-100 md:flex">
-      <aside className="w-full bg-slate-900 p-5 text-white md:min-h-screen md:w-64">
-        <h1 className="font-semibold">Cinema Admin · Demo</h1>
-        <p className="mt-2 text-sm text-slate-300">Layout mẫu cho Role A/B/D.</p>
-        <Link to="/" className="mt-6 inline-block rounded border border-slate-500 px-3 py-2 text-sm">Về trang chủ</Link>
+    <div className="min-h-screen bg-slate-100 flex flex-col md:flex-row text-slate-900 font-sans">
+      {/* Mobile Header */}
+      <div className="md:hidden bg-slate-900 text-white flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 focus:outline-none"
+            aria-label="Toggle sidebar"
+          >
+            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <span className="font-bold text-sm">Cinema Admin</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] uppercase font-semibold px-2 py-0.5 rounded bg-blue-600/30 text-blue-400 border border-blue-500/30">
+            {currentRole}
+          </span>
+          <Link to="/" className="text-xs text-slate-400 hover:text-white">Trang chủ</Link>
+        </div>
+      </div>
+
+      {/* Sidebar Overlay (Mobile) */}
+      {sidebarOpen && (
+        <div
+          role="presentation"
+          className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+
+      {/* Sidebar Navigation */}
+      <aside
+        className={`fixed md:sticky top-0 left-0 z-50 h-screen w-64 bg-slate-900 text-slate-300 flex flex-col transition-transform duration-200 ease-in-out ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        }`}
+      >
+        {/* Brand Header */}
+        <div className="p-5 border-b border-slate-800 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-sm shadow">
+              CB
+            </div>
+            <div>
+              <div className="font-bold text-white text-sm leading-none">Cinema Portal</div>
+              <div className="text-[10px] text-slate-400 mt-1">Hệ thống Quản trị</div>
+            </div>
+          </Link>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
+            className="md:hidden text-slate-400 hover:text-white"
+            aria-label="Đóng menu"
+          >
+            ✕
+          </button>
+        </div>
+
+        {/* Role Switcher (Dành cho việc dev, preview và kiểm thử phân quyền các Role) */}
+        <div className="px-4 py-3 border-b border-slate-800/80 bg-slate-950/40">
+          <label htmlFor="dashboard-role-select" className="text-[10px] uppercase font-semibold tracking-wider text-slate-400 block mb-1">
+            Vai trò trải nghiệm:
+          </label>
+          <select
+            id="dashboard-role-select"
+            value={currentRole}
+            onChange={(e) => setCurrentRole(e.target.value)}
+            className="w-full text-xs bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:ring-1 focus:ring-blue-500 focus:outline-none"
+          >
+            <option value="admin">Quản Trị Viên (Admin)</option>
+            <option value="manager">Quản Lý Rạp (Manager)</option>
+            <option value="staff">Nhân Viên Soát Vé (Staff)</option>
+          </select>
+        </div>
+
+        {/* Nav Items List */}
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+          {navGroups.map((group) => {
+            const filteredItems = group.items.filter((item) => item.roles.includes(currentRole));
+            if (filteredItems.length === 0) return null;
+
+            return (
+              <div key={group.title}>
+                <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">
+                  {group.title}
+                </div>
+                <div className="space-y-0.5">
+                  {filteredItems.map((item) => (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      onClick={() => setSidebarOpen(false)}
+                      className={({ isActive }) =>
+                        `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition ${
+                          isActive
+                            ? 'bg-blue-600 text-white shadow-sm font-semibold'
+                            : 'text-slate-400 hover:bg-slate-800 hover:text-slate-100'
+                        }`
+                      }
+                    >
+                      <span className="text-sm">{item.icon}</span>
+                      <span>{item.label}</span>
+                    </NavLink>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* User Profile & Back to Main */}
+        <div className="p-4 border-t border-slate-800 bg-slate-950/60">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 flex items-center justify-center font-bold text-xs">
+              NT
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-medium text-white truncate">Ngô Trung Nghĩa</p>
+              <p className="text-[10px] text-slate-400 capitalize">{currentRole} · Role B</p>
+            </div>
+          </div>
+          <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+            <Link to="/" className="hover:text-white transition flex items-center gap-1">
+              <span>← Về trang chủ</span>
+            </Link>
+            <span className="text-[10px] text-slate-400">v0.1.0</span>
+          </div>
+        </div>
       </aside>
-      <main className="flex-1 p-4 md:p-8"><Outlet /></main>
+
+      {/* Main Content Viewport */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Header Bar */}
+        <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-30">
+          <div>
+            <div className="text-xs text-slate-500 font-medium">Bảng Điều Khiển Quản Trị</div>
+            <h1 className="text-lg font-bold text-slate-900">
+              {location.pathname === '/admin' ? 'Tổng Quan Hệ Thống' : 'Quản Trị Phân Hệ'}
+            </h1>
+          </div>
+          <div className="flex items-center gap-3">
+            {currentRole === 'manager' && (
+              <span className="text-xs bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-full font-medium">
+                Cụm rạp: Chi nhánh Quận 1 (Phân quyền scoped)
+              </span>
+            )}
+            <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full font-medium border border-slate-200">
+              Quyền: <strong className="uppercase">{currentRole}</strong>
+            </span>
+          </div>
+        </header>
+
+        {/* Dynamic Page Content */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          <Outlet context={{ currentRole }} />
+        </main>
+      </div>
     </div>
   );
 }
