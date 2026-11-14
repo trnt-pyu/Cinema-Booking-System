@@ -436,6 +436,55 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
 
+  /api/v1/showtimes/{id}:
+    get:
+      summary: Chi tiết suất chiếu kèm bảng giá theo loại ghế
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Chi tiết suất chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Showtime' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    patch:
+      summary: Chỉnh sửa giờ chiếu, phòng chiếu (Admin/Manager)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShowtimeUpdateInput' }
+      responses:
+        '200':
+          description: Cập nhật suất chiếu thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Showtime' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409':
+          description: Xung đột lịch chiếu trong phòng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
   /api/v1/showtimes/{id}/status:
     patch:
       summary: Chuyển đổi trạng thái suất chiếu (draft -> on_sale -> started -> completed)
@@ -456,6 +505,71 @@ paths:
       responses:
         '200':
           description: Đổi trạng thái thành công
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+
+  /api/v1/prices:
+    get:
+      summary: Lấy bảng giá vé cơ sở theo suất chiếu
+      security: []
+      parameters:
+        - name: showtimeId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách bảng giá
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Price' }
+    post:
+      summary: Thiết lập giá vé theo loại ghế (Admin/Manager)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PriceCreateInput' }
+      responses:
+        '201':
+          description: Thiết lập bảng giá thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Price' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+
+  /api/v1/prices/{id}:
+    patch:
+      summary: Điều chỉnh mức giá vé (Admin/Manager)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PriceUpdateInput' }
+      responses:
+        '200':
+          description: Cập nhật giá vé thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Price' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
 
   /api/v1/showtimes/{id}/attendees:
     get:
@@ -981,6 +1095,38 @@ components:
             properties:
               seatType: { type: string, enum: [standard, vip, couple] }
               amountVnd: { type: integer }
+
+    ShowtimeUpdateInput:
+      type: object
+      properties:
+        movieId: { type: string, format: uuid }
+        roomId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        cleaningBufferMinutes: { type: integer }
+
+    Price:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        showtimeId: { type: string, format: uuid }
+        seatType: { type: string, enum: [standard, vip, couple] }
+        amountVnd: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PriceCreateInput:
+      type: object
+      required: [showtimeId, seatType, amountVnd]
+      properties:
+        showtimeId: { type: string, format: uuid }
+        seatType: { type: string, enum: [standard, vip, couple] }
+        amountVnd: { type: integer, minimum: 0 }
+
+    PriceUpdateInput:
+      type: object
+      required: [amountVnd]
+      properties:
+        amountVnd: { type: integer, minimum: 0 }
 
     BookingCreateInput:
       type: object

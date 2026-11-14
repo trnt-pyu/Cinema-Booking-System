@@ -1,0 +1,195 @@
+import { db as defaultDb } from '../../config/db.js';
+
+export class ShowtimeRepository {
+  constructor(database = defaultDb) {
+    this.db = database;
+  }
+
+  async findMany({ cinemaId, movieId, date, status } = {}) {
+    const query = this.db('showtimes')
+      .join('movies', 'movies.id', 'showtimes.movie_id')
+      .join('rooms', 'rooms.id', 'showtimes.room_id')
+      .join('cinemas', 'cinemas.id', 'rooms.cinema_id')
+      .select(
+        'showtimes.*',
+        'movies.title as movie_title',
+        'rooms.name as room_name',
+        'cinemas.id as cinema_id',
+        'cinemas.name as cinema_name',
+      );
+
+    if (cinemaId) {
+      query.where('cinemas.id', cinemaId);
+    }
+    if (movieId) {
+      query.where('showtimes.movie_id', movieId);
+    }
+    if (status) {
+      query.where('showtimes.status', status);
+    }
+    if (date) {
+      query.whereRaw('showtimes.starts_at::date = ?', [date]);
+    }
+
+    query.orderBy('showtimes.starts_at', 'asc');
+    const rows = await query;
+
+    const showtimeIds = rows.map((r) => r.id);
+    let prices = [];
+    if (showtimeIds.length > 0) {
+      prices = await this.db('prices').whereIn('showtime_id', showtimeIds);
+    }
+
+    return { rows, prices };
+  }
+
+  async findById(id) {
+    const row = await this.db('showtimes')
+      .join('movies', 'movies.id', 'showtimes.movie_id')
+      .join('rooms', 'rooms.id', 'showtimes.room_id')
+      .join('cinemas', 'cinemas.id', 'rooms.cinema_id')
+      .select(
+        'showtimes.*',
+        'movies.title as movie_title',
+        'rooms.name as room_name',
+        'cinemas.id as cinema_id',
+        'cinemas.name as cinema_name',
+      )
+      .where('showtimes.id', id)
+      .first();
+
+    if (!row) return null;
+
+    const prices = await this.db('prices').where('showtime_id', id);
+    return { row, prices };
+  }
+
+  async findMovieById(movieId) {
+    return this.db('movies').where({ id: movieId }).first();
+  }
+
+  async findRoomById(roomId) {
+    return this.db('rooms')
+      .join('cinemas', 'cinemas.id', 'rooms.cinema_id')
+      .select('rooms.*', 'cinemas.name as cinema_name')
+      .where('rooms.id', roomId)
+      .first();
+  }
+
+  async findSeatsByRoomId(roomId) {
+    return this.db('seats').where({ room_id: roomId });
+  }
+
+  async checkOverlap({ roomId, startsAt, endsAt, bufferMinutes = 15, excludeId = null }) {
+    const startsAtIso = startsAt instanceof Date ? startsAt.toISOString() : startsAt;
+    const endsAtIso = endsAt instanceof Date ? endsAt.toISOString() : endsAt;
+
+    const query = this.db('showtimes')
+      .where('room_id', roomId)
+      .whereNot('status', 'cancelled')
+      .whereRaw(
+        '? < (ends_at + (cleaning_buffer_minutes || \' minutes\')::interval)',
+        [startsAtIso],
+      )
+      .whereRaw(
+        '(?::timestamptz + (? || \' minutes\')::interval) > starts_at',
+        [endsAtIso, bufferMinutes],
+      );
+
+    if (excludeId) {
+      query.whereNot('id', excludeId);
+    }
+
+    return query.first();
+  }
+
+  async createShowtimeWithSeatsAndPrices({ showtimeData, seats = [], prices = [] }) {
+    if (typeof this.db.transaction === 'function') {
+      return this.db.transaction(async (trx) => {
+        const [createdShowtime] = await trx('showtimes').insert(showtimeData).returning('*');
+        let createdPrices = [];
+        if (prices.length > 0) {
+          const priceRows = prices.map((p) => ({
+            showtime_id: createdShowtime.id,
+            seat_type: p.seatType,
+            amount_vnd: p.amountVnd,
+          }));
+          createdPrices = await trx('prices').insert(priceRows).returning('*');
+        }
+
+        if (seats.length > 0) {
+          const seatRows = seats.map((seat) => ({
+            showtime_id: createdShowtime.id,
+            seat_id: seat.id,
+            status: 'available',
+          }));
+          await trx('showtime_seats').insert(seatRows).onConflict(['showtime_id', 'seat_id']).ignore();
+        }
+
+        return { row: createdShowtime, prices: createdPrices };
+      });
+    }
+
+    // Non-transaction fallback for lightweight testing
+    const [createdShowtime] = await this.db('showtimes').insert(showtimeData).returning('*');
+    let createdPrices = [];
+    if (prices.length > 0) {
+      const priceRows = prices.map((p) => ({
+        showtime_id: createdShowtime.id,
+        seat_type: p.seatType,
+        amount_vnd: p.amountVnd,
+      }));
+      createdPrices = await this.db('prices').insert(priceRows).returning('*');
+    }
+    if (seats.length > 0) {
+      const seatRows = seats.map((seat) => ({
+        showtime_id: createdShowtime.id,
+        seat_id: seat.id,
+        status: 'available',
+      }));
+      await this.db('showtime_seats').insert(seatRows).onConflict(['showtime_id', 'seat_id']).ignore();
+    }
+    return { row: createdShowtime, prices: createdPrices };
+  }
+
+  async update(id, data) {
+    const [updated] = await this.db('showtimes').where({ id }).update({
+      ...data,
+      updated_at: new Date(),
+    }).returning('*');
+    return updated;
+  }
+
+  async updateStatus(id, status) {
+    const [updated] = await this.db('showtimes').where({ id }).update({
+      status,
+      updated_at: new Date(),
+    }).returning('*');
+    return updated;
+  }
+
+  async findPrices({ showtimeId } = {}) {
+    const query = this.db('prices');
+    if (showtimeId) {
+      query.where('showtime_id', showtimeId);
+    }
+    return query.orderBy('created_at', 'asc');
+  }
+
+  async findPriceById(id) {
+    return this.db('prices').where({ id }).first();
+  }
+
+  async createPrice(data) {
+    const [created] = await this.db('prices').insert(data).returning('*');
+    return created;
+  }
+
+  async updatePrice(id, amountVnd) {
+    const [updated] = await this.db('prices').where({ id }).update({
+      amount_vnd: amountVnd,
+      updated_at: new Date(),
+    }).returning('*');
+    return updated;
+  }
+}
