@@ -1,19 +1,144 @@
-# Architecture – Foundation (D1–D4)
+# Architecture – Kiến Trúc Hệ Thống Cinema Booking (S-02)
 
-```text
-Browser ── /api/v1/* ──> Vite dev proxy ──> Express 5 ──> PostgreSQL 17
-  │                                  │
-  └── React SPA (React Router 8)      ├── A: auth/cinema (501 stub)
-                                     ├── B: movie/showtime (501 stub)
-                                     ├── C: booking (501 stub)
-                                     └── D: ticket (501 stub)
+Hệ thống Cinema Ticket Booking System được thiết kế theo kiến trúc **Service-Oriented Architecture (SOA)** gồm **3 dịch vụ Express độc lập** kết hợp với **Single Page Application (React 19)** và cơ sở dữ liệu **PostgreSQL 17**.
+
+---
+
+## 1. Sơ Đồ Kiến Trúc Tổng Thể
+
+```mermaid
+flowchart TD
+    subgraph Client["Trình duyệt (Client)"]
+        Browser["React 19 SPA (Vite)<br/>Port: 5173"]
+    end
+
+    subgraph Gateway["Vite Dev Proxy / Reverse Proxy"]
+        Proxy["Proxy Layer<br/>/api/v1/*"]
+    end
+
+    subgraph Services["3 Dịch Vụ Express 5 (SOA)"]
+        Core["Core Service (Port 3000)<br/>- Auth & RBAC (Role A)<br/>- Cinema, Room, Seats (Role A)<br/>- Movie & Showtime (Role B)<br/>- Booking & Seat Hold (Role C)<br/>- Ticket, QR & Check-in (Role D)"]
+        Payment["Payment Service (Port 3001)<br/>- Payment Simulator (Role C)<br/>- Idempotency-Key Engine<br/>- Refund Processing"]
+        Notification["Notification Service (Port 3002)<br/>- Email Verification (Role D)<br/>- Ticket QR Delivery (Role D)<br/>- Booking Cancellation Alert"]
+    end
+
+    subgraph Storage["Cơ Sở Dữ Liệu"]
+        DB[("PostgreSQL 17<br/>Port: 5433<br/>cinema_dev")]
+    end
+
+    Browser -->|/api/v1/*| Proxy
+    Proxy -->|/api/v1/auth, movies, showtimes, bookings, tickets| Core
+    Proxy -->|/api/v1/payments| Payment
+
+    Core <-->|/internal/v1/*<br/>Header: X-Internal-Api-Key| Payment
+    Core -->|/internal/v1/notifications/*<br/>Header: X-Internal-Api-Key| Notification
+
+    Core -->|Knex Pool| DB
+    Payment -->|Knex Pool (payments table)| DB
 ```
 
-- Dev local: Frontend `localhost:5173`, backend `localhost:3000`, PostgreSQL `localhost:5433`.
-- Containers liên hệ theo DNS tên service: `frontend`, `backend`, `db`.
-- `GET /api/v1/health` = liveness HTTP của Express.
-- `GET /api/v1/ready` = thử `SELECT 1` vào PostgreSQL.
-- Feature UI hiện dùng mock data; không gọi DB trực tiếp.
-- Sau D4: Services/Repositories, Zod validation, JWT/RBAC, OpenAPI, booking transaction, background tasks được thêm qua Issue riêng.
+---
 
-**Lưu ý về production:** Compose ở D1–D4 chạy Vite development server để HMR; chưa phải cấu hình deploy production. Chưa có SSL, hardening, secret management, payment gateway.
+## 2. Phân Ranh Giới 3 Dịch Vụ Express (ADR-005)
+
+### 2.1. `core-service` (Port: 3000)
+- **Công nghệ:** Node.js 22 LTS, Express 5, Knex 3.
+- **Phạm vi sở hữu:**
+  - **Role A:** Quản lý Người dùng (`users`), xác thực JWT, phân quyền RBAC và kiểm tra phạm vi cụm rạp (`cinemas`, `rooms`, `seats`).
+  - **Role B:** Quản lý danh mục Phim (`movies`), Lịch chiếu (`showtimes`), Bảng giá vé (`prices`) và công cụ kiểm tra xung đột trùng lịch phòng.
+  - **Role C:** Quản lý Đặt chỗ (`bookings`, `booking_seats`, `booking_items`, `products`), cơ chế giữ ghế nguyên tử (`showtime_seats`, khóa 10 phút).
+  - **Role D:** Quản lý Vé điện tử, mã QR và Soát vé (`tickets`, `ticket_checkins`).
+- **Lý do giữ module `ticket` tại Core Service:**
+  Bảng `tickets` phụ thuộc chặt chẽ vào các Foreign Key (`booking_id`, `booking_seat_id`, `showtime_id`) và gắn liền với quy trình Staff Check-in tại cụm rạp thuộc phạm vi RBAC của Role A. Do đó, việc duy trì tại `core-service` đảm bảo tính toàn vẹn khóa ngoại và hiệu năng giao dịch.
+
+### 2.2. `payment-service` (Port: 3001 - Phụ trách: Role C)
+- **Công nghệ:** Node.js 22 LTS, Express 5.
+- **Phạm vi sở hữu:**
+  - Xử lý bảng `payments`.
+  - Cung cấp Payment Simulator (giả lập thanh toán thẻ, ví điện tử, mã QR ngân hàng).
+  - Kiểm soát trùng lặp giao dịch bằng header `Idempotency-Key`.
+  - Xử lý nghiệp vụ hoàn tiền (`refund`) khi khách hủy vé hợp lệ trước giờ chiếu $\ge$ 120 phút.
+
+### 2.3. `notification-service` (Port: 3002 - Phụ trách: Role D)
+- **Công nghệ:** Node.js 22 LTS, Express 5, Nodemailer / Email Provider API.
+- **Phạm vi sở hữu:**
+  - Gửi email kích hoạt tài khoản và xác thực email đăng ký.
+  - Gửi email xác nhận đặt vé thành công kèm mã vé điện tử QR (dạng file đính kèm hoặc inline base64).
+  - Gửi email thông báo hủy vé và hoàn tiền cho khách hàng.
+
+---
+
+## 3. Giao Tiếp Và Luồng Dữ Liệu Tích Hợp (End-to-End Flow)
+
+### 3.1. Nguyên Tắc Giao Tiếp
+1. **Public APIs (`/api/v1/*`):** Dành cho Frontend gọi qua Vite Dev Proxy (hoặc Nginx Reverse Proxy ở production).
+   - `/api/v1/auth/*`, `/api/v1/cinemas/*`, `/api/v1/movies/*`, `/api/v1/showtimes/*`, `/api/v1/bookings/*`, `/api/v1/tickets/*` $\rightarrow$ Chuyển tiếp tới `core-service:3000`.
+   - `/api/v1/payments/*` $\rightarrow$ Chuyển tiếp tới `payment-service:3001`.
+2. **Internal APIs (`/internal/v1/*`):** Giao tiếp trực tiếp giữa các service nội bộ trong mạng Docker / private network.
+   - Bắt buộc xác thực bằng HTTP Header: `X-Internal-Api-Key: <INTERNAL_SERVICE_SECRET>`.
+   - Ngăn chặn triệt để việc Client bên ngoài gọi trực tiếp vào các endpoint nội bộ này.
+
+### 3.2. Luồng Nghiệp Vụ Chuẩn (Booking $\rightarrow$ Payment $\rightarrow$ Ticket $\rightarrow$ Email)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Khách hàng (Frontend)
+    participant Core as core-service (3000)
+    participant Payment as payment-service (3001)
+    participant Notif as notification-service (3002)
+
+    Client->>Core: POST /api/v1/bookings (chọn showtime, seats, combo)
+    Note over Core: DB Transaction: Giữ ghế nguyên tử (10 phút)<br/>Tạo Booking status = pending
+    Core-->>Client: 201 Created (bookingId, totalAmount, holdExpiresAt)
+
+    Client->>Payment: POST /api/v1/payments/process (Idempotency-Key, bookingId, method)
+    Note over Payment: Kiểm tra Idempotency<br/>Mô phỏng xử lý thanh toán
+
+    alt Thanh toán Thành công (succeeded)
+        Payment->>Core: PATCH /internal/v1/bookings/:id/payment-result<br/>(Header: X-Internal-Api-Key, status: succeeded, paymentId)
+        Note over Core: DB Transaction:<br/>1. Đổi Booking status = confirmed<br/>2. Đổi showtime_seats = booked<br/>3. Sinh bản ghi tickets & mã QR an toàn
+        Core-->>Payment: 200 OK (confirmed)
+        Payment-->>Client: 200 OK (payment succeeded, booking confirmed)
+
+        Core->>Notif: POST /internal/v1/notifications/send-ticket<br/>(Header: X-Internal-Api-Key, email, tickets, qrCode)
+        Note over Notif: Render mẫu email vé & gửi SMTP
+        Notif-->>Core: 202 Accepted
+    else Thanh toán Thất bại (failed) / Hết hạn
+        Payment->>Core: PATCH /internal/v1/bookings/:id/payment-result<br/>(Header: X-Internal-Api-Key, status: failed)
+        Note over Core: DB Transaction:<br/>1. Đổi Booking status = failed/cancelled<br/>2. Giải phóng showtime_seats -> available
+        Core-->>Payment: 200 OK (released)
+        Payment-->>Client: 400 Bad Request (payment failed, seats released)
+    end
+```
+
+---
+
+## 4. Cấu Trúc Frontend & Layouts Dùng Chung (Role B - Issue B-02)
+
+Frontend được xây dựng bằng **React 19 SPA** với **React Router 8** và **Tailwind CSS 4**:
+
+- **`PublicLayout` (`frontend/src/layouts/PublicLayout.jsx`):**
+  - Khung giao diện công khai dành cho Guest và Customer (Trang chủ, Phim, Cụm Rạp, Đặt vé demo, Tra cứu vé).
+  - Responsive tối ưu cho mobile-first từ 360px (drawer menu) đến desktop 1280px.
+- **`DashboardLayout` (`frontend/src/layouts/DashboardLayout.jsx`):**
+  - Khung quản trị phân quyền cho Admin, Cinema Manager và Staff.
+  - Tích hợp **Role Switcher** mô phỏng phân quyền nhanh phục vụ kiểm thử.
+  - Phân nhóm menu theo 4 Role:
+    - Quản trị Cụm Rạp & Phòng (Role A)
+    - Phim, Lịch chiếu & Báo cáo doanh thu (Role B)
+    - Đơn vé & Giao dịch thanh toán (Role C)
+    - Soát vé Check-in & Giám sát hệ thống (Role D)
+- **Định tuyến tập trung:** File `frontend/src/app/router.jsx` chuẩn hóa toàn bộ subroutes cho cả 4 Role dễ dàng tích hợp trang tính năng.
+
+---
+
+## 5. Môi Trường Triển Khai & Cổng Mạng (Network & Ports)
+
+| Service | Môi trường Local Dev | Môi trường Docker Compose | Trách nhiệm chính |
+|---|---|---|---|
+| `frontend` | `http://localhost:5173` | `http://frontend:5173` | Giao diện SPA (Role A/B/C/D) |
+| `core-service` | `http://localhost:3000` | `http://core-service:3000` | Lõi hệ thống, Auth, Phim, Đặt vé, Vé QR |
+| `payment-service`| `http://localhost:3001` | `http://payment-service:3001`| Thanh toán giả lập & Idempotency (Role C) |
+| `notification-service` | `http://localhost:3002` | `http://notification-service:3002` | Dịch vụ gửi email & thông báo (Role D) |
+| `db` (PostgreSQL 17)| `localhost:5433` | `db:5432` | CSDL dùng chung với phân vùng sở hữu rõ ràng |
