@@ -33,9 +33,122 @@ paths:
         '501': { $ref: '#/components/responses/NotImplemented' }
   /movies:
     get:
-      summary: Role B – API stub
+      summary: Lấy danh sách phim có phân trang và bộ lọc (Role B)
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+        - name: status
+          in: query
+          schema: { type: string, enum: [now_showing, coming_soon, ended] }
+        - name: genre
+          in: query
+          schema: { type: string }
       responses:
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '200':
+          description: Danh sách phim
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Movie' }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+    post:
+      summary: Tạo phim mới (Admin - Role B)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieInput' }
+      responses:
+        '201':
+          description: Phim đã được tạo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Movie' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /movies/search:
+    get:
+      summary: Tìm kiếm phim và gợi ý autocomplete (Role B)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 5 }
+      responses:
+        '200':
+          description: Kết quả gợi ý phim
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Movie' }
+  /movies/{id}:
+    get:
+      summary: Lấy chi tiết phim theo ID (Role B)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Chi tiết phim
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Movie' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /showtimes:
+    get:
+      summary: Lấy danh sách lịch chiếu theo rạp, phim, ngày (Role B)
+      parameters:
+        - name: cinemaId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: movieId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Danh sách suất chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ShowtimeWithPrices' }
+    post:
+      summary: Tạo suất chiếu mới kèm bảng giá (Admin/Manager - Role B)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShowtimeCreateInput' }
+      responses:
+        '201':
+          description: Suất chiếu đã tạo thành công
+        '409':
+          description: Xung đột lịch chiếu trong cùng phòng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScheduleConflictError' }
   /bookings:
     post:
       summary: Role C – API stub
@@ -47,6 +160,124 @@ paths:
       responses:
         '501': { $ref: '#/components/responses/NotImplemented' }
 components:
+  schemas:
+    Movie:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        durationMinutes: { type: integer }
+        posterUrl: { type: string }
+        description: { type: string }
+        genre: { type: string }
+        director: { type: string }
+        cast: { type: string }
+        releaseDate: { type: string, format: date }
+        rating: { type: string }
+        format: { type: string }
+        language: { type: string }
+        trailerUrl: { type: string }
+        status: { type: string, enum: [now_showing, coming_soon, ended] }
+    MovieInput:
+      type: object
+      required: [title, durationMinutes]
+      properties:
+        title: { type: string }
+        durationMinutes: { type: integer, minimum: 1 }
+        posterUrl: { type: string }
+        description: { type: string }
+        genre: { type: string }
+        director: { type: string }
+        cast: { type: string }
+        releaseDate: { type: string, format: date }
+        rating: { type: string }
+        format: { type: string }
+        language: { type: string }
+        trailerUrl: { type: string }
+        status: { type: string, enum: [now_showing, coming_soon, ended], default: now_showing }
+    ShowtimeWithPrices:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        movieId: { type: string, format: uuid }
+        movieTitle: { type: string }
+        cinemaId: { type: string, format: uuid }
+        cinemaName: { type: string }
+        roomId: { type: string, format: uuid }
+        roomName: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: string, format: date-time }
+        status: { type: string, enum: [draft, on_sale, started, completed] }
+        prices:
+          type: array
+          items:
+            type: object
+            properties:
+              seatType: { type: string }
+              amountVnd: { type: integer }
+    ShowtimeCreateInput:
+      type: object
+      required: [movieId, roomId, startsAt, prices]
+      properties:
+        movieId: { type: string, format: uuid }
+        roomId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        cleaningBufferMinutes: { type: integer, default: 15 }
+        status: { type: string, default: draft }
+        prices:
+          type: array
+          items:
+            type: object
+            required: [seatType, amountVnd]
+            properties:
+              seatType: { type: string }
+              amountVnd: { type: integer }
+    ScheduleConflictError:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: SCHEDULE_CONFLICT }
+            message: { type: string }
+            conflictingShowtime:
+              type: object
+              properties:
+                id: { type: string, format: uuid }
+                startsAt: { type: string, format: date-time }
+                endsAt: { type: string, format: date-time }
+    Pagination:
+      type: object
+      properties:
+        page: { type: integer }
+        limit: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+  responses:
+    BadRequest:
+      description: Dữ liệu gửi lên không hợp lệ
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: { type: string, example: BAD_REQUEST }
+                  message: { type: string }
+    NotFound:
+      description: Tài nguyên không tìm thấy
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: { type: string, example: NOT_FOUND }
+                  message: { type: string }
   responses:
     NotImplemented:
       description: Chức năng chưa được triển khai trong Foundation

@@ -9,7 +9,7 @@
 | Role | Thành viên | Phạm vi chính | Estimate |
 |---|---|---|---|
 | A | Đan Thần | Authentication, Cinema, RBAC, Shared Design System | Chưa cập nhật |
-| B | Trung | Movie, Showtime, Pricing, Reports, Layout | Chưa cập nhật |
+| B | Ngô Trung Nghĩa (@NgoTrungNghia) | Movie, Showtime, Pricing, Reports, Layout | 6 ngày (B-01 đến B-09) |
 | C | Hoàng Anh | Booking, SeatMap, Seat Hold, Payment, Checkout | Chưa cập nhật |
 | D | Trâm | Ticket, Check-in, Email, Docker, CI/CD, Cloud, Logging | Chưa cập nhật |
 
