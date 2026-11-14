@@ -38,24 +38,25 @@ Mọi endpoint cần bảo vệ phải kiểm tra quyền trên server. Staff v�
 ### 3.2. Quản lý rạp, phim và suất chiếu
 
 - Admin quản lý cụm rạp, phòng chiếu và sơ đồ ghế.
-- Hỗ trợ ghế thường, VIP và ghế đôi.
+- Hỗ trợ ghế thường, VIP và ghế đôi (ghế đôi bắt buộc phải được đặt và giữ theo cặp nguyên tử, không bán lẻ).
 - Admin quản lý phim, thông tin phim, bảng giá và suất chiếu.
 - Manager quản lý lịch chiếu và vận hành suất chiếu thuộc cụm rạp được phân công.
-- Kiểm tra để tránh trùng lịch chiếu trong cùng một phòng.
+- Kiểm tra để tránh trùng lịch chiếu trong cùng một phòng (thời gian chiếm phòng = thời lượng phim + 15 phút dọn vệ sinh).
 - Hỗ trợ các trạng thái vận hành suất chiếu: `draft`, `on_sale`, `started`, `completed`.
 - Khách tìm phim bằng từ khóa có gợi ý tự động, lọc theo rạp, ngày, định dạng (2D, 3D, IMAX) và khung giờ.
 
 ### 3.3. Đặt vé và thanh toán
 
-- Hiển thị sơ đồ ghế và trạng thái ghế theo suất chiếu.
-- Cho phép chọn ghế, chọn bắp nước và tính tổng tiền.
-- Có cơ chế giữ ghế, xử lý hết hạn và ngăn hai khách đặt thành công cùng một ghế.
-- Customer và Guest đều có thể thực hiện checkout.
-- Guest cung cấp thông tin liên hệ cần thiết để nhận vé.
-- Thanh toán qua dịch vụ thanh toán giả lập, có xử lý thành công và thất bại.
-- Chỉ xác nhận booking và phát hành vé khi giao dịch hợp lệ.
-- Xử lý yêu cầu lặp để tránh xác nhận thanh toán hoặc phát hành vé hai lần.
-- Hỗ trợ tra cứu, hủy vé theo chính sách được nhóm thống nhất.
+- Hiển thị sơ đồ ghế và trạng thái ghế theo suất chiếu theo thời gian thực.
+- Cho phép chọn ghế, chọn bắp nước và tính tổng tiền tự động.
+- **Cơ chế giữ ghế nguyên tử (Atomic Seat Hold):** Thời gian giữ ghế tối đa là **10 phút** (600 giây). Hết 10 phút mà chưa thanh toán, hệ thống tự động giải phóng ghế về `available` và hủy booking.
+- Ngăn chặn tuyệt đối việc hai khách cùng đặt thành công một ghế thông qua cơ chế khóa dòng DB transaction (`SELECT ... FOR UPDATE`).
+- Ghế đôi (`couple seat`) bắt buộc phải được chọn và giữ theo cặp nguyên tử; không cho phép mua lẻ một ghế trong cặp.
+- Customer (có JWT) và Guest (không cần tài khoản, cung cấp email/SĐT) đều có thể thực hiện checkout.
+- Thanh toán qua cổng thanh toán giả lập (Payment Simulator) tại `payment-service:3001`, hỗ trợ mô phỏng trường hợp thành công và thất bại.
+- Bắt buộc kiểm soát tính lũy nghiệm qua header `Idempotency-Key` (UUID) để ngăn chặn trừ tiền hoặc tạo vé 2 lần khi click đúp.
+- Chỉ xác nhận booking và phát hành vé khi giao dịch thanh toán thành công (`succeeded`).
+- **Chính sách hủy vé & hoàn tiền:** Khách hàng (hoặc Guest có xác minh email/mã vé) được phép hủy vé đối với đơn `confirmed` chưa check-in **trước giờ chiếu tối thiểu 120 phút** (`starts_at - now >= 2 giờ`). Hệ thống hoàn tiền 100% qua cổng thanh toán và lập tức giải phóng ghế về trạng thái `available`. Từ chối yêu cầu hủy nếu cách giờ chiếu dưới 120 phút (HTTP 422).
 
 ### 3.4. Vé điện tử và soát vé
 

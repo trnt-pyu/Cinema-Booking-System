@@ -1,159 +1,132 @@
-# Docker Compose – Development Environment
+# Docker Compose – Development & Production Environment (S-02)
 
-## 1. Mục đích
+## 1. Mục Đích
 
-Cấu hình Docker Compose giúp cả nhóm chạy và kiểm thử Cinema Booking System trên cùng một môi trường, gồm frontend, backend và PostgreSQL.
+Cấu hình Docker Compose giúp cả nhóm chạy và kiểm thử toàn bộ hệ thống Cinema Ticket Booking System trên cùng một môi trường tiêu chuẩn, gồm frontend SPA, 3 dịch vụ Express độc lập (Core, Payment, Notification) và cơ sở dữ liệu PostgreSQL 17.
 
-Phần này thuộc D-02, tập trung kiểm tra môi trường phát triển, kết nối giữa các dịch vụ, migrations, seed và khả năng lưu dữ liệu.
+Tài liệu này chuẩn hóa cấu hình cho mốc kiến trúc S-02, bảo đảm các kết nối liên dịch vụ, biến môi trường bảo mật, migrations, seeds và khả năng lưu trữ dữ liệu an toàn.
 
-## 2. Cấu trúc dịch vụ
+---
 
-| Service  | Image/Công nghệ            | Container port | Host port |
-| -------- | -------------------------- | -------------- | --------- |
-| db       | postgres:17-alpine         | 5432           | 5433      |
-| backend  | node:22-alpine, Express    | 3000           | 3000      |
-| frontend | node:22-alpine, React/Vite | 5173           | 5173      |
+## 2. Cấu Trúc Dịch Vụ Môi Trường (3 Express Services + Frontend + DB)
 
-- Frontend gửi các yêu cầu `/api` tới backend thông qua Vite proxy.
-- Backend kết nối PostgreSQL bằng hostname `db` trong mạng Docker.
-- PostgreSQL sử dụng named volume `postgres_data`.
-- Backend và frontend sử dụng named volumes riêng cho `node_modules`.
-- Các cổng phát triển được giới hạn trên `127.0.0.1`.
+| Service | Image/Công nghệ | Container Port | Host Port | Vai trò & Trách nhiệm chính |
+|---|---|---|---|---|
+| `db` | `postgres:17-alpine` | `5432` | `5433` | Cơ sở dữ liệu quan hệ PostgreSQL chung |
+| `core-service` | `node:22-alpine`, Express 5 | `3000` | `3000` | Lõi hệ thống: Auth, Cinema, Movie, Showtime, Booking, Ticket |
+| `payment-service` | `node:22-alpine`, Express 5 | `3001` | `3001` | Cổng thanh toán giả lập, Idempotency-Key, hoàn tiền (Role C) |
+| `notification-service` | `node:22-alpine`, Express 5 | `3002` | `3002` | Dịch vụ gửi email OTP, vé QR và thông báo hủy vé (Role D) |
+| `frontend` | `node:22-alpine`, React 19/Vite | `5173` | `5173` | Giao diện Single Page Application (Role A/B/C/D) |
 
-## 3. Cấu hình môi trường
+### Đặc điểm kiến trúc mạng & lưu trữ:
+- **Mạng Docker chung (`cinema_network`):** Các service giao tiếp qua DNS tên service (`db`, `core-service`, `payment-service`, `notification-service`).
+- **Giao tiếp nội bộ (`/internal/v1/*`):** Bảo vệ bằng HTTP Header `X-Internal-Api-Key` sử dụng biến môi trường `INTERNAL_API_KEY`.
+- **Frontend Reverse Proxy:** Vite dev server chuyển tiếp các request `/api/v1/*` đến `core-service:3000` và `payment-service:3001`.
+- **Lưu trữ bền vững:** PostgreSQL sử dụng named volume `postgres_data` để dữ liệu không bị mất sau khi dừng container.
+- **Node Modules Volumes:** Các container sử dụng named volume riêng (`core_node_modules`, `payment_node_modules`, `frontend_node_modules`) tránh xung đột môi trường hệ điều hành host.
 
-Các file chính:
+---
 
-- `docker-compose.yml`
-- `.env.example`
-- `backend/Dockerfile`
-- `frontend/Dockerfile`
-- `backend/.dockerignore`
-- `frontend/.dockerignore`
-- `backend/knexfile.cjs`
+## 3. Cấu Hình Biến Môi Trường (.env)
 
-Compose đọc các biến cấu hình PostgreSQL, backend port, frontend port và database port. Mật khẩu trong `.env.example` chỉ dành cho demo local.
+Các biến môi trường chuẩn trong `.env` (tham khảo `.env.example`):
 
-Không đưa secrets thật vào Git.
+```bash
+# Database Configuration
+DATABASE_URL=postgres://cinema:cinema_local_only@db:5432/cinema_dev
+POSTGRES_DB=cinema_dev
+POSTGRES_USER=cinema
+POSTGRES_PASSWORD=cinema_local_only
+DB_PORT=5433
 
-## 4. Khởi động hệ thống
+# Service Ports
+PORT_CORE=3000
+PORT_PAYMENT=3001
+PORT_NOTIFICATION=3002
+FRONTEND_PORT=5173
+
+# Security & Inter-Service Secrets
+JWT_SECRET=super_secret_jwt_access_key_cinema_2026
+JWT_REFRESH_SECRET=super_secret_jwt_refresh_key_cinema_2026
+INTERNAL_API_KEY=cinema_internal_secure_api_key_2026
+
+# Internal Service Discovery URLs
+CORE_SERVICE_URL=http://core-service:3000
+PAYMENT_SERVICE_URL=http://payment-service:3001
+NOTIFICATION_SERVICE_URL=http://notification-service:3002
+
+# Email & Notification Settings
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=cinema.booking.system@gmail.com
+SMTP_PASS=demo_app_password
+```
+
+> **Lưu ý bảo mật:** File `.env` chứa mật khẩu và khóa bí mật đã được đưa vào `.gitignore`, tuyệt đối không commit lên GitHub.
+
+---
+
+## 4. Khởi Động & Kiểm Tra Hệ Thống
 
 Tại thư mục gốc repository:
 
 ```powershell
+# Kiểm tra cú pháp Compose
 docker compose config --quiet
+
+# Khởi chạy toàn bộ hệ thống ở chế độ nền
 docker compose up --build -d
+
+# Xem danh sách container đang chạy
 docker compose ps
 ```
 
-Xem logs:
+### Kiểm tra các điểm cuối dịch vụ:
+- **Frontend:** `http://localhost:5173`
+- **Core Service Health:** `http://localhost:3000/api/v1/health`
+- **Core Service Database Readiness:** `http://localhost:3000/api/v1/ready`
+- **Payment Service Health:** `http://localhost:3001/api/v1/health`
+- **Notification Service Health:** `http://localhost:3002/api/v1/health`
+
+---
+
+## 5. Migration và Dữ Liệu Seed
+
+Cơ sở dữ liệu được khởi tạo và đồng bộ bằng Knex CLI:
 
 ```powershell
-docker compose logs --tail=100
+# Chạy toàn bộ migrations
+docker compose exec -T core-service npm run db:migrate
+
+# Nạp dữ liệu danh mục mẫu
+docker compose exec -T core-service npm run db:seed
 ```
 
-Kiểm tra:
+Dữ liệu seed mẫu bao gồm: Cụm rạp mẫu, phòng chiếu, ma trận ghế (`standard`, `vip`, `couple`), danh mục phim và các suất chiếu demo có bảng giá hoàn chỉnh.
 
-- Frontend: http://localhost:5173
-- UI Showcase: http://localhost:5173/ui-showcase
-- SeatMap demo: http://localhost:5173/booking/demo
-- Health API: http://localhost:3000/api/v1/health
-- Readiness API: http://localhost:3000/api/v1/ready
+---
 
-## 5. Migration và seed
+## 6. Kiểm Tra Độ Bền Dữ Liệu (Persistence Test)
 
-Backend thực hiện lần lượt:
+Quy trình xác minh dữ liệu không bị mất sau khi khởi động lại:
 
-```text
-npm run db:migrate
-npm run db:seed
-npm run dev
-```
+1. Chạy lệnh đếm bản ghi hiện có:
+   ```powershell
+   docker compose exec -T db psql -U cinema -d cinema_dev -c "SELECT COUNT(*) FROM movies;"
+   ```
+2. Dừng toàn bộ containers:
+   ```powershell
+   docker compose down
+   ```
+   *(Không dùng tham số `-v` vì sẽ xóa named volume)*.
+3. Khởi động lại:
+   ```powershell
+   docker compose up -d
+   ```
+4. Truy vấn lại để đối chiếu số lượng bản ghi. Dữ liệu phải được giữ nguyên vẹn.
 
-Các migration thuộc bốn nhóm:
+---
 
-- Auth/Cinema
-- Movie/Showtime
-- Booking/Payment
-- Ticket/Check-in
+## 7. Bằng Chứng Nghiệm Thu (Evidence Collection)
 
-File `00_demo_catalog.cjs` nạp dữ liệu rạp, phòng, phim, suất chiếu và ghế mẫu. Dữ liệu seed có ID cố định và sử dụng `onConflict('id').ignore()` để hạn chế tạo trùng khi chạy lại.
-
-Lệnh kiểm tra migration:
-
-```powershell
-docker compose exec -T backend npm run db:migrate
-```
-
-Lệnh kiểm tra seed:
-
-```powershell
-docker compose exec -T backend npm run db:seed
-```
-
-Kết quả phải được xác nhận bằng việc truy vấn dữ liệu trước và sau khi chạy lại.
-
-## 6. Kiểm tra kết nối
-
-Backend có hai endpoint:
-
-- `/api/v1/health`: xác nhận tiến trình backend đang phản hồi.
-- `/api/v1/ready`: truy vấn PostgreSQL để xác nhận backend kết nối được database.
-
-Khi hoạt động bình thường, cả hai trả HTTP 200. Nếu database không khả dụng, readiness được thiết kế để trả HTTP 503.
-
-Frontend proxy được kiểm tra tại:
-
-```text
-http://localhost:5173/api/v1/health
-```
-
-API nghiệp vụ `/api/v1/movies` ở Foundation hiện trả HTTP 501 do chưa triển khai.
-
-## 7. Kiểm tra dữ liệu sau restart
-
-Để kiểm tra named volume PostgreSQL:
-
-1. Tạo một bản ghi thử có ID cố định.
-2. Xác nhận bản ghi tồn tại.
-3. Chạy `docker compose down`.
-4. Chạy `docker compose up -d`.
-5. Truy vấn lại bản ghi.
-6. Lưu kết quả và xóa bản ghi thử.
-
-Lệnh `docker compose down` không kèm `-v` giữ lại named volumes. Không dùng `down -v` nếu cần giữ dữ liệu database.
-
-## 8. GitHub Actions
-
-Workflow hiện có `.github/workflows/ci.yml` phục vụ frontend/backend lint, tests và build.
-
-D-02 bổ sung workflow `.github/workflows/compose.yml` để kiểm tra:
-
-- Docker Compose config.
-- Build và khởi động các dịch vụ.
-- Frontend, backend health/readiness.
-- Migration và seed.
-- Không tạo trùng dữ liệu seed khi chạy lại.
-
-Kết quả được lấy từ GitHub Actions run thực tế và liên kết vào Issue D-02.
-
-## 9. Trạng thái nghiệm thu
-
-| Kiểm tra                         | Kết quả  | Bằng chứng         |
-| -------------------------------- | -------- | ------------------ |
-| Compose config                   | ghi nhận | Terminal/config    |
-| Image build                      | ghi nhận | Build log          |
-| Ba services hoạt động            | ghi nhận | Compose ps         |
-| Backend kết nối PostgreSQL       | ghi nhận | Readiness API      |
-| Migration thành công             | ghi nhận | Knex/migrations    |
-| Seed không trùng                 | ghi nhận | Database count     |
-| Frontend gọi được backend        | ghi nhận | Vite proxy API     |
-| Database giữ dữ liệu qua restart | ghi nhận | Persistence test   |
-| GitHub Actions Compose           | ghi nhận | Workflow URL       |
-| Log và ảnh nghiệm thu            | ghi nhận | docs/evidence/D-02 |
-
-## 10. Giới hạn
-
-Môi trường hiện tại dành cho phát triển và kiểm thử Foundation. Chưa bao gồm HTTPS, production secrets, backup/restore đầy đủ, cloud deployment hoặc cơ chế tự động triển khai production.
-
-Những yêu cầu này sẽ được xử lý trong các Issues triển khai và bảo mật tiếp theo.
+Tất cả log kiểm tra, trạng thái container và kết quả chạy Compose được lưu tự động trong workflow CI tại `.github/workflows/compose.yml` và artifact `docs/evidence/D-02/`.
