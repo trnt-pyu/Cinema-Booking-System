@@ -249,6 +249,15 @@ paths:
         - name: format
           in: query
           schema: { type: string, enum: [2D, 3D, IMAX] }
+        - name: cinemaId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+        - name: q
+          in: query
+          schema: { type: string }
       responses:
         '200':
           description: Danh sách phim
@@ -261,6 +270,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Movie' }
                   pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ValidationError' }
     post:
       summary: Tạo phim mới (Admin)
       requestBody:
@@ -271,6 +281,15 @@ paths:
       responses:
         '201':
           description: Phim tạo thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Movie' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
 
   /api/v1/movies/search:
     get:
@@ -287,10 +306,29 @@ paths:
       responses:
         '200':
           description: Gợi ý phim phù hợp
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        title: { type: string }
+                        durationMinutes: { type: integer }
+                        posterUrl:
+                          type: [string, 'null']
+                        rating: { type: string }
+                        format: { type: string }
+                        status: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
 
   /api/v1/movies/{id}:
     get:
-      summary: Chi tiết phim theo ID
+      summary: Chi tiết phim theo ID kèm danh sách suất chiếu
       security: []
       parameters:
         - name: id
@@ -305,7 +343,53 @@ paths:
               schema:
                 type: object
                 properties:
+                  data: { $ref: '#/components/schemas/MovieDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    patch:
+      summary: Cập nhật thông tin hoặc trạng thái phim (Admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieUpdateInput' }
+      responses:
+        '200':
+          description: Cập nhật phim thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
                   data: { $ref: '#/components/schemas/Movie' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    delete:
+      summary: Xóa phim khỏi hệ thống (Admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Xóa phim thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
         '404': { $ref: '#/components/responses/NotFoundError' }
 
   /api/v1/showtimes:
@@ -821,6 +905,42 @@ components:
         language: { type: string }
         trailerUrl: { type: string }
         status: { type: string, default: now_showing }
+
+    MovieUpdateInput:
+      type: object
+      properties:
+        title: { type: string }
+        durationMinutes: { type: integer, minimum: 1 }
+        posterUrl: { type: string }
+        description: { type: string }
+        genre: { type: string }
+        director: { type: string }
+        cast: { type: string }
+        releaseDate: { type: string, format: date }
+        rating: { type: string, enum: [P, K, T13, T16, T18, C] }
+        format: { type: string, enum: [2D, 3D, IMAX] }
+        language: { type: string }
+        trailerUrl: { type: string }
+        status: { type: string, enum: [now_showing, coming_soon, ended] }
+
+    MovieDetail:
+      allOf:
+        - $ref: '#/components/schemas/Movie'
+        - type: object
+          properties:
+            showtimes:
+              type: array
+              items:
+                type: object
+                properties:
+                  showtimeId: { type: string, format: uuid }
+                  cinemaId: { type: string, format: uuid }
+                  cinemaName: { type: string }
+                  roomId: { type: string, format: uuid }
+                  roomName: { type: string }
+                  startsAt: { type: string, format: date-time }
+                  endsAt: { type: string, format: date-time }
+                  status: { type: string }
 
     Showtime:
       type: object

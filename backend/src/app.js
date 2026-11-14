@@ -11,6 +11,9 @@ import { ticketRouter } from './modules/ticket/ticket.routes.js';
 
 export function createApp({ database } = {}) {
   const app = express();
+  if (database) {
+    app.set('database', database);
+  }
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173' }));
