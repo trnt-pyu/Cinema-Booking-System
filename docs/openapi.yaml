@@ -1,39 +1,238 @@
 openapi: 3.1.0
 info:
-  title: Cinema Booking API – Foundation
-  version: 0.1.0
-  description: "Tài liệu D1–D4. Các API nghiệp vụ hiện trả 501, chưa triển khai."
+  title: Cinema Ticket Booking API – Specification (S-02)
+  version: 1.0.0
+  description: |
+    Đặc tả OpenAPI 3.1.0 cho toàn bộ hệ thống Cinema Ticket Booking System.
+    Hệ thống vận hành theo kiến trúc 3 dịch vụ Express (Core, Payment, Notification).
+    Múi giờ chuẩn: Asia/Ho_Chi_Minh (+07:00). Đơn vị tiền tệ: VND.
+
 servers:
-  - url: http://localhost:3000/api/v1
+  - url: http://localhost:3000
+    description: Core Service (Auth, Cinema, Movie, Showtime, Booking, Ticket)
+  - url: http://localhost:3001
+    description: Payment Service (Payment Simulator, Idempotency)
+  - url: http://localhost:3002
+    description: Notification Service (Email, Ticket Delivery)
+
+security:
+  - bearerAuth: []
+
 paths:
-  /health:
+  # ==========================================
+  # System Health & Readiness (Role D - Core)
+  # ==========================================
+  /api/v1/health:
     get:
       summary: Liveness check
+      security: []
       responses:
         '200':
-          description: Express đang chạy
+          description: Express service đang hoạt động
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  status: { type: string, const: ok }
-                  service: { type: string }
-                  phase: { type: string, const: foundation }
-  /ready:
+                  status: { type: string, example: ok }
+                  service: { type: string, example: core-service }
+  /api/v1/ready:
     get:
-      summary: Database readiness
+      summary: Database readiness check
+      security: []
       responses:
-        '200': { description: PostgreSQL có thể truy cập }
-        '503': { description: PostgreSQL không sẵn sàng }
-  /auth/login:
+        '200':
+          description: Kết nối cơ sở dữ liệu PostgreSQL sẵn sàng
+        '503':
+          description: Không kết nối được tới PostgreSQL
+
+  # ==========================================
+  # Role A - Auth, Users, Cinemas & Rooms
+  # ==========================================
+  /api/v1/auth/register:
     post:
-      summary: Role A – API stub
+      summary: Đăng ký tài khoản Customer
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, example: customer@example.com }
+                password: { type: string, minLength: 8, example: P@ssw0rd123 }
       responses:
-        '501': { $ref: '#/components/responses/NotImplemented' }
-  /movies:
+        '201':
+          description: Đăng ký thành công, cần xác thực email
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+
+  /api/v1/auth/verify-email:
+    post:
+      summary: Xác thực email tài khoản
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code]
+              properties:
+                email: { type: string, format: email }
+                code: { type: string, example: '849201' }
+      responses:
+        '200':
+          description: Email đã được xác thực thành công
+        '400': { $ref: '#/components/responses/ValidationError' }
+
+  /api/v1/auth/login:
+    post:
+      summary: Đăng nhập lấy cặp Access Token và Refresh Token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        '200':
+          description: Đăng nhập thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+
+  /api/v1/auth/refresh:
+    post:
+      summary: Đổi Refresh Token lấy Access Token mới (kèm rotation)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        '200':
+          description: Cấp token mới thành công
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokens'
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+
+  /api/v1/auth/logout:
+    post:
+      summary: Đăng xuất và thu hồi Refresh Token
+      responses:
+        '200':
+          description: Đăng xuất thành công
+
+  /api/v1/users/me:
     get:
-      summary: Lấy danh sách phim có phân trang và bộ lọc (Role B)
+      summary: Lấy hồ sơ tài khoản hiện tại
+      responses:
+        '200':
+          description: Thông tin người dùng
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+
+  /api/v1/cinemas:
+    get:
+      summary: Lấy danh sách toàn bộ cụm rạp
+      security: []
+      responses:
+        '200':
+          description: Danh sách cụm rạp
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Cinema' }
+    post:
+      summary: Thêm mới cụm rạp (Admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, address]
+              properties:
+                name: { type: string }
+                address: { type: string }
+      responses:
+        '201':
+          description: Tạo cụm rạp thành công
+
+  /api/v1/cinemas/{cinemaId}/rooms:
+    get:
+      summary: Lấy danh sách phòng chiếu theo rạp
+      security: []
+      parameters:
+        - name: cinemaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách phòng chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Room' }
+
+  /api/v1/rooms/{roomId}/seats:
+    get:
+      summary: Lấy ma trận sơ đồ ghế của phòng
+      security: []
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Sơ đồ ghế cấu hình
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Seat' }
+
+  # ==========================================
+  # Role B - Movies, Showtimes, Prices & Reports
+  # ==========================================
+  /api/v1/movies:
+    get:
+      summary: Lấy danh sách phim có phân trang và bộ lọc
+      security: []
       parameters:
         - name: page
           in: query
@@ -47,6 +246,9 @@ paths:
         - name: genre
           in: query
           schema: { type: string }
+        - name: format
+          in: query
+          schema: { type: string, enum: [2D, 3D, IMAX] }
       responses:
         '200':
           description: Danh sách phim
@@ -60,7 +262,7 @@ paths:
                     items: { $ref: '#/components/schemas/Movie' }
                   pagination: { $ref: '#/components/schemas/Pagination' }
     post:
-      summary: Tạo phim mới (Admin - Role B)
+      summary: Tạo phim mới (Admin)
       requestBody:
         required: true
         content:
@@ -68,14 +270,12 @@ paths:
             schema: { $ref: '#/components/schemas/MovieInput' }
       responses:
         '201':
-          description: Phim đã được tạo
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Movie' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-  /movies/search:
+          description: Phim tạo thành công
+
+  /api/v1/movies/search:
     get:
-      summary: Tìm kiếm phim và gợi ý autocomplete (Role B)
+      summary: Tìm kiếm gợi ý autocomplete phim
+      security: []
       parameters:
         - name: q
           in: query
@@ -86,18 +286,12 @@ paths:
           schema: { type: integer, default: 5 }
       responses:
         '200':
-          description: Kết quả gợi ý phim
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/Movie' }
-  /movies/{id}:
+          description: Gợi ý phim phù hợp
+
+  /api/v1/movies/{id}:
     get:
-      summary: Lấy chi tiết phim theo ID (Role B)
+      summary: Chi tiết phim theo ID
+      security: []
       parameters:
         - name: id
           in: path
@@ -105,14 +299,19 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         '200':
-          description: Chi tiết phim
+          description: Chi tiết phim đầy đủ
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Movie' }
-        '404': { $ref: '#/components/responses/NotFound' }
-  /showtimes:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Movie' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+
+  /api/v1/showtimes:
     get:
-      summary: Lấy danh sách lịch chiếu theo rạp, phim, ngày (Role B)
+      summary: Lấy lịch chiếu suất theo rạp, phim, ngày
+      security: []
       parameters:
         - name: cinemaId
           in: query
@@ -123,6 +322,9 @@ paths:
         - name: date
           in: query
           schema: { type: string, format: date }
+        - name: status
+          in: query
+          schema: { type: string, default: on_sale }
       responses:
         '200':
           description: Danh sách suất chiếu
@@ -133,9 +335,9 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: '#/components/schemas/ShowtimeWithPrices' }
+                    items: { $ref: '#/components/schemas/Showtime' }
     post:
-      summary: Tạo suất chiếu mới kèm bảng giá (Admin/Manager - Role B)
+      summary: Tạo suất chiếu kèm bảng giá (Admin/Manager)
       requestBody:
         required: true
         content:
@@ -143,24 +345,447 @@ paths:
             schema: { $ref: '#/components/schemas/ShowtimeCreateInput' }
       responses:
         '201':
-          description: Suất chiếu đã tạo thành công
+          description: Tạo suất chiếu thành công
         '409':
-          description: Xung đột lịch chiếu trong cùng phòng
+          description: Xung đột lịch chiếu trong phòng
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ScheduleConflictError' }
-  /bookings:
-    post:
-      summary: Role C – API stub
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/showtimes/{id}/status:
+    patch:
+      summary: Chuyển đổi trạng thái suất chiếu (draft -> on_sale -> started -> completed)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [draft, on_sale, started, completed] }
       responses:
-        '501': { $ref: '#/components/responses/NotImplemented' }
-  /tickets/lookup:
+        '200':
+          description: Đổi trạng thái thành công
+
+  /api/v1/showtimes/{id}/attendees:
     get:
-      summary: Role D – API stub
+      summary: Danh sách khán giả theo suất chiếu dành cho Staff
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
       responses:
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '200':
+          description: Danh sách người tham dự và tình trạng check-in
+
+  /api/v1/reports/revenue:
+    get:
+      summary: Báo cáo doanh thu (theo rạp, phim, khoảng thời gian)
+      parameters:
+        - name: cinemaId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: fromDate
+          in: query
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Số liệu doanh thu
+
+  /api/v1/reports/occupancy:
+    get:
+      summary: Báo cáo tỷ lệ lấp đầy ghế theo suất chiếu
+      responses:
+        '200':
+          description: Thống kê tỷ lệ lấp đầy
+
+  # ==========================================
+  # Role C - Bookings, Seat Map & Products (Core:3000)
+  # ==========================================
+  /api/v1/showtimes/{id}/seats:
+    get:
+      summary: Lấy sơ đồ ghế và trạng thái thời gian thực (10m TTL hold)
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách trạng thái ghế của suất chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/SeatAvailability' }
+
+  /api/v1/products:
+    get:
+      summary: Lấy danh mục bắp nước, combo
+      security: []
+      responses:
+        '200':
+          description: Danh mục bắp nước
+
+  /api/v1/bookings:
+    post:
+      summary: Tạo đơn đặt vé, khóa ghế nguyên tử trong 10 phút
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookingCreateInput' }
+      responses:
+        '201':
+          description: Đã tạo đơn và giữ ghế 10 phút
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/BookingResult' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '409':
+          description: Ghế đã có người giữ hoặc đã bán
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /api/v1/bookings/me:
+    get:
+      summary: Lịch sử đặt vé của khách hàng
+      responses:
+        '200':
+          description: Danh sách booking của tài khoản
+
+  /api/v1/bookings/{referenceCode}:
+    get:
+      summary: Tra cứu chi tiết đơn đặt vé theo mã tham chiếu
+      security: []
+      parameters:
+        - name: referenceCode
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Thông tin đơn vé
+
+  /api/v1/bookings/{id}/cancel:
+    post:
+      summary: Khách yêu cầu hủy vé (yêu cầu trước giờ chiếu >= 120 phút)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        description: Thông tin xác minh chính chủ tùy chọn (bắt buộc cho Guest không có JWT)
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                referenceCode: { type: string, example: BK-20261115-8891 }
+                email: { type: string, format: email, example: guest@example.com }
+      responses:
+        '200':
+          description: Hủy vé và kích hoạt hoàn tiền thành công
+        '422':
+          description: Đã quá thời hạn hủy vé (< 120 phút trước giờ chiếu)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  # ==========================================
+  # Role C - Payment Simulator (Payment:3001)
+  # ==========================================
+  /api/v1/payments/process:
+    post:
+      summary: Xử lý thanh toán giả lập với Idempotency-Key
+      security: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bookingId, paymentMethod]
+              properties:
+                bookingId: { type: string, format: uuid }
+                paymentMethod: { type: string, example: simulator_card }
+                simulateOutcome: { type: string, enum: [succeeded, failed], default: succeeded }
+      responses:
+        '200':
+          description: Thanh toán thành công
+        '400':
+          description: Thanh toán thất bại hoặc dữ liệu không hợp lệ
+        '409':
+          description: Xung đột Idempotency-Key
+
+  /api/v1/payments/{bookingId}:
+    get:
+      summary: Tra cứu kết quả giao dịch thanh toán của đơn đặt vé
+      security: []
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Chi tiết giao dịch thanh toán
+
+  # ==========================================
+  # Role D - Tickets, QR & Check-in (Core:3000)
+  # ==========================================
+  /api/v1/tickets/lookup:
+    get:
+      summary: Tra cứu vé cho Guest/Customer
+      security: []
+      parameters:
+        - name: referenceCode
+          in: query
+          required: true
+          schema: { type: string }
+        - name: email
+          in: query
+          required: true
+          schema: { type: string, format: email }
+      responses:
+        '200':
+          description: Danh sách vé điện tử
+
+  /api/v1/tickets/check-in:
+    post:
+      summary: Soát vé qua quét mã QR (Staff/Manager/Admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [qrCode, cinemaId]
+              properties:
+                qrCode: { type: string }
+                cinemaId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Check-in thành công
+        '403':
+          description: Nhân viên không đúng phạm vi rạp
+        '409':
+          description: Vé đã check-in trước đó
+
+  # ==========================================
+  # Internal APIs (/internal/v1/*)
+  # ==========================================
+  /internal/v1/bookings/{id}/payment-result:
+    patch:
+      summary: Báo cáo kết quả thanh toán từ Payment Service sang Core Service
+      security:
+        - internalApiKey: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, paymentId]
+              properties:
+                paymentId: { type: string, format: uuid }
+                status: { type: string, enum: [succeeded, failed] }
+                providerReference: { type: string }
+                amountVnd: { type: integer }
+      responses:
+        '200':
+          description: Cập nhật booking và phát hành vé thành công
+
+  /internal/v1/payments/refund:
+    post:
+      summary: Yêu cầu hoàn tiền từ Core Service sang Payment Service
+      security:
+        - internalApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bookingId, amountVnd]
+              properties:
+                bookingId: { type: string, format: uuid }
+                amountVnd: { type: integer }
+      responses:
+        '200':
+          description: Hoàn tiền thành công
+
+  /internal/v1/notifications/send-verification:
+    post:
+      summary: Gửi mã OTP xác thực email từ Core sang Notification Service
+      security:
+        - internalApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, verificationCode]
+              properties:
+                email: { type: string, format: email }
+                fullName: { type: string }
+                verificationCode: { type: string }
+                expiresAt: { type: string, format: date-time }
+      responses:
+        '202':
+          description: Đã tiếp nhận yêu cầu gửi email xác thực
+
+  /internal/v1/notifications/send-ticket:
+    post:
+      summary: Yêu cầu gửi email vé QR từ Core Service sang Notification Service
+      security:
+        - internalApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, referenceCode, tickets]
+              properties:
+                email: { type: string, format: email }
+                referenceCode: { type: string }
+                movieTitle: { type: string }
+                cinemaName: { type: string }
+                roomName: { type: string }
+                startsAt: { type: string, format: date-time }
+                tickets:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      ticketId: { type: string, format: uuid }
+                      seatLabel: { type: string }
+                      qrCodePayload: { type: string }
+      responses:
+        '202':
+          description: Đã tiếp nhận yêu cầu gửi email
+
+  /internal/v1/notifications/send-cancellation:
+    post:
+      summary: Gửi email thông báo hủy vé và hoàn tiền từ Core sang Notification Service
+      security:
+        - internalApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, referenceCode, refundAmountVnd]
+              properties:
+                email: { type: string, format: email }
+                referenceCode: { type: string }
+                movieTitle: { type: string }
+                refundAmountVnd: { type: integer }
+                cancelledAt: { type: string, format: date-time }
+      responses:
+        '202':
+          description: Đã tiếp nhận yêu cầu gửi thông báo hủy vé
+
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access Token JWT có thời hạn 15 phút.
+    internalApiKey:
+      type: apiKey
+      in: header
+      name: X-Internal-Api-Key
+      description: Khóa bí mật giao tiếp giữa các dịch vụ Express nội bộ.
+
   schemas:
+    AuthTokens:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        expiresIn: { type: integer, example: 900 }
+
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { type: string, enum: [customer, staff, manager, admin] }
+        cinemaId:
+          type: [string, 'null']
+          format: uuid
+
+    Cinema:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        address: { type: string }
+
+    Room:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        cinemaId: { type: string, format: uuid }
+        name: { type: string }
+
+    Seat:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        rowLabel: { type: string }
+        seatNumber: { type: integer }
+        seatType: { type: string, enum: [standard, vip, couple] }
+
+    SeatAvailability:
+      type: object
+      properties:
+        seatId: { type: string, format: uuid }
+        rowLabel: { type: string }
+        seatNumber: { type: integer }
+        seatType: { type: string, enum: [standard, vip, couple] }
+        status: { type: string, enum: [available, held, booked] }
+        amountVnd: { type: integer }
+        couplePairId:
+          type: [string, 'null']
+          format: uuid
+
     Movie:
       type: object
       properties:
@@ -173,11 +798,12 @@ components:
         director: { type: string }
         cast: { type: string }
         releaseDate: { type: string, format: date }
-        rating: { type: string }
-        format: { type: string }
+        rating: { type: string, enum: [P, K, T13, T16, T18, C] }
+        format: { type: string, enum: [2D, 3D, IMAX] }
         language: { type: string }
         trailerUrl: { type: string }
         status: { type: string, enum: [now_showing, coming_soon, ended] }
+
     MovieInput:
       type: object
       required: [title, durationMinutes]
@@ -190,12 +816,13 @@ components:
         director: { type: string }
         cast: { type: string }
         releaseDate: { type: string, format: date }
-        rating: { type: string }
-        format: { type: string }
+        rating: { type: string, default: P }
+        format: { type: string, default: 2D }
         language: { type: string }
         trailerUrl: { type: string }
-        status: { type: string, enum: [now_showing, coming_soon, ended], default: now_showing }
-    ShowtimeWithPrices:
+        status: { type: string, default: now_showing }
+
+    Showtime:
       type: object
       properties:
         id: { type: string, format: uuid }
@@ -207,6 +834,7 @@ components:
         roomName: { type: string }
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
+        cleaningBufferMinutes: { type: integer, default: 15 }
         status: { type: string, enum: [draft, on_sale, started, completed] }
         prices:
           type: array
@@ -215,6 +843,7 @@ components:
             properties:
               seatType: { type: string }
               amountVnd: { type: integer }
+
     ShowtimeCreateInput:
       type: object
       required: [movieId, roomId, startsAt, prices]
@@ -230,22 +859,41 @@ components:
             type: object
             required: [seatType, amountVnd]
             properties:
-              seatType: { type: string }
+              seatType: { type: string, enum: [standard, vip, couple] }
               amountVnd: { type: integer }
-    ScheduleConflictError:
+
+    BookingCreateInput:
       type: object
+      required: [showtimeId, seatIds]
       properties:
-        error:
+        showtimeId: { type: string, format: uuid }
+        seatIds:
+          type: array
+          items: { type: string, format: uuid }
+        combos:
+          type: array
+          items:
+            type: object
+            properties:
+              productId: { type: string, format: uuid }
+              quantity: { type: integer, minimum: 1 }
+        guestInfo:
           type: object
           properties:
-            code: { type: string, example: SCHEDULE_CONFLICT }
-            message: { type: string }
-            conflictingShowtime:
-              type: object
-              properties:
-                id: { type: string, format: uuid }
-                startsAt: { type: string, format: date-time }
-                endsAt: { type: string, format: date-time }
+            fullName: { type: string }
+            email: { type: string, format: email }
+            phone: { type: string }
+
+    BookingResult:
+      type: object
+      properties:
+        bookingId: { type: string, format: uuid }
+        referenceCode: { type: string }
+        status: { type: string, example: pending }
+        totalAmountVnd: { type: integer }
+        holdExpiresAt: { type: string, format: date-time }
+        holdRemainingSeconds: { type: integer, example: 600 }
+
     Pagination:
       type: object
       properties:
@@ -253,43 +901,44 @@ components:
         limit: { type: integer }
         total: { type: integer }
         totalPages: { type: integer }
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details:
+              type: [array, 'null']
+              items: { type: object }
+
   responses:
-    BadRequest:
+    ValidationError:
       description: Dữ liệu gửi lên không hợp lệ
       content:
         application/json:
-          schema:
-            type: object
-            properties:
-              error:
-                type: object
-                properties:
-                  code: { type: string, example: BAD_REQUEST }
-                  message: { type: string }
-    NotFound:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    UnauthorizedError:
+      description: Chưa xác thực hoặc Token không hợp lệ
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ForbiddenError:
+      description: Không có quyền truy cập phạm vi này
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    NotFoundError:
       description: Tài nguyên không tìm thấy
       content:
         application/json:
-          schema:
-            type: object
-            properties:
-              error:
-                type: object
-                properties:
-                  code: { type: string, example: NOT_FOUND }
-                  message: { type: string }
-  responses:
-    NotImplemented:
-      description: Chức năng chưa được triển khai trong Foundation
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ConflictError:
+      description: Xung đột dữ liệu hoặc trùng lịch/trùng ghế
       content:
         application/json:
-          schema:
-            type: object
-            required: [error]
-            properties:
-              error:
-                type: object
-                required: [code, message]
-                properties:
-                  code: { type: string, const: NOT_IMPLEMENTED }
-                  message: { type: string }
+          schema: { $ref: '#/components/schemas/ErrorResponse' }

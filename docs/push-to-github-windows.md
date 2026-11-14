@@ -1,96 +1,117 @@
-# Đưa Foundation D1–D4 lên GitHub bằng Windows PowerShell
+# Hướng Dẫn Thiết Lập & Làm Việc Trên Windows PowerShell
 
-Repo đã kiểm tra: `https://github.com/trnt-pyu/Cinema-Booking-System` (nhánh mặc định `main`, ban đầu chỉ có README).
+Tài liệu hướng dẫn các thành viên clone, cài đặt môi trường, chạy kiểm thử và đóng góp mã nguồn cho dự án **Cinema Ticket Booking System** trên hệ điều hành Windows.
 
-## 1. Chuẩn bị
+- **Repository chính thức:** `https://github.com/trnt-pyu/Cinema-Booking-System.git`
+- **Nhánh tích hợp chính:** `main`
 
-- Cài Git, Docker Desktop, Node.js **22.22.0 trở lên**.
-- Tải ZIP `Cinema_Foundation_D1-D4.zip` về thư mục Downloads và **Extract All**.
-- Các lệnh sau thực hiện trong Windows PowerShell.
+---
 
-## 2. Clone repo, tạo branch
+## 1. Yêu Cầu Môi Trường
+
+- **Node.js:** Phiên bản LTS `22.22.0 trở lên` (kiểm tra bằng `node -v`).
+- **npm:** Đi kèm Node (kiểm tra bằng `npm -v`).
+- **Git for Windows:** Cài đặt và cấu hình `credential.helper = manager`.
+- **Docker Desktop:** Khởi động và đảm bảo Docker Engine ở trạng thái `Running`.
+
+---
+
+## 2. Clone Repository & Thiết Lập Nhánh
+
+Mở Windows PowerShell:
 
 ```powershell
-cd $HOME\Desktop
+# Clone mã nguồn từ repository chính thức
 git clone https://github.com/trnt-pyu/Cinema-Booking-System.git
 cd Cinema-Booking-System
-git switch -c chore/D-01-foundation
+
+# Tạo nhánh làm việc mới theo đúng quy ước (ví dụ: feat/B-03-movie-api)
+git switch -c feat/ROLE-ISSUE-description
 ```
 
-## 3. Copy đủ các file (bao gồm `.github` và `.gitignore`)
+---
 
-Giả sử ZIP đã được giải nén vào `$HOME\Downloads\Cinema_Foundation_D1-D4` và trong đó có thư mục `cinema-foundation-d1-d4`:
+## 3. Cài Đặt Dependencies Bằng `npm ci`
 
-```powershell
-$src = "$HOME\Downloads\Cinema_Foundation_D1-D4\cinema-foundation-d1-d4"
-Get-ChildItem -LiteralPath $src -Force | Copy-Item -Destination . -Recurse -Force
-```
-
-Nếu giải nén sang vị trí khác, sửa đường dẫn `$src`. Lệnh này cố ý thay thế README mẫu hai dòng hiện có bằng README setup chi tiết.
-
-## 4. Cài dependencies, sinh lockfile
+Repository đã được commit sẵn hai file khóa `backend/package-lock.json` và `frontend/package-lock.json` chuẩn. **Bắt buộc sử dụng lệnh `npm ci`** (thay vì `npm install`) để đảm bảo toàn bộ thành viên và hệ thống GitHub Actions CI cài đặt chính xác 100% cùng phiên bản thư viện:
 
 ```powershell
+# Cài đặt dependencies cho backend
 cd backend
-npm install
+npm ci
 npm run lint
 npm run test:ci
+
+# Cài đặt dependencies cho frontend
 cd ..\frontend
-npm install
+npm ci
 npm run lint
 npm run test:ci
 npm run build
+
 cd ..
 ```
 
-Kết quả cần có: `backend/package-lock.json` và `frontend/package-lock.json` được tạo. Nếu một lệnh báo lỗi, sửa lỗi trước khi mở PR.
+> **Lưu ý:** Lệnh `npm ci` sẽ báo lỗi nếu `package-lock.json` bị thiếu hoặc không khớp với `package.json`. Nếu cần cài thêm thư viện mới, hãy chạy `npm install <package-name>` rồi commit cả `package.json` và `package-lock.json`.
 
-## 5. Chạy Compose và kiểm thử API
+---
 
-Mở Docker Desktop, đợi Docker Engine sẵn sàng, rồi:
+## 4. Chạy Kiểm Thử Môi Trường Docker Compose
+
+Khởi động hệ thống local:
 
 ```powershell
+# Build và chạy các containers
 docker compose up --build -d
+
+# Kiểm tra trạng thái hoạt động
 docker compose ps
+
+# Kiểm tra API kiểm tra sức khỏe
 Invoke-RestMethod http://localhost:3000/api/v1/health
 Invoke-RestMethod http://localhost:3000/api/v1/ready
 ```
 
-Mở `http://localhost:5173` và `http://localhost:5173/booking/demo`.
+Mở trình duyệt:
+- Giao diện chính: `http://localhost:5173`
+- Bảng điều khiển quản trị: `http://localhost:5173/admin`
+- UI Showcase: `http://localhost:5173/ui-showcase`
 
-`GET /api/v1/movies` phải trả `501` có chủ đích: nghiệp vụ chưa được làm trong D1–D4. Kiểm tra phản hồi bằng:
+---
+
+## 5. Quy Trình Commit & Tạo Pull Request
+
+Tuân thủ nghiêm ngặt quy tắc [contributing.md](./contributing.md):
 
 ```powershell
-curl.exe -i http://localhost:3000/api/v1/movies
-```
-
-Xem log nếu có lỗi: `docker compose logs --tail 100 backend`.
-
-## 6. Commit và tạo Pull Request
-
-```powershell
+# Kiểm tra các file thay đổi
 git status
-git add -A
-git commit -m "chore(foundation): initialize React Express PostgreSQL Docker and CI"
-git push -u origin chore/D-01-foundation
+
+# Thêm file và commit theo chuẩn conventional commits
+git add .
+git commit -m "feat(scope): mô tả ngắn gọn nội dung thay đổi (#issue_number)"
+
+# Đẩy branch lên GitHub
+git push -u origin feat/ROLE-ISSUE-description
 ```
 
-Lên trang repository → **Pull requests** → **Compare & pull request** → base `main`, compare `chore/D-01-foundation` → mô tả thay đổi → mời reviewer Role A/B/C → chờ CI xanh → merge vào `main`.
+Sau khi push:
+1. Truy cập [trnt-pyu/Cinema-Booking-System](https://github.com/trnt-pyu/Cinema-Booking-System).
+2. Nhấn **Compare & pull request**.
+3. Điền mô tả theo mẫu PR Template, gắn Issue tương ứng và mời thành viên liên quan review.
+4. Chờ toàn bộ các bài kiểm tra GitHub Actions CI chuyển sang màu xanh (**PASS**) trước khi merge.
 
-Sau merge, ba thành viên còn lại chạy:
+---
 
-```powershell
-git clone https://github.com/trnt-pyu/Cinema-Booking-System.git
-cd Cinema-Booking-System
-```
+## 6. Xử Lý Các Sự Cố Thường Gặp Trên Windows
 
-Nếu đã clone sẵn: `git switch main` và `git pull origin main`.
-
-## Những lỗi thường gặp
-
-- `npm ERR! Unsupported engine`: phiên bản Node chưa đạt 22.22.0.
-- `npm ci` fail trên GitHub Actions: chưa commit package-lock trong cả hai ứng dụng.
-- `port is already allocated`: cổng 3000, 5173 hoặc 5433 đã được ứng dụng khác sử dụng.
-- `/ready` trả 503: kiểm tra `db` đã healthy, DATABASE_URL và migration logs.
-- Docker bị lỗi sau khi sửa package.json: chạy lại `docker compose up --build` và nếu cần xóa volume `backend_node_modules`/`frontend_node_modules` (không xóa PostgreSQL data).
-- `git push` bị từ chối: kiểm tra quyền Write và đăng nhập GitHub bằng credential helper.
+- **`npm ERR! Unsupported engine`:** Phiên bản Node.js hiện tại nhỏ hơn 22.22.0. Hãy tải và cài đặt bản Node.js 22 LTS mới nhất.
+- **`Port is already allocated`:** Cổng 3000, 3001, 3002, 5173 hoặc 5433 đang bị ứng dụng khác chiếm dụng. Kiểm tra bằng lệnh:
+  ```powershell
+  Get-NetTCPConnection -LocalPort 5433,3000,5173
+  ```
+- **Lỗi CRLF / LF line endings:** Cấu hình Git tự động chuẩn hóa ký tự xuống dòng:
+  ```powershell
+  git config --global core.autocrlf true
+  ```
+- **`/ready` trả HTTP 503:** Container database `db` chưa sẵn sàng hoặc migration chưa hoàn tất. Kiểm tra log bằng lệnh `docker compose logs -f db`.
