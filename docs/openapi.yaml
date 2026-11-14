@@ -8,18 +8,12 @@ info:
     Múi giờ chuẩn: Asia/Ho_Chi_Minh (+07:00). Đơn vị tiền tệ: VND.
 
 servers:
-  - url: http://localhost:3000/api/v1
+  - url: http://localhost:3000
     description: Core Service (Auth, Cinema, Movie, Showtime, Booking, Ticket)
-  - url: http://localhost:3001/api/v1
+  - url: http://localhost:3001
     description: Payment Service (Payment Simulator, Idempotency)
-  - url: http://localhost:3002/api/v1
+  - url: http://localhost:3002
     description: Notification Service (Email, Ticket Delivery)
-  - url: http://localhost:3000/internal/v1
-    description: Core Service - Internal Communication
-  - url: http://localhost:3001/internal/v1
-    description: Payment Service - Internal Communication
-  - url: http://localhost:3002/internal/v1
-    description: Notification Service - Internal Communication
 
 security:
   - bearerAuth: []
@@ -28,7 +22,7 @@ paths:
   # ==========================================
   # System Health & Readiness (Role D - Core)
   # ==========================================
-  /health:
+  /api/v1/health:
     get:
       summary: Liveness check
       security: []
@@ -42,7 +36,7 @@ paths:
                 properties:
                   status: { type: string, example: ok }
                   service: { type: string, example: core-service }
-  /ready:
+  /api/v1/ready:
     get:
       summary: Database readiness check
       security: []
@@ -55,7 +49,7 @@ paths:
   # ==========================================
   # Role A - Auth, Users, Cinemas & Rooms
   # ==========================================
-  /auth/register:
+  /api/v1/auth/register:
     post:
       summary: Đăng ký tài khoản Customer
       security: []
@@ -75,7 +69,7 @@ paths:
         '400': { $ref: '#/components/responses/ValidationError' }
         '409': { $ref: '#/components/responses/ConflictError' }
 
-  /auth/verify-email:
+  /api/v1/auth/verify-email:
     post:
       summary: Xác thực email tài khoản
       security: []
@@ -94,7 +88,7 @@ paths:
           description: Email đã được xác thực thành công
         '400': { $ref: '#/components/responses/ValidationError' }
 
-  /auth/login:
+  /api/v1/auth/login:
     post:
       summary: Đăng nhập lấy cặp Access Token và Refresh Token
       security: []
@@ -117,7 +111,7 @@ paths:
                 $ref: '#/components/schemas/AuthTokens'
         '401': { $ref: '#/components/responses/UnauthorizedError' }
 
-  /auth/refresh:
+  /api/v1/auth/refresh:
     post:
       summary: Đổi Refresh Token lấy Access Token mới (kèm rotation)
       security: []
@@ -139,14 +133,14 @@ paths:
                 $ref: '#/components/schemas/AuthTokens'
         '401': { $ref: '#/components/responses/UnauthorizedError' }
 
-  /auth/logout:
+  /api/v1/auth/logout:
     post:
       summary: Đăng xuất và thu hồi Refresh Token
       responses:
         '200':
           description: Đăng xuất thành công
 
-  /users/me:
+  /api/v1/users/me:
     get:
       summary: Lấy hồ sơ tài khoản hiện tại
       responses:
@@ -159,7 +153,7 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/User' }
 
-  /cinemas:
+  /api/v1/cinemas:
     get:
       summary: Lấy danh sách toàn bộ cụm rạp
       security: []
@@ -190,7 +184,7 @@ paths:
         '201':
           description: Tạo cụm rạp thành công
 
-  /cinemas/{cinemaId}/rooms:
+  /api/v1/cinemas/{cinemaId}/rooms:
     get:
       summary: Lấy danh sách phòng chiếu theo rạp
       security: []
@@ -211,7 +205,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Room' }
 
-  /rooms/{roomId}/seats:
+  /api/v1/rooms/{roomId}/seats:
     get:
       summary: Lấy ma trận sơ đồ ghế của phòng
       security: []
@@ -235,7 +229,7 @@ paths:
   # ==========================================
   # Role B - Movies, Showtimes, Prices & Reports
   # ==========================================
-  /movies:
+  /api/v1/movies:
     get:
       summary: Lấy danh sách phim có phân trang và bộ lọc
       security: []
@@ -278,7 +272,7 @@ paths:
         '201':
           description: Phim tạo thành công
 
-  /movies/search:
+  /api/v1/movies/search:
     get:
       summary: Tìm kiếm gợi ý autocomplete phim
       security: []
@@ -294,7 +288,7 @@ paths:
         '200':
           description: Gợi ý phim phù hợp
 
-  /movies/{id}:
+  /api/v1/movies/{id}:
     get:
       summary: Chi tiết phim theo ID
       security: []
@@ -314,7 +308,7 @@ paths:
                   data: { $ref: '#/components/schemas/Movie' }
         '404': { $ref: '#/components/responses/NotFoundError' }
 
-  /showtimes:
+  /api/v1/showtimes:
     get:
       summary: Lấy lịch chiếu suất theo rạp, phim, ngày
       security: []
@@ -358,7 +352,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
 
-  /showtimes/{id}/status:
+  /api/v1/showtimes/{id}/status:
     patch:
       summary: Chuyển đổi trạng thái suất chiếu (draft -> on_sale -> started -> completed)
       parameters:
@@ -379,7 +373,19 @@ paths:
         '200':
           description: Đổi trạng thái thành công
 
-  /reports/revenue:
+  /api/v1/showtimes/{id}/attendees:
+    get:
+      summary: Danh sách khán giả theo suất chiếu dành cho Staff
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách người tham dự và tình trạng check-in
+
+  /api/v1/reports/revenue:
     get:
       summary: Báo cáo doanh thu (theo rạp, phim, khoảng thời gian)
       parameters:
@@ -396,7 +402,7 @@ paths:
         '200':
           description: Số liệu doanh thu
 
-  /reports/occupancy:
+  /api/v1/reports/occupancy:
     get:
       summary: Báo cáo tỷ lệ lấp đầy ghế theo suất chiếu
       responses:
@@ -406,7 +412,7 @@ paths:
   # ==========================================
   # Role C - Bookings, Seat Map & Products (Core:3000)
   # ==========================================
-  /showtimes/{id}/seats:
+  /api/v1/showtimes/{id}/seats:
     get:
       summary: Lấy sơ đồ ghế và trạng thái thời gian thực (10m TTL hold)
       security: []
@@ -427,7 +433,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/SeatAvailability' }
 
-  /products:
+  /api/v1/products:
     get:
       summary: Lấy danh mục bắp nước, combo
       security: []
@@ -435,7 +441,7 @@ paths:
         '200':
           description: Danh mục bắp nước
 
-  /bookings:
+  /api/v1/bookings:
     post:
       summary: Tạo đơn đặt vé, khóa ghế nguyên tử trong 10 phút
       security: []
@@ -460,14 +466,14 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
 
-  /bookings/me:
+  /api/v1/bookings/me:
     get:
       summary: Lịch sử đặt vé của khách hàng
       responses:
         '200':
           description: Danh sách booking của tài khoản
 
-  /bookings/{referenceCode}:
+  /api/v1/bookings/{referenceCode}:
     get:
       summary: Tra cứu chi tiết đơn đặt vé theo mã tham chiếu
       security: []
@@ -480,7 +486,7 @@ paths:
         '200':
           description: Thông tin đơn vé
 
-  /bookings/{id}/cancel:
+  /api/v1/bookings/{id}/cancel:
     post:
       summary: Khách yêu cầu hủy vé (yêu cầu trước giờ chiếu >= 120 phút)
       parameters:
@@ -488,6 +494,16 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
+      requestBody:
+        description: Thông tin xác minh chính chủ tùy chọn (bắt buộc cho Guest không có JWT)
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                referenceCode: { type: string, example: BK-20261115-8891 }
+                email: { type: string, format: email, example: guest@example.com }
       responses:
         '200':
           description: Hủy vé và kích hoạt hoàn tiền thành công
@@ -500,7 +516,7 @@ paths:
   # ==========================================
   # Role C - Payment Simulator (Payment:3001)
   # ==========================================
-  /payments/process:
+  /api/v1/payments/process:
     post:
       summary: Xử lý thanh toán giả lập với Idempotency-Key
       security: []
@@ -528,10 +544,23 @@ paths:
         '409':
           description: Xung đột Idempotency-Key
 
+  /api/v1/payments/{bookingId}:
+    get:
+      summary: Tra cứu kết quả giao dịch thanh toán của đơn đặt vé
+      security: []
+      parameters:
+        - name: bookingId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Chi tiết giao dịch thanh toán
+
   # ==========================================
   # Role D - Tickets, QR & Check-in (Core:3000)
   # ==========================================
-  /tickets/lookup:
+  /api/v1/tickets/lookup:
     get:
       summary: Tra cứu vé cho Guest/Customer
       security: []
@@ -548,7 +577,7 @@ paths:
         '200':
           description: Danh sách vé điện tử
 
-  /tickets/check-in:
+  /api/v1/tickets/check-in:
     post:
       summary: Soát vé qua quét mã QR (Staff/Manager/Admin)
       requestBody:
@@ -617,6 +646,27 @@ paths:
         '200':
           description: Hoàn tiền thành công
 
+  /internal/v1/notifications/send-verification:
+    post:
+      summary: Gửi mã OTP xác thực email từ Core sang Notification Service
+      security:
+        - internalApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, verificationCode]
+              properties:
+                email: { type: string, format: email }
+                fullName: { type: string }
+                verificationCode: { type: string }
+                expiresAt: { type: string, format: date-time }
+      responses:
+        '202':
+          description: Đã tiếp nhận yêu cầu gửi email xác thực
+
   /internal/v1/notifications/send-ticket:
     post:
       summary: Yêu cầu gửi email vé QR từ Core Service sang Notification Service
@@ -648,6 +698,28 @@ paths:
         '202':
           description: Đã tiếp nhận yêu cầu gửi email
 
+  /internal/v1/notifications/send-cancellation:
+    post:
+      summary: Gửi email thông báo hủy vé và hoàn tiền từ Core sang Notification Service
+      security:
+        - internalApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, referenceCode, refundAmountVnd]
+              properties:
+                email: { type: string, format: email }
+                referenceCode: { type: string }
+                movieTitle: { type: string }
+                refundAmountVnd: { type: integer }
+                cancelledAt: { type: string, format: date-time }
+      responses:
+        '202':
+          description: Đã tiếp nhận yêu cầu gửi thông báo hủy vé
+
 components:
   securitySchemes:
     bearerAuth:
@@ -675,7 +747,9 @@ components:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
         role: { type: string, enum: [customer, staff, manager, admin] }
-        cinemaId: { type: string, format: uuid, nullable: true }
+        cinemaId:
+          type: [string, 'null']
+          format: uuid
 
     Cinema:
       type: object
@@ -708,7 +782,9 @@ components:
         seatType: { type: string, enum: [standard, vip, couple] }
         status: { type: string, enum: [available, held, booked] }
         amountVnd: { type: integer }
-        couplePairId: { type: string, format: uuid, nullable: true }
+        couplePairId:
+          type: [string, 'null']
+          format: uuid
 
     Movie:
       type: object
@@ -837,8 +913,7 @@ components:
             code: { type: string }
             message: { type: string }
             details:
-              type: array
-              nullable: true
+              type: [array, 'null']
               items: { type: object }
 
   responses:

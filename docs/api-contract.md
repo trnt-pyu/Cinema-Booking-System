@@ -148,7 +148,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `POST` | `/api/v1/bookings` | Public/Auth | Tạo đơn đặt vé: hỗ trợ Customer hoặc Guest, khóa ghế nguyên tử **10 phút**, kiểm tra ghế đôi theo cặp |
 | `GET` | `/api/v1/bookings/me` | Customer | Lấy lịch sử các đơn đặt vé của người dùng đăng nhập |
 | `GET` | `/api/v1/bookings/:referenceCode` | Public/Auth | Tra cứu chi tiết đơn đặt chỗ qua mã tham chiếu |
-| `POST` | `/api/v1/bookings/:id/cancel` | Customer/Guest | Hủy vé: kiểm tra trước giờ chiếu $\ge 120$ phút; gọi hoàn tiền và giải phóng ghế |
+| `POST` | `/api/v1/bookings/:id/cancel` | Customer/Guest | Hủy vé: kiểm tra trước giờ chiếu $\ge 120$ phút; hỗ trợ Guest xác minh qua body `{ "referenceCode", "email" }`; gọi hoàn tiền và giải phóng ghế |
 
 #### b) Thực thi tại `payment-service:3001` (Cổng Thanh Toán Giả Lập):
 | Method | Endpoint | Quyền hạn | Mô tả |

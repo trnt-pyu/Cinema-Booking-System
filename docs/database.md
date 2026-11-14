@@ -1,25 +1,376 @@
-# Database – Migration phác thảo D1–D4
+# Database – Kiến Trúc Dữ Liệu & Migration (S-02)
 
-Migration sơ khởi chia theo role, chạy theo thứ tự:
+Tài liệu thiết kế toàn diện cơ sở dữ liệu **PostgreSQL 17** cho hệ thống Cinema Ticket Booking System, đáp ứng kiến trúc 3 dịch vụ Express (Core, Payment, Notification) và các quy chuẩn nghiệp vụ đã chốt tại mốc S-02.
 
-1. `001_auth_cinema`: users, cinemas, rooms, seats.
-2. `002_movie_showtime`: movies, showtimes, prices.
-3. `003_booking`: showtime_seats, bookings, booking_seats, products, booking_items, payments.
-4. `004_ticket`: tickets, ticket_checkins.
+---
 
-Các bảng và quan hệ đã có **chỉ ở mức khởi tạo**, chưa phản ánh đầy đủ yêu cầu nghiệp vụ. Không tự sửa migration đã chạy trên DB chung; sau D4 nên tạo migration mới cho thay đổi schema.
+## 1. Sơ Đồ Thực Thể Liên Kết (ERD Toàn Hệ Thống)
 
-## Các điểm còn phải thiết kế
+```mermaid
+erDiagram
+    USERS ||--o{ REFRESH_TOKENS : "has"
+    USERS ||--o{ EMAIL_VERIFICATIONS : "has"
+    CINEMAS ||--o{ ROOMS : "contains"
+    CINEMAS ||--o{ USERS : "employs_staff"
+    ROOMS ||--o{ SEATS : "contains"
+    SEATS ||--o| SEATS : "pairs_couple"
 
-- Khóa chống trùng ghế theo showtime và transaction giữ ghế; phải bảo vệ cả lúc hết hạn/cancel/payment.
-- Ràng buộc suất chiếu không trùng trong cùng phòng.
-- Đặc tả ghế đôi, giá vé và snapshot khi mua.
-- Account verification, refresh token sessions, index cho email/booking lookup.
-- Ràng buộc không ghi hai vé cho cùng một booking_seat, trạng thái QR và check-in.
-- Timezone và quy tắc tính tiền VND.
+    MOVIES ||--o{ SHOWTIMES : "scheduled_in"
+    ROOMS ||--o{ SHOWTIMES : "hosts"
+    SHOWTIMES ||--o{ PRICES : "defines"
+    SHOWTIMES ||--o{ SHOWTIME_SEATS : "allocates"
+    SEATS ||--o{ SHOWTIME_SEATS : "maps_to"
 
-## Lệnh
+    USERS ||--o{ BOOKINGS : "places"
+    SHOWTIMES ||--o{ BOOKINGS : "booked_for"
+    BOOKINGS ||--o{ SHOWTIME_SEATS : "holds"
+    BOOKINGS ||--o{ BOOKING_SEATS : "contains"
+    SHOWTIME_SEATS ||--o{ BOOKING_SEATS : "confirms"
+    PRODUCTS ||--o{ BOOKING_ITEMS : "ordered_in"
+    BOOKINGS ||--o{ BOOKING_ITEMS : "includes"
 
-`cd backend && npm run db:migrate && npm run db:seed`
+    BOOKINGS ||--o{ PAYMENTS : "settled_by"
+    BOOKINGS ||--o{ TICKETS : "issues"
+    BOOKING_SEATS ||--|| TICKETS : "generates"
+    TICKETS ||--o{ TICKET_CHECKINS : "validated_by"
+    USERS ||--o{ TICKET_CHECKINS : "scanned_by"
 
-Các seed đều là dữ liệu **giả**. Xem `db/seeds/00_demo_catalog.cjs`.
+    USERS {
+        uuid id PK
+        string email UK
+        string password_hash
+        string role "customer | staff | manager | admin"
+        boolean is_email_verified
+        uuid cinema_id FK "nullable, for staff and manager"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    REFRESH_TOKENS {
+        uuid id PK
+        uuid user_id FK
+        string token_hash UK
+        timestamp expires_at
+        timestamp revoked_at
+        uuid replaced_by_token_id FK
+        timestamp created_at
+    }
+
+    EMAIL_VERIFICATIONS {
+        uuid id PK
+        string email
+        string code
+        timestamp expires_at
+        timestamp consumed_at
+        timestamp created_at
+    }
+
+    CINEMAS {
+        uuid id PK
+        string name
+        string address
+        timestamp created_at
+    }
+
+    ROOMS {
+        uuid id PK
+        uuid cinema_id FK
+        string name
+        string room_type "2D | 3D | IMAX"
+        timestamp created_at
+    }
+
+    SEATS {
+        uuid id PK
+        uuid room_id FK
+        string row_label
+        int seat_number
+        string seat_type "standard | vip | couple"
+        uuid couple_pair_id FK "nullable"
+    }
+
+    MOVIES {
+        uuid id PK
+        string title
+        int duration_minutes
+        string poster_url
+        text description
+        string genre
+        string rating "P | K | T13 | T16 | T18 | C"
+        string format "2D | 3D | IMAX"
+        string status "now_showing | coming_soon | ended"
+        timestamp created_at
+    }
+
+    SHOWTIMES {
+        uuid id PK
+        uuid movie_id FK
+        uuid room_id FK
+        timestamp starts_at
+        timestamp ends_at
+        int cleaning_buffer_minutes "default 15"
+        string status "draft | on_sale | started | completed"
+        timestamp created_at
+    }
+
+    PRICES {
+        uuid id PK
+        uuid showtime_id FK
+        string seat_type "standard | vip | couple"
+        int amount_vnd
+        timestamp created_at
+    }
+
+    SHOWTIME_SEATS {
+        uuid id PK
+        uuid showtime_id FK
+        uuid seat_id FK
+        string status "available | held | booked"
+        timestamp hold_expires_at
+        uuid held_by_booking_id FK
+    }
+
+    BOOKINGS {
+        uuid id PK
+        uuid user_id FK "nullable for guest"
+        uuid showtime_id FK
+        string reference_code UK
+        string guest_email
+        string guest_phone
+        string status "pending | confirmed | cancelled | expired"
+        int total_amount_vnd
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    BOOKING_SEATS {
+        uuid id PK
+        uuid booking_id FK
+        uuid showtime_seat_id FK
+        int unit_price_vnd
+    }
+
+    PRODUCTS {
+        uuid id PK
+        string name
+        int price_vnd
+        string image_url
+    }
+
+    BOOKING_ITEMS {
+        uuid id PK
+        uuid booking_id FK
+        uuid product_id FK
+        int quantity
+        int unit_price_vnd
+    }
+
+    PAYMENTS {
+        uuid id PK
+        uuid booking_id FK
+        string idempotency_key UK
+        int amount_vnd
+        string status "pending | succeeded | failed | refunded"
+        string provider_reference UK
+        timestamp refunded_at
+        timestamp created_at
+    }
+
+    TICKETS {
+        uuid id PK
+        uuid booking_id FK
+        uuid booking_seat_id FK UK
+        string reference_code UK
+        string qr_code UK
+        string status "valid | checked_in | cancelled"
+        timestamp created_at
+    }
+
+    TICKET_CHECKINS {
+        uuid id PK
+        uuid ticket_id FK
+        uuid staff_user_id FK
+        uuid cinema_id FK
+        timestamp checked_in_at
+    }
+```
+
+---
+
+## 2. Phân Vùng Sở Hữu Bảng Dữ Liệu (Database Ownership)
+
+Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nhưng phân định ranh giới sở hữu (Domain Boundaries) rõ ràng giữa các dịch vụ:
+
+### 2.1. Phân Vùng Thuộc `core-service` (Port 3000)
+- **Role A (Auth & Cinema):** `users`, `refresh_tokens`, `email_verifications`, `cinemas`, `rooms`, `seats`.
+- **Role B (Movie & Showtime):** `movies`, `showtimes`, `prices`.
+- **Role C (Booking & Catalog):** `showtime_seats`, `bookings`, `booking_seats`, `products`, `booking_items`.
+- **Role D (Ticket & Check-in):** `tickets`, `ticket_checkins`.
+- *Quyền hạn:* Đọc/Ghi trực tiếp các bảng trên qua connection pool của Knex.
+
+### 2.2. Phân Vùng Thuộc `payment-service` (Port 3001)
+- **Role C (Payment Domain):** Bảng `payments`.
+- *Quyền hạn độc quyền:* Chỉ có `payment-service` mới được phép ghi vào bảng `payments`.
+- `core-service` không can thiệp trực tiếp vào bảng `payments` mà nhận kết quả thanh toán thông qua API nội bộ `/internal/v1/bookings/:id/payment-result`.
+
+---
+
+## 3. Lịch Sử & Đặc Tả 4 Migration Nền Tảng (Foundation)
+
+Các migration này đã được nạp trên môi trường Foundation, **tuyệt đối không chỉnh sửa trực tiếp** để đảm bảo tương thích ngược:
+
+1. **`20261111000100_auth_cinema.cjs` (Role A):**
+   - Khởi tạo bảng `users` (`id`, `email`, `password_hash`, `role`, `email_verified`, timestamps).
+   - Khởi tạo bảng `cinemas` (`id`, `name`, `address`).
+   - Khởi tạo bảng `rooms` (`id`, `cinema_id`, `name`, `UNIQUE(cinema_id, name)`).
+   - Khởi tạo bảng `seats` (`id`, `room_id`, `row_label`, `seat_number`, `seat_type`, `UNIQUE(room_id, row_label, seat_number)`).
+
+2. **`20261111000200_movie_showtime.cjs` (Role B):**
+   - Khởi tạo bảng `movies` (đã tích hợp đầy đủ các trường: `title`, `duration_minutes`, `poster_url`, `description`, `genre`, `director`, `cast`, `release_date`, `rating`, `format`, `language`, `trailer_url`, `status`, timestamps).
+   - Khởi tạo bảng `showtimes` (`id`, `movie_id`, `room_id`, `starts_at`, `ends_at`, `cleaning_buffer_minutes`, `status`, timestamps, `INDEX(room_id, starts_at)`).
+   - Khởi tạo bảng `prices` (`id`, `showtime_id`, `seat_type`, `amount_vnd`, `UNIQUE(showtime_id, seat_type)`).
+
+3. **`20261111000300_booking.cjs` (Role C):**
+   - Khởi tạo bảng `showtime_seats` (`id`, `showtime_id`, `seat_id`, `status`, `hold_expires_at`, `UNIQUE(showtime_id, seat_id)`).
+   - Khởi tạo bảng `bookings` (`id`, `user_id`, `showtime_id`, `reference_code`, `guest_email`, `status`, `total_amount_vnd`, timestamps).
+   - Khởi tạo bảng `booking_seats` (`id`, `booking_id`, `showtime_seat_id`, `unit_price_vnd`, `UNIQUE(booking_id, showtime_seat_id)`).
+   - Khởi tạo bảng `payments` (`id`, `booking_id`, `amount_vnd`, `status`, `provider_reference`, timestamps).
+   - Khởi tạo bảng `products` (`id`, `name`, `price_vnd`) và `booking_items` (`id`, `booking_id`, `product_id`, `quantity`, `unit_price_vnd`).
+
+4. **`20261111000400_ticket.cjs` (Role D):**
+   - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `reference_code`, `qr_code`, `status`, `created_at`).
+   - Khởi tạo bảng `ticket_checkins` (`id`, `ticket_id`, `staff_user_id`, `cinema_id`, `checked_in_at`).
+
+---
+
+## 4. Thiết Kế Migration Mở Rộng: `005_constraints_and_auth_sessions.cjs`
+
+Để bổ sung đầy đủ các ràng buộc bảo mật, quản lý phiên và hoàn thiện các ca nghiệp vụ chuyên sâu mà không sửa đổi các file cũ, nhóm thiết kế migration mới:
+
+```javascript
+// backend/db/migrations/20261115000500_constraints_and_auth_sessions.cjs
+exports.up = async function (knex) {
+  // 1. Quản lý phiên Refresh Token Rotation & Email Verification (Role A)
+  await knex.schema.createTable('refresh_tokens', (t) => {
+    t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
+    t.uuid('user_id').notNullable().references('id').inTable('users').onDelete('CASCADE');
+    t.string('token_hash', 255).notNullable().unique();
+    t.timestamp('expires_at', { useTz: true }).notNullable();
+    t.timestamp('revoked_at', { useTz: true }).nullable();
+    t.uuid('replaced_by_token_id').nullable();
+    t.timestamps(true, true);
+    t.index(['user_id', 'token_hash']);
+  });
+
+  await knex.schema.createTable('email_verifications', (t) => {
+    t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
+    t.string('email', 255).notNullable();
+    t.string('code', 20).notNullable();
+    t.timestamp('expires_at', { useTz: true }).notNullable();
+    t.timestamp('consumed_at', { useTz: true }).nullable();
+    t.timestamps(true, true);
+    t.index(['email', 'code']);
+  });
+
+  // 2. Bổ sung liên kết phân công cụm rạp cho nhân viên trên bảng users
+  await knex.schema.alterTable('users', (t) => {
+    t.uuid('cinema_id').nullable().references('id').inTable('cinemas').onDelete('SET NULL');
+  });
+
+  // 3. Bổ sung liên kết cặp ghế đôi nguyên tử trên bảng seats
+  await knex.schema.alterTable('seats', (t) => {
+    t.uuid('couple_pair_id').nullable().references('id').inTable('seats').onDelete('SET NULL');
+  });
+
+  // 4. Mở rộng ràng buộc khóa giữ chỗ trên showtime_seats (Role C)
+  await knex.schema.alterTable('showtime_seats', (t) => {
+    t.uuid('held_by_booking_id').nullable().references('id').inTable('bookings').onDelete('SET NULL');
+    t.index(['showtime_id', 'status', 'hold_expires_at']);
+  });
+
+  // 5. Bổ sung số điện thoại khách trên bookings
+  await knex.schema.alterTable('bookings', (t) => {
+    t.string('guest_phone', 20).nullable();
+  });
+
+  // 6. Ràng buộc bảo đảm tính lũy nghiệm và hoàn tiền trên payments (Role C)
+  await knex.schema.alterTable('payments', (t) => {
+    t.string('idempotency_key', 100).nullable().unique();
+    t.timestamp('refunded_at', { useTz: true }).nullable();
+  });
+
+  // 7. Ràng buộc chống phát hành 2 vé cho cùng 1 ghế và index tra cứu QR (Role D)
+  await knex.schema.alterTable('tickets', (t) => {
+    t.unique(['booking_seat_id']); // Mỗi chỗ ngồi chỉ có duy nhất 1 vé hợp lệ
+    t.index(['reference_code']);
+    t.index(['qr_code']);
+  });
+};
+
+exports.down = async function (knex) {
+  await knex.schema.alterTable('tickets', (t) => {
+    t.dropUnique(['booking_seat_id']);
+    t.dropIndex(['reference_code']);
+    t.dropIndex(['qr_code']);
+  });
+  await knex.schema.alterTable('payments', (t) => {
+    t.dropColumn('refunded_at');
+    t.dropUnique(['idempotency_key']);
+    t.dropColumn('idempotency_key');
+  });
+  await knex.schema.alterTable('bookings', (t) => {
+    t.dropColumn('guest_phone');
+  });
+  await knex.schema.alterTable('showtime_seats', (t) => {
+    t.dropColumn('held_by_booking_id');
+  });
+  await knex.schema.alterTable('seats', (t) => {
+    t.dropColumn('couple_pair_id');
+  });
+  await knex.schema.alterTable('users', (t) => {
+    t.dropColumn('cinema_id');
+  });
+  await knex.schema.dropTableIfExists('email_verifications');
+  await knex.schema.dropTableIfExists('refresh_tokens');
+};
+```
+
+---
+
+## 5. Các Cơ Chế Ràng Buộc Nghiệp Vụ Cốt Lõi
+
+### 5.1. Cơ Chế Khóa Ghế Nguyên Tử Chống Trùng (Atomic Seat Hold)
+- **TTL giữ ghế:** Đúng **10 phút** (`600s`).
+- **Xử lý đồng thời (Concurrency Control):**
+  Khi khách hàng gửi yêu cầu đặt chỗ `POST /api/v1/bookings`, backend mở một PostgreSQL Transaction và khóa các hàng liên quan bằng câu lệnh:
+  ```sql
+  SELECT id, status, hold_expires_at
+  FROM showtime_seats
+  WHERE showtime_id = :showtimeId AND seat_id IN (:seatIds)
+  FOR UPDATE;
+  ```
+- **Điều kiện hợp lệ để giữ ghế:**
+  Mỗi ghế phải thỏa mãn:
+  `status = 'available'` HOẶC (`status = 'held'` VÀ `hold_expires_at < NOW()`).
+  Nếu bất kỳ ghế nào đang có `status = 'booked'` hoặc đang bị khách khác giữ (`status = 'held'` và `hold_expires_at >= NOW()`), transaction rollback ngay lập tức và ném lỗi `409 SEAT_ALREADY_HELD`.
+
+### 5.2. Quy Tắc Cặp Ghế Đôi (Couple Seat Rule)
+- Trong bảng `seats`, ghế đôi được cấu hình theo từng cặp: Ghế $A$ có `couple_pair_id = B.id` và ngược lại.
+- Khi kiểm tra danh sách `seatIds` gửi lên: Nếu tồn tại một ghế có `seat_type = 'couple'`, hệ thống kiểm tra bắt buộc phải có mặt cả `couple_pair_id` tương ứng trong payload. Nếu thiếu một trong hai ghế, backend từ chối với lỗi `400 VALIDATION_ERROR` (*"Ghế đôi phải được đặt nguyên cặp"*).
+
+### 5.3. Cơ Chế Chống Trùng Lịch Chiếu Cùng Phòng (Overlap Conflict Validation)
+- Suất chiếu của phim có thời lượng `duration_minutes`. Suất chiếu chiếm dụng phòng từ `starts_at` đến `ends_at = starts_at + duration_minutes + cleaning_buffer_minutes` (mặc định buffer là **15 phút** dọn vệ sinh).
+- Điều kiện giao thoa xung đột giữa suất mới ($S_{new}$) và suất đã có ($S_{existing}$) trong cùng phòng:
+  $$S_{new}.starts\_at < S_{existing}.ends\_at + 15' \quad \text{AND} \quad S_{new}.ends\_at + 15' > S_{existing}.starts\_at$$
+- Backend truy vấn kiểm tra trước khi insert/update. Nếu phát hiện trùng, trả về mã lỗi `409 SHOWTIME_OVERLAP`.
+
+### 5.4. Chống Thanh Toán Lặp Bằng `Idempotency-Key`
+- Mọi request `POST /api/v1/payments/process` bắt buộc phải kèm header `Idempotency-Key` (UUIDv4).
+- Database lưu `idempotency_key` với ràng buộc `UNIQUE`.
+- Nếu Client gửi lại request với cùng `Idempotency-Key`:
+  - Nếu payload giống hệt: Trả về ngay kết quả giao dịch đã thực hiện trước đó (không trừ tiền lần hai).
+  - Nếu payload khác: Trả về lỗi `409 IDEMPOTENCY_CONFLICT`.
+
+### 5.5. Chống Phát Hành Vé Trùng (Single Ticket per Booking Seat)
+- Ràng buộc `UNIQUE(booking_seat_id)` trên bảng `tickets` đảm bảo trong mọi trường hợp (kể cả retry webhook hoặc gọi lặp endpoint), mỗi ghế trong đơn đặt chỉ có tối đa một vé điện tử được phát hành.
+- Khóa soát vé `ticket_checkins`: Nhân viên quét mã QR tại rạp sẽ ghi nhận vào bảng `ticket_checkins`. Nếu vé đã có bản ghi check-in trước đó, hệ thống từ chối với lỗi `409 TICKET_ALREADY_CHECKED_IN` kèm thời điểm và nhân viên đã soát vé.
