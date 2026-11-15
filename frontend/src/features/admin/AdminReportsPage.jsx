@@ -49,12 +49,14 @@ export function AdminReportsPage() {
 
   // Query Occupancy Report
   const { data: occupancyData, isLoading: isOccLoading } = useQuery({
-    queryKey: ['report-occupancy', selectedCinemaId, selectedMovieId, currentRole],
+    queryKey: ['report-occupancy', selectedCinemaId, selectedMovieId, startDate, endDate, currentRole],
     queryFn: () =>
       getOccupancyReport(
         {
           cinemaId: selectedCinemaId || undefined,
           movieId: selectedMovieId || undefined,
+          fromDate: startDate || undefined,
+          toDate: endDate || undefined,
         },
         currentRole
       ),
@@ -64,7 +66,7 @@ export function AdminReportsPage() {
   const occSummary = occupancyData?.summary || { totalSeats: 0, bookedSeats: 0, occupancyRatePercent: 0 };
   const byMovie = revenueData?.byMovie || [];
   const byCinema = revenueData?.byCinema || [];
-  const showtimeList = occupancyData?.showtimes || [];
+  const showtimeList = occupancyData?.byShowtime || occupancyData?.showtimes || [];
 
   const maxMovieRevenue = Math.max(...byMovie.map((m) => m.totalRevenueVnd || 0), 1);
 
@@ -354,3 +356,4 @@ export function AdminReportsPage() {
     </div>
   );
 }
+

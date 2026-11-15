@@ -16,6 +16,19 @@ export const FALLBACK_ROOMS = [
 ];
 
 /**
+ * Trích xuất lỗi chuẩn từ API phản hồi ({ error: { code, message } } hoặc { message })
+ */
+async function parseErrorResponse(res) {
+  const err = await res.json().catch(() => ({}));
+  const errMessage = err?.error?.message || err?.message || `HTTP ${res.status}`;
+  const errCode = err?.error?.code || err?.code;
+  const errorObj = new Error(errMessage);
+  errorObj.status = res.status;
+  errorObj.code = errCode;
+  return errorObj;
+}
+
+/**
  * Tạo phim mới (Admin)
  */
 export async function createMovie(payload) {
@@ -26,12 +39,14 @@ export async function createMovie(payload) {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `HTTP ${res.status}`);
+      throw await parseErrorResponse(res);
     }
     const data = await res.json();
     return data.data;
   } catch (error) {
+    if (error.status && error.status >= 400 && error.status < 500) {
+      throw error;
+    }
     // Fallback CRUD
     const newMovie = {
       id: `mov-${Date.now()}`,
@@ -65,12 +80,14 @@ export async function updateMovie(id, payload) {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `HTTP ${res.status}`);
+      throw await parseErrorResponse(res);
     }
     const data = await res.json();
     return data.data;
   } catch (error) {
+    if (error.status && error.status >= 400 && error.status < 500) {
+      throw error;
+    }
     const idx = localMovies.findIndex((m) => m.id === id);
     if (idx !== -1) {
       localMovies[idx] = { ...localMovies[idx], ...payload };
@@ -89,11 +106,13 @@ export async function deleteMovie(id) {
       method: 'DELETE',
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `HTTP ${res.status}`);
+      throw await parseErrorResponse(res);
     }
     return true;
   } catch (error) {
+    if (error.status && error.status >= 400 && error.status < 500) {
+      throw error;
+    }
     localMovies = localMovies.filter((m) => m.id !== id);
     return true;
   }
@@ -111,7 +130,7 @@ export async function getAdminShowtimes(filters = {}) {
     if (filters.status) query.set('status', filters.status);
 
     const res = await fetch(`${baseURL}/showtimes?${query.toString()}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw await parseErrorResponse(res);
     const body = await res.json();
     if (body?.data) return body.data;
     throw new Error('Invalid response');
@@ -135,11 +154,7 @@ export async function createShowtime(payload) {
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      const errorObj = new Error(err.message || `HTTP ${res.status}`);
-      errorObj.status = res.status;
-      errorObj.code = err.code;
-      throw errorObj;
+      throw await parseErrorResponse(res);
     }
     const data = await res.json();
     return data.data;
@@ -197,21 +212,24 @@ export async function createShowtime(payload) {
 
 /**
  * Cập nhật trạng thái suất chiếu (draft -> on_sale -> started -> completed)
+ * Gọi endpoint chuẩn Backend: PATCH /api/v1/showtimes/:id/status
  */
 export async function updateShowtimeStatus(id, newStatus) {
   try {
-    const res = await fetch(`${baseURL}/showtimes/${id}`, {
+    const res = await fetch(`${baseURL}/showtimes/${id}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: newStatus }),
     });
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `HTTP ${res.status}`);
+      throw await parseErrorResponse(res);
     }
     const data = await res.json();
     return data.data;
   } catch (error) {
+    if (error.status && error.status >= 400 && error.status < 500) {
+      throw error;
+    }
     const idx = localShowtimes.findIndex((s) => s.id === id);
     if (idx !== -1) {
       localShowtimes[idx].status = newStatus;
@@ -223,21 +241,36 @@ export async function updateShowtimeStatus(id, newStatus) {
 
 /**
  * Cập nhật bảng giá cho suất chiếu
+ * Lặp qua mảng prices và gọi POST /api/v1/prices (Backend hỗ trợ upsert onConflict merge)
  */
 export async function updateShowtimePrices(id, prices = []) {
   try {
-    const res = await fetch(`${baseURL}/showtimes/${id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prices }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `HTTP ${res.status}`);
+    await Promise.all(
+      prices.map(async (p) => {
+        const res = await fetch(`${baseURL}/prices`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            showtimeId: id,
+            seatType: p.seatType,
+            amountVnd: Number(p.amountVnd || p.amount_vnd),
+          }),
+        });
+        if (!res.ok) {
+          throw await parseErrorResponse(res);
+        }
+        return res.json();
+      })
+    );
+    const idx = localShowtimes.findIndex((s) => s.id === id);
+    if (idx !== -1) {
+      localShowtimes[idx].prices = prices;
     }
-    const data = await res.json();
-    return data.data;
+    return { id, prices };
   } catch (error) {
+    if (error.status && error.status >= 400 && error.status < 500) {
+      throw error;
+    }
     const idx = localShowtimes.findIndex((s) => s.id === id);
     if (idx !== -1) {
       localShowtimes[idx].prices = prices;
@@ -257,17 +290,24 @@ export async function getRooms(cinemaId) {
 
 /**
  * Lấy báo cáo doanh thu (/api/v1/reports/revenue)
+ * Hỗ trợ tham số fromDate / toDate và header phân quyền x-user-role
  */
 export async function getRevenueReport(params = {}, userRole = 'admin') {
   try {
     const query = new URLSearchParams();
     if (params.cinemaId) query.set('cinemaId', params.cinemaId);
     if (params.movieId) query.set('movieId', params.movieId);
-    if (params.startDate) query.set('startDate', params.startDate);
-    if (params.endDate) query.set('endDate', params.endDate);
+    const fromDate = params.fromDate || params.startDate;
+    const toDate = params.toDate || params.endDate;
+    if (fromDate) query.set('fromDate', fromDate);
+    if (toDate) query.set('toDate', toDate);
 
-    const res = await fetch(`${baseURL}/reports/revenue?${query.toString()}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const res = await fetch(`${baseURL}/reports/revenue?${query.toString()}`, {
+      headers: {
+        'x-user-role': userRole,
+      },
+    });
+    if (!res.ok) throw await parseErrorResponse(res);
     const body = await res.json();
     if (body?.data) return body.data;
     throw new Error('Invalid report response');
@@ -324,78 +364,90 @@ export async function getRevenueReport(params = {}, userRole = 'admin') {
 
 /**
  * Lấy báo cáo tỷ lệ lấp đầy (/api/v1/reports/occupancy)
+ * Hỗ trợ tham số fromDate / toDate và header phân quyền x-user-role
  */
 export async function getOccupancyReport(params = {}, userRole = 'admin') {
   try {
     const query = new URLSearchParams();
     if (params.cinemaId) query.set('cinemaId', params.cinemaId);
     if (params.movieId) query.set('movieId', params.movieId);
+    const fromDate = params.fromDate || params.startDate;
+    const toDate = params.toDate || params.endDate;
+    if (fromDate) query.set('fromDate', fromDate);
+    if (toDate) query.set('toDate', toDate);
     if (params.date) query.set('date', params.date);
 
-    const res = await fetch(`${baseURL}/reports/occupancy?${query.toString()}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const res = await fetch(`${baseURL}/reports/occupancy?${query.toString()}`, {
+      headers: {
+        'x-user-role': userRole,
+      },
+    });
+    if (!res.ok) throw await parseErrorResponse(res);
     const body = await res.json();
     if (body?.data) return body.data;
     throw new Error('Invalid occupancy response');
   } catch (_err) {
+    const showtimeItems = [
+      {
+        showtimeId: 'showtime-001',
+        movieTitle: 'Mai',
+        cinemaName: 'CGV Vincom Đồng Khởi',
+        roomName: 'Phòng Cinema 01 (2D Digital)',
+        startsAt: '2026-11-20T10:00:00+07:00',
+        totalSeats: 48,
+        bookedSeats: 42,
+        occupancyRatePercent: 87.5,
+      },
+      {
+        showtimeId: 'showtime-002',
+        movieTitle: 'Mai',
+        cinemaName: 'CGV Vincom Đồng Khởi',
+        roomName: 'Phòng Cinema 02 (2D Gold Class)',
+        startsAt: '2026-11-20T14:30:00+07:00',
+        totalSeats: 32,
+        bookedSeats: 28,
+        occupancyRatePercent: 87.5,
+      },
+      {
+        showtimeId: 'showtime-004',
+        movieTitle: 'Dune: Hành Tinh Cát - Phần Hai',
+        cinemaName: 'CGV Vincom Đồng Khởi',
+        roomName: 'Phòng IMAX Laser 01',
+        startsAt: '2026-11-20T19:00:00+07:00',
+        totalSeats: 64,
+        bookedSeats: 58,
+        occupancyRatePercent: 90.63,
+      },
+      {
+        showtimeId: 'showtime-003',
+        movieTitle: 'Mai',
+        cinemaName: 'BHD Star Bitexco',
+        roomName: 'Screen 1',
+        startsAt: '2026-11-20T18:00:00+07:00',
+        totalSeats: 40,
+        bookedSeats: 24,
+        occupancyRatePercent: 60.0,
+      },
+      {
+        showtimeId: 'showtime-005',
+        movieTitle: 'Lật Mặt 7: Một Điều Ước',
+        cinemaName: 'Galaxy Cinema Nguyễn Du',
+        roomName: 'Hall A',
+        startsAt: '2026-11-20T13:00:00+07:00',
+        totalSeats: 50,
+        bookedSeats: 35,
+        occupancyRatePercent: 70.0,
+      },
+    ];
+
     const mockOccupancy = {
       summary: {
         totalSeats: 320,
         bookedSeats: 228,
         occupancyRatePercent: 71.25,
       },
-      showtimes: [
-        {
-          showtimeId: 'showtime-001',
-          movieTitle: 'Mai',
-          cinemaName: 'CGV Vincom Đồng Khởi',
-          roomName: 'Phòng Cinema 01 (2D Digital)',
-          startsAt: '2026-11-20T10:00:00+07:00',
-          totalSeats: 48,
-          bookedSeats: 42,
-          occupancyRatePercent: 87.5,
-        },
-        {
-          showtimeId: 'showtime-002',
-          movieTitle: 'Mai',
-          cinemaName: 'CGV Vincom Đồng Khởi',
-          roomName: 'Phòng Cinema 02 (2D Gold Class)',
-          startsAt: '2026-11-20T14:30:00+07:00',
-          totalSeats: 32,
-          bookedSeats: 28,
-          occupancyRatePercent: 87.5,
-        },
-        {
-          showtimeId: 'showtime-004',
-          movieTitle: 'Dune: Hành Tinh Cát - Phần Hai',
-          cinemaName: 'CGV Vincom Đồng Khởi',
-          roomName: 'Phòng IMAX Laser 01',
-          startsAt: '2026-11-20T19:00:00+07:00',
-          totalSeats: 64,
-          bookedSeats: 58,
-          occupancyRatePercent: 90.63,
-        },
-        {
-          showtimeId: 'showtime-003',
-          movieTitle: 'Mai',
-          cinemaName: 'BHD Star Bitexco',
-          roomName: 'Screen 1',
-          startsAt: '2026-11-20T18:00:00+07:00',
-          totalSeats: 40,
-          bookedSeats: 24,
-          occupancyRatePercent: 60.0,
-        },
-        {
-          showtimeId: 'showtime-005',
-          movieTitle: 'Lật Mặt 7: Một Điều Ước',
-          cinemaName: 'Galaxy Cinema Nguyễn Du',
-          roomName: 'Hall A',
-          startsAt: '2026-11-20T13:00:00+07:00',
-          totalSeats: 50,
-          bookedSeats: 35,
-          occupancyRatePercent: 70.0,
-        },
-      ],
+      showtimes: showtimeItems,
+      byShowtime: showtimeItems,
       byCinema: [
         { cinemaId: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', cinemaName: 'CGV Vincom Đồng Khởi', totalSeats: 144, bookedSeats: 128, occupancyRatePercent: 88.89 },
         { cinemaId: '22222222-aaaa-4aaa-aaaa-aaaaaaaaaaaa', cinemaName: 'BHD Star Bitexco', totalSeats: 40, bookedSeats: 24, occupancyRatePercent: 60.0 },
