@@ -5,3 +5,4 @@ export { MovieFilters } from './MovieFilters.jsx';
 export { MovieSearchBar } from './MovieSearchBar.jsx';
 export { MovieListPage } from './MovieListPage.jsx';
 export { MovieDetailPage } from './MovieDetailPage.jsx';
+

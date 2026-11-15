@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { searchMovies } from './movie.api.js';
 import { AgeRatingBadge, FormatBadge } from './MovieBadges.jsx';
 
-export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, diễn viên, thể loại...', className = '' }) {
+export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, diễn viên, thể loại...', className = '', onSearch }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -56,9 +56,14 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (query.trim()) {
+    const trimmed = query.trim();
+    if (trimmed) {
       setIsOpen(false);
-      navigate(`/movies?search=${encodeURIComponent(query.trim())}`);
+      if (typeof onSearch === 'function') {
+        onSearch(trimmed);
+      } else {
+        navigate(`/movies?search=${encodeURIComponent(trimmed)}`);
+      }
     }
   };
 
@@ -196,3 +201,4 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
     </div>
   );
 }
+

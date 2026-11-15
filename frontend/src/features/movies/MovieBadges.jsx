@@ -90,3 +90,4 @@ export function MovieStatusBadge({ status = 'now_showing' }) {
     </span>
   );
 }
+

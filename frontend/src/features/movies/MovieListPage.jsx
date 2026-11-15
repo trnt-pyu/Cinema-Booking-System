@@ -20,6 +20,41 @@ export function MovieListPage() {
     limit: 8,
   });
 
+  // Đồng bộ filters state khi query params trên URL thay đổi (VD: tìm kiếm từ header PublicLayout)
+  useEffect(() => {
+    const nextStatus = searchParams.get('status') || '';
+    const nextSearch = searchParams.get('search') || searchParams.get('q') || '';
+    const nextGenre = searchParams.get('genre') || '';
+    const nextFormat = searchParams.get('format') || '';
+    const nextCinemaId = searchParams.get('cinemaId') || '';
+    const nextDate = searchParams.get('date') || '';
+    const nextPage = Number(searchParams.get('page')) || 1;
+
+    setFilters((prev) => {
+      if (
+        prev.status === nextStatus &&
+        prev.search === nextSearch &&
+        prev.genre === nextGenre &&
+        prev.format === nextFormat &&
+        prev.cinemaId === nextCinemaId &&
+        prev.date === nextDate &&
+        prev.page === nextPage
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        status: nextStatus,
+        search: nextSearch,
+        genre: nextGenre,
+        format: nextFormat,
+        cinemaId: nextCinemaId,
+        date: nextDate,
+        page: nextPage,
+      };
+    });
+  }, [searchParams]);
+
   // Đồng bộ URL params khi filters thay đổi
   useEffect(() => {
     const nextParams = new URLSearchParams();
@@ -80,7 +115,10 @@ export function MovieListPage() {
 
           {/* Autocomplete Search in Hero */}
           <div className="mt-6 max-w-xl">
-            <MovieSearchBar placeholder="Nhập tên phim, diễn viên hoặc thể loại..." />
+            <MovieSearchBar
+              placeholder="Nhập tên phim, diễn viên hoặc thể loại..."
+              onSearch={(term) => setFilters((prev) => ({ ...prev, search: term, page: 1 }))}
+            />
           </div>
         </div>
       </div>
@@ -231,3 +269,4 @@ export function MovieListPage() {
     </div>
   );
 }
+

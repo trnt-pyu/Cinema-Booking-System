@@ -228,7 +228,7 @@ export const FALLBACK_SHOWTIMES = [
 ];
 
 // Helper lọc dữ liệu fallback
-function filterFallbackMovies({ status, genre, format, search, page = 1, limit = 10 }) {
+function filterFallbackMovies({ status, genre, format, search, q: queryParam, page = 1, limit = 10 }) {
   let list = [...FALLBACK_MOVIES];
 
   if (status) {
@@ -240,8 +240,9 @@ function filterFallbackMovies({ status, genre, format, search, page = 1, limit =
   if (format) {
     list = list.filter((m) => m.format?.toLowerCase() === format.toLowerCase());
   }
-  if (search) {
-    const q = search.toLowerCase().trim();
+  const searchTerm = search || queryParam;
+  if (searchTerm) {
+    const q = searchTerm.toLowerCase().trim();
     list = list.filter((m) => m.title.toLowerCase().includes(q) || m.director?.toLowerCase().includes(q) || m.cast?.toLowerCase().includes(q));
   }
 
@@ -273,7 +274,7 @@ export async function getMovies(params = {}) {
     if (params.format) query.set('format', params.format);
     if (params.cinemaId) query.set('cinemaId', params.cinemaId);
     if (params.date) query.set('date', params.date);
-    if (params.search) query.set('search', params.search);
+    if (params.search || params.q) query.set('q', params.search || params.q);
     if (params.page) query.set('page', params.page);
     if (params.limit) query.set('limit', params.limit);
 
@@ -392,3 +393,4 @@ export async function getCinemas() {
     return FALLBACK_CINEMAS;
   }
 }
+

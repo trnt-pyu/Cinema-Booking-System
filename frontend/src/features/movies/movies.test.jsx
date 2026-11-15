@@ -193,3 +193,4 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
     });
   });
 });
+
