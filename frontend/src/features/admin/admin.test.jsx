@@ -1,0 +1,189 @@
+import { describe, it, expect } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  createMovie,
+  updateMovie,
+  deleteMovie,
+  getAdminShowtimes,
+  createShowtime,
+  updateShowtimeStatus,
+  updateShowtimePrices,
+  getRevenueReport,
+  getOccupancyReport,
+  getRooms,
+  FALLBACK_ROOMS,
+} from './admin.api.js';
+import { AdminMoviesPage } from './AdminMoviesPage.jsx';
+import { AdminShowtimesPage } from './AdminShowtimesPage.jsx';
+import { AdminPricesPage } from './AdminPricesPage.jsx';
+import { AdminReportsPage } from './AdminReportsPage.jsx';
+import { routes } from '../../app/router.jsx';
+
+function renderWithProviders(ui) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+    },
+  });
+  return renderToStaticMarkup(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
+  describe('admin.api.js Functions', () => {
+    it('creates a new movie with complete fields', async () => {
+      const payload = {
+        title: 'Phim Test Admin Mới',
+        durationMinutes: 110,
+        genre: 'Kinh dị',
+        rating: 'T18',
+        format: '2D',
+      };
+      const created = await createMovie(payload);
+      expect(created).toBeDefined();
+      expect(created.title).toBe(payload.title);
+      expect(created.durationMinutes).toBe(110);
+      expect(created.status).toBe('now_showing');
+    });
+
+    it('updates movie details', async () => {
+      const updated = await updateMovie('11111111-1111-4111-8111-111111111111', {
+        title: 'Mai (Bản Đặc Biệt)',
+        status: 'ended',
+      });
+      expect(updated.title).toBe('Mai (Bản Đặc Biệt)');
+      expect(updated.status).toBe('ended');
+    });
+
+    it('deletes a movie successfully', async () => {
+      const result = await deleteMovie('66666666-6666-4666-8666-666666666666');
+      expect(result).toBe(true);
+    });
+
+    it('fetches admin showtimes', async () => {
+      const showtimes = await getAdminShowtimes();
+      expect(Array.isArray(showtimes)).toBe(true);
+      expect(showtimes.length).toBeGreaterThan(0);
+    });
+
+    it('detects schedule conflict 409 SHOWTIME_OVERLAP on overlapping showtime', async () => {
+      // Suất showtime-001 bắt đầu 2026-11-20T10:00:00+07:00 tại room-01
+      // Thử tạo một suất khác tại room-01 lúc 10:30 (trùng)
+      const conflictPayload = {
+        movieId: '22222222-2222-4222-8222-222222222222',
+        cinemaId: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+        roomId: 'room-01',
+        startsAt: '2026-11-20T10:30:00+07:00',
+        cleaningBufferMinutes: 15,
+      };
+
+      await expect(createShowtime(conflictPayload)).rejects.toThrow();
+    });
+
+    it('updates showtime status (draft -> on_sale -> started -> completed)', async () => {
+      const updated = await updateShowtimeStatus('showtime-001', 'started');
+      expect(updated.status).toBe('started');
+    });
+
+    it('updates showtime prices array', async () => {
+      const newPrices = [
+        { seatType: 'standard', amountVnd: 100000 },
+        { seatType: 'vip', amountVnd: 130000 },
+        { seatType: 'couple', amountVnd: 240000 },
+      ];
+      const updated = await updateShowtimePrices('showtime-001', newPrices);
+      expect(updated.prices).toEqual(newPrices);
+    });
+
+    it('fetches cinema rooms by cinemaId', async () => {
+      const rooms = await getRooms('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');
+      expect(Array.isArray(rooms)).toBe(true);
+      expect(rooms.length).toBeGreaterThanOrEqual(2);
+      expect(rooms[0].cinemaId).toBe('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');
+    });
+
+    it('fetches revenue report with summary and breakdown', async () => {
+      const report = await getRevenueReport();
+      expect(report.summary).toBeDefined();
+      expect(report.summary.totalRevenueVnd).toBeGreaterThan(0);
+      expect(report.summary.ticketsSold).toBeGreaterThan(0);
+      expect(Array.isArray(report.byMovie)).toBe(true);
+      expect(Array.isArray(report.byCinema)).toBe(true);
+    });
+
+    it('fetches occupancy report with summary and showtime list', async () => {
+      const report = await getOccupancyReport();
+      expect(report.summary).toBeDefined();
+      expect(report.summary.occupancyRatePercent).toBeGreaterThan(0);
+      expect(Array.isArray(report.showtimes)).toBe(true);
+      expect(report.showtimes[0].occupancyRatePercent).toBeDefined();
+    });
+  });
+
+  describe('Admin Component Renders', () => {
+    it('renders AdminMoviesPage with data table, header and buttons', () => {
+      const html = renderWithProviders(<AdminMoviesPage />);
+      expect(html).toContain('Quản Lý Danh Mục Phim');
+      expect(html).toContain('+ Thêm Phim Mới');
+      expect(html).toContain('Tất Cả');
+      expect(html).toContain('Đang Chiếu');
+      expect(html).toContain('admin-movies-page');
+    });
+
+    it('renders AdminShowtimesPage with showtimes table and create button', () => {
+      const html = renderWithProviders(<AdminShowtimesPage />);
+      expect(html).toContain('Quản Lý Lịch Chiếu Suất');
+      expect(html).toContain('+ Tạo Suất Chiếu Mới');
+      expect(html).toContain('Cụm rạp');
+      expect(html).toContain('Trạng thái vận hành');
+      expect(html).toContain('admin-showtimes-page');
+    });
+
+    it('renders AdminPricesPage with price matrix reference and prices table', () => {
+      const html = renderWithProviders(<AdminPricesPage />);
+      expect(html).toContain('Quản Lý Bảng Giá Vé Theo Loại Ghế');
+      expect(html).toContain('Ma Trận Giá Vé Tiêu Chuẩn Tham Khảo');
+      expect(html).toContain('Định Dạng 2D Tiêu Chuẩn');
+      expect(html).toContain('90.000');
+      expect(html).toContain('admin-prices-page');
+    });
+
+    it('renders AdminReportsPage with 4 KPI cards and tab navigation', () => {
+      const html = renderWithProviders(<AdminReportsPage />);
+      expect(html).toContain('Báo Cáo Thống Kê');
+      expect(html).toContain('Tổng Doanh Thu');
+      expect(html).toContain('Số Vé Đã Bán');
+      expect(html).toContain('Đơn Hàng Thành Công');
+      expect(html).toContain('Tỷ Lệ Lấp Đầy Ghế');
+      expect(html).toContain('admin-reports-page');
+    });
+  });
+
+  describe('Router Admin Integration', () => {
+    it('maps all 4 Role B administration routes under /admin', () => {
+      const adminRoute = routes.find((r) => r.path === '/admin');
+      expect(adminRoute).toBeDefined();
+
+      const moviesRoute = adminRoute.children.find((c) => c.path === 'movies');
+      expect(moviesRoute).toBeDefined();
+      expect(moviesRoute.element.type).toBe(AdminMoviesPage);
+
+      const showtimesRoute = adminRoute.children.find((c) => c.path === 'showtimes');
+      expect(showtimesRoute).toBeDefined();
+      expect(showtimesRoute.element.type).toBe(AdminShowtimesPage);
+
+      const pricesRoute = adminRoute.children.find((c) => c.path === 'prices');
+      expect(pricesRoute).toBeDefined();
+      expect(pricesRoute.element.type).toBe(AdminPricesPage);
+
+      const reportsRoute = adminRoute.children.find((c) => c.path === 'reports');
+      expect(reportsRoute).toBeDefined();
+      expect(reportsRoute.element.type).toBe(AdminReportsPage);
+    });
+  });
+});

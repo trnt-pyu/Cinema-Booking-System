@@ -9,6 +9,12 @@ import { SeatMapPreview } from '../features/booking/SeatMapPreview.jsx';
 import { TicketPlaceholder } from '../features/tickets/TicketPlaceholder.jsx';
 import { UiShowcase } from '../features/showcase/UiShowcase.jsx';
 import { AdminPlaceholder } from '../features/admin/AdminPlaceholder.jsx';
+import {
+  AdminMoviesPage,
+  AdminShowtimesPage,
+  AdminPricesPage,
+  AdminReportsPage,
+} from '../features/admin/index.js';
 
 export const routes = [
   {
@@ -43,10 +49,10 @@ export const routes = [
       { path: 'cinemas', element: <AdminPlaceholder title="Quản Lý Cụm Rạp" moduleOwner="Role A (Auth & Cinema)" /> },
       { path: 'rooms', element: <AdminPlaceholder title="Quản Lý Phòng Chiếu & Sơ Đồ Ghế" moduleOwner="Role A (Cinema)" /> },
       { path: 'users', element: <AdminPlaceholder title="Quản Lý Người Dùng & Phân Quyền RBAC" moduleOwner="Role A (Auth)" /> },
-      { path: 'movies', element: <AdminPlaceholder title="Quản Lý Danh Mục Phim" moduleOwner="Role B (Movie)" /> },
-      { path: 'showtimes', element: <AdminPlaceholder title="Quản Lý Lịch Chiếu Suất" moduleOwner="Role B (Showtime)" /> },
-      { path: 'prices', element: <AdminPlaceholder title="Quản Lý Bảng Giá Vé Theo Loại Ghế" moduleOwner="Role B (Pricing)" /> },
-      { path: 'reports', element: <AdminPlaceholder title="Báo Cáo Thống Kê & Doanh Thu" moduleOwner="Role B (Reports)" /> },
+      { path: 'movies', element: <AdminMoviesPage /> },
+      { path: 'showtimes', element: <AdminShowtimesPage /> },
+      { path: 'prices', element: <AdminPricesPage /> },
+      { path: 'reports', element: <AdminReportsPage /> },
       { path: 'bookings', element: <AdminPlaceholder title="Quản Lý Đơn Đặt Chỗ" moduleOwner="Role C (Booking)" /> },
       { path: 'payments', element: <AdminPlaceholder title="Quản Lý Giao Dịch Thanh Toán" moduleOwner="Role C (Payment)" /> },
       { path: 'checkin', element: <AdminPlaceholder title="Quản Lý Soát Vé & Khách Khán Giả" moduleOwner="Role D (Ticket & Check-in)" /> },
