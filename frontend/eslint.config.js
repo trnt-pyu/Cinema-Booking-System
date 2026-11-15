@@ -18,6 +18,11 @@ export default [
         fetch: 'readonly',
         console: 'readonly',
         process: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        URLSearchParams: 'readonly',
+        URL: 'readonly',
+        Intl: 'readonly',
       },
     },
     rules: {

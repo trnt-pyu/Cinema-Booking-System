@@ -1,0 +1,399 @@
+import { useState, useMemo } from 'react';
+import { useParams, Link, useNavigate } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { getMovieById, getShowtimes, getCinemas } from './movie.api.js';
+import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx';
+import { formatVnd } from '../../lib/format.js';
+
+export function MovieDetailPage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  // 7 ngày tiếp theo tính từ hôm nay
+  const dateOptions = useMemo(() => {
+    const list = [];
+    const now = new Date();
+    for (let i = 0; i < 7; i += 1) {
+      const d = new Date(now);
+      d.setDate(d.getDate() + i);
+      const iso = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+      let label = `${d.getDate()}/${d.getMonth() + 1}`;
+      if (i === 0) label = `Hôm nay (${label})`;
+      else if (i === 1) label = `Ngày mai (${label})`;
+      else {
+        const days = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+        label = `${days[d.getDay()]} (${label})`;
+      }
+      list.push({ date: iso, label });
+    }
+    return list;
+  }, []);
+
+  const [selectedDate, setSelectedDate] = useState(dateOptions[0].date);
+  const [selectedCinemaId, setSelectedCinemaId] = useState('');
+  const [showTrailer, setShowTrailer] = useState(false);
+
+  // Query Movie Detail
+  const {
+    data: movie,
+    isLoading: isMovieLoading,
+    isError: isMovieError,
+  } = useQuery({
+    queryKey: ['movie', id],
+    queryFn: () => getMovieById(id),
+  });
+
+  // Query Cinemas
+  const { data: cinemas = [] } = useQuery({
+    queryKey: ['cinemas'],
+    queryFn: getCinemas,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  // Query Showtimes
+  const {
+    data: showtimesResponse,
+    isLoading: isShowtimesLoading,
+  } = useQuery({
+    queryKey: ['showtimes', id, selectedCinemaId, selectedDate],
+    queryFn: () =>
+      getShowtimes({
+        movieId: id,
+        cinemaId: selectedCinemaId || undefined,
+        date: selectedDate || undefined,
+        status: 'on_sale',
+      }),
+    enabled: Boolean(id),
+  });
+
+  const showtimes = showtimesResponse?.data || [];
+
+  // Nhóm suất chiếu theo Cụm rạp
+  const groupedShowtimes = useMemo(() => {
+    const groups = {};
+    showtimes.forEach((st) => {
+      const cId = st.cinemaId || 'default-cinema';
+      const cName = st.cinemaName || 'Cụm Rạp Chiếu Phim';
+      if (!groups[cId]) {
+        groups[cId] = {
+          cinemaId: cId,
+          cinemaName: cName,
+          showtimes: [],
+        };
+      }
+      groups[cId].showtimes.push(st);
+    });
+    return Object.values(groups);
+  }, [showtimes]);
+
+  if (isMovieLoading) {
+    return (
+      <div className="py-12 flex justify-center items-center" data-testid="movie-detail-loading">
+        <div className="text-center space-y-3">
+          <svg className="w-10 h-10 text-blue-600 animate-spin mx-auto" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          <p className="text-sm text-slate-500 font-medium">Đang tải thông tin phim...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (isMovieError || !movie) {
+    return (
+      <div className="py-16 text-center" data-testid="movie-detail-error">
+        <h1 className="text-2xl font-bold text-slate-900">Không tìm thấy thông tin phim</h1>
+        <p className="mt-2 text-sm text-slate-600">Phim bạn đang tìm không tồn tại hoặc đã ngừng phát hành.</p>
+        <Link
+          to="/movies"
+          className="mt-6 inline-block px-5 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-700 transition"
+        >
+          ← Quay lại danh mục phim
+        </Link>
+      </div>
+    );
+  }
+
+  const isComingSoon = movie.status === 'coming_soon';
+
+  const formatTime = (isoString) => {
+    if (!isoString) return '--:--';
+    try {
+      const d = new Date(isoString);
+      return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    } catch (_e) {
+      return isoString;
+    }
+  };
+
+  const getMinPrice = (prices = []) => {
+    if (!prices || prices.length === 0) return 90000;
+    const amounts = prices.map((p) => Number(p.amountVnd || p.amount_vnd || 0)).filter(Boolean);
+    return amounts.length > 0 ? Math.min(...amounts) : 90000;
+  };
+
+  return (
+    <div className="space-y-8 pb-16" data-testid="movie-detail-page">
+      {/* Breadcrumb / Back button */}
+      <div>
+        <Link
+          to="/movies"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 transition"
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          Quay lại danh sách phim
+        </Link>
+      </div>
+
+      {/* Movie Hero Section */}
+      <section className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-6 sm:p-8">
+          {/* Poster Column */}
+          <div className="md:col-span-4 lg:col-span-3">
+            <div className="relative aspect-2/3 rounded-xl overflow-hidden shadow-md bg-slate-100 border border-slate-200">
+              {movie.posterUrl ? (
+                <img
+                  src={movie.posterUrl}
+                  alt={`Poster phim ${movie.title}`}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-4xl">🎬</div>
+              )}
+              <div className="absolute top-3 left-3">
+                <AgeRatingBadge rating={movie.rating} size="md" />
+              </div>
+              <div className="absolute top-3 right-3">
+                <FormatBadge format={movie.format} size="md" />
+              </div>
+            </div>
+
+            {/* Quick Action under Poster */}
+            {movie.trailerUrl && (
+              <button
+                type="button"
+                onClick={() => setShowTrailer(true)}
+                className="mt-4 w-full py-2.5 px-4 rounded-xl border border-rose-300 bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100 flex items-center justify-center gap-2 transition"
+              >
+                <svg className="w-4 h-4 text-rose-600" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+                Xem Trailer Chính Thức
+              </button>
+            )}
+          </div>
+
+          {/* Info Column */}
+          <div className="md:col-span-8 lg:col-span-9 flex flex-col justify-between space-y-6">
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 flex-wrap">
+                <MovieStatusBadge status={movie.status} />
+                <span className="text-xs text-slate-500 font-medium">
+                  {movie.durationMinutes} phút
+                </span>
+                <span>•</span>
+                <span className="text-xs text-slate-500 font-medium">
+                  {movie.language || 'Tiếng Việt'}
+                </span>
+              </div>
+
+              <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 leading-tight">
+                {movie.title}
+              </h1>
+
+              {/* Metadata List */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2 border-t border-slate-100">
+                <div>
+                  <span className="font-semibold text-slate-500 block">Đạo diễn:</span>
+                  <span className="text-slate-800 font-medium">{movie.director || 'Đang cập nhật'}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500 block">Diễn viên:</span>
+                  <span className="text-slate-800 font-medium">{movie.cast || 'Đang cập nhật'}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500 block">Thể loại:</span>
+                  <span className="text-slate-800 font-medium">{movie.genre || 'Đang cập nhật'}</span>
+                </div>
+                <div>
+                  <span className="font-semibold text-slate-500 block">Khởi chiếu:</span>
+                  <span className="text-slate-800 font-medium">{movie.releaseDate || 'Đang cập nhật'}</span>
+                </div>
+              </div>
+
+              {/* Synopsis */}
+              <div className="pt-3 border-t border-slate-100">
+                <h2 className="text-sm font-bold text-slate-900 mb-2">Tóm tắt nội dung</h2>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  {movie.description || 'Chưa có thông tin tóm tắt cho bộ phim này.'}
+                </p>
+              </div>
+            </div>
+
+            {/* CTA Button */}
+            {!isComingSoon ? (
+              <div className="pt-4 border-t border-slate-100 flex items-center gap-4">
+                <a
+                  href="#showtimes"
+                  className="px-6 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-md hover:bg-blue-700 transition"
+                >
+                  🎟️ Xem Lịch Chiếu & Đặt Vé
+                </a>
+              </div>
+            ) : (
+              <div className="p-4 rounded-xl bg-purple-50 border border-purple-200 text-xs text-purple-900">
+                <strong>Phim sắp phát hành:</strong> Lịch chiếu dự kiến sẽ được mở bán trước 3 - 5 ngày khởi chiếu. Hãy đón xem!
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Showtime Section */}
+      <section id="showtimes" className="space-y-6 pt-4" data-testid="movie-showtime-section">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
+              Lịch Chiếu & Đặt Vé
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 mt-1">
+              Chọn ngày, cụm rạp và suất chiếu thuận tiện nhất cho bạn
+            </p>
+          </div>
+        </div>
+
+        {/* Date Selector Tabs */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none" role="tablist">
+          {dateOptions.map((opt) => {
+            const isSelected = opt.date === selectedDate;
+            return (
+              <button
+                key={opt.date}
+                type="button"
+                role="tab"
+                aria-selected={isSelected}
+                onClick={() => setSelectedDate(opt.date)}
+                className={`px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
+                  isSelected
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Cinema Selector Filter */}
+        <div className="flex items-center gap-3 bg-white p-3.5 rounded-xl border border-slate-200">
+          <label htmlFor="cinema-select" className="text-xs font-semibold text-slate-700 shrink-0">
+            Lọc theo rạp:
+          </label>
+          <select
+            id="cinema-select"
+            value={selectedCinemaId}
+            onChange={(e) => setSelectedCinemaId(e.target.value)}
+            className="w-full sm:w-72 px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+          >
+            <option value="">Tất cả các rạp ({cinemas.length})</option>
+            {cinemas.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Showtimes List */}
+        {isShowtimesLoading ? (
+          <div className="bg-white rounded-xl border border-slate-200 p-8 text-center animate-pulse">
+            <p className="text-sm text-slate-500">Đang tìm kiếm các suất chiếu khả dụng...</p>
+          </div>
+        ) : groupedShowtimes.length > 0 ? (
+          <div className="space-y-4">
+            {groupedShowtimes.map((cinemaGroup) => (
+              <div
+                key={cinemaGroup.cinemaId}
+                className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4"
+              >
+                {/* Cinema Header */}
+                <div className="border-b border-slate-100 pb-3">
+                  <h3 className="font-bold text-base text-slate-900 flex items-center gap-2">
+                    <span className="text-blue-600">🏢</span>
+                    {cinemaGroup.cinemaName}
+                  </h3>
+                </div>
+
+                {/* Showtimes Grid */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                  {cinemaGroup.showtimes.map((showtime) => {
+                    const minPrice = getMinPrice(showtime.prices);
+                    return (
+                      <button
+                        key={showtime.id}
+                        type="button"
+                        onClick={() => navigate(`/booking/demo?showtimeId=${showtime.id}&movieId=${movie.id}`)}
+                        className="p-3 rounded-xl border border-slate-200 hover:border-blue-600 hover:bg-blue-50/50 transition text-left group"
+                        data-testid={`showtime-slot-${showtime.id}`}
+                      >
+                        <div className="font-extrabold text-sm text-slate-900 group-hover:text-blue-600 transition">
+                          {formatTime(showtime.startsAt)}
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          ~ {formatTime(showtime.endsAt)}
+                        </div>
+                        <div className="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 truncate">
+                          {showtime.roomName || 'Phòng chiếu'}
+                        </div>
+                        <div className="text-xs font-semibold text-emerald-600 mt-1">
+                          Từ {formatVnd(minPrice)}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="bg-white rounded-xl border border-slate-200 p-10 text-center shadow-xs">
+            <div className="text-3xl mb-2">🎟️</div>
+            <h3 className="font-bold text-slate-900 text-base">Chưa có suất chiếu phù hợp</h3>
+            <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+              Không có suất chiếu nào cho ngày <strong>{selectedDate}</strong> tại rạp bạn đã chọn. Vui lòng chuyển sang ngày hoặc cụm rạp khác.
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* Trailer Modal */}
+      {showTrailer && (
+        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 rounded-2xl max-w-3xl w-full p-4 relative text-white border border-slate-800 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+              <h3 className="font-bold text-sm">Trailer: {movie.title}</h3>
+              <button
+                type="button"
+                onClick={() => setShowTrailer(false)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg"
+                aria-label="Đóng trailer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="aspect-video w-full mt-3 bg-black rounded-lg overflow-hidden flex items-center justify-center">
+              <p className="text-xs text-slate-400 text-center p-6">
+                🎬 Trình phát trailer mẫu cho <strong>{movie.title}</strong>.<br />
+                Đường dẫn liên kết: <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">{movie.trailerUrl}</a>
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

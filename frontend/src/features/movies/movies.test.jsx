@@ -1,0 +1,195 @@
+import { describe, it, expect } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  getMovies,
+  searchMovies,
+  getMovieById,
+  getShowtimes,
+  getCinemas,
+  FALLBACK_MOVIES,
+  FALLBACK_CINEMAS,
+} from './movie.api.js';
+import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx';
+import { MovieCard } from './MovieCard.jsx';
+import { MovieFilters } from './MovieFilters.jsx';
+import { MovieSearchBar } from './MovieSearchBar.jsx';
+import { routes } from '../../app/router.jsx';
+
+function renderWithProviders(ui) {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+    },
+  });
+  return renderToStaticMarkup(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
+  describe('movie.api.js Client & Fallback Safety', () => {
+    it('returns movies with pagination metadata', async () => {
+      const res = await getMovies();
+      expect(res).toBeDefined();
+      expect(Array.isArray(res.data)).toBe(true);
+      expect(res.data.length).toBeGreaterThan(0);
+      expect(res.pagination).toBeDefined();
+      expect(res.pagination.page).toBe(1);
+      expect(res.pagination.total).toBeGreaterThan(0);
+      expect(res.pagination.totalPages).toBeGreaterThanOrEqual(1);
+    });
+
+    it('filters movies by status (now_showing vs coming_soon)', async () => {
+      const nowShowingRes = await getMovies({ status: 'now_showing' });
+      expect(nowShowingRes.data.length).toBeGreaterThan(0);
+      expect(nowShowingRes.data.every((m) => m.status === 'now_showing')).toBe(true);
+
+      const comingSoonRes = await getMovies({ status: 'coming_soon' });
+      expect(comingSoonRes.data.length).toBeGreaterThan(0);
+      expect(comingSoonRes.data.every((m) => m.status === 'coming_soon')).toBe(true);
+    });
+
+    it('filters movies by genre', async () => {
+      const genreRes = await getMovies({ genre: 'Hoạt hình' });
+      expect(genreRes.data.length).toBeGreaterThan(0);
+      expect(genreRes.data.some((m) => m.title.includes('Kung Fu Panda'))).toBe(true);
+    });
+
+    it('searches movies for autocomplete with limit', async () => {
+      const searchRes = await searchMovies('Mai', 5);
+      expect(Array.isArray(searchRes.data)).toBe(true);
+      expect(searchRes.data.length).toBeGreaterThan(0);
+      expect(searchRes.data[0].title).toBe('Mai');
+      expect(searchRes.data[0].rating).toBe('T18');
+      expect(searchRes.data[0].format).toBe('2D');
+    });
+
+    it('returns empty array when search query is blank', async () => {
+      const emptyRes = await searchMovies('   ', 5);
+      expect(emptyRes.data).toEqual([]);
+    });
+
+    it('fetches movie details by id', async () => {
+      const movie = await getMovieById('11111111-1111-4111-8111-111111111111');
+      expect(movie).toBeDefined();
+      expect(movie.title).toBe('Mai');
+      expect(movie.director).toBe('Trấn Thành');
+      expect(movie.durationMinutes).toBe(131);
+    });
+
+    it('fetches showtimes for a movie with prices', async () => {
+      const res = await getShowtimes({ movieId: '11111111-1111-4111-8111-111111111111' });
+      expect(Array.isArray(res.data)).toBe(true);
+      expect(res.data.length).toBeGreaterThan(0);
+      const st = res.data[0];
+      expect(st.startsAt).toBeDefined();
+      expect(st.endsAt).toBeDefined();
+      expect(Array.isArray(st.prices)).toBe(true);
+      expect(st.prices.length).toBeGreaterThan(0);
+    });
+
+    it('fetches cinema list for filtering', async () => {
+      const cinemas = await getCinemas();
+      expect(Array.isArray(cinemas)).toBe(true);
+      expect(cinemas.length).toBeGreaterThanOrEqual(3);
+      expect(cinemas[0].name).toContain('CGV');
+    });
+  });
+
+  describe('MovieBadges Component', () => {
+    it('renders AgeRatingBadge with correct label and colors', () => {
+      const htmlP = renderToStaticMarkup(<AgeRatingBadge rating="P" />);
+      expect(htmlP).toContain('P');
+      expect(htmlP).toContain('bg-emerald-600');
+
+      const htmlT18 = renderToStaticMarkup(<AgeRatingBadge rating="T18" />);
+      expect(htmlT18).toContain('T18');
+      expect(htmlT18).toContain('bg-rose-600');
+
+      const htmlT16 = renderToStaticMarkup(<AgeRatingBadge rating="T16" />);
+      expect(htmlT16).toContain('T16');
+      expect(htmlT16).toContain('bg-orange-600');
+    });
+
+    it('renders FormatBadge with 2D, 3D, and IMAX styles', () => {
+      const html2D = renderToStaticMarkup(<FormatBadge format="2D" />);
+      expect(html2D).toContain('2D');
+
+      const html3D = renderToStaticMarkup(<FormatBadge format="3D" />);
+      expect(html3D).toContain('3D');
+
+      const htmlImax = renderToStaticMarkup(<FormatBadge format="IMAX" />);
+      expect(htmlImax).toContain('IMAX');
+    });
+
+    it('renders MovieStatusBadge for now_showing and coming_soon', () => {
+      const htmlNow = renderToStaticMarkup(<MovieStatusBadge status="now_showing" />);
+      expect(htmlNow).toContain('Đang chiếu');
+
+      const htmlSoon = renderToStaticMarkup(<MovieStatusBadge status="coming_soon" />);
+      expect(htmlSoon).toContain('Sắp chiếu');
+    });
+  });
+
+  describe('MovieCard Component', () => {
+    it('renders complete movie information, poster, and action buttons', () => {
+      const sampleMovie = FALLBACK_MOVIES[0];
+      const html = renderWithProviders(<MovieCard movie={sampleMovie} />);
+
+      expect(html).toContain('Mai');
+      expect(html).toContain('131 phút');
+      expect(html).toContain('T18');
+      expect(html).toContain('2D');
+      expect(html).toContain('Đặt Vé');
+      expect(html).toContain(`/movies/${sampleMovie.id}`);
+    });
+  });
+
+  describe('MovieFilters Component', () => {
+    it('renders status tabs, genre dropdown, format dropdown, and cinema options', () => {
+      const filters = { status: 'now_showing', genre: '', format: '2D', cinemaId: '', date: '' };
+      const html = renderToStaticMarkup(
+        <MovieFilters
+          filters={filters}
+          onChange={() => {}}
+          cinemas={FALLBACK_CINEMAS}
+        />
+      );
+
+      expect(html).toContain('Tất Cả Phim');
+      expect(html).toContain('Đang Chiếu');
+      expect(html).toContain('Sắp Chiếu');
+      expect(html).toContain('Thể loại');
+      expect(html).toContain('Định dạng');
+      expect(html).toContain('Cụm rạp');
+      expect(html).toContain('Ngày chiếu');
+      expect(html).toContain('CGV Vincom Đồng Khởi');
+    });
+  });
+
+  describe('MovieSearchBar Component', () => {
+    it('renders search input with aria accessibility attributes', () => {
+      const html = renderWithProviders(<MovieSearchBar placeholder="Tìm kiếm phim..." />);
+      expect(html).toContain('Tìm kiếm phim...');
+      expect(html).toContain('aria-label="Tìm kiếm phim"');
+      expect(html).toContain('movie-search-bar');
+    });
+  });
+
+  describe('Router Configuration', () => {
+    it('contains routes for /movies and /movies/:id under PublicLayout', () => {
+      const publicRoute = routes[0];
+      expect(publicRoute).toBeDefined();
+
+      const movieRoute = publicRoute.children.find((c) => c.path === '/movies');
+      expect(movieRoute).toBeDefined();
+
+      const detailRoute = publicRoute.children.find((c) => c.path === '/movies/:id');
+      expect(detailRoute).toBeDefined();
+    });
+  });
+});
