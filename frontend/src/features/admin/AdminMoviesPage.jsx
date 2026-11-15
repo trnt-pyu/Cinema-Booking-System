@@ -228,7 +228,12 @@ export function AdminMoviesPage() {
                     <td className="py-3 px-4">
                       <div className="w-10 h-14 rounded-md overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
                         {movie.posterUrl ? (
-                          <img src={movie.posterUrl} alt={movie.title} className="w-full h-full object-cover" />
+                          <img
+                            src={movie.posterUrl}
+                            alt={`Poster phim ${movie.title}`}
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-sm">🎬</div>
                         )}

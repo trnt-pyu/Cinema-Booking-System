@@ -158,6 +158,7 @@ export function MovieDetailPage() {
                 <img
                   src={movie.posterUrl}
                   alt={`Poster phim ${movie.title}`}
+                  loading="lazy"
                   className="w-full h-full object-cover"
                 />
               ) : (
