@@ -22,6 +22,7 @@ exports.up = async function (knex) {
   });
 
   await knex.raw('ALTER TABLE users ADD CONSTRAINT users_id_role_unique UNIQUE (id, role)');
+  await knex.raw("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('customer', 'staff', 'manager', 'admin'))");
 
   await knex.schema.createTable('staff_assignments', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
@@ -41,5 +42,6 @@ exports.down = async function (knex) {
   await knex.schema.dropTableIfExists('staff_assignments');
   await knex.schema.dropTableIfExists('refresh_sessions');
   await knex.schema.dropTableIfExists('email_verification_tokens');
+  await knex.raw('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
   await knex.raw('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_id_role_unique');
 };

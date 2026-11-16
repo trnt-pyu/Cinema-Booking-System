@@ -24,19 +24,14 @@ function sendServiceError(res, error) {
     CONFLICT: [409, 'CONFLICT', 'Email already registered'],
     INVALID_CODE: [400, 'INVALID_CODE', 'Invalid or expired verification code'],
     UNAUTHORIZED: [401, 'UNAUTHORIZED', 'Invalid credentials or refresh token'],
+    EMAIL_NOT_VERIFIED: [403, 'EMAIL_NOT_VERIFIED', 'Email verification is required'],
     UNAVAILABLE: [503, 'AUTH_UNAVAILABLE', 'Authentication service is unavailable'],
   };
   const response = responses[error];
   if (!response) return null;
   return res.status(response[0]).json({
-    error: { code: response[1], message: response[2] },
+    error: { code: response[1], message: response[2], details: null },
   });
-}
-
-function withoutSessionId(tokens) {
-  const publicTokens = { ...tokens };
-  delete publicTokens.sessionId;
-  return publicTokens;
 }
 
 export function createAuthController(authService) {
@@ -56,7 +51,7 @@ export function createAuthController(authService) {
       if (!result.success) return sendValidationError(res, result.error);
       const output = await authService.login(result.data);
       if (sendServiceError(res, output.error)) return;
-      return res.status(200).json({ data: withoutSessionId(output) });
+      return res.status(200).json({ data: output });
     },
 
     async verifyEmail(req, res) {
@@ -72,7 +67,7 @@ export function createAuthController(authService) {
       if (!result.success) return sendValidationError(res, result.error);
       const output = await authService.refresh(result.data);
       if (sendServiceError(res, output.error)) return;
-      return res.status(200).json({ data: withoutSessionId(output) });
+      return res.status(200).json({ data: output });
     },
 
     async logout(req, res) {

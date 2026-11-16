@@ -89,7 +89,7 @@ Hệ thống chính thức chốt phân chia 3 dịch vụ Express độc lập:
   2. `002_movie_showtime`: `movies`, `showtimes`, `prices` (Role B đã hoàn thiện schema chi tiết).
   3. `003_booking`: `showtime_seats`, `bookings`, `booking_seats`, `products`, `booking_items`, `payments`.
   4. `004_ticket`: `tickets`, `ticket_checkins`.
-- **Nguyên tắc:** Tuyệt đối không xóa hay sửa các migration cũ đã merge trên `main`. Mọi bổ sung mới (bảng `refresh_tokens`, `email_verifications`, ràng buộc phân quyền cụm rạp) sẽ được tạo qua file migration tiếp theo (`005_*`).
+- **Nguyên tắc:** Tuyệt đối không xóa hay sửa các migration cũ đã merge trên `main`. Mọi bổ sung mới (bảng `refresh_tokens`, `email_verifications`, ràng buộc phân quyền cụm rạp) sẽ được tạo qua migration timestamp tiếp theo, chạy sau bốn migration Foundation.
 
 ---
 

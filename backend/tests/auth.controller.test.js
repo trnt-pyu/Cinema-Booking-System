@@ -65,4 +65,22 @@ describe('authentication controller', () => {
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ data: { loggedOut: true } });
   });
+
+  it('includes null details in service error responses', async () => {
+    const service = { login: vi.fn().mockResolvedValue({ error: 'UNAUTHORIZED' }) };
+    const res = response();
+
+    await createAuthController(service).login(
+      { body: { email: 'customer@example.com', password: 'Password1' } },
+      res,
+    );
+
+    expect(res.json).toHaveBeenCalledWith({
+      error: {
+        code: 'UNAUTHORIZED',
+        message: 'Invalid credentials or refresh token',
+        details: null,
+      },
+    });
+  });
 });

@@ -139,6 +139,7 @@ paths:
                   data:
                     $ref: '#/components/schemas/AuthTokens'
         '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
 
   /api/v1/auth/refresh:
     post:
@@ -169,6 +170,16 @@ paths:
   /api/v1/auth/logout:
     post:
       summary: Đăng xuất và thu hồi Refresh Token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
       responses:
         '200':
           description: Đăng xuất thành công
@@ -183,6 +194,8 @@ paths:
                     required: [loggedOut]
                     properties:
                       loggedOut: { type: boolean, example: true }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
 
   /api/v1/users/me:
     get:
@@ -953,7 +966,7 @@ components:
       properties:
         error:
           type: object
-          required: [code, message]
+          required: [code, message, details]
           properties:
             code: { type: string }
             message: { type: string }

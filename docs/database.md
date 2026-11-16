@@ -234,7 +234,7 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `rooms` (`id`, `cinema_id`, `name`, `UNIQUE(cinema_id, name)`).
    - Khởi tạo bảng `seats` (`id`, `room_id`, `row_label`, `seat_number`, `seat_type`, `UNIQUE(room_id, row_label, seat_number)`).
 
-2. **`005_auth_sessions_verification_assignments.cjs` (Role A):**
+2. **`20261117000100_auth_sessions_verification_assignments.cjs` (Role A):**
    - Khởi tạo `email_verification_tokens` liên kết với `users`, có mã xác thực, thời hạn và cờ `used`.
    - Khởi tạo `refresh_sessions` với `token_hash` duy nhất, thời hạn, thu hồi và liên kết phiên được thay thế.
    - Khởi tạo `staff_assignments` liên kết người dùng với cụm rạp, vai trò `staff` hoặc `manager`, và khóa duy nhất theo cặp người dùng/rạp.
@@ -260,7 +260,7 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
 ## 4. Thiết Kế Migration Mở Rộng (lịch sử)
 
 Khối thiết kế bên dưới là ghi chú lịch sử cho các ràng buộc nghiệp vụ sẽ được triển khai ở các issue sau. Migration A01 đã triển khai phần Auth/Cinema cần thiết trong
-`backend/db/migrations/005_auth_sessions_verification_assignments.cjs`;
+`backend/db/migrations/20261117000100_auth_sessions_verification_assignments.cjs`;
 không chạy nguyên khối ví dụ này trên database.
 
 ```javascript

@@ -117,7 +117,8 @@ export function createAuthService(database, options = {}) {
       if (!user || !(await verifyPassword(password, user.password_hash))) {
         return { error: 'UNAUTHORIZED' };
       }
-      return issueSession(user);
+      if (!user.email_verified) return { error: 'EMAIL_NOT_VERIFIED' };
+      return withoutSessionId(await issueSession(user));
     },
 
     async verifyEmail({ email, code }) {

@@ -66,6 +66,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 |---|---|---|
 | `400 Bad Request` | `VALIDATION_ERROR` | Dữ liệu đầu vào sai định dạng (Zod validate thất bại). |
 | `401 Unauthorized` | `UNAUTHORIZED` | Thiếu hoặc JWT token hết hạn / không hợp lệ. |
+| `403 Forbidden` | `EMAIL_NOT_VERIFIED` | Tài khoản phải xác thực email trước khi đăng nhập. |
 | `403 Forbidden` | `FORBIDDEN_CINEMA_SCOPE` | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
 | `403 Forbidden` | `FORBIDDEN_ROLE` | Vai trò người dùng không có quyền truy cập endpoint này. |
 | `404 Not Found` | `RESOURCE_NOT_FOUND` | Tài nguyên không tồn tại (`MOVIE_NOT_FOUND`, `SHOWTIME_NOT_FOUND`, etc.). |
@@ -152,6 +153,14 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
     "expiresIn": 900
   }
 }
+// 403 response — email chưa được xác thực
+{
+  "error": {
+    "code": "EMAIL_NOT_VERIFIED",
+    "message": "Email verification is required",
+    "details": null
+  }
+}
 ```
 
 `POST /api/v1/auth/refresh`
@@ -171,7 +180,8 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 {
   "error": {
     "code": "UNAUTHORIZED",
-    "message": "Refresh token không hợp lệ hoặc đã hết hạn."
+    "message": "Refresh token không hợp lệ hoặc đã hết hạn.",
+    "details": null
   }
 }
 ```
@@ -187,7 +197,8 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 {
   "error": {
     "code": "UNAUTHORIZED",
-    "message": "Invalid credentials or refresh token"
+    "message": "Invalid credentials or refresh token",
+    "details": null
   }
 }
 ```
