@@ -30,8 +30,8 @@ describe('Foundation API', () => {
 
   it('mounts auth endpoints under the public auth prefix', async () => {
     const prefixed = await request(app).post('/api/v1/auth/register');
-    expect(prefixed.status).toBe(501);
-    expect(prefixed.body.error.code).toBe('NOT_IMPLEMENTED');
+    expect(prefixed.status).toBe(400);
+    expect(prefixed.body.error.code).toBe('VALIDATION_ERROR');
 
     const unprefixed = await request(app).post('/api/v1/register');
     expect(unprefixed.status).toBe(404);
