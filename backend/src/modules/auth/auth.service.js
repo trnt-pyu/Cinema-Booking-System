@@ -168,11 +168,11 @@ export function createAuthService(database, options = {}) {
     },
 
     async logout({ refreshToken }) {
-      await database('refresh_sessions')
+      const revoked = await database('refresh_sessions')
         .where({ token_hash: hashToken(refreshToken) })
         .whereNull('revoked_at')
         .update({ revoked_at: new Date() });
-      return { loggedOut: true };
+      return revoked === 1 ? { loggedOut: true } : { error: 'UNAUTHORIZED' };
     },
   };
 }
