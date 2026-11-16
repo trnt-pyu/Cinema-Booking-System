@@ -154,9 +154,43 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 }
 ```
 
-`POST /api/v1/auth/refresh` nhận `{ "refreshToken": "<opaque-token>" }` và trả
-về cùng shape token với refresh token mới. `POST /api/v1/auth/logout` thu hồi
-refresh session hiện tại và trả `{ "data": { "loggedOut": true } }`.
+`POST /api/v1/auth/refresh`
+
+```json
+// request
+{ "refreshToken": "<opaque-token>" }
+// 200 response
+{
+  "data": {
+    "accessToken": "<NEW_JWT>",
+    "refreshToken": "<NEW_OPAQUE_TOKEN>",
+    "expiresIn": 900
+  }
+}
+// 401 response — token hết hạn, đã bị thu hồi hoặc không hợp lệ
+{
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "Refresh token không hợp lệ hoặc đã hết hạn."
+  }
+}
+```
+
+`POST /api/v1/auth/logout`
+
+```json
+// request
+{ "refreshToken": "<opaque-token>" }
+// 200 response
+{ "data": { "loggedOut": true } }
+// 401 response — refresh token không hợp lệ
+{
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "Invalid credentials or refresh token"
+  }
+}
+```
 
 ---
 

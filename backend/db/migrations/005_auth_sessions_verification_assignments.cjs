@@ -21,6 +21,8 @@ exports.up = async function (knex) {
     t.index(['user_id', 'expires_at']);
   });
 
+  await knex.raw('ALTER TABLE users ADD CONSTRAINT users_id_role_unique UNIQUE (id, role)');
+
   await knex.schema.createTable('staff_assignments', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('user_id').notNullable().references('id').inTable('users').onDelete('CASCADE');
@@ -29,11 +31,15 @@ exports.up = async function (knex) {
     t.timestamps(true, true);
     t.unique(['user_id', 'cinema_id']);
     t.index(['cinema_id', 'role']);
+    t.foreign(['user_id', 'role']).references(['id', 'role']).inTable('users');
   });
+
+  await knex.raw("ALTER TABLE staff_assignments ADD CONSTRAINT staff_assignments_role_check CHECK (role IN ('staff', 'manager'))");
 };
 
 exports.down = async function (knex) {
   await knex.schema.dropTableIfExists('staff_assignments');
   await knex.schema.dropTableIfExists('refresh_sessions');
   await knex.schema.dropTableIfExists('email_verification_tokens');
+  await knex.raw('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_id_role_unique');
 };
