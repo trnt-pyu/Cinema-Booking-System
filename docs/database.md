@@ -8,10 +8,11 @@ Tài liệu thiết kế toàn diện cơ sở dữ liệu **PostgreSQL 17** cho
 
 ```mermaid
 erDiagram
-    USERS ||--o{ REFRESH_TOKENS : "has"
-    USERS ||--o{ EMAIL_VERIFICATIONS : "has"
+    USERS ||--o{ REFRESH_SESSIONS : "has"
+    USERS ||--o{ EMAIL_VERIFICATION_TOKENS : "has"
+    USERS ||--o{ STAFF_ASSIGNMENTS : "receives"
+    CINEMAS ||--o{ STAFF_ASSIGNMENTS : "contains"
     CINEMAS ||--o{ ROOMS : "contains"
-    CINEMAS ||--o{ USERS : "employs_staff"
     ROOMS ||--o{ SEATS : "contains"
     SEATS ||--o| SEATS : "pairs_couple"
 
@@ -40,29 +41,37 @@ erDiagram
         string email UK
         string password_hash
         string role "customer | staff | manager | admin"
-        boolean is_email_verified
-        uuid cinema_id FK "nullable, for staff and manager"
+        boolean email_verified
         timestamp created_at
         timestamp updated_at
     }
 
-    REFRESH_TOKENS {
+    REFRESH_SESSIONS {
         uuid id PK
         uuid user_id FK
         string token_hash UK
         timestamp expires_at
         timestamp revoked_at
-        uuid replaced_by_token_id FK
+        uuid replaced_by_session_id FK
         timestamp created_at
     }
 
-    EMAIL_VERIFICATIONS {
+    EMAIL_VERIFICATION_TOKENS {
         uuid id PK
-        string email
+        uuid user_id FK
         string code
         timestamp expires_at
-        timestamp consumed_at
+        boolean used
         timestamp created_at
+    }
+
+    STAFF_ASSIGNMENTS {
+        uuid id PK
+        uuid user_id FK
+        uuid cinema_id FK
+        string role "staff | manager"
+        timestamp created_at
+        timestamp updated_at
     }
 
     CINEMAS {
@@ -202,7 +211,7 @@ erDiagram
 Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nhưng phân định ranh giới sở hữu (Domain Boundaries) rõ ràng giữa các dịch vụ:
 
 ### 2.1. Phân Vùng Thuộc `core-service` (Port 3000)
-- **Role A (Auth & Cinema):** `users`, `refresh_tokens`, `email_verifications`, `cinemas`, `rooms`, `seats`.
+- **Role A (Auth & Cinema):** `users`, `refresh_sessions`, `email_verification_tokens`, `staff_assignments`, `cinemas`, `rooms`, `seats`.
 - **Role B (Movie & Showtime):** `movies`, `showtimes`, `prices`.
 - **Role C (Booking & Catalog):** `showtime_seats`, `bookings`, `booking_seats`, `products`, `booking_items`.
 - **Role D (Ticket & Check-in):** `tickets`, `ticket_checkins`.
@@ -215,7 +224,7 @@ Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nh
 
 ---
 
-## 3. Lịch Sử & Đặc Tả 4 Migration Nền Tảng (Foundation)
+## 3. Lịch Sử & Đặc Tả Migration Nền Tảng (Foundation)
 
 Các migration này đã được nạp trên môi trường Foundation, **tuyệt đối không chỉnh sửa trực tiếp** để đảm bảo tương thích ngược:
 
@@ -225,27 +234,34 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `rooms` (`id`, `cinema_id`, `name`, `UNIQUE(cinema_id, name)`).
    - Khởi tạo bảng `seats` (`id`, `room_id`, `row_label`, `seat_number`, `seat_type`, `UNIQUE(room_id, row_label, seat_number)`).
 
-2. **`20261111000200_movie_showtime.cjs` (Role B):**
+2. **`20261117000100_auth_sessions_verification_assignments.cjs` (Role A):**
+   - Khởi tạo `email_verification_tokens` liên kết với `users`, có mã xác thực, thời hạn và cờ `used`.
+   - Khởi tạo `refresh_sessions` với `token_hash` duy nhất, thời hạn, thu hồi và liên kết phiên được thay thế.
+   - Khởi tạo `staff_assignments` liên kết người dùng với cụm rạp, vai trò `staff` hoặc `manager`, và khóa duy nhất theo cặp người dùng/rạp.
+
+3. **`20261111000200_movie_showtime.cjs` (Role B):**
    - Khởi tạo bảng `movies` (đã tích hợp đầy đủ các trường: `title`, `duration_minutes`, `poster_url`, `description`, `genre`, `director`, `cast`, `release_date`, `rating`, `format`, `language`, `trailer_url`, `status`, timestamps).
    - Khởi tạo bảng `showtimes` (`id`, `movie_id`, `room_id`, `starts_at`, `ends_at`, `cleaning_buffer_minutes`, `status`, timestamps, `INDEX(room_id, starts_at)`).
    - Khởi tạo bảng `prices` (`id`, `showtime_id`, `seat_type`, `amount_vnd`, `UNIQUE(showtime_id, seat_type)`).
 
-3. **`20261111000300_booking.cjs` (Role C):**
+4. **`20261111000300_booking.cjs` (Role C):**
    - Khởi tạo bảng `showtime_seats` (`id`, `showtime_id`, `seat_id`, `status`, `hold_expires_at`, `UNIQUE(showtime_id, seat_id)`).
    - Khởi tạo bảng `bookings` (`id`, `user_id`, `showtime_id`, `reference_code`, `guest_email`, `status`, `total_amount_vnd`, timestamps).
    - Khởi tạo bảng `booking_seats` (`id`, `booking_id`, `showtime_seat_id`, `unit_price_vnd`, `UNIQUE(booking_id, showtime_seat_id)`).
    - Khởi tạo bảng `payments` (`id`, `booking_id`, `amount_vnd`, `status`, `provider_reference`, timestamps).
    - Khởi tạo bảng `products` (`id`, `name`, `price_vnd`) và `booking_items` (`id`, `booking_id`, `product_id`, `quantity`, `unit_price_vnd`).
 
-4. **`20261111000400_ticket.cjs` (Role D):**
+5. **`20261111000400_ticket.cjs` (Role D):**
    - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `reference_code`, `qr_code`, `status`, `created_at`).
    - Khởi tạo bảng `ticket_checkins` (`id`, `ticket_id`, `staff_user_id`, `cinema_id`, `checked_in_at`).
 
 ---
 
-## 4. Thiết Kế Migration Mở Rộng: `005_constraints_and_auth_sessions.cjs`
+## 4. Thiết Kế Migration Mở Rộng (lịch sử)
 
-Để bổ sung đầy đủ các ràng buộc bảo mật, quản lý phiên và hoàn thiện các ca nghiệp vụ chuyên sâu mà không sửa đổi các file cũ, nhóm thiết kế migration mới:
+Khối thiết kế bên dưới là ghi chú lịch sử cho các ràng buộc nghiệp vụ sẽ được triển khai ở các issue sau. Migration A01 đã triển khai phần Auth/Cinema cần thiết trong
+`backend/db/migrations/20261117000100_auth_sessions_verification_assignments.cjs`;
+không chạy nguyên khối ví dụ này trên database.
 
 ```javascript
 // backend/db/migrations/20261115000500_constraints_and_auth_sessions.cjs

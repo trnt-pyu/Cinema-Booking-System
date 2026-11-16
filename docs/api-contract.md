@@ -113,6 +113,51 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `GET` | `/api/v1/rooms/:roomId/seats` | Public | Lấy sơ đồ cấu hình ghế của phòng |
 | `POST` | `/api/v1/rooms/:roomId/seats` | Admin/Manager | Khởi tạo / cập nhật ma trận ghế (`standard`, `vip`, `couple`) |
 
+#### Auth request/response examples
+
+`POST /api/v1/auth/register`
+
+```json
+// request
+{ "email": "customer@example.com", "password": "P@ssw0rd123" }
+// 201 response
+{
+  "data": {
+    "userId": "c1f7b9e2-4d5a-4e89-a1b2-c3d4e5f6a7b8",
+    "email": "customer@example.com",
+    "emailVerified": false
+  }
+}
+```
+
+`POST /api/v1/auth/verify-email`
+
+```json
+// request
+{ "email": "customer@example.com", "code": "849201" }
+// 200 response
+{ "data": { "email": "customer@example.com", "emailVerified": true } }
+```
+
+`POST /api/v1/auth/login`
+
+```json
+// request
+{ "email": "customer@example.com", "password": "P@ssw0rd123" }
+// 200 response
+{
+  "data": {
+    "accessToken": "<JWT>",
+    "refreshToken": "<opaque-token>",
+    "expiresIn": 900
+  }
+}
+```
+
+`POST /api/v1/auth/refresh` nhận `{ "refreshToken": "<opaque-token>" }` và trả
+về cùng shape token với refresh token mới. `POST /api/v1/auth/logout` thu hồi
+refresh session hiện tại và trả `{ "data": { "loggedOut": true } }`.
+
 ---
 
 ### 2.2. Role B – Movies, Showtimes, Prices & Reports (`core-service:3000`)

@@ -33,7 +33,7 @@ export function createApp({ database } = {}) {
   });
 
   const api = express.Router();
-  api.use(authRouter);
+  api.use('/auth', authRouter);
   api.use(cinemaRouter);
   api.use(movieRouter);
   api.use(showtimeRouter);
