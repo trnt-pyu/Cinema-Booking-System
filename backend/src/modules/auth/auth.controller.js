@@ -25,6 +25,7 @@ function sendServiceError(res, error) {
     INVALID_CODE: [400, 'INVALID_CODE', 'Invalid or expired verification code'],
     UNAUTHORIZED: [401, 'UNAUTHORIZED', 'Invalid credentials or refresh token'],
     EMAIL_NOT_VERIFIED: [403, 'EMAIL_NOT_VERIFIED', 'Email verification is required'],
+    NOTIFICATION_UNAVAILABLE: [503, 'NOTIFICATION_UNAVAILABLE', 'Verification email could not be sent'],
     UNAVAILABLE: [503, 'AUTH_UNAVAILABLE', 'Authentication service is unavailable'],
   };
   const response = responses[error];

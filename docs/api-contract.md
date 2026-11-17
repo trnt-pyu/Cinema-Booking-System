@@ -97,7 +97,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `POST` | `/api/v1/auth/verify-email` | Public | Xác thực email bằng mã OTP / Token |
 | `POST` | `/api/v1/auth/login` | Public | Đăng nhập lấy cặp Access & Refresh Token |
 | `POST` | `/api/v1/auth/refresh` | Public | Đổi Refresh Token lấy Access Token mới |
-| `POST` | `/api/v1/auth/logout` | Authenticated | Đăng xuất và thu hồi Refresh Token trong DB |
+| `POST` | `/api/v1/auth/logout` | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB |
 | `GET` | `/api/v1/users/me` | Authenticated | Lấy thông tin tài khoản đang đăng nhập |
 | `PATCH`| `/api/v1/users/me` | Authenticated | Cập nhật hồ sơ cá nhân (tên, số điện thoại) |
 | `GET` | `/api/v1/admin/users` | Admin | Quản lý danh sách người dùng (Customer, Staff, Manager) |
@@ -127,6 +127,14 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
     "userId": "c1f7b9e2-4d5a-4e89-a1b2-c3d4e5f6a7b8",
     "email": "customer@example.com",
     "emailVerified": false
+  }
+}
+// 503 response — chưa cấu hình dịch vụ gửi email xác thực
+{
+  "error": {
+    "code": "NOTIFICATION_UNAVAILABLE",
+    "message": "Verification email could not be sent",
+    "details": null
   }
 }
 ```
@@ -187,6 +195,8 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 ```
 
 `POST /api/v1/auth/logout`
+
+Logout không yêu cầu Bearer Access Token: request được xác thực bằng chính `refreshToken` trong body (tương tự token revocation endpoint), nên endpoint được khai báo là public kèm Refresh Token.
 
 ```json
 // request

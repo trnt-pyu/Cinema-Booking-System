@@ -59,7 +59,7 @@ erDiagram
     EMAIL_VERIFICATION_TOKENS {
         uuid id PK
         uuid user_id FK
-        string code
+        string code_hash
         timestamp expires_at
         boolean used
         timestamp created_at
@@ -235,7 +235,7 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `seats` (`id`, `room_id`, `row_label`, `seat_number`, `seat_type`, `UNIQUE(room_id, row_label, seat_number)`).
 
 2. **`20261117000100_auth_sessions_verification_assignments.cjs` (Role A):**
-   - Khởi tạo `email_verification_tokens` liên kết với `users`, có mã xác thực, thời hạn và cờ `used`.
+   - Khởi tạo `email_verification_tokens` liên kết với `users`, có mã xác thực được băm bằng HMAC-SHA256 (`code_hash`), thời hạn và cờ `used`; mã gốc chỉ gửi cho người dùng, không lưu trong database.
    - Khởi tạo `refresh_sessions` với `token_hash` duy nhất, thời hạn, thu hồi và liên kết phiên được thay thế.
    - Khởi tạo `staff_assignments` liên kết người dùng với cụm rạp, vai trò `staff` hoặc `manager`, và khóa duy nhất theo cặp người dùng/rạp.
 

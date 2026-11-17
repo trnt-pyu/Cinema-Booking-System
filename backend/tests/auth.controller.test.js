@@ -66,6 +66,27 @@ describe('authentication controller', () => {
     expect(res.json).toHaveBeenCalledWith({ data: { loggedOut: true } });
   });
 
+  it('returns 503 when verification delivery is unavailable', async () => {
+    const service = {
+      register: vi.fn().mockResolvedValue({ error: 'NOTIFICATION_UNAVAILABLE' }),
+    };
+    const res = response();
+
+    await createAuthController(service).register(
+      { body: { email: 'customer@example.com', password: 'Password1' } },
+      res,
+    );
+
+    expect(res.status).toHaveBeenCalledWith(503);
+    expect(res.json).toHaveBeenCalledWith({
+      error: {
+        code: 'NOTIFICATION_UNAVAILABLE',
+        message: 'Verification email could not be sent',
+        details: null,
+      },
+    });
+  });
+
   it('includes null details in service error responses', async () => {
     const service = { login: vi.fn().mockResolvedValue({ error: 'UNAUTHORIZED' }) };
     const res = response();

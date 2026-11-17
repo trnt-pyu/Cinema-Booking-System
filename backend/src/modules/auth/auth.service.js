@@ -7,8 +7,20 @@ const ACCESS_TOKEN_TTL_SECONDS = 900;
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const VERIFICATION_CODE_TTL_MS = 15 * 60 * 1000;
 
+class NotificationUnavailableError extends Error {
+  constructor(cause) {
+    super('Verification code sender is not configured or unavailable', { cause });
+    this.code = 'NOTIFICATION_UNAVAILABLE';
+  }
+}
+
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function hashVerificationCode(code, pepper) {
+  if (!pepper) throw new Error('A verification code pepper is not configured');
+  return crypto.createHmac('sha256', pepper).update(String(code)).digest('hex');
 }
 
 async function hashPassword(password) {
@@ -58,7 +70,9 @@ function withoutSessionId(tokens) {
 
 export function createAuthService(database, options = {}) {
   const secret = options.jwtSecret || process.env.AUTH_JWT_SECRET;
-  const sendVerificationCode = options.sendVerificationCode || (async () => {});
+  const verificationPepper =
+    options.verificationCodePepper || process.env.AUTH_VERIFICATION_PEPPER || secret;
+  const sendVerificationCode = options.sendVerificationCode;
 
   if (!database) {
     return {
@@ -88,8 +102,10 @@ export function createAuthService(database, options = {}) {
 
   return {
     async register({ email, password }) {
+      if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
       const passwordHash = await hashPassword(password);
       const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      const codeHash = hashVerificationCode(code, verificationPepper);
       try {
         return await database.transaction(async (trx) => {
           const [user] = await trx('users').insert({
@@ -100,14 +116,21 @@ export function createAuthService(database, options = {}) {
           }).returning(['id']);
           await trx('email_verification_tokens').insert({
             user_id: user.id,
-            code,
+            code_hash: codeHash,
             expires_at: new Date(Date.now() + VERIFICATION_CODE_TTL_MS),
           });
-          await sendVerificationCode({ email, code });
+          try {
+            await sendVerificationCode({ email, code });
+          } catch (error) {
+            throw new NotificationUnavailableError(error);
+          }
           return { userId: user.id };
         });
       } catch (error) {
         if (error?.code === '23505') return { error: 'CONFLICT' };
+        if (error?.code === 'NOTIFICATION_UNAVAILABLE') {
+          return { error: 'NOTIFICATION_UNAVAILABLE' };
+        }
         throw error;
       }
     },
@@ -125,7 +148,11 @@ export function createAuthService(database, options = {}) {
       const user = await database('users').where({ email }).first();
       if (!user) return { error: 'INVALID_CODE' };
       const token = await database('email_verification_tokens')
-        .where({ user_id: user.id, code, used: false })
+        .where({
+          user_id: user.id,
+          code_hash: hashVerificationCode(code, verificationPepper),
+          used: false,
+        })
         .where('expires_at', '>', new Date())
         .orderBy('created_at', 'desc')
         .first();

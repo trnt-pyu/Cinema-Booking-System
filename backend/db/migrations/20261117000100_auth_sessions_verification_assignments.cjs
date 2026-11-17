@@ -2,12 +2,12 @@ exports.up = async function (knex) {
   await knex.schema.createTable('email_verification_tokens', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('user_id').notNullable().references('id').inTable('users').onDelete('CASCADE');
-    t.string('code', 255).notNullable();
+    t.string('code_hash', 255).notNullable();
     t.timestamp('expires_at', { useTz: true }).notNullable();
     t.boolean('used').notNullable().defaultTo(false);
     t.timestamp('created_at', { useTz: true }).notNullable().defaultTo(knex.fn.now());
     t.index(['user_id', 'expires_at']);
-    t.index(['code']);
+    t.index(['user_id', 'code_hash']);
   });
 
   await knex.schema.createTable('refresh_sessions', (t) => {
