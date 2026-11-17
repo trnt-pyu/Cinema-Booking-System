@@ -153,3 +153,11 @@ npm run build
 ```
 
 Kiểm tra `/ui-showcase` ở 3 breakpoint: **360px** (một cột), **768px** (hai cột), **1280px** (ba cột, bảng full-width).
+
+---
+
+## 6. Ảnh Minh Chứng UI Showcase
+
+- [Mobile 360px](evidence/A-02/ui-showcase-360.png)
+- [Tablet 768px](evidence/A-02/ui-showcase-768.png)
+- [Desktop 1280px](evidence/A-02/ui-showcase-1280.png)

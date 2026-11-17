@@ -199,7 +199,7 @@ export function UiShowcase() {
       {/* ── Label ──────────────────────────────────── */}
       <Section title="Label">
         <div className="flex items-center gap-4 max-w-md">
-          <Label htmlFor="label-demo">Tên rạp</Label>
+          <Label htmlFor="label-demo" className="shrink-0 whitespace-nowrap">Tên rạp</Label>
           <input
             id="label-demo"
             className="peer flex h-10 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
