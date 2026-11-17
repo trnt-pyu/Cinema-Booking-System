@@ -16,6 +16,7 @@ export default [
         window: 'readonly',
         document: 'readonly',
         fetch: 'readonly',
+        FormData: 'readonly',
         console: 'readonly',
         process: 'readonly',
       },
