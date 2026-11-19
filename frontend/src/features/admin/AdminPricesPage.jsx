@@ -17,7 +17,7 @@ export function AdminPricesPage() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  const { data: showtimes = [], isLoading } = useQuery({
+  const { data: showtimes = [], isLoading, isError: pricesFailed, error: pricesError } = useQuery({
     queryKey: ['admin-showtimes-prices'],
     queryFn: () => getAdminShowtimes(),
   });
@@ -71,6 +71,11 @@ export function AdminPricesPage() {
 
   return (
     <div className="space-y-6" data-testid="admin-prices-page">
+      {pricesFailed && (
+        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
+          Không tải được bảng giá từ API: {pricesError?.message || 'Lỗi không xác định'}
+        </div>
+      )}
       {/* Toast Alert */}
       {toast && (
         <div className="fixed top-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold bg-emerald-50 text-emerald-800 border-emerald-200 flex items-center gap-2 animate-in fade-in">

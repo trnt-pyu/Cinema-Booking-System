@@ -22,7 +22,7 @@ export function AdminShowtimesPage() {
   const { data: movies = [] } = useQuery({
     queryKey: ['admin-movies-all'],
     queryFn: async () => {
-      const res = await getMovies({ limit: 100 });
+      const res = await getMovies({ limit: 50 });
       return res?.data || [];
     },
   });
@@ -32,7 +32,7 @@ export function AdminShowtimesPage() {
     queryFn: getCinemas,
   });
 
-  const { data: showtimes = [], isLoading } = useQuery({
+  const { data: showtimes = [], isLoading, isError: showtimesFailed, error: showtimesError } = useQuery({
     queryKey: ['admin-showtimes', selectedCinemaId, selectedMovieId, statusFilter],
     queryFn: () =>
       getAdminShowtimes({
@@ -46,7 +46,7 @@ export function AdminShowtimesPage() {
   const defaultStartsAt = () => {
     const d = new Date();
     d.setHours(d.getHours() + 2, 0, 0, 0);
-    return d.toISOString().slice(0, 16);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
   };
 
   const [formCinemaId, setFormCinemaId] = useState('');
@@ -70,6 +70,7 @@ export function AdminShowtimesPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-showtimes'] });
       queryClient.invalidateQueries({ queryKey: ['showtimes'] });
+      setStatusFilter('draft');
       setIsModalOpen(false);
       setOverlapError(null);
       showToast('Đã tạo suất chiếu mới thành công!');
@@ -151,6 +152,11 @@ export function AdminShowtimesPage() {
 
   return (
     <div className="space-y-6" data-testid="admin-showtimes-page">
+      {showtimesFailed && (
+        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
+          Không tải được suất chiếu từ API: {showtimesError?.message || 'Lỗi không xác định'}
+        </div>
+      )}
       {/* Toast Alert */}
       {toast && (
         <div
