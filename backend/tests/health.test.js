@@ -23,7 +23,7 @@ describe('Foundation API', () => {
   });
 
   it('unimplemented endpoint returns explicit 501', async () => {
-    const res = await request(app).get('/api/v1/movies');
+    const res = await request(app).get('/api/v1/cinemas');
     expect(res.status).toBe(501);
     expect(res.body.error.code).toBe('NOT_IMPLEMENTED');
   });

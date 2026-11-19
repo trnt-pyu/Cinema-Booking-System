@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { NavLink, Link, Outlet } from 'react-router';
+import { NavLink, Link, Outlet, useNavigate } from 'react-router';
 
 export function PublicLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const navigate = useNavigate();
 
   const navLinks = [
     { to: '/', label: 'Trang chủ', end: true },
@@ -61,7 +62,16 @@ export function PublicLayout() {
             {/* Right Action Area */}
             <div className="hidden lg:flex items-center gap-3">
               {/* Quick Search */}
-              <div className="relative">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (searchQuery.trim()) {
+                    navigate(`/movies?search=${encodeURIComponent(searchQuery.trim())}`);
+                    setSearchQuery('');
+                  }
+                }}
+                className="relative"
+              >
                 <input
                   type="text"
                   placeholder="Tìm phim, rạp..."
@@ -72,7 +82,7 @@ export function PublicLayout() {
                 <svg className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
-              </div>
+              </form>
 
               {/* Admin Portal Link */}
               <Link

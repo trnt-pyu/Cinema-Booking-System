@@ -1,0 +1,496 @@
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { getMovies, getCinemas } from '../movies/movie.api.js';
+import { getAdminShowtimes, createShowtime, updateShowtimeStatus, getRooms } from './admin.api.js';
+import { formatVnd } from '../../lib/format.js';
+
+export function AdminShowtimesPage() {
+  const queryClient = useQueryClient();
+  const [selectedCinemaId, setSelectedCinemaId] = useState('');
+  const [selectedMovieId, setSelectedMovieId] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [overlapError, setOverlapError] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  // Queries
+  const { data: movies = [] } = useQuery({
+    queryKey: ['admin-movies-all'],
+    queryFn: async () => {
+      const res = await getMovies({ limit: 100 });
+      return res?.data || [];
+    },
+  });
+
+  const { data: cinemas = [] } = useQuery({
+    queryKey: ['cinemas'],
+    queryFn: getCinemas,
+  });
+
+  const { data: showtimes = [], isLoading } = useQuery({
+    queryKey: ['admin-showtimes', selectedCinemaId, selectedMovieId, statusFilter],
+    queryFn: () =>
+      getAdminShowtimes({
+        cinemaId: selectedCinemaId || undefined,
+        movieId: selectedMovieId || undefined,
+        status: statusFilter || undefined,
+      }),
+  });
+
+  // Form State
+  const defaultStartsAt = () => {
+    const d = new Date();
+    d.setHours(d.getHours() + 2, 0, 0, 0);
+    return d.toISOString().slice(0, 16);
+  };
+
+  const [formCinemaId, setFormCinemaId] = useState('');
+  const [formRoomId, setFormRoomId] = useState('');
+  const [formMovieId, setFormMovieId] = useState('');
+  const [formStartsAt, setFormStartsAt] = useState(defaultStartsAt());
+  const [formBufferMin, setFormBufferMin] = useState(15);
+  const [formStandardPrice, setFormStandardPrice] = useState(90000);
+  const [formVipPrice, setFormVipPrice] = useState(120000);
+  const [formCouplePrice, setFormCouplePrice] = useState(220000);
+
+  const { data: availableRooms = [] } = useQuery({
+    queryKey: ['rooms', formCinemaId],
+    queryFn: () => getRooms(formCinemaId),
+    enabled: Boolean(formCinemaId),
+  });
+
+  // Mutations
+  const createMutation = useMutation({
+    mutationFn: (payload) => createShowtime(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-showtimes'] });
+      queryClient.invalidateQueries({ queryKey: ['showtimes'] });
+      setIsModalOpen(false);
+      setOverlapError(null);
+      showToast('Đã tạo suất chiếu mới thành công!');
+    },
+    onError: (err) => {
+      if (err.status === 409 || err.code === 'SHOWTIME_OVERLAP') {
+        setOverlapError(err.message || 'Xung đột lịch chiếu: Phòng chiếu này đã có suất chiếu khác trong khung giờ đã chọn (+15 phút dọn dẹp). Vui lòng chọn khung giờ khác!');
+      } else {
+        setOverlapError(`Lỗi hệ thống: ${err.message}`);
+      }
+    },
+  });
+
+  const statusMutation = useMutation({
+    mutationFn: ({ id, nextStatus }) => updateShowtimeStatus(id, nextStatus),
+    onSuccess: (_data, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-showtimes'] });
+      queryClient.invalidateQueries({ queryKey: ['showtimes'] });
+      showToast(`Đã chuyển trạng thái suất chiếu thành "${vars.nextStatus}"`);
+    },
+    onError: (err) => showToast(`Lỗi chuyển trạng thái: ${err.message}`, 'error'),
+  });
+
+  const handleOpenCreate = () => {
+    setFormCinemaId(cinemas[0]?.id || '');
+    setFormMovieId(movies[0]?.id || '');
+    setFormStartsAt(defaultStartsAt());
+    setFormBufferMin(15);
+    setFormStandardPrice(90000);
+    setFormVipPrice(120000);
+    setFormCouplePrice(220000);
+    setOverlapError(null);
+    setIsModalOpen(true);
+  };
+
+  const handleCreateSubmit = (e) => {
+    e.preventDefault();
+    setOverlapError(null);
+
+    const startsAtIso = new Date(formStartsAt).toISOString();
+    createMutation.mutate({
+      movieId: formMovieId,
+      cinemaId: formCinemaId,
+      roomId: formRoomId || availableRooms[0]?.id,
+      startsAt: startsAtIso,
+      cleaningBufferMinutes: Number(formBufferMin),
+      prices: [
+        { seatType: 'standard', amountVnd: Number(formStandardPrice) },
+        { seatType: 'vip', amountVnd: Number(formVipPrice) },
+        { seatType: 'couple', amountVnd: Number(formCouplePrice) },
+      ],
+    });
+  };
+
+  const renderStatusBadge = (status) => {
+    const map = {
+      draft: { label: 'Bản Nháp (draft)', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
+      on_sale: { label: 'Đang Mở Bán (on_sale)', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+      started: { label: 'Đang Chiếu (started)', cls: 'bg-blue-100 text-blue-800 border-blue-300' },
+      completed: { label: 'Hoàn Tất (completed)', cls: 'bg-slate-100 text-slate-700 border-slate-300' },
+    };
+    const item = map[status] || { label: status, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+    return (
+      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${item.cls}`}>
+        {item.label}
+      </span>
+    );
+  };
+
+  const formatDateTime = (iso) => {
+    if (!iso) return 'N/A';
+    try {
+      const d = new Date(iso);
+      return `${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false })} · ${d.toLocaleDateString('vi-VN')}`;
+    } catch (_e) {
+      return iso;
+    }
+  };
+
+  return (
+    <div className="space-y-6" data-testid="admin-showtimes-page">
+      {/* Toast Alert */}
+      {toast && (
+        <div
+          className={`fixed top-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold flex items-center gap-2 animate-in fade-in ${
+            toast.type === 'error'
+              ? 'bg-rose-50 text-rose-800 border-rose-200'
+              : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+          }`}
+        >
+          <span>{toast.type === 'error' ? '❌' : '✅'}</span>
+          <span>{toast.message}</span>
+        </div>
+      )}
+
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="p-2 rounded-lg bg-indigo-50 text-indigo-600 text-lg">🗓️</span>
+            <h2 className="text-xl font-bold text-slate-900">Quản Lý Lịch Chiếu Suất</h2>
+          </div>
+          <p className="text-xs text-slate-500 mt-1">
+            Điều phối lịch chiếu phòng, kiểm tra chống trùng lịch (+15 phút dọn phòng) và bảng giá ghế.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleOpenCreate}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-sm transition shrink-0"
+        >
+          <span>+ Tạo Suất Chiếu Mới</span>
+        </button>
+      </div>
+
+      {/* Filters Bar */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div>
+          <label className="block font-semibold text-slate-600 mb-1">Cụm rạp</label>
+          <select
+            value={selectedCinemaId}
+            onChange={(e) => setSelectedCinemaId(e.target.value)}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none"
+          >
+            <option value="">Tất cả các rạp</option>
+            {cinemas.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block font-semibold text-slate-600 mb-1">Bộ phim</label>
+          <select
+            value={selectedMovieId}
+            onChange={(e) => setSelectedMovieId(e.target.value)}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none"
+          >
+            <option value="">Tất cả các phim</option>
+            {movies.map((m) => (
+              <option key={m.id} value={m.id}>{m.title}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block font-semibold text-slate-600 mb-1">Trạng thái vận hành</label>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none"
+          >
+            <option value="">Tất cả trạng thái</option>
+            <option value="draft">Bản nháp (draft)</option>
+            <option value="on_sale">Đang mở bán (on_sale)</option>
+            <option value="started">Đang chiếu (started)</option>
+            <option value="completed">Đã hoàn tất (completed)</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Showtimes Table */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        {isLoading ? (
+          <div className="p-8 text-center text-sm text-slate-500">Đang tải danh sách suất chiếu...</div>
+        ) : showtimes.length === 0 ? (
+          <div className="p-12 text-center text-slate-500">
+            <p className="text-base font-semibold">Chưa có suất chiếu nào phù hợp bộ lọc</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                <tr>
+                  <th className="py-3 px-4">Tên Phim</th>
+                  <th className="py-3 px-4">Cụm Rạp & Phòng</th>
+                  <th className="py-3 px-4">Khung Giờ Chiếu</th>
+                  <th className="py-3 px-4">Bảng Giá Ghế</th>
+                  <th className="py-3 px-4">Trạng Thái</th>
+                  <th className="py-3 px-4 text-right">Chuyển Trạng Thái</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-800 font-medium">
+                {showtimes.map((st) => (
+                  <tr key={st.id} className="hover:bg-slate-50/70 transition">
+                    <td className="py-3 px-4 max-w-xs">
+                      <div className="font-bold text-slate-900 truncate">{st.movieTitle || 'Phim'}</div>
+                      <div className="text-[11px] text-slate-400">ID: {st.id}</div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="font-semibold text-slate-800">{st.cinemaName || 'CGV Cinema'}</div>
+                      <div className="text-slate-500 text-[11px]">{st.roomName || 'Phòng 1'}</div>
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <div className="font-bold text-slate-900">{formatDateTime(st.startsAt)}</div>
+                      <div className="text-[11px] text-slate-400">đến {formatDateTime(st.endsAt)}</div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex flex-col gap-0.5 text-[11px]">
+                        {st.prices?.map((p) => (
+                          <span key={p.seatType || p.id} className="text-slate-600">
+                            <strong className="capitalize">{p.seatType}</strong>: {formatVnd(p.amountVnd || p.amount_vnd)}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      {renderStatusBadge(st.status)}
+                    </td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                      {st.status === 'draft' && (
+                        <button
+                          type="button"
+                          onClick={() => statusMutation.mutate({ id: st.id, nextStatus: 'on_sale' })}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold border border-emerald-200 transition"
+                        >
+                          ▶ Mở Bán Vé
+                        </button>
+                      )}
+                      {st.status === 'on_sale' && (
+                        <button
+                          type="button"
+                          onClick={() => statusMutation.mutate({ id: st.id, nextStatus: 'started' })}
+                          className="px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold border border-blue-200 transition"
+                        >
+                          🎬 Bắt Đầu Chiếu
+                        </button>
+                      )}
+                      {st.status === 'started' && (
+                        <button
+                          type="button"
+                          onClick={() => statusMutation.mutate({ id: st.id, nextStatus: 'completed' })}
+                          className="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold border border-slate-300 transition"
+                        >
+                          ✓ Hoàn Tất Suất
+                        </button>
+                      )}
+                      {st.status === 'completed' && (
+                        <span className="text-[11px] text-slate-400 font-medium italic">Đã kết thúc</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Modal Tạo Suất Chiếu Mới */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 my-8">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <h3 className="font-bold text-base text-slate-900">
+                Tạo Lịch Chiếu Mới & Thiết Lập Bảng Giá
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Cảnh báo lỗi trùng lịch SHOWTIME_OVERLAP */}
+            {overlapError && (
+              <div
+                className="mt-4 p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 flex items-start gap-2.5 animate-in fade-in"
+                data-testid="showtime-overlap-alert"
+              >
+                <span className="text-base text-rose-600 shrink-0">⚠️</span>
+                <div>
+                  <strong className="block font-bold">Xung đột lịch chiếu (409 SHOWTIME_OVERLAP):</strong>
+                  <p className="mt-0.5">{overlapError}</p>
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateSubmit} className="mt-4 space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Chọn Phim Chiếu <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={formMovieId}
+                  onChange={(e) => setFormMovieId(e.target.value)}
+                  className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                >
+                  {movies.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title} ({m.durationMinutes} phút · {m.format})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Cụm Rạp <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={formCinemaId}
+                    onChange={(e) => {
+                      setFormCinemaId(e.target.value);
+                      setFormRoomId('');
+                    }}
+                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  >
+                    {cinemas.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Phòng Chiếu <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={formRoomId || availableRooms[0]?.id || ''}
+                    onChange={(e) => setFormRoomId(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  >
+                    {availableRooms.map((r) => (
+                      <option key={r.id} value={r.id}>{r.name} ({r.totalSeats || 48} ghế)</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Giờ bắt đầu chiếu <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={formStartsAt}
+                    onChange={(e) => setFormStartsAt(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Thời gian dọn phòng (phút)
+                  </label>
+                  <input
+                    type="number"
+                    min="10"
+                    max="60"
+                    value={formBufferMin}
+                    onChange={(e) => setFormBufferMin(e.target.value)}
+                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-0.5 block">Mặc định 15 phút đệm dọn dẹp</span>
+                </div>
+              </div>
+
+              {/* Bảng giá ghế vé */}
+              <div className="pt-2 border-t border-slate-100">
+                <label className="block font-bold text-slate-800 mb-2">Bảng Giá Vé Theo Loại Ghế (VND):</label>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <span className="text-[11px] font-semibold text-slate-600 block mb-1">Ghế Standard</span>
+                    <input
+                      type="number"
+                      step="5000"
+                      value={formStandardPrice}
+                      onChange={(e) => setFormStandardPrice(e.target.value)}
+                      className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-semibold text-amber-700 block mb-1">Ghế VIP</span>
+                    <input
+                      type="number"
+                      step="5000"
+                      value={formVipPrice}
+                      onChange={(e) => setFormVipPrice(e.target.value)}
+                      className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-semibold text-pink-700 block mb-1">Ghế Couple</span>
+                    <input
+                      type="number"
+                      step="5000"
+                      value={formCouplePrice}
+                      onChange={(e) => setFormCouplePrice(e.target.value)}
+                      className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50 transition"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={createMutation.isPending}
+                  className="px-5 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 shadow-xs transition"
+                >
+                  {createMutation.isPending ? 'Đang kiểm tra lịch...' : 'Lưu Suất Chiếu'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+

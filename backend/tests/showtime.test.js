@@ -1,0 +1,543 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import {
+  listShowtimesQuerySchema,
+  showtimeIdParamSchema,
+  createShowtimeSchema,
+  updateShowtimeSchema,
+  updateShowtimeStatusSchema,
+  createPriceSchema,
+  updatePriceSchema,
+} from '../src/modules/showtime/showtime.schema.js';
+import { toShowtimeDto, toPriceDto } from '../src/modules/showtime/showtime.mapper.js';
+import { ShowtimeService } from '../src/modules/showtime/showtime.service.js';
+
+describe('Showtime & Price Schema Validation', () => {
+  it('validates listShowtimesQuerySchema defaults', () => {
+    const parsed = listShowtimesQuerySchema.parse({});
+    expect(parsed.status).toBe('on_sale');
+
+    const validFilter = listShowtimesQuerySchema.parse({
+      cinemaId: '11111111-1111-4111-8111-111111111111',
+      movieId: '22222222-2222-4222-8222-222222222222',
+      date: '2026-11-20',
+      status: 'draft',
+    });
+    expect(validFilter.status).toBe('draft');
+    expect(validFilter.date).toBe('2026-11-20');
+
+    const invalidDate = listShowtimesQuerySchema.safeParse({ date: '20-11-2026' });
+    expect(invalidDate.success).toBe(false);
+  });
+
+  it('validates showtimeIdParamSchema', () => {
+    const valid = showtimeIdParamSchema.safeParse({ id: '11111111-1111-4111-8111-111111111111' });
+    expect(valid.success).toBe(true);
+    const invalid = showtimeIdParamSchema.safeParse({ id: '123' });
+    expect(invalid.success).toBe(false);
+  });
+
+  it('validates createShowtimeSchema constraints', () => {
+    const valid = createShowtimeSchema.parse({
+      movieId: '11111111-1111-4111-8111-111111111111',
+      roomId: '22222222-2222-4222-8222-222222222222',
+      startsAt: '2026-11-20T14:00:00+07:00',
+      prices: [
+        { seatType: 'standard', amountVnd: 85000 },
+        { seatType: 'vip', amountVnd: 110000 },
+      ],
+    });
+    expect(valid.cleaningBufferMinutes).toBe(15);
+    expect(valid.status).toBe('draft');
+    expect(valid.prices).toHaveLength(2);
+
+    const negativePrice = createShowtimeSchema.safeParse({
+      movieId: '11111111-1111-4111-8111-111111111111',
+      roomId: '22222222-2222-4222-8222-222222222222',
+      startsAt: '2026-11-20T14:00:00+07:00',
+      prices: [{ seatType: 'standard', amountVnd: -5000 }],
+    });
+    expect(negativePrice.success).toBe(false);
+  });
+
+  it('validates updateShowtimeSchema & updateShowtimeStatusSchema', () => {
+    const validUpdate = updateShowtimeSchema.parse({ startsAt: '2026-11-20T15:00:00Z' });
+    expect(validUpdate.startsAt).toBe('2026-11-20T15:00:00Z');
+
+    const validStatus = updateShowtimeStatusSchema.parse({ status: 'on_sale' });
+    expect(validStatus.status).toBe('on_sale');
+
+    const invalidStatus = updateShowtimeStatusSchema.safeParse({ status: 'unknown' });
+    expect(invalidStatus.success).toBe(false);
+  });
+
+  it('validates createPriceSchema & updatePriceSchema', () => {
+    const valid = createPriceSchema.parse({
+      showtimeId: '11111111-1111-4111-8111-111111111111',
+      seatType: 'couple',
+      amountVnd: 160000,
+    });
+    expect(valid.amountVnd).toBe(160000);
+
+    const updated = updatePriceSchema.parse({ amountVnd: 170000 });
+    expect(updated.amountVnd).toBe(170000);
+  });
+});
+
+describe('Showtime & Price Mappers', () => {
+  it('maps showtime and prices to DTOs', () => {
+    const showtimeRow = {
+      id: 'st-01',
+      movie_id: 'mv-01',
+      movie_title: 'Mai',
+      cinema_id: 'cn-01',
+      cinema_name: 'CGV Vincom',
+      room_id: 'rm-01',
+      room_name: 'Cinema 1',
+      starts_at: '2026-11-20T10:00:00.000Z',
+      ends_at: '2026-11-20T12:11:00.000Z',
+      cleaning_buffer_minutes: 15,
+      status: 'on_sale',
+    };
+
+    const pricesRows = [
+      { id: 'pr-01', showtime_id: 'st-01', seat_type: 'standard', amount_vnd: 90000 },
+      { id: 'pr-02', showtime_id: 'st-01', seat_type: 'vip', amount_vnd: 120000 },
+    ];
+
+    const dto = toShowtimeDto(showtimeRow, pricesRows);
+    expect(dto.id).toBe('st-01');
+    expect(dto.movieTitle).toBe('Mai');
+    expect(dto.roomName).toBe('Cinema 1');
+    expect(dto.cleaningBufferMinutes).toBe(15);
+    expect(dto.prices).toHaveLength(2);
+    expect(dto.prices[0].amountVnd).toBe(90000);
+  });
+
+  it('maps price row to DTO', () => {
+    const priceRow = {
+      id: 'pr-01',
+      showtime_id: 'st-01',
+      seat_type: 'couple',
+      amount_vnd: '180000',
+    };
+    const dto = toPriceDto(priceRow);
+    expect(dto.id).toBe('pr-01');
+    expect(dto.amountVnd).toBe(180000);
+    expect(dto.seatType).toBe('couple');
+  });
+});
+
+describe('ShowtimeService Domain Logic (Overlap Conflict & Creation)', () => {
+  let mockRepo;
+  let service;
+
+  const movieId = '11111111-1111-4111-8111-111111111111';
+  const roomId = '22222222-2222-4222-8222-222222222222';
+  const existingShowtimeId = '33333333-3333-4333-8333-333333333333';
+
+  beforeEach(() => {
+    mockRepo = {
+      movies: [
+        { id: movieId, title: 'Mai', duration_minutes: 120 },
+      ],
+      rooms: [
+        { id: roomId, name: 'Phòng 1', cinema_id: 'cn-01', cinema_name: 'CGV' },
+      ],
+      seats: [
+        { id: 's-01', room_id: roomId, seat_type: 'standard' },
+        { id: 's-02', room_id: roomId, seat_type: 'vip' },
+      ],
+      showtimes: [
+        {
+          id: existingShowtimeId,
+          movie_id: movieId,
+          room_id: roomId,
+          movie_title: 'Mai',
+          room_name: 'Phòng 1',
+          cinema_id: 'cn-01',
+          cinema_name: 'CGV',
+          starts_at: new Date('2026-11-20T14:00:00+07:00'),
+          ends_at: new Date('2026-11-20T16:00:00+07:00'),
+          cleaning_buffer_minutes: 15,
+          status: 'on_sale',
+        },
+      ],
+      prices: [
+        { id: 'p-01', showtime_id: existingShowtimeId, seat_type: 'standard', amount_vnd: 80000 },
+      ],
+      async findMany() {
+        return { rows: mockRepo.showtimes, prices: mockRepo.prices };
+      },
+      async findById(id) {
+        const row = mockRepo.showtimes.find((s) => s.id === id);
+        if (!row) return null;
+        const prices = mockRepo.prices.filter((p) => p.showtime_id === id);
+        return { row, prices };
+      },
+      async findMovieById(id) {
+        return mockRepo.movies.find((m) => m.id === id) || null;
+      },
+      async findRoomById(id) {
+        return mockRepo.rooms.find((r) => r.id === id) || null;
+      },
+      async findSeatsByRoomId(id) {
+        return mockRepo.seats.filter((s) => s.room_id === id);
+      },
+      async checkOverlap({ roomId: checkRoomId, startsAt, endsAt, bufferMinutes = 15, excludeId = null }) {
+        const checkStart = new Date(startsAt).getTime();
+        const checkEnd = new Date(endsAt).getTime();
+        const checkBufferMs = bufferMinutes * 60 * 1000;
+
+        for (const existing of mockRepo.showtimes) {
+          if (existing.room_id !== checkRoomId) continue;
+          if (excludeId && existing.id === excludeId) continue;
+
+          const existStart = new Date(existing.starts_at).getTime();
+          const existEnd = new Date(existing.ends_at).getTime();
+          const existBufferMs = (existing.cleaning_buffer_minutes ?? 15) * 60 * 1000;
+
+          // Conflict condition: S_new < E_exist + B_exist && E_new + B_new > S_exist
+          const overlaps = checkStart < (existEnd + existBufferMs) && (checkEnd + checkBufferMs) > existStart;
+          if (overlaps) {
+            return existing;
+          }
+        }
+        return null;
+      },
+      async createShowtimeWithSeatsAndPrices({ showtimeData, prices }) {
+        const newShowtime = {
+          id: '44444444-4444-4444-8444-444444444444',
+          ...showtimeData,
+        };
+        mockRepo.showtimes.push(newShowtime);
+
+        const createdPrices = (prices || []).map((p, idx) => ({
+          id: `p-${idx + 10}`,
+          showtime_id: newShowtime.id,
+          seat_type: p.seatType,
+          amount_vnd: p.amountVnd,
+        }));
+        mockRepo.prices.push(...createdPrices);
+
+        return { row: newShowtime, prices: createdPrices };
+      },
+      async update(id, data) {
+        const idx = mockRepo.showtimes.findIndex((s) => s.id === id);
+        if (idx === -1) return null;
+        mockRepo.showtimes[idx] = { ...mockRepo.showtimes[idx], ...data };
+        return mockRepo.showtimes[idx];
+      },
+      async updateStatus(id, status) {
+        const idx = mockRepo.showtimes.findIndex((s) => s.id === id);
+        if (idx === -1) return null;
+        mockRepo.showtimes[idx].status = status;
+        return mockRepo.showtimes[idx];
+      },
+      async findPrices({ showtimeId } = {}) {
+        if (showtimeId) return mockRepo.prices.filter((p) => p.showtime_id === showtimeId);
+        return mockRepo.prices;
+      },
+      async findPriceById(id) {
+        return mockRepo.prices.find((p) => p.id === id) || null;
+      },
+      async createPrice(data) {
+        const p = { id: 'p-new', ...data };
+        mockRepo.prices.push(p);
+        return p;
+      },
+      async updatePrice(id, amountVnd) {
+        const idx = mockRepo.prices.findIndex((p) => p.id === id);
+        if (idx === -1) return null;
+        mockRepo.prices[idx].amount_vnd = amountVnd;
+        return mockRepo.prices[idx];
+      },
+    };
+
+    service = new ShowtimeService(mockRepo);
+  });
+
+  it('throws 404 if movie or room does not exist when creating showtime', async () => {
+    await expect(service.createShowtime({
+      movieId: '00000000-0000-0000-0000-000000000000',
+      roomId,
+      startsAt: '2026-11-20T17:00:00+07:00',
+    })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
+
+    await expect(service.createShowtime({
+      movieId,
+      roomId: '00000000-0000-0000-0000-000000000000',
+      startsAt: '2026-11-20T17:00:00+07:00',
+    })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
+  });
+
+  it('rejects conflicting showtime in same room within 15min cleaning buffer with 409 SHOWTIME_OVERLAP', async () => {
+    // Existing showtime is 14:00 - 16:00 (+15m buffer -> 16:15).
+    // Attempting 15:30 -> overlaps existing
+    await expect(service.createShowtime({
+      movieId,
+      roomId,
+      startsAt: '2026-11-20T15:30:00+07:00',
+    })).rejects.toMatchObject({ code: 'SHOWTIME_OVERLAP', status: 409 });
+
+    // Attempting 16:10 -> still inside the 15-minute cleaning buffer (16:00 + 15m = 16:15)
+    await expect(service.createShowtime({
+      movieId,
+      roomId,
+      startsAt: '2026-11-20T16:10:00+07:00',
+    })).rejects.toMatchObject({ code: 'SHOWTIME_OVERLAP', status: 409 });
+  });
+
+  it('successfully creates showtime when scheduled after cleaning buffer (16:20)', async () => {
+    // Existing ends at 16:00 (+15m buffer -> 16:15). 16:20 is clean!
+    const result = await service.createShowtime({
+      movieId,
+      roomId,
+      startsAt: '2026-11-20T16:20:00+07:00',
+      prices: [
+        { seatType: 'standard', amountVnd: 85000 },
+        { seatType: 'vip', amountVnd: 110000 },
+      ],
+    });
+
+    expect(result.data.movieTitle).toBe('Mai');
+    expect(result.data.roomName).toBe('Phòng 1');
+    expect(result.data.prices).toHaveLength(2);
+    // starts 16:20 + 120min = 18:20
+    const startObj = new Date(result.data.startsAt);
+    const endObj = new Date(result.data.endsAt);
+    expect(endObj.getTime() - startObj.getTime()).toBe(120 * 60 * 1000);
+  });
+
+  it('updates showtime status and price', async () => {
+    const statusRes = await service.updateShowtimeStatus(existingShowtimeId, 'completed');
+    expect(statusRes.data.status).toBe('completed');
+
+    const priceRes = await service.updatePrice('p-01', { amountVnd: 95000 });
+    expect(priceRes.data.amountVnd).toBe(95000);
+  });
+
+  it('validates movie and room existence on updateShowtime', async () => {
+    await expect(service.updateShowtime(existingShowtimeId, {
+      movieId: '00000000-0000-0000-0000-000000000000',
+    })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
+
+    await expect(service.updateShowtime(existingShowtimeId, {
+      roomId: '00000000-0000-0000-0000-000000000000',
+    })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
+  });
+});
+
+describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
+  let app;
+  const movieId = '11111111-1111-4111-8111-111111111111';
+  const roomId = '22222222-2222-4222-8222-222222222222';
+  const showtimeId = '33333333-3333-4333-8333-333333333333';
+  const priceId = '44444444-4444-4444-8444-444444444444';
+
+  beforeEach(() => {
+    const mockRepo = {
+      showtimes: [
+        {
+          id: showtimeId,
+          movie_id: movieId,
+          room_id: roomId,
+          movie_title: 'Mai',
+          room_name: 'Phòng 1',
+          cinema_id: 'cn-01',
+          cinema_name: 'CGV Vincom',
+          starts_at: '2026-11-20T14:00:00+07:00',
+          ends_at: '2026-11-20T16:00:00+07:00',
+          cleaning_buffer_minutes: 15,
+          status: 'on_sale',
+        },
+      ],
+      prices: [
+        {
+          id: priceId,
+          showtime_id: showtimeId,
+          seat_type: 'standard',
+          amount_vnd: 85000,
+        },
+      ],
+      async findMany() {
+        return { rows: mockRepo.showtimes, prices: mockRepo.prices };
+      },
+      async findById(id) {
+        const row = mockRepo.showtimes.find((s) => s.id === id);
+        if (!row) return null;
+        const prices = mockRepo.prices.filter((p) => p.showtime_id === id);
+        return { row, prices };
+      },
+      async findMovieById(id) {
+        if (id === movieId) return { id: movieId, title: 'Mai', duration_minutes: 120 };
+        return null;
+      },
+      async findRoomById(id) {
+        if (id === roomId) return { id: roomId, name: 'Phòng 1', cinema_name: 'CGV Vincom' };
+        return null;
+      },
+      async findSeatsByRoomId() {
+        return [{ id: 'seat-01', seat_type: 'standard' }];
+      },
+      async checkOverlap({ startsAt, endsAt, bufferMinutes = 15, excludeId }) {
+        const checkStart = new Date(startsAt).getTime();
+        const checkEnd = new Date(endsAt).getTime();
+        const checkBufferMs = bufferMinutes * 60 * 1000;
+
+        for (const existing of mockRepo.showtimes) {
+          if (excludeId && existing.id === excludeId) continue;
+          const existStart = new Date(existing.starts_at).getTime();
+          const existEnd = new Date(existing.ends_at).getTime();
+          const existBufferMs = (existing.cleaning_buffer_minutes ?? 15) * 60 * 1000;
+
+          if (checkStart < (existEnd + existBufferMs) && (checkEnd + checkBufferMs) > existStart) {
+            return existing;
+          }
+        }
+        return null;
+      },
+      async createShowtimeWithSeatsAndPrices({ showtimeData, prices }) {
+        const newShowtime = { id: '55555555-5555-4555-8555-555555555555', ...showtimeData };
+        mockRepo.showtimes.push(newShowtime);
+        const createdPrices = (prices || []).map((p, i) => ({
+          id: `p-${i}`,
+          showtime_id: newShowtime.id,
+          seat_type: p.seatType,
+          amount_vnd: p.amountVnd,
+        }));
+        return { row: newShowtime, prices: createdPrices };
+      },
+      async update(id, data) {
+        const row = mockRepo.showtimes.find((s) => s.id === id);
+        if (!row) return null;
+        Object.assign(row, data);
+        return row;
+      },
+      async updateStatus(id, status) {
+        const row = mockRepo.showtimes.find((s) => s.id === id);
+        if (!row) return null;
+        row.status = status;
+        return row;
+      },
+      async findPrices({ showtimeId: sId } = {}) {
+        if (sId) return mockRepo.prices.filter((p) => p.showtime_id === sId);
+        return mockRepo.prices;
+      },
+      async findPriceById(id) {
+        return mockRepo.prices.find((p) => p.id === id) || null;
+      },
+      async createPrice(data) {
+        const p = { id: 'pr-new', ...data };
+        mockRepo.prices.push(p);
+        return p;
+      },
+      async updatePrice(id, amountVnd) {
+        const p = mockRepo.prices.find((pr) => pr.id === id);
+        if (!p) return null;
+        p.amount_vnd = amountVnd;
+        return p;
+      },
+    };
+
+    const showtimeService = new ShowtimeService(mockRepo);
+    app = createApp();
+    app.set('showtimeService', showtimeService);
+  });
+
+  it('GET /api/v1/showtimes returns 200 with showtimes list', async () => {
+    const res = await request(app).get('/api/v1/showtimes');
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0].movieTitle).toBe('Mai');
+    expect(res.body.data[0].prices).toHaveLength(1);
+  });
+
+  it('GET /api/v1/showtimes/:id returns 200 with showtime detail and prices', async () => {
+    const res = await request(app).get(`/api/v1/showtimes/${showtimeId}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.id).toBe(showtimeId);
+    expect(res.body.data.movieTitle).toBe('Mai');
+    expect(res.body.data.prices[0].amountVnd).toBe(85000);
+  });
+
+  it('GET /api/v1/showtimes/:id returns 404 for non-existent showtime', async () => {
+    const res = await request(app).get('/api/v1/showtimes/00000000-0000-0000-0000-000000000000');
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe('RESOURCE_NOT_FOUND');
+  });
+
+  it('POST /api/v1/showtimes returns 409 SHOWTIME_OVERLAP when time conflicts with 15min buffer', async () => {
+    // Existing is 14:00 - 16:00 (+15m buffer -> 16:15)
+    // Starting at 15:30 -> overlap!
+    const res = await request(app)
+      .post('/api/v1/showtimes')
+      .send({
+        movieId,
+        roomId,
+        startsAt: '2026-11-20T15:30:00+07:00',
+      });
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('SHOWTIME_OVERLAP');
+    expect(res.body.error.message).toContain('trùng thời gian');
+  });
+
+  it('POST /api/v1/showtimes returns 201 when scheduled cleanly after buffer', async () => {
+    // 16:20 is after 16:00 + 15m cleaning buffer
+    const res = await request(app)
+      .post('/api/v1/showtimes')
+      .send({
+        movieId,
+        roomId,
+        startsAt: '2026-11-20T16:20:00+07:00',
+        prices: [
+          { seatType: 'standard', amountVnd: 85000 },
+          { seatType: 'vip', amountVnd: 110000 },
+        ],
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.movieTitle).toBe('Mai');
+    expect(res.body.data.prices).toHaveLength(2);
+  });
+
+  it('PATCH /api/v1/showtimes/:id/status updates status', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/showtimes/${showtimeId}/status`)
+      .send({ status: 'started' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('started');
+  });
+
+  it('GET /api/v1/prices returns prices list', async () => {
+    const res = await request(app).get(`/api/v1/prices?showtimeId=${showtimeId}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(1);
+    expect(res.body.data[0].amountVnd).toBe(85000);
+  });
+
+  it('POST /api/v1/prices creates new price tier', async () => {
+    const res = await request(app)
+      .post('/api/v1/prices')
+      .send({
+        showtimeId,
+        seatType: 'vip',
+        amountVnd: 120000,
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.amountVnd).toBe(120000);
+  });
+
+  it('PATCH /api/v1/prices/:id updates price amount', async () => {
+    const res = await request(app)
+      .patch(`/api/v1/prices/${priceId}`)
+      .send({ amountVnd: 90000 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.amountVnd).toBe(90000);
+  });
+});
