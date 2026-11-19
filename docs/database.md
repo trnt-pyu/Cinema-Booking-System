@@ -188,19 +188,19 @@ erDiagram
     TICKETS {
         uuid id PK
         uuid booking_id FK
-        uuid booking_seat_id FK UK
-        string reference_code UK
-        string qr_code UK
-        string status "valid | checked_in | cancelled"
-        timestamp created_at
+        uuid booking_seat_id FK,UK
+        string qr_token_hash UK
+        string status "valid | used | cancelled"
+        timestamp issued_at
+        timestamp checked_in_at
     }
 
     TICKET_CHECKINS {
         uuid id PK
         uuid ticket_id FK
         uuid staff_user_id FK
-        uuid cinema_id FK
-        timestamp checked_in_at
+        string result
+        timestamp created_at
     }
 ```
 
@@ -211,15 +211,17 @@ erDiagram
 Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nhưng phân định ranh giới sở hữu (Domain Boundaries) rõ ràng giữa các dịch vụ:
 
 ### 2.1. Phân Vùng Thuộc `core-service` (Port 3000)
+
 - **Role A (Auth & Cinema):** `users`, `refresh_sessions`, `email_verification_tokens`, `staff_assignments`, `cinemas`, `rooms`, `seats`.
 - **Role B (Movie & Showtime):** `movies`, `showtimes`, `prices`.
 - **Role C (Booking & Catalog):** `showtime_seats`, `bookings`, `booking_seats`, `products`, `booking_items`.
 - **Role D (Ticket & Check-in):** `tickets`, `ticket_checkins`.
-- *Quyền hạn:* Đọc/Ghi trực tiếp các bảng trên qua connection pool của Knex.
+- _Quyền hạn:_ Đọc/Ghi trực tiếp các bảng trên qua connection pool của Knex.
 
 ### 2.2. Phân Vùng Thuộc `payment-service` (Port 3001)
+
 - **Role C (Payment Domain):** Bảng `payments`.
-- *Quyền hạn độc quyền:* Chỉ có `payment-service` mới được phép ghi vào bảng `payments`.
+- _Quyền hạn độc quyền:_ Chỉ có `payment-service` mới được phép ghi vào bảng `payments`.
 - `core-service` không can thiệp trực tiếp vào bảng `payments` mà nhận kết quả thanh toán thông qua API nội bộ `/internal/v1/bookings/:id/payment-result`.
 
 ---
@@ -267,87 +269,103 @@ không chạy nguyên khối ví dụ này trên database.
 // backend/db/migrations/20261115000500_constraints_and_auth_sessions.cjs
 exports.up = async function (knex) {
   // 1. Quản lý phiên Refresh Token Rotation & Email Verification (Role A)
-  await knex.schema.createTable('refresh_tokens', (t) => {
-    t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
-    t.uuid('user_id').notNullable().references('id').inTable('users').onDelete('CASCADE');
-    t.string('token_hash', 255).notNullable().unique();
-    t.timestamp('expires_at', { useTz: true }).notNullable();
-    t.timestamp('revoked_at', { useTz: true }).nullable();
-    t.uuid('replaced_by_token_id').nullable();
+  await knex.schema.createTable("refresh_tokens", (t) => {
+    t.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
+    t.uuid("user_id")
+      .notNullable()
+      .references("id")
+      .inTable("users")
+      .onDelete("CASCADE");
+    t.string("token_hash", 255).notNullable().unique();
+    t.timestamp("expires_at", { useTz: true }).notNullable();
+    t.timestamp("revoked_at", { useTz: true }).nullable();
+    t.uuid("replaced_by_token_id").nullable();
     t.timestamps(true, true);
-    t.index(['user_id', 'token_hash']);
+    t.index(["user_id", "token_hash"]);
   });
 
-  await knex.schema.createTable('email_verifications', (t) => {
-    t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
-    t.string('email', 255).notNullable();
-    t.string('code', 20).notNullable();
-    t.timestamp('expires_at', { useTz: true }).notNullable();
-    t.timestamp('consumed_at', { useTz: true }).nullable();
+  await knex.schema.createTable("email_verifications", (t) => {
+    t.uuid("id").primary().defaultTo(knex.raw("gen_random_uuid()"));
+    t.string("email", 255).notNullable();
+    t.string("code", 20).notNullable();
+    t.timestamp("expires_at", { useTz: true }).notNullable();
+    t.timestamp("consumed_at", { useTz: true }).nullable();
     t.timestamps(true, true);
-    t.index(['email', 'code']);
+    t.index(["email", "code"]);
   });
 
   // 2. Bổ sung liên kết phân công cụm rạp cho nhân viên trên bảng users
-  await knex.schema.alterTable('users', (t) => {
-    t.uuid('cinema_id').nullable().references('id').inTable('cinemas').onDelete('SET NULL');
+  await knex.schema.alterTable("users", (t) => {
+    t.uuid("cinema_id")
+      .nullable()
+      .references("id")
+      .inTable("cinemas")
+      .onDelete("SET NULL");
   });
 
   // 3. Bổ sung liên kết cặp ghế đôi nguyên tử trên bảng seats
-  await knex.schema.alterTable('seats', (t) => {
-    t.uuid('couple_pair_id').nullable().references('id').inTable('seats').onDelete('SET NULL');
+  await knex.schema.alterTable("seats", (t) => {
+    t.uuid("couple_pair_id")
+      .nullable()
+      .references("id")
+      .inTable("seats")
+      .onDelete("SET NULL");
   });
 
   // 4. Mở rộng ràng buộc khóa giữ chỗ trên showtime_seats (Role C)
-  await knex.schema.alterTable('showtime_seats', (t) => {
-    t.uuid('held_by_booking_id').nullable().references('id').inTable('bookings').onDelete('SET NULL');
-    t.index(['showtime_id', 'status', 'hold_expires_at']);
+  await knex.schema.alterTable("showtime_seats", (t) => {
+    t.uuid("held_by_booking_id")
+      .nullable()
+      .references("id")
+      .inTable("bookings")
+      .onDelete("SET NULL");
+    t.index(["showtime_id", "status", "hold_expires_at"]);
   });
 
   // 5. Bổ sung số điện thoại khách trên bookings
-  await knex.schema.alterTable('bookings', (t) => {
-    t.string('guest_phone', 20).nullable();
+  await knex.schema.alterTable("bookings", (t) => {
+    t.string("guest_phone", 20).nullable();
   });
 
   // 6. Ràng buộc bảo đảm tính lũy nghiệm và hoàn tiền trên payments (Role C)
-  await knex.schema.alterTable('payments', (t) => {
-    t.string('idempotency_key', 100).nullable().unique();
-    t.timestamp('refunded_at', { useTz: true }).nullable();
+  await knex.schema.alterTable("payments", (t) => {
+    t.string("idempotency_key", 100).nullable().unique();
+    t.timestamp("refunded_at", { useTz: true }).nullable();
   });
 
   // 7. Ràng buộc chống phát hành 2 vé cho cùng 1 ghế và index tra cứu QR (Role D)
-  await knex.schema.alterTable('tickets', (t) => {
-    t.unique(['booking_seat_id']); // Mỗi chỗ ngồi chỉ có duy nhất 1 vé hợp lệ
-    t.index(['reference_code']);
-    t.index(['qr_code']);
+  await knex.schema.alterTable("tickets", (t) => {
+    t.unique(["booking_seat_id"]); // Mỗi chỗ ngồi chỉ có duy nhất 1 vé hợp lệ
+    t.index(["reference_code"]);
+    t.index(["qr_code"]);
   });
 };
 
 exports.down = async function (knex) {
-  await knex.schema.alterTable('tickets', (t) => {
-    t.dropUnique(['booking_seat_id']);
-    t.dropIndex(['reference_code']);
-    t.dropIndex(['qr_code']);
+  await knex.schema.alterTable("tickets", (t) => {
+    t.dropUnique(["booking_seat_id"]);
+    t.dropIndex(["reference_code"]);
+    t.dropIndex(["qr_code"]);
   });
-  await knex.schema.alterTable('payments', (t) => {
-    t.dropColumn('refunded_at');
-    t.dropUnique(['idempotency_key']);
-    t.dropColumn('idempotency_key');
+  await knex.schema.alterTable("payments", (t) => {
+    t.dropColumn("refunded_at");
+    t.dropUnique(["idempotency_key"]);
+    t.dropColumn("idempotency_key");
   });
-  await knex.schema.alterTable('bookings', (t) => {
-    t.dropColumn('guest_phone');
+  await knex.schema.alterTable("bookings", (t) => {
+    t.dropColumn("guest_phone");
   });
-  await knex.schema.alterTable('showtime_seats', (t) => {
-    t.dropColumn('held_by_booking_id');
+  await knex.schema.alterTable("showtime_seats", (t) => {
+    t.dropColumn("held_by_booking_id");
   });
-  await knex.schema.alterTable('seats', (t) => {
-    t.dropColumn('couple_pair_id');
+  await knex.schema.alterTable("seats", (t) => {
+    t.dropColumn("couple_pair_id");
   });
-  await knex.schema.alterTable('users', (t) => {
-    t.dropColumn('cinema_id');
+  await knex.schema.alterTable("users", (t) => {
+    t.dropColumn("cinema_id");
   });
-  await knex.schema.dropTableIfExists('email_verifications');
-  await knex.schema.dropTableIfExists('refresh_tokens');
+  await knex.schema.dropTableIfExists("email_verifications");
+  await knex.schema.dropTableIfExists("refresh_tokens");
 };
 ```
 
@@ -356,6 +374,7 @@ exports.down = async function (knex) {
 ## 5. Các Cơ Chế Ràng Buộc Nghiệp Vụ Cốt Lõi
 
 ### 5.1. Cơ Chế Khóa Ghế Nguyên Tử Chống Trùng (Atomic Seat Hold)
+
 - **TTL giữ ghế:** Đúng **10 phút** (`600s`).
 - **Xử lý đồng thời (Concurrency Control):**
   Khi khách hàng gửi yêu cầu đặt chỗ `POST /api/v1/bookings`, backend mở một PostgreSQL Transaction và khóa các hàng liên quan bằng câu lệnh:
@@ -371,16 +390,19 @@ exports.down = async function (knex) {
   Nếu bất kỳ ghế nào đang có `status = 'booked'` hoặc đang bị khách khác giữ (`status = 'held'` và `hold_expires_at >= NOW()`), transaction rollback ngay lập tức và ném lỗi `409 SEAT_ALREADY_HELD`.
 
 ### 5.2. Quy Tắc Cặp Ghế Đôi (Couple Seat Rule)
+
 - Trong bảng `seats`, ghế đôi được cấu hình theo từng cặp: Ghế $A$ có `couple_pair_id = B.id` và ngược lại.
-- Khi kiểm tra danh sách `seatIds` gửi lên: Nếu tồn tại một ghế có `seat_type = 'couple'`, hệ thống kiểm tra bắt buộc phải có mặt cả `couple_pair_id` tương ứng trong payload. Nếu thiếu một trong hai ghế, backend từ chối với lỗi `400 VALIDATION_ERROR` (*"Ghế đôi phải được đặt nguyên cặp"*).
+- Khi kiểm tra danh sách `seatIds` gửi lên: Nếu tồn tại một ghế có `seat_type = 'couple'`, hệ thống kiểm tra bắt buộc phải có mặt cả `couple_pair_id` tương ứng trong payload. Nếu thiếu một trong hai ghế, backend từ chối với lỗi `400 VALIDATION_ERROR` (_"Ghế đôi phải được đặt nguyên cặp"_).
 
 ### 5.3. Cơ Chế Chống Trùng Lịch Chiếu Cùng Phòng (Overlap Conflict Validation)
+
 - Suất chiếu của phim có thời lượng `duration_minutes`. Suất chiếu chiếm dụng phòng từ `starts_at` đến `ends_at = starts_at + duration_minutes + cleaning_buffer_minutes` (mặc định buffer là **15 phút** dọn vệ sinh).
 - Điều kiện giao thoa xung đột giữa suất mới ($S_{new}$) và suất đã có ($S_{existing}$) trong cùng phòng:
   $$S_{new}.starts\_at < S_{existing}.ends\_at + 15' \quad \text{AND} \quad S_{new}.ends\_at + 15' > S_{existing}.starts\_at$$
 - Backend truy vấn kiểm tra trước khi insert/update. Nếu phát hiện trùng, trả về mã lỗi `409 SHOWTIME_OVERLAP`.
 
 ### 5.4. Chống Thanh Toán Lặp Bằng `Idempotency-Key`
+
 - Mọi request `POST /api/v1/payments/process` bắt buộc phải kèm header `Idempotency-Key` (UUIDv4).
 - Database lưu `idempotency_key` với ràng buộc `UNIQUE`.
 - Nếu Client gửi lại request với cùng `Idempotency-Key`:
@@ -388,5 +410,15 @@ exports.down = async function (knex) {
   - Nếu payload khác: Trả về lỗi `409 IDEMPOTENCY_CONFLICT`.
 
 ### 5.5. Chống Phát Hành Vé Trùng (Single Ticket per Booking Seat)
+
 - Ràng buộc `UNIQUE(booking_seat_id)` trên bảng `tickets` đảm bảo trong mọi trường hợp (kể cả retry webhook hoặc gọi lặp endpoint), mỗi ghế trong đơn đặt chỉ có tối đa một vé điện tử được phát hành.
 - Khóa soát vé `ticket_checkins`: Nhân viên quét mã QR tại rạp sẽ ghi nhận vào bảng `ticket_checkins`. Nếu vé đã có bản ghi check-in trước đó, hệ thống từ chối với lỗi `409 TICKET_ALREADY_CHECKED_IN` kèm thời điểm và nhân viên đã soát vé.
+
+### Ticket Design – D-03
+
+Thiết kế chi tiết Ticket/Check-in, state machine,
+Booking-to-Ticket contract và các quyết định QR
+được theo dõi tại `docs/ticket-design.md`.
+
+Các thay đổi schema trong tương lai phải sử dụng
+Knex migration mới, không chỉnh sửa migration Foundation.
