@@ -24,6 +24,7 @@ Tài liệu quy chuẩn kế hoạch kiểm thử phần mềm cho hệ thống 
 Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên database PostgreSQL thật và kiểm thử luồng giao tiếp giữa 3 dịch vụ Express:
 
 ### 2.1. Kiểm Thử Luồng Tích Hợp 3 Dịch Vụ (Booking $\rightarrow$ Payment $\rightarrow$ Ticket $\rightarrow$ Notification)
+
 - **Mục tiêu:** Xác minh tính toàn vẹn của chu trình đặt vé khép kín.
 - **Kịch bản Happy Path:**
   1. Khách hàng gọi `POST /api/v1/bookings` trên `core-service` $\rightarrow$ Ghế được khóa trong 10 phút, booking tạo với trạng thái `pending`.
@@ -34,6 +35,7 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
   - Nếu thanh toán thất bại (`simulateOutcome = failed`) hoặc hết hạn 10 phút $\rightarrow$ Ghế tự động hoàn lại trạng thái `available`, booking chuyển sang `failed`/`expired`.
 
 ### 2.2. Kiểm Thử Tranh Chấp & Giữ Ghế Đồng Thời (Concurrency & Atomic Seat Hold)
+
 - **Mục tiêu:** Kiểm tra cơ chế khóa dòng nguyên tử `SELECT ... FOR UPDATE` trong transaction chống đặt trùng ghế.
 - **Phương pháp thực hiện:**
   - Sử dụng công cụ chạy đồng thời (e.g. `Promise.all` trong Vitest hoặc k6) gửi đồng thời **10 đến 50 requests** tranh giành cùng một tập hợp ghế (ví dụ: ghế A1, A2 của suất chiếu S).
@@ -43,6 +45,7 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
   - Số lượng bản ghi `showtime_seats` ở trạng thái `held` cho các ghế đó trong database phải bằng đúng số ghế chọn, không có dữ liệu rác.
 
 ### 2.3. Kiểm Thử Tính Lũy Nghiệm Thanh Toán (`Idempotency-Key`)
+
 - **Mục tiêu:** Đảm bảo khách hàng không bị trừ tiền hoặc tạo vé 2 lần khi click đúp hay lỗi mạng retry.
 - **Kịch bản kiểm thử:**
   1. Gửi request thanh toán lần 1 với `Idempotency-Key: KEY_123` $\rightarrow$ Nhận kết quả thành công (`paymentId_1`).
@@ -50,6 +53,7 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
   3. Gửi request lần 3 với cùng `Idempotency-Key: KEY_123` nhưng payload khác (thay đổi `amountVnd` hoặc `bookingId`) $\rightarrow$ Hệ thống lập tức từ chối với lỗi `409 IDEMPOTENCY_CONFLICT`.
 
 ### 2.4. Kiểm Thử Chính Sách Hủy Vé & Khung Thời Gian (Cancellation Window)
+
 - **Kịch bản 1 (Trước giờ chiếu $\ge 120$ phút):**
   - Tạo booking `confirmed` cho suất chiếu bắt đầu sau 3 giờ (`starts_at - now = 180 phút`).
   - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Nhận `200 OK`, Core Service gọi `payment-service` hoàn tiền 100%, ghế được giải phóng về `available`.
@@ -58,6 +62,7 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
   - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Hệ thống từ chối với mã lỗi `422 Unprocessable` (`CANCELLATION_WINDOW_EXPIRED`), vé và ghế giữ nguyên.
 
 ### 2.5. Kiểm Thử Xung Đột Lịch Chiếu Phòng (Showtime Overlap Conflict)
+
 - **Mục tiêu:** Bảo đảm không thể tạo hai suất chiếu trùng giờ trong cùng một phòng chiếu.
 - **Kịch bản:**
   - Phòng 1 đã có suất chiếu từ `14:00` đến `16:00` (+ 15 phút dọn vệ sinh $\rightarrow$ `16:15`).
@@ -84,12 +89,12 @@ Trong phạm vi Issue #22, Role B đã hoàn thiện tối ưu hóa hiệu năng
 
 ### 4.1. Ma Trận Kiểm Thử Responsive (360px - 768px - 1280px)
 
-| Màn hình / Tính năng | Mobile (360px) | Tablet (768px) | Desktop (1280px) | Kết quả kiểm thử |
-|---|---|---|---|:---:|
-| **Trang chủ & Danh mục Phim (`/`, `/movies`)** | Lưới phim 1 cột (`grid-cols-1`), thanh tìm kiếm co giãn linh hoạt, menu hamburger mobile. | Lưới phim 2-3 cột (`sm:grid-cols-2 md:grid-cols-3`), bộ lọc chia 2 cột. | Lưới phim 4 cột (`lg:grid-cols-4`), bộ lọc chia 4 cột đầy đủ, hero banner mở rộng. | **ĐẠT (PASS)** |
-| **Chi tiết Phim & Lịch chiếu (`/movies/:id`)** | Poster xếp dọc trên tiêu đề, tab ngày chiếu cuộn ngang mượt mà (`overflow-x-auto`), lưới giờ chiếu 2 cột. | Poster chia 2 cột với thông tin phim, lưới giờ chiếu 4 cột. | Khung thông tin rộng (`max-w-7xl`), lưới giờ chiếu 6 cột gom theo cụm rạp. | **ĐẠT (PASS)** |
-| **Quản trị Phim & Suất chiếu (`/admin/movies`, `/admin/showtimes`)** | Bảng dữ liệu có thanh cuộn ngang `overflow-x-auto` không vỡ khung, modal form chiếm 100% màn hình có padding an toàn. | Bảng dữ liệu hiển thị rõ cột poster và trạng thái, bộ lọc chia 2 cột. | Bảng dữ liệu mở rộng tối đa, đầy đủ thao tác nút chuyển trạng thái và sửa/xóa. | **ĐẠT (PASS)** |
-| **Báo cáo Thống kê (`/admin/reports`)** | 4 thẻ KPI xếp dọc 1 cột, biểu đồ thanh tiến trình co giãn theo chiều ngang. | 4 thẻ KPI chia 2 cột, bảng doanh thu theo rạp cuộn ngang an toàn. | 4 thẻ KPI dàn hàng ngang 4 cột, biểu đồ doanh thu và bảng lấp đầy đầy đủ chi tiết. | **ĐẠT (PASS)** |
+| Màn hình / Tính năng                                                 | Mobile (360px)                                                                                                        | Tablet (768px)                                                          | Desktop (1280px)                                                                   | Kết quả kiểm thử |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | :--------------: |
+| **Trang chủ & Danh mục Phim (`/`, `/movies`)**                       | Lưới phim 1 cột (`grid-cols-1`), thanh tìm kiếm co giãn linh hoạt, menu hamburger mobile.                             | Lưới phim 2-3 cột (`sm:grid-cols-2 md:grid-cols-3`), bộ lọc chia 2 cột. | Lưới phim 4 cột (`lg:grid-cols-4`), bộ lọc chia 4 cột đầy đủ, hero banner mở rộng. |  **ĐẠT (PASS)**  |
+| **Chi tiết Phim & Lịch chiếu (`/movies/:id`)**                       | Poster xếp dọc trên tiêu đề, tab ngày chiếu cuộn ngang mượt mà (`overflow-x-auto`), lưới giờ chiếu 2 cột.             | Poster chia 2 cột với thông tin phim, lưới giờ chiếu 4 cột.             | Khung thông tin rộng (`max-w-7xl`), lưới giờ chiếu 6 cột gom theo cụm rạp.         |  **ĐẠT (PASS)**  |
+| **Quản trị Phim & Suất chiếu (`/admin/movies`, `/admin/showtimes`)** | Bảng dữ liệu có thanh cuộn ngang `overflow-x-auto` không vỡ khung, modal form chiếm 100% màn hình có padding an toàn. | Bảng dữ liệu hiển thị rõ cột poster và trạng thái, bộ lọc chia 2 cột.   | Bảng dữ liệu mở rộng tối đa, đầy đủ thao tác nút chuyển trạng thái và sửa/xóa.     |  **ĐẠT (PASS)**  |
+| **Báo cáo Thống kê (`/admin/reports`)**                              | 4 thẻ KPI xếp dọc 1 cột, biểu đồ thanh tiến trình co giãn theo chiều ngang.                                           | 4 thẻ KPI chia 2 cột, bảng doanh thu theo rạp cuộn ngang an toàn.       | 4 thẻ KPI dàn hàng ngang 4 cột, biểu đồ doanh thu và bảng lấp đầy đầy đủ chi tiết. |  **ĐẠT (PASS)**  |
 
 ### 4.2. Kiểm Thử Khả Năng Tiếp Cận & Trợ Năng (Accessibility / a11y)
 
@@ -126,6 +131,7 @@ dist/assets/index-D-ehMRkB.js   490.43 kB │ gzip: 138.17 kB
 Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23, toàn bộ các chức năng của Role B đã được kiểm chứng bằng test suites tự động:
 
 ### 5.1. Backend Test Suites (66 / 66 Tests PASS)
+
 1. `tests/ticket.contract.test.js` (3 tests) – Hợp đồng dữ liệu vé và booking snapshot.
 2. `tests/health.test.js` (4 tests) – Liveness, readiness và stubs.
 3. `tests/movie.test.js` (27 tests) – CRUD phim, tìm kiếm autocomplete, bộ lọc rạp/ngày/trạng thái, phân trang, timezone Ho Chi Minh.
@@ -133,6 +139,7 @@ Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23,
 5. `tests/report.test.js` (11 tests) – Báo cáo doanh thu, tỷ lệ lấp đầy ghế ngồi, phân quyền RBAC rạp (`Admin` vs `Manager`).
 
 ### 5.2. Frontend Test Suites (34 / 34 Tests PASS)
+
 1. `src/lib/format.test.js` (1 test) – Định dạng tiền tệ VND (`formatVnd`).
 2. `src/layouts/layouts.test.js` (3 tests) – Định tuyến và cấu trúc PublicLayout, DashboardLayout.
 3. `src/features/movies/movies.test.jsx` (15 tests) – API client fallback, MovieBadges, MovieCard, MovieFilters, MovieSearchBar, MovieListPage, MovieDetailPage.
@@ -144,3 +151,22 @@ Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23,
 
 - **Coverage mục tiêu:** $\ge 60\%$ cho toàn bộ các module backend API.
 - **Bằng chứng kiểm thử:** Toàn bộ kết quả test và log báo cáo được sinh ra từ các lần chạy thực tế trên GitHub Actions CI và lưu trữ tại `docs/evidence/`.
+
+## 7. S-03 – Core Modules Integration Verification
+
+**Integration PR:** #63  
+**Main commit:** `d2f11b3`
+
+Các module Authentication, Shared Design System, Movie, Showtime, Pricing và Reports đã được tích hợp vào `main`.
+
+GitHub Actions CI và Docker Compose Smoke Test tại PR #63 đã chạy thành công.
+
+Kết quả kiểm thử chi tiết được lưu tại:
+
+`docs/evidence/S-03/README.md`
+
+Các file log, ảnh chụp và kết quả test nằm trong `docs/evidence/S-03/`.
+
+**Phần chưa hoàn thiện:** Full Cinema/Room management, RBAC/cinema scope, Booking/Payment integration và các chức năng Ticket/Check-in.
+
+S-03 chỉ được đánh dấu Done khi toàn bộ Acceptance Criteria trong Issue #45 được nghiệm thu.
