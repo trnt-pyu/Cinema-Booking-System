@@ -1,0 +1,4 @@
+﻿NAME                        IMAGE                     COMMAND                  SERVICE    CREATED          STATUS                    PORTS
+cinema-main-qa-backend-1    cinema-main-qa-backend    "docker-entrypoint.sΓÇª"   backend    18 seconds ago   Up 6 seconds              127.0.0.1:3300->3000/tcp
+cinema-main-qa-db-1         postgres:17-alpine        "docker-entrypoint.sΓÇª"   db         18 seconds ago   Up 12 seconds (healthy)   127.0.0.1:5563->5432/tcp
+cinema-main-qa-frontend-1   cinema-main-qa-frontend   "docker-entrypoint.sΓÇª"   frontend   16 seconds ago   Up 6 seconds              127.0.0.1:5473->5173/tcp

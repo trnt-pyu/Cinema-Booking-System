@@ -1,0 +1,25 @@
+﻿                  List of relations
+ Schema |           Name            | Type  | Owner  
+--------+---------------------------+-------+--------
+ public | booking_items             | table | cinema
+ public | booking_seats             | table | cinema
+ public | bookings                  | table | cinema
+ public | cinemas                   | table | cinema
+ public | email_verification_tokens | table | cinema
+ public | knex_migrations           | table | cinema
+ public | knex_migrations_lock      | table | cinema
+ public | movies                    | table | cinema
+ public | payments                  | table | cinema
+ public | prices                    | table | cinema
+ public | products                  | table | cinema
+ public | refresh_sessions          | table | cinema
+ public | rooms                     | table | cinema
+ public | seats                     | table | cinema
+ public | showtime_seats            | table | cinema
+ public | showtimes                 | table | cinema
+ public | staff_assignments         | table | cinema
+ public | ticket_checkins           | table | cinema
+ public | tickets                   | table | cinema
+ public | users                     | table | cinema
+(20 rows)
+
