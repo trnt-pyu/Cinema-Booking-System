@@ -15,6 +15,7 @@ Tài liệu đặc tả toàn bộ giao diện lập trình ứng dụng (API) c
 ### 1.1. Cấu Trúc JSON Phản Hồi Thành Công (Success Response)
 
 #### a) Đối tượng đơn lẻ (Single Object):
+
 ```json
 {
   "data": {
@@ -27,7 +28,9 @@ Tài liệu đặc tả toàn bộ giao diện lập trình ứng dụng (API) c
 ```
 
 #### b) Danh sách có phân trang (Paginated List):
+
 Áp dụng cho các API lấy danh sách nhiều bản ghi (`movies`, `showtimes`, `bookings`, `users`...).
+
 ```json
 {
   "data": [
@@ -44,7 +47,9 @@ Tài liệu đặc tả toàn bộ giao diện lập trình ứng dụng (API) c
 ```
 
 ### 1.2. Cấu Trúc JSON Báo Lỗi (Error Response)
+
 Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ schema:
+
 ```json
 {
   "error": {
@@ -62,22 +67,23 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 
 ### 1.3. Bảng Mã Lỗi HTTP & Error Code Chuẩn
 
-| HTTP Status | Error Code | Ý nghĩa / Ngữ cảnh phát sinh |
-|---|---|---|
-| `400 Bad Request` | `VALIDATION_ERROR` | Dữ liệu đầu vào sai định dạng (Zod validate thất bại). |
-| `401 Unauthorized` | `UNAUTHORIZED` | Thiếu hoặc JWT token hết hạn / không hợp lệ. |
-| `403 Forbidden` | `EMAIL_NOT_VERIFIED` | Tài khoản phải xác thực email trước khi đăng nhập. |
-| `403 Forbidden` | `FORBIDDEN_CINEMA_SCOPE` | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
-| `403 Forbidden` | `FORBIDDEN_ROLE` | Vai trò người dùng không có quyền truy cập endpoint này. |
-| `404 Not Found` | `RESOURCE_NOT_FOUND` | Tài nguyên không tồn tại (`MOVIE_NOT_FOUND`, `SHOWTIME_NOT_FOUND`, etc.). |
-| `409 Conflict` | `SEAT_ALREADY_HELD` | Ghế đã có người khác giữ chỗ trong vòng 10 phút hoặc đã bán. |
-| `409 Conflict` | `SHOWTIME_OVERLAP` | Suất chiếu mới bị trùng thời gian với suất chiếu khác trong cùng phòng. |
-| `409 Conflict` | `TICKET_ALREADY_CHECKED_IN` | Vé đã được quét QR check-in trước đó. |
-| `409 Conflict` | `IDEMPOTENCY_CONFLICT` | Header `Idempotency-Key` gửi lên với payload khác so với yêu cầu trước đó. |
-| `422 Unprocessable`| `CANCELLATION_WINDOW_EXPIRED` | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút. |
-| `500 Server Error` | `INTERNAL_SERVER_ERROR` | Lỗi ngoại lệ chưa được xử lý tại backend. |
+| HTTP Status         | Error Code                    | Ý nghĩa / Ngữ cảnh phát sinh                                                       |
+| ------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
+| `400 Bad Request`   | `VALIDATION_ERROR`            | Dữ liệu đầu vào sai định dạng (Zod validate thất bại).                             |
+| `401 Unauthorized`  | `UNAUTHORIZED`                | Thiếu hoặc JWT token hết hạn / không hợp lệ.                                       |
+| `403 Forbidden`     | `EMAIL_NOT_VERIFIED`          | Tài khoản phải xác thực email trước khi đăng nhập.                                 |
+| `403 Forbidden`     | `FORBIDDEN_CINEMA_SCOPE`      | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
+| `403 Forbidden`     | `FORBIDDEN_ROLE`              | Vai trò người dùng không có quyền truy cập endpoint này.                           |
+| `404 Not Found`     | `RESOURCE_NOT_FOUND`          | Tài nguyên không tồn tại (`MOVIE_NOT_FOUND`, `SHOWTIME_NOT_FOUND`, etc.).          |
+| `409 Conflict`      | `SEAT_ALREADY_HELD`           | Ghế đã có người khác giữ chỗ trong vòng 10 phút hoặc đã bán.                       |
+| `409 Conflict`      | `SHOWTIME_OVERLAP`            | Suất chiếu mới bị trùng thời gian với suất chiếu khác trong cùng phòng.            |
+| `409 Conflict`      | `TICKET_ALREADY_CHECKED_IN`   | Vé đã được quét QR check-in trước đó.                                              |
+| `409 Conflict`      | `IDEMPOTENCY_CONFLICT`        | Header `Idempotency-Key` gửi lên với payload khác so với yêu cầu trước đó.         |
+| `422 Unprocessable` | `CANCELLATION_WINDOW_EXPIRED` | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
+| `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
 
 ### 1.4. Cơ Chế Xác Thực & Phân Quyền
+
 1. **Khách hàng & Quản trị viên (Client $\rightarrow$ Server):**
    - Header: `Authorization: Bearer <ACCESS_TOKEN>`
    - Access Token có thời hạn **15 phút**, Refresh Token có thời hạn **7 ngày** (kèm cơ chế rotation).
@@ -91,28 +97,28 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 
 ### 2.1. Role A – Authentication, Users, Cinemas & Rooms (`core-service:3000`)
 
-| Method | Endpoint | Quyền hạn | Mô tả |
-|---|---|---|---|
-| `POST` | `/api/v1/auth/register` | Public | Đăng ký tài khoản Customer |
-| `POST` | `/api/v1/auth/verify-email` | Public | Xác thực email bằng mã OTP / Token |
-| `POST` | `/api/v1/auth/login` | Public | Đăng nhập lấy cặp Access & Refresh Token |
-| `POST` | `/api/v1/auth/refresh` | Public | Đổi Refresh Token lấy Access Token mới |
-| `POST` | `/api/v1/auth/logout` | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB |
-| `GET` | `/api/v1/users/me` | Authenticated | Lấy thông tin tài khoản đang đăng nhập |
-| `PATCH`| `/api/v1/users/me` | Authenticated | Cập nhật hồ sơ cá nhân (tên, số điện thoại) |
-| `GET` | `/api/v1/admin/users` | Admin | Quản lý danh sách người dùng (Customer, Staff, Manager) |
-| `POST` | `/api/v1/admin/users` | Admin | Tạo tài khoản Staff/Manager và gắn `cinemaId` quản lý |
-| `PATCH`| `/api/v1/admin/users/:id` | Admin | Cập nhật vai trò hoặc chuyển đổi cụm rạp công tác |
-| `GET` | `/api/v1/cinemas` | Public | Lấy danh sách tất cả cụm rạp |
-| `POST` | `/api/v1/cinemas` | Admin | Thêm mới cụm rạp |
-| `PATCH`| `/api/v1/cinemas/:id` | Admin | Chỉnh sửa thông tin rạp |
-| `DELETE`| `/api/v1/cinemas/:id` | Admin | Xóa cụm rạp |
-| `GET` | `/api/v1/cinemas/:cinemaId/rooms` | Public | Lấy danh sách phòng chiếu theo cụm rạp |
-| `POST` | `/api/v1/cinemas/:cinemaId/rooms` | Admin/Manager | Tạo mới phòng chiếu (Manager chỉ trong rạp phụ trách) |
-| `PATCH`| `/api/v1/rooms/:roomId` | Admin/Manager | Chỉnh sửa tên, trạng thái phòng chiếu |
-| `DELETE`| `/api/v1/rooms/:roomId` | Admin/Manager | Xóa phòng chiếu |
-| `GET` | `/api/v1/rooms/:roomId/seats` | Public | Lấy sơ đồ cấu hình ghế của phòng |
-| `POST` | `/api/v1/rooms/:roomId/seats` | Admin/Manager | Khởi tạo / cập nhật ma trận ghế (`standard`, `vip`, `couple`) |
+| Method   | Endpoint                          | Quyền hạn              | Mô tả                                                         |
+| -------- | --------------------------------- | ---------------------- | ------------------------------------------------------------- |
+| `POST`   | `/api/v1/auth/register`           | Public                 | Đăng ký tài khoản Customer                                    |
+| `POST`   | `/api/v1/auth/verify-email`       | Public                 | Xác thực email bằng mã OTP / Token                            |
+| `POST`   | `/api/v1/auth/login`              | Public                 | Đăng nhập lấy cặp Access & Refresh Token                      |
+| `POST`   | `/api/v1/auth/refresh`            | Public                 | Đổi Refresh Token lấy Access Token mới                        |
+| `POST`   | `/api/v1/auth/logout`             | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB                   |
+| `GET`    | `/api/v1/users/me`                | Authenticated          | Lấy thông tin tài khoản đang đăng nhập                        |
+| `PATCH`  | `/api/v1/users/me`                | Authenticated          | Cập nhật hồ sơ cá nhân (tên, số điện thoại)                   |
+| `GET`    | `/api/v1/admin/users`             | Admin                  | Quản lý danh sách người dùng (Customer, Staff, Manager)       |
+| `POST`   | `/api/v1/admin/users`             | Admin                  | Tạo tài khoản Staff/Manager và gắn `cinemaId` quản lý         |
+| `PATCH`  | `/api/v1/admin/users/:id`         | Admin                  | Cập nhật vai trò hoặc chuyển đổi cụm rạp công tác             |
+| `GET`    | `/api/v1/cinemas`                 | Public                 | Lấy danh sách tất cả cụm rạp                                  |
+| `POST`   | `/api/v1/cinemas`                 | Admin                  | Thêm mới cụm rạp                                              |
+| `PATCH`  | `/api/v1/cinemas/:id`             | Admin                  | Chỉnh sửa thông tin rạp                                       |
+| `DELETE` | `/api/v1/cinemas/:id`             | Admin                  | Xóa cụm rạp                                                   |
+| `GET`    | `/api/v1/cinemas/:cinemaId/rooms` | Public                 | Lấy danh sách phòng chiếu theo cụm rạp                        |
+| `POST`   | `/api/v1/cinemas/:cinemaId/rooms` | Admin/Manager          | Tạo mới phòng chiếu (Manager chỉ trong rạp phụ trách)         |
+| `PATCH`  | `/api/v1/rooms/:roomId`           | Admin/Manager          | Chỉnh sửa tên, trạng thái phòng chiếu                         |
+| `DELETE` | `/api/v1/rooms/:roomId`           | Admin/Manager          | Xóa phòng chiếu                                               |
+| `GET`    | `/api/v1/rooms/:roomId/seats`     | Public                 | Lấy sơ đồ cấu hình ghế của phòng                              |
+| `POST`   | `/api/v1/rooms/:roomId/seats`     | Admin/Manager          | Khởi tạo / cập nhật ma trận ghế (`standard`, `vip`, `couple`) |
 
 #### Auth request/response examples
 
@@ -217,56 +223,58 @@ Logout không yêu cầu Bearer Access Token: request được xác thực bằn
 
 ### 2.2. Role B – Movies, Showtimes, Prices & Reports (`core-service:3000`)
 
-| Method | Endpoint | Quyền hạn | Mô tả |
-|---|---|---|---|
-| `GET` | `/api/v1/movies` | Public | Lấy danh sách phim (phân trang, lọc theo `status`, `genre`, `format`, `cinemaId`, `date`) |
-| `GET` | `/api/v1/movies/search` | Public | Tìm kiếm phim theo từ khóa `q` và gợi ý autocomplete (`limit`) |
-| `GET` | `/api/v1/movies/:id` | Public | Lấy chi tiết phim, diễn viên, đạo diễn, trailer và suất chiếu liên quan |
-| `POST` | `/api/v1/movies` | Admin | Thêm phim mới vào danh mục |
-| `PATCH`| `/api/v1/movies/:id` | Admin | Cập nhật thông tin hoặc trạng thái phim (`now_showing`, `coming_soon`, `ended`) |
-| `DELETE`| `/api/v1/movies/:id` | Admin | Xóa hoặc ẩn phim |
-| `GET` | `/api/v1/showtimes` | Public | Lấy danh sách suất chiếu (lọc theo `cinemaId`, `movieId`, `date`, `status`) |
-| `GET` | `/api/v1/showtimes/:id` | Public | Chi tiết suất chiếu kèm bảng giá theo loại ghế |
-| `POST` | `/api/v1/showtimes` | Admin/Manager | Tạo suất chiếu mới kèm bảng giá (kiểm tra chống trùng phòng $\ge 15$ phút dọn phòng) |
-| `PATCH`| `/api/v1/showtimes/:id` | Admin/Manager | Chỉnh sửa giờ chiếu, phòng chiếu |
-| `PATCH`| `/api/v1/showtimes/:id/status`| Admin/Manager | Chuyển trạng thái suất chiếu (`draft` $\rightarrow$ `on_sale` $\rightarrow$ `started` $\rightarrow$ `completed`) |
-| `GET` | `/api/v1/prices` | Public | Xem bảng giá vé cơ sở theo suất chiếu |
-| `POST` | `/api/v1/prices` | Admin/Manager | Thiết lập giá theo loại ghế (`standard`, `vip`, `couple`) |
-| `PATCH`| `/api/v1/prices/:id` | Admin/Manager | Điều chỉnh mức giá vé |
-| `GET` | `/api/v1/reports/revenue` | Admin/Manager | Báo cáo doanh thu (theo rạp, phim, khoảng thời gian; Manager bị giới hạn theo `cinemaId`) |
-| `GET` | `/api/v1/reports/occupancy` | Admin/Manager | Báo cáo tỷ lệ lấp đầy ghế theo suất chiếu và theo rạp |
+| Method   | Endpoint                       | Quyền hạn     | Mô tả                                                                                                            |
+| -------- | ------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/movies`               | Public        | Lấy danh sách phim (phân trang, lọc theo `status`, `genre`, `format`, `cinemaId`, `date`)                        |
+| `GET`    | `/api/v1/movies/search`        | Public        | Tìm kiếm phim theo từ khóa `q` và gợi ý autocomplete (`limit`)                                                   |
+| `GET`    | `/api/v1/movies/:id`           | Public        | Lấy chi tiết phim, diễn viên, đạo diễn, trailer và suất chiếu liên quan                                          |
+| `POST`   | `/api/v1/movies`               | Admin         | Thêm phim mới vào danh mục                                                                                       |
+| `PATCH`  | `/api/v1/movies/:id`           | Admin         | Cập nhật thông tin hoặc trạng thái phim (`now_showing`, `coming_soon`, `ended`)                                  |
+| `DELETE` | `/api/v1/movies/:id`           | Admin         | Xóa hoặc ẩn phim                                                                                                 |
+| `GET`    | `/api/v1/showtimes`            | Public        | Lấy danh sách suất chiếu (lọc theo `cinemaId`, `movieId`, `date`, `status`)                                      |
+| `GET`    | `/api/v1/showtimes/:id`        | Public        | Chi tiết suất chiếu kèm bảng giá theo loại ghế                                                                   |
+| `POST`   | `/api/v1/showtimes`            | Admin/Manager | Tạo suất chiếu mới kèm bảng giá (kiểm tra chống trùng phòng $\ge 15$ phút dọn phòng)                             |
+| `PATCH`  | `/api/v1/showtimes/:id`        | Admin/Manager | Chỉnh sửa giờ chiếu, phòng chiếu                                                                                 |
+| `PATCH`  | `/api/v1/showtimes/:id/status` | Admin/Manager | Chuyển trạng thái suất chiếu (`draft` $\rightarrow$ `on_sale` $\rightarrow$ `started` $\rightarrow$ `completed`) |
+| `GET`    | `/api/v1/prices`               | Public        | Xem bảng giá vé cơ sở theo suất chiếu                                                                            |
+| `POST`   | `/api/v1/prices`               | Admin/Manager | Thiết lập giá theo loại ghế (`standard`, `vip`, `couple`)                                                        |
+| `PATCH`  | `/api/v1/prices/:id`           | Admin/Manager | Điều chỉnh mức giá vé                                                                                            |
+| `GET`    | `/api/v1/reports/revenue`      | Admin/Manager | Báo cáo doanh thu (theo rạp, phim, khoảng thời gian; Manager bị giới hạn theo `cinemaId`)                        |
+| `GET`    | `/api/v1/reports/occupancy`    | Admin/Manager | Báo cáo tỷ lệ lấp đầy ghế theo suất chiếu và theo rạp                                                            |
 
 ---
 
 ### 2.3. Role C – Bookings, Seat Hold, Products & Payment Simulator
 
 #### a) Thực thi tại `core-service:3000` (Quản lý Đặt chỗ & Giữ ghế):
-| Method | Endpoint | Quyền hạn | Mô tả |
-|---|---|---|---|
-| `GET` | `/api/v1/showtimes/:id/seats` | Public | Lấy sơ đồ ghế suất chiếu và trạng thái thời gian thực (`available`, `held`, `booked`) |
-| `GET` | `/api/v1/products` | Public | Lấy danh mục bắp nước, combo đính kèm đơn đặt vé |
-| `POST` | `/api/v1/bookings` | Public/Auth | Tạo đơn đặt vé: hỗ trợ Customer hoặc Guest, khóa ghế nguyên tử **10 phút**, kiểm tra ghế đôi theo cặp |
-| `GET` | `/api/v1/bookings/me` | Customer | Lấy lịch sử các đơn đặt vé của người dùng đăng nhập |
-| `GET` | `/api/v1/bookings/:referenceCode` | Public/Auth | Tra cứu chi tiết đơn đặt chỗ qua mã tham chiếu |
-| `POST` | `/api/v1/bookings/:id/cancel` | Customer/Guest | Hủy vé: kiểm tra trước giờ chiếu $\ge 120$ phút; hỗ trợ Guest xác minh qua body `{ "referenceCode", "email" }`; gọi hoàn tiền và giải phóng ghế |
+
+| Method | Endpoint                          | Quyền hạn      | Mô tả                                                                                                                                           |
+| ------ | --------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/showtimes/:id/seats`     | Public         | Lấy sơ đồ ghế suất chiếu và trạng thái thời gian thực (`available`, `held`, `booked`)                                                           |
+| `GET`  | `/api/v1/products`                | Public         | Lấy danh mục bắp nước, combo đính kèm đơn đặt vé                                                                                                |
+| `POST` | `/api/v1/bookings`                | Public/Auth    | Tạo đơn đặt vé: hỗ trợ Customer hoặc Guest, khóa ghế nguyên tử **10 phút**, kiểm tra ghế đôi theo cặp                                           |
+| `GET`  | `/api/v1/bookings/me`             | Customer       | Lấy lịch sử các đơn đặt vé của người dùng đăng nhập                                                                                             |
+| `GET`  | `/api/v1/bookings/:referenceCode` | Public/Auth    | Tra cứu chi tiết đơn đặt chỗ qua mã tham chiếu                                                                                                  |
+| `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Hủy vé: kiểm tra trước giờ chiếu $\ge 120$ phút; hỗ trợ Guest xác minh qua body `{ "referenceCode", "email" }`; gọi hoàn tiền và giải phóng ghế |
 
 #### b) Thực thi tại `payment-service:3001` (Cổng Thanh Toán Giả Lập):
-| Method | Endpoint | Quyền hạn | Mô tả |
-|---|---|---|---|
-| `POST` | `/api/v1/payments/process` | Public/Auth | Xử lý thanh toán giả lập. **Bắt buộc Header:** `Idempotency-Key`. Hỗ trợ test case: `succeeded` hoặc `failed`. |
-| `GET` | `/api/v1/payments/:bookingId` | Public/Auth | Tra cứu kết quả giao dịch thanh toán của đơn đặt vé |
+
+| Method | Endpoint                      | Quyền hạn   | Mô tả                                                                                                          |
+| ------ | ----------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/api/v1/payments/process`    | Public/Auth | Xử lý thanh toán giả lập. **Bắt buộc Header:** `Idempotency-Key`. Hỗ trợ test case: `succeeded` hoặc `failed`. |
+| `GET`  | `/api/v1/payments/:bookingId` | Public/Auth | Tra cứu kết quả giao dịch thanh toán của đơn đặt vé                                                            |
 
 ---
 
 ### 2.4. Role D – Tickets, QR Code, Staff Check-in & System (`core-service:3000`)
 
-| Method | Endpoint | Quyền hạn | Mô tả |
-|---|---|---|---|
-| `GET` | `/api/v1/tickets/lookup` | Public | Tra cứu vé điện tử cho Guest/Customer qua `referenceCode` và `email` |
-| `POST` | `/api/v1/tickets/check-in` | Staff/Manager | Soát vé qua quét mã QR tại cổng rạp. Ràng buộc theo `cinemaId` và chống check-in lặp |
-| `GET` | `/api/v1/showtimes/:id/attendees`| Staff/Manager | Danh sách khán giả đã đặt vé và tình trạng check-in theo suất chiếu |
-| `GET` | `/api/v1/health` | Public | Kiểm tra liveness trạng thái hoạt động của dịch vụ Express |
-| `GET` | `/api/v1/ready` | Public | Kiểm tra kết nối cơ sở dữ liệu PostgreSQL |
+| Method | Endpoint                          | Quyền hạn     | Mô tả                                                                                                                        |
+| ------ | --------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/tickets/lookup`          | Public        | Tra cứu vé điện tử cho Guest/Customer qua referenceCode, email, giới hạn dữ liệu, rate limit                                 |
+| `POST` | `/api/v1/tickets/check-in`        | Staff/Manager | Soát vé qua quét mã QR tại cổng rạp. Ràng buộc theo `cinemaId` và chống check-in lặp. JWT, role cinema scope, mã QR, lỗi 409 |
+| `GET`  | `/api/v1/showtimes/:id/attendees` | Staff/Manager | Danh sách khán giả đã đặt vé và tình trạng check-in theo suất chiếu. Staff/Manager, phân trang, giới hạn theo rạp            |
+| `GET`  | `/api/v1/health`                  | Public        | Kiểm tra liveness trạng thái hoạt động của dịch vụ Express                                                                   |
+| `GET`  | `/api/v1/ready`                   | Public        | Kiểm tra kết nối cơ sở dữ liệu PostgreSQL                                                                                    |
 
 ---
 
@@ -275,8 +283,9 @@ Logout không yêu cầu Bearer Access Token: request được xác thực bằn
 Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt buộc** header: `X-Internal-Api-Key: <SECRET>`.
 
 ### 3.1. `PATCH /internal/v1/bookings/:id/payment-result`
+
 - **Bên gọi:** `payment-service` $\rightarrow$ **Bên nhận:** `core-service`
-- **Mục đích:** Báo cáo kết quả thanh toán để Core Service cập nhật trạng thái đơn vé và phát hành vé.
+- **Mục đích:** Báo cáo kết quả thanh toán để Core Service cập nhật trạng thái đơn vé và phát hành vé. Thanh toán hợp lệ trước khi phát hành Ticket
 - **Request Body:**
   ```json
   {
@@ -293,6 +302,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Response:** `200 OK` `{ "status": "confirmed", "ticketsIssued": 2 }`
 
 ### 3.2. `POST /internal/v1/payments/refund`
+
 - **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `payment-service`
 - **Mục đích:** Yêu cầu hoàn tiền khi khách hủy vé hợp lệ trước giờ chiếu $\ge 120$ phút.
 - **Request Body:**
@@ -306,6 +316,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Response:** `200 OK` `{ "refundId": "uuid", "status": "refunded", "refundedAt": "..." }`
 
 ### 3.3. `POST /internal/v1/notifications/send-verification`
+
 - **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `notification-service`
 - **Mục đích:** Gửi email chứa mã OTP hoặc link kích hoạt khi người dùng đăng ký tài khoản.
 - **Request Body:**
@@ -320,6 +331,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Response:** `202 Accepted`
 
 ### 3.4. `POST /internal/v1/notifications/send-ticket`
+
 - **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `notification-service`
 - **Mục đích:** Gửi email xác nhận đặt vé thành công kèm mã QR vé điện tử.
 - **Request Body:**
@@ -345,6 +357,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Response:** `202 Accepted`
 
 ### 3.5. `POST /internal/v1/notifications/send-cancellation`
+
 - **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `notification-service`
 - **Mục đích:** Gửi email thông báo hủy vé và xác nhận hoàn tiền cho khách hàng.
 - **Request Body:**
@@ -364,17 +377,13 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 ## 4. Chi Tiết Một Số Payload Nghiệp Vụ Trọng Tâm
 
 ### 4.1. Tạo Booking Khóa Ghế (`POST /api/v1/bookings`)
+
 - **Request Body:**
   ```json
   {
     "showtimeId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-    "seatIds": [
-      "seat-uuid-1",
-      "seat-uuid-2"
-    ],
-    "combos": [
-      { "productId": "product-uuid-popcorn", "quantity": 1 }
-    ],
+    "seatIds": ["seat-uuid-1", "seat-uuid-2"],
+    "combos": [{ "productId": "product-uuid-popcorn", "quantity": 1 }],
     "guestInfo": {
       "fullName": "Nguyễn Thị Khách",
       "email": "guest@example.com",
@@ -383,7 +392,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   }
   ```
 - **Quy tắc xử lý:**
-  - Nếu `seatIds` chứa 1 ghế thuộc cặp ghế đôi (`couple`) mà không có ghế còn lại $\rightarrow$ Lỗi `400 VALIDATION_ERROR` (*"Ghế đôi phải được đặt theo cặp"*).
+  - Nếu `seatIds` chứa 1 ghế thuộc cặp ghế đôi (`couple`) mà không có ghế còn lại $\rightarrow$ Lỗi `400 VALIDATION_ERROR` (_"Ghế đôi phải được đặt theo cặp"_).
   - Khóa hàng trong DB transaction (`FOR UPDATE`), kiểm tra trạng thái trong bảng `showtime_seats`. Nếu có ghế đang bị giữ hoặc đã bán $\rightarrow$ Lỗi `409 SEAT_ALREADY_HELD`.
 - **Response `201 Created`:**
   ```json
@@ -400,6 +409,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   ```
 
 ### 4.2. Thanh Toán Giả Lập (`POST /api/v1/payments/process`)
+
 - **Headers:**
   - `Idempotency-Key: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d`
 - **Request Body:**
@@ -425,6 +435,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   ```
 
 ### 4.3. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
+
 - **Header:** `Authorization: Bearer <STAFF_JWT>`
 - **Request Body:**
   ```json

@@ -934,6 +934,14 @@ paths:
   /api/v1/tickets/lookup:
     get:
       summary: Tra cứu vé cho Guest/Customer
+      description: |
+      D-03: Hợp đồng nghiệp vụ dự kiến, triển khai tại D-06.
+
+      - Tra cứu bằng referenceCode và email.
+      - Chỉ trả về vé thuộc booking khớp thông tin tra cứu.
+      - Không trả về qr_token_hash hoặc dữ liệu nhạy cảm.
+      - Áp dụng rate limiting để hạn chế dò mã đặt vé.
+      - Response phải phản ánh trạng thái vé thực tế.
       security: []
       parameters:
         - name: referenceCode
@@ -951,6 +959,19 @@ paths:
   /api/v1/tickets/check-in:
     post:
       summary: Soát vé qua quét mã QR (Staff/Manager/Admin)
+      description: |
+      D-03: Hợp đồng nghiệp vụ dự kiến, triển khai tại D-07.
+
+      - Yêu cầu JWT hợp lệ và vai trò được cấp quyền.
+      - Kiểm tra phạm vi cụm rạp của nhân viên.
+      - Xác minh mã QR tại backend.
+      - Chỉ chấp nhận ticket có trạng thái valid.
+      - Chuyển valid sang used bằng thao tác nguyên tử.
+      - Ghi nhận kết quả vào ticket_checkins.
+      - Từ chối vé đã used hoặc cancelled.
+      - Chống check-in trùng khi có request đồng thời.
+
+      Định dạng QR cuối cùng cần được Role A/C/D xác nhận.
       requestBody:
         required: true
         content:
@@ -975,6 +996,20 @@ paths:
   /internal/v1/bookings/{id}/payment-result:
     patch:
       summary: Báo cáo kết quả thanh toán từ Payment Service sang Core Service
+      description: |
+      D-03: Quy tắc tích hợp giữa Role C và Role D.
+
+      - Chỉ chấp nhận kết quả từ Payment Service đã xác thực.
+      - Kiểm tra booking, payment và số tiền từ dữ liệu tin cậy.
+      - Khi thanh toán hợp lệ, booking chuyển sang confirmed.
+      - Ticket được phát hành theo từng booking_seat_id.
+      - Mỗi booking_seat_id có tối đa một Ticket.
+      - UNIQUE(booking_seat_id) ngăn chặn phát hành trùng.
+      - Request lặp không được tạo thêm Ticket.
+      - Nếu thanh toán thất bại, không phát hành Ticket.
+
+      Chi tiết transaction và contract C-D cần được Role C
+      review trước khi triển khai D-05.
       security:
         - internalApiKey: []
       parameters:

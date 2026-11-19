@@ -1,0 +1,192 @@
+# D-03 – Ticket Database & Booking-to-Ticket Contract
+
+**Project:** Cinema Ticket Booking System
+**Owner:** Role D
+**Issue:** #35
+**Status:** Proposed – Pending A/C Review
+
+## 1. Mục tiêu
+
+Thiết kế dữ liệu và quy tắc nghiệp vụ cho việc phát hành,
+tra cứu, hủy và soát vé điện tử.
+
+Ticket thuộc Core Service, sử dụng PostgreSQL và Knex.
+
+## 2. Database Relationships
+
+```mermaid
+erDiagram
+    BOOKINGS ||--o{ BOOKING_SEATS : contains
+    BOOKINGS ||--o{ TICKETS : issues
+    SHOWTIME_SEATS ||--o{ BOOKING_SEATS : reserved_by
+    BOOKING_SEATS ||--o| TICKETS : generates
+    TICKETS ||--o{ TICKET_CHECKINS : records
+    USERS ||--o{ TICKET_CHECKINS : performed_by
+```
+
+### tickets
+
+| Field           | Type                  | Description                |
+| --------------- | --------------------- | -------------------------- |
+| id              | UUID, PK              | Ticket identifier          |
+| booking_id      | UUID, FK              | Reference to bookings      |
+| booking_seat_id | UUID, FK, UNIQUE      | Reference to booking_seats |
+| qr_token_hash   | VARCHAR(128), UNIQUE  | QR token hash              |
+| status          | VARCHAR(20)           | valid, used, cancelled     |
+| issued_at       | TIMESTAMPTZ           | Issuance timestamp         |
+| checked_in_at   | TIMESTAMPTZ, nullable | Check-in timestamp         |
+
+### ticket_checkins
+
+| Field         | Type               | Description                |
+| ------------- | ------------------ | -------------------------- |
+| id            | UUID, PK           | Check-in record identifier |
+| ticket_id     | UUID, FK           | Ticket being checked       |
+| staff_user_id | UUID, FK, nullable | Staff identifier           |
+| result        | VARCHAR(30)        | Recorded check-in result   |
+| created_at    | TIMESTAMPTZ        | Record timestamp           |
+
+The structures above reflect migration
+`20261111000400_ticket.cjs`.
+
+## 3. Ticket State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> valid: Booking confirmed
+    valid --> used: Successful check-in
+    valid --> cancelled: Valid cancellation
+    used --> [*]
+    cancelled --> [*]
+```
+
+Rules:
+
+- Only confirmed bookings may issue tickets.
+- A booking seat can have at most one ticket.
+- A used ticket cannot be checked in again.
+- A cancelled ticket cannot be checked in.
+- Ticket transitions are validated on the backend.
+- Cancellation must follow the agreed booking cancellation policy.
+
+## 4. Booking-to-Ticket Contract
+
+Proposed input:
+
+```json
+{
+  "bookingId": "11111111-1111-4111-8111-111111111111",
+  "referenceCode": "BK-DEMO-001",
+  "status": "confirmed",
+  "showtimeId": "22222222-2222-4222-8222-222222222222",
+  "bookingSeatIds": ["33333333-3333-4333-8333-333333333333"]
+}
+```
+
+The payload is a proposal requiring Role C review.
+
+The service must verify the actual booking and booking seats
+in PostgreSQL. It must not trust a client-supplied status.
+
+### Proposed service boundary
+
+`issueTicketsForConfirmedBooking(trx, bookingId)`
+
+Expected behavior:
+
+1. Verify booking exists.
+2. Verify booking status is confirmed.
+3. Load booking seats from the database.
+4. Verify their ownership and showtime relationship.
+5. Create one ticket per booking seat.
+6. Prevent duplicates using database constraints.
+7. Return the issuance result.
+
+For the final integration, Core Service should invoke ticket
+issuance as part of the confirmed-booking transaction.
+
+## 5. Idempotency
+
+The database constraint UNIQUE(booking_seat_id) ensures
+that duplicate requests cannot create multiple ticket rows
+for the same BookingSeat.
+
+The issuance service must also handle concurrent requests
+and existing tickets safely.
+
+A repeated request must not generate an additional valid
+ticket for the same BookingSeat.
+
+## 6. QR Security
+
+Required properties:
+
+- QR cannot be feasibly guessed or forged.
+- QR must not expose customer email, password or JWT.
+- The database stores qr_token_hash instead of raw QR token.
+- Token verification occurs on the backend.
+- Used and cancelled tickets are rejected.
+- QR token material must not appear in application logs.
+
+The Foundation database supports storing a token hash,
+while the existing S-02 API Contract describes signed HMAC
+QR payloads.
+
+The final QR format and secure reissue mechanism must
+be agreed with Roles A and C before D-05 implementation.
+
+## 7. Guest Ticket Lookup
+
+Planned endpoint:
+
+GET /api/v1/tickets/lookup
+
+Required lookup inputs:
+
+- referenceCode
+- email
+
+Rules:
+
+- Verify the booking exists and matches the provided email.
+- Return only necessary booking and ticket information.
+- Prevent unauthorized disclosure.
+- Apply rate limiting.
+- Do not expose internal token hashes.
+
+Implementation belongs to D-06.
+
+## 8. Staff Check-in
+
+Planned endpoint:
+
+POST /api/v1/tickets/check-in
+
+Required rules:
+
+- Authenticate Staff/Manager.
+- Verify cinema-scoped authorization.
+- Verify QR and ticket validity.
+- Atomically update valid to used.
+- Record check-in history.
+- Reject duplicate check-in with HTTP 409.
+
+Implementation belongs to D-07.
+
+## 9. Pending Decisions
+
+- Role C confirms the BookingSeat payload and service boundary.
+- Role A confirms authentication and cinema-scope integration.
+- Roles A/C/D agree on QR format and token reissue.
+- API Contract and OpenAPI are updated after agreement.
+- Schema changes, if necessary, use a new Knex migration.
+
+## 10. Acceptance
+
+- ERD documented.
+- State machine documented.
+- Booking-to-Ticket contract reviewed.
+- Idempotency rules documented.
+- QR security decisions documented.
+- Required technical documents synchronized.
+- Roles A and C have reviewed the contract.

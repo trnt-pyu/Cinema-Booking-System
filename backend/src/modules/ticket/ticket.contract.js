@@ -1,22 +1,57 @@
-// Role D – D1–D4: chỉ định nghĩa trạng thái và payload tối thiểu.
-// Logic phát hành vé, hash QR, kiểm tra ownership được làm ở D5–D16.
+import { z } from 'zod';
+
 export const TICKET_STATUS = Object.freeze({
   VALID: 'valid',
   USED: 'used',
   CANCELLED: 'cancelled',
 });
 
-export const sampleConfirmedBooking = Object.freeze({
-  bookingId: '00000000-0000-0000-0000-000000000001',
-  referenceCode: 'DEMO-BOOKING-001',
-  status: 'confirmed',
-  showtimeId: '00000000-0000-0000-0000-000000000002',
-  seatIds: ['00000000-0000-0000-0000-000000000003'],
+export const BOOKING_STATUS = Object.freeze({
+  PENDING: 'pending',
+  CONFIRMED: 'confirmed',
+  CANCELLED: 'cancelled',
+  EXPIRED: 'expired',
 });
 
-// Không dùng mock này để cấp vé hoặc xác thực người dùng.
+// Các trạng thái được phép chuyển đổi.
+export const TICKET_TRANSITIONS = Object.freeze({
+  valid: Object.freeze(['used', 'cancelled']),
+  used: Object.freeze([]),
+  cancelled: Object.freeze([]),
+});
+
+// Contract đề xuất giữa Booking (Role C) và Ticket (Role D).
+// Đây không phải dữ liệu được phép tin tưởng nếu chưa đối chiếu DB.
+export const confirmedBookingSchema = z.object({
+  bookingId: z.uuid(),
+  referenceCode: z.string().trim().min(1).max(80),
+  status: z.literal(BOOKING_STATUS.CONFIRMED),
+  showtimeId: z.uuid(),
+  bookingSeatIds: z.array(z.uuid()).min(1),
+}).refine(
+  (value) =>
+    new Set(value.bookingSeatIds).size ===
+    value.bookingSeatIds.length,
+  {
+    message: 'Duplicate bookingSeatIds are not allowed',
+    path: ['bookingSeatIds'],
+  },
+);
+
+export const sampleConfirmedBooking = Object.freeze({
+  bookingId: '11111111-1111-4111-8111-111111111111',
+  referenceCode: 'BK-DEMO-001',
+  status: BOOKING_STATUS.CONFIRMED,
+  showtimeId: '22222222-2222-4222-8222-222222222222',
+  bookingSeatIds: Object.freeze([
+    '33333333-3333-4333-8333-333333333333',
+  ]),
+});
+
 export function isConfirmedBookingPayload(value) {
-  return value !== null && typeof value === 'object' &&
-    typeof value.bookingId === 'string' &&
-    value.status === 'confirmed' && Array.isArray(value.seatIds);
+  return confirmedBookingSchema.safeParse(value).success;
+}
+
+export function canTransitionTicket(from, to) {
+  return TICKET_TRANSITIONS[from]?.includes(to) ?? false;
 }

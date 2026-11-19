@@ -1,14 +1,79 @@
 import { describe, it, expect } from 'vitest';
-import { isConfirmedBookingPayload, sampleConfirmedBooking, TICKET_STATUS } from '../src/modules/ticket/ticket.contract.js';
 
-describe('Role D ticket contract (foundation only)', () => {
-  it('recognizes a mock confirmed booking payload', () => {
-    expect(isConfirmedBookingPayload(sampleConfirmedBooking)).toBe(true);
+import {
+  BOOKING_STATUS,
+  TICKET_STATUS,
+  sampleConfirmedBooking,
+  isConfirmedBookingPayload,
+  canTransitionTicket,
+} from '../src/modules/ticket/ticket.contract.js';
+
+describe('D-03 Ticket contract', () => {
+  it('accepts a valid confirmed booking payload', () => {
+    expect(
+      isConfirmedBookingPayload(sampleConfirmedBooking),
+    ).toBe(true);
   });
-  it('rejects payment-pending payload', () => {
-    expect(isConfirmedBookingPayload({ ...sampleConfirmedBooking, status: 'pending' })).toBe(false);
+
+  it('rejects a pending booking', () => {
+    const payload = {
+      ...sampleConfirmedBooking,
+      status: BOOKING_STATUS.PENDING,
+    };
+
+    expect(isConfirmedBookingPayload(payload)).toBe(false);
   });
-  it('lists ticket states', () => {
-    expect(TICKET_STATUS.USED).toBe('used');
+
+  it('rejects invalid booking IDs', () => {
+    const payload = {
+      ...sampleConfirmedBooking,
+      bookingId: 'invalid-id',
+    };
+
+    expect(isConfirmedBookingPayload(payload)).toBe(false);
+  });
+
+  it('rejects empty bookingSeatIds', () => {
+    const payload = {
+      ...sampleConfirmedBooking,
+      bookingSeatIds: [],
+    };
+
+    expect(isConfirmedBookingPayload(payload)).toBe(false);
+  });
+
+  it('rejects duplicate bookingSeatIds', () => {
+    const seatId = sampleConfirmedBooking.bookingSeatIds[0];
+
+    const payload = {
+      ...sampleConfirmedBooking,
+      bookingSeatIds: [seatId, seatId],
+    };
+
+    expect(isConfirmedBookingPayload(payload)).toBe(false);
+  });
+
+  it('allows valid ticket transitions', () => {
+    expect(
+      canTransitionTicket(TICKET_STATUS.VALID, TICKET_STATUS.USED),
+    ).toBe(true);
+
+    expect(
+      canTransitionTicket(TICKET_STATUS.VALID, TICKET_STATUS.CANCELLED),
+    ).toBe(true);
+  });
+
+  it('rejects invalid ticket transitions', () => {
+    expect(
+      canTransitionTicket(TICKET_STATUS.USED, TICKET_STATUS.VALID),
+    ).toBe(false);
+
+    expect(
+      canTransitionTicket(TICKET_STATUS.CANCELLED, TICKET_STATUS.USED),
+    ).toBe(false);
+
+    expect(
+      canTransitionTicket(TICKET_STATUS.VALID, TICKET_STATUS.VALID),
+    ).toBe(false);
   });
 });
