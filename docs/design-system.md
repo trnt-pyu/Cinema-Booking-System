@@ -60,8 +60,104 @@ Hệ thống cung cấp hai layout chính chuẩn responsive (360px, 768px, 1280
 
 ---
 
-## 4. Hướng Dẫn Tích Hợp Cho Các Thành Viên
+## 4. Component Catalog (A-02)
+
+Thư viện component dùng chung, xây dựng theo mẫu shadcn/ui với CVA + Tailwind CSS 4.
+
+### 4.1. UI Primitives (`frontend/src/components/ui/`)
+
+| Component | File | Variants / Props |
+|---|---|---|
+| **Button** | `button.jsx` | `variant`: default, secondary, destructive, ghost, outline, link · `size`: sm, default, lg, icon |
+| **Input** | `input.jsx` | `label`, `error`, `disabled`, `type` |
+| **Textarea** | `textarea.jsx` | `label`, `error`, `disabled` |
+| **Select** | `select.jsx` | `label`, `error`, `disabled` |
+| **Label** | `label.jsx` | Standalone form label |
+| **Card** | `card.jsx` | `Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` |
+| **Badge** | `badge.jsx` | `variant`: default, secondary, destructive, outline |
+| **Dialog** | `dialog.jsx` | `open`, `onClose` · Sub-components: `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` |
+| **Table** | `table.jsx` | `Table`, `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell` |
+| **Form** | `form.jsx` | `onSubmit`, `error` (validation summary) · Sub-components: `FormSection`, `FormActions` |
+
+### 4.2. Common Components (`frontend/src/components/common/`)
+
+| Component | File | Mô tả |
+|---|---|---|
+| **LoadingState** | `LoadingState.jsx` | Spinner quay + thông báo đang tải |
+| **Skeleton** | `LoadingState.jsx` | Placeholder animate-pulse cho loading |
+| **EmptyState** | `EmptyState.jsx` | Icon + tiêu đề + mô tả + optional action button |
+| **ErrorState** | `ErrorState.jsx` | Icon cảnh báo + thông báo lỗi + nút Thử lại |
+
+### 4.3. Utility
+
+| Tiện ích | File | Mô tả |
+|---|---|---|
+| **cn()** | `frontend/src/lib/utils.js` | Merge Tailwind classes với `clsx` + `tailwind-merge` |
+
+### 4.4. Cấu hình shadcn/ui & Dependencies
+
+- `frontend/components.json` — cấu hình shadcn/ui cho JavaScript/JSX (`tsx: false`), alias `@/components`, `@/components/ui`, `@/lib/utils`, icon library `lucide`.
+- `frontend/jsconfig.json` — alias `@/*` → `src/*` khớp với `resolve.alias` trong `vite.config.js`.
+- `frontend/src/styles/globals.css` — design tokens dạng CSS custom properties tương thích shadcn/ui (`--background`, `--primary`, `--border`, `--ring`, `--radius`, …) bên cạnh token Tailwind `--color-brand`, `--color-page`.
+- Dependencies đã thêm:
+  - `class-variance-authority` — Quản lý variant cho component
+  - `clsx` — Conditional class builder
+  - `tailwind-merge` — Giải quyết xung đột class Tailwind
+  - `lucide-react` — Icon library
+
+> Component được viết theo pattern shadcn/ui nhưng không phụ thuộc Radix để giữ bundle nhỏ; `Dialog` dùng `open`/`onClose` và tự đóng bằng phím `Escape`.
+
+### 4.5. Ví dụ sử dụng
+
+```jsx
+import { Button } from '@/components/ui/button';
+import { Form, FormActions } from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import { LoadingState } from '@/components/common/LoadingState';
+import { ErrorState } from '@/components/common/ErrorState';
+
+<Form onSubmit={handleSubmit} error={formError}>
+  <Input name="email" label="Email" type="email" error={errors.email} />
+  <FormActions>
+    <Button type="submit">Lưu</Button>
+  </FormActions>
+</Form>
+
+{isLoading && <LoadingState />}
+{isError && <ErrorState onRetry={refetch} />}
+```
+
+### 4.6. Trạng thái Disabled / Loading / Error
+
+- **Disabled:** dùng prop `disabled` của `Button`/`Input`/`Select`/`Textarea` — opacity và con trỏ được xử lý thống nhất.
+- **Loading:** `LoadingState` cho vùng nội dung; `Skeleton` cho placeholder; `Button disabled` kèm icon `Loader2` khi submit.
+- **Error:** `Input`/`Select`/`Textarea` nhận prop `error` (viền đỏ + `aria-invalid` + mô tả lỗi); form-level error dùng prop `error` của `Form` (role `alert`); `ErrorState` cho lỗi tải dữ liệu.
+
+---
+
+## 5. Hướng Dẫn Tích Hợp Cho Các Thành Viên
 
 - Mọi trang nghiệp vụ mới của Role A, C, D chỉ cần gắn vào mảng `children` của `/admin` hoặc `PublicLayout` trong file `frontend/src/app/router.jsx`.
 - Sử dụng các token màu và class Tailwind CSS đã định nghĩa, không tự ý thêm màu nền hoặc font chữ lạ ngoài design system.
+- Import component từ `@/components/ui/` và `@/components/common/` — sử dụng `@` alias đã cấu hình trong Vite.
+- Merge class tùy chỉnh bằng helper `cn()` từ `@/lib/utils`.
 - Kiểm tra trực quan giao diện mẫu tại đường dẫn `/ui-showcase`.
+
+### 5.1. Kiểm tra trước khi merge
+
+```bash
+cd frontend
+npm run lint
+npm test
+npm run build
+```
+
+Kiểm tra `/ui-showcase` ở 3 breakpoint: **360px** (một cột), **768px** (hai cột), **1280px** (ba cột, bảng full-width).
+
+---
+
+## 6. Ảnh Minh Chứng UI Showcase
+
+- [Mobile 360px](evidence/A-02/ui-showcase-360.png)
+- [Tablet 768px](evidence/A-02/ui-showcase-768.png)
+- [Desktop 1280px](evidence/A-02/ui-showcase-1280.png)
