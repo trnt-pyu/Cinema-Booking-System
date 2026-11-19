@@ -80,6 +80,8 @@ Hệ thống chính thức chốt phân chia 3 dịch vụ Express độc lập:
 - **Thông số JWT & Session:**
   - **Access Token TTL:** 15 phút (chứa `userId`, `role`, `cinemaId`).
   - **Refresh Token TTL:** 7 ngày (lưu trong DB với cơ chế Refresh Token Rotation; thu hồi token cũ ngay khi sinh token mới).
+- **Logout:** Xác thực bằng `refreshToken` trong body, không yêu cầu Bearer Access Token; đây là endpoint thu hồi token nên được khai báo public kèm Refresh Token trong contract và OpenAPI.
+- **Email verification code:** Chỉ lưu HMAC-SHA256 của mã (`code_hash`) với pepper cấu hình qua `AUTH_VERIFICATION_PEPPER`; mã gốc chỉ gửi cho người dùng. Nếu chưa cấu hình bộ gửi email (`sendVerificationCode`), đăng ký trả `503 NOTIFICATION_UNAVAILABLE` thay vì tạo tài khoản mà không gửi mã.
 
 ---
 
@@ -89,7 +91,7 @@ Hệ thống chính thức chốt phân chia 3 dịch vụ Express độc lập:
   2. `002_movie_showtime`: `movies`, `showtimes`, `prices` (Role B đã hoàn thiện schema chi tiết).
   3. `003_booking`: `showtime_seats`, `bookings`, `booking_seats`, `products`, `booking_items`, `payments`.
   4. `004_ticket`: `tickets`, `ticket_checkins`.
-- **Nguyên tắc:** Tuyệt đối không xóa hay sửa các migration cũ đã merge trên `main`. Mọi bổ sung mới (bảng `refresh_tokens`, `email_verifications`, ràng buộc phân quyền cụm rạp) sẽ được tạo qua file migration tiếp theo (`005_*`).
+- **Nguyên tắc:** Tuyệt đối không xóa hay sửa các migration cũ đã merge trên `main`. Mọi bổ sung mới (bảng `refresh_tokens`, `email_verifications`, ràng buộc phân quyền cụm rạp) sẽ được tạo qua migration timestamp tiếp theo, chạy sau bốn migration Foundation.
 
 ---
 

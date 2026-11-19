@@ -66,6 +66,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 |---|---|---|
 | `400 Bad Request` | `VALIDATION_ERROR` | Dữ liệu đầu vào sai định dạng (Zod validate thất bại). |
 | `401 Unauthorized` | `UNAUTHORIZED` | Thiếu hoặc JWT token hết hạn / không hợp lệ. |
+| `403 Forbidden` | `EMAIL_NOT_VERIFIED` | Tài khoản phải xác thực email trước khi đăng nhập. |
 | `403 Forbidden` | `FORBIDDEN_CINEMA_SCOPE` | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
 | `403 Forbidden` | `FORBIDDEN_ROLE` | Vai trò người dùng không có quyền truy cập endpoint này. |
 | `404 Not Found` | `RESOURCE_NOT_FOUND` | Tài nguyên không tồn tại (`MOVIE_NOT_FOUND`, `SHOWTIME_NOT_FOUND`, etc.). |
@@ -96,7 +97,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `POST` | `/api/v1/auth/verify-email` | Public | Xác thực email bằng mã OTP / Token |
 | `POST` | `/api/v1/auth/login` | Public | Đăng nhập lấy cặp Access & Refresh Token |
 | `POST` | `/api/v1/auth/refresh` | Public | Đổi Refresh Token lấy Access Token mới |
-| `POST` | `/api/v1/auth/logout` | Authenticated | Đăng xuất và thu hồi Refresh Token trong DB |
+| `POST` | `/api/v1/auth/logout` | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB |
 | `GET` | `/api/v1/users/me` | Authenticated | Lấy thông tin tài khoản đang đăng nhập |
 | `PATCH`| `/api/v1/users/me` | Authenticated | Cập nhật hồ sơ cá nhân (tên, số điện thoại) |
 | `GET` | `/api/v1/admin/users` | Admin | Quản lý danh sách người dùng (Customer, Staff, Manager) |
@@ -112,6 +113,105 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `DELETE`| `/api/v1/rooms/:roomId` | Admin/Manager | Xóa phòng chiếu |
 | `GET` | `/api/v1/rooms/:roomId/seats` | Public | Lấy sơ đồ cấu hình ghế của phòng |
 | `POST` | `/api/v1/rooms/:roomId/seats` | Admin/Manager | Khởi tạo / cập nhật ma trận ghế (`standard`, `vip`, `couple`) |
+
+#### Auth request/response examples
+
+`POST /api/v1/auth/register`
+
+```json
+// request
+{ "email": "customer@example.com", "password": "P@ssw0rd123" }
+// 201 response
+{
+  "data": {
+    "userId": "c1f7b9e2-4d5a-4e89-a1b2-c3d4e5f6a7b8",
+    "email": "customer@example.com",
+    "emailVerified": false
+  }
+}
+// 503 response — chưa cấu hình dịch vụ gửi email xác thực
+{
+  "error": {
+    "code": "NOTIFICATION_UNAVAILABLE",
+    "message": "Verification email could not be sent",
+    "details": null
+  }
+}
+```
+
+`POST /api/v1/auth/verify-email`
+
+```json
+// request
+{ "email": "customer@example.com", "code": "849201" }
+// 200 response
+{ "data": { "email": "customer@example.com", "emailVerified": true } }
+```
+
+`POST /api/v1/auth/login`
+
+```json
+// request
+{ "email": "customer@example.com", "password": "P@ssw0rd123" }
+// 200 response
+{
+  "data": {
+    "accessToken": "<JWT>",
+    "refreshToken": "<opaque-token>",
+    "expiresIn": 900
+  }
+}
+// 403 response — email chưa được xác thực
+{
+  "error": {
+    "code": "EMAIL_NOT_VERIFIED",
+    "message": "Email verification is required",
+    "details": null
+  }
+}
+```
+
+`POST /api/v1/auth/refresh`
+
+```json
+// request
+{ "refreshToken": "<opaque-token>" }
+// 200 response
+{
+  "data": {
+    "accessToken": "<NEW_JWT>",
+    "refreshToken": "<NEW_OPAQUE_TOKEN>",
+    "expiresIn": 900
+  }
+}
+// 401 response — token hết hạn, đã bị thu hồi hoặc không hợp lệ
+{
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "Refresh token không hợp lệ hoặc đã hết hạn.",
+    "details": null
+  }
+}
+```
+
+`POST /api/v1/auth/logout`
+
+Logout không yêu cầu Bearer Access Token: request được xác thực bằng chính `refreshToken` trong body (tương tự token revocation endpoint), nên endpoint được khai báo là public kèm Refresh Token.
+
+```json
+// request
+{ "refreshToken": "<opaque-token>" }
+// 200 response
+{ "data": { "loggedOut": true } }
+// 401 response — refresh token không hợp lệ
+{
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "Invalid credentials or refresh token",
+    "details": null
+  }
+}
+```
 
 ---
 

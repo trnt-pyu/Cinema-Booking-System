@@ -37,7 +37,7 @@ jobs:
 
       - name: Verify database migrations and seed
         run: |
-          test "$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM knex_migrations')" = "4"
+          test "$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM knex_migrations')" = "5"
 
           test "$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM cinemas')" = "1"
 
