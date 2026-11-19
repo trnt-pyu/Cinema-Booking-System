@@ -2,6 +2,7 @@
 import { FALLBACK_MOVIES, FALLBACK_CINEMAS, FALLBACK_SHOWTIMES } from '../movies/movie.api.js';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+const USE_MOCK = import.meta.env.MODE === 'test' || import.meta.env.VITE_DEMO_FALLBACK === 'true';
 
 // Bộ nhớ đệm cục bộ hỗ trợ mô phỏng CRUD an toàn khi chạy độc lập
 let localMovies = [...FALLBACK_MOVIES];
@@ -44,6 +45,7 @@ export async function createMovie(payload) {
     const data = await res.json();
     return data.data;
   } catch (error) {
+    if (!USE_MOCK) throw error;
     if (error.status && error.status >= 400 && error.status < 500) {
       throw error;
     }
@@ -85,6 +87,7 @@ export async function updateMovie(id, payload) {
     const data = await res.json();
     return data.data;
   } catch (error) {
+    if (!USE_MOCK) throw error;
     if (error.status && error.status >= 400 && error.status < 500) {
       throw error;
     }
@@ -110,6 +113,7 @@ export async function deleteMovie(id) {
     }
     return true;
   } catch (error) {
+    if (!USE_MOCK) throw error;
     if (error.status && error.status >= 400 && error.status < 500) {
       throw error;
     }
@@ -122,19 +126,24 @@ export async function deleteMovie(id) {
  * Lấy danh sách suất chiếu quản trị
  */
 export async function getAdminShowtimes(filters = {}) {
-  try {
+  async function load(status) {
     const query = new URLSearchParams();
     if (filters.movieId) query.set('movieId', filters.movieId);
     if (filters.cinemaId) query.set('cinemaId', filters.cinemaId);
     if (filters.date) query.set('date', filters.date);
-    if (filters.status) query.set('status', filters.status);
-
+    if (status) query.set('status', status);
     const res = await fetch(`${baseURL}/showtimes?${query.toString()}`);
     if (!res.ok) throw await parseErrorResponse(res);
     const body = await res.json();
-    if (body?.data) return body.data;
-    throw new Error('Invalid response');
-  } catch (_err) {
+    if (!Array.isArray(body?.data)) throw new Error('Invalid showtimes response');
+    return body.data;
+  }
+  try {
+    if (filters.status) return await load(filters.status);
+    const lists = await Promise.all(['draft', 'on_sale', 'started', 'completed'].map(load));
+    return lists.flat();
+  } catch (error) {
+    if (!USE_MOCK) throw error;
     let list = [...localShowtimes];
     if (filters.movieId) list = list.filter((s) => s.movieId === filters.movieId);
     if (filters.cinemaId) list = list.filter((s) => s.cinemaId === filters.cinemaId);
@@ -159,6 +168,7 @@ export async function createShowtime(payload) {
     const data = await res.json();
     return data.data;
   } catch (error) {
+    if (!USE_MOCK) throw error;
     if (error.status === 409 || error.code === 'SHOWTIME_OVERLAP') {
       throw error;
     }
@@ -227,6 +237,7 @@ export async function updateShowtimeStatus(id, newStatus) {
     const data = await res.json();
     return data.data;
   } catch (error) {
+    if (!USE_MOCK) throw error;
     if (error.status && error.status >= 400 && error.status < 500) {
       throw error;
     }
@@ -268,6 +279,7 @@ export async function updateShowtimePrices(id, prices = []) {
     }
     return { id, prices };
   } catch (error) {
+    if (!USE_MOCK) throw error;
     if (error.status && error.status >= 400 && error.status < 500) {
       throw error;
     }
@@ -284,8 +296,25 @@ export async function updateShowtimePrices(id, prices = []) {
  * Lấy danh sách phòng chiếu phục vụ form tạo suất
  */
 export async function getRooms(cinemaId) {
-  if (!cinemaId) return FALLBACK_ROOMS;
-  return FALLBACK_ROOMS.filter((r) => r.cinemaId === cinemaId);
+  if (USE_MOCK) {
+    if (!cinemaId) return FALLBACK_ROOMS;
+    return FALLBACK_ROOMS.filter((room) => room.cinemaId === cinemaId);
+  }
+  if (!cinemaId) return [];
+  const res = await fetch(`${baseURL}/rooms?cinemaId=${encodeURIComponent(cinemaId)}`);
+  if (res.status === 501 && import.meta.env.DEV) {
+    if (cinemaId !== 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa') return [];
+    return [{
+      id: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',
+      cinemaId,
+      name: 'Phòng 1 (Foundation — dữ liệu mẫu)',
+      totalSeats: 6,
+    }];
+  }
+  if (!res.ok) throw await parseErrorResponse(res);
+  const body = await res.json();
+  if (!Array.isArray(body?.data)) throw new Error('Invalid room response');
+  return body.data.filter((room) => room.cinemaId === cinemaId);
 }
 
 /**
@@ -311,7 +340,8 @@ export async function getRevenueReport(params = {}, userRole = 'admin') {
     const body = await res.json();
     if (body?.data) return body.data;
     throw new Error('Invalid report response');
-  } catch (_err) {
+  } catch (error) {
+    if (!USE_MOCK) throw error;
     // Dữ liệu báo cáo mẫu khớp với logic hệ thống
     const mockRevenue = {
       summary: {
@@ -386,7 +416,8 @@ export async function getOccupancyReport(params = {}, userRole = 'admin') {
     const body = await res.json();
     if (body?.data) return body.data;
     throw new Error('Invalid occupancy response');
-  } catch (_err) {
+  } catch (error) {
+    if (!USE_MOCK) throw error;
     const showtimeItems = [
       {
         showtimeId: 'showtime-001',

@@ -38,9 +38,9 @@ export function AdminMoviesPage() {
   };
 
   // Query Movies
-  const { data: moviesResponse, isLoading } = useQuery({
+  const { data: moviesResponse, isLoading, isError: moviesFailed, error: moviesError } = useQuery({
     queryKey: ['admin-movies', statusFilter, searchTerm],
-    queryFn: () => getMovies({ status: statusFilter, search: searchTerm, limit: 100 }),
+    queryFn: () => getMovies({ status: statusFilter, search: searchTerm, limit: 50 }),
   });
 
   const movies = moviesResponse?.data || [];
@@ -132,6 +132,11 @@ export function AdminMoviesPage() {
 
   return (
     <div className="space-y-6" data-testid="admin-movies-page">
+      {moviesFailed && (
+        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
+          Không tải được danh sách phim từ API: {moviesError?.message || 'Lỗi không xác định'}
+        </div>
+      )}
       {/* Toast Notification */}
       {toast && (
         <div

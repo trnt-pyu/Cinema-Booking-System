@@ -2,6 +2,7 @@
 // Tích hợp cơ chế Fallback Mock Data an toàn khi chạy UI độc lập hoặc khi backend chưa sẵn sàng.
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+const USE_MOCK = import.meta.env.MODE === 'test' || import.meta.env.VITE_DEMO_FALLBACK === 'true';
 
 export const FALLBACK_CINEMAS = [
   {
@@ -284,7 +285,8 @@ export async function getMovies(params = {}) {
     const body = await res.json();
     if (body?.data) return body;
     throw new Error('Invalid response structure');
-  } catch (_err) {
+  } catch (err) {
+    if (!USE_MOCK) throw err;
     // Fallback an toàn
     return filterFallbackMovies(params);
   }
@@ -302,7 +304,8 @@ export async function searchMovies(q, limit = 5) {
     const body = await res.json();
     if (body?.data) return body;
     throw new Error('Invalid response structure');
-  } catch (_err) {
+  } catch (err) {
+    if (!USE_MOCK) throw err;
     const term = q.trim().toLowerCase();
     const matches = FALLBACK_MOVIES
       .filter((m) => m.title.toLowerCase().includes(term) || m.genre?.toLowerCase().includes(term))
@@ -331,7 +334,8 @@ export async function getMovieById(id) {
     const body = await res.json();
     if (body?.data) return body.data;
     throw new Error('Movie not found');
-  } catch (_err) {
+  } catch (err) {
+    if (!USE_MOCK) throw err;
     const fallback = FALLBACK_MOVIES.find((m) => m.id === id);
     if (fallback) return fallback;
     // Nếu tìm không thấy theo UUID chuẩn, trả về phim đầu tiên để demo UI không vỡ
@@ -356,7 +360,8 @@ export async function getShowtimes(params = {}) {
     const body = await res.json();
     if (body?.data) return body;
     throw new Error('Invalid response');
-  } catch (_err) {
+  } catch (err) {
+    if (!USE_MOCK) throw err;
     let list = [...FALLBACK_SHOWTIMES];
     if (params.movieId) {
       list = list.filter((s) => s.movieId === params.movieId);
@@ -385,12 +390,21 @@ export async function getShowtimes(params = {}) {
 export async function getCinemas() {
   try {
     const res = await fetch(`${baseURL}/cinemas`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (res.status === 501 && import.meta.env.DEV && !USE_MOCK) {
+      return [{
+        id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+        name: 'Rạp mẫu A (Foundation)',
+        address: 'Dữ liệu mẫu — đang chờ Role A triển khai Cinema API',
+      }];
+    }
+    if (!res.ok) throw new Error(`Cinema API HTTP ${res.status}`);
     const body = await res.json();
-    if (body?.data && body.data.length > 0) return body.data;
-    return FALLBACK_CINEMAS;
-  } catch (_err) {
-    return FALLBACK_CINEMAS;
+    if (!Array.isArray(body?.data)) throw new Error('Invalid cinema response');
+    return body.data;
+  } catch (error) {
+    if (USE_MOCK) return FALLBACK_CINEMAS;
+    throw error;
   }
+
 }
 

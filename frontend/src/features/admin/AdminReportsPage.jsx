@@ -5,6 +5,15 @@ import { getCinemas, getMovies } from '../movies/movie.api.js';
 import { getRevenueReport, getOccupancyReport } from './admin.api.js';
 import { formatVnd } from '../../lib/format.js';
 
+function vietnamDate(date) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(date).map(({ type, value }) => [type, value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 export function AdminReportsPage() {
   const context = useOutletContext() || {};
   const currentRole = context.currentRole || 'admin';
@@ -14,9 +23,10 @@ export function AdminReportsPage() {
     currentRole === 'manager' ? 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa' : ''
   );
   const [selectedMovieId, setSelectedMovieId] = useState('');
-  const [startDate, setStartDate] = useState('2026-11-10');
-  const [endDate, setEndDate] = useState('2026-11-20');
+  const [startDate, setStartDate] = useState(() => vietnamDate(new Date(Date.now() - 6 * 86400000)));
+  const [endDate, setEndDate] = useState(() => vietnamDate(new Date()));
   const [activeTab, setActiveTab] = useState('revenue'); // 'revenue' | 'occupancy'
+  const datesValid = !startDate || !endDate || startDate <= endDate;
 
   // Query Cinemas & Movies
   const { data: cinemas = [] } = useQuery({
@@ -33,8 +43,9 @@ export function AdminReportsPage() {
   });
 
   // Query Revenue Report
-  const { data: revenueData, isLoading: isRevLoading } = useQuery({
+  const { data: revenueData, isLoading: isRevLoading, isError: revenueFailed, error: revenueError } = useQuery({
     queryKey: ['report-revenue', selectedCinemaId, selectedMovieId, startDate, endDate, currentRole],
+    enabled: datesValid,
     queryFn: () =>
       getRevenueReport(
         {
@@ -48,8 +59,9 @@ export function AdminReportsPage() {
   });
 
   // Query Occupancy Report
-  const { data: occupancyData, isLoading: isOccLoading } = useQuery({
+  const { data: occupancyData, isLoading: isOccLoading, isError: occupancyFailed, error: occupancyError } = useQuery({
     queryKey: ['report-occupancy', selectedCinemaId, selectedMovieId, startDate, endDate, currentRole],
+    enabled: datesValid,
     queryFn: () =>
       getOccupancyReport(
         {
@@ -62,16 +74,28 @@ export function AdminReportsPage() {
       ),
   });
 
-  const revSummary = revenueData?.summary || { totalRevenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 };
-  const occSummary = occupancyData?.summary || { totalSeats: 0, bookedSeats: 0, occupancyRatePercent: 0 };
-  const byMovie = revenueData?.byMovie || [];
-  const byCinema = revenueData?.byCinema || [];
-  const showtimeList = occupancyData?.byShowtime || occupancyData?.showtimes || [];
+  const revSummary = datesValid ? (revenueData?.summary || { totalRevenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 }) : { totalRevenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 };
+  const occSummary = datesValid ? (occupancyData?.summary || { totalSeats: 0, bookedSeats: 0, occupancyRatePercent: 0 }) : { totalSeats: 0, bookedSeats: 0, occupancyRatePercent: 0 };
+  const byMovie = datesValid ? (revenueData?.byMovie || []) : [];
+  const byCinema = datesValid ? (revenueData?.byCinema || []) : [];
+  const showtimeList = datesValid ? (occupancyData?.byShowtime || occupancyData?.showtimes || []) : [];
 
   const maxMovieRevenue = Math.max(...byMovie.map((m) => m.totalRevenueVnd || 0), 1);
 
   return (
     <div className="space-y-6" data-testid="admin-reports-page">
+      {!datesValid && (
+        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
+          Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.
+        </div>
+      )}
+      {(revenueFailed || occupancyFailed) && (
+        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
+          Không lấy được số liệu báo cáo từ API thật.
+          {revenueFailed && <span> Doanh thu: {revenueError?.message}.</span>}
+          {occupancyFailed && <span> Lấp đầy: {occupancyError?.message}.</span>}
+        </div>
+      )}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
         <div>
