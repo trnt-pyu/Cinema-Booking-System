@@ -12,9 +12,13 @@ import { reportRouter } from './modules/report/report.routes.js';
 
 export function createApp({ database } = {}) {
   const app = express();
+
+  app.locals.db = database;
+
   if (database) {
     app.set('database', database);
   }
+  
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173' }));
@@ -37,7 +41,7 @@ export function createApp({ database } = {}) {
   });
 
   const api = express.Router();
-  api.use(authRouter);
+  api.use('/auth', authRouter);
   api.use(cinemaRouter);
   api.use(movieRouter);
   api.use(showtimeRouter);
