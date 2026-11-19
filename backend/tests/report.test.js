@@ -1,0 +1,255 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import {
+  revenueReportQuerySchema,
+  occupancyReportQuerySchema,
+} from '../src/modules/report/report.schema.js';
+import { ReportService } from '../src/modules/report/report.service.js';
+
+describe('Report Schema Validation', () => {
+  it('validates revenueReportQuerySchema valid and invalid filters', () => {
+    const valid = revenueReportQuerySchema.parse({
+      cinemaId: '11111111-1111-4111-8111-111111111111',
+      movieId: '22222222-2222-4222-8222-222222222222',
+      fromDate: '2026-11-01',
+      toDate: '2026-11-30',
+    });
+    expect(valid.fromDate).toBe('2026-11-01');
+
+    const invalidDate = revenueReportQuerySchema.safeParse({ fromDate: '01/11/2026' });
+    expect(invalidDate.success).toBe(false);
+
+    const invalidUuid = revenueReportQuerySchema.safeParse({ cinemaId: 'not-a-uuid' });
+    expect(invalidUuid.success).toBe(false);
+  });
+
+  it('validates occupancyReportQuerySchema', () => {
+    const valid = occupancyReportQuerySchema.parse({
+      fromDate: '2026-11-15',
+    });
+    expect(valid.fromDate).toBe('2026-11-15');
+
+    const invalid = occupancyReportQuerySchema.safeParse({ toDate: 'invalid-date' });
+    expect(invalid.success).toBe(false);
+  });
+});
+
+describe('ReportService Domain Logic & RBAC', () => {
+  let mockRepo;
+  let service;
+
+  const cinema1 = '11111111-1111-4111-8111-111111111111';
+  const cinema2 = '22222222-2222-4222-8222-222222222222';
+  const movieMai = '33333333-3333-4333-8333-333333333333';
+
+  beforeEach(() => {
+    mockRepo = {
+      revenueData: [
+        {
+          booking_id: 'b-01',
+          total_amount_vnd: 200000,
+          tickets_sold: 2,
+          booking_created_at: '2026-11-20T10:00:00.000Z',
+          showtime_id: 'st-01',
+          movie_id: movieMai,
+          movie_title: 'Mai',
+          cinema_id: cinema1,
+          cinema_name: 'CGV Vincom',
+        },
+        {
+          booking_id: 'b-02',
+          total_amount_vnd: 300000,
+          tickets_sold: 3,
+          booking_created_at: '2026-11-20T14:00:00.000Z',
+          showtime_id: 'st-02',
+          movie_id: movieMai,
+          movie_title: 'Mai',
+          cinema_id: cinema1,
+          cinema_name: 'CGV Vincom',
+        },
+      ],
+      occupancyData: [
+        {
+          showtime_id: 'st-01',
+          movie_id: movieMai,
+          movie_title: 'Mai',
+          cinema_id: cinema1,
+          cinema_name: 'CGV Vincom',
+          room_id: 'rm-01',
+          room_name: 'Cinema 1',
+          starts_at: '2026-11-20T10:00:00.000Z',
+          total_seats: 100,
+          booked_seats: 80,
+        },
+        {
+          showtime_id: 'st-02',
+          movie_id: movieMai,
+          movie_title: 'Mai',
+          cinema_id: cinema1,
+          cinema_name: 'CGV Vincom',
+          room_id: 'rm-02',
+          room_name: 'Cinema 2',
+          starts_at: '2026-11-20T14:00:00.000Z',
+          total_seats: 50,
+          booked_seats: 25,
+        },
+      ],
+      async getRevenueData({ cinemaId }) {
+        if (cinemaId) {
+          return mockRepo.revenueData.filter((r) => r.cinema_id === cinemaId);
+        }
+        return mockRepo.revenueData;
+      },
+      async getOccupancyData({ cinemaId }) {
+        if (cinemaId) {
+          return mockRepo.occupancyData.filter((r) => r.cinema_id === cinemaId);
+        }
+        return mockRepo.occupancyData;
+      },
+    };
+
+    service = new ReportService(mockRepo);
+  });
+
+  it('calculates revenue summary and breakdowns correctly', async () => {
+    const res = await service.getRevenueReport({}, { role: 'admin' });
+    expect(res.data.summary.totalRevenueVnd).toBe(500000);
+    expect(res.data.summary.ticketsSold).toBe(5);
+    expect(res.data.summary.confirmedBookings).toBe(2);
+
+    expect(res.data.byMovie).toHaveLength(1);
+    expect(res.data.byMovie[0].movieTitle).toBe('Mai');
+    expect(res.data.byCinema).toHaveLength(1);
+    expect(res.data.byDate).toHaveLength(1);
+    expect(res.data.byDate[0].date).toBe('2026-11-20');
+  });
+
+  it('calculates occupancy percentage correctly across showtimes, cinema and movie', async () => {
+    const res = await service.getOccupancyReport({}, { role: 'admin' });
+    expect(res.data.summary.totalSeats).toBe(150);
+    expect(res.data.summary.bookedSeats).toBe(105);
+    // 105 / 150 = 70.0%
+    expect(res.data.summary.occupancyRatePercent).toBe(70.0);
+
+    expect(res.data.byShowtime).toHaveLength(2);
+    expect(res.data.byShowtime[0].occupancyRatePercent).toBe(80.0);
+    expect(res.data.byShowtime[1].occupancyRatePercent).toBe(50.0);
+  });
+
+  it('rejects manager accessing another cinema with 403 FORBIDDEN_CINEMA_SCOPE', async () => {
+    // Manager of cinema1 tries to access cinema2
+    await expect(service.getRevenueReport(
+      { cinemaId: cinema2 },
+      { role: 'manager', cinemaId: cinema1 },
+    )).rejects.toMatchObject({
+      code: 'FORBIDDEN_CINEMA_SCOPE',
+      status: 403,
+    });
+
+    await expect(service.getOccupancyReport(
+      { cinemaId: cinema2 },
+      { role: 'manager', cinemaId: cinema1 },
+    )).rejects.toMatchObject({
+      code: 'FORBIDDEN_CINEMA_SCOPE',
+      status: 403,
+    });
+  });
+
+  it('automatically defaults manager scope to their assigned cinema', async () => {
+    const res = await service.getRevenueReport({}, { role: 'manager', cinemaId: cinema1 });
+    expect(res.data.summary.confirmedBookings).toBe(2);
+  });
+});
+
+describe('Report HTTP API (Integration via Supertest)', () => {
+  let app;
+  const cinema1 = '11111111-1111-4111-8111-111111111111';
+  const cinema2 = '22222222-2222-4222-8222-222222222222';
+
+  beforeEach(() => {
+    const mockRepo = {
+      async getRevenueData({ cinemaId }) {
+        if (cinemaId === cinema2) return [];
+        return [
+          {
+            booking_id: 'b-01',
+            total_amount_vnd: 250000,
+            tickets_sold: 2,
+            booking_created_at: '2026-11-20T10:00:00.000Z',
+            showtime_id: 'st-01',
+            movie_id: 'mv-01',
+            movie_title: 'Mai',
+            cinema_id: cinema1,
+            cinema_name: 'CGV Vincom',
+          },
+        ];
+      },
+      async getOccupancyData({ cinemaId }) {
+        if (cinemaId === cinema2) return [];
+        return [
+          {
+            showtime_id: 'st-01',
+            movie_id: 'mv-01',
+            movie_title: 'Mai',
+            cinema_id: cinema1,
+            cinema_name: 'CGV Vincom',
+            room_id: 'rm-01',
+            room_name: 'Cinema 1',
+            starts_at: '2026-11-20T10:00:00.000Z',
+            total_seats: 100,
+            booked_seats: 85,
+          },
+        ];
+      },
+    };
+
+    const reportService = new ReportService(mockRepo);
+    app = createApp();
+    app.set('reportService', reportService);
+  });
+
+  it('GET /api/v1/reports/revenue returns 200 with summary and breakdown', async () => {
+    const res = await request(app).get('/api/v1/reports/revenue');
+    expect(res.status).toBe(200);
+    expect(res.body.data.summary.totalRevenueVnd).toBe(250000);
+    expect(res.body.data.summary.ticketsSold).toBe(2);
+    expect(res.body.data.byMovie[0].movieTitle).toBe('Mai');
+  });
+
+  it('GET /api/v1/reports/revenue returns 400 VALIDATION_ERROR for invalid date', async () => {
+    const res = await request(app).get('/api/v1/reports/revenue?fromDate=not-a-date');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('GET /api/v1/reports/revenue returns 403 FORBIDDEN_CINEMA_SCOPE when manager requests another cinema', async () => {
+    const res = await request(app)
+      .get(`/api/v1/reports/revenue?cinemaId=${cinema2}`)
+      .set('x-user-role', 'manager')
+      .set('x-cinema-id', cinema1);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN_CINEMA_SCOPE');
+    expect(res.body.error.message).toContain('rạp được phân công');
+  });
+
+  it('GET /api/v1/reports/occupancy returns 200 with occupancy stats and percent', async () => {
+    const res = await request(app).get('/api/v1/reports/occupancy');
+    expect(res.status).toBe(200);
+    expect(res.body.data.summary.totalSeats).toBe(100);
+    expect(res.body.data.summary.bookedSeats).toBe(85);
+    expect(res.body.data.summary.occupancyRatePercent).toBe(85.0);
+    expect(res.body.data.byShowtime[0].occupancyRatePercent).toBe(85.0);
+  });
+
+  it('GET /api/v1/reports/occupancy returns 403 FORBIDDEN_CINEMA_SCOPE when manager requests another cinema', async () => {
+    const res = await request(app)
+      .get(`/api/v1/reports/occupancy?cinemaId=${cinema2}`)
+      .set('x-user-role', 'manager')
+      .set('x-cinema-id', cinema1);
+
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN_CINEMA_SCOPE');
+  });
+});

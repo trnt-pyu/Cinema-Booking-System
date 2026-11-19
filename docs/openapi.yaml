@@ -249,6 +249,15 @@ paths:
         - name: format
           in: query
           schema: { type: string, enum: [2D, 3D, IMAX] }
+        - name: cinemaId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+        - name: q
+          in: query
+          schema: { type: string }
       responses:
         '200':
           description: Danh sách phim
@@ -261,6 +270,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Movie' }
                   pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ValidationError' }
     post:
       summary: Tạo phim mới (Admin)
       requestBody:
@@ -271,6 +281,15 @@ paths:
       responses:
         '201':
           description: Phim tạo thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Movie' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
 
   /api/v1/movies/search:
     get:
@@ -287,10 +306,29 @@ paths:
       responses:
         '200':
           description: Gợi ý phim phù hợp
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        title: { type: string }
+                        durationMinutes: { type: integer }
+                        posterUrl:
+                          type: [string, 'null']
+                        rating: { type: string }
+                        format: { type: string }
+                        status: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
 
   /api/v1/movies/{id}:
     get:
-      summary: Chi tiết phim theo ID
+      summary: Chi tiết phim theo ID kèm danh sách suất chiếu
       security: []
       parameters:
         - name: id
@@ -305,7 +343,53 @@ paths:
               schema:
                 type: object
                 properties:
+                  data: { $ref: '#/components/schemas/MovieDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    patch:
+      summary: Cập nhật thông tin hoặc trạng thái phim (Admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovieUpdateInput' }
+      responses:
+        '200':
+          description: Cập nhật phim thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
                   data: { $ref: '#/components/schemas/Movie' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    delete:
+      summary: Xóa phim khỏi hệ thống (Admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Xóa phim thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
         '404': { $ref: '#/components/responses/NotFoundError' }
 
   /api/v1/showtimes:
@@ -352,6 +436,55 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
 
+  /api/v1/showtimes/{id}:
+    get:
+      summary: Chi tiết suất chiếu kèm bảng giá theo loại ghế
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Chi tiết suất chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Showtime' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    patch:
+      summary: Chỉnh sửa giờ chiếu, phòng chiếu (Admin/Manager)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ShowtimeUpdateInput' }
+      responses:
+        '200':
+          description: Cập nhật suất chiếu thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Showtime' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409':
+          description: Xung đột lịch chiếu trong phòng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
   /api/v1/showtimes/{id}/status:
     patch:
       summary: Chuyển đổi trạng thái suất chiếu (draft -> on_sale -> started -> completed)
@@ -372,6 +505,71 @@ paths:
       responses:
         '200':
           description: Đổi trạng thái thành công
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+
+  /api/v1/prices:
+    get:
+      summary: Lấy bảng giá vé cơ sở theo suất chiếu
+      security: []
+      parameters:
+        - name: showtimeId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách bảng giá
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Price' }
+    post:
+      summary: Thiết lập giá vé theo loại ghế (Admin/Manager)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PriceCreateInput' }
+      responses:
+        '201':
+          description: Thiết lập bảng giá thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Price' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+
+  /api/v1/prices/{id}:
+    patch:
+      summary: Điều chỉnh mức giá vé (Admin/Manager)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PriceUpdateInput' }
+      responses:
+        '200':
+          description: Cập nhật giá vé thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Price' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
 
   /api/v1/showtimes/{id}/attendees:
     get:
@@ -392,6 +590,9 @@ paths:
         - name: cinemaId
           in: query
           schema: { type: string, format: uuid }
+        - name: movieId
+          in: query
+          schema: { type: string, format: uuid }
         - name: fromDate
           in: query
           schema: { type: string, format: date }
@@ -401,13 +602,122 @@ paths:
       responses:
         '200':
           description: Số liệu doanh thu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      summary:
+                        type: object
+                        properties:
+                          totalRevenueVnd: { type: integer }
+                          ticketsSold: { type: integer }
+                          confirmedBookings: { type: integer }
+                      byMovie:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            movieId: { type: string, format: uuid }
+                            movieTitle: { type: string }
+                            totalRevenueVnd: { type: integer }
+                            ticketsSold: { type: integer }
+                            confirmedBookings: { type: integer }
+                      byCinema:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            cinemaId: { type: string, format: uuid }
+                            cinemaName: { type: string }
+                            totalRevenueVnd: { type: integer }
+                            ticketsSold: { type: integer }
+                            confirmedBookings: { type: integer }
+                      byDate:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            date: { type: string }
+                            totalRevenueVnd: { type: integer }
+                            ticketsSold: { type: integer }
+                            confirmedBookings: { type: integer }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
 
   /api/v1/reports/occupancy:
     get:
       summary: Báo cáo tỷ lệ lấp đầy ghế theo suất chiếu
+      parameters:
+        - name: cinemaId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: movieId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: fromDate
+          in: query
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          schema: { type: string, format: date }
       responses:
         '200':
           description: Thống kê tỷ lệ lấp đầy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      summary:
+                        type: object
+                        properties:
+                          totalSeats: { type: integer }
+                          bookedSeats: { type: integer }
+                          occupancyRatePercent: { type: number }
+                      byShowtime:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            showtimeId: { type: string, format: uuid }
+                            movieTitle: { type: string }
+                            cinemaName: { type: string }
+                            roomName: { type: string }
+                            startsAt: { type: string, format: date-time }
+                            totalSeats: { type: integer }
+                            bookedSeats: { type: integer }
+                            occupancyRatePercent: { type: number }
+                      byCinema:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            cinemaId: { type: string, format: uuid }
+                            cinemaName: { type: string }
+                            totalSeats: { type: integer }
+                            bookedSeats: { type: integer }
+                            occupancyRatePercent: { type: number }
+                      byMovie:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            movieId: { type: string, format: uuid }
+                            movieTitle: { type: string }
+                            totalSeats: { type: integer }
+                            bookedSeats: { type: integer }
+                            occupancyRatePercent: { type: number }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
 
   # ==========================================
   # Role C - Bookings, Seat Map & Products (Core:3000)
@@ -822,6 +1132,42 @@ components:
         trailerUrl: { type: string }
         status: { type: string, default: now_showing }
 
+    MovieUpdateInput:
+      type: object
+      properties:
+        title: { type: string }
+        durationMinutes: { type: integer, minimum: 1 }
+        posterUrl: { type: string }
+        description: { type: string }
+        genre: { type: string }
+        director: { type: string }
+        cast: { type: string }
+        releaseDate: { type: string, format: date }
+        rating: { type: string, enum: [P, K, T13, T16, T18, C] }
+        format: { type: string, enum: [2D, 3D, IMAX] }
+        language: { type: string }
+        trailerUrl: { type: string }
+        status: { type: string, enum: [now_showing, coming_soon, ended] }
+
+    MovieDetail:
+      allOf:
+        - $ref: '#/components/schemas/Movie'
+        - type: object
+          properties:
+            showtimes:
+              type: array
+              items:
+                type: object
+                properties:
+                  showtimeId: { type: string, format: uuid }
+                  cinemaId: { type: string, format: uuid }
+                  cinemaName: { type: string }
+                  roomId: { type: string, format: uuid }
+                  roomName: { type: string }
+                  startsAt: { type: string, format: date-time }
+                  endsAt: { type: string, format: date-time }
+                  status: { type: string }
+
     Showtime:
       type: object
       properties:
@@ -861,6 +1207,38 @@ components:
             properties:
               seatType: { type: string, enum: [standard, vip, couple] }
               amountVnd: { type: integer }
+
+    ShowtimeUpdateInput:
+      type: object
+      properties:
+        movieId: { type: string, format: uuid }
+        roomId: { type: string, format: uuid }
+        startsAt: { type: string, format: date-time }
+        cleaningBufferMinutes: { type: integer }
+
+    Price:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        showtimeId: { type: string, format: uuid }
+        seatType: { type: string, enum: [standard, vip, couple] }
+        amountVnd: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PriceCreateInput:
+      type: object
+      required: [showtimeId, seatType, amountVnd]
+      properties:
+        showtimeId: { type: string, format: uuid }
+        seatType: { type: string, enum: [standard, vip, couple] }
+        amountVnd: { type: integer, minimum: 0 }
+
+    PriceUpdateInput:
+      type: object
+      required: [amountVnd]
+      properties:
+        amountVnd: { type: integer, minimum: 0 }
 
     BookingCreateInput:
       type: object

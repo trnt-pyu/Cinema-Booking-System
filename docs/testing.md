@@ -78,7 +78,69 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
 
 ---
 
-## 4. Mục Tiêu Độ Phủ (Code Coverage Target)
+## 4. Báo Cáo Tối Ưu Hiệu Năng & Trợ Năng Frontend Role B (B-08 / Issue #22)
+
+Trong phạm vi Issue #22, Role B đã hoàn thiện tối ưu hóa hiệu năng, giao diện responsive và các tiêu chuẩn trợ năng (a11y) trên toàn bộ các trang Khách hàng và Quản trị Admin:
+
+### 4.1. Ma Trận Kiểm Thử Responsive (360px - 768px - 1280px)
+
+| Màn hình / Tính năng | Mobile (360px) | Tablet (768px) | Desktop (1280px) | Kết quả kiểm thử |
+|---|---|---|---|:---:|
+| **Trang chủ & Danh mục Phim (`/`, `/movies`)** | Lưới phim 1 cột (`grid-cols-1`), thanh tìm kiếm co giãn linh hoạt, menu hamburger mobile. | Lưới phim 2-3 cột (`sm:grid-cols-2 md:grid-cols-3`), bộ lọc chia 2 cột. | Lưới phim 4 cột (`lg:grid-cols-4`), bộ lọc chia 4 cột đầy đủ, hero banner mở rộng. | **ĐẠT (PASS)** |
+| **Chi tiết Phim & Lịch chiếu (`/movies/:id`)** | Poster xếp dọc trên tiêu đề, tab ngày chiếu cuộn ngang mượt mà (`overflow-x-auto`), lưới giờ chiếu 2 cột. | Poster chia 2 cột với thông tin phim, lưới giờ chiếu 4 cột. | Khung thông tin rộng (`max-w-7xl`), lưới giờ chiếu 6 cột gom theo cụm rạp. | **ĐẠT (PASS)** |
+| **Quản trị Phim & Suất chiếu (`/admin/movies`, `/admin/showtimes`)** | Bảng dữ liệu có thanh cuộn ngang `overflow-x-auto` không vỡ khung, modal form chiếm 100% màn hình có padding an toàn. | Bảng dữ liệu hiển thị rõ cột poster và trạng thái, bộ lọc chia 2 cột. | Bảng dữ liệu mở rộng tối đa, đầy đủ thao tác nút chuyển trạng thái và sửa/xóa. | **ĐẠT (PASS)** |
+| **Báo cáo Thống kê (`/admin/reports`)** | 4 thẻ KPI xếp dọc 1 cột, biểu đồ thanh tiến trình co giãn theo chiều ngang. | 4 thẻ KPI chia 2 cột, bảng doanh thu theo rạp cuộn ngang an toàn. | 4 thẻ KPI dàn hàng ngang 4 cột, biểu đồ doanh thu và bảng lấp đầy đầy đủ chi tiết. | **ĐẠT (PASS)** |
+
+### 4.2. Kiểm Thử Khả Năng Tiếp Cận & Trợ Năng (Accessibility / a11y)
+
+- **Điều hướng bàn phím (Keyboard Navigation):**
+  - Mọi trường `input`, `select`, `button` đều nhận focus với viền sáng rõ ràng (`focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500`).
+  - Ô tìm kiếm autocomplete `MovieSearchBar` hỗ trợ phím `Escape` để đóng dropdown gợi ý ngay lập tức, phím `Enter` để submit tìm kiếm toàn bộ danh mục.
+  - Hỗ trợ click outside tự động đóng dropdown gợi ý phim và modal.
+- **Thuộc tính ARIA:**
+  - Bộ chọn trạng thái sử dụng `role="tablist"` và `role="tab"` kèm `aria-selected` phản ánh trạng thái kích hoạt.
+  - Autocomplete search sử dụng `aria-label="Tìm kiếm phim"`, `aria-autocomplete="list"`, `aria-expanded`, danh sách gợi ý mang `role="listbox"` và từng mục mang `role="option"`.
+  - Phân trang có `aria-label="Phân trang danh sách phim"` và `aria-current="page"`.
+- **Tối ưu hóa hình ảnh:**
+  - Toàn bộ thẻ `<img>` poster phim đều trang bị `loading="lazy"` để tối ưu thời gian tải trang và thuộc tính `alt` mô tả tên phim rõ ràng cho screen readers.
+
+### 4.3. Đo Lường Kích Thước Gói JavaScript (Bundle Size Target $\le 250\text{ KB}$)
+
+Theo yêu cầu của Issue #22, gói JavaScript ban đầu khi build production phải đảm bảo $\le 250\text{ KB}$ gzipped. Kết quả đo thực tế từ `npm run build` (Vite 8):
+
+```text
+vite v8.3.8 building client environment for production...
+✓ 167 modules transformed.
+dist/index.html                   0.42 kB │ gzip:   0.29 kB
+dist/assets/index-Dl252R7w.css   51.10 kB │ gzip:   9.04 kB
+dist/assets/index-D-ehMRkB.js   490.43 kB │ gzip: 138.17 kB
+✓ built in 458ms
+```
+
+👉 **Kết luận:** Kích thước JS gzipped ban đầu đạt **138.17 kB**, thấp hơn rất nhiều so với ngưỡng giới hạn **250 kB** (đáp ứng 100% mục tiêu hiệu năng).
+
+---
+
+## 5. Tổng Kết Nghiệm Thu Test Suites & Coverage Role B (B-09 / Issue #23)
+
+Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23, toàn bộ các chức năng của Role B đã được kiểm chứng bằng test suites tự động:
+
+### 5.1. Backend Test Suites (66 / 66 Tests PASS)
+1. `tests/ticket.contract.test.js` (3 tests) – Hợp đồng dữ liệu vé và booking snapshot.
+2. `tests/health.test.js` (4 tests) – Liveness, readiness và stubs.
+3. `tests/movie.test.js` (27 tests) – CRUD phim, tìm kiếm autocomplete, bộ lọc rạp/ngày/trạng thái, phân trang, timezone Ho Chi Minh.
+4. `tests/showtime.test.js` (21 tests) – Quản lý suất chiếu, thuật toán chống trùng lịch (+15p dọn phòng `409 SHOWTIME_OVERLAP`), bảng giá 3 loại ghế.
+5. `tests/report.test.js` (11 tests) – Báo cáo doanh thu, tỷ lệ lấp đầy ghế ngồi, phân quyền RBAC rạp (`Admin` vs `Manager`).
+
+### 5.2. Frontend Test Suites (34 / 34 Tests PASS)
+1. `src/lib/format.test.js` (1 test) – Định dạng tiền tệ VND (`formatVnd`).
+2. `src/layouts/layouts.test.js` (3 tests) – Định tuyến và cấu trúc PublicLayout, DashboardLayout.
+3. `src/features/movies/movies.test.jsx` (15 tests) – API client fallback, MovieBadges, MovieCard, MovieFilters, MovieSearchBar, MovieListPage, MovieDetailPage.
+4. `src/features/admin/admin.test.jsx` (15 tests) – CRUD API client, lỗi trùng lịch 409, chuyển trạng thái vận hành, render 4 trang Admin Movies, Showtimes, Prices, Reports.
+
+---
+
+## 6. Mục Tiêu Độ Phủ (Code Coverage Target)
 
 - **Coverage mục tiêu:** $\ge 60\%$ cho toàn bộ các module backend API.
-- **Bằng chứng kiểm thử:** Toàn bộ kết quả test và log báo cáo phải được sinh ra từ các lần chạy thực tế trên GitHub Actions CI và lưu trữ tại `docs/evidence/`.
+- **Bằng chứng kiểm thử:** Toàn bộ kết quả test và log báo cáo được sinh ra từ các lần chạy thực tế trên GitHub Actions CI và lưu trữ tại `docs/evidence/`.
