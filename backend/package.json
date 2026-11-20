@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:ci": "vitest run",
-    "test:integration": "node --test tests/integration/ticket.db-check.mjs",
+    "test:integration": "node --test tests/integration/ticket.db-check.mjs tests/integration/ticket.issuance-check.mjs",
     "db:migrate": "knex migrate:latest --knexfile knexfile.cjs",
     "db:rollback": "knex migrate:rollback --knexfile knexfile.cjs",
     "db:seed": "knex seed:run --knexfile knexfile.cjs"
