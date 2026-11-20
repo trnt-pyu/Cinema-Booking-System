@@ -5,31 +5,190 @@ name: CI
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  app-checks:
-    name: ${{ matrix.app }} checks
+  backend-checks:
+    name: Backend lint and unit tests
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [backend, frontend]
+    timeout-minutes: 15
     defaults:
       run:
-        working-directory: ${{ matrix.app }}
+        working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: '22.22.0'
           cache: npm
-          cache-dependency-path: ${{ matrix.app }}/package-lock.json
-      - name: Install exact dependencies
-        run: npm ci
+          cache-dependency-path: backend/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
       - name: Lint
-        run: npm run lint
-      - name: Tests
-        run: npm run test:ci
-      - name: Build frontend
-        if: matrix.app == 'frontend'
-        run: npm run build
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run lint 2>&1 | tee ci-logs/backend-lint.log
+      - name: Unit and contract tests
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run test:ci 2>&1 | tee ci-logs/backend-unit.log
+      - name: Upload backend test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d04-backend-checks
+          path: backend/ci-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  frontend-checks:
+    name: Frontend lint, unit tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run lint 2>&1 | tee ci-logs/frontend-lint.log
+      - name: Unit tests
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run test:ci 2>&1 | tee ci-logs/frontend-unit.log
+      - name: Production build
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run build 2>&1 | tee ci-logs/frontend-build.log
+      - name: Upload frontend test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d04-frontend-checks
+          path: frontend/ci-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  backend-db-integration:
+    name: PostgreSQL integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cinema_ci
+          POSTGRES_PASSWORD: ci-ephemeral-only
+          POSTGRES_DB: cinema_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U cinema_ci -d cinema_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DATABASE_URL: postgres://cinema_ci:ci-ephemeral-only@127.0.0.1:5432/cinema_test
+      TEST_DATABASE_URL: postgres://cinema_ci:ci-ephemeral-only@127.0.0.1:5432/cinema_test
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run Knex migrations on isolated CI database
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run db:migrate 2>&1 | tee ci-logs/migrations.log
+      - name: Verify Ticket database constraints
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run test:integration 2>&1 | tee ci-logs/postgres-integration.log
+      - name: Upload PostgreSQL integration logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d04-postgres-integration
+          path: backend/ci-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  compose-config:
+    name: Docker Compose config validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validate Compose YAML and variable expansion
+        run: docker compose config --quiet
+
+  openapi-check:
+    name: OpenAPI YAML syntax and required endpoints
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install YAML parser
+        run: python -m pip install --disable-pip-version-check PyYAML==6.0.3
+      - name: Check OpenAPI syntax and key paths
+        run: |
+          python - <<'PYCODE'
+          from pathlib import Path
+          import yaml
+
+          spec = yaml.safe_load(Path('docs/openapi.yaml').read_text(encoding='utf-8'))
+          assert isinstance(spec, dict) and spec.get('openapi') == '3.1.0'
+          required = [
+              ('/api/v1/tickets/lookup', 'get'),
+              ('/api/v1/tickets/check-in', 'post'),
+              ('/internal/v1/bookings/{id}/payment-result', 'patch'),
+          ]
+          for path, method in required:
+              operation = spec.get('paths', {}).get(path, {}).get(method)
+              assert operation, f'Missing OpenAPI operation: {method.upper()} {path}'
+              assert isinstance(operation.get('description'), str) and operation['description'].strip(), (
+                  f'Missing operation description: {method.upper()} {path}'
+              )
+          print('OpenAPI YAML syntax and required operations: OK')
+          PYCODE

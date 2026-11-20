@@ -102,12 +102,12 @@ Không tự merge chỉ để hoàn thành tiến độ nếu vẫn còn lỗi h
 
 ## 7. Code ownership
 
-| Role | Phạm vi |
-|---|---|
-| A – Đan Thần | Auth, Cinema, RBAC, Shared Design System |
-| B – Trung | Movie, Showtime, Pricing, Reports, Layout |
-| C – Hoàng Anh | Booking, SeatMap, Payment, Checkout |
-| D – Trâm | Ticket, Check-in, Email, Docker, CI/CD, Deployment |
+| Role          | Phạm vi                                            |
+| ------------- | -------------------------------------------------- |
+| A – Đan Thần  | Auth, Cinema, RBAC, Shared Design System           |
+| B – Trung     | Movie, Showtime, Pricing, Reports, Layout          |
+| C – Hoàng Anh | Booking, SeatMap, Payment, Checkout                |
+| D – Trâm      | Ticket, Check-in, Email, Docker, CI/CD, Deployment |
 
 Những file dùng chung như API Contract, OpenAPI, migrations, cấu hình app/router, shared styles và CI phải được trao đổi trước khi sửa.
 
@@ -183,3 +183,15 @@ Một Issue chỉ hoàn thành khi:
 - Người phụ trách có thể giải thích công việc mình thực hiện.
 
 Các Issue chỉ làm tài liệu hoặc điều phối không bắt buộc có mã nguồn mới, nhưng phải có sản phẩm bàn giao và xác nhận tương ứng.
+
+---
+
+## D-04 â€“ CI policy for every Pull Request
+
+All PRs targeting `main` must complete both **CI** and **Docker Compose Smoke Test** workflows. Reviewers check that backend lint/unit tests, frontend lint/unit tests/build, real PostgreSQL integration checks, OpenAPI YAML syntax/paths, Compose configuration and Docker smoke tests pass before merge. Keep a link to the workflow run and associated artifact in the PR.
+
+When backend dependencies change, update and commit `backend/package-lock.json` alongside `backend/package.json` (similarly for frontend). CI uses `npm ci` and Node.js **22.22.0**. The CI PostgreSQL environment is a disposable isolated database called `cinema_test`; never run the integration test against `cinema_dev` or a production database.
+
+If a check fails, inspect its first failed step and fix the actual cause on the branch; do not skip tests or merge red PRs. Workflow permissions default to `contents: read`. Do not place real secrets in workflow YAML or logs.
+
+Technical details, troubleshooting and negative CI test evidence: `docs/ci-debugging.md`.

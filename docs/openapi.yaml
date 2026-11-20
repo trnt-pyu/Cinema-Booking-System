@@ -27,7 +27,7 @@ paths:
       summary: Liveness check
       security: []
       responses:
-        '200':
+        "200":
           description: Express service đang hoạt động
           content:
             application/json:
@@ -41,9 +41,9 @@ paths:
       summary: Database readiness check
       security: []
       responses:
-        '200':
+        "200":
           description: Kết nối cơ sở dữ liệu PostgreSQL sẵn sàng
-        '503':
+        "503":
           description: Không kết nối được tới PostgreSQL
 
   # ==========================================
@@ -61,10 +61,11 @@ paths:
               type: object
               required: [email, password]
               properties:
-                email: { type: string, format: email, example: customer@example.com }
+                email:
+                  { type: string, format: email, example: customer@example.com }
                 password: { type: string, minLength: 8, example: P@ssw0rd123 }
       responses:
-        '201':
+        "201":
           description: Đăng ký thành công, cần xác thực email
           content:
             application/json:
@@ -79,9 +80,9 @@ paths:
                       userId: { type: string, format: uuid }
                       email: { type: string, format: email }
                       emailVerified: { type: boolean, example: false }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '409': { $ref: '#/components/responses/ConflictError' }
-        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409": { $ref: "#/components/responses/ConflictError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/verify-email:
     post:
@@ -96,9 +97,9 @@ paths:
               required: [email, code]
               properties:
                 email: { type: string, format: email }
-                code: { type: string, example: '849201' }
+                code: { type: string, example: "849201" }
       responses:
-        '200':
+        "200":
           description: Email đã được xác thực thành công
           content:
             application/json:
@@ -112,7 +113,7 @@ paths:
                     properties:
                       email: { type: string, format: email }
                       emailVerified: { type: boolean, example: true }
-        '400': { $ref: '#/components/responses/ValidationError' }
+        "400": { $ref: "#/components/responses/ValidationError" }
 
   /api/v1/auth/login:
     post:
@@ -129,7 +130,7 @@ paths:
                 email: { type: string, format: email }
                 password: { type: string }
       responses:
-        '200':
+        "200":
           description: Đăng nhập thành công
           content:
             application/json:
@@ -138,9 +139,9 @@ paths:
                 required: [data]
                 properties:
                   data:
-                    $ref: '#/components/schemas/AuthTokens'
-        '401': { $ref: '#/components/responses/UnauthorizedError' }
-        '403': { $ref: '#/components/responses/ForbiddenError' }
+                    $ref: "#/components/schemas/AuthTokens"
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
 
   /api/v1/auth/refresh:
     post:
@@ -156,7 +157,7 @@ paths:
               properties:
                 refreshToken: { type: string }
       responses:
-        '200':
+        "200":
           description: Cấp token mới thành công
           content:
             application/json:
@@ -165,8 +166,8 @@ paths:
                 required: [data]
                 properties:
                   data:
-                    $ref: '#/components/schemas/AuthTokens'
-        '401': { $ref: '#/components/responses/UnauthorizedError' }
+                    $ref: "#/components/schemas/AuthTokens"
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
 
   /api/v1/auth/logout:
     post:
@@ -185,7 +186,7 @@ paths:
               properties:
                 refreshToken: { type: string }
       responses:
-        '200':
+        "200":
           description: Đăng xuất thành công
           content:
             application/json:
@@ -198,28 +199,28 @@ paths:
                     required: [loggedOut]
                     properties:
                       loggedOut: { type: boolean, example: true }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
 
   /api/v1/users/me:
     get:
       summary: Lấy hồ sơ tài khoản hiện tại
       responses:
-        '200':
+        "200":
           description: Thông tin người dùng
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/User' }
+                  data: { $ref: "#/components/schemas/User" }
 
   /api/v1/cinemas:
     get:
       summary: Lấy danh sách toàn bộ cụm rạp
       security: []
       responses:
-        '200':
+        "200":
           description: Danh sách cụm rạp
           content:
             application/json:
@@ -228,7 +229,7 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: '#/components/schemas/Cinema' }
+                    items: { $ref: "#/components/schemas/Cinema" }
     post:
       summary: Thêm mới cụm rạp (Admin)
       requestBody:
@@ -242,7 +243,7 @@ paths:
                 name: { type: string }
                 address: { type: string }
       responses:
-        '201':
+        "201":
           description: Tạo cụm rạp thành công
 
   /api/v1/cinemas/{cinemaId}/rooms:
@@ -255,7 +256,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200':
+        "200":
           description: Danh sách phòng chiếu
           content:
             application/json:
@@ -264,7 +265,7 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: '#/components/schemas/Room' }
+                    items: { $ref: "#/components/schemas/Room" }
 
   /api/v1/rooms/{roomId}/seats:
     get:
@@ -276,7 +277,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200':
+        "200":
           description: Sơ đồ ghế cấu hình
           content:
             application/json:
@@ -285,7 +286,7 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: '#/components/schemas/Seat' }
+                    items: { $ref: "#/components/schemas/Seat" }
 
   # ==========================================
   # Role B - Movies, Showtimes, Prices & Reports
@@ -320,7 +321,7 @@ paths:
           in: query
           schema: { type: string }
       responses:
-        '200':
+        "200":
           description: Danh sách phim
           content:
             application/json:
@@ -329,28 +330,28 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: '#/components/schemas/Movie' }
-                  pagination: { $ref: '#/components/schemas/Pagination' }
-        '400': { $ref: '#/components/responses/ValidationError' }
+                    items: { $ref: "#/components/schemas/Movie" }
+                  pagination: { $ref: "#/components/schemas/Pagination" }
+        "400": { $ref: "#/components/responses/ValidationError" }
     post:
       summary: Tạo phim mới (Admin)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/MovieInput' }
+            schema: { $ref: "#/components/schemas/MovieInput" }
       responses:
-        '201':
+        "201":
           description: Phim tạo thành công
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/Movie' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/UnauthorizedError' }
-        '403': { $ref: '#/components/responses/ForbiddenError' }
+                  data: { $ref: "#/components/schemas/Movie" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
 
   /api/v1/movies/search:
     get:
@@ -365,7 +366,7 @@ paths:
           in: query
           schema: { type: integer, default: 5 }
       responses:
-        '200':
+        "200":
           description: Gợi ý phim phù hợp
           content:
             application/json:
@@ -381,11 +382,11 @@ paths:
                         title: { type: string }
                         durationMinutes: { type: integer }
                         posterUrl:
-                          type: [string, 'null']
+                          type: [string, "null"]
                         rating: { type: string }
                         format: { type: string }
                         status: { type: string }
-        '400': { $ref: '#/components/responses/ValidationError' }
+        "400": { $ref: "#/components/responses/ValidationError" }
 
   /api/v1/movies/{id}:
     get:
@@ -397,16 +398,16 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200':
+        "200":
           description: Chi tiết phim đầy đủ
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/MovieDetail' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFoundError' }
+                  data: { $ref: "#/components/schemas/MovieDetail" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
     patch:
       summary: Cập nhật thông tin hoặc trạng thái phim (Admin)
       parameters:
@@ -418,20 +419,20 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/MovieUpdateInput' }
+            schema: { $ref: "#/components/schemas/MovieUpdateInput" }
       responses:
-        '200':
+        "200":
           description: Cập nhật phim thành công
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/Movie' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/UnauthorizedError' }
-        '403': { $ref: '#/components/responses/ForbiddenError' }
-        '404': { $ref: '#/components/responses/NotFoundError' }
+                  data: { $ref: "#/components/schemas/Movie" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
     delete:
       summary: Xóa phim khỏi hệ thống (Admin)
       parameters:
@@ -440,7 +441,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200':
+        "200":
           description: Xóa phim thành công
           content:
             application/json:
@@ -448,10 +449,10 @@ paths:
                 type: object
                 properties:
                   message: { type: string }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/UnauthorizedError' }
-        '403': { $ref: '#/components/responses/ForbiddenError' }
-        '404': { $ref: '#/components/responses/NotFoundError' }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
 
   /api/v1/showtimes:
     get:
@@ -471,7 +472,7 @@ paths:
           in: query
           schema: { type: string, default: on_sale }
       responses:
-        '200':
+        "200":
           description: Danh sách suất chiếu
           content:
             application/json:
@@ -480,22 +481,22 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: '#/components/schemas/Showtime' }
+                    items: { $ref: "#/components/schemas/Showtime" }
     post:
       summary: Tạo suất chiếu kèm bảng giá (Admin/Manager)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ShowtimeCreateInput' }
+            schema: { $ref: "#/components/schemas/ShowtimeCreateInput" }
       responses:
-        '201':
+        "201":
           description: Tạo suất chiếu thành công
-        '409':
+        "409":
           description: Xung đột lịch chiếu trong phòng
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/showtimes/{id}:
     get:
@@ -507,16 +508,16 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200':
+        "200":
           description: Chi tiết suất chiếu
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/Showtime' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFoundError' }
+                  data: { $ref: "#/components/schemas/Showtime" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
     patch:
       summary: Chỉnh sửa giờ chiếu, phòng chiếu (Admin/Manager)
       parameters:
@@ -528,23 +529,23 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/ShowtimeUpdateInput' }
+            schema: { $ref: "#/components/schemas/ShowtimeUpdateInput" }
       responses:
-        '200':
+        "200":
           description: Cập nhật suất chiếu thành công
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/Showtime' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFoundError' }
-        '409':
+                  data: { $ref: "#/components/schemas/Showtime" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
+        "409":
           description: Xung đột lịch chiếu trong phòng
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/showtimes/{id}/status:
     patch:
@@ -562,12 +563,13 @@ paths:
               type: object
               required: [status]
               properties:
-                status: { type: string, enum: [draft, on_sale, started, completed] }
+                status:
+                  { type: string, enum: [draft, on_sale, started, completed] }
       responses:
-        '200':
+        "200":
           description: Đổi trạng thái thành công
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFoundError' }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
 
   /api/v1/prices:
     get:
@@ -578,7 +580,7 @@ paths:
           in: query
           schema: { type: string, format: uuid }
       responses:
-        '200':
+        "200":
           description: Danh sách bảng giá
           content:
             application/json:
@@ -587,25 +589,25 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: '#/components/schemas/Price' }
+                    items: { $ref: "#/components/schemas/Price" }
     post:
       summary: Thiết lập giá vé theo loại ghế (Admin/Manager)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PriceCreateInput' }
+            schema: { $ref: "#/components/schemas/PriceCreateInput" }
       responses:
-        '201':
+        "201":
           description: Thiết lập bảng giá thành công
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/Price' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFoundError' }
+                  data: { $ref: "#/components/schemas/Price" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
 
   /api/v1/prices/{id}:
     patch:
@@ -619,18 +621,18 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PriceUpdateInput' }
+            schema: { $ref: "#/components/schemas/PriceUpdateInput" }
       responses:
-        '200':
+        "200":
           description: Cập nhật giá vé thành công
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/Price' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '404': { $ref: '#/components/responses/NotFoundError' }
+                  data: { $ref: "#/components/schemas/Price" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
 
   /api/v1/showtimes/{id}/attendees:
     get:
@@ -641,7 +643,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200':
+        "200":
           description: Danh sách người tham dự và tình trạng check-in
 
   /api/v1/reports/revenue:
@@ -661,7 +663,7 @@ paths:
           in: query
           schema: { type: string, format: date }
       responses:
-        '200':
+        "200":
           description: Số liệu doanh thu
           content:
             application/json:
@@ -706,9 +708,9 @@ paths:
                             totalRevenueVnd: { type: integer }
                             ticketsSold: { type: integer }
                             confirmedBookings: { type: integer }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/UnauthorizedError' }
-        '403': { $ref: '#/components/responses/ForbiddenError' }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
 
   /api/v1/reports/occupancy:
     get:
@@ -727,7 +729,7 @@ paths:
           in: query
           schema: { type: string, format: date }
       responses:
-        '200':
+        "200":
           description: Thống kê tỷ lệ lấp đầy
           content:
             application/json:
@@ -776,9 +778,9 @@ paths:
                             totalSeats: { type: integer }
                             bookedSeats: { type: integer }
                             occupancyRatePercent: { type: number }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '401': { $ref: '#/components/responses/UnauthorizedError' }
-        '403': { $ref: '#/components/responses/ForbiddenError' }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
 
   # ==========================================
   # Role C - Bookings, Seat Map & Products (Core:3000)
@@ -793,7 +795,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200':
+        "200":
           description: Danh sách trạng thái ghế của suất chiếu
           content:
             application/json:
@@ -802,14 +804,14 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: '#/components/schemas/SeatAvailability' }
+                    items: { $ref: "#/components/schemas/SeatAvailability" }
 
   /api/v1/products:
     get:
       summary: Lấy danh mục bắp nước, combo
       security: []
       responses:
-        '200':
+        "200":
           description: Danh mục bắp nước
 
   /api/v1/bookings:
@@ -820,28 +822,28 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/BookingCreateInput' }
+            schema: { $ref: "#/components/schemas/BookingCreateInput" }
       responses:
-        '201':
+        "201":
           description: Đã tạo đơn và giữ ghế 10 phút
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  data: { $ref: '#/components/schemas/BookingResult' }
-        '400': { $ref: '#/components/responses/ValidationError' }
-        '409':
+                  data: { $ref: "#/components/schemas/BookingResult" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409":
           description: Ghế đã có người giữ hoặc đã bán
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/bookings/me:
     get:
       summary: Lịch sử đặt vé của khách hàng
       responses:
-        '200':
+        "200":
           description: Danh sách booking của tài khoản
 
   /api/v1/bookings/{referenceCode}:
@@ -854,7 +856,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
-        '200':
+        "200":
           description: Thông tin đơn vé
 
   /api/v1/bookings/{id}/cancel:
@@ -874,15 +876,16 @@ paths:
               type: object
               properties:
                 referenceCode: { type: string, example: BK-20261115-8891 }
-                email: { type: string, format: email, example: guest@example.com }
+                email:
+                  { type: string, format: email, example: guest@example.com }
       responses:
-        '200':
+        "200":
           description: Hủy vé và kích hoạt hoàn tiền thành công
-        '422':
+        "422":
           description: Đã quá thời hạn hủy vé (< 120 phút trước giờ chiếu)
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/ErrorResponse' }
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   # ==========================================
   # Role C - Payment Simulator (Payment:3001)
@@ -906,13 +909,18 @@ paths:
               properties:
                 bookingId: { type: string, format: uuid }
                 paymentMethod: { type: string, example: simulator_card }
-                simulateOutcome: { type: string, enum: [succeeded, failed], default: succeeded }
+                simulateOutcome:
+                  {
+                    type: string,
+                    enum: [succeeded, failed],
+                    default: succeeded,
+                  }
       responses:
-        '200':
+        "200":
           description: Thanh toán thành công
-        '400':
+        "400":
           description: Thanh toán thất bại hoặc dữ liệu không hợp lệ
-        '409':
+        "409":
           description: Xung đột Idempotency-Key
 
   /api/v1/payments/{bookingId}:
@@ -925,7 +933,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        '200':
+        "200":
           description: Chi tiết giao dịch thanh toán
 
   # ==========================================
@@ -935,13 +943,13 @@ paths:
     get:
       summary: Tra cứu vé cho Guest/Customer
       description: |
-      D-03: Hợp đồng nghiệp vụ dự kiến, triển khai tại D-06.
+        D-03: Hợp đồng nghiệp vụ dự kiến, triển khai tại D-06.
 
-      - Tra cứu bằng referenceCode và email.
-      - Chỉ trả về vé thuộc booking khớp thông tin tra cứu.
-      - Không trả về qr_token_hash hoặc dữ liệu nhạy cảm.
-      - Áp dụng rate limiting để hạn chế dò mã đặt vé.
-      - Response phải phản ánh trạng thái vé thực tế.
+        - Tra cứu bằng referenceCode và email.
+        - Chỉ trả về vé thuộc booking khớp thông tin tra cứu.
+        - Không trả về qr_token_hash hoặc dữ liệu nhạy cảm.
+        - Áp dụng rate limiting để hạn chế dò mã đặt vé.
+        - Response phải phản ánh trạng thái vé thực tế.
       security: []
       parameters:
         - name: referenceCode
@@ -953,25 +961,25 @@ paths:
           required: true
           schema: { type: string, format: email }
       responses:
-        '200':
+        "200":
           description: Danh sách vé điện tử
 
   /api/v1/tickets/check-in:
     post:
       summary: Soát vé qua quét mã QR (Staff/Manager/Admin)
       description: |
-      D-03: Hợp đồng nghiệp vụ dự kiến, triển khai tại D-07.
+        D-03: Hợp đồng nghiệp vụ dự kiến, triển khai tại D-07.
 
-      - Yêu cầu JWT hợp lệ và vai trò được cấp quyền.
-      - Kiểm tra phạm vi cụm rạp của nhân viên.
-      - Xác minh mã QR tại backend.
-      - Chỉ chấp nhận ticket có trạng thái valid.
-      - Chuyển valid sang used bằng thao tác nguyên tử.
-      - Ghi nhận kết quả vào ticket_checkins.
-      - Từ chối vé đã used hoặc cancelled.
-      - Chống check-in trùng khi có request đồng thời.
+        - Yêu cầu JWT hợp lệ và vai trò được cấp quyền.
+        - Kiểm tra phạm vi cụm rạp của nhân viên.
+        - Xác minh mã QR tại backend.
+        - Chỉ chấp nhận ticket có trạng thái valid.
+        - Chuyển valid sang used bằng thao tác nguyên tử.
+        - Ghi nhận kết quả vào ticket_checkins.
+        - Từ chối vé đã used hoặc cancelled.
+        - Chống check-in trùng khi có request đồng thời.
 
-      Định dạng QR cuối cùng cần được Role A/C/D xác nhận.
+        Định dạng QR cuối cùng cần được Role A/C/D xác nhận.
       requestBody:
         required: true
         content:
@@ -983,11 +991,11 @@ paths:
                 qrCode: { type: string }
                 cinemaId: { type: string, format: uuid }
       responses:
-        '200':
+        "200":
           description: Check-in thành công
-        '403':
+        "403":
           description: Nhân viên không đúng phạm vi rạp
-        '409':
+        "409":
           description: Vé đã check-in trước đó
 
   # ==========================================
@@ -997,19 +1005,19 @@ paths:
     patch:
       summary: Báo cáo kết quả thanh toán từ Payment Service sang Core Service
       description: |
-      D-03: Quy tắc tích hợp giữa Role C và Role D.
+        D-03: Quy tắc tích hợp giữa Role C và Role D.
 
-      - Chỉ chấp nhận kết quả từ Payment Service đã xác thực.
-      - Kiểm tra booking, payment và số tiền từ dữ liệu tin cậy.
-      - Khi thanh toán hợp lệ, booking chuyển sang confirmed.
-      - Ticket được phát hành theo từng booking_seat_id.
-      - Mỗi booking_seat_id có tối đa một Ticket.
-      - UNIQUE(booking_seat_id) ngăn chặn phát hành trùng.
-      - Request lặp không được tạo thêm Ticket.
-      - Nếu thanh toán thất bại, không phát hành Ticket.
+        - Chỉ chấp nhận kết quả từ Payment Service đã xác thực.
+        - Kiểm tra booking, payment và số tiền từ dữ liệu tin cậy.
+        - Khi thanh toán hợp lệ, booking chuyển sang confirmed.
+        - Ticket được phát hành theo từng booking_seat_id.
+        - Mỗi booking_seat_id có tối đa một Ticket.
+        - UNIQUE(booking_seat_id) ngăn chặn phát hành trùng.
+        - Request lặp không được tạo thêm Ticket.
+        - Nếu thanh toán thất bại, không phát hành Ticket.
 
-      Chi tiết transaction và contract C-D cần được Role C
-      review trước khi triển khai D-05.
+        Chi tiết transaction và contract C-D cần được Role C
+        review trước khi triển khai D-05.
       security:
         - internalApiKey: []
       parameters:
@@ -1030,7 +1038,7 @@ paths:
                 providerReference: { type: string }
                 amountVnd: { type: integer }
       responses:
-        '200':
+        "200":
           description: Cập nhật booking và phát hành vé thành công
 
   /internal/v1/payments/refund:
@@ -1049,7 +1057,7 @@ paths:
                 bookingId: { type: string, format: uuid }
                 amountVnd: { type: integer }
       responses:
-        '200':
+        "200":
           description: Hoàn tiền thành công
 
   /internal/v1/notifications/send-verification:
@@ -1070,7 +1078,7 @@ paths:
                 verificationCode: { type: string }
                 expiresAt: { type: string, format: date-time }
       responses:
-        '202':
+        "202":
           description: Đã tiếp nhận yêu cầu gửi email xác thực
 
   /internal/v1/notifications/send-ticket:
@@ -1101,7 +1109,7 @@ paths:
                       seatLabel: { type: string }
                       qrCodePayload: { type: string }
       responses:
-        '202':
+        "202":
           description: Đã tiếp nhận yêu cầu gửi email
 
   /internal/v1/notifications/send-cancellation:
@@ -1123,7 +1131,7 @@ paths:
                 refundAmountVnd: { type: integer }
                 cancelledAt: { type: string, format: date-time }
       responses:
-        '202':
+        "202":
           description: Đã tiếp nhận yêu cầu gửi thông báo hủy vé
 
 components:
@@ -1155,7 +1163,7 @@ components:
         email: { type: string, format: email }
         role: { type: string, enum: [customer, staff, manager, admin] }
         cinemaId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
 
     Cinema:
@@ -1190,7 +1198,7 @@ components:
         status: { type: string, enum: [available, held, booked] }
         amountVnd: { type: integer }
         couplePairId:
-          type: [string, 'null']
+          type: [string, "null"]
           format: uuid
 
     Movie:
@@ -1248,7 +1256,7 @@ components:
 
     MovieDetail:
       allOf:
-        - $ref: '#/components/schemas/Movie'
+        - $ref: "#/components/schemas/Movie"
         - type: object
           properties:
             showtimes:
@@ -1388,7 +1396,7 @@ components:
             code: { type: string }
             message: { type: string }
             details:
-              type: [array, 'null']
+              type: [array, "null"]
               items: { type: object }
 
   responses:
@@ -1396,29 +1404,29 @@ components:
       description: Dữ liệu gửi lên không hợp lệ
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     UnauthorizedError:
       description: Chưa xác thực hoặc Token không hợp lệ
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     ForbiddenError:
       description: Không có quyền truy cập phạm vi này
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     NotFoundError:
       description: Tài nguyên không tìm thấy
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     ConflictError:
       description: Xung đột dữ liệu hoặc trùng lịch/trùng ghế
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
       description: Dịch vụ phụ thuộc (ví dụ gửi email xác thực) không sẵn sàng
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
