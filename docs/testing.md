@@ -170,3 +170,24 @@ Các file log, ảnh chụp và kết quả test nằm trong `docs/evidence/S-03
 **Phần chưa hoàn thiện:** Full Cinema/Room management, RBAC/cinema scope, Booking/Payment integration và các chức năng Ticket/Check-in.
 
 S-03 chỉ được đánh dấu Done khi toàn bộ Acceptance Criteria trong Issue #45 được nghiệm thu.
+
+---
+
+## D-04 â€“ Automated CI & PostgreSQL Integration Verification
+
+GitHub Issue: #36. The source of truth is `.github/workflows/ci.yml`, `.github/workflows/compose.yml` and `docs/ci-debugging.md`.
+
+| Check                                          | Tool                                  | Execution                                                                     |
+| ---------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------- |
+| Backend lint and unit/contract tests           | ESLint, Vitest                        | `npm run lint`, `npm run test:ci`                                             |
+| Frontend lint, unit tests and production build | ESLint, Vitest, Vite                  | `npm run lint`, `npm run test:ci`, `npm run build`                            |
+| PostgreSQL integration                         | PostgreSQL 17, Knex, Node test runner | `npm run db:migrate`, `npm run test:integration`                              |
+| Compose config validation                      | Docker Compose                        | `docker compose config --quiet`                                               |
+| OpenAPI YAML syntax/required paths             | Python/PyYAML                         | Parse `docs/openapi.yaml` and verify three Ticket endpoints                   |
+| Compose smoke runtime                          | Docker Compose                        | Build/start `db`, `backend`, `frontend`, health/readiness and idempotent seed |
+
+The PostgreSQL job starts a **separate database named `cinema_test`**. The D-04 database test checks migrations, `UNIQUE(booking_seat_id)`, `UNIQUE(qr_token_hash)`, Ticket foreign keys and atomic SQL status updates. Test fixtures are rolled back. It does not test the D-05/06/07 implementation.
+
+Check results and artifacts in GitHub Actions. **Do not mark PASS without a link to a successful workflow run**. The CI failure-propagation test uses a separate temporary PR that must **never be merged**; record its red workflow URL as negative-case evidence.
+
+Debug instructions: `docs/ci-debugging.md`. GitHub PR and CI links: add after D-04 PR has run.
