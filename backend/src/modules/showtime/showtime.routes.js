@@ -9,6 +9,7 @@ import {
   createPriceHandler,
   updatePriceHandler,
 } from './showtime.controller.js';
+import { authenticate, requireRole } from '../../middleware/auth.middleware.js';
 
 export const showtimeRouter = Router();
 
@@ -17,10 +18,11 @@ showtimeRouter.get('/showtimes', listShowtimesHandler);
 showtimeRouter.get('/showtimes/:id', getShowtimeByIdHandler);
 showtimeRouter.get('/prices', listPricesHandler);
 
-// Management APIs (Admin / Manager)
-showtimeRouter.post('/showtimes', createShowtimeHandler);
-showtimeRouter.patch('/showtimes/:id/status', updateShowtimeStatusHandler);
-showtimeRouter.patch('/showtimes/:id', updateShowtimeHandler);
+// Management APIs (Admin / Manager) – Manager bị giới hạn theo cinemaId trong JWT
+const staffManagement = [authenticate, requireRole('admin', 'manager')];
+showtimeRouter.post('/showtimes', ...staffManagement, createShowtimeHandler);
+showtimeRouter.patch('/showtimes/:id/status', ...staffManagement, updateShowtimeStatusHandler);
+showtimeRouter.patch('/showtimes/:id', ...staffManagement, updateShowtimeHandler);
 
-showtimeRouter.post('/prices', createPriceHandler);
-showtimeRouter.patch('/prices/:id', updatePriceHandler);
+showtimeRouter.post('/prices', ...staffManagement, createPriceHandler);
+showtimeRouter.patch('/prices/:id', ...staffManagement, updatePriceHandler);

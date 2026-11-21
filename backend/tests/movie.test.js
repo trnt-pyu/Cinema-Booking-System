@@ -10,6 +10,9 @@ import {
 } from '../src/modules/movie/movie.schema.js';
 import { toMovieDto, toMovieDb } from '../src/modules/movie/movie.mapper.js';
 import { MovieService } from '../src/modules/movie/movie.service.js';
+import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
+
+const adminAuth = bearer({ role: 'admin' });
 
 describe('Movie Schema Validation', () => {
   it('validates listMoviesQuerySchema defaults and fields', () => {
@@ -337,6 +340,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
 
     const movieService = new MovieService(mockRepo);
     app = createApp();
+    app.locals.jwtSecret = TEST_JWT_SECRET;
     app.set('movieService', movieService);
   });
 
@@ -393,6 +397,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
   it('POST /api/v1/movies returns 201 for valid movie input', async () => {
     const res = await request(app)
       .post('/api/v1/movies')
+      .set('Authorization', adminAuth)
       .send({
         title: 'Dune: Part Two',
         durationMinutes: 166,
@@ -412,6 +417,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
   it('POST /api/v1/movies returns 400 VALIDATION_ERROR when required fields are missing', async () => {
     const res = await request(app)
       .post('/api/v1/movies')
+      .set('Authorization', adminAuth)
       .send({
         genre: 'Hành động',
       });
@@ -423,6 +429,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
   it('PATCH /api/v1/movies/:id returns 200 for valid partial update', async () => {
     const res = await request(app)
       .patch(`/api/v1/movies/${existingMovieId}`)
+      .set('Authorization', adminAuth)
       .send({
         status: 'ended',
       });
@@ -434,6 +441,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
   it('PATCH /api/v1/movies/:id returns 400 when body is empty', async () => {
     const res = await request(app)
       .patch(`/api/v1/movies/${existingMovieId}`)
+      .set('Authorization', adminAuth)
       .send({});
 
     expect(res.status).toBe(400);
@@ -443,6 +451,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
   it('PATCH /api/v1/movies/:id returns 404 when movie not found', async () => {
     const res = await request(app)
       .patch('/api/v1/movies/00000000-0000-0000-0000-000000000000')
+      .set('Authorization', adminAuth)
       .send({ title: 'New' });
 
     expect(res.status).toBe(404);
@@ -450,14 +459,72 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
   });
 
   it('DELETE /api/v1/movies/:id returns 200 when movie deleted', async () => {
-    const res = await request(app).delete(`/api/v1/movies/${existingMovieId}`);
+    const res = await request(app)
+      .delete(`/api/v1/movies/${existingMovieId}`)
+      .set('Authorization', adminAuth);
     expect(res.status).toBe(200);
     expect(res.body.message).toContain('thành công');
   });
 
   it('DELETE /api/v1/movies/:id returns 404 when movie not found', async () => {
-    const res = await request(app).delete('/api/v1/movies/00000000-0000-0000-0000-000000000000');
+    const res = await request(app)
+      .delete('/api/v1/movies/00000000-0000-0000-0000-000000000000')
+      .set('Authorization', adminAuth);
     expect(res.status).toBe(404);
     expect(res.body.error.code).toBe('RESOURCE_NOT_FOUND');
+  });
+
+  describe('Admin-only protection (JWT/RBAC)', () => {
+    const validBody = { title: 'Phim Mới', durationMinutes: 100 };
+
+    it('returns 401 UNAUTHORIZED when no access token is provided', async () => {
+      const post = await request(app).post('/api/v1/movies').send(validBody);
+      const patch = await request(app).patch(`/api/v1/movies/${existingMovieId}`).send({ status: 'ended' });
+      const del = await request(app).delete(`/api/v1/movies/${existingMovieId}`);
+      for (const res of [post, patch, del]) {
+        expect(res.status).toBe(401);
+        expect(res.body.error.code).toBe('UNAUTHORIZED');
+      }
+    });
+
+    it('ignores spoofed x-user-role header and still returns 401', async () => {
+      const res = await request(app)
+        .post('/api/v1/movies')
+        .set('x-user-role', 'admin')
+        .send(validBody);
+      expect(res.status).toBe(401);
+    });
+
+    it('returns 401 for an expired token', async () => {
+      const res = await request(app)
+        .post('/api/v1/movies')
+        .set('Authorization', bearer({ role: 'admin' }, { expiresInSeconds: -10 }))
+        .send(validBody);
+      expect(res.status).toBe(401);
+    });
+
+    it('returns 401 for a token signed with a different secret', async () => {
+      const res = await request(app)
+        .post('/api/v1/movies')
+        .set('Authorization', bearer({ role: 'admin' }, { secret: 'attacker-secret' }))
+        .send(validBody);
+      expect(res.status).toBe(401);
+    });
+
+    it('returns 403 FORBIDDEN_ROLE for customer, staff and manager', async () => {
+      for (const role of ['customer', 'staff', 'manager']) {
+        const res = await request(app)
+          .post('/api/v1/movies')
+          .set('Authorization', bearer({ role, cinemaId: 'cn-01' }))
+          .send(validBody);
+        expect(res.status).toBe(403);
+        expect(res.body.error.code).toBe('FORBIDDEN_ROLE');
+      }
+    });
+
+    it('keeps public catalog endpoints accessible without a token', async () => {
+      const res = await request(app).get('/api/v1/movies');
+      expect(res.status).toBe(200);
+    });
   });
 });

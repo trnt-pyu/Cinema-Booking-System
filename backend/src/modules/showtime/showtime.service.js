@@ -1,5 +1,26 @@
 import { toShowtimeDto, toPriceDto } from './showtime.mapper.js';
 
+// Luồng vận hành suất chiếu: chỉ được tiến về phía trước.
+export const SHOWTIME_STATUS_FLOW = ['draft', 'on_sale', 'started', 'completed'];
+
+function forbiddenScope() {
+  const error = new Error('Quản lý chỉ được phép thao tác suất chiếu thuộc cụm rạp được phân công.');
+  error.code = 'FORBIDDEN_CINEMA_SCOPE';
+  error.status = 403;
+  return error;
+}
+
+/**
+ * Manager chỉ được thao tác trên rạp có cinemaId trùng với JWT.
+ * Admin (hoặc lời gọi nội bộ không có actor) không bị giới hạn.
+ */
+function assertCinemaScope(actor, cinemaId) {
+  if (!actor || actor.role !== 'manager') return;
+  if (!actor.cinemaId || !cinemaId || actor.cinemaId !== cinemaId) {
+    throw forbiddenScope();
+  }
+}
+
 export class ShowtimeService {
   constructor(repository) {
     this.repo = repository;
@@ -34,7 +55,7 @@ export class ShowtimeService {
     };
   }
 
-  async createShowtime(payload) {
+  async createShowtime(payload, actor) {
     const movie = await this.repo.findMovieById(payload.movieId);
     if (!movie) {
       const error = new Error('Phim không tồn tại.');
@@ -50,6 +71,7 @@ export class ShowtimeService {
       error.status = 404;
       throw error;
     }
+    assertCinemaScope(actor, room.cinema_id);
 
     const startsAtDate = new Date(payload.startsAt);
     const durationMinutes = Number(movie.duration_minutes);
@@ -100,7 +122,7 @@ export class ShowtimeService {
     };
   }
 
-  async updateShowtime(id, payload) {
+  async updateShowtime(id, payload, actor) {
     const existing = await this.repo.findById(id);
     if (!existing || !existing.row) {
       const error = new Error('Suất chiếu không tồn tại.');
@@ -108,6 +130,7 @@ export class ShowtimeService {
       error.status = 404;
       throw error;
     }
+    assertCinemaScope(actor, existing.row.cinema_id);
 
     const movieId = payload.movieId || existing.row.movie_id;
     const roomId = payload.roomId || existing.row.room_id;
@@ -127,6 +150,8 @@ export class ShowtimeService {
         error.status = 404;
         throw error;
       }
+      // Không cho Manager chuyển suất chiếu sang phòng của rạp khác.
+      assertCinemaScope(actor, room.cinema_id);
     }
 
     const durationMinutes = Number(movie.duration_minutes || 100);
@@ -170,12 +195,25 @@ export class ShowtimeService {
     };
   }
 
-  async updateShowtimeStatus(id, status) {
+  async updateShowtimeStatus(id, status, actor) {
     const existing = await this.repo.findById(id);
     if (!existing || !existing.row) {
       const error = new Error('Suất chiếu không tồn tại.');
       error.code = 'RESOURCE_NOT_FOUND';
       error.status = 404;
+      throw error;
+    }
+    assertCinemaScope(actor, existing.row.cinema_id);
+
+    const currentIndex = SHOWTIME_STATUS_FLOW.indexOf(existing.row.status);
+    const nextIndex = SHOWTIME_STATUS_FLOW.indexOf(status);
+    if (currentIndex !== -1 && nextIndex <= currentIndex) {
+      const error = new Error(
+        `Không thể chuyển trạng thái suất chiếu từ "${existing.row.status}" sang "${status}". `
+        + 'Luồng hợp lệ: draft → on_sale → started → completed.',
+      );
+      error.code = 'INVALID_STATUS_TRANSITION';
+      error.status = 422;
       throw error;
     }
 
@@ -198,7 +236,7 @@ export class ShowtimeService {
     };
   }
 
-  async createPrice(payload) {
+  async createPrice(payload, actor) {
     const existing = await this.repo.findById(payload.showtimeId);
     if (!existing || !existing.row) {
       const error = new Error('Suất chiếu không tồn tại.');
@@ -206,6 +244,7 @@ export class ShowtimeService {
       error.status = 404;
       throw error;
     }
+    assertCinemaScope(actor, existing.row.cinema_id);
 
     const created = await this.repo.createPrice({
       showtime_id: payload.showtimeId,
@@ -218,13 +257,18 @@ export class ShowtimeService {
     };
   }
 
-  async updatePrice(id, { amountVnd }) {
+  async updatePrice(id, { amountVnd }, actor) {
     const existing = await this.repo.findPriceById(id);
     if (!existing) {
       const error = new Error('Bảng giá không tồn tại.');
       error.code = 'RESOURCE_NOT_FOUND';
       error.status = 404;
       throw error;
+    }
+
+    if (actor?.role === 'manager') {
+      const showtime = await this.repo.findById(existing.showtime_id);
+      assertCinemaScope(actor, showtime?.row?.cinema_id);
     }
 
     const updated = await this.repo.updatePrice(id, amountVnd);

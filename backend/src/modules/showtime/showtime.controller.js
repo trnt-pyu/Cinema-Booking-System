@@ -37,6 +37,26 @@ function handleZodError(res, error) {
 }
 
 function handleError(res, error) {
+  if (error.code === 'FORBIDDEN_CINEMA_SCOPE') {
+    return res.status(403).json({
+      error: {
+        code: 'FORBIDDEN_CINEMA_SCOPE',
+        message: error.message || 'Quản lý chỉ được phép thao tác dữ liệu của rạp được phân công.',
+        details: null,
+      },
+    });
+  }
+
+  if (error.code === 'INVALID_STATUS_TRANSITION') {
+    return res.status(422).json({
+      error: {
+        code: 'INVALID_STATUS_TRANSITION',
+        message: error.message,
+        details: null,
+      },
+    });
+  }
+
   if (error.code === 'SHOWTIME_OVERLAP' || error.status === 409) {
     return res.status(409).json({
       error: {
@@ -105,7 +125,7 @@ export async function createShowtimeHandler(req, res) {
 
   try {
     const service = getService(req);
-    const result = await service.createShowtime(bodyResult.data);
+    const result = await service.createShowtime(bodyResult.data, req.user);
     return res.status(201).json(result);
   } catch (error) {
     return handleError(res, error);
@@ -135,7 +155,7 @@ export async function updateShowtimeHandler(req, res) {
 
   try {
     const service = getService(req);
-    const result = await service.updateShowtime(paramResult.data.id, bodyResult.data);
+    const result = await service.updateShowtime(paramResult.data.id, bodyResult.data, req.user);
     return res.status(200).json(result);
   } catch (error) {
     return handleError(res, error);
@@ -155,7 +175,7 @@ export async function updateShowtimeStatusHandler(req, res) {
 
   try {
     const service = getService(req);
-    const result = await service.updateShowtimeStatus(paramResult.data.id, bodyResult.data.status);
+    const result = await service.updateShowtimeStatus(paramResult.data.id, bodyResult.data.status, req.user);
     return res.status(200).json(result);
   } catch (error) {
     return handleError(res, error);
@@ -185,7 +205,7 @@ export async function createPriceHandler(req, res) {
 
   try {
     const service = getService(req);
-    const result = await service.createPrice(bodyResult.data);
+    const result = await service.createPrice(bodyResult.data, req.user);
     return res.status(201).json(result);
   } catch (error) {
     return handleError(res, error);
@@ -205,7 +225,7 @@ export async function updatePriceHandler(req, res) {
 
   try {
     const service = getService(req);
-    const result = await service.updatePrice(paramResult.data.id, bodyResult.data);
+    const result = await service.updatePrice(paramResult.data.id, bodyResult.data, req.user);
     return res.status(200).json(result);
   } catch (error) {
     return handleError(res, error);

@@ -12,6 +12,9 @@ import {
 } from '../src/modules/showtime/showtime.schema.js';
 import { toShowtimeDto, toPriceDto } from '../src/modules/showtime/showtime.mapper.js';
 import { ShowtimeService } from '../src/modules/showtime/showtime.service.js';
+import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
+
+const adminAuth = bearer({ role: 'admin' });
 
 describe('Showtime & Price Schema Validation', () => {
   it('validates listShowtimesQuerySchema defaults', () => {
@@ -443,6 +446,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
 
     const showtimeService = new ShowtimeService(mockRepo);
     app = createApp();
+    app.locals.jwtSecret = TEST_JWT_SECRET;
     app.set('showtimeService', showtimeService);
   });
 
@@ -473,6 +477,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
     // Starting at 15:30 -> overlap!
     const res = await request(app)
       .post('/api/v1/showtimes')
+      .set('Authorization', adminAuth)
       .send({
         movieId,
         roomId,
@@ -488,6 +493,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
     // 16:20 is after 16:00 + 15m cleaning buffer
     const res = await request(app)
       .post('/api/v1/showtimes')
+      .set('Authorization', adminAuth)
       .send({
         movieId,
         roomId,
@@ -506,6 +512,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
   it('PATCH /api/v1/showtimes/:id/status updates status', async () => {
     const res = await request(app)
       .patch(`/api/v1/showtimes/${showtimeId}/status`)
+      .set('Authorization', adminAuth)
       .send({ status: 'started' });
 
     expect(res.status).toBe(200);
@@ -522,6 +529,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
   it('POST /api/v1/prices creates new price tier', async () => {
     const res = await request(app)
       .post('/api/v1/prices')
+      .set('Authorization', adminAuth)
       .send({
         showtimeId,
         seatType: 'vip',
@@ -535,9 +543,40 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
   it('PATCH /api/v1/prices/:id updates price amount', async () => {
     const res = await request(app)
       .patch(`/api/v1/prices/${priceId}`)
+      .set('Authorization', adminAuth)
       .send({ amountVnd: 90000 });
 
     expect(res.status).toBe(200);
     expect(res.body.data.amountVnd).toBe(90000);
+  });
+
+  it('enforces JWT authentication, role check, manager cinema scope, and status flow', async () => {
+    const noToken = await request(app).post('/api/v1/showtimes').send({});
+    expect(noToken.status).toBe(401);
+
+    const customer = await request(app)
+      .post('/api/v1/showtimes')
+      .set('Authorization', bearer({ role: 'customer' }))
+      .send({});
+    expect(customer.status).toBe(403);
+    expect(customer.body.error.code).toBe('FORBIDDEN_ROLE');
+
+    // Manager of cinema cn-other cannot mutate showtime in cn-01
+    const otherManager = bearer({ role: 'manager', cinemaId: 'cn-other' });
+    const crossCinema = await request(app)
+      .patch(`/api/v1/showtimes/${showtimeId}/status`)
+      .set('Authorization', otherManager)
+      .send({ status: 'started' });
+    expect(crossCinema.status).toBe(403);
+    expect(crossCinema.body.error.code).toBe('FORBIDDEN_CINEMA_SCOPE');
+
+    // Manager of cn-01 cannot move an on_sale showtime backwards to draft
+    const ownManager = bearer({ role: 'manager', cinemaId: 'cn-01' });
+    const backward = await request(app)
+      .patch(`/api/v1/showtimes/${showtimeId}/status`)
+      .set('Authorization', ownManager)
+      .send({ status: 'draft' });
+    expect(backward.status).toBe(422);
+    expect(backward.body.error.code).toBe('INVALID_STATUS_TRANSITION');
   });
 });
