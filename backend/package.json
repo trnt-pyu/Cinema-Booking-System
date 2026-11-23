@@ -13,22 +13,25 @@
     "test": "vitest run",
     "test:ci": "vitest run",
     "test:integration": "node --test tests/integration/ticket.db-check.mjs tests/integration/ticket.issuance-check.mjs tests/integration/showtime.concurrency-check.mjs",
+    "test:d06:integration": "node --test tests/integration/ticket.lookup-check.mjs",
     "db:migrate": "knex migrate:latest --knexfile knexfile.cjs",
     "db:rollback": "knex migrate:rollback --knexfile knexfile.cjs",
     "db:seed": "knex seed:run --knexfile knexfile.cjs"
   },
   "dependencies": {
-    "express": "^5.0.0",
     "cors": "^2.8.5",
-    "helmet": "^8.0.0",
     "dotenv": "^17.0.0",
+    "express": "^5.0.0",
+    "helmet": "^8.0.0",
     "knex": "^3.0.0",
+    "nodemailer": "^10.6.1",
     "pg": "^8.0.0",
+    "qrcode": "^1.5.4",
     "zod": "^4.0.0"
   },
   "devDependencies": {
     "eslint": "^9.0.0",
-    "vitest": "^4.0.0",
-    "supertest": "^7.0.0"
+    "supertest": "^7.0.0",
+    "vitest": "^4.0.0"
   }
 }

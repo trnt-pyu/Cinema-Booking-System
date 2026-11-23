@@ -1,5 +1,5 @@
 /**
- * Role B: Real PostgreSQL Showtime Concurrency & Status Transition integration tests.
+ * Role B: Real PostgreSQL Showtime Concurrency, Status Transition & Room-Change Data Integrity tests.
  * Explicitly restricted to an isolated database named cinema_test.
  * Usage: TEST_DATABASE_URL=postgres://.../cinema_test node --test tests/integration/showtime.concurrency-check.mjs
  */
@@ -26,21 +26,26 @@ async function insertId(table, row) {
   return result.id;
 }
 
-test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes and enforces strict status flow', async (t) => {
-  const fixtures = { cinemaId: null, roomId: null, movieId: null };
+test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects booked/held seats on room change', async (t) => {
+  const fixtures = { cinemaId: null, roomIds: [], movieId: null, bookingIds: [] };
 
   t.after(async () => {
     try {
-      if (fixtures.roomId) {
-        const showtimeRows = await db('showtimes').where({ room_id: fixtures.roomId }).select('id');
+      if (fixtures.bookingIds.length > 0) {
+        await db('tickets').whereIn('booking_id', fixtures.bookingIds).del();
+        await db('booking_seats').whereIn('booking_id', fixtures.bookingIds).del();
+        await db('bookings').whereIn('id', fixtures.bookingIds).del();
+      }
+      if (fixtures.roomIds.length > 0) {
+        const showtimeRows = await db('showtimes').whereIn('room_id', fixtures.roomIds).select('id');
         const stIds = showtimeRows.map((r) => r.id);
         if (stIds.length > 0) {
           await db('showtime_seats').whereIn('showtime_id', stIds).del();
           await db('prices').whereIn('showtime_id', stIds).del();
           await db('showtimes').whereIn('id', stIds).del();
         }
-        await db('seats').where({ room_id: fixtures.roomId }).del();
-        await db('rooms').where({ id: fixtures.roomId }).del();
+        await db('seats').whereIn('room_id', fixtures.roomIds).del();
+        await db('rooms').whereIn('id', fixtures.roomIds).del();
       }
       if (fixtures.movieId) await db('movies').where({ id: fixtures.movieId }).del();
       if (fixtures.cinemaId) await db('cinemas').where({ id: fixtures.cinemaId }).del();
@@ -53,13 +58,22 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes an
     name: `B-Concurrency CI ${randomUUID()}`,
     address: 'Isolated test cinema',
   });
-  fixtures.roomId = await insertId('rooms', {
+  const room1Id = await insertId('rooms', {
     cinema_id: fixtures.cinemaId,
     name: 'Concurrency Room 1',
   });
+  const room2Id = await insertId('rooms', {
+    cinema_id: fixtures.cinemaId,
+    name: 'Concurrency Room 2',
+  });
+  fixtures.roomIds.push(room1Id, room2Id);
+
   await db('seats').insert([
-    { room_id: fixtures.roomId, row_label: 'A', seat_number: 1, seat_type: 'standard' },
-    { room_id: fixtures.roomId, row_label: 'A', seat_number: 2, seat_type: 'vip' },
+    { room_id: room1Id, row_label: 'A', seat_number: 1, seat_type: 'standard' },
+    { room_id: room1Id, row_label: 'A', seat_number: 2, seat_type: 'vip' },
+    { room_id: room2Id, row_label: 'B', seat_number: 1, seat_type: 'standard' },
+    { room_id: room2Id, row_label: 'B', seat_number: 2, seat_type: 'vip' },
+    { room_id: room2Id, row_label: 'B', seat_number: 3, seat_type: 'couple' },
   ]);
   fixtures.movieId = await insertId('movies', {
     title: 'Concurrency Test Movie',
@@ -88,7 +102,7 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes an
         .set('Authorization', adminAuth)
         .send({
           movieId: fixtures.movieId,
-          roomId: fixtures.roomId,
+          roomId: room1Id,
           startsAt,
           cleaningBufferMinutes: 15,
           prices: [{ seatType: 'standard', amountVnd: 90000 }],
@@ -104,13 +118,22 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes an
     assert.equal(res.body?.error?.code, 'SHOWTIME_OVERLAP');
   }
 
-  // Verify database state has strictly 1 row for this room
-  const dbRows = await db('showtimes').where({ room_id: fixtures.roomId }).select('id', 'status');
+  // Verify database state has strictly 1 row for room1
+  const dbRows = await db('showtimes').where({ room_id: room1Id }).select('id', 'status');
   assert.equal(dbRows.length, 1);
   const showtimeId = dbRows[0].id;
   assert.equal(dbRows[0].status, 'draft');
 
-  // 2) Verify strict step-by-step status flow against real PostgreSQL
+  // 2) Draft showtime with no held/booked seats CAN safely change room from room1 -> room2
+  const draftRoomChange = await request(app)
+    .patch(`/api/v1/showtimes/${showtimeId}`)
+    .set('Authorization', adminAuth)
+    .send({ roomId: room2Id });
+  assert.equal(draftRoomChange.status, 200);
+  const seatsAfterDraftMove = await db('showtime_seats').where({ showtime_id: showtimeId }).select('id', 'status');
+  assert.equal(seatsAfterDraftMove.length, 3, 'Expected showtime_seats synced to room2 (3 seats)');
+
+  // 3) Verify strict step-by-step status flow against real PostgreSQL
   const skipToStarted = await request(app)
     .patch(`/api/v1/showtimes/${showtimeId}/status`)
     .set('Authorization', adminAuth)
@@ -118,7 +141,62 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes an
   assert.equal(skipToStarted.status, 422);
   assert.equal(skipToStarted.body?.error?.code, 'INVALID_STATUS_TRANSITION');
 
-  for (const nextStatus of ['on_sale', 'started', 'completed']) {
+  // Move draft -> on_sale
+  const toOnSale = await request(app)
+    .patch(`/api/v1/showtimes/${showtimeId}/status`)
+    .set('Authorization', adminAuth)
+    .send({ status: 'on_sale' });
+  assert.equal(toOnSale.status, 200);
+
+  // 4) Create real booked seat + booking_seats + ticket, then attempt room change:
+  // Must be rejected with 409 ROOM_CHANGE_NOT_ALLOWED (never 500 FK error) and leave all seat/booking/ticket rows intact!
+  const targetShowtimeSeatId = seatsAfterDraftMove[0].id;
+  await db('showtime_seats').where({ id: targetShowtimeSeatId }).update({ status: 'booked' });
+
+  const bookingId = await insertId('bookings', {
+    showtime_id: showtimeId,
+    reference_code: `BK-RC-${randomUUID().slice(0, 8)}`,
+    guest_email: 'integrity@test.local',
+    status: 'confirmed',
+    total_amount_vnd: 90000,
+  });
+  fixtures.bookingIds.push(bookingId);
+
+  const bookingSeatId = await insertId('booking_seats', {
+    booking_id: bookingId,
+    showtime_seat_id: targetShowtimeSeatId,
+    unit_price_vnd: 90000,
+  });
+
+  const ticketId = await insertId('tickets', {
+    booking_id: bookingId,
+    booking_seat_id: bookingSeatId,
+    qr_token_hash: `hash-${randomUUID()}`,
+    status: 'valid',
+  });
+
+  const rejectedRoomChange = await request(app)
+    .patch(`/api/v1/showtimes/${showtimeId}`)
+    .set('Authorization', adminAuth)
+    .send({ roomId: room1Id });
+  assert.equal(rejectedRoomChange.status, 409);
+  assert.equal(rejectedRoomChange.body?.error?.code, 'ROOM_CHANGE_NOT_ALLOWED');
+
+  // Confirm DB integrity: room_id, showtime_seats, booking_seats, and tickets are completely unchanged
+  const stAfter = await db('showtimes').where({ id: showtimeId }).first('room_id');
+  assert.equal(stAfter.room_id, room2Id);
+
+  const seatAfter = await db('showtime_seats').where({ id: targetShowtimeSeatId }).first('status');
+  assert.equal(seatAfter.status, 'booked');
+
+  const bsAfter = await db('booking_seats').where({ id: bookingSeatId }).first('showtime_seat_id');
+  assert.equal(bsAfter.showtime_seat_id, targetShowtimeSeatId);
+
+  const ticketAfter = await db('tickets').where({ id: ticketId }).first('status');
+  assert.equal(ticketAfter.status, 'valid');
+
+  // 5) Finish lifecycle on_sale -> started -> completed and ensure completed showtime cannot be edited
+  for (const nextStatus of ['started', 'completed']) {
     const res = await request(app)
       .patch(`/api/v1/showtimes/${showtimeId}/status`)
       .set('Authorization', adminAuth)
@@ -127,7 +205,6 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes an
     assert.equal(res.body?.data?.status, nextStatus);
   }
 
-  // Cannot edit a completed showtime
   const editCompleted = await request(app)
     .patch(`/api/v1/showtimes/${showtimeId}`)
     .set('Authorization', adminAuth)

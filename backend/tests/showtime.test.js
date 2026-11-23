@@ -397,14 +397,33 @@ describe('ShowtimeService Domain Logic (Overlap Conflict & Creation)', () => {
     expect(rejected[0].reason).toMatchObject({ code: 'SHOWTIME_OVERLAP', status: 409 });
   });
 
-  it('validates movie and room existence on updateShowtime', async () => {
+  it('validates movie and room existence on updateShowtime and blocks room change when on_sale or seats are held/booked', async () => {
     await expect(service.updateShowtime(existingShowtimeId, {
       movieId: '00000000-0000-0000-0000-000000000000',
     })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
 
+    // existingShowtimeId is 'on_sale' => changing room must be rejected with 409 ROOM_CHANGE_NOT_ALLOWED
     await expect(service.updateShowtime(existingShowtimeId, {
       roomId: '00000000-0000-0000-0000-000000000000',
+    })).rejects.toMatchObject({ code: 'ROOM_CHANGE_NOT_ALLOWED', status: 409 });
+
+    // Draft showtime: unknown target room returns 404, active seats/bookings returns 409
+    const draft = await service.createShowtime({
+      movieId,
+      roomId,
+      startsAt: '2026-11-20T21:00:00+07:00',
+      status: 'draft',
+    });
+    await expect(service.updateShowtime(draft.data.id, {
+      roomId: '00000000-0000-0000-0000-000000000000',
     })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
+
+    const room2Id = '77777777-7777-4777-8777-777777777777';
+    mockRepo.rooms.push({ id: room2Id, name: 'Phòng 2', cinema_id: 'cn-01', cinema_name: 'CGV' });
+    mockRepo.hasActiveSeatsOrBookings = async () => true;
+    await expect(service.updateShowtime(draft.data.id, {
+      roomId: room2Id,
+    })).rejects.toMatchObject({ code: 'ROOM_CHANGE_NOT_ALLOWED', status: 409 });
   });
 });
 

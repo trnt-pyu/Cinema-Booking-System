@@ -165,6 +165,21 @@ export class ShowtimeRepository {
     return updated;
   }
 
+  async hasActiveSeatsOrBookings(showtimeId, trx = null) {
+    const conn = trx || this.db;
+    const nonAvailableSeat = await conn('showtime_seats')
+      .where({ showtime_id: showtimeId })
+      .whereNot('status', 'available')
+      .first('id');
+    if (nonAvailableSeat) return true;
+
+    const linkedBookingSeat = await conn('booking_seats as bs')
+      .join('showtime_seats as ss', 'ss.id', 'bs.showtime_seat_id')
+      .where('ss.showtime_id', showtimeId)
+      .first('bs.id');
+    return Boolean(linkedBookingSeat);
+  }
+
   async replaceShowtimeSeats(showtimeId, seats = [], trx = null) {
     const conn = trx || this.db;
     await conn('showtime_seats').where({ showtime_id: showtimeId }).del();
@@ -178,12 +193,16 @@ export class ShowtimeRepository {
     }
   }
 
-  async updateStatus(id, status) {
-    const [updated] = await this.db('showtimes').where({ id }).update({
+  async updateStatus(id, status, expectedCurrentStatus = null) {
+    const query = this.db('showtimes').where({ id });
+    if (expectedCurrentStatus) {
+      query.where({ status: expectedCurrentStatus });
+    }
+    const [updated] = await query.update({
       status,
       updated_at: new Date(),
     }).returning('*');
-    return updated;
+    return updated || null;
   }
 
   async findPrices({ showtimeId } = {}) {

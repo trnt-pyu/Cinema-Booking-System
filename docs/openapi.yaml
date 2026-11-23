@@ -941,28 +941,66 @@ paths:
   # ==========================================
   /api/v1/tickets/lookup:
     get:
-      summary: Tra cứu vé cho Guest/Customer
-      description: |
-        D-03: Hợp đồng nghiệp vụ dự kiến, triển khai tại D-06.
-
-        - Tra cứu bằng referenceCode và email.
-        - Chỉ trả về vé thuộc booking khớp thông tin tra cứu.
-        - Không trả về qr_token_hash hoặc dữ liệu nhạy cảm.
-        - Áp dụng rate limiting để hạn chế dò mã đặt vé.
-        - Response phải phản ánh trạng thái vé thực tế.
+      deprecated: true
       security: []
-      parameters:
-        - name: referenceCode
-          in: query
-          required: true
-          schema: { type: string }
-        - name: email
-          in: query
-          required: true
-          schema: { type: string, format: email }
+      summary: Legacy unauthenticated lookup disabled for privacy
+      description: QR and ticket details cannot be disclosed from referenceCode/email alone. Use secure POST verification workflow.
+      responses:
+        "410":
+          description: Email verification is required
+
+  /api/v1/tickets/lookup/request:
+    post:
+      summary: Request a one-time email code for guest ticket lookup
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [referenceCode, email]
+              properties:
+                referenceCode: { type: string, minLength: 4, maxLength: 80 }
+                email: { type: string, format: email, maxLength: 255 }
+      responses:
+        "202":
+          description: Generic response regardless of booking existence; returns lookupId
+        "400":
+          description: Invalid input
+        "429":
+          description: Rate limited
+        "503":
+          description: SMTP or verification service unavailable
+
+  /api/v1/tickets/lookup/verify:
+    post:
+      summary: Verify emailed one-time code and retrieve electronic tickets
+      description: |
+        Consumes a single-use 6-digit code. Rotates QR tokens for valid tickets,
+        and returns QR images only after verification. Responses use Cache-Control no-store.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lookupId, code]
+              properties:
+                lookupId: { type: string, format: uuid }
+                code: { type: string, pattern: '^[0-9]{6}$' }
       responses:
         "200":
-          description: Danh sách vé điện tử
+          description: Verified booking, tickets, new QR images and emailSent status
+        "400":
+          description: Invalid or expired code
+        "429":
+          description: Rate limited
+        "503":
+          description: Verification unavailable
 
   /api/v1/tickets/check-in:
     post:

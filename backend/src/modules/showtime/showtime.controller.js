@@ -57,6 +57,16 @@ function handleError(res, error) {
     });
   }
 
+  if (error.code === 'ROOM_CHANGE_NOT_ALLOWED') {
+    return res.status(409).json({
+      error: {
+        code: 'ROOM_CHANGE_NOT_ALLOWED',
+        message: error.message || 'Không thể đổi phòng chiếu khi suất chiếu đã mở bán hoặc có ghế giữ/đặt.',
+        details: null,
+      },
+    });
+  }
+
   if (error.code === 'SHOWTIME_OVERLAP' || error.status === 409) {
     return res.status(409).json({
       error: {

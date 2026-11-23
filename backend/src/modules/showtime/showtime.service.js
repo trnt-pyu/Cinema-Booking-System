@@ -174,6 +174,16 @@ export class ShowtimeService {
     const movieId = payload.movieId || existing.row.movie_id;
     const roomId = payload.roomId || existing.row.room_id;
     const roomChanged = Boolean(payload.roomId && payload.roomId !== existing.row.room_id);
+
+    if (roomChanged && existing.row.status !== 'draft') {
+      const error = new Error(
+        `Không thể đổi phòng chiếu khi suất chiếu đang ở trạng thái "${existing.row.status}". `
+        + 'Chỉ được phép đổi phòng khi suất chiếu ở trạng thái bản nháp (draft) và chưa có ghế giữ/đặt.',
+      );
+      error.code = 'ROOM_CHANGE_NOT_ALLOWED';
+      error.status = 409;
+      throw error;
+    }
     const movie = await this.repo.findMovieById(movieId);
     if (!movie) {
       const error = new Error('Phim không tồn tại.');
@@ -213,6 +223,18 @@ export class ShowtimeService {
     };
 
     const updated = await this.runSerializedForRoom(roomId, async (trx) => {
+      if (roomChanged && typeof this.repo.hasActiveSeatsOrBookings === 'function') {
+        const hasProtectedSeats = await this.repo.hasActiveSeatsOrBookings(id, trx);
+        if (hasProtectedSeats) {
+          const error = new Error(
+            'Không thể đổi phòng chiếu vì suất chiếu đã có ghế đang được giữ hoặc đã có đơn đặt chỗ.',
+          );
+          error.code = 'ROOM_CHANGE_NOT_ALLOWED';
+          error.status = 409;
+          throw error;
+        }
+      }
+
       await this.assertNoOverlap({
         roomId,
         startsAt: startsAtDate,
@@ -265,7 +287,15 @@ export class ShowtimeService {
       throw error;
     }
 
-    const updated = await this.repo.updateStatus(id, status);
+    const updated = await this.repo.updateStatus(id, status, existing.row.status);
+    if (!updated) {
+      const error = new Error(
+        `Trạng thái suất chiếu đã bị thay đổi bởi yêu cầu khác; không thể chuyển sang "${status}".`,
+      );
+      error.code = 'INVALID_STATUS_TRANSITION';
+      error.status = 422;
+      throw error;
+    }
     const enrichedRow = {
       ...existing.row,
       ...updated,
