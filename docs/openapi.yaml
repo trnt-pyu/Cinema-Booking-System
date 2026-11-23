@@ -217,10 +217,20 @@ paths:
 
   /api/v1/cinemas:
     get:
-      summary: Lấy danh sách toàn bộ cụm rạp
+      summary: Lấy danh sách cụm rạp (phân trang, tìm kiếm)
       security: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+        - name: q
+          in: query
+          schema: { type: string }
       responses:
-        "200":
+        '200':
           description: Danh sách cụm rạp
           content:
             application/json:
@@ -229,7 +239,9 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: "#/components/schemas/Cinema" }
+                    items: { $ref: '#/components/schemas/Cinema' }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ValidationError' }
     post:
       summary: Thêm mới cụm rạp (Admin)
       requestBody:
@@ -240,11 +252,92 @@ paths:
               type: object
               required: [name, address]
               properties:
-                name: { type: string }
-                address: { type: string }
+                name: { type: string, minLength: 1, maxLength: 255 }
+                address: { type: string, minLength: 1, maxLength: 500 }
       responses:
-        "201":
+        '201':
           description: Tạo cụm rạp thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+
+  /api/v1/cinemas/{cinemaId}:
+    get:
+      summary: Chi tiết cụm rạp
+      security: []
+      parameters:
+        - name: cinemaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Thông tin cụm rạp
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    patch:
+      summary: Cập nhật cụm rạp (Admin)
+      parameters:
+        - name: cinemaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: { type: string, minLength: 1, maxLength: 255 }
+                address: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    delete:
+      summary: Xóa cụm rạp (Admin)
+      parameters:
+        - name: cinemaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Xóa thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
 
   /api/v1/cinemas/{cinemaId}/rooms:
     get:
@@ -256,7 +349,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        "200":
+        '200':
           description: Danh sách phòng chiếu
           content:
             application/json:
@@ -265,7 +358,92 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: "#/components/schemas/Room" }
+                    items: { $ref: '#/components/schemas/Room' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    post:
+      summary: Tạo phòng chiếu trong rạp (Admin)
+      parameters:
+        - name: cinemaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        '201':
+          description: Tạo phòng thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Room' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+
+  /api/v1/rooms/{roomId}:
+    patch:
+      summary: Cập nhật phòng chiếu (Admin)
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        '200':
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Room' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+    delete:
+      summary: Xóa phòng chiếu (Admin)
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Xóa thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
 
   /api/v1/rooms/{roomId}/seats:
     get:
@@ -277,7 +455,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        "200":
+        '200':
           description: Sơ đồ ghế cấu hình
           content:
             application/json:
@@ -286,8 +464,52 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: "#/components/schemas/Seat" }
-
+                    items: { $ref: '#/components/schemas/Seat' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    put:
+      summary: Thay thế sơ đồ ghế của phòng (Admin)
+      description: Chỉ cho phép khi phòng chưa có lịch chiếu. Không được trùng hàng/số ghế trong cùng phòng.
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seats]
+              properties:
+                seats:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [rowLabel, seatNumber]
+                    properties:
+                      rowLabel: { type: string, minLength: 1, maxLength: 8 }
+                      seatNumber: { type: integer, minimum: 1 }
+                      seatType: { type: string, enum: [standard, vip, couple], default: standard }
+      responses:
+        '200':
+          description: Cập nhật sơ đồ ghế thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Seat' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
   # ==========================================
   # Role B - Movies, Showtimes, Prices & Reports
   # ==========================================
@@ -1210,6 +1432,8 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         address: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
 
     Room:
       type: object
@@ -1222,6 +1446,7 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
+        roomId: { type: string, format: uuid }
         rowLabel: { type: string }
         seatNumber: { type: integer }
         seatType: { type: string, enum: [standard, vip, couple] }

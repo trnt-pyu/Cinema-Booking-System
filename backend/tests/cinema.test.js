@@ -1,0 +1,95 @@
+import { describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import { replaceSeatsSchema } from '../src/modules/cinema/cinema.schema.js';
+import { bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
+
+function appWith(service) {
+  const app = createApp();
+  app.locals.jwtSecret = TEST_JWT_SECRET;
+  app.set('cinemaService', service);
+  return app;
+}
+
+describe('cinema API contract', () => {
+  it('rejects duplicate seats in the same room before calling the service', () => {
+    const parsed = replaceSeatsSchema.safeParse({
+      seats: [
+        { rowLabel: 'A', seatNumber: 1 },
+        { rowLabel: 'A', seatNumber: 1, seatType: 'vip' },
+      ],
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it('lists cinemas with pagination', async () => {
+    const service = {
+      listCinemas: vi.fn().mockResolvedValue({
+        data: [{ id: 'c1', name: 'Cinema', address: 'Address' }],
+        pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      }),
+    };
+    const res = await request(appWith(service)).get('/api/v1/cinemas?q=Cinema');
+    expect(res.status).toBe(200);
+    expect(res.body.pagination.total).toBe(1);
+    expect(service.listCinemas).toHaveBeenCalledWith(expect.objectContaining({ q: 'Cinema' }));
+  });
+
+  it('requires an access token for management endpoints', async () => {
+    const service = { createCinema: vi.fn() };
+    const res = await request(appWith(service)).post('/api/v1/cinemas').send({ name: 'X', address: 'Y' });
+    expect(res.status).toBe(401);
+    expect(service.createCinema).not.toHaveBeenCalled();
+  });
+
+  it('forbids non-admin roles', async () => {
+    const service = { createCinema: vi.fn() };
+    const res = await request(appWith(service))
+      .post('/api/v1/cinemas')
+      .set('Authorization', bearer({ role: 'customer' }))
+      .send({ name: 'X', address: 'Y' });
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe('FORBIDDEN_ROLE');
+  });
+
+  it('creates a cinema for admin', async () => {
+    const service = {
+      createCinema: vi.fn().mockResolvedValue({ data: { id: 'c1', name: 'X', address: 'Y' } }),
+    };
+    const res = await request(appWith(service))
+      .post('/api/v1/cinemas')
+      .set('Authorization', bearer({ role: 'admin' }))
+      .send({ name: 'X', address: 'Y' });
+    expect(res.status).toBe(201);
+    expect(service.createCinema).toHaveBeenCalledWith({ name: 'X', address: 'Y' });
+  });
+
+  it('maps referenced-resource conflicts to 409', async () => {
+    const error = new Error('Không thể xóa cụm rạp đang có phòng chiếu.');
+    error.code = 'RESOURCE_IN_USE';
+    error.status = 409;
+    const service = { deleteCinema: vi.fn().mockRejectedValue(error) };
+    const res = await request(appWith(service))
+      .delete('/api/v1/cinemas/11111111-1111-4111-8111-111111111111')
+      .set('Authorization', bearer({ role: 'admin' }));
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('RESOURCE_IN_USE');
+  });
+
+  it('rejects empty update bodies', async () => {
+    const service = { updateCinema: vi.fn() };
+    const res = await request(appWith(service))
+      .patch('/api/v1/cinemas/11111111-1111-4111-8111-111111111111')
+      .set('Authorization', bearer({ role: 'admin' }))
+      .send({});
+    expect(res.status).toBe(400);
+    expect(service.updateCinema).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid UUID path parameters', async () => {
+    const service = { getCinema: vi.fn() };
+    const res = await request(appWith(service)).get('/api/v1/cinemas/not-a-uuid');
+    expect(res.status).toBe(400);
+    expect(service.getCinema).not.toHaveBeenCalled();
+  });
+});
