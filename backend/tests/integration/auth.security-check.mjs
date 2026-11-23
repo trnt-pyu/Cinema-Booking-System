@@ -69,11 +69,15 @@ test('A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL', async (t) => {
   const wrongRes = await request(app).get('/api/v1/reports/revenue').set('Authorization', `Bearer ${wrongSecret}`);
   assert.equal(wrongRes.status, 401);
 
-  // Refresh rotation, then reuse of the old token revokes the whole family.
+  // Refresh rotation, then reuse of the old token revokes only that chain.
   const refresh1 = await request(app).post('/api/v1/auth/refresh')
     .send({ refreshToken: customerLogin.body.data.refreshToken });
   assert.equal(refresh1.status, 200);
   const rotatedToken = refresh1.body.data.refreshToken;
+
+  // A second, independent login for the same user (must survive the reuse revoke).
+  const otherLogin = await request(app).post('/api/v1/auth/login').send({ email: customerEmail, password });
+  assert.equal(otherLogin.status, 200);
 
   const reuse = await request(app).post('/api/v1/auth/refresh')
     .send({ refreshToken: customerLogin.body.data.refreshToken });
@@ -81,6 +85,39 @@ test('A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL', async (t) => {
 
   const familyDead = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: rotatedToken });
   assert.equal(familyDead.status, 401);
+
+  // The independent session is untouched and can still refresh.
+  const otherSurvives = await request(app).post('/api/v1/auth/refresh')
+    .send({ refreshToken: otherLogin.body.data.refreshToken });
+  assert.equal(otherSurvives.status, 200);
+
+  // Queue two uses of the same token behind a row lock to force concurrent replay.
+  const concurrentLogin = await request(app).post('/api/v1/auth/login').send({ email: customerEmail, password });
+  assert.equal(concurrentLogin.status, 200);
+  const concurrentToken = concurrentLogin.body.data.refreshToken;
+  const tokenHash = crypto.createHash('sha256').update(concurrentToken).digest('hex');
+  const blocker = await db.transaction();
+  let attempts;
+  try {
+    await blocker('refresh_sessions').where({ token_hash: tokenHash }).forUpdate().first();
+    attempts = [1, 2].map(() => request(app).post('/api/v1/auth/refresh').send({ refreshToken: concurrentToken }).then((res) => res));
+    const deadline = Date.now() + 5000;
+    let waiting = 0;
+    while (Date.now() < deadline) {
+      const result = await db.raw("select count(*)::int as count from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike '%refresh_sessions%'");
+      waiting = result.rows[0].count;
+      if (waiting >= 2) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.ok(waiting >= 2, 'both refresh requests should wait for the session lock');
+  } finally {
+    await blocker.commit();
+  }
+  const concurrent = await Promise.all(attempts);
+  assert.deepEqual(concurrent.map((res) => res.status).sort(), [200, 401]);
+  const winner = concurrent.find((res) => res.status === 200);
+  const replayedWinner = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: winner.body.data.refreshToken });
+  assert.equal(replayedWinner.status, 401);
 
   // A fresh login still works and logout revokes the session.
   const relogin = await request(app).post('/api/v1/auth/login').send({ email: customerEmail, password });

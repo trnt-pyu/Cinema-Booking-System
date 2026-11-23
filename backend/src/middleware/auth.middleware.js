@@ -30,6 +30,7 @@ export async function verifyAccessToken(token, secret) {
       issuer: JWT_ISSUER,
       audience: JWT_AUDIENCE,
       algorithms: ['HS256'],
+      requiredClaims: ['exp'],
     });
     if (!payload.userId || !payload.role) return null;
     return {

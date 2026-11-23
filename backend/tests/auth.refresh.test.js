@@ -17,6 +17,7 @@ function makeDb() {
     const api = {
       where(c) { Object.assign(crit, c); return api; },
       whereNull(col) { nullCol = col; return api; },
+      forUpdate() { return api; },
       async first() { return rows.find((r) => selected(r, crit, nullCol)); },
       async update(patch) {
         let n = 0;
@@ -62,19 +63,37 @@ describe('refresh rotation and reuse detection', () => {
     expect(old.replaced_by_session_id).toBeTruthy();
   });
 
-  it('detects reuse of a rotated token and revokes the whole active family', async () => {
+  it('detects reuse and revokes only that token\'s rotation family, not other logins', async () => {
     const { db, sessions } = makeDb();
     seedSession(sessions, 'refresh-A');
+    seedSession(sessions, 'refresh-B', { id: 's-other' }); // independent login, same user
     const first = await service(db).refresh({ refreshToken: 'refresh-A' });
     expect(first.refreshToken).toBeTruthy();
 
     const reuse = await service(db).refresh({ refreshToken: 'refresh-A' });
     expect(reuse).toEqual({ error: 'UNAUTHORIZED' });
-    expect(sessions.filter((s) => !s.revoked_at)).toHaveLength(0);
 
-    // The legitimately rotated token is now dead too (family revoked on reuse).
+    // The legitimately rotated token in the compromised chain is dead.
     const after = await service(db).refresh({ refreshToken: first.refreshToken });
     expect(after).toEqual({ error: 'UNAUTHORIZED' });
+
+    // The unrelated login was untouched by the reuse revoke and can still refresh.
+    expect(sessions.find((s) => s.id === 's-other').revoked_at).toBeFalsy();
+    const other = await service(db).refresh({ refreshToken: 'refresh-B' });
+    expect(other.refreshToken).toBeTruthy();
+  });
+
+  it('revokes the active descendant even after more than 1000 rotations', async () => {
+    const { db, sessions } = makeDb();
+    for (let i = 0; i <= 1001; i += 1) {
+      seedSession(sessions, `token-${i}`, {
+        id: `chain-${i}`,
+        revoked_at: i < 1001 ? new Date() : null,
+        replaced_by_session_id: i < 1001 ? `chain-${i + 1}` : null,
+      });
+    }
+    await expect(service(db).refresh({ refreshToken: 'token-0' })).resolves.toEqual({ error: 'UNAUTHORIZED' });
+    expect(sessions[1001].revoked_at).toBeTruthy();
   });
 
   it('rejects an expired refresh token', async () => {

@@ -172,26 +172,29 @@ export function createAuthService(database, options = {}) {
 
     async refresh({ refreshToken }) {
       const tokenHash = hashToken(refreshToken);
-      const session = await database('refresh_sessions').where({ token_hash: tokenHash }).first();
-      if (!session) return { error: 'UNAUTHORIZED' };
-      if (session.revoked_at) {
-        // Reuse of an already-rotated/revoked token: assume theft and revoke every
-        // active session of this user so the stolen chain cannot keep refreshing.
-        await database('refresh_sessions')
-          .where({ user_id: session.user_id })
-          .whereNull('revoked_at')
-          .update({ revoked_at: new Date() });
-        return { error: 'UNAUTHORIZED' };
-      }
-      if (new Date(session.expires_at).getTime() <= Date.now()) return { error: 'UNAUTHORIZED' };
-      const user = await database('users').where({ id: session.user_id }).first();
-      if (!user) return { error: 'UNAUTHORIZED' };
       return database.transaction(async (trx) => {
-        const updated = await trx('refresh_sessions')
-          .where({ id: session.id })
-          .whereNull('revoked_at')
-          .update({ revoked_at: new Date() });
-        if (updated !== 1) return { error: 'UNAUTHORIZED' };
+        const session = await trx('refresh_sessions').where({ token_hash: tokenHash }).forUpdate().first();
+        if (!session) return { error: 'UNAUTHORIZED' };
+        if (session.revoked_at) {
+          // Lock each descendant before inspecting it so concurrent rotations cannot
+          // escape revocation. Independent login chains remain untouched.
+          const visited = new Set([session.id]);
+          let descendantId = session.replaced_by_session_id;
+          while (descendantId && !visited.has(descendantId)) {
+            visited.add(descendantId);
+            const descendant = await trx('refresh_sessions').where({ id: descendantId }).forUpdate().first();
+            if (!descendant) break;
+            if (!descendant.revoked_at) {
+              await trx('refresh_sessions').where({ id: descendant.id }).update({ revoked_at: new Date() });
+            }
+            descendantId = descendant.replaced_by_session_id;
+          }
+          return { error: 'UNAUTHORIZED' };
+        }
+        if (new Date(session.expires_at).getTime() <= Date.now()) return { error: 'UNAUTHORIZED' };
+        const user = await trx('users').where({ id: session.user_id }).first();
+        if (!user) return { error: 'UNAUTHORIZED' };
+        await trx('refresh_sessions').where({ id: session.id }).update({ revoked_at: new Date() });
         const tokens = await issueSession(user, trx);
         await trx('refresh_sessions')
           .where({ id: session.id })

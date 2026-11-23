@@ -39,6 +39,15 @@ describe('verifyAccessToken (jose: signature, alg, iss, aud, exp)', () => {
     await expect(verifyAccessToken(token, TEST_JWT_SECRET)).resolves.toBeNull();
   });
 
+  it('rejects a signed token without an expiration', async () => {
+    const token = await new SignJWT({ userId: 'user-1', role: 'admin' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuer(JWT_ISSUER)
+      .setAudience(JWT_AUDIENCE)
+      .sign(key(TEST_JWT_SECRET));
+    await expect(verifyAccessToken(token, TEST_JWT_SECRET)).resolves.toBeNull();
+  });
+
   it('rejects a token signed with the wrong secret', async () => {
     const token = await makeToken({}, { secret: 'a-different-secret' });
     await expect(verifyAccessToken(token, TEST_JWT_SECRET)).resolves.toBeNull();

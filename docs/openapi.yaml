@@ -148,7 +148,7 @@ paths:
       summary: Đổi Refresh Token lấy Access Token mới (kèm rotation)
       description: |
         Xoay vòng refresh token: token cũ bị thu hồi ngay khi đổi. Nếu một token đã thu hồi bị dùng lại,
-        toàn bộ phiên còn hiệu lực của người dùng bị thu hồi (phát hiện sử dụng lại) và trả 401.
+        chỉ chuỗi phiên kế thừa của token đó bị thu hồi (phát hiện sử dụng lại), các đăng nhập độc lập khác giữ nguyên; trả 401.
       security: []
       requestBody:
         required: true
