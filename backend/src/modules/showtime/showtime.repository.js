@@ -165,6 +165,19 @@ export class ShowtimeRepository {
     return updated;
   }
 
+  async replaceShowtimeSeats(showtimeId, seats = [], trx = null) {
+    const conn = trx || this.db;
+    await conn('showtime_seats').where({ showtime_id: showtimeId }).del();
+    if (seats.length > 0) {
+      const seatRows = seats.map((seat) => ({
+        showtime_id: showtimeId,
+        seat_id: seat.id,
+        status: 'available',
+      }));
+      await conn('showtime_seats').insert(seatRows).onConflict(['showtime_id', 'seat_id']).ignore();
+    }
+  }
+
   async updateStatus(id, status) {
     const [updated] = await this.db('showtimes').where({ id }).update({
       status,

@@ -19,10 +19,10 @@ showtimeRouter.get('/showtimes/:id', getShowtimeByIdHandler);
 showtimeRouter.get('/prices', listPricesHandler);
 
 // Management APIs (Admin / Manager) – Manager bị giới hạn theo cinemaId trong JWT
-const staffManagement = [authenticate, requireRole('admin', 'manager')];
-showtimeRouter.post('/showtimes', ...staffManagement, createShowtimeHandler);
-showtimeRouter.patch('/showtimes/:id/status', ...staffManagement, updateShowtimeStatusHandler);
-showtimeRouter.patch('/showtimes/:id', ...staffManagement, updateShowtimeHandler);
+const adminOrManager = [authenticate, requireRole('admin', 'manager')];
+showtimeRouter.post('/showtimes', ...adminOrManager, createShowtimeHandler);
+showtimeRouter.patch('/showtimes/:id/status', ...adminOrManager, updateShowtimeStatusHandler);
+showtimeRouter.patch('/showtimes/:id', ...adminOrManager, updateShowtimeHandler);
 
-showtimeRouter.post('/prices', ...staffManagement, createPriceHandler);
-showtimeRouter.patch('/prices/:id', ...staffManagement, updatePriceHandler);
+showtimeRouter.post('/prices', ...adminOrManager, createPriceHandler);
+showtimeRouter.patch('/prices/:id', ...adminOrManager, updatePriceHandler);

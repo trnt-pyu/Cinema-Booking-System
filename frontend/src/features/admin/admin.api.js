@@ -11,11 +11,8 @@ export function setAdminAccessToken(token) {
 }
 
 export function getAdminAccessToken() {
-  if (inMemoryAccessToken) return inMemoryAccessToken;
-  if (typeof window !== 'undefined' && window.localStorage) {
-    return window.localStorage.getItem('accessToken') || null;
-  }
-  return null;
+  // Chỉ lưu Access Token trong bộ nhớ theo docs/requirements.md §7.1 (không đọc localStorage).
+  return inMemoryAccessToken;
 }
 
 /**
@@ -445,7 +442,7 @@ export async function getRevenueReport(params = {}, userRole = 'admin') {
  * Lấy báo cáo tỷ lệ lấp đầy (/api/v1/reports/occupancy)
  * Xác thực bằng JWT Bearer token; không gửi header giả lập vai trò (x-user-role).
  */
-export async function getOccupancyReport(params = {}, _userRole = 'admin') {
+export async function getOccupancyReport(params = {}) {
   try {
     const query = new URLSearchParams();
     if (params.cinemaId) query.set('cinemaId', params.cinemaId);

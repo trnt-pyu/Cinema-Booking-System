@@ -61,7 +61,8 @@ export function verifyAccessToken(token, secret) {
 export function authenticate(req, res, next) {
   const secret = getSecret(req);
   if (!secret) {
-    console.error('AUTH_JWT_SECRET is not configured; rejecting protected request.');
+    const logError = req.log?.error ? req.log.error.bind(req.log) : console.error;
+    logError('AUTH_JWT_SECRET is not configured; rejecting protected request.');
     return sendError(res, 503, 'AUTH_NOT_CONFIGURED', 'Dịch vụ xác thực chưa được cấu hình.');
   }
 

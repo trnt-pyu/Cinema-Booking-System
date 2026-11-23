@@ -49,9 +49,10 @@ export function AdminShowtimesPage() {
       }),
   });
 
-  const scopedCinemas = isManager && assignedCinemaId
-    ? cinemas.filter((c) => c.id === assignedCinemaId)
+  const scopedCinemas = isManager
+    ? (assignedCinemaId ? cinemas.filter((c) => c.id === assignedCinemaId) : [])
     : cinemas;
+  const managerMissingScope = isManager && !assignedCinemaId;
 
   // Form State
   const defaultStartsAt = () => {
@@ -516,8 +517,8 @@ export function AdminShowtimesPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={createMutation.isPending}
-                  className="px-5 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 shadow-xs transition"
+                  disabled={createMutation.isPending || managerMissingScope}
+                  className="px-5 py-2 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 shadow-xs transition disabled:opacity-50"
                 >
                   {createMutation.isPending ? 'Đang kiểm tra lịch...' : 'Lưu Suất Chiếu'}
                 </button>

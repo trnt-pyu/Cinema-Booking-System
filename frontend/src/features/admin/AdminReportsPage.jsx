@@ -64,15 +64,12 @@ export function AdminReportsPage() {
     queryKey: ['report-occupancy', effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
     enabled: datesValid,
     queryFn: () =>
-      getOccupancyReport(
-        {
-          cinemaId: effectiveCinemaId || undefined,
-          movieId: selectedMovieId || undefined,
-          fromDate: startDate || undefined,
-          toDate: endDate || undefined,
-        },
-        currentRole
-      ),
+      getOccupancyReport({
+        cinemaId: effectiveCinemaId || undefined,
+        movieId: selectedMovieId || undefined,
+        fromDate: startDate || undefined,
+        toDate: endDate || undefined,
+      }),
   });
 
   const revSummary = datesValid ? (revenueData?.summary || { totalRevenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 }) : { totalRevenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 };
