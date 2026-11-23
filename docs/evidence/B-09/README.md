@@ -28,7 +28,7 @@
 
 1. **Chống trùng lịch chiếu dưới tải đồng thời (Concurrency & Overlap Detection):**
    - *Vấn đề:* Hai request tạo suất chiếu cùng một phòng chạy song song có thể cùng vượt qua bước `SELECT` kiểm tra trùng giờ nếu không khóa tài nguyên.
-   - *Giải pháp (`showtime.repository.js` & `showtime.service.js`):* Mở transaction, khóa dòng phòng chiếu `SELECT id FROM rooms WHERE id = :roomId FOR UPDATE` để tuần tự hóa các thao tác ghi trong cùng một phòng, sau đó kiểm tra giao thoa khoảng thời gian `[starts_at, ends_at + cleaning_buffer_minutes]` (loại trừ suất đã `completed`). Được kiểm chứng trên PostgreSQL thật tại `tests/integration/showtime.concurrency-check.mjs`.
+   - *Giải pháp (`showtime.repository.js` & `showtime.service.js`):* Mở transaction, khóa dòng phòng chiếu `SELECT id FROM rooms WHERE id = :roomId FOR UPDATE` để tuần tự hóa các thao tác ghi trong cùng một phòng, sau đó kiểm tra giao thoa khoảng thời gian `[starts_at, ends_at + cleaning_buffer_minutes]` trên các suất chiếu hiệu lực (`.whereNot('status', 'cancelled')`). Được kiểm chứng trên PostgreSQL thật tại `tests/integration/showtime.concurrency-check.mjs`.
 2. **Bảo vệ toàn vẹn ghế khi cập nhật suất chiếu (`409 ROOM_CHANGE_NOT_ALLOWED`):**
    - Chỉ cho phép đổi `roomId` khi suất chiếu còn ở trạng thái `draft` và chưa có bất kỳ ghế nào ở trạng thái khác `available` hay có bản ghi `booking_seats`. Khi đổi phòng hợp lệ, hệ thống tái tạo danh sách `showtime_seats` theo phòng mới trong cùng transaction.
 3. **Máy trạng thái vận hành suất chiếu chặt chẽ (`422 INVALID_STATUS_TRANSITION`):**

@@ -1289,6 +1289,8 @@ components:
         language: { type: string }
         trailerUrl: { type: string }
         status: { type: string, enum: [now_showing, coming_soon, ended] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
 
     MovieInput:
       type: object
@@ -1360,11 +1362,9 @@ components:
         status: { type: string, enum: [draft, on_sale, started, completed] }
         prices:
           type: array
-          items:
-            type: object
-            properties:
-              seatType: { type: string }
-              amountVnd: { type: integer }
+          items: { $ref: "#/components/schemas/Price" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
 
     ShowtimeCreateInput:
       type: object
@@ -1398,7 +1398,10 @@ components:
         movieId: { type: string, format: uuid }
         roomId: { type: string, format: uuid }
         startsAt: { type: string, format: date-time }
-        cleaningBufferMinutes: { type: integer }
+        cleaningBufferMinutes:
+          type: integer
+          minimum: 0
+          maximum: 120
 
     Price:
       type: object
@@ -1510,7 +1513,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
-      description: Dịch vụ phụ thuộc (ví dụ gửi email xác thực) không sẵn sàng
+      description: Dịch vụ phụ thuộc hoặc cấu hình xác thực (`AUTH_JWT_SECRET`, gửi email xác thực) chưa sẵn sàng (`503 AUTH_NOT_CONFIGURED`, `NOTIFICATION_UNAVAILABLE`)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
