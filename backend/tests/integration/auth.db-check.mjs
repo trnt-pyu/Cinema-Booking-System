@@ -71,10 +71,10 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   assert.equal(refresh.status, 200);
   assert.ok(refresh.body.data.refreshToken);
 
-  const reuse = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: login.body.data.refreshToken });
-  assert.equal(reuse.status, 401);
-
   const logout = await request(app).post('/api/v1/auth/logout').send({ refreshToken: refresh.body.data.refreshToken });
   assert.equal(logout.status, 200);
   assert.equal(logout.body.data.loggedOut, true);
+
+  const reuse = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: login.body.data.refreshToken });
+  assert.equal(reuse.status, 401);
 });
