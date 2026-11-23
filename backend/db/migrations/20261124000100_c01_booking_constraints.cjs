@@ -31,6 +31,9 @@ exports.up = async function (knex) {
     t.string('image_url', 500).nullable();
   });
 
+};
+
+exports.down = async function (knex) {
 
   await knex.schema.alterTable('products', (t) => {
     t.dropColumn('image_url');
