@@ -1,0 +1,162 @@
+name: Project Status Automation
+
+'on':
+  issues:
+    types: [assigned, closed, reopened]
+  pull_request:
+    types: [opened, converted_to_draft, ready_for_review, review_requested, closed]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  sync-project-status:
+    name: Sync GitHub Project #4 Status
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+      PROJECT_ID: PVT_kwHOC6eIZM4BrGZ0
+      STATUS_FIELD_ID: PVTSSF_lAHOC6eIZM4BrGZ0zhpamG4
+      OPT_IN_PROGRESS: 47fc9ee4
+      OPT_IN_REVIEW: 780d5787
+      OPT_DONE: 98236657
+      EVENT_NAME: ${{ github.event_name }}
+      EVENT_ACTION: ${{ github.event.action }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_NODE_ID: ${{ github.event.pull_request.node_id }}
+      PR_DRAFT: ${{ github.event.pull_request.draft }}
+      PR_MERGED: ${{ github.event.pull_request.merged }}
+      PR_BODY: ${{ github.event.pull_request.body }}
+      REVIEW_STATE: ${{ github.event.review.state }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
+      REPO_FULL: ${{ github.repository }}
+    steps:
+      - name: Update Project #4 status for PR and linked issues
+        run: |
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::notice::PROJECT_TOKEN secret is not configured yet. Add a PAT with 'project' scope in Repository Secrets to enable automatic Project #4 status updates."
+            exit 0
+          fi
+
+          node - <<'NODE'
+          const { execFileSync } = require('node:child_process');
+
+          const {
+            PROJECT_ID,
+            STATUS_FIELD_ID,
+            OPT_IN_PROGRESS,
+            OPT_IN_REVIEW,
+            OPT_DONE,
+            EVENT_NAME,
+            EVENT_ACTION,
+            PR_NUMBER,
+            PR_NODE_ID,
+            PR_DRAFT,
+            PR_MERGED,
+            PR_BODY,
+            REVIEW_STATE,
+            ISSUE_NODE_ID,
+            REPO_FULL,
+          } = process.env;
+
+          function decideStatus() {
+            if (EVENT_NAME === 'issues') {
+              if (EVENT_ACTION === 'closed') return OPT_DONE;
+              if (EVENT_ACTION === 'assigned' || EVENT_ACTION === 'reopened') return OPT_IN_PROGRESS;
+            }
+            if (EVENT_NAME === 'pull_request') {
+              if (EVENT_ACTION === 'closed') return PR_MERGED === 'true' ? OPT_DONE : null;
+              if (EVENT_ACTION === 'converted_to_draft') return OPT_IN_PROGRESS;
+              if (EVENT_ACTION === 'opened') return PR_DRAFT === 'true' ? OPT_IN_PROGRESS : OPT_IN_REVIEW;
+              if (EVENT_ACTION === 'ready_for_review' || EVENT_ACTION === 'review_requested') return OPT_IN_REVIEW;
+            }
+            if (EVENT_NAME === 'pull_request_review') {
+              if (String(REVIEW_STATE).toLowerCase() === 'changes_requested') return OPT_IN_PROGRESS;
+            }
+            return null;
+          }
+
+          function ghGraphql(query, vars) {
+            const args = ['api', 'graphql', '-f', `query=${query}`];
+            for (const [k, v] of Object.entries(vars)) {
+              args.push('-f', `${k}=${v}`);
+            }
+            const out = execFileSync('gh', args, { encoding: 'utf8' });
+            return JSON.parse(out);
+          }
+
+          function addAndSetStatus(contentNodeId, optionId) {
+            const added = ghGraphql(
+              `mutation($projectId: ID!, $contentId: ID!) {
+                addProjectV2ItemById(input: { projectId: $projectId, contentId: $contentId }) {
+                  item { id }
+                }
+              }`,
+              { projectId: PROJECT_ID, contentId: contentNodeId },
+            );
+            const itemId = added?.data?.addProjectV2ItemById?.item?.id;
+            if (!itemId) return;
+
+            ghGraphql(
+              `mutation($projectId: ID!, $itemId: ID!, $fieldId: ID!, $optionId: String!) {
+                updateProjectV2ItemFieldValue(input: {
+                  projectId: $projectId,
+                  itemId: $itemId,
+                  fieldId: $fieldId,
+                  value: { singleSelectOptionId: $optionId }
+                }) { projectV2Item { id } }
+              }`,
+              {
+                projectId: PROJECT_ID,
+                itemId,
+                fieldId: STATUS_FIELD_ID,
+                optionId,
+              },
+            );
+            console.log(`Updated item ${itemId} (content ${contentNodeId}) -> option ${optionId}`);
+          }
+
+          const targetOption = decideStatus();
+          if (!targetOption) {
+            console.log(`No status transition needed for ${EVENT_NAME}.${EVENT_ACTION}`);
+            process.exit(0);
+          }
+
+          if (EVENT_NAME === 'issues' && ISSUE_NODE_ID) {
+            addAndSetStatus(ISSUE_NODE_ID, targetOption);
+            process.exit(0);
+          }
+
+          if (PR_NODE_ID) {
+            addAndSetStatus(PR_NODE_ID, targetOption);
+          }
+
+          // Sync linked issues referenced via Closes/Fixes/Resolves/Refs #123
+          const [owner, repo] = REPO_FULL.split('/');
+          const linkedNumbers = new Set();
+          const regex = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s+#(\d+)/gi;
+          let match;
+          while ((match = regex.exec(PR_BODY || '')) !== null) {
+            linkedNumbers.add(Number(match[1]));
+          }
+
+          for (const num of linkedNumbers) {
+            try {
+              const info = JSON.parse(
+                execFileSync('gh', ['api', `repos/${owner}/${repo}/issues/${num}`], { encoding: 'utf8' }),
+              );
+              if (info?.node_id && !info.pull_request) {
+                addAndSetStatus(info.node_id, targetOption);
+              }
+            } catch (err) {
+              console.warn(`Skipped linked issue #${num}: ${err.message}`);
+            }
+          }
+          console.log(`Synced PR #${PR_NUMBER} and ${linkedNumbers.size} linked issue(s).`);
+          NODE
