@@ -101,6 +101,12 @@ function defaultFetchIssue(owner, repo, num) {
   );
 }
 
+function defaultFetchPullRequest(owner, repo, num) {
+  return JSON.parse(
+    execFileSync('gh', ['api', `repos/${owner}/${repo}/pulls/${num}`], { encoding: 'utf8' }),
+  );
+}
+
 export function runAutomation(config, deps = {}) {
   const {
     projectId,
@@ -109,10 +115,6 @@ export function runAutomation(config, deps = {}) {
     eventName,
     eventAction,
     prNumber,
-    prNodeId,
-    prDraft = false,
-    prMerged = false,
-    prBody = '',
     reviewState = '',
     issueNumber,
     issueNodeId,
@@ -121,9 +123,30 @@ export function runAutomation(config, deps = {}) {
     dryRun = false,
   } = config;
 
+  let {
+    prNodeId = '',
+    prDraft = false,
+    prMerged = false,
+    prBody = '',
+  } = config;
+
   const ghGraphql = deps.ghGraphql || defaultGhGraphql;
   const fetchIssue = deps.fetchIssue || defaultFetchIssue;
+  const fetchPullRequest = deps.fetchPullRequest || defaultFetchPullRequest;
   const log = deps.log || console.log;
+
+  // Khi chạy thủ công qua workflow_dispatch với pr_number, tự resolve node_id, body, draft, merged từ GitHub API
+  if (eventName !== 'issues' && prNumber && !prNodeId && repoFull) {
+    const [owner, repo] = repoFull.split('/');
+    const pr = fetchPullRequest(owner, repo, prNumber);
+    if (pr?.node_id) {
+      prNodeId = pr.node_id;
+      prBody = pr.body || '';
+      prDraft = Boolean(pr.draft);
+      prMerged = Boolean(pr.merged);
+      log(`Resolved PR #${prNumber} from GitHub API (node_id=${prNodeId}, draft=${prDraft}, merged=${prMerged})`);
+    }
+  }
 
   const { prStatus, issueStatus } = decideTransitions({
     eventName,

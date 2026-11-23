@@ -150,3 +150,45 @@ test('extractLinkedIssueNumbers parses Closes, Fixes, Resolves, Refs uniquely', 
     [10, 12, 25],
   );
 });
+
+test('workflow_dispatch resolves PR_NODE_ID, PR_BODY, draft and merged from GitHub API when only pr_number is provided', () => {
+  let fetchedPrNum = null;
+  const actions = runAutomation(
+    {
+      projectId: 'PVT_1',
+      statusFieldId: 'FIELD_1',
+      eventName: 'pull_request',
+      eventAction: 'opened',
+      prNumber: '71',
+      prNodeId: '',
+      prBody: '',
+      repoFull: 'trnt-pyu/Cinema-Booking-System',
+      dryRun: true,
+    },
+    {
+      fetchPullRequest: (_o, _r, num) => {
+        fetchedPrNum = num;
+        return {
+          node_id: 'PR_RESOLVED_71',
+          body: 'Refs #36 #44',
+          draft: false,
+          merged: false,
+        };
+      },
+      fetchIssue: (_o, _r, num) => ({
+        node_id: `ISSUE_${num}`,
+        state: num === 44 ? 'closed' : 'open',
+      }),
+      log: () => {},
+    },
+  );
+
+  assert.equal(fetchedPrNum, '71');
+  assert.deepEqual(
+    actions.map((a) => [a.label, a.contentNodeId, a.targetStatus, a.dryRun]),
+    [
+      ['PR #71', 'PR_RESOLVED_71', 'In review', true],
+      ['Issue #36', 'ISSUE_36', 'In review', true],
+    ],
+  );
+});
