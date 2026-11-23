@@ -1,0 +1,22 @@
+
+> cinema-backend@0.1.0 test:integration
+> node --test tests/integration/ticket.db-check.mjs tests/integration/ticket.issuance-check.mjs tests/integration/showtime.concurrency-check.mjs
+
+✔ Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects booked/held seats on room change (763.7171ms)
+✔ D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in schema (461.5385ms)
+▶ D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+  ✔ confirmed Booking creates exactly one Ticket per BookingSeat (56.2887ms)
+  ✔ repeated confirmation is idempotent and never exposes old QR (10.7784ms)
+  ✔ pending Booking and missing Booking cannot issue Tickets (9.7396ms)
+  ✔ concurrent requests serialize on the same Booking row (20.0833ms)
+  ✔ invalid QR fails; authorized rotation invalidates the old token (37.6485ms)
+  ✔ outer transaction rollback removes all issued Tickets (19.0471ms)
+✔ D-05: confirmed booking, idempotent retry, concurrency, QR, rollback (716.2327ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4189.6705

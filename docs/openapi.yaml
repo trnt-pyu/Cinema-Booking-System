@@ -492,8 +492,18 @@ paths:
       responses:
         "201":
           description: Tạo suất chiếu thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Showtime" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
         "409":
-          description: Xung đột lịch chiếu trong phòng
+          description: Xung đột lịch chiếu trong phòng (`SHOWTIME_OVERLAP`)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -540,9 +550,11 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/Showtime" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
         "409":
-          description: Xung đột lịch chiếu trong phòng
+          description: Xung đột lịch chiếu trong phòng (`SHOWTIME_OVERLAP`) hoặc không được phép đổi phòng khi suất không ở `draft` / đã có ghế `held` hoặc `booked` (`ROOM_CHANGE_NOT_ALLOWED`)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -568,8 +580,21 @@ paths:
       responses:
         "200":
           description: Đổi trạng thái thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Showtime" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "422":
+          description: Chuyển trạng thái suất chiếu không hợp lệ (`INVALID_STATUS_TRANSITION`, bắt buộc theo thứ tự `draft -> on_sale -> started -> completed`)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/prices:
     get:
@@ -607,6 +632,8 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/Price" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
 
   /api/v1/prices/{id}:
@@ -632,6 +659,8 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/Price" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
 
   /api/v1/showtimes/{id}/attendees:

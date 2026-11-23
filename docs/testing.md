@@ -128,29 +128,47 @@ dist/assets/index-D-ehMRkB.js   490.43 kB │ gzip: 138.17 kB
 
 ## 5. Tổng Kết Nghiệm Thu Test Suites & Coverage Role B (B-09 / Issue #23)
 
-Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23, toàn bộ các chức năng của Role B đã được kiểm chứng bằng test suites tự động:
+Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23 (sau khi hợp nhất PR #68 `fix/B-review-rbac`), toàn bộ bộ kiểm thử tự động trên `main` đã được chạy lại và lưu log thực tế tại `docs/evidence/B-09/`:
 
-### 5.1. Backend Test Suites (66 / 66 Tests PASS)
+### 5.1. Backend Test Suites (`108 / 108` Vitest PASS + `9 / 9` PostgreSQL Integration PASS)
 
-1. `tests/ticket.contract.test.js` (3 tests) – Hợp đồng dữ liệu vé và booking snapshot.
-2. `tests/health.test.js` (4 tests) – Liveness, readiness và stubs.
-3. `tests/movie.test.js` (27 tests) – CRUD phim, tìm kiếm autocomplete, bộ lọc rạp/ngày/trạng thái, phân trang, timezone Ho Chi Minh.
-4. `tests/showtime.test.js` (21 tests) – Quản lý suất chiếu, thuật toán chống trùng lịch (+15p dọn phòng `409 SHOWTIME_OVERLAP`), bảng giá 3 loại ghế.
-5. `tests/report.test.js` (11 tests) – Báo cáo doanh thu, tỷ lệ lấp đầy ghế ngồi, phân quyền RBAC rạp (`Admin` vs `Manager`).
+- **Role B — Vitest (`72` tests, log tại `docs/evidence/B-09/backend-tests-and-coverage.txt`):**
+  1. `tests/movie.test.js` (`33` tests) – CRUD phim, tìm kiếm autocomplete, bộ lọc rạp/ngày/trạng thái, phân trang, timezone `Asia/Ho_Chi_Minh`, bảo vệ JWT/RBAC (`401`/`403`) cho thao tác Admin.
+  2. `tests/showtime.test.js` (`25` tests) – Quản lý suất chiếu, chống trùng lịch `+15p` (`409 SHOWTIME_OVERLAP`), chuyển trạng thái chặt (`422 INVALID_STATUS_TRANSITION`), chặn đổi phòng khi không ở `draft`/đã có ghế (`409 ROOM_CHANGE_NOT_ALLOWED`), bảng giá 3 loại ghế, kiểm tra phạm vi cụm rạp Manager (`403`).
+  3. `tests/report.test.js` (`14` tests) – Báo cáo doanh thu & tỷ lệ lấp đầy, từ chối đơn chưa thanh toán, phân quyền JWT/RBAC rạp (`Admin` vs `Manager`).
+- **Các module khác trên `main` — Vitest (`36` tests):**
+  - `tests/health.test.js` (`5`), `tests/auth.service.test.js` (`5`), `tests/auth.controller.test.js` (`7`), `tests/auth.routes.test.js` (`5`), `tests/ticket.contract.test.js` (`7`), `tests/ticket.issuance.test.js` (`2`), `tests/ticket.lookup.test.js` (`5`).
+- **PostgreSQL Integration Tests (`9 / 9` PASS trên DB `cinema_test`, log tại `docs/evidence/B-09/backend-integration.txt`):**
+  - `tests/integration/showtime.concurrency-check.mjs` (Role B) – xác minh khóa hàng `SELECT ... FOR UPDATE` chống trùng lịch đồng thời, luồng trạng thái chặt và bảo vệ ghế `held`/`booked` khi đổi phòng trên PostgreSQL thật.
+  - `tests/integration/ticket.db-check.mjs` & `tests/integration/ticket.issuance-check.mjs` (Role D).
 
-### 5.2. Frontend Test Suites (34 / 34 Tests PASS)
+### 5.2. Frontend Test Suites (`42 / 42` Vitest PASS trên `main`)
 
-1. `src/lib/format.test.js` (1 test) – Định dạng tiền tệ VND (`formatVnd`).
-2. `src/layouts/layouts.test.js` (3 tests) – Định tuyến và cấu trúc PublicLayout, DashboardLayout.
-3. `src/features/movies/movies.test.jsx` (15 tests) – API client fallback, MovieBadges, MovieCard, MovieFilters, MovieSearchBar, MovieListPage, MovieDetailPage.
-4. `src/features/admin/admin.test.jsx` (15 tests) – CRUD API client, lỗi trùng lịch 409, chuyển trạng thái vận hành, render 4 trang Admin Movies, Showtimes, Prices, Reports.
+Log thực tế lưu tại `docs/evidence/B-09/frontend-tests.txt`:
+
+1. `src/lib/format.test.js` (`1` test) – Định dạng tiền tệ VND (`formatVnd`).
+2. `src/layouts/layouts.test.js` (`3` tests) – Định tuyến và cấu trúc `PublicLayout`, `DashboardLayout`.
+3. `src/features/movies/movies.test.jsx` (`15` tests) – API client, `MovieBadges`, `MovieCard`, `MovieFilters`, `MovieSearchBar`, router phim.
+4. `src/features/admin/admin.test.jsx` (`16` tests) – CRUD API client, `409 SHOWTIME_OVERLAP`, chuyển trạng thái, đọc động `cinemaId` từ JWT in-memory, render 4 trang Admin.
+5. `src/components/design-system.test.jsx` (`4` tests, Role A) và `src/features/tickets/ticket.api.test.js` (`3` tests, Role D).
+
+*(Lưu ý: PR #81 của `B-08` bổ sung thêm 3 test lazy route/a11y nâng tổng frontend tests lên `45 / 45` sau khi merge).*
 
 ---
 
-## 6. Mục Tiêu Độ Phủ (Code Coverage Target)
+## 6. Kết Quả Đo Độ Phủ Mã Nguồn Thực Tế (Code Coverage Target $\ge 60\%$)
 
-- **Coverage mục tiêu:** $\ge 60\%$ cho toàn bộ các module backend API.
-- **Bằng chứng kiểm thử:** Toàn bộ kết quả test và log báo cáo được sinh ra từ các lần chạy thực tế trên GitHub Actions CI và lưu trữ tại `docs/evidence/`.
+Đo thực tế trên `backend/` bằng `@vitest/coverage-v8` (`vitest run --coverage`, loại trừ `src/server.js`), log đầy đủ tại `docs/evidence/B-09/backend-tests-and-coverage.txt`:
+
+| Phạm vi / Module | Statements | Branches | Functions | Lines | Mục tiêu ($\ge 60\%$) |
+| --- | ---: | ---: | ---: | ---: | :--: |
+| **`src/modules/movie` (Role B)** | **74.34%** | 65.67% | 70.00% | **74.28%** | **PASS** |
+| **`src/modules/report` (Role B)** | **68.98%** | 42.57% | 68.18% | **70.19%** | **PASS** |
+| **`src/modules/showtime` (Role B)** | **60.36%** | 52.75% | 55.17% | **61.29%** | **PASS** |
+| **`src/middleware/auth.middleware.js` (RBAC)** | **78.26%** | 75.55% | 100.00% | **85.36%** | **PASS** |
+| **Toàn bộ Backend (`All files`)** | 59.32% | 48.42% | 57.92% | **60.60%** | **PASS (Lines)** |
+
+*(Lưu ý kỹ thuật: các file `*.repository.js` có 0% trong Vitest unit test vì dùng mock repository, nhưng `showtime.repository.js` đã được kiểm thử trực tiếp trên PostgreSQL thật trong `tests/integration/showtime.concurrency-check.mjs`. Phần nghiệm thu tích hợp liên module cuối kỳ với Cinema/Room API của Role A `#10` và Booking/Payment API của Role C `#26`–`#29` sẽ hoàn tất tại các mốc `S-03`/`S-04`/`S-05`).*
 
 ## 7. S-03 – Core Modules Integration Verification
 
