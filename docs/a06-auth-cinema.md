@@ -22,7 +22,7 @@ cd backend && npm test && npm run lint
 cd ../frontend && npm test && npm run lint && npm run build
 ```
 
-Đã kiểm tra trình duyệt với PostgreSQL, backend A-03/A-05 và SMTP sandbox: đăng ký → nhận mã → xác thực → đăng nhập → hồ sơ → đăng xuất; tạo/sửa/xóa rạp và phòng; tạo/lưu cặp ghế đôi. Dữ liệu và email trong ảnh là dữ liệu kiểm thử.
+Đã kiểm tra trình duyệt với PostgreSQL, SMTP sandbox và tổ hợp A-03 (`bcf1223`), A-04 (`c3c36a7`), A-05 (`56612b4`): đăng ký → nhận mã → xác thực → đăng nhập → hồ sơ → đăng xuất; tạo/sửa/xóa rạp và phòng; tạo/lưu cặp ghế đôi. Tổ hợp này đạt 140 unit test backend, 52 test frontend, lint, build và 12 kiểm tra PostgreSQL. Axe WCAG 2/2.1 A/AA không báo lỗi trong vùng nội dung màn đăng nhập và quản lý rạp mobile; đây không phải audit toàn bộ ứng dụng. Dữ liệu và email trong ảnh là dữ liệu kiểm thử.
 
 - [Đăng nhập desktop](evidence/A-06/login-desktop.png)
 - [Quản lý cụm rạp desktop](evidence/A-06/cinemas-desktop.png)
