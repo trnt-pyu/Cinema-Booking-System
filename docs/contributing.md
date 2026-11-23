@@ -100,6 +100,22 @@ Thay đổi Docker, CI/CD và môi trường: Role D rà soát tác động đ�
 
 Không tự merge chỉ để hoàn thành tiến độ nếu vẫn còn lỗi hoặc xung đột chưa xử lý.
 
+### 6.1. Quy ước trạng thái GitHub Project & Review chéo
+
+Để tránh tình trạng thẻ Issue/PR trên GitHub Project #4 bị đặt sai cột (`Todo`, `In progress`, `In review`, `Done`), cả nhóm thống nhất quy ước chuyển trạng thái sau (được tự động hóa qua `.github/workflows/project-automation.yml` và `.github/CODEOWNERS`):
+
+| Cột Status | Điều kiện hợp lệ | Khi nào chuyển vào cột này | Không được làm |
+|---|---|---|---|
+| **Todo** | Chưa bắt đầu code | Issue mới tạo, chưa có branch/PR | Để PR đã mở hoặc Issue đã `CLOSED` ở cột `Todo` |
+| **In progress** | Đang phát triển hoặc đang sửa theo review | Đã nhận Issue (`assigned`), đang làm trên feature branch, mở **Draft PR**, hoặc PR bị **`CHANGES_REQUESTED`** | Đẩy Issue chưa đụng tới vào `In progress` |
+| **In review** | Đã xong code + test, chờ thành viên khác duyệt | Mở PR (không phải Draft), có mô tả & link `#ISSUE`, đã gán Reviewer chéo theo `.github/CODEOWNERS` | Chuyển sang `In review` khi chưa có PR hoặc mới đang code dở |
+| **Done** | Hoàn tất và đã tích hợp vào `main` | PR đã **MERGED** vào `main`, CI xanh, Issue đã đạt Acceptance Criteria và **CLOSED** | Chuyển `Done` khi PR chưa merge hoặc mới gửi chờ review |
+
+**Quy tắc liên kết Issue trong PR & Review chéo:**
+- Dùng `Closes #ISSUE` khi PR hoàn tất toàn bộ Acceptance Criteria của Issue (GitHub sẽ tự đóng Issue khi merge).
+- Dùng `Refs #ISSUE` khi PR chỉ là bản vá/phần phụ liên quan (workflow sẽ **không** kéo ngược các Issue đã `CLOSED` từ `Done` về lại `In review`/`In progress`).
+- Mỗi PR phải được **ít nhất 1 thành viên khác Role** review theo ma trận `.github/CODEOWNERS` (Role A ↔ B/C/D, Role B ↔ D/A/C, Role C ↔ D/B, Role D ↔ C/B). Khi sửa shared files (`app.js`, `router.jsx`, `migrations/`, `docs/api-contract.md`, `docs/openapi.yaml`, `.github/`), phải có xác nhận của các owner liên quan trước khi merge.
+
 ## 7. Code ownership
 
 | Role          | Phạm vi                                            |
