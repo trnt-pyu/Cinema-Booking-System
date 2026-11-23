@@ -113,7 +113,11 @@ paths:
                     properties:
                       email: { type: string, format: email }
                       emailVerified: { type: boolean, example: true }
-        "400": { $ref: "#/components/responses/ValidationError" }
+        "400":
+          description: Dữ liệu không hợp lệ (VALIDATION_ERROR) hoặc mã xác thực sai, hết hạn hay đã dùng (INVALID_CODE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/auth/login:
     post:
@@ -140,6 +144,7 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/AuthTokens"
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
 
@@ -167,6 +172,7 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/AuthTokens"
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
 
   /api/v1/auth/logout:

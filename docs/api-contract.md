@@ -77,10 +77,13 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `404 Not Found`     | `RESOURCE_NOT_FOUND`          | Tài nguyên không tồn tại (`MOVIE_NOT_FOUND`, `SHOWTIME_NOT_FOUND`, etc.).          |
 | `409 Conflict`      | `SEAT_ALREADY_HELD`           | Ghế đã có người khác giữ chỗ trong vòng 10 phút hoặc đã bán.                       |
 | `409 Conflict`      | `SHOWTIME_OVERLAP`            | Suất chiếu mới bị trùng thời gian với suất chiếu khác trong cùng phòng.            |
+| `409 Conflict`      | `ROOM_CHANGE_NOT_ALLOWED`     | Không thể đổi phòng chiếu khi suất chiếu không còn ở trạng thái `draft` hoặc đã có ghế giữ/đặt. |
 | `409 Conflict`      | `TICKET_ALREADY_CHECKED_IN`   | Vé đã được quét QR check-in trước đó.                                              |
 | `409 Conflict`      | `IDEMPOTENCY_CONFLICT`        | Header `Idempotency-Key` gửi lên với payload khác so với yêu cầu trước đó.         |
 | `422 Unprocessable` | `CANCELLATION_WINDOW_EXPIRED` | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
+| `422 Unprocessable` | `INVALID_STATUS_TRANSITION`   | Chuyển trạng thái suất chiếu không đúng luồng (`draft → on_sale → started → completed`) hoặc sửa suất đã chiếu. |
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
+| `503 Unavailable`   | `AUTH_NOT_CONFIGURED`         | Dịch vụ xác thực chưa được cấu hình `AUTH_JWT_SECRET` phía máy chủ.                |
 
 ### 1.4. Cơ Chế Xác Thực & Phân Quyền
 

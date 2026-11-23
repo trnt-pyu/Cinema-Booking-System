@@ -6,6 +6,9 @@ import {
   occupancyReportQuerySchema,
 } from '../src/modules/report/report.schema.js';
 import { ReportService } from '../src/modules/report/report.service.js';
+import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
+
+const adminAuth = bearer({ role: 'admin' });
 
 describe('Report Schema Validation', () => {
   it('validates revenueReportQuerySchema valid and invalid filters', () => {
@@ -160,6 +163,21 @@ describe('ReportService Domain Logic & RBAC', () => {
     const res = await service.getRevenueReport({}, { role: 'manager', cinemaId: cinema1 });
     expect(res.data.summary.confirmedBookings).toBe(2);
   });
+
+  it('rejects missing scope or unassigned manager (never defaults to admin)', async () => {
+    await expect(service.getRevenueReport({}, undefined)).rejects.toMatchObject({
+      code: 'FORBIDDEN_CINEMA_SCOPE',
+      status: 403,
+    });
+    await expect(service.getRevenueReport({}, { role: 'manager', cinemaId: null })).rejects.toMatchObject({
+      code: 'FORBIDDEN_CINEMA_SCOPE',
+      status: 403,
+    });
+    await expect(service.getOccupancyReport({}, { role: 'customer' })).rejects.toMatchObject({
+      code: 'FORBIDDEN_CINEMA_SCOPE',
+      status: 403,
+    });
+  });
 });
 
 describe('Report HTTP API (Integration via Supertest)', () => {
@@ -206,11 +224,14 @@ describe('Report HTTP API (Integration via Supertest)', () => {
 
     const reportService = new ReportService(mockRepo);
     app = createApp();
+    app.locals.jwtSecret = TEST_JWT_SECRET;
     app.set('reportService', reportService);
   });
 
   it('GET /api/v1/reports/revenue returns 200 with summary and breakdown', async () => {
-    const res = await request(app).get('/api/v1/reports/revenue');
+    const res = await request(app)
+      .get('/api/v1/reports/revenue')
+      .set('Authorization', adminAuth);
     expect(res.status).toBe(200);
     expect(res.body.data.summary.totalRevenueVnd).toBe(250000);
     expect(res.body.data.summary.ticketsSold).toBe(2);
@@ -218,7 +239,9 @@ describe('Report HTTP API (Integration via Supertest)', () => {
   });
 
   it('GET /api/v1/reports/revenue returns 400 VALIDATION_ERROR for invalid date', async () => {
-    const res = await request(app).get('/api/v1/reports/revenue?fromDate=not-a-date');
+    const res = await request(app)
+      .get('/api/v1/reports/revenue?fromDate=not-a-date')
+      .set('Authorization', adminAuth);
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
@@ -226,8 +249,7 @@ describe('Report HTTP API (Integration via Supertest)', () => {
   it('GET /api/v1/reports/revenue returns 403 FORBIDDEN_CINEMA_SCOPE when manager requests another cinema', async () => {
     const res = await request(app)
       .get(`/api/v1/reports/revenue?cinemaId=${cinema2}`)
-      .set('x-user-role', 'manager')
-      .set('x-cinema-id', cinema1);
+      .set('Authorization', bearer({ role: 'manager', cinemaId: cinema1 }));
 
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('FORBIDDEN_CINEMA_SCOPE');
@@ -235,7 +257,9 @@ describe('Report HTTP API (Integration via Supertest)', () => {
   });
 
   it('GET /api/v1/reports/occupancy returns 200 with occupancy stats and percent', async () => {
-    const res = await request(app).get('/api/v1/reports/occupancy');
+    const res = await request(app)
+      .get('/api/v1/reports/occupancy')
+      .set('Authorization', adminAuth);
     expect(res.status).toBe(200);
     expect(res.body.data.summary.totalSeats).toBe(100);
     expect(res.body.data.summary.bookedSeats).toBe(85);
@@ -246,10 +270,32 @@ describe('Report HTTP API (Integration via Supertest)', () => {
   it('GET /api/v1/reports/occupancy returns 403 FORBIDDEN_CINEMA_SCOPE when manager requests another cinema', async () => {
     const res = await request(app)
       .get(`/api/v1/reports/occupancy?cinemaId=${cinema2}`)
-      .set('x-user-role', 'manager')
-      .set('x-cinema-id', cinema1);
+      .set('Authorization', bearer({ role: 'manager', cinemaId: cinema1 }));
 
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('FORBIDDEN_CINEMA_SCOPE');
+  });
+
+  it('rejects unauthenticated requests and ignores spoofed x-user-role / x-cinema-id headers', async () => {
+    const noAuth = await request(app).get('/api/v1/reports/revenue');
+    expect(noAuth.status).toBe(401);
+    expect(noAuth.body.error.code).toBe('UNAUTHORIZED');
+
+    const spoofed = await request(app)
+      .get('/api/v1/reports/revenue')
+      .set('x-user-role', 'admin')
+      .set('x-cinema-id', cinema1);
+    expect(spoofed.status).toBe(401);
+    expect(spoofed.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('returns 403 FORBIDDEN_ROLE for customer and staff tokens', async () => {
+    for (const role of ['customer', 'staff']) {
+      const res = await request(app)
+        .get('/api/v1/reports/revenue')
+        .set('Authorization', bearer({ role, cinemaId: cinema1 }));
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN_ROLE');
+    }
   });
 });

@@ -1,0 +1,28 @@
+# Automatic cross-review ownership rules (per docs/roles.md & docs/contributing.md)
+# Shared integration files — require cross-role review
+/backend/src/app.js                                 @trnt-pyu @thandan1241
+/frontend/src/app/router.jsx                        @NgoTrungNghia @trnt-pyu
+/frontend/src/styles/globals.css                    @thandan1241 @NgoTrungNghia
+/backend/db/migrations/                             @trnt-pyu @NgoTrungNghia
+/docs/api-contract.md                               @NgoTrungNghia @trnt-pyu
+/docs/openapi.yaml                                  @NgoTrungNghia @trnt-pyu
+/docker-compose.yml                                 @trnt-pyu @NgoTrungNghia
+
+# Module-level cross-reviewers (assign peers from dependent roles)
+/backend/src/modules/auth/                          @NgoTrungNghia @trnt-pyu
+/backend/src/modules/cinema/                        @NgoTrungNghia @ciroz217
+/backend/src/modules/movie/                         @trnt-pyu @thandan1241
+/backend/src/modules/showtime/                      @trnt-pyu @ciroz217
+/backend/src/modules/report/                        @trnt-pyu @ciroz217
+/backend/src/modules/booking/                       @trnt-pyu @NgoTrungNghia
+/backend/src/modules/ticket/                        @ciroz217 @NgoTrungNghia
+
+/frontend/src/features/auth/                        @NgoTrungNghia @trnt-pyu
+/frontend/src/features/movies/                      @trnt-pyu @ciroz217
+/frontend/src/features/admin/                       @trnt-pyu @thandan1241
+/frontend/src/features/booking/                     @NgoTrungNghia @trnt-pyu
+/frontend/src/features/tickets/                     @ciroz217 @NgoTrungNghia
+/frontend/src/layouts/                              @thandan1241 @trnt-pyu
+
+# GitHub workflows & templates
+/.github/                                           @trnt-pyu @NgoTrungNghia

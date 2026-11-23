@@ -17,11 +17,12 @@ function vietnamDate(date) {
 export function AdminReportsPage() {
   const context = useOutletContext() || {};
   const currentRole = context.currentRole || 'admin';
+  const assignedCinemaId = context.assignedCinemaId || '';
+  const isManager = currentRole === 'manager';
 
-  // Filters State
-  const [selectedCinemaId, setSelectedCinemaId] = useState(
-    currentRole === 'manager' ? 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa' : ''
-  );
+  // Filters State (không hardcode cinemaId; Manager lấy từ JWT scope trên server)
+  const [selectedCinemaId, setSelectedCinemaId] = useState('');
+  const effectiveCinemaId = isManager ? assignedCinemaId : selectedCinemaId;
   const [selectedMovieId, setSelectedMovieId] = useState('');
   const [startDate, setStartDate] = useState(() => vietnamDate(new Date(Date.now() - 6 * 86400000)));
   const [endDate, setEndDate] = useState(() => vietnamDate(new Date()));
@@ -44,12 +45,12 @@ export function AdminReportsPage() {
 
   // Query Revenue Report
   const { data: revenueData, isLoading: isRevLoading, isError: revenueFailed, error: revenueError } = useQuery({
-    queryKey: ['report-revenue', selectedCinemaId, selectedMovieId, startDate, endDate, currentRole],
+    queryKey: ['report-revenue', effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
     enabled: datesValid,
     queryFn: () =>
       getRevenueReport(
         {
-          cinemaId: selectedCinemaId || undefined,
+          cinemaId: effectiveCinemaId || undefined,
           movieId: selectedMovieId || undefined,
           startDate: startDate || undefined,
           endDate: endDate || undefined,
@@ -60,18 +61,15 @@ export function AdminReportsPage() {
 
   // Query Occupancy Report
   const { data: occupancyData, isLoading: isOccLoading, isError: occupancyFailed, error: occupancyError } = useQuery({
-    queryKey: ['report-occupancy', selectedCinemaId, selectedMovieId, startDate, endDate, currentRole],
+    queryKey: ['report-occupancy', effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
     enabled: datesValid,
     queryFn: () =>
-      getOccupancyReport(
-        {
-          cinemaId: selectedCinemaId || undefined,
-          movieId: selectedMovieId || undefined,
-          fromDate: startDate || undefined,
-          toDate: endDate || undefined,
-        },
-        currentRole
-      ),
+      getOccupancyReport({
+        cinemaId: effectiveCinemaId || undefined,
+        movieId: selectedMovieId || undefined,
+        fromDate: startDate || undefined,
+        toDate: endDate || undefined,
+      }),
   });
 
   const revSummary = datesValid ? (revenueData?.summary || { totalRevenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 }) : { totalRevenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 };
@@ -121,15 +119,32 @@ export function AdminReportsPage() {
         <div>
           <label className="block font-semibold text-slate-700 mb-1">Cụm Rạp</label>
           <select
-            value={selectedCinemaId}
+            value={effectiveCinemaId}
             onChange={(e) => setSelectedCinemaId(e.target.value)}
-            disabled={currentRole === 'manager'}
+            disabled={isManager}
             className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none disabled:bg-slate-100 disabled:cursor-not-allowed"
           >
-            {currentRole !== 'manager' && <option value="">Toàn bộ hệ thống rạp</option>}
-            {cinemas.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
+            {isManager ? (
+              assignedCinemaId ? (
+                cinemas
+                  .filter((c) => c.id === assignedCinemaId)
+                  .map((c) => <option key={c.id} value={c.id}>{c.name}</option>)
+                  .concat(
+                    cinemas.some((c) => c.id === assignedCinemaId)
+                      ? []
+                      : [<option key={assignedCinemaId} value={assignedCinemaId}>{assignedCinemaId}</option>]
+                  )
+              ) : (
+                <option value="">Theo cụm rạp được phân công (JWT)</option>
+              )
+            ) : (
+              <>
+                <option value="">Toàn bộ hệ thống rạp</option>
+                {cinemas.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </>
+            )}
           </select>
         </div>
 

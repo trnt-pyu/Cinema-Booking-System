@@ -31,6 +31,8 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   assert.equal(register.status, 201);
   assert.equal(register.body.data.emailVerified, false);
   assert.ok(!('password_hash' in register.body.data));
+  assert.ok(!('code' in register.body.data));
+  assert.ok(!('code_hash' in register.body.data));
 
   const duplicate = await request(app).post('/api/v1/auth/register').send({ email, password });
   assert.equal(duplicate.status, 409);
@@ -39,13 +41,21 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   assert.equal(earlyLogin.status, 403);
   assert.equal(earlyLogin.body.error.code, 'EMAIL_NOT_VERIFIED');
 
-  const badCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code: '000000' });
+  const code = delivered.at(-1).code;
+  const badCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code: code === '000000' ? '000001' : '000000' });
   assert.equal(badCode.status, 400);
 
-  const code = delivered.at(-1).code;
+  await db('email_verification_tokens').where({ user_id: register.body.data.userId }).update({ expires_at: new Date(Date.now() - 1000) });
+  const expired = await request(app).post('/api/v1/auth/verify-email').send({ email, code });
+  assert.equal(expired.status, 400);
+  assert.equal(expired.body.error.code, 'INVALID_CODE');
+  await db('email_verification_tokens').where({ user_id: register.body.data.userId }).update({ expires_at: new Date(Date.now() + 60000) });
   const verify = await request(app).post('/api/v1/auth/verify-email').send({ email, code });
   assert.equal(verify.status, 200);
   assert.equal(verify.body.data.emailVerified, true);
+  const reusedCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code });
+  assert.equal(reusedCode.status, 400);
+  assert.equal(reusedCode.body.error.code, 'INVALID_CODE');
 
   const login = await request(app).post('/api/v1/auth/login').send({ email, password });
   assert.equal(login.status, 200);

@@ -1,0 +1,73 @@
+name: Project Status Automation
+
+'on':
+  issues:
+    types: [assigned, closed, reopened]
+  pull_request:
+    types: [opened, converted_to_draft, ready_for_review, review_requested, closed]
+  pull_request_review:
+    types: [submitted]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run in dry-run mode without mutating Project #4'
+        type: boolean
+        default: true
+      event_name:
+        description: 'Simulated event name (pull_request | pull_request_review | issues)'
+        type: string
+        default: 'pull_request'
+      event_action:
+        description: 'Simulated action (opened | closed | submitted | assigned)'
+        type: string
+        default: 'opened'
+      review_state:
+        description: 'Review state when event_name=pull_request_review (approved | changes_requested)'
+        type: string
+        default: ''
+      pr_number:
+        description: 'PR number to simulate (optional)'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  sync-project-status:
+    name: Sync GitHub Project #4 Status
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+
+      - name: Run Project Automation unit tests
+        run: node --test .github/scripts/project-automation.test.mjs
+
+      - name: Update Project #4 status for PR and linked issues
+        env:
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          PROJECT_ID: PVT_kwHOC6eIZM4BrGZ0
+          STATUS_FIELD_ID: PVTSSF_lAHOC6eIZM4BrGZ0zhpamG4
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          EVENT_NAME: ${{ github.event_name == 'workflow_dispatch' && inputs.event_name || github.event_name }}
+          EVENT_ACTION: ${{ github.event_name == 'workflow_dispatch' && inputs.event_action || github.event.action }}
+          PR_NUMBER: ${{ github.event_name == 'workflow_dispatch' && inputs.pr_number || github.event.pull_request.number }}
+          PR_NODE_ID: ${{ github.event.pull_request.node_id }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          REVIEW_STATE: ${{ github.event_name == 'workflow_dispatch' && inputs.review_state || github.event.review.state }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
+          ISSUE_STATE: ${{ github.event.issue.state }}
+          REPO_FULL: ${{ github.repository }}
+        run: node .github/scripts/project-automation.mjs

@@ -4,18 +4,30 @@ export class ReportService {
   }
 
   verifyScope(requestedCinemaId, userScope) {
-    if (userScope && userScope.role === 'manager') {
-      if (userScope.cinemaId) {
-        if (requestedCinemaId && requestedCinemaId !== userScope.cinemaId) {
-          const error = new Error('Quản lý chỉ được phép truy cập dữ liệu của rạp được phân công.');
-          error.code = 'FORBIDDEN_CINEMA_SCOPE';
-          error.status = 403;
-          throw error;
-        }
-        return userScope.cinemaId;
-      }
+    const forbidden = (message) => {
+      const error = new Error(message);
+      error.code = 'FORBIDDEN_CINEMA_SCOPE';
+      error.status = 403;
+      return error;
+    };
+
+    if (userScope?.role === 'admin') {
+      return requestedCinemaId;
     }
-    return requestedCinemaId;
+
+    if (userScope?.role === 'manager') {
+      // Manager bắt buộc phải được phân công rạp; không có cinemaId => không được xem gì.
+      if (!userScope.cinemaId) {
+        throw forbidden('Tài khoản quản lý chưa được phân công cụm rạp.');
+      }
+      if (requestedCinemaId && requestedCinemaId !== userScope.cinemaId) {
+        throw forbidden('Quản lý chỉ được phép truy cập dữ liệu của rạp được phân công.');
+      }
+      return userScope.cinemaId;
+    }
+
+    // Thiếu thông tin xác thực hoặc vai trò khác: từ chối (không mặc định Admin).
+    throw forbidden('Bạn không có quyền xem báo cáo.');
   }
 
   async getRevenueReport(filters, userScope) {
