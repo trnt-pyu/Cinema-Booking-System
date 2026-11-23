@@ -18,6 +18,33 @@ export function getAdminAccessToken() {
   return null;
 }
 
+/**
+ * Giải mã payload JWT (chỉ phục vụ hiển thị phạm vi UI; backend luôn xác minh chữ ký).
+ * @returns {{ userId: string|null, role: string|null, cinemaId: string|null } | null}
+ */
+export function getCurrentUserFromToken() {
+  const token = getAdminAccessToken();
+  if (!token) return null;
+  const parts = String(token).split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const json = typeof atob === 'function'
+      ? atob(padded)
+      : globalThis.Buffer?.from(padded, 'base64').toString('utf8');
+    if (!json) return null;
+    const payload = JSON.parse(json);
+    return {
+      userId: payload.userId || null,
+      role: payload.role || null,
+      cinemaId: payload.cinemaId || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function buildAuthHeaders(extra = {}) {
   const token = getAdminAccessToken();
   const headers = { ...extra };
@@ -392,8 +419,8 @@ export async function getRevenueReport(params = {}, userRole = 'admin') {
     };
 
     if (userRole === 'manager' || params.cinemaId) {
-      const cId = params.cinemaId || 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
-      const cItem = mockRevenue.byCinema.find((c) => c.cinemaId === cId) || mockRevenue.byCinema[0];
+      const cItem = (params.cinemaId && mockRevenue.byCinema.find((c) => c.cinemaId === params.cinemaId))
+        || mockRevenue.byCinema[0];
       return {
         summary: {
           totalRevenueVnd: cItem.totalRevenueVnd,

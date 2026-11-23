@@ -13,6 +13,8 @@ import {
   getRevenueReport,
   getOccupancyReport,
   getRooms,
+  setAdminAccessToken,
+  getCurrentUserFromToken,
   FALLBACK_ROOMS,
 } from './admin.api.js';
 import { AdminMoviesPage } from './AdminMoviesPage.jsx';
@@ -122,6 +124,26 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       expect(report.summary.occupancyRatePercent).toBeGreaterThan(0);
       expect(Array.isArray(report.showtimes)).toBe(true);
       expect(report.showtimes[0].occupancyRatePercent).toBeDefined();
+    });
+
+    it('derives manager cinema scope dynamically from JWT access token (no hardcoded cinemaId)', () => {
+      setAdminAccessToken(null);
+      expect(getCurrentUserFromToken()).toBeNull();
+
+      const payload = btoa(JSON.stringify({
+        userId: 'mgr-1',
+        role: 'manager',
+        cinemaId: '99999999-9999-4999-8999-999999999999',
+      })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      setAdminAccessToken(`eyJhbGciOiJIUzI1NiJ9.${payload}.sig`);
+
+      const user = getCurrentUserFromToken();
+      expect(user).toEqual({
+        userId: 'mgr-1',
+        role: 'manager',
+        cinemaId: '99999999-9999-4999-8999-999999999999',
+      });
+      setAdminAccessToken(null);
     });
   });
 

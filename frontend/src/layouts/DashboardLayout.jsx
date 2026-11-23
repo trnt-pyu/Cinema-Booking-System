@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { NavLink, Link, Outlet, useLocation } from 'react-router';
+import { getCurrentUserFromToken } from '../features/admin/admin.api.js';
 
 export function DashboardLayout() {
+  const authUser = getCurrentUserFromToken();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [currentRole, setCurrentRole] = useState('admin'); // 'admin' | 'manager' | 'staff'
+  const [currentRole, setCurrentRole] = useState(authUser?.role || 'admin'); // 'admin' | 'manager' | 'staff'
+  const assignedCinemaId = authUser?.cinemaId || null;
   const location = useLocation();
 
   // Danh mục navigation phân nhóm theo module và vai trò
@@ -194,7 +197,9 @@ export function DashboardLayout() {
           <div className="flex items-center gap-3">
             {currentRole === 'manager' && (
               <span className="text-xs bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-full font-medium">
-                Cụm rạp: Chi nhánh Quận 1 (Phân quyền scoped)
+                {assignedCinemaId
+                  ? `Phạm vi cụm rạp: ${assignedCinemaId}`
+                  : 'Phạm vi cụm rạp: theo tài khoản Manager (JWT)'}
               </span>
             )}
             <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full font-medium border border-slate-200">
@@ -205,7 +210,7 @@ export function DashboardLayout() {
 
         {/* Dynamic Page Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet context={{ currentRole }} />
+          <Outlet context={{ currentRole, assignedCinemaId }} />
         </main>
       </div>
     </div>

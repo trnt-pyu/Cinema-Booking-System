@@ -1,12 +1,19 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useOutletContext } from 'react-router';
 import { getMovies, getCinemas } from '../movies/movie.api.js';
 import { getAdminShowtimes, createShowtime, updateShowtimeStatus, getRooms } from './admin.api.js';
 import { formatVnd } from '../../lib/format.js';
 
 export function AdminShowtimesPage() {
   const queryClient = useQueryClient();
+  const context = useOutletContext() || {};
+  const currentRole = context.currentRole || 'admin';
+  const assignedCinemaId = context.assignedCinemaId || '';
+  const isManager = currentRole === 'manager';
+
   const [selectedCinemaId, setSelectedCinemaId] = useState('');
+  const effectiveCinemaId = isManager ? assignedCinemaId : selectedCinemaId;
   const [selectedMovieId, setSelectedMovieId] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -33,14 +40,18 @@ export function AdminShowtimesPage() {
   });
 
   const { data: showtimes = [], isLoading, isError: showtimesFailed, error: showtimesError } = useQuery({
-    queryKey: ['admin-showtimes', selectedCinemaId, selectedMovieId, statusFilter],
+    queryKey: ['admin-showtimes', effectiveCinemaId, selectedMovieId, statusFilter],
     queryFn: () =>
       getAdminShowtimes({
-        cinemaId: selectedCinemaId || undefined,
+        cinemaId: effectiveCinemaId || undefined,
         movieId: selectedMovieId || undefined,
         status: statusFilter || undefined,
       }),
   });
+
+  const scopedCinemas = isManager && assignedCinemaId
+    ? cinemas.filter((c) => c.id === assignedCinemaId)
+    : cinemas;
 
   // Form State
   const defaultStartsAt = () => {
@@ -95,7 +106,8 @@ export function AdminShowtimesPage() {
   });
 
   const handleOpenCreate = () => {
-    setFormCinemaId(cinemas[0]?.id || '');
+    setFormCinemaId(isManager ? (assignedCinemaId || '') : (cinemas[0]?.id || ''));
+    setFormRoomId('');
     setFormMovieId(movies[0]?.id || '');
     setFormStartsAt(defaultStartsAt());
     setFormBufferMin(15);
@@ -197,14 +209,27 @@ export function AdminShowtimesPage() {
         <div>
           <label className="block font-semibold text-slate-600 mb-1">Cụm rạp</label>
           <select
-            value={selectedCinemaId}
+            value={effectiveCinemaId}
             onChange={(e) => setSelectedCinemaId(e.target.value)}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none"
+            disabled={isManager}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none disabled:bg-slate-100 disabled:cursor-not-allowed"
           >
-            <option value="">Tất cả các rạp</option>
-            {cinemas.map((c) => (
-              <option key={c.id} value={c.id}>{c.name}</option>
-            ))}
+            {isManager ? (
+              assignedCinemaId ? (
+                scopedCinemas.length > 0
+                  ? scopedCinemas.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)
+                  : <option value={assignedCinemaId}>{assignedCinemaId}</option>
+              ) : (
+                <option value="">Theo cụm rạp được phân công (JWT)</option>
+              )
+            ) : (
+              <>
+                <option value="">Tất cả các rạp</option>
+                {cinemas.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </>
+            )}
           </select>
         </div>
 
@@ -381,16 +406,21 @@ export function AdminShowtimesPage() {
                     Cụm Rạp <span className="text-rose-500">*</span>
                   </label>
                   <select
-                    value={formCinemaId}
+                    value={isManager ? (assignedCinemaId || '') : formCinemaId}
                     onChange={(e) => {
                       setFormCinemaId(e.target.value);
                       setFormRoomId('');
                     }}
-                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    disabled={isManager}
+                    className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-100 disabled:cursor-not-allowed"
                   >
-                    {cinemas.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
+                    {scopedCinemas.length > 0 ? (
+                      scopedCinemas.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))
+                    ) : (
+                      <option value={assignedCinemaId || ''}>Theo cụm rạp được phân công (JWT)</option>
+                    )}
                   </select>
                 </div>
 

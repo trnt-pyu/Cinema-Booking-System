@@ -24,6 +24,35 @@ function assertCinemaScope(actor, cinemaId) {
 export class ShowtimeService {
   constructor(repository) {
     this.repo = repository;
+    this.roomLocks = new Map();
+  }
+
+  /**
+   * Tuần tự hóa các thao tác ghi suất chiếu theo từng phòng:
+   * - Dùng DB row-level lock (`SELECT ... FOR UPDATE` trên bảng `rooms`) khi repo hỗ trợ.
+   * - Kết hợp hàng đợi lock trong tiến trình để chống race condition khi các request đến đồng thời.
+   */
+  async runSerializedForRoom(roomId, task) {
+    const prev = this.roomLocks.get(roomId) || Promise.resolve();
+    let release;
+    const current = new Promise((resolve) => {
+      release = resolve;
+    });
+    const tail = prev.then(() => current);
+    this.roomLocks.set(roomId, tail);
+
+    await prev;
+    try {
+      if (typeof this.repo.withRoomLock === 'function') {
+        return await this.repo.withRoomLock(roomId, task);
+      }
+      return await task(null);
+    } finally {
+      release();
+      if (this.roomLocks.get(roomId) === tail) {
+        this.roomLocks.delete(roomId);
+      }
+    }
   }
 
   async listShowtimes(filters) {
@@ -77,22 +106,6 @@ export class ShowtimeService {
     const durationMinutes = Number(movie.duration_minutes);
     const endsAtDate = new Date(startsAtDate.getTime() + durationMinutes * 60 * 1000);
     const bufferMinutes = payload.cleaningBufferMinutes ?? 15;
-
-    // Check overlap conflict in the same room
-    const conflict = await this.repo.checkOverlap({
-      roomId: payload.roomId,
-      startsAt: startsAtDate,
-      endsAt: endsAtDate,
-      bufferMinutes,
-    });
-
-    if (conflict) {
-      const error = new Error('Suất chiếu mới bị trùng thời gian với suất chiếu khác trong cùng phòng.');
-      error.code = 'SHOWTIME_OVERLAP';
-      error.status = 409;
-      throw error;
-    }
-
     const seats = await this.repo.findSeatsByRoomId(payload.roomId);
 
     const showtimeData = {
@@ -104,10 +117,27 @@ export class ShowtimeService {
       status: payload.status || 'draft',
     };
 
-    const { row, prices } = await this.repo.createShowtimeWithSeatsAndPrices({
-      showtimeData,
-      seats: seats || [],
-      prices: payload.prices || [],
+    const { row, prices } = await this.runSerializedForRoom(payload.roomId, async (trx) => {
+      // Check overlap conflict atomically inside room lock / DB transaction
+      const conflict = await this.repo.checkOverlap({
+        roomId: payload.roomId,
+        startsAt: startsAtDate,
+        endsAt: endsAtDate,
+        bufferMinutes,
+      }, trx);
+
+      if (conflict) {
+        const error = new Error('Suất chiếu mới bị trùng thời gian với suất chiếu khác trong cùng phòng.');
+        error.code = 'SHOWTIME_OVERLAP';
+        error.status = 409;
+        throw error;
+      }
+
+      return this.repo.createShowtimeWithSeatsAndPrices({
+        showtimeData,
+        seats: seats || [],
+        prices: payload.prices || [],
+      }, trx);
     });
 
     const enrichedRow = {
@@ -160,21 +190,6 @@ export class ShowtimeService {
     const endsAtDate = new Date(startsAtDate.getTime() + durationMinutes * 60 * 1000);
     const bufferMinutes = payload.cleaningBufferMinutes ?? Number(existing.row.cleaning_buffer_minutes ?? 15);
 
-    const conflict = await this.repo.checkOverlap({
-      roomId,
-      startsAt: startsAtDate,
-      endsAt: endsAtDate,
-      bufferMinutes,
-      excludeId: id,
-    });
-
-    if (conflict) {
-      const error = new Error('Suất chiếu bị trùng thời gian với suất chiếu khác trong cùng phòng.');
-      error.code = 'SHOWTIME_OVERLAP';
-      error.status = 409;
-      throw error;
-    }
-
     const updateData = {
       starts_at: startsAtDate,
       ends_at: endsAtDate,
@@ -183,7 +198,24 @@ export class ShowtimeService {
       cleaning_buffer_minutes: bufferMinutes,
     };
 
-    const updated = await this.repo.update(id, updateData);
+    const updated = await this.runSerializedForRoom(roomId, async (trx) => {
+      const conflict = await this.repo.checkOverlap({
+        roomId,
+        startsAt: startsAtDate,
+        endsAt: endsAtDate,
+        bufferMinutes,
+        excludeId: id,
+      }, trx);
+
+      if (conflict) {
+        const error = new Error('Suất chiếu bị trùng thời gian với suất chiếu khác trong cùng phòng.');
+        error.code = 'SHOWTIME_OVERLAP';
+        error.status = 409;
+        throw error;
+      }
+
+      return this.repo.update(id, updateData, trx);
+    });
     const enrichedRow = {
       ...existing.row,
       ...updated,
@@ -207,10 +239,15 @@ export class ShowtimeService {
 
     const currentIndex = SHOWTIME_STATUS_FLOW.indexOf(existing.row.status);
     const nextIndex = SHOWTIME_STATUS_FLOW.indexOf(status);
-    if (currentIndex !== -1 && nextIndex <= currentIndex) {
+    if (currentIndex === -1 || nextIndex !== currentIndex + 1) {
+      const expectedNext = currentIndex >= 0 && currentIndex + 1 < SHOWTIME_STATUS_FLOW.length
+        ? SHOWTIME_STATUS_FLOW[currentIndex + 1]
+        : null;
       const error = new Error(
-        `Không thể chuyển trạng thái suất chiếu từ "${existing.row.status}" sang "${status}". `
-        + 'Luồng hợp lệ: draft → on_sale → started → completed.',
+        expectedNext
+          ? `Không thể chuyển trạng thái suất chiếu từ "${existing.row.status}" sang "${status}". `
+            + `Trạng thái hợp lệ tiếp theo là "${expectedNext}" (luồng: draft → on_sale → started → completed).`
+          : `Suất chiếu đang ở trạng thái cuối "${existing.row.status}" và không thể chuyển tiếp.`,
       );
       error.code = 'INVALID_STATUS_TRANSITION';
       error.status = 422;

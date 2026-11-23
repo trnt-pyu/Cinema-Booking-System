@@ -80,11 +80,23 @@ export class ShowtimeRepository {
     return this.db('seats').where({ room_id: roomId });
   }
 
-  async checkOverlap({ roomId, startsAt, endsAt, bufferMinutes = 15, excludeId = null }) {
+  async withRoomLock(roomId, callback) {
+    if (typeof this.db.transaction === 'function') {
+      return this.db.transaction(async (trx) => {
+        // Row-level lock trên phòng chiếu để tuần tự hóa các request tạo/sửa suất chiếu đồng thời
+        await trx('rooms').where({ id: roomId }).forUpdate().first();
+        return callback(trx);
+      });
+    }
+    return callback(null);
+  }
+
+  async checkOverlap({ roomId, startsAt, endsAt, bufferMinutes = 15, excludeId = null }, trx = null) {
+    const conn = trx || this.db;
     const startsAtIso = startsAt instanceof Date ? startsAt.toISOString() : startsAt;
     const endsAtIso = endsAt instanceof Date ? endsAt.toISOString() : endsAt;
 
-    const query = this.db('showtimes')
+    const query = conn('showtimes')
       .where('room_id', roomId)
       .whereNot('status', 'cancelled')
       .whereRaw(
@@ -103,65 +115,50 @@ export class ShowtimeRepository {
     return query.first();
   }
 
-  async createShowtimeWithSeatsAndPrices({ showtimeData, seats = [], prices = [] }) {
+  async createShowtimeWithSeatsAndPrices({ showtimeData, seats = [], prices = [] }, trx = null) {
+    const runInsert = async (conn) => {
+      const [createdShowtime] = await conn('showtimes').insert(showtimeData).returning('*');
+      let createdPrices = [];
+      if (prices.length > 0) {
+        const priceRows = prices.map((p) => ({
+          showtime_id: createdShowtime.id,
+          seat_type: p.seatType,
+          amount_vnd: p.amountVnd,
+        }));
+        createdPrices = await conn('prices')
+          .insert(priceRows)
+          .onConflict(['showtime_id', 'seat_type'])
+          .merge(['amount_vnd'])
+          .returning('*');
+      }
+
+      if (seats.length > 0) {
+        const seatRows = seats.map((seat) => ({
+          showtime_id: createdShowtime.id,
+          seat_id: seat.id,
+          status: 'available',
+        }));
+        await conn('showtime_seats').insert(seatRows).onConflict(['showtime_id', 'seat_id']).ignore();
+      }
+
+      return { row: createdShowtime, prices: createdPrices };
+    };
+
+    if (trx) {
+      return runInsert(trx);
+    }
+
     if (typeof this.db.transaction === 'function') {
-      return this.db.transaction(async (trx) => {
-        const [createdShowtime] = await trx('showtimes').insert(showtimeData).returning('*');
-        let createdPrices = [];
-        if (prices.length > 0) {
-          const priceRows = prices.map((p) => ({
-            showtime_id: createdShowtime.id,
-            seat_type: p.seatType,
-            amount_vnd: p.amountVnd,
-          }));
-          createdPrices = await trx('prices')
-            .insert(priceRows)
-            .onConflict(['showtime_id', 'seat_type'])
-            .merge(['amount_vnd'])
-            .returning('*');
-        }
-
-        if (seats.length > 0) {
-          const seatRows = seats.map((seat) => ({
-            showtime_id: createdShowtime.id,
-            seat_id: seat.id,
-            status: 'available',
-          }));
-          await trx('showtime_seats').insert(seatRows).onConflict(['showtime_id', 'seat_id']).ignore();
-        }
-
-        return { row: createdShowtime, prices: createdPrices };
-      });
+      return this.db.transaction(runInsert);
     }
 
     // Non-transaction fallback for lightweight testing
-    const [createdShowtime] = await this.db('showtimes').insert(showtimeData).returning('*');
-    let createdPrices = [];
-    if (prices.length > 0) {
-      const priceRows = prices.map((p) => ({
-        showtime_id: createdShowtime.id,
-        seat_type: p.seatType,
-        amount_vnd: p.amountVnd,
-      }));
-      createdPrices = await this.db('prices')
-        .insert(priceRows)
-        .onConflict(['showtime_id', 'seat_type'])
-        .merge(['amount_vnd'])
-        .returning('*');
-    }
-    if (seats.length > 0) {
-      const seatRows = seats.map((seat) => ({
-        showtime_id: createdShowtime.id,
-        seat_id: seat.id,
-        status: 'available',
-      }));
-      await this.db('showtime_seats').insert(seatRows).onConflict(['showtime_id', 'seat_id']).ignore();
-    }
-    return { row: createdShowtime, prices: createdPrices };
+    return runInsert(this.db);
   }
 
-  async update(id, data) {
-    const [updated] = await this.db('showtimes').where({ id }).update({
+  async update(id, data, trx = null) {
+    const conn = trx || this.db;
+    const [updated] = await conn('showtimes').where({ id }).update({
       ...data,
       updated_at: new Date(),
     }).returning('*');
