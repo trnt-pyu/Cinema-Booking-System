@@ -373,6 +373,52 @@ exports.down = async function (knex) {
 
 ## 5. Các Cơ Chế Ràng Buộc Nghiệp Vụ Cốt Lõi
 
+### 5.6. Booking State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: create booking
+    pending --> confirmed: payment succeeded
+    pending --> cancelled: payment failed/cancel request
+    pending --> expired: hold TTL 10 minutes elapsed
+    confirmed --> cancelled: valid cancellation
+    confirmed --> cancelled: eligible refund and ticket cancellation
+    cancelled --> [*]
+    expired --> [*]
+    confirmed --> [*]
+```
+
+### 5.7. Seat State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> available
+    available --> held: atomic hold (TTL 10 minutes)
+    held --> booked: payment succeeded
+    held --> available: payment failed, cancellation, or hold expiry
+    booked --> available: eligible confirmed booking cancellation/refund
+```
+
+### 5.8. Payment State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: create payment attempt
+    pending --> succeeded: simulator succeeds
+    pending --> failed: simulator fails
+    succeeded --> refunded: eligible cancellation/refund succeeds
+    failed --> [*]
+    refunded --> [*]
+    succeeded --> [*]
+```
+
+Quy tắc chuyển trạng thái bắt buộc:
+
+- Ghế chỉ chuyển `held -> booked` trong cùng transaction xác nhận thanh toán; đặt vé trùng ghế bị khóa bằng `SELECT ... FOR UPDATE`.
+- Booking chỉ chuyển `pending -> confirmed` sau `payments.status = succeeded` và kiểm tra số tiền cùng booking/payment.
+- Payment dùng `idempotency_key` duy nhất; retry cùng key/payload trả kết quả cũ, retry khác payload trả `409 IDEMPOTENCY_CONFLICT`.
+- Hủy Booking chỉ hợp lệ với `confirmed`, chưa check-in và `starts_at - now >= 120 minutes`; sau refund thành công chuyển Booking `cancelled`, Payment `refunded`, Ticket `cancelled`, và Seat `available`.
+
 ### 5.1. Cơ Chế Khóa Ghế Nguyên Tử Chống Trùng (Atomic Seat Hold)
 
 - **TTL giữ ghế:** Đúng **10 phút** (`600s`).

@@ -411,6 +411,14 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   }
   ```
 
+- **Seat hold:** `available -> held`, với `heldByBookingId` và `holdExpiresAt = now + 10 minutes`.
+- **Ghế đôi:** Khi payload chọn một ghế `seatType = couple`, client phải gửi cả hai ghế trong cặp thông qua `couplePairId`; server đối chiếu trong transaction và từ chối nếu thiếu.
+- **Giá:** Tổng tiền dùng `prices.amountVnd` theo `seatType` của suất chiếu cộng `booking_items.unitPriceVnd * quantity`; client không gửi số tiền.
+- **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.
+- **Trạng thái Booking:** `pending | confirmed | cancelled | expired`.
+- **Trạng thái Seat:** `available | held | booked`.
+- **Lỗi:** `400 VALIDATION_ERROR`, `409 SEAT_ALREADY_HELD`, `404 SHOWTIME_NOT_FOUND`.
+
 ### 4.2. Thanh Toán Giả Lập (`POST /api/v1/payments/process`)
 
 - **Headers:**
@@ -437,7 +445,29 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   }
   ```
 
-### 4.3. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
+- **Payment states:** `pending -> succeeded | failed`; `succeeded -> refunded` after cancellation. The database must not expose a second terminal transition outside this contract.
+- **Idempotency:** Header `Idempotency-Key` is required and unique. Reusing the key with the same `bookingId`, `paymentMethod`, and `simulateOutcome` returns the original result; reusing it for a different payload returns `409 IDEMPOTENCY_CONFLICT`.
+- **Confirmation handoff:** On `succeeded`, Payment Service calls Core Service `PATCH /internal/v1/bookings/:id/payment-result`. Core Service verifies booking and amount, transitions `pending -> confirmed`, transitions all held seats `held -> booked`, and invokes `issueTicketsForConfirmedBooking(trx, bookingId)` inside the same transaction. Retries return existing Tickets and never recreate them.
+
+### 4.3. Hủy Vé (`POST /api/v1/bookings/:id/cancel`)
+
+- **Customer:** Authorization bằng Bearer JWT và ownership; Guest xác minh bằng `referenceCode` và `email` trong request body.
+- **Điều kiện:** Booking đang `confirmed`, vé chưa check-in, và suất chiếu còn ít nhất 120 phút.
+- **Quy trình atomic:** gọi refund, cập nhật Payment `refunded`, Booking `cancelled`, Ticket `cancelled`, và Seat `booked -> available`.
+- **Response `200 OK`:**
+  ```json
+  {
+    "data": {
+      "bookingId": "8f12a3b4-5c6d-7e8f-9a0b-1c2d3e4f5a6b",
+      "status": "cancelled",
+      "paymentStatus": "refunded",
+      "refundedAt": "2026-11-15T19:40:00+07:00"
+    }
+  }
+  ```
+- **Lỗi:** `403 FORBIDDEN`, `404 BOOKING_NOT_FOUND`, `409 ALREADY_CANCELLED` hoặc `TICKET_ALREADY_CHECKED_IN`, `422 CANCELLATION_TOO_CLOSE`.
+
+### 4.4. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
 
 - **Header:** `Authorization: Bearer <STAFF_JWT>`
 - **Request Body:**

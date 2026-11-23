@@ -858,6 +858,13 @@ paths:
       responses:
         "200":
           description: Thông tin đơn vé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/BookingDetail"
 
   /api/v1/bookings/{id}/cancel:
     post:
@@ -918,6 +925,13 @@ paths:
       responses:
         "200":
           description: Thanh toán thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PaymentResult"
         "400":
           description: Thanh toán thất bại hoặc dữ liệu không hợp lệ
         "409":
@@ -935,6 +949,13 @@ paths:
       responses:
         "200":
           description: Chi tiết giao dịch thanh toán
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PaymentResult"
 
   # ==========================================
   # Role D - Tickets, QR & Check-in (Core:3000)
@@ -1078,6 +1099,20 @@ paths:
       responses:
         "200":
           description: Cập nhật booking và phát hành vé thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bookingId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    enum: [confirmed]
+                  ticketsIssued:
+                    type: integer
+                    minimum: 0
 
   /internal/v1/payments/refund:
     post:
@@ -1410,10 +1445,36 @@ components:
       properties:
         bookingId: { type: string, format: uuid }
         referenceCode: { type: string }
-        status: { type: string, example: pending }
+        status:
+          type: string
+          enum: [pending, confirmed, cancelled, expired]
+          example: pending
         totalAmountVnd: { type: integer }
         holdExpiresAt: { type: string, format: date-time }
         holdRemainingSeconds: { type: integer, example: 600 }
+
+    BookingDetail:
+      allOf:
+        - $ref: "#/components/schemas/BookingResult"
+        - type: object
+          properties:
+            guestFullName: { type: string }
+            guestEmail: { type: string, format: email }
+            guestPhone: { type: string }
+
+    PaymentResult:
+      type: object
+      required: [paymentId, bookingId, amountVnd, status]
+      properties:
+        paymentId: { type: string, format: uuid }
+        bookingId: { type: string, format: uuid }
+        amountVnd: { type: integer, minimum: 0 }
+        status:
+          type: string
+          enum: [pending, succeeded, failed, refunded]
+        providerReference: { type: string }
+        paidAt: { type: string, format: date-time }
+        refundedAt: { type: string, format: date-time }
 
     Pagination:
       type: object

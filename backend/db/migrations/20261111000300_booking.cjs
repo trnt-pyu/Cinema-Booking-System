@@ -4,7 +4,6 @@ exports.up = async function (knex) {
     t.uuid('showtime_id').notNullable().references('id').inTable('showtimes');
     t.uuid('seat_id').notNullable().references('id').inTable('seats');
     t.string('status', 20).notNullable().defaultTo('available');
-    t.check("status IN ('available', 'held', 'sold')");
     t.timestamp('hold_expires_at', { useTz: true });
     t.unique(['showtime_id', 'seat_id']);
   });
@@ -15,7 +14,6 @@ exports.up = async function (knex) {
     t.string('reference_code', 80).notNullable().unique();
     t.string('guest_email', 255);
     t.string('status', 20).notNullable().defaultTo('pending');
-    t.check("status IN ('pending', 'confirmed', 'cancelled', 'expired'")
     t.integer('total_amount_vnd').notNullable().defaultTo(0);
     t.timestamps(true, true);
   });
@@ -31,7 +29,6 @@ exports.up = async function (knex) {
     t.uuid('booking_id').notNullable().references('id').inTable('bookings');
     t.integer('amount_vnd').notNullable();
     t.string('status', 30).notNullable().defaultTo('pending');
-    t.check("status IN ('pending', 'succeeded', 'failed')");
     t.string('provider_reference', 255).unique();
     t.timestamps(true, true);
   });
