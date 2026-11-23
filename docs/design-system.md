@@ -105,7 +105,7 @@ Thư viện component dùng chung, xây dựng theo mẫu shadcn/ui với CVA + 
   - `tailwind-merge` — Giải quyết xung đột class Tailwind
   - `lucide-react` — Icon library
 
-> Component được viết theo pattern shadcn/ui nhưng không phụ thuộc Radix để giữ bundle nhỏ; `Dialog` dùng `open`/`onClose` và tự đóng bằng phím `Escape`.
+> Các component theo pattern shadcn/ui. `Dialog` dùng Radix Dialog với `open`/`onClose`, liên kết tiêu đề/mô tả, giữ focus trong modal, hỗ trợ `Escape` và trả focus về phần tử trước đó khi đóng.
 
 ### 4.5. Ví dụ sử dụng
 
