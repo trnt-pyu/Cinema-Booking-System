@@ -6,7 +6,8 @@ import { CinemaPlaceholder } from '../features/auth/CinemaPlaceholder.jsx';
 import { MovieListPage } from '../features/movies/MovieListPage.jsx';
 import { MovieDetailPage } from '../features/movies/MovieDetailPage.jsx';
 import { SeatMapPreview } from '../features/booking/SeatMapPreview.jsx';
-import { TicketPlaceholder } from '../features/tickets/TicketPlaceholder.jsx';
+import { TicketLookupPage } from '../features/tickets/TicketLookupPage.jsx';
+import { TicketDetailPage } from '../features/tickets/TicketDetailPage.jsx';
 import { UiShowcase } from '../features/showcase/UiShowcase.jsx';
 import { AdminPlaceholder } from '../features/admin/AdminPlaceholder.jsx';
 import {
@@ -25,7 +26,8 @@ export const routes = [
       { path: '/movies', element: <MovieListPage /> },
       { path: '/movies/:id', element: <MovieDetailPage /> },
       { path: '/booking/demo', element: <SeatMapPreview /> },
-      { path: '/tickets', element: <TicketPlaceholder /> },
+      { path: '/tickets', element: <TicketLookupPage /> },
+      { path: '/tickets/detail', element: <TicketDetailPage /> },
       { path: '/ui-showcase', element: <UiShowcase /> },
       {
         path: '*',

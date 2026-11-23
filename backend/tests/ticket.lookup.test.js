@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import { lookupRequestSchema, lookupVerifySchema } from '../src/modules/ticket/ticket.lookup.schemas.js';
+
+const app = createApp();
+app.set('ticketLookupService', {
+  request: async () => ({ lookupId: '11111111-1111-4111-8111-111111111111', expiresInSeconds: 600, message: 'OK' }),
+  verify: async () => ({ booking: { referenceCode: 'BK-TEST' }, tickets: [], emailSent: true }),
+});
+
+describe('D-06 – Ticket Lookup public API contract', () => {
+  it('validates booking reference and email', () => {
+    expect(lookupRequestSchema.safeParse({ referenceCode: 'BK-123', email: 'Test@Example.com' }).data.email)
+      .toBe('test@example.com');
+    expect(lookupRequestSchema.safeParse({ referenceCode: 'x', email: 'invalid' }).success).toBe(false);
+  });
+  it('validates one-time code input', () => {
+    expect(lookupVerifySchema.safeParse({ lookupId: '11111111-1111-4111-8111-111111111111', code: '123456' }).success).toBe(true);
+    expect(lookupVerifySchema.safeParse({ lookupId: '11111111-1111-4111-8111-111111111111', code: '111' }).success).toBe(false);
+  });
+  it('does not allow unverified legacy GET lookup to expose tickets', async () => {
+    const result = await request(app).get('/api/v1/tickets/lookup');
+    expect(result.status).toBe(410);
+    expect(result.body.error.code).toBe('LOOKUP_VERIFICATION_REQUIRED');
+  });
+  it('mounts POST request and verification endpoints', async () => {
+    const start = await request(app).post('/api/v1/tickets/lookup/request').send({});
+    expect(start.status).toBe(202);
+    expect(start.body.data.lookupId).toBeTruthy();
+    const finish = await request(app).post('/api/v1/tickets/lookup/verify').send({});
+    expect(finish.status).toBe(200);
+    expect(finish.body.data.tickets).toEqual([]);
+    expect(finish.headers['cache-control']).toBe('no-store');
+  });
+  it('does not expose unfinished check-in implementation', async () => {
+    const result = await request(app).post('/api/v1/tickets/check-in').send({});
+    expect(result.status).toBe(501);
+  });
+});

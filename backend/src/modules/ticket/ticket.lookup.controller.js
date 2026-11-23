@@ -1,0 +1,47 @@
+import { createTicketLookupService, TicketLookupError } from './ticket.lookup.service.js';
+import { createTicketMailer } from '../notification/ticket.mailer.js';
+
+let mailer;
+function serviceFor(req) {
+  const injected = req.app.get('ticketLookupService');
+  if (injected) return injected;
+  if (!mailer) mailer = createTicketMailer();
+  return createTicketLookupService(req.app.locals.db, {
+    mailer,
+    secret: process.env.TICKET_LOOKUP_SECRET,
+  });
+}
+
+function errorReply(res, err) {
+  if (err instanceof TicketLookupError) {
+    return res.status(err.status).json({
+      error: {
+        code: err.code,
+        message: err.status === 429 ? 'Quá nhiều yêu cầu, vui lòng thử lại sau.'
+          : err.status === 503 ? 'Dịch vụ tra cứu đang tạm không khả dụng.'
+            : err.code === 'VALIDATION_ERROR' ? 'Thông tin nhập không hợp lệ.'
+              : 'Mã xác minh không đúng hoặc đã hết hạn.',
+      },
+    });
+  }
+  // Do not log raw request payload, OTP or QR credential.
+  console.error('TICKET_LOOKUP_UNEXPECTED_ERROR');
+  return res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.' } });
+}
+
+export async function requestTicketLookup(req, res) {
+  try {
+    const data = await serviceFor(req).request(req.body, req.ip);
+    res.set('Cache-Control', 'no-store');
+    return res.status(202).json({ data });
+  } catch (err) { return errorReply(res, err); }
+}
+
+export async function verifyTicketLookup(req, res) {
+  try {
+    const data = await serviceFor(req).verify(req.body, req.ip);
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    return res.json({ data });
+  } catch (err) { return errorReply(res, err); }
+}

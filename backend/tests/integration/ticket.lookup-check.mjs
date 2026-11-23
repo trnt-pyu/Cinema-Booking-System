@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import knex from 'knex';
+import { issueTicketsForConfirmedBooking, verifyTicketQrToken } from '../../src/modules/ticket/ticket.service.js';
+import { createTicketLookupService } from '../../src/modules/ticket/ticket.lookup.service.js';
+
+const connection = process.env.TEST_DATABASE_URL;
+if (!connection || new URL(connection).pathname !== '/cinema_test') {
+  throw new Error('D-06 integration tests only run on cinema_test');
+}
+const db = knex({ client: 'pg', connection, pool: { min: 0, max: 6 } });
+const rollbackSentinel = new Error('D06_ROLLBACK');
+
+async function insertId(trx, table, data) {
+  const [row] = await trx(table).insert(data).returning('id');
+  return row.id;
+}
+
+test('D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email', async (t) => {
+  t.after(async () => db.destroy());
+  let passed = false;
+  try {
+    await db.transaction(async (trx) => {
+      const cinemaId = await insertId(trx, 'cinemas', { name: `D06 CI ${randomUUID()}`, address: 'Sandbox' });
+      const roomId = await insertId(trx, 'rooms', { cinema_id: cinemaId, name: 'D06 Room' });
+      const seatId = await insertId(trx, 'seats', { room_id: roomId, row_label: 'A', seat_number: 1 });
+      const movieId = await insertId(trx, 'movies', { title: 'D06 Movie', duration_minutes: 100 });
+      const showtimeId = await insertId(trx, 'showtimes', {
+        movie_id: movieId, room_id: roomId,
+        starts_at: '2030-07-20T10:00:00Z', ends_at: '2030-07-20T11:40:00Z',
+      });
+      const showtimeSeatId = await insertId(trx, 'showtime_seats', {
+        showtime_id: showtimeId, seat_id: seatId, status: 'sold',
+      });
+      const reference = `BK-D06-${randomUUID()}`;
+      const bookingId = await insertId(trx, 'bookings', {
+        showtime_id: showtimeId, guest_email: 'guest@example.invalid',
+        reference_code: reference, status: 'confirmed', total_amount_vnd: 85000,
+      });
+      await insertId(trx, 'booking_seats', {
+        booking_id: bookingId, showtime_seat_id: showtimeSeatId, unit_price_vnd: 85000,
+      });
+      const issued = await trx.transaction(tx => issueTicketsForConfirmedBooking(tx, bookingId));
+      assert.equal(issued.createdCount, 1);
+      const originalQR = issued.tickets[0].qrCode;
+
+      const sentOtp = [];
+      const delivered = [];
+      const mailer = {
+        configured: true,
+        async sendOtp(msg) { sentOtp.push(msg); },
+        async sendConfirmation(msg) { delivered.push(msg); },
+      };
+      const svc = createTicketLookupService(trx, {
+        secret: 'd06-integration-test-pepper-not-real', mailer,
+        logger: { warn: () => {} },
+      });
+      const unknown = await svc.request({ referenceCode: reference, email: 'other@example.invalid' }, 'ip-unknown');
+      assert.ok(unknown.lookupId);
+      assert.equal(sentOtp.length, 0);
+      const start = await svc.request({ referenceCode: reference, email: 'GUEST@example.invalid' }, 'ip-valid');
+      assert.equal(start.message, unknown.message); // No account enumeration.
+      assert.equal(sentOtp.length, 1);
+      assert.equal(sentOtp[0].to, 'guest@example.invalid');
+      const code = sentOtp[0].code;
+      await assert.rejects(() => svc.verify({ lookupId: start.lookupId, code: '000001' }, 'ip-verify'),
+        (err) => err.code === 'INVALID_OR_EXPIRED_CODE');
+      const verified = await svc.verify({ lookupId: start.lookupId, code }, 'ip-verify');
+      assert.equal(verified.booking.referenceCode, reference);
+      assert.equal(verified.tickets.length, 1);
+      assert.equal(verified.tickets[0].seatLabel, 'A1');
+      assert.ok(verified.tickets[0].qrDataUrl.startsWith('data:image/png;base64,'));
+      assert.equal((await verifyTicketQrToken(trx, originalQR)).valid, false);
+      assert.equal((await verifyTicketQrToken(trx, verified.tickets[0].qrCode)).valid, true);
+      assert.equal(verified.emailSent, true);
+      assert.equal(delivered.length, 1);
+      assert.equal(delivered[0].to, 'guest@example.invalid');
+      await assert.rejects(() => svc.verify({ lookupId: start.lookupId, code }, 'ip-verify'),
+        (err) => err.code === 'INVALID_OR_EXPIRED_CODE');
+      assert.equal(await trx('ticket_lookup_challenges').where({ id: start.lookupId }).count('* as cnt').first().then(x=>Number(x.cnt)), 1);
+      passed = true;
+      throw rollbackSentinel;
+    });
+  } catch (error) {
+    if (error !== rollbackSentinel) throw error;
+  }
+  assert.equal(passed, true);
+});

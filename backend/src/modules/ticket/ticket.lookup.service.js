@@ -1,0 +1,179 @@
+import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
+import { Buffer } from 'node:buffer';
+import QRCode from 'qrcode';
+import { lookupRequestSchema, lookupVerifySchema } from './ticket.lookup.schemas.js';
+import { rotateTicketQrForAuthorizedBooking } from './ticket.service.js';
+
+const CHALLENGE_TTL_MS = 10 * 60 * 1000;
+const GENERIC = 'Nếu thông tin đặt vé hợp lệ, mã xác minh sẽ được gửi đến email đã đăng ký.';
+
+export class TicketLookupError extends Error {
+  constructor(code, status = 400) {
+    super(code);
+    this.name = 'TicketLookupError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const hmac = (secret, value) => createHmac('sha256', secret).update(value).digest('hex');
+
+function safeEquals(a, b) {
+  const left = Buffer.from(a || '', 'hex');
+  const right = Buffer.from(b || '', 'hex');
+  return left.length === 32 && right.length === 32 && timingSafeEqual(left, right);
+}
+
+// Persistent, atomic rate limiting. Keys contain only keyed digests, not raw IP/email.
+async function hitRateLimit(db, secret, key, limit) {
+  const digest = hmac(secret, key);
+  const sql = `
+    INSERT INTO ticket_lookup_rate_limits AS t (key_hash, window_started_at, attempt_count)
+    VALUES (?, NOW(), 1)
+    ON CONFLICT (key_hash) DO UPDATE SET
+      attempt_count = CASE WHEN t.window_started_at <= NOW() - INTERVAL '15 minutes'
+        THEN 1 ELSE t.attempt_count + 1 END,
+      window_started_at = CASE WHEN t.window_started_at <= NOW() - INTERVAL '15 minutes'
+        THEN NOW() ELSE t.window_started_at END
+    RETURNING attempt_count
+  `;
+  const { rows } = await db.raw(sql, [digest]);
+  if (rows[0].attempt_count > limit) throw new TicketLookupError('RATE_LIMITED', 429);
+}
+
+async function loadBooking(db, referenceCode, email) {
+  return db('bookings as b')
+    .leftJoin('users as u', 'u.id', 'b.user_id')
+    .where({ 'b.reference_code': referenceCode, 'b.status': 'confirmed' })
+    .andWhere(function () {
+      this.whereRaw('LOWER(b.guest_email) = ?', [email])
+        .orWhereRaw('LOWER(u.email) = ?', [email]);
+    })
+    .first(['b.id', 'b.reference_code']);
+}
+
+async function loadTicketRows(db, bookingId) {
+  return db('tickets as t')
+    .join('booking_seats as bs', 'bs.id', 't.booking_seat_id')
+    .join('showtime_seats as ss', 'ss.id', 'bs.showtime_seat_id')
+    .join('seats as s', 's.id', 'ss.seat_id')
+    .join('bookings as b', 'b.id', 't.booking_id')
+    .join('showtimes as sh', 'sh.id', 'b.showtime_id')
+    .join('movies as m', 'm.id', 'sh.movie_id')
+    .join('rooms as r', 'r.id', 'sh.room_id')
+    .join('cinemas as c', 'c.id', 'r.cinema_id')
+    .where('t.booking_id', bookingId)
+    .andWhere('bs.booking_id', bookingId)
+    .select({
+      ticketId: 't.id', status: 't.status', rowLabel: 's.row_label',
+      seatNumber: 's.seat_number', movieTitle: 'm.title',
+      cinemaName: 'c.name', roomName: 'r.name', startsAt: 'sh.starts_at',
+      referenceCode: 'b.reference_code',
+    })
+    .orderBy('s.row_label').orderBy('s.seat_number');
+}
+
+function assertConfig(secret, mailer) {
+  if (typeof secret !== 'string' || Buffer.byteLength(secret) < 32) {
+    throw new TicketLookupError('LOOKUP_UNAVAILABLE', 503);
+  }
+  if (!mailer?.configured || !mailer || typeof mailer.sendOtp !== 'function' || typeof mailer.sendConfirmation !== 'function') {
+    throw new TicketLookupError('LOOKUP_UNAVAILABLE', 503);
+  }
+}
+
+/**
+ * Public flow: request challenge by booking reference + email; verify emailed OTP.
+ * QR bearer credentials are rotated only AFTER successful verification.
+ * A freshly generated QR cannot be recovered from qr_token_hash after refresh.
+ */
+export function createTicketLookupService(db, { secret, mailer, logger = console } = {}) {
+  return {
+    async request(input, ip = 'unknown') {
+      assertConfig(secret, mailer);
+      const parsed = lookupRequestSchema.safeParse(input);
+      if (!parsed.success) throw new TicketLookupError('VALIDATION_ERROR');
+      const { referenceCode, email } = parsed.data;
+      await hitRateLimit(db, secret, `lookup-ip:${ip}`, 12);
+      await hitRateLimit(db, secret, `lookup-email:${email}`, 6);
+      const lookupId = randomUUID(); // Always return opaque ID, including unknown references.
+      const booking = await loadBooking(db, referenceCode, email);
+      if (booking) {
+        const hasTicket = await db('tickets').where({ booking_id: booking.id }).first('id');
+        if (hasTicket) {
+          const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+          await db('ticket_lookup_challenges').insert({
+            id: lookupId, booking_id: booking.id, delivery_email: email,
+            otp_hash: hmac(secret, `${lookupId}:${code}`),
+            expires_at: new Date(Date.now() + CHALLENGE_TTL_MS),
+          });
+          try {
+            await mailer.sendOtp({ to: email, code });
+          } catch {
+            await db('ticket_lookup_challenges').where({ id: lookupId }).del();
+            // Do not reveal whether the booking exists via response differences.
+            logger.warn('TICKET_LOOKUP_OTP_DELIVERY_FAILED');
+          }
+        }
+      }
+      return { lookupId, expiresInSeconds: 600, message: GENERIC };
+    },
+
+    async verify(input, ip = 'unknown') {
+      assertConfig(secret, mailer);
+      const parsed = lookupVerifySchema.safeParse(input);
+      if (!parsed.success) throw new TicketLookupError('VALIDATION_ERROR');
+      const { lookupId, code } = parsed.data;
+      await hitRateLimit(db, secret, `verify-ip:${ip}`, 25);
+      await hitRateLimit(db, secret, `verify-id:${lookupId}`, 7);
+      const result = await db.transaction(async (trx) => {
+        const challenge = await trx('ticket_lookup_challenges')
+          .where({ id: lookupId }).forUpdate().first();
+        if (!challenge || challenge.used_at || challenge.attempts >= 5 ||
+            new Date(challenge.expires_at).getTime() <= Date.now()) {
+          return { error: 'INVALID_OR_EXPIRED_CODE' };
+        }
+        const expected = hmac(secret, `${lookupId}:${code}`);
+        if (!safeEquals(expected, challenge.otp_hash)) {
+          await trx('ticket_lookup_challenges').where({ id: lookupId }).increment('attempts', 1);
+          return { error: 'INVALID_OR_EXPIRED_CODE' }; // Commit the failed attempt.
+        }
+        await trx('ticket_lookup_challenges').where({ id: lookupId }).update({ used_at: new Date() });
+        const booking = await trx('bookings').where({ id: challenge.booking_id, status: 'confirmed' })
+          .first(['id', 'reference_code', 'guest_email']);
+        if (!booking) return { error: 'INVALID_OR_EXPIRED_CODE' };
+        const rows = await loadTicketRows(trx, booking.id);
+        if (!rows.length) return { error: 'INVALID_OR_EXPIRED_CODE' };
+        const tickets = [];
+        for (const row of rows) {
+          const qrCode = row.status === 'valid'
+            ? (await rotateTicketQrForAuthorizedBooking(trx, {
+              ticketId: row.ticketId, verifiedBookingId: booking.id,
+            })).qrCode
+            : null;
+          tickets.push({
+            ticketId: row.ticketId, seatLabel: `${row.rowLabel}${row.seatNumber}`,
+            status: row.status, qrCode,
+            movieTitle: row.movieTitle, cinemaName: row.cinemaName,
+            roomName: row.roomName, startsAt: row.startsAt,
+          });
+        }
+        return { booking: { referenceCode: booking.reference_code }, deliveryEmail: challenge.delivery_email, tickets };
+      });
+      if (result.error) throw new TicketLookupError(result.error);
+      const tickets = await Promise.all(result.tickets.map(async (t) => ({
+        ...t, qrDataUrl: t.qrCode ? await QRCode.toDataURL(t.qrCode, { width: 240, margin: 2 }) : null,
+      })));
+      let emailSent = false;
+      try {
+        // SMTP failure must NOT rollback a confirmed booking or invalidate tickets.
+        // The verified web response still includes valid newly rotated QR credentials.
+        await mailer.sendConfirmation({ to: result.deliveryEmail, booking: result.booking, tickets });
+        emailSent = true;
+      } catch {
+        logger.warn('TICKET_CONFIRMATION_EMAIL_FAILED');
+      }
+      return { booking: result.booking, tickets, emailSent };
+    },
+  };
+}
