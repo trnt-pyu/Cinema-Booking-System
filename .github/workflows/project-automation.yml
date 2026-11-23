@@ -151,9 +151,13 @@ jobs:
               const info = JSON.parse(
                 execFileSync('gh', ['api', `repos/${owner}/${repo}/issues/${num}`], { encoding: 'utf8' }),
               );
-              if (info?.node_id && !info.pull_request) {
-                addAndSetStatus(info.node_id, targetOption);
+              if (!info?.node_id || info.pull_request) continue;
+              // Không bao giờ kéo ngược Issue đã CLOSED (Done) về In progress / In review khi PR chỉ Refs #xx
+              if (info.state === 'closed' && targetOption !== OPT_DONE) {
+                console.log(`Skipped already-closed issue #${num}`);
+                continue;
               }
+              addAndSetStatus(info.node_id, targetOption);
             } catch (err) {
               console.warn(`Skipped linked issue #${num}: ${err.message}`);
             }
