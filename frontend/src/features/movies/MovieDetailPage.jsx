@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getMovieById, getShowtimes, getCinemas } from './movie.api.js';
 import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx';
+import { MoviePoster } from './MoviePoster.jsx';
 import { formatVnd } from '../../lib/format.js';
 import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -33,7 +34,6 @@ export function MovieDetailPage() {
   const [selectedDate, setSelectedDate] = useState(dateOptions[0].date);
   const [selectedCinemaId, setSelectedCinemaId] = useState('');
   const [showTrailer, setShowTrailer] = useState(false);
-  const [posterError, setPosterError] = useState(false);
 
   // Query Movie Detail
   const {
@@ -156,23 +156,7 @@ export function MovieDetailPage() {
           {/* Poster Column */}
           <div className="md:col-span-4 lg:col-span-3">
             <div className="relative aspect-2/3 rounded-xl overflow-hidden shadow-md bg-slate-100 border border-slate-200">
-              {movie.posterUrl && !posterError ? (
-                <img
-                  src={movie.posterUrl}
-                  alt={`Poster phim ${movie.title}`}
-                  width={300}
-                  height={450}
-                  fetchPriority="high"
-                  decoding="async"
-                  onError={() => setPosterError(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-blue-950 to-indigo-950 text-slate-200 p-4 text-center">
-                  <span className="text-4xl mb-2" aria-hidden="true">🎬</span>
-                  <span className="text-xs font-semibold">{movie.title}</span>
-                </div>
-              )}
+              <MoviePoster src={movie.posterUrl} title={movie.title} priority />
               <div className="absolute top-3 left-3">
                 <AgeRatingBadge rating={movie.rating} size="md" />
               </div>
@@ -384,7 +368,7 @@ export function MovieDetailPage() {
       <Dialog
         open={showTrailer}
         onClose={() => setShowTrailer(false)}
-        className="max-w-3xl bg-slate-900 border-slate-800 text-white p-4"
+        className="mx-4 max-w-3xl bg-slate-900 border-slate-800 text-white p-4"
       >
         <DialogHeader className="pb-3 border-b border-slate-800 mb-3">
           <DialogTitle className="text-sm font-bold text-white">Trailer: {movie.title}</DialogTitle>

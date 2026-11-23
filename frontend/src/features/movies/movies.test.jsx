@@ -174,9 +174,10 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
   });
 
   describe('MovieSearchBar Component', () => {
-    it('renders search input with aria accessibility attributes', () => {
+    it('renders search input with combobox aria accessibility attributes', () => {
       const html = renderWithProviders(<MovieSearchBar placeholder="Tìm kiếm phim..." />);
       expect(html).toContain('Tìm kiếm phim...');
+      expect(html).toContain('role="combobox"');
       expect(html).toContain('aria-label="Tìm kiếm phim"');
       expect(html).toContain('movie-search-bar');
     });

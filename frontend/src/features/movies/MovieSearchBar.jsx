@@ -151,56 +151,54 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
                     key={movie.id}
                     id={`movie-option-${movie.id}`}
                     role="option"
+                    tabIndex={-1}
                     aria-selected={idx === activeIndex}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => handleSelectMovie(movie.id)}
+                    className={`w-full text-left px-3 py-2.5 flex items-center gap-3 hover:bg-slate-50 transition group cursor-pointer ${
+                      idx === activeIndex ? 'bg-blue-50' : ''
+                    }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => handleSelectMovie(movie.id)}
-                      className={`w-full text-left px-3 py-2.5 flex items-center gap-3 hover:bg-slate-50 transition group ${
-                        idx === activeIndex ? 'bg-blue-50' : ''
-                      }`}
-                    >
-                      {/* Thumbnail Poster */}
-                      <div className="w-12 h-16 rounded-md overflow-hidden bg-slate-200 shrink-0 border border-slate-200">
-                        {movie.posterUrl ? (
-                          <img
-                            src={movie.posterUrl}
-                            alt={movie.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition duration-200"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs">
-                            🎬
-                          </div>
+                    {/* Thumbnail Poster */}
+                    <div className="w-12 h-16 rounded-md overflow-hidden bg-slate-200 shrink-0 border border-slate-200">
+                      {movie.posterUrl ? (
+                        <img
+                          src={movie.posterUrl}
+                          alt={movie.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition duration-200"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs" aria-hidden="true">
+                          🎬
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Movie Info */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-semibold text-sm text-slate-900 group-hover:text-blue-600 truncate transition">
+                          {movie.title}
+                        </span>
+                        <AgeRatingBadge rating={movie.rating} size="sm" />
+                        <FormatBadge format={movie.format} size="sm" />
+                      </div>
+                      <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
+                        {movie.durationMinutes && <span>{movie.durationMinutes} phút</span>}
+                        {movie.genre && (
+                          <>
+                            <span>•</span>
+                            <span className="truncate">{movie.genre}</span>
+                          </>
                         )}
                       </div>
+                    </div>
 
-                      {/* Movie Info */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-semibold text-sm text-slate-900 group-hover:text-blue-600 truncate transition">
-                            {movie.title}
-                          </span>
-                          <AgeRatingBadge rating={movie.rating} size="sm" />
-                          <FormatBadge format={movie.format} size="sm" />
-                        </div>
-                        <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
-                          {movie.durationMinutes && <span>{movie.durationMinutes} phút</span>}
-                          {movie.genre && (
-                            <>
-                              <span>•</span>
-                              <span className="truncate">{movie.genre}</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Arrow */}
-                      <svg className="w-4 h-4 text-slate-400 group-hover:text-blue-600 transition shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </button>
+                    {/* Arrow */}
+                    <svg className="w-4 h-4 text-slate-400 group-hover:text-blue-600 transition shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
                   </li>
                 ))}
               </ul>
