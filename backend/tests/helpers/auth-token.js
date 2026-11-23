@@ -1,10 +1,12 @@
 import crypto from 'node:crypto';
 import { Buffer } from 'node:buffer';
+import { JWT_AUDIENCE, JWT_ISSUER } from '../../src/config/auth.js';
 
 export const TEST_JWT_SECRET = 'test-only-jwt-secret-for-role-b';
 
 /**
  * Ký access token HS256 cùng định dạng với auth.service.js (Role A) – chỉ dùng cho test.
+ * Giữ đồng bộ để các test Role B/C/D dùng trực tiếp; thêm iss/aud như token thật.
  */
 export function signTestToken(
   { userId = '99999999-9999-4999-8999-999999999999', role = 'admin', cinemaId = null } = {},
@@ -16,6 +18,8 @@ export function signTestToken(
     userId,
     role,
     cinemaId,
+    iss: JWT_ISSUER,
+    aud: JWT_AUDIENCE,
     exp: Math.floor(Date.now() / 1000) + expiresInSeconds,
   });
   const signature = crypto.createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');

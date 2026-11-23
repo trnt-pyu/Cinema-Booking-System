@@ -146,6 +146,9 @@ paths:
   /api/v1/auth/refresh:
     post:
       summary: Đổi Refresh Token lấy Access Token mới (kèm rotation)
+      description: |
+        Xoay vòng refresh token: token cũ bị thu hồi ngay khi đổi. Nếu một token đã thu hồi bị dùng lại,
+        toàn bộ phiên còn hiệu lực của người dùng bị thu hồi (phát hiện sử dụng lại) và trả 401.
       security: []
       requestBody:
         required: true
@@ -1178,7 +1181,7 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access Token JWT có thời hạn 15 phút.
+      description: Access Token JWT HS256 thời hạn 15 phút; backend xác minh chữ ký, thuật toán, iss, aud và exp (jose).
     internalApiKey:
       type: apiKey
       in: header

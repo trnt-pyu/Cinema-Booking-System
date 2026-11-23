@@ -1,12 +1,14 @@
-import crypto from 'node:crypto';
-import { Buffer } from 'node:buffer';
+import { jwtVerify } from 'jose';
+import { TextEncoder } from 'node:util';
+import { JWT_AUDIENCE, JWT_ISSUER } from '../config/auth.js';
 
 /**
  * JWT authentication & role-based authorization middleware.
  *
- * Xác minh access token HS256 do `auth.service.js` (Role A) phát hành:
- *   payload = { userId, role, cinemaId, exp }
- * Không bao giờ tin vào header do client tự gửi (x-user-role, x-cinema-id...).
+ * Xác minh access token HS256 do `auth.service.js` (Role A) phát hành bằng `jose`:
+ *   payload = { userId, role, cinemaId, iss, aud, exp }
+ * Kiểm tra chữ ký, thuật toán, iss, aud và exp. Không bao giờ tin vào header do
+ * client tự gửi (x-user-role, x-cinema-id...).
  */
 
 function sendError(res, status, code, message) {
@@ -18,47 +20,33 @@ function getSecret(req) {
 }
 
 /**
- * Xác minh chữ ký + hạn sử dụng của access token.
- * @returns {{ userId: string, role: string, cinemaId: string|null } | null}
+ * Xác minh chữ ký + iss/aud/exp của access token.
+ * @returns {Promise<{ userId: string, role: string, cinemaId: string|null } | null>}
  */
-export function verifyAccessToken(token, secret) {
+export async function verifyAccessToken(token, secret) {
   if (!token || !secret) return null;
-  const parts = String(token).split('.');
-  if (parts.length !== 3) return null;
-  const [header, payload, signature] = parts;
-
-  let decodedHeader;
-  let decodedPayload;
   try {
-    decodedHeader = JSON.parse(Buffer.from(header, 'base64url').toString('utf8'));
-    decodedPayload = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+      algorithms: ['HS256'],
+    });
+    if (!payload.userId || !payload.role) return null;
+    return {
+      userId: payload.userId,
+      role: payload.role,
+      cinemaId: payload.cinemaId ?? null,
+    };
   } catch {
     return null;
   }
-  if (decodedHeader?.alg !== 'HS256') return null;
-
-  const expected = crypto.createHmac('sha256', secret).update(`${header}.${payload}`).digest();
-  const actual = Buffer.from(signature, 'base64url');
-  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
-    return null;
-  }
-
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  if (typeof decodedPayload.exp !== 'number' || decodedPayload.exp <= nowSeconds) return null;
-  if (!decodedPayload.userId || !decodedPayload.role) return null;
-
-  return {
-    userId: decodedPayload.userId,
-    role: decodedPayload.role,
-    cinemaId: decodedPayload.cinemaId ?? null,
-  };
 }
 
 /**
  * Bắt buộc request có `Authorization: Bearer <accessToken>` hợp lệ.
  * Gắn thông tin người dùng đã xác thực vào `req.user`.
  */
-export function authenticate(req, res, next) {
+export async function authenticate(req, res, next) {
   const secret = getSecret(req);
   if (!secret) {
     const logError = req.log?.error ? req.log.error.bind(req.log) : console.error;
@@ -72,7 +60,7 @@ export function authenticate(req, res, next) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Thiếu access token hoặc token không hợp lệ.');
   }
 
-  const user = verifyAccessToken(token, secret);
+  const user = await verifyAccessToken(token, secret);
   if (!user) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Access token không hợp lệ hoặc đã hết hạn.');
   }

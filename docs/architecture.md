@@ -142,3 +142,13 @@ Frontend được xây dựng bằng **React 19 SPA** với **React Router 8** v
 | `payment-service`| `http://localhost:3001` | `http://payment-service:3001`| Thanh toán giả lập & Idempotency (Role C) |
 | `notification-service` | `http://localhost:3002` | `http://notification-service:3002` | Dịch vụ gửi email & thông báo (Role D) |
 | `db` (PostgreSQL 17)| `localhost:5433` | `db:5432` | CSDL dùng chung với phân vùng sở hữu rõ ràng |
+
+---
+
+## 6. Xác Thực & Phân Quyền (Role A – A-04)
+
+- **Access token:** JWT HS256 ký/xác minh bằng `jose`, thời hạn 15 phút. Backend kiểm tra chữ ký, thuật toán (`algorithms: ['HS256']`), `iss`, `aud` và `exp`. Claim issuer/audience cấu hình qua `AUTH_JWT_ISSUER` / `AUTH_JWT_AUDIENCE` (mặc định `cinema-booking` / `cinema-booking-api`); secret qua `AUTH_JWT_SECRET`, không hardcode.
+- **Middleware dùng chung:** `backend/src/middleware/auth.middleware.js` cung cấp `authenticate` (gắn `req.user = { userId, role, cinemaId }`) và `requireRole(...)`; các module Role B/C/D dùng lại, không tự đọc header giả mạo (`x-user-role`, `x-cinema-id`).
+- **Refresh rotation + phát hiện sử dụng lại:** refresh token lưu dạng băm SHA-256 trong `refresh_sessions`. Khi đổi, phiên cũ bị thu hồi và nối sang phiên mới (`replaced_by_session_id`). Nếu một token đã thu hồi bị dùng lại, toàn bộ phiên còn hiệu lực của người dùng bị thu hồi và trả `401`.
+- **Logout:** thu hồi phiên theo refresh token.
+- **Còn lại (follow-up):** chuyển refresh token sang cookie `HttpOnly`/`Secure`/`SameSite=Strict` + CSRF/Origin theo requirements §7.1 cần phối hợp frontend (A-06); hiện refresh token đi trong body để tương thích ngược.
