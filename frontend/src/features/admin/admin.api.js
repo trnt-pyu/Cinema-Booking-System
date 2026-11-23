@@ -30,8 +30,8 @@ export function getCurrentUserFromToken() {
   try {
     const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
     const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
-    const json = typeof atob === 'function'
-      ? atob(padded)
+    const json = typeof globalThis.atob === 'function'
+      ? globalThis.atob(padded)
       : globalThis.Buffer?.from(padded, 'base64').toString('utf8');
     if (!json) return null;
     const payload = JSON.parse(json);

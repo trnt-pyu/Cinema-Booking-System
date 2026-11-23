@@ -130,7 +130,7 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       setAdminAccessToken(null);
       expect(getCurrentUserFromToken()).toBeNull();
 
-      const payload = btoa(JSON.stringify({
+      const payload = globalThis.btoa(JSON.stringify({
         userId: 'mgr-1',
         role: 'manager',
         cinemaId: '99999999-9999-4999-8999-999999999999',

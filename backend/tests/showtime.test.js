@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
@@ -368,11 +369,11 @@ describe('ShowtimeService Domain Logic (Overlap Conflict & Creation)', () => {
     const origCheck = mockRepo.checkOverlap;
     const origCreate = mockRepo.createShowtimeWithSeatsAndPrices;
     mockRepo.checkOverlap = async (args) => {
-      await new Promise((r) => setTimeout(r, 15));
+      await delay(15);
       return origCheck(args);
     };
     mockRepo.createShowtimeWithSeatsAndPrices = async (args) => {
-      await new Promise((r) => setTimeout(r, 15));
+      await delay(15);
       return origCreate(args);
     };
 
