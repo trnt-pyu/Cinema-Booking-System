@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { db as defaultDb } from '../../config/db.js';
 
 export class CinemaRepository {
@@ -95,7 +96,9 @@ export class CinemaRepository {
       await trx('seats').where({ room_id: roomId }).del();
       if (seats.length === 0) return [];
       const rows = seats.map((seat) => ({
+        id: seat.id || randomUUID(),
         room_id: roomId,
+        couple_pair_id: seat.couplePairId || null,
         row_label: seat.rowLabel,
         seat_number: seat.seatNumber,
         seat_type: seat.seatType,

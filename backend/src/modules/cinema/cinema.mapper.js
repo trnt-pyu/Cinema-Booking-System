@@ -24,5 +24,6 @@ export function toSeatDto(row) {
     rowLabel: row.row_label,
     seatNumber: Number(row.seat_number),
     seatType: row.seat_type,
+    couplePairId: row.couple_pair_id ?? null,
   };
 }

@@ -1,8 +1,68 @@
 import { toShowtimeDto, toPriceDto } from './showtime.mapper.js';
 
+// Luồng vận hành suất chiếu: chỉ được tiến về phía trước.
+export const SHOWTIME_STATUS_FLOW = ['draft', 'on_sale', 'started', 'completed'];
+
+function forbiddenScope() {
+  const error = new Error('Quản lý chỉ được phép thao tác suất chiếu thuộc cụm rạp được phân công.');
+  error.code = 'FORBIDDEN_CINEMA_SCOPE';
+  error.status = 403;
+  return error;
+}
+
+/**
+ * Manager chỉ được thao tác trên rạp có cinemaId trùng với JWT.
+ * Admin (hoặc lời gọi nội bộ không có actor) không bị giới hạn.
+ */
+function assertCinemaScope(actor, cinemaId) {
+  if (!actor || actor.role !== 'manager') return;
+  if (!actor.cinemaId || !cinemaId || actor.cinemaId !== cinemaId) {
+    throw forbiddenScope();
+  }
+}
+
 export class ShowtimeService {
   constructor(repository) {
     this.repo = repository;
+    this.roomLocks = new Map();
+  }
+
+  /**
+   * Tuần tự hóa các thao tác ghi suất chiếu theo từng phòng:
+   * - Dùng DB row-level lock (`SELECT ... FOR UPDATE` trên bảng `rooms`) khi repo hỗ trợ.
+   * - Kết hợp hàng đợi lock trong tiến trình để chống race condition khi các request đến đồng thời.
+   */
+  async runSerializedForRoom(roomId, task) {
+    const prev = this.roomLocks.get(roomId) || Promise.resolve();
+    let release;
+    const current = new Promise((resolve) => {
+      release = resolve;
+    });
+    const tail = prev.then(() => current);
+    this.roomLocks.set(roomId, tail);
+
+    await prev;
+    try {
+      if (typeof this.repo.withRoomLock === 'function') {
+        return await this.repo.withRoomLock(roomId, task);
+      }
+      return await task(null);
+    } finally {
+      release();
+      if (this.roomLocks.get(roomId) === tail) {
+        this.roomLocks.delete(roomId);
+      }
+    }
+  }
+
+  async assertNoOverlap(params, trx = null) {
+    const conflict = await this.repo.checkOverlap(params, trx);
+    if (conflict) {
+      const error = new Error('Suất chiếu bị trùng thời gian với suất chiếu khác trong cùng phòng.');
+      error.code = 'SHOWTIME_OVERLAP';
+      error.status = 409;
+      throw error;
+    }
   }
 
   async listShowtimes(filters) {
@@ -34,7 +94,7 @@ export class ShowtimeService {
     };
   }
 
-  async createShowtime(payload) {
+  async createShowtime(payload, actor) {
     const movie = await this.repo.findMovieById(payload.movieId);
     if (!movie) {
       const error = new Error('Phim không tồn tại.');
@@ -50,27 +110,12 @@ export class ShowtimeService {
       error.status = 404;
       throw error;
     }
+    assertCinemaScope(actor, room.cinema_id);
 
     const startsAtDate = new Date(payload.startsAt);
     const durationMinutes = Number(movie.duration_minutes);
     const endsAtDate = new Date(startsAtDate.getTime() + durationMinutes * 60 * 1000);
     const bufferMinutes = payload.cleaningBufferMinutes ?? 15;
-
-    // Check overlap conflict in the same room
-    const conflict = await this.repo.checkOverlap({
-      roomId: payload.roomId,
-      startsAt: startsAtDate,
-      endsAt: endsAtDate,
-      bufferMinutes,
-    });
-
-    if (conflict) {
-      const error = new Error('Suất chiếu mới bị trùng thời gian với suất chiếu khác trong cùng phòng.');
-      error.code = 'SHOWTIME_OVERLAP';
-      error.status = 409;
-      throw error;
-    }
-
     const seats = await this.repo.findSeatsByRoomId(payload.roomId);
 
     const showtimeData = {
@@ -82,10 +127,19 @@ export class ShowtimeService {
       status: payload.status || 'draft',
     };
 
-    const { row, prices } = await this.repo.createShowtimeWithSeatsAndPrices({
-      showtimeData,
-      seats: seats || [],
-      prices: payload.prices || [],
+    const { row, prices } = await this.runSerializedForRoom(payload.roomId, async (trx) => {
+      await this.assertNoOverlap({
+        roomId: payload.roomId,
+        startsAt: startsAtDate,
+        endsAt: endsAtDate,
+        bufferMinutes,
+      }, trx);
+
+      return this.repo.createShowtimeWithSeatsAndPrices({
+        showtimeData,
+        seats: seats || [],
+        prices: payload.prices || [],
+      }, trx);
     });
 
     const enrichedRow = {
@@ -100,7 +154,7 @@ export class ShowtimeService {
     };
   }
 
-  async updateShowtime(id, payload) {
+  async updateShowtime(id, payload, actor) {
     const existing = await this.repo.findById(id);
     if (!existing || !existing.row) {
       const error = new Error('Suất chiếu không tồn tại.');
@@ -108,9 +162,28 @@ export class ShowtimeService {
       error.status = 404;
       throw error;
     }
+    assertCinemaScope(actor, existing.row.cinema_id);
+
+    if (existing.row.status === 'started' || existing.row.status === 'completed') {
+      const error = new Error(`Không thể chỉnh sửa suất chiếu đang ở trạng thái "${existing.row.status}".`);
+      error.code = 'INVALID_STATUS_TRANSITION';
+      error.status = 422;
+      throw error;
+    }
 
     const movieId = payload.movieId || existing.row.movie_id;
     const roomId = payload.roomId || existing.row.room_id;
+    const roomChanged = Boolean(payload.roomId && payload.roomId !== existing.row.room_id);
+
+    if (roomChanged && existing.row.status !== 'draft') {
+      const error = new Error(
+        `Không thể đổi phòng chiếu khi suất chiếu đang ở trạng thái "${existing.row.status}". `
+        + 'Chỉ được phép đổi phòng khi suất chiếu ở trạng thái bản nháp (draft) và chưa có ghế giữ/đặt.',
+      );
+      error.code = 'ROOM_CHANGE_NOT_ALLOWED';
+      error.status = 409;
+      throw error;
+    }
     const movie = await this.repo.findMovieById(movieId);
     if (!movie) {
       const error = new Error('Phim không tồn tại.');
@@ -119,6 +192,7 @@ export class ShowtimeService {
       throw error;
     }
 
+    let nextRoomSeats = null;
     if (payload.roomId) {
       const room = await this.repo.findRoomById(payload.roomId);
       if (!room) {
@@ -126,6 +200,11 @@ export class ShowtimeService {
         error.code = 'RESOURCE_NOT_FOUND';
         error.status = 404;
         throw error;
+      }
+      // Không cho Manager chuyển suất chiếu sang phòng của rạp khác.
+      assertCinemaScope(actor, room.cinema_id);
+      if (roomChanged && typeof this.repo.findSeatsByRoomId === 'function') {
+        nextRoomSeats = await this.repo.findSeatsByRoomId(payload.roomId);
       }
     }
 
@@ -135,21 +214,6 @@ export class ShowtimeService {
     const endsAtDate = new Date(startsAtDate.getTime() + durationMinutes * 60 * 1000);
     const bufferMinutes = payload.cleaningBufferMinutes ?? Number(existing.row.cleaning_buffer_minutes ?? 15);
 
-    const conflict = await this.repo.checkOverlap({
-      roomId,
-      startsAt: startsAtDate,
-      endsAt: endsAtDate,
-      bufferMinutes,
-      excludeId: id,
-    });
-
-    if (conflict) {
-      const error = new Error('Suất chiếu bị trùng thời gian với suất chiếu khác trong cùng phòng.');
-      error.code = 'SHOWTIME_OVERLAP';
-      error.status = 409;
-      throw error;
-    }
-
     const updateData = {
       starts_at: startsAtDate,
       ends_at: endsAtDate,
@@ -158,7 +222,33 @@ export class ShowtimeService {
       cleaning_buffer_minutes: bufferMinutes,
     };
 
-    const updated = await this.repo.update(id, updateData);
+    const updated = await this.runSerializedForRoom(roomId, async (trx) => {
+      if (roomChanged && typeof this.repo.hasActiveSeatsOrBookings === 'function') {
+        const hasProtectedSeats = await this.repo.hasActiveSeatsOrBookings(id, trx);
+        if (hasProtectedSeats) {
+          const error = new Error(
+            'Không thể đổi phòng chiếu vì suất chiếu đã có ghế đang được giữ hoặc đã có đơn đặt chỗ.',
+          );
+          error.code = 'ROOM_CHANGE_NOT_ALLOWED';
+          error.status = 409;
+          throw error;
+        }
+      }
+
+      await this.assertNoOverlap({
+        roomId,
+        startsAt: startsAtDate,
+        endsAt: endsAtDate,
+        bufferMinutes,
+        excludeId: id,
+      }, trx);
+
+      const saved = await this.repo.update(id, updateData, trx);
+      if (roomChanged && typeof this.repo.replaceShowtimeSeats === 'function') {
+        await this.repo.replaceShowtimeSeats(id, nextRoomSeats || [], trx);
+      }
+      return saved;
+    });
     const enrichedRow = {
       ...existing.row,
       ...updated,
@@ -170,7 +260,7 @@ export class ShowtimeService {
     };
   }
 
-  async updateShowtimeStatus(id, status) {
+  async updateShowtimeStatus(id, status, actor) {
     const existing = await this.repo.findById(id);
     if (!existing || !existing.row) {
       const error = new Error('Suất chiếu không tồn tại.');
@@ -178,8 +268,34 @@ export class ShowtimeService {
       error.status = 404;
       throw error;
     }
+    assertCinemaScope(actor, existing.row.cinema_id);
 
-    const updated = await this.repo.updateStatus(id, status);
+    const currentIndex = SHOWTIME_STATUS_FLOW.indexOf(existing.row.status);
+    const nextIndex = SHOWTIME_STATUS_FLOW.indexOf(status);
+    if (currentIndex === -1 || nextIndex !== currentIndex + 1) {
+      const expectedNext = currentIndex >= 0 && currentIndex + 1 < SHOWTIME_STATUS_FLOW.length
+        ? SHOWTIME_STATUS_FLOW[currentIndex + 1]
+        : null;
+      const error = new Error(
+        expectedNext
+          ? `Không thể chuyển trạng thái suất chiếu từ "${existing.row.status}" sang "${status}". `
+            + `Trạng thái hợp lệ tiếp theo là "${expectedNext}" (luồng: draft → on_sale → started → completed).`
+          : `Suất chiếu đang ở trạng thái cuối "${existing.row.status}" và không thể chuyển tiếp.`,
+      );
+      error.code = 'INVALID_STATUS_TRANSITION';
+      error.status = 422;
+      throw error;
+    }
+
+    const updated = await this.repo.updateStatus(id, status, existing.row.status);
+    if (!updated) {
+      const error = new Error(
+        `Trạng thái suất chiếu đã bị thay đổi bởi yêu cầu khác; không thể chuyển sang "${status}".`,
+      );
+      error.code = 'INVALID_STATUS_TRANSITION';
+      error.status = 422;
+      throw error;
+    }
     const enrichedRow = {
       ...existing.row,
       ...updated,
@@ -198,7 +314,7 @@ export class ShowtimeService {
     };
   }
 
-  async createPrice(payload) {
+  async createPrice(payload, actor) {
     const existing = await this.repo.findById(payload.showtimeId);
     if (!existing || !existing.row) {
       const error = new Error('Suất chiếu không tồn tại.');
@@ -206,6 +322,7 @@ export class ShowtimeService {
       error.status = 404;
       throw error;
     }
+    assertCinemaScope(actor, existing.row.cinema_id);
 
     const created = await this.repo.createPrice({
       showtime_id: payload.showtimeId,
@@ -218,13 +335,18 @@ export class ShowtimeService {
     };
   }
 
-  async updatePrice(id, { amountVnd }) {
+  async updatePrice(id, { amountVnd }, actor) {
     const existing = await this.repo.findPriceById(id);
     if (!existing) {
       const error = new Error('Bảng giá không tồn tại.');
       error.code = 'RESOURCE_NOT_FOUND';
       error.status = 404;
       throw error;
+    }
+
+    if (actor?.role === 'manager') {
+      const showtime = await this.repo.findById(existing.showtime_id);
+      assertCinemaScope(actor, showtime?.row?.cinema_id);
     }
 
     const updated = await this.repo.updatePrice(id, amountVnd);

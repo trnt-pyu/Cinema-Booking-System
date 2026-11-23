@@ -22,6 +22,18 @@ describe('cinema API contract', () => {
     expect(parsed.success).toBe(false);
   });
 
+  it('requires reciprocal, distinct couple seat IDs in the same payload', () => {
+    const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const first = { id: a, rowLabel: 'A', seatNumber: 1, seatType: 'couple', couplePairId: b };
+    const second = { id: b, rowLabel: 'A', seatNumber: 2, seatType: 'couple', couplePairId: a };
+    expect(replaceSeatsSchema.safeParse({ seats: [first, second] }).success).toBe(true);
+    expect(replaceSeatsSchema.safeParse({ seats: [first] }).success).toBe(false);
+    expect(replaceSeatsSchema.safeParse({ seats: [first, { ...second, couplePairId: b }] }).success).toBe(false);
+    expect(replaceSeatsSchema.safeParse({ seats: [first, { ...second, id: a.toUpperCase() }] }).success).toBe(false);
+    expect(replaceSeatsSchema.safeParse({ seats: [{ ...first, seatType: 'standard' }] }).success).toBe(false);
+  });
+
   it('lists cinemas with pagination', async () => {
     const service = {
       listCinemas: vi.fn().mockResolvedValue({
@@ -33,6 +45,27 @@ describe('cinema API contract', () => {
     expect(res.status).toBe(200);
     expect(res.body.pagination.total).toBe(1);
     expect(service.listCinemas).toHaveBeenCalledWith(expect.objectContaining({ q: 'Cinema' }));
+  });
+
+  it('serves the legacy rooms query for the admin frontend', async () => {
+    const cinemaId = '11111111-1111-4111-8111-111111111111';
+    const service = { listRooms: vi.fn().mockResolvedValue({ data: [{ id: 'room-1' }] }) };
+    const res = await request(appWith(service)).get(`/api/v1/rooms?cinemaId=${cinemaId}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(1);
+    expect(service.listRooms).toHaveBeenCalledWith(cinemaId);
+    expect((await request(appWith(service)).get('/api/v1/rooms?cinemaId=invalid')).status).toBe(400);
+  });
+
+  it('accepts both POST and PUT seat replacement for admins', async () => {
+    const service = { replaceSeats: vi.fn().mockResolvedValue({ data: [] }) };
+    const url = '/api/v1/rooms/11111111-1111-4111-8111-111111111111/seats';
+    for (const method of ['post', 'put']) {
+      const res = await request(appWith(service))[method](url).set('Authorization', bearer({ role: 'admin' }))
+        .send({ seats: [{ rowLabel: 'A', seatNumber: 1 }] });
+      expect(res.status).toBe(200);
+    }
+    expect(service.replaceSeats).toHaveBeenCalledTimes(2);
   });
 
   it('requires an access token for management endpoints', async () => {

@@ -59,7 +59,7 @@ export class CinemaService {
       if (error?.code === '23503') throw conflict('Không thể xóa cụm rạp đang được tham chiếu.');
       throw error;
     }
-    return { message: 'Đã xóa cụm rạp thành công.' };
+    return { data: { message: 'Đã xóa cụm rạp thành công.' } };
   }
 
   async listRooms(cinemaId) {
@@ -102,7 +102,7 @@ export class CinemaService {
       if (error?.code === '23503') throw conflict('Không thể xóa phòng đang được tham chiếu.');
       throw error;
     }
-    return { message: 'Đã xóa phòng chiếu thành công.' };
+    return { data: { message: 'Đã xóa phòng chiếu thành công.' } };
   }
 
   async listSeats(roomId) {
@@ -120,6 +120,7 @@ export class CinemaService {
       return { data: rows.map(toSeatDto) };
     } catch (error) {
       if (error?.code === '23503') throw conflict('Không thể thay đổi ghế đang được tham chiếu.');
+      if (error?.code === '23505') throw conflict('ID ghế đã tồn tại.');
       throw error;
     }
   }

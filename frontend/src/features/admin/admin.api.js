@@ -4,6 +4,53 @@ import { FALLBACK_MOVIES, FALLBACK_CINEMAS, FALLBACK_SHOWTIMES } from '../movies
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 const USE_MOCK = import.meta.env.MODE === 'test' || import.meta.env.VITE_DEMO_FALLBACK === 'true';
 
+let inMemoryAccessToken = null;
+
+export function setAdminAccessToken(token) {
+  inMemoryAccessToken = token || null;
+}
+
+export function getAdminAccessToken() {
+  // Chỉ lưu Access Token trong bộ nhớ theo docs/requirements.md §7.1 (không đọc localStorage).
+  return inMemoryAccessToken;
+}
+
+/**
+ * Giải mã payload JWT (chỉ phục vụ hiển thị phạm vi UI; backend luôn xác minh chữ ký).
+ * @returns {{ userId: string|null, role: string|null, cinemaId: string|null } | null}
+ */
+export function getCurrentUserFromToken() {
+  const token = getAdminAccessToken();
+  if (!token) return null;
+  const parts = String(token).split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const json = typeof globalThis.atob === 'function'
+      ? globalThis.atob(padded)
+      : globalThis.Buffer?.from(padded, 'base64').toString('utf8');
+    if (!json) return null;
+    const payload = JSON.parse(json);
+    return {
+      userId: payload.userId || null,
+      role: payload.role || null,
+      cinemaId: payload.cinemaId || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function buildAuthHeaders(extra = {}) {
+  const token = getAdminAccessToken();
+  const headers = { ...extra };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
+
 // Bộ nhớ đệm cục bộ hỗ trợ mô phỏng CRUD an toàn khi chạy độc lập
 let localMovies = [...FALLBACK_MOVIES];
 let localShowtimes = [...FALLBACK_SHOWTIMES];
@@ -36,7 +83,7 @@ export async function createMovie(payload) {
   try {
     const res = await fetch(`${baseURL}/movies`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
@@ -78,7 +125,7 @@ export async function updateMovie(id, payload) {
   try {
     const res = await fetch(`${baseURL}/movies/${id}`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
@@ -107,6 +154,7 @@ export async function deleteMovie(id) {
   try {
     const res = await fetch(`${baseURL}/movies/${id}`, {
       method: 'DELETE',
+      headers: buildAuthHeaders(),
     });
     if (!res.ok) {
       throw await parseErrorResponse(res);
@@ -159,7 +207,7 @@ export async function createShowtime(payload) {
   try {
     const res = await fetch(`${baseURL}/showtimes`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(payload),
     });
     if (!res.ok) {
@@ -228,7 +276,7 @@ export async function updateShowtimeStatus(id, newStatus) {
   try {
     const res = await fetch(`${baseURL}/showtimes/${id}/status`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ status: newStatus }),
     });
     if (!res.ok) {
@@ -260,7 +308,7 @@ export async function updateShowtimePrices(id, prices = []) {
       prices.map(async (p) => {
         const res = await fetch(`${baseURL}/prices`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             showtimeId: id,
             seatType: p.seatType,
@@ -319,7 +367,7 @@ export async function getRooms(cinemaId) {
 
 /**
  * Lấy báo cáo doanh thu (/api/v1/reports/revenue)
- * Hỗ trợ tham số fromDate / toDate và header phân quyền x-user-role
+ * Xác thực bằng JWT Bearer token; không gửi header giả lập vai trò (x-user-role).
  */
 export async function getRevenueReport(params = {}, userRole = 'admin') {
   try {
@@ -332,9 +380,7 @@ export async function getRevenueReport(params = {}, userRole = 'admin') {
     if (toDate) query.set('toDate', toDate);
 
     const res = await fetch(`${baseURL}/reports/revenue?${query.toString()}`, {
-      headers: {
-        'x-user-role': userRole,
-      },
+      headers: buildAuthHeaders(),
     });
     if (!res.ok) throw await parseErrorResponse(res);
     const body = await res.json();
@@ -370,8 +416,8 @@ export async function getRevenueReport(params = {}, userRole = 'admin') {
     };
 
     if (userRole === 'manager' || params.cinemaId) {
-      const cId = params.cinemaId || 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
-      const cItem = mockRevenue.byCinema.find((c) => c.cinemaId === cId) || mockRevenue.byCinema[0];
+      const cItem = (params.cinemaId && mockRevenue.byCinema.find((c) => c.cinemaId === params.cinemaId))
+        || mockRevenue.byCinema[0];
       return {
         summary: {
           totalRevenueVnd: cItem.totalRevenueVnd,
@@ -394,9 +440,9 @@ export async function getRevenueReport(params = {}, userRole = 'admin') {
 
 /**
  * Lấy báo cáo tỷ lệ lấp đầy (/api/v1/reports/occupancy)
- * Hỗ trợ tham số fromDate / toDate và header phân quyền x-user-role
+ * Xác thực bằng JWT Bearer token; không gửi header giả lập vai trò (x-user-role).
  */
-export async function getOccupancyReport(params = {}, userRole = 'admin') {
+export async function getOccupancyReport(params = {}) {
   try {
     const query = new URLSearchParams();
     if (params.cinemaId) query.set('cinemaId', params.cinemaId);
@@ -408,9 +454,7 @@ export async function getOccupancyReport(params = {}, userRole = 'admin') {
     if (params.date) query.set('date', params.date);
 
     const res = await fetch(`${baseURL}/reports/occupancy?${query.toString()}`, {
-      headers: {
-        'x-user-role': userRole,
-      },
+      headers: buildAuthHeaders(),
     });
     if (!res.ok) throw await parseErrorResponse(res);
     const body = await res.json();

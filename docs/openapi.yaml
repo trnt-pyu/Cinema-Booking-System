@@ -332,7 +332,10 @@ paths:
               schema:
                 type: object
                 properties:
-                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      message: { type: string }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/UnauthorizedError' }
         '403': { $ref: '#/components/responses/ForbiddenError' }
@@ -392,6 +395,29 @@ paths:
         '404': { $ref: '#/components/responses/NotFoundError' }
         '409': { $ref: '#/components/responses/ConflictError' }
 
+  /api/v1/rooms:
+    get:
+      summary: Lấy phòng chiếu theo rạp (alias tương thích)
+      security: []
+      parameters:
+        - in: query
+          name: cinemaId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách phòng chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Room' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+
   /api/v1/rooms/{roomId}:
     patch:
       summary: Cập nhật phòng chiếu (Admin)
@@ -438,7 +464,10 @@ paths:
               schema:
                 type: object
                 properties:
-                  message: { type: string }
+                  data:
+                    type: object
+                    properties:
+                      message: { type: string }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/UnauthorizedError' }
         '403': { $ref: '#/components/responses/ForbiddenError' }
@@ -467,9 +496,9 @@ paths:
                     items: { $ref: '#/components/schemas/Seat' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/NotFoundError' }
-    put:
+    put: &replaceSeatsOperation
       summary: Thay thế sơ đồ ghế của phòng (Admin)
-      description: Chỉ cho phép khi phòng chưa có lịch chiếu. Không được trùng hàng/số ghế trong cùng phòng.
+      description: Chỉ cho phép khi phòng chưa có lịch chiếu. Ghế đôi phải khai báo id và couplePairId liên kết hai chiều trong cùng payload; không được trùng hàng/số ghế hoặc ID.
       parameters:
         - name: roomId
           in: path
@@ -491,8 +520,10 @@ paths:
                     type: object
                     required: [rowLabel, seatNumber]
                     properties:
+                      id: { type: string, format: uuid, description: Bắt buộc cho ghế đôi }
+                      couplePairId: { type: string, format: uuid, description: ID ghế đôi đối ứng trong cùng phòng }
                       rowLabel: { type: string, minLength: 1, maxLength: 8 }
-                      seatNumber: { type: integer, minimum: 1 }
+                      seatNumber: { type: integer, minimum: 1, maximum: 2147483647 }
                       seatType: { type: string, enum: [standard, vip, couple], default: standard }
       responses:
         '200':
@@ -510,6 +541,10 @@ paths:
         '403': { $ref: '#/components/responses/ForbiddenError' }
         '404': { $ref: '#/components/responses/NotFoundError' }
         '409': { $ref: '#/components/responses/ConflictError' }
+    post:
+      <<: *replaceSeatsOperation
+      summary: Thay thế sơ đồ ghế (alias POST tương thích)
+
   # ==========================================
   # Role B - Movies, Showtimes, Prices & Reports
   # ==========================================
@@ -1448,6 +1483,7 @@ components:
         rowLabel: { type: string }
         seatNumber: { type: integer }
         seatType: { type: string, enum: [standard, vip, couple] }
+        couplePairId: { type: [string, "null"], format: uuid }
 
     SeatAvailability:
       type: object

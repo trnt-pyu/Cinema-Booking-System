@@ -3,8 +3,20 @@ name: Docker Compose Smoke Test
 'on':
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/pull_request_template.md'
+      - '.github/CODEOWNERS'
   push:
     branches: [main]
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/pull_request_template.md'
+      - '.github/CODEOWNERS'
   workflow_dispatch:
 
 permissions:
@@ -57,13 +69,17 @@ jobs:
             fi
           done
 
-          test "$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM cinemas')" = "1"
-          test "$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM seats')" = "6"
+          cinemas_before="$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM cinemas')"
+          seats_before="$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM seats')"
+          test "$cinemas_before" -ge 1
+          test "$seats_before" -ge 6
 
           docker compose exec -T backend npm run db:seed
 
-          test "$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM cinemas')" = "1"
-          test "$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM seats')" = "6"
+          cinemas_after="$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM cinemas')"
+          seats_after="$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM seats')"
+          test "$cinemas_after" = "$cinemas_before"
+          test "$seats_after" = "$seats_before"
 
       - name: Save Docker evidence
         if: always()

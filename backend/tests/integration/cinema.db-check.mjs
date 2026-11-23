@@ -81,6 +81,23 @@ test('A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL', as
   assert.equal(seats.status, 200);
   assert.equal(seats.body.data.length, 2);
 
+  const firstCouple = randomUUID();
+  const secondCouple = randomUUID();
+  const loneCouple = await request(app).put(`/api/v1/rooms/${ids.roomId}/seats`)
+    .set('Authorization', admin)
+    .send({ seats: [{ id: firstCouple, rowLabel: 'B', seatNumber: 1, seatType: 'couple', couplePairId: secondCouple }] });
+  assert.equal(loneCouple.status, 400);
+  const couples = await request(app).post(`/api/v1/rooms/${ids.roomId}/seats`)
+    .set('Authorization', admin)
+    .send({ seats: [
+      { id: firstCouple, rowLabel: 'B', seatNumber: 1, seatType: 'couple', couplePairId: secondCouple },
+      { id: secondCouple, rowLabel: 'B', seatNumber: 2, seatType: 'couple', couplePairId: firstCouple },
+    ] });
+  assert.equal(couples.status, 200);
+  assert.equal(couples.body.data.find((seat) => seat.id === firstCouple).couplePairId, secondCouple);
+  const persisted = await db('seats').where({ id: secondCouple }).first();
+  assert.equal(persisted.couple_pair_id, firstCouple);
+
   const duplicateSeats = await request(app).put(`/api/v1/rooms/${ids.roomId}/seats`)
     .set('Authorization', admin)
     .send({ seats: [{ rowLabel: 'A', seatNumber: 1 }, { rowLabel: 'A', seatNumber: 1 }] });
@@ -120,9 +137,11 @@ test('A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL', as
 
   const deleteRoom = await request(app).delete(`/api/v1/rooms/${ids.roomId}`).set('Authorization', admin);
   assert.equal(deleteRoom.status, 200);
+  assert.ok(deleteRoom.body.data.message);
   ids.roomId = null;
 
   const deleteCinema = await request(app).delete(`/api/v1/cinemas/${ids.cinemaId}`).set('Authorization', admin);
   assert.equal(deleteCinema.status, 200);
+  assert.ok(deleteCinema.body.data.message);
   ids.cinemaId = null;
 });

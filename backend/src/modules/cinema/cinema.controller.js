@@ -29,7 +29,7 @@ function handleZodError(res, error) {
   });
 }
 
-function handleError(res, error) {
+function handleError(req, res, error) {
   if (error.code === 'RESOURCE_NOT_FOUND' || error.status === 404) {
     return res.status(404).json({
       error: { code: 'RESOURCE_NOT_FOUND', message: error.message, details: null },
@@ -40,7 +40,8 @@ function handleError(res, error) {
       error: { code: 'RESOURCE_IN_USE', message: error.message, details: null },
     });
   }
-  console.error('Cinema module error:', error);
+  const logError = req.log?.error ? req.log.error.bind(req.log) : console.error;
+  logError('Cinema module error:', error);
   return res.status(500).json({
     error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi xử lý máy chủ nội bộ.', details: null },
   });
@@ -60,7 +61,7 @@ export async function listCinemasHandler(req, res) {
   if (!parsed.success) return handleZodError(res, parsed.error);
   try {
     return res.status(200).json(await getService(req).listCinemas(parsed.data));
-  } catch (error) { return handleError(res, error); }
+  } catch (error) { return handleError(req, res, error); }
 }
 
 export async function getCinemaHandler(req, res) {
@@ -68,7 +69,7 @@ export async function getCinemaHandler(req, res) {
   if (!parsed.success) return handleZodError(res, parsed.error);
   try {
     return res.status(200).json(await getService(req).getCinema(parsed.data.id));
-  } catch (error) { return handleError(res, error); }
+  } catch (error) { return handleError(req, res, error); }
 }
 
 export async function createCinemaHandler(req, res) {
@@ -76,7 +77,7 @@ export async function createCinemaHandler(req, res) {
   if (!parsed.success) return handleZodError(res, parsed.error);
   try {
     return res.status(201).json(await getService(req).createCinema(parsed.data));
-  } catch (error) { return handleError(res, error); }
+  } catch (error) { return handleError(req, res, error); }
 }
 
 export async function updateCinemaHandler(req, res) {
@@ -87,7 +88,7 @@ export async function updateCinemaHandler(req, res) {
   if (requireNonEmptyUpdate(res, parsed.data)) return;
   try {
     return res.status(200).json(await getService(req).updateCinema(params.data.id, parsed.data));
-  } catch (error) { return handleError(res, error); }
+  } catch (error) { return handleError(req, res, error); }
 }
 
 export async function deleteCinemaHandler(req, res) {
@@ -95,15 +96,15 @@ export async function deleteCinemaHandler(req, res) {
   if (!parsed.success) return handleZodError(res, parsed.error);
   try {
     return res.status(200).json(await getService(req).deleteCinema(parsed.data.id));
-  } catch (error) { return handleError(res, error); }
+  } catch (error) { return handleError(req, res, error); }
 }
 
 export async function listRoomsHandler(req, res) {
-  const parsed = cinemaIdPathParamSchema.safeParse(req.params);
+  const parsed = cinemaIdPathParamSchema.safeParse(req.params.cinemaId ? req.params : req.query);
   if (!parsed.success) return handleZodError(res, parsed.error);
   try {
     return res.status(200).json(await getService(req).listRooms(parsed.data.cinemaId));
-  } catch (error) { return handleError(res, error); }
+  } catch (error) { return handleError(req, res, error); }
 }
 
 export async function createRoomHandler(req, res) {
@@ -113,7 +114,7 @@ export async function createRoomHandler(req, res) {
   if (!parsed.success) return handleZodError(res, parsed.error);
   try {
     return res.status(201).json(await getService(req).createRoom(params.data.cinemaId, parsed.data));
-  } catch (error) { return handleError(res, error); }
+  } catch (error) { return handleError(req, res, error); }
 }
 
 export async function updateRoomHandler(req, res) {
@@ -123,7 +124,7 @@ export async function updateRoomHandler(req, res) {
   if (!parsed.success) return handleZodError(res, parsed.error);
   try {
     return res.status(200).json(await getService(req).updateRoom(params.data.id, parsed.data));
-  } catch (error) { return handleError(res, error); }
+  } catch (error) { return handleError(req, res, error); }
 }
 
 export async function deleteRoomHandler(req, res) {
@@ -131,7 +132,7 @@ export async function deleteRoomHandler(req, res) {
   if (!parsed.success) return handleZodError(res, parsed.error);
   try {
     return res.status(200).json(await getService(req).deleteRoom(parsed.data.id));
-  } catch (error) { return handleError(res, error); }
+  } catch (error) { return handleError(req, res, error); }
 }
 
 export async function listSeatsHandler(req, res) {
@@ -139,7 +140,7 @@ export async function listSeatsHandler(req, res) {
   if (!parsed.success) return handleZodError(res, parsed.error);
   try {
     return res.status(200).json(await getService(req).listSeats(parsed.data.roomId));
-  } catch (error) { return handleError(res, error); }
+  } catch (error) { return handleError(req, res, error); }
 }
 
 export async function replaceSeatsHandler(req, res) {
@@ -149,5 +150,5 @@ export async function replaceSeatsHandler(req, res) {
   if (!parsed.success) return handleZodError(res, parsed.error);
   try {
     return res.status(200).json(await getService(req).replaceSeats(params.data.roomId, parsed.data.seats));
-  } catch (error) { return handleError(res, error); }
+  } catch (error) { return handleError(req, res, error); }
 }
