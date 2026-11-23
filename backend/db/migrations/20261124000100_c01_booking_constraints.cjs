@@ -31,21 +31,6 @@ exports.up = async function (knex) {
     t.string('image_url', 500).nullable();
   });
 
-  await knex.raw(
-    "ALTER TABLE showtime_seats ADD CONSTRAINT showtime_seats_status_check CHECK (status IN ('available', 'held', 'booked'))",
-  );
-  await knex.raw(
-    "ALTER TABLE bookings ADD CONSTRAINT bookings_status_check CHECK (status IN ('pending', 'confirmed', 'cancelled', 'expired'))",
-  );
-  await knex.raw(
-    "ALTER TABLE payments ADD CONSTRAINT payments_status_check CHECK (status IN ('pending', 'succeeded', 'failed', 'refunded'))",
-  );
-};
-
-exports.down = async function (knex) {
-  await knex.raw('ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_status_check');
-  await knex.raw('ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_status_check');
-  await knex.raw('ALTER TABLE showtime_seats DROP CONSTRAINT IF EXISTS showtime_seats_status_check');
 
   await knex.schema.alterTable('products', (t) => {
     t.dropColumn('image_url');
