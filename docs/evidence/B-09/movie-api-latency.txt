@@ -1,0 +1,10 @@
+{
+  "endpoint": "GET /api/v1/movies?page=1&limit=10",
+  "samples": 20,
+  "minMs": 4.79,
+  "avgMs": 7.15,
+  "p95Ms": 21.87,
+  "maxMs": 21.87,
+  "targetMs": 200,
+  "pass": true
+}

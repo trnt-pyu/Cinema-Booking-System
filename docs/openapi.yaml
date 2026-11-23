@@ -352,6 +352,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/movies/search:
     get:
@@ -433,6 +434,7 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
     delete:
       summary: Xóa phim khỏi hệ thống (Admin)
       parameters:
@@ -453,6 +455,7 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes:
     get:
@@ -470,7 +473,10 @@ paths:
           schema: { type: string, format: date }
         - name: status
           in: query
-          schema: { type: string, default: on_sale }
+          schema:
+            type: string
+            enum: [draft, on_sale, started, completed]
+            default: on_sale
       responses:
         "200":
           description: Danh sách suất chiếu
@@ -482,6 +488,7 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/Showtime" }
+        "400": { $ref: "#/components/responses/ValidationError" }
     post:
       summary: Tạo suất chiếu kèm bảng giá (Admin/Manager)
       requestBody:
@@ -502,11 +509,8 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
-        "409":
-          description: Xung đột lịch chiếu trong phòng (`SHOWTIME_OVERLAP`)
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409": { $ref: "#/components/responses/ConflictError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes/{id}:
     get:
@@ -553,11 +557,9 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
-        "409":
-          description: Xung đột lịch chiếu trong phòng (`SHOWTIME_OVERLAP`) hoặc không được phép đổi phòng khi suất không ở `draft` / đã có ghế `held` hoặc `booked` (`ROOM_CHANGE_NOT_ALLOWED`)
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409": { $ref: "#/components/responses/ConflictError" }
+        "422": { $ref: "#/components/responses/UnprocessableEntityError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes/{id}/status:
     patch:
@@ -590,11 +592,8 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
-        "422":
-          description: Chuyển trạng thái suất chiếu không hợp lệ (`INVALID_STATUS_TRANSITION`, bắt buộc theo thứ tự `draft -> on_sale -> started -> completed`)
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "422": { $ref: "#/components/responses/UnprocessableEntityError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/prices:
     get:
@@ -615,6 +614,7 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/Price" }
+        "400": { $ref: "#/components/responses/ValidationError" }
     post:
       summary: Thiết lập giá vé theo loại ghế (Admin/Manager)
       requestBody:
@@ -635,6 +635,7 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/prices/{id}:
     patch:
@@ -662,6 +663,7 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes/{id}/attendees:
     get:
@@ -740,6 +742,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/reports/occupancy:
     get:
@@ -810,6 +813,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   # ==========================================
   # Role C - Bookings, Seat Map & Products (Core:3000)
@@ -1364,21 +1368,29 @@ components:
 
     ShowtimeCreateInput:
       type: object
-      required: [movieId, roomId, startsAt, prices]
+      required: [movieId, roomId, startsAt]
       properties:
         movieId: { type: string, format: uuid }
         roomId: { type: string, format: uuid }
         startsAt: { type: string, format: date-time }
-        cleaningBufferMinutes: { type: integer, default: 15 }
-        status: { type: string, default: draft }
+        cleaningBufferMinutes:
+          type: integer
+          minimum: 0
+          maximum: 120
+          default: 15
+        status:
+          type: string
+          enum: [draft, on_sale]
+          default: draft
         prices:
           type: array
+          default: []
           items:
             type: object
             required: [seatType, amountVnd]
             properties:
               seatType: { type: string, enum: [standard, vip, couple] }
-              amountVnd: { type: integer }
+              amountVnd: { type: integer, minimum: 0 }
 
     ShowtimeUpdateInput:
       type: object
@@ -1488,7 +1500,12 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ConflictError:
-      description: Xung đột dữ liệu hoặc trùng lịch/trùng ghế
+      description: Xung đột dữ liệu hoặc trùng lịch/trùng ghế (`SHOWTIME_OVERLAP`, `ROOM_CHANGE_NOT_ALLOWED`, `SEAT_ALREADY_HELD`)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    UnprocessableEntityError:
+      description: Vi phạm quy tắc nghiệp vụ hoặc chuyển trạng thái không hợp lệ (`INVALID_STATUS_TRANSITION`)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

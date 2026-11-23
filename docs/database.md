@@ -105,10 +105,16 @@ erDiagram
         string poster_url
         text description
         string genre
+        string director
+        text cast
+        date release_date
         string rating "P | K | T13 | T16 | T18 | C"
         string format "2D | 3D | IMAX"
+        string language
+        string trailer_url
         string status "now_showing | coming_soon | ended"
         timestamp created_at
+        timestamp updated_at
     }
 
     SHOWTIMES {
@@ -120,6 +126,7 @@ erDiagram
         int cleaning_buffer_minutes "default 15"
         string status "draft | on_sale | started | completed"
         timestamp created_at
+        timestamp updated_at
     }
 
     PRICES {
@@ -128,6 +135,7 @@ erDiagram
         string seat_type "standard | vip | couple"
         int amount_vnd
         timestamp created_at
+        timestamp updated_at
     }
 
     SHOWTIME_SEATS {

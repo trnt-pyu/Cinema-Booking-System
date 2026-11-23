@@ -156,19 +156,28 @@ Log thực tế lưu tại `docs/evidence/B-09/frontend-tests.txt`:
 
 ---
 
-## 6. Kết Quả Đo Độ Phủ Mã Nguồn Thực Tế (Code Coverage Target $\ge 60\%$)
+## 6. Kết Quả Đo Độ Phủ Mã Nguồn & Hiệu Năng API Thực Tế (B-09 / Issue #23)
+
+### 6.1. Độ Phủ Mã Nguồn Backend (Code Coverage Target $\ge 60\%$)
 
 Đo thực tế trên `backend/` bằng `@vitest/coverage-v8` (`vitest run --coverage`, loại trừ `src/server.js`), log đầy đủ tại `docs/evidence/B-09/backend-tests-and-coverage.txt`:
 
-| Phạm vi / Module | Statements | Branches | Functions | Lines | Mục tiêu ($\ge 60\%$) |
-| --- | ---: | ---: | ---: | ---: | :--: |
-| **`src/modules/movie` (Role B)** | **74.34%** | 65.67% | 70.00% | **74.28%** | **PASS** |
-| **`src/modules/report` (Role B)** | **68.98%** | 42.57% | 68.18% | **70.19%** | **PASS** |
-| **`src/modules/showtime` (Role B)** | **60.36%** | 52.75% | 55.17% | **61.29%** | **PASS** |
-| **`src/middleware/auth.middleware.js` (RBAC)** | **78.26%** | 75.55% | 100.00% | **85.36%** | **PASS** |
-| **Toàn bộ Backend (`All files`)** | 59.32% | 48.42% | 57.92% | **60.60%** | **PASS (Lines)** |
+| Phạm vi / Module | Statements | Branches | Functions | Lines | Đánh giá ($\ge 60\%$ Lines & Stmts) |
+| --- | ---: | ---: | ---: | ---: | --- |
+| **`src/modules/movie` (Role B)** | **74.34%** | **65.67%** | **70.00%** | **74.28%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
+| **`src/modules/report` (Role B)** | **68.98%** | 42.57% | **68.18%** | **70.19%** | **Đạt Lines/Stmts/Funcs** (`Branches < 60%`) |
+| **`src/modules/showtime` (Role B)** | **60.36%** | 52.75% | 55.17% | **61.29%** | **Đạt Lines & Stmts** (`Branches/Funcs < 60%`) |
+| **`src/middleware/auth.middleware.js` (RBAC)** | **78.26%** | **75.55%** | **100.00%** | **85.36%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
+| **Toàn bộ Backend (`All files`)** | 59.32% | 48.42% | 57.92% | **60.60%** | **Đạt theo Lines (`60.60%`)**; Stmts/Branches/Funcs `< 60%` do module của Role khác chưa có unit test |
 
-*(Lưu ý kỹ thuật: các file `*.repository.js` có 0% trong Vitest unit test vì dùng mock repository, nhưng `showtime.repository.js` đã được kiểm thử trực tiếp trên PostgreSQL thật trong `tests/integration/showtime.concurrency-check.mjs`. Phần nghiệm thu tích hợp liên module cuối kỳ với Cinema/Room API của Role A `#10` và Booking/Payment API của Role C `#26`–`#29` sẽ hoàn tất tại các mốc `S-03`/`S-04`/`S-05`).*
+*(Lưu ý kỹ thuật: các file `*.repository.js` có 0% trong Vitest unit test vì dùng mock repository, nhưng `showtime.repository.js` đã được kiểm thử trực tiếp trên PostgreSQL thật trong `tests/integration/showtime.concurrency-check.mjs`).*
+
+### 6.2. Đo Thời Gian Phản Hồi API Danh Sách Phim (Target $< 200\text{ ms}$) & Tổng Hợp B-09
+
+- **Latency `GET /api/v1/movies?page=1&limit=10` trên PostgreSQL thật (`cinema_dev`, 20 mẫu, log tại `docs/evidence/B-09/movie-api-latency.txt`):**
+  - `min`: **4.79 ms** · `avg`: **7.15 ms** · `p95`: **21.87 ms** · `max`: **21.87 ms** (đạt mục tiêu **$< 200\text{ ms}$** theo `docs/requirements.md` §7.3).
+- **Hiệu năng & Trợ năng Frontend (`B-08` / PR #81):** Lighthouse 13.6.0 Desktop đạt **Performance 100/100** ($\ge 80$), **Accessibility 100/100**, **CLS 0**, chunk JS chính giảm xuống **344.56 kB (`107.68 kB` gzip $\le 250\text{ KB}$)** kèm 17 ảnh responsive tại `docs/evidence/B-08/` (sẽ hợp nhất vào `main` khi PR #81 merge).
+- **Tổng hợp PR/commits, bài học kỹ thuật, nội dung thuyết minh vấn đáp & các mục đang chờ Role A/C:** Xem chi tiết tại `docs/evidence/B-09/README.md`.
 
 ## 7. S-03 – Core Modules Integration Verification
 
