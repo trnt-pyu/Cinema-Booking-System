@@ -90,7 +90,7 @@ Trong phạm vi Issue #22, Role B đã triển khai tách bundle theo route, s�
 ### 4.1. Danh Sách Tối Ưu Đã Thực Hiện
 
 1. **Tách bundle theo route (`frontend/src/app/router.jsx`):** Tách toàn bộ 13 trang thứ cấp (`DashboardLayout`, `MovieListPage`, `MovieDetailPage`, `AdminMoviesPage`, `AdminShowtimesPage`, `AdminPricesPage`, `AdminReportsPage`, `TicketLookupPage`, `TicketDetailPage`, `SeatMapPreview`, `UiShowcase`, `CinemaPlaceholder`, `AdminPlaceholder`) qua helper `lazyNamed` (`React.lazy`) + `Suspense` với fallback dùng chung `<LoadingState />`; giữ `PublicLayout` và `HomePage` tải trực tiếp để tối ưu LCP trang chủ.
-2. **Tối ưu ảnh, chống Layout Shift & xử lý lỗi tải ảnh (`MovieCard.jsx`, `MovieDetailPage.jsx`, `01_movie_catalog.cjs`):** Bổ sung `width={300}` `height={450}` `decoding="async"` và fallback `onError` trên poster; bỏ `loading="lazy"` ở poster chính above-the-fold trên `MovieDetailPage` và gắn `fetchPriority="high"` để giữ CLS = `0`; thay thế URL poster bị hỏng của *Kung Fu Panda 4*.
+2. **Tối ưu ảnh, chống Layout Shift & xử lý lỗi tải ảnh (`MoviePoster.jsx`, `MovieCard.jsx`, `MovieDetailPage.jsx`, `01_movie_catalog.cjs`):** Tách component dùng chung `MoviePoster.jsx` có `width={300}` `height={450}` `decoding="async"` và fallback `onError` tự reset khi đổi `src`/route `:id`; bỏ `loading="lazy"` ở poster chính above-the-fold trên `MovieDetailPage` và gắn `fetchPriority="high"` để giữ CLS = `0`; thay thế URL poster bị hỏng của *Kung Fu Panda 4*.
 3. **Chuẩn hóa Modal & Trợ năng bàn phím (`AdminMoviesPage.jsx`, `AdminShowtimesPage.jsx`, `AdminPricesPage.jsx`, `MovieDetailPage.jsx`):** Chuyển toàn bộ modal tự viết sang shared component `<Dialog>` (`@/components/ui/dialog`, giữ token `rounded-xl` + `mx-4` an toàn trên mobile `360px`) hỗ trợ `Escape`, click-outside backdrop, `role="dialog"`, `aria-modal="true"` và nút đóng có `aria-label`.
 4. **Liên kết Label, Focus Ring, Combobox & Tương phản WCAG AA (`PublicLayout.jsx`, `MovieSearchBar.jsx`, `MovieBadges.jsx`, `Admin*.jsx`, `HomePage.jsx`):**
    - Thêm skip-to-main link (`#main-content`), `aria-label` cho ô tìm kiếm nhanh và sửa heading footer từ `<h4>` sang `<h2>` đúng thứ tự phân cấp.
@@ -119,8 +119,8 @@ Kết quả thực tế từ `npm run build` (Vite 8.3.8) sau khi tách route la
 
 | Chỉ số | Trước tối ưu (`S-03`) | Sau tối ưu (`B-08`) | Mục tiêu | Kết quả |
 | --- | ---: | ---: | ---: | :--: |
-| Chunk entry chính (`index-*.js`) | 537.84 kB (`153.04 kB` gzip, cảnh báo > 500 kB) | **344.30 kB (`107.55 kB` gzip)** | $\le 250\text{ KB}$ gzip | **PASS** |
-| Tổng JS ban đầu cho trang `/` (`index` + `hooks` + `react` + runtime) | `153.04 kB` gzip (1 chunk đơn) | **`135.68 kB` gzip** (đã tách 15+ route chunks) | $\le 250\text{ KB}$ gzip | **PASS** |
+| Chunk entry chính (`index-*.js`) | 537.84 kB (`153.04 kB` gzip, cảnh báo > 500 kB) | **344.56 kB (`107.67 kB` gzip)** | $\le 250\text{ KB}$ gzip | **PASS** |
+| Tổng JS ban đầu cho trang `/` (`index` + `hooks` + `react` + runtime) | `153.04 kB` gzip (1 chunk đơn) | **`135.80 kB` gzip** (đã tách 15+ route chunks) | $\le 250\text{ KB}$ gzip | **PASS** |
 | Cảnh báo Vite chunk > 500 kB | Có cảnh báo | **Không còn cảnh báo** | Không cảnh báo | **PASS** |
 
 ### 4.4. Kết Quả Đo Thực Tế Lighthouse Desktop (Target Performance $\ge 80$)
