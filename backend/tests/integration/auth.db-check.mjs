@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import request from 'supertest';
+import knex from 'knex';
+import { createApp } from '../../src/app.js';
+import { createAuthService } from '../../src/modules/auth/auth.service.js';
+
+const connection = process.env.TEST_DATABASE_URL;
+if (!connection || new URL(connection).pathname !== '/cinema_test') {
+  throw new Error('A-03 integration tests only run on cinema_test');
+}
+const db = knex({ client: 'pg', connection, pool: { min: 0, max: 4 } });
+const delivered = [];
+const app = createApp({ database: db });
+app.locals.authService = createAuthService(db, {
+  jwtSecret: 'a03-ci-secret-not-real',
+  verificationCodePepper: 'a03-ci-pepper-not-real',
+  sendVerificationCode: async (message) => delivered.push(message),
+});
+
+test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', async (t) => {
+  const email = `a03-${randomUUID()}@example.test`;
+  const password = 'Password1';
+  t.after(async () => {
+    await db('users').where({ email }).del();
+    await db.destroy();
+  });
+
+  const register = await request(app).post('/api/v1/auth/register').send({ email, password });
+  assert.equal(register.status, 201);
+  assert.equal(register.body.data.emailVerified, false);
+  assert.ok(!('password_hash' in register.body.data));
+
+  const duplicate = await request(app).post('/api/v1/auth/register').send({ email, password });
+  assert.equal(duplicate.status, 409);
+
+  const earlyLogin = await request(app).post('/api/v1/auth/login').send({ email, password });
+  assert.equal(earlyLogin.status, 403);
+  assert.equal(earlyLogin.body.error.code, 'EMAIL_NOT_VERIFIED');
+
+  const badCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code: '000000' });
+  assert.equal(badCode.status, 400);
+
+  const code = delivered.at(-1).code;
+  const verify = await request(app).post('/api/v1/auth/verify-email').send({ email, code });
+  assert.equal(verify.status, 200);
+  assert.equal(verify.body.data.emailVerified, true);
+
+  const login = await request(app).post('/api/v1/auth/login').send({ email, password });
+  assert.equal(login.status, 200);
+  assert.ok(login.body.data.accessToken);
+  assert.ok(login.body.data.refreshToken);
+  assert.ok(!('password_hash' in login.body.data));
+  assert.ok(!('sessionId' in login.body.data));
+
+  const wrongPassword = await request(app).post('/api/v1/auth/login').send({ email, password: 'WrongPassword1' });
+  assert.equal(wrongPassword.status, 401);
+
+  const refresh = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: login.body.data.refreshToken });
+  assert.equal(refresh.status, 200);
+  assert.ok(refresh.body.data.refreshToken);
+
+  const reuse = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: login.body.data.refreshToken });
+  assert.equal(reuse.status, 401);
+
+  const logout = await request(app).post('/api/v1/auth/logout').send({ refreshToken: refresh.body.data.refreshToken });
+  assert.equal(logout.status, 200);
+  assert.equal(logout.body.data.loggedOut, true);
+});
