@@ -4,8 +4,6 @@ export function toCinemaDto(row) {
     id: row.id,
     name: row.name,
     address: row.address || null,
-    createdAt: row.created_at || null,
-    updatedAt: row.updated_at || null,
   };
 }
 

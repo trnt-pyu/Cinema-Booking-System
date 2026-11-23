@@ -65,6 +65,16 @@ test('A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL', as
     .set('Authorization', admin).send({ name: 'Ghost' });
   assert.equal(missingCinema.status, 404);
 
+  const updateCinema = await request(app).patch(`/api/v1/cinemas/${ids.cinemaId}`)
+    .set('Authorization', admin).send({ name: `A05 Cinema ${suffix} updated` });
+  assert.equal(updateCinema.status, 200);
+  assert.equal(updateCinema.body.data.name, `A05 Cinema ${suffix} updated`);
+
+  const updateRoom = await request(app).patch(`/api/v1/rooms/${ids.roomId}`)
+    .set('Authorization', admin).send({ name: 'Room 1 updated' });
+  assert.equal(updateRoom.status, 200);
+  assert.equal(updateRoom.body.data.name, 'Room 1 updated');
+
   const seats = await request(app).put(`/api/v1/rooms/${ids.roomId}/seats`)
     .set('Authorization', admin)
     .send({ seats: [{ rowLabel: 'A', seatNumber: 1 }, { rowLabel: 'A', seatNumber: 2, seatType: 'vip' }] });
@@ -75,6 +85,11 @@ test('A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL', as
     .set('Authorization', admin)
     .send({ seats: [{ rowLabel: 'A', seatNumber: 1 }, { rowLabel: 'A', seatNumber: 1 }] });
   assert.equal(duplicateSeats.status, 400);
+
+  const overflowSeat = await request(app).put(`/api/v1/rooms/${ids.roomId}/seats`)
+    .set('Authorization', admin)
+    .send({ seats: [{ rowLabel: 'A', seatNumber: 2147483648 }] });
+  assert.equal(overflowSeat.status, 400);
 
   const publicSeats = await request(app).get(`/api/v1/rooms/${ids.roomId}/seats`);
   assert.equal(publicSeats.status, 200);

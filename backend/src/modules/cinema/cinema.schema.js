@@ -28,7 +28,7 @@ export const updateRoomSchema = createRoomSchema;
 
 const seatSchema = z.object({
   rowLabel: z.string().trim().min(1, 'Hàng ghế không được để trống').max(8),
-  seatNumber: z.coerce.number().int().min(1, 'Số ghế phải lớn hơn 0'),
+  seatNumber: z.coerce.number().int().min(1, 'Số ghế phải lớn hơn 0').max(2147483647, 'Số ghế vượt giới hạn'),
   seatType: z.enum(['standard', 'vip', 'couple']).default('standard'),
 }).strict();
 

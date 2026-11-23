@@ -1432,8 +1432,6 @@ components:
         id: { type: string, format: uuid }
         name: { type: string }
         address: { type: string }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
 
     Room:
       type: object

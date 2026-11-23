@@ -96,9 +96,6 @@ export class CinemaService {
   async deleteRoom(id) {
     const existing = await this.repo.findRoomById(id);
     if (!existing) throw notFound('Phòng chiếu không tồn tại.');
-    if (await this.repo.hasShowtimes(id)) {
-      throw conflict('Không thể xóa phòng đang có lịch chiếu.');
-    }
     try {
       await this.repo.deleteRoomWithSeats(id);
     } catch (error) {
@@ -118,9 +115,6 @@ export class CinemaService {
   async replaceSeats(roomId, seats) {
     const room = await this.repo.findRoomById(roomId);
     if (!room) throw notFound('Phòng chiếu không tồn tại.');
-    if (await this.repo.hasShowtimes(roomId)) {
-      throw conflict('Không thể thay đổi sơ đồ ghế của phòng đang có lịch chiếu.');
-    }
     try {
       const rows = await this.repo.replaceSeats(roomId, seats);
       return { data: rows.map(toSeatDto) };

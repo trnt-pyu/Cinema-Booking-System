@@ -31,10 +31,7 @@ export class CinemaRepository {
   }
 
   async updateCinema(id, data) {
-    const [updated] = await this.db('cinemas').where({ id }).update({
-      ...data,
-      updated_at: new Date(),
-    }).returning('*');
+    const [updated] = await this.db('cinemas').where({ id }).update(data).returning('*');
     return updated;
   }
 
@@ -61,23 +58,29 @@ export class CinemaRepository {
   }
 
   async updateRoom(id, data) {
-    const [updated] = await this.db('rooms').where({ id }).update({
-      ...data,
-      updated_at: new Date(),
-    }).returning('*');
+    const [updated] = await this.db('rooms').where({ id }).update(data).returning('*');
     return updated;
+  }
+
+  // Lock the room row (same lock Role B's showtime write uses) and re-check showtimes
+  // inside the transaction, so a concurrent showtime cannot slip past the guard.
+  async lockRoomAndAssertNoShowtimes(trx, roomId, message) {
+    await trx('rooms').where({ id: roomId }).forUpdate().first();
+    const row = await trx('showtimes').where({ room_id: roomId }).count({ count: '*' }).first();
+    if (Number(row?.count || 0) > 0) {
+      const error = new Error(message);
+      error.code = 'RESOURCE_IN_USE';
+      error.status = 409;
+      throw error;
+    }
   }
 
   async deleteRoomWithSeats(id) {
     return this.db.transaction(async (trx) => {
+      await this.lockRoomAndAssertNoShowtimes(trx, id, 'Không thể xóa phòng đang có lịch chiếu.');
       await trx('seats').where({ room_id: id }).del();
       return trx('rooms').where({ id }).del();
     });
-  }
-
-  async hasShowtimes(roomId) {
-    const row = await this.db('showtimes').where({ room_id: roomId }).count({ count: '*' }).first();
-    return Number(row?.count || 0) > 0;
   }
 
   async findSeatsByRoom(roomId) {
@@ -88,6 +91,7 @@ export class CinemaRepository {
 
   async replaceSeats(roomId, seats) {
     return this.db.transaction(async (trx) => {
+      await this.lockRoomAndAssertNoShowtimes(trx, roomId, 'Không thể thay đổi sơ đồ ghế của phòng đang có lịch chiếu.');
       await trx('seats').where({ room_id: roomId }).del();
       if (seats.length === 0) return [];
       const rows = seats.map((seat) => ({
