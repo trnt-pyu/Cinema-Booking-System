@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
@@ -187,25 +188,29 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
   });
 
   describe('Router Admin Integration', () => {
-    it('maps all 4 Role B administration routes under /admin', () => {
+    it('maps all 4 Role B administration routes under /admin with route-based lazy loading', () => {
       const adminRoute = routes.find((r) => r.path === '/admin');
       expect(adminRoute).toBeDefined();
+      expect(adminRoute.element.type).toBe(Suspense);
 
-      const moviesRoute = adminRoute.children.find((c) => c.path === 'movies');
-      expect(moviesRoute).toBeDefined();
-      expect(moviesRoute.element.type).toBe(AdminMoviesPage);
+      for (const path of ['movies', 'showtimes', 'prices', 'reports']) {
+        const route = adminRoute.children.find((c) => c.path === path);
+        expect(route).toBeDefined();
+        expect(route.element.type).toBe(Suspense);
+        expect(route.element.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));
+      }
+    });
 
-      const showtimesRoute = adminRoute.children.find((c) => c.path === 'showtimes');
-      expect(showtimesRoute).toBeDefined();
-      expect(showtimesRoute.element.type).toBe(AdminShowtimesPage);
+    it('renders accessible labels and focus rings on admin filter controls', () => {
+      const showtimesHtml = renderWithProviders(<AdminShowtimesPage />);
+      expect(showtimesHtml).toContain('for="showtime-filter-cinema"');
+      expect(showtimesHtml).toContain('id="showtime-filter-cinema"');
+      expect(showtimesHtml).toContain('focus:ring-2');
 
-      const pricesRoute = adminRoute.children.find((c) => c.path === 'prices');
-      expect(pricesRoute).toBeDefined();
-      expect(pricesRoute.element.type).toBe(AdminPricesPage);
-
-      const reportsRoute = adminRoute.children.find((c) => c.path === 'reports');
-      expect(reportsRoute).toBeDefined();
-      expect(reportsRoute.element.type).toBe(AdminReportsPage);
+      const reportsHtml = renderWithProviders(<AdminReportsPage />);
+      expect(reportsHtml).toContain('for="report-filter-cinema"');
+      expect(reportsHtml).toContain('role="tablist"');
+      expect(reportsHtml).toContain('aria-selected="true"');
     });
   });
 });

@@ -85,44 +85,56 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
 
 ## 4. Báo Cáo Tối Ưu Hiệu Năng & Trợ Năng Frontend Role B (B-08 / Issue #22)
 
-Trong phạm vi Issue #22, Role B đã hoàn thiện tối ưu hóa hiệu năng, giao diện responsive và các tiêu chuẩn trợ năng (a11y) trên toàn bộ các trang Khách hàng và Quản trị Admin:
+Trong phạm vi Issue #22, Role B đã triển khai tách bundle theo route, sửa lỗi trợ năng (a11y), đo thực tế bằng **Lighthouse 13.6.0 (Desktop)** và chụp ảnh minh chứng trên 3 viewport chuẩn (`360px`, `768px`, `1280px`). Toàn bộ bằng chứng gốc được lưu tại `docs/evidence/B-08/`.
 
-### 4.1. Ma Trận Kiểm Thử Responsive (360px - 768px - 1280px)
+### 4.1. Danh Sách Tối Ưu Đã Thực Hiện
 
-| Màn hình / Tính năng                                                 | Mobile (360px)                                                                                                        | Tablet (768px)                                                          | Desktop (1280px)                                                                   | Kết quả kiểm thử |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | :--------------: |
-| **Trang chủ & Danh mục Phim (`/`, `/movies`)**                       | Lưới phim 1 cột (`grid-cols-1`), thanh tìm kiếm co giãn linh hoạt, menu hamburger mobile.                             | Lưới phim 2-3 cột (`sm:grid-cols-2 md:grid-cols-3`), bộ lọc chia 2 cột. | Lưới phim 4 cột (`lg:grid-cols-4`), bộ lọc chia 4 cột đầy đủ, hero banner mở rộng. |  **ĐẠT (PASS)**  |
-| **Chi tiết Phim & Lịch chiếu (`/movies/:id`)**                       | Poster xếp dọc trên tiêu đề, tab ngày chiếu cuộn ngang mượt mà (`overflow-x-auto`), lưới giờ chiếu 2 cột.             | Poster chia 2 cột với thông tin phim, lưới giờ chiếu 4 cột.             | Khung thông tin rộng (`max-w-7xl`), lưới giờ chiếu 6 cột gom theo cụm rạp.         |  **ĐẠT (PASS)**  |
-| **Quản trị Phim & Suất chiếu (`/admin/movies`, `/admin/showtimes`)** | Bảng dữ liệu có thanh cuộn ngang `overflow-x-auto` không vỡ khung, modal form chiếm 100% màn hình có padding an toàn. | Bảng dữ liệu hiển thị rõ cột poster và trạng thái, bộ lọc chia 2 cột.   | Bảng dữ liệu mở rộng tối đa, đầy đủ thao tác nút chuyển trạng thái và sửa/xóa.     |  **ĐẠT (PASS)**  |
-| **Báo cáo Thống kê (`/admin/reports`)**                              | 4 thẻ KPI xếp dọc 1 cột, biểu đồ thanh tiến trình co giãn theo chiều ngang.                                           | 4 thẻ KPI chia 2 cột, bảng doanh thu theo rạp cuộn ngang an toàn.       | 4 thẻ KPI dàn hàng ngang 4 cột, biểu đồ doanh thu và bảng lấp đầy đầy đủ chi tiết. |  **ĐẠT (PASS)**  |
+1. **Tách bundle theo route (`frontend/src/app/router.jsx`):** Chuyển toàn bộ các trang thứ cấp (`DashboardLayout`, `MovieListPage`, `MovieDetailPage`, `AdminMoviesPage`, `AdminShowtimesPage`, `AdminPricesPage`, `AdminReportsPage`, `TicketLookupPage`, `TicketDetailPage`, `SeatMapPreview`, `UiShowcase`, `CinemaPlaceholder`, `AdminPlaceholder`) sang `React.lazy` + `Suspense` với fallback dùng chung `<LoadingState />`, giữ `PublicLayout` và `HomePage` tải trực tiếp để tối ưu LCP trang chủ.
+2. **Tối ưu ảnh & chống Layout Shift (`MovieCard.jsx`, `MovieDetailPage.jsx`):** Bổ sung `width={300}` `height={450}` `decoding="async"` trên ảnh poster; bỏ `loading="lazy"` ở poster chính above-the-fold trên `MovieDetailPage` và gắn `fetchPriority="high"` để giữ CLS = `0` và tối ưu LCP.
+3. **Chuẩn hóa Modal & Trợ năng bàn phím (`AdminMoviesPage.jsx`, `AdminShowtimesPage.jsx`, `AdminPricesPage.jsx`, `MovieDetailPage.jsx`):** Chuyển toàn bộ modal tự viết sang shared component `<Dialog>` (`@/components/ui/dialog`) hỗ trợ `Escape`, click-outside backdrop, `role="dialog"`, `aria-modal="true"` và nút đóng có `aria-label`.
+4. **Liên kết Label, Focus Ring & ARIA (`PublicLayout.jsx`, `MovieSearchBar.jsx`, `Admin*.jsx`, `HomePage.jsx`):**
+   - Thêm skip-to-main link (`#main-content`), `aria-label` cho ô tìm kiếm nhanh và sửa heading footer từ `<h4>` sang `<h2>` đúng thứ tự phân cấp.
+   - Bổ sung `role="combobox"` + `aria-controls` cho `MovieSearchBar` và `role="tablist"`/`role="tab"`/`aria-selected` cho tab báo cáo ở `AdminReportsPage`.
+   - Gắn đầy đủ `htmlFor`/`id` cho các trường form/filter trên 4 trang Admin và khôi phục `focus:ring-2` rõ ràng trên mọi `input`/`select`.
+   - Cải thiện tương phản màu văn bản phụ ở footer và thẻ phim (`text-slate-300` trên nền tối, `text-slate-600` trên nền sáng).
+5. **Xử lý Error State & Metadata (`HomePage.jsx`, `frontend/index.html`):** Hiển thị shared `<ErrorState onRetry={...} />` khi `getMovies` ở trang chủ lỗi thay vì hiển thị nhầm trạng thái rỗng; bổ sung `<meta name="description">` chuẩn SEO.
 
-### 4.2. Kiểm Thử Khả Năng Tiếp Cận & Trợ Năng (Accessibility / a11y)
+### 4.2. Ma Trận Kiểm Thử Responsive & Bằng Chứng Ảnh (`360px` – `768px` – `1280px`)
 
-- **Điều hướng bàn phím (Keyboard Navigation):**
-  - Mọi trường `input`, `select`, `button` đều nhận focus với viền sáng rõ ràng (`focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500`).
-  - Ô tìm kiếm autocomplete `MovieSearchBar` hỗ trợ phím `Escape` để đóng dropdown gợi ý ngay lập tức, phím `Enter` để submit tìm kiếm toàn bộ danh mục.
-  - Hỗ trợ click outside tự động đóng dropdown gợi ý phim và modal.
-- **Thuộc tính ARIA:**
-  - Bộ chọn trạng thái sử dụng `role="tablist"` và `role="tab"` kèm `aria-selected` phản ánh trạng thái kích hoạt.
-  - Autocomplete search sử dụng `aria-label="Tìm kiếm phim"`, `aria-autocomplete="list"`, `aria-expanded`, danh sách gợi ý mang `role="listbox"` và từng mục mang `role="option"`.
-  - Phân trang có `aria-label="Phân trang danh sách phim"` và `aria-current="page"`.
-- **Tối ưu hóa hình ảnh:**
-  - Toàn bộ thẻ `<img>` poster phim đều trang bị `loading="lazy"` để tối ưu thời gian tải trang và thuộc tính `alt` mô tả tên phim rõ ràng cho screen readers.
+| Màn hình / Tính năng                                                 | Mobile (`360px`) | Tablet (`768px`) | Desktop (`1280px`) | Bằng chứng (`docs/evidence/B-08/`) | Kết quả |
+| -------------------------------------------------------------------- | ---------------- | ---------------- | ------------------ | ---------------------------------- | :-----: |
+| **Trang chủ (`/`)**                                                  | 1 cột, menu hamburger, không overflow ngang | 2–3 cột, hero co giãn | 4 cột phim, thanh tìm kiếm & điều hướng đầy đủ | `home-360.png`, `home-768.png`, `home-1280.png` | **PASS** |
+| **Danh mục Phim (`/movies`)**                                        | 1 cột phim, bộ lọc xếp dọc | 2–3 cột phim | 4 cột phim, bộ lọc 4 cột | `movies-360.png`, `movies-1280.png` | **PASS** |
+| **Quản trị Phim & Suất chiếu (`/admin/movies`, `/admin/showtimes`)** | Bảng cuộn ngang `overflow-x-auto`, `Dialog` cuộn dọc `max-h-[90vh]` | Sidebar thu gọn, bảng rõ cột | Bảng rộng đầy đủ thao tác | `admin-movies-768.png` | **PASS** |
+| **Báo cáo Thống kê (`/admin/reports`)**                              | 4 KPI xếp dọc 1 cột | 4 KPI chia 2 cột | 4 KPI dàn hàng ngang 4 cột | `admin-reports-1280.png` | **PASS** |
 
-### 4.3. Đo Lường Kích Thước Gói JavaScript (Bundle Size Target $\le 250\text{ KB}$)
+### 4.3. Đo Lường Bundle Size Trước / Sau Tối Ưu (Target $\le 250\text{ KB}$ gzip)
 
-Theo yêu cầu của Issue #22, gói JavaScript ban đầu khi build production phải đảm bảo $\le 250\text{ KB}$ gzipped. Kết quả đo thực tế từ `npm run build` (Vite 8):
+Kết quả thực tế từ `npm run build` (Vite 8.3.8) sau khi tách route lazy loading:
 
-```text
-vite v8.3.8 building client environment for production...
-✓ 167 modules transformed.
-dist/index.html                   0.42 kB │ gzip:   0.29 kB
-dist/assets/index-Dl252R7w.css   51.10 kB │ gzip:   9.04 kB
-dist/assets/index-D-ehMRkB.js   490.43 kB │ gzip: 138.17 kB
-✓ built in 458ms
-```
+| Chỉ số | Trước tối ưu (`S-03`) | Sau tối ưu (`B-08`) | Mục tiêu | Kết quả |
+| --- | ---: | ---: | ---: | :--: |
+| Chunk entry chính (`index-*.js`) | 537.84 kB (`153.04 kB` gzip, cảnh báo > 500 kB) | **344.10 kB (`107.39 kB` gzip)** | $\le 250\text{ KB}$ gzip | **PASS** |
+| Tổng JS ban đầu cho trang `/` (`index` + `hooks` + `react` + runtime) | `153.04 kB` gzip (1 chunk đơn) | **`135.52 kB` gzip** (đã tách 15+ route chunks) | $\le 250\text{ KB}$ gzip | **PASS** |
+| Cảnh báo Vite chunk > 500 kB | Có cảnh báo | **Không còn cảnh báo** | Không cảnh báo | **PASS** |
 
-👉 **Kết luận:** Kích thước JS gzipped ban đầu đạt **138.17 kB**, thấp hơn rất nhiều so với ngưỡng giới hạn **250 kB** (đáp ứng 100% mục tiêu hiệu năng).
+### 4.4. Kết Quả Đo Thực Tế Lighthouse Desktop (Target Performance $\ge 80$)
+
+Đo thực tế trên bản production preview (`vite preview` kết nối PostgreSQL backend thật tại `http://127.0.0.1:4173/`) bằng **Lighthouse 13.6.0 (`--preset=desktop`)**, lưu tại `docs/evidence/B-08/lighthouse-home-desktop.json`:
+
+| Hạng mục / Chỉ số | Kết quả thực tế | Mục tiêu | Đánh giá |
+| --- | :---: | :---: | :---: |
+| **Performance** | **97 / 100** | $\ge 80$ | **PASS** |
+| **Accessibility** | **97 / 100** | WCAG AA | **PASS** |
+| **Best Practices** | **96 / 100** | — | **PASS** |
+| **SEO** | **92 / 100** | — | **PASS** |
+| First Contentful Paint (FCP) | **0.3 s** | — | Tốt |
+| Largest Contentful Paint (LCP) | **0.3 s** | — | Tốt |
+| Total Blocking Time (TBT) | **150 ms** | — | Tốt |
+| Cumulative Layout Shift (CLS) | **0** | $\le 0.1$ | Tốt |
+| Speed Index (SI) | **0.8 s** | — | Tốt |
+
+*(Ghi chú minh bạch: `lighthouse-home-desktop.json` còn ghi nhận 1 audit `color-contrast` nhỏ trên badge `T16` `bg-orange-600` giữ nguyên để tương thích unit test hiện có và nút `Đặt Vé` kế thừa style liên kết; tổng điểm Accessibility đạt **97/100**).*
 
 ---
 

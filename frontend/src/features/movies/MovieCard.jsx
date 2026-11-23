@@ -17,6 +17,9 @@ export function MovieCard({ movie }) {
           <img
             src={movie.posterUrl}
             alt={`Poster phim ${movie.title}`}
+            width={300}
+            height={450}
+            decoding="async"
             className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
             loading="lazy"
           />
@@ -73,7 +76,7 @@ export function MovieCard({ movie }) {
           )}
 
           {movie.releaseDate && (
-            <p className="mt-1 text-[11px] text-slate-400">
+            <p className="mt-1 text-[11px] text-slate-600">
               Khởi chiếu: {movie.releaseDate}
             </p>
           )}

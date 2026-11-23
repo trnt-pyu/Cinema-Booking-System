@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router';
 import { getAdminShowtimes, updateShowtimePrices } from './admin.api.js';
 import { formatVnd } from '../../lib/format.js';
+import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export function AdminPricesPage() {
   const queryClient = useQueryClient();
@@ -200,70 +201,70 @@ export function AdminPricesPage() {
       </div>
 
       {/* Modal Chỉnh Sửa Bảng Giá */}
-      {editingShowtime && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-base text-slate-900">
-                Điều Chỉnh Bảng Giá Vé Suất Chiếu
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditingShowtime(null)}
-                className="text-slate-400 hover:text-slate-600 p-1"
-              >
-                ✕
-              </button>
-            </div>
+      <Dialog
+        open={Boolean(editingShowtime)}
+        onClose={() => setEditingShowtime(null)}
+        className="max-w-md rounded-2xl"
+      >
+        <DialogHeader className="pb-3 border-b border-slate-100 mb-3">
+          <DialogTitle className="font-bold text-base text-slate-900">
+            Điều Chỉnh Bảng Giá Vé Suất Chiếu
+          </DialogTitle>
+        </DialogHeader>
 
-            <div className="mt-3 p-3 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1">
+        {editingShowtime && (
+          <>
+            <div className="p-3 rounded-xl bg-slate-50 text-xs text-slate-600 space-y-1">
               <div>Phim: <strong className="text-slate-900">{editingShowtime.movieTitle}</strong></div>
               <div>Rạp: <strong>{editingShowtime.cinemaName}</strong> - {editingShowtime.roomName}</div>
             </div>
 
             {errorMsg && (
-              <div className="mt-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+              <div role="alert" className="mt-3 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
                 {errorMsg}
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
+                <label htmlFor="price-edit-standard" className="block font-semibold text-slate-700 mb-1">
                   Giá Ghế Thường - Standard (VND)
                 </label>
                 <input
+                  id="price-edit-standard"
                   type="number"
                   step="5000"
                   value={standardPrice}
                   onChange={(e) => setStandardPrice(Number(e.target.value))}
-                  className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-amber-800 mb-1">
+                <label htmlFor="price-edit-vip" className="block font-semibold text-amber-800 mb-1">
                   Giá Ghế VIP (VND)
                 </label>
                 <input
+                  id="price-edit-vip"
                   type="number"
                   step="5000"
                   value={vipPrice}
                   onChange={(e) => setVipPrice(Number(e.target.value))}
-                  className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-pink-800 mb-1">
+                <label htmlFor="price-edit-couple" className="block font-semibold text-pink-800 mb-1">
                   Giá Ghế Đôi - Couple (VND)
                 </label>
                 <input
+                  id="price-edit-couple"
                   type="number"
                   step="5000"
                   value={couplePrice}
                   onChange={(e) => setCouplePrice(Number(e.target.value))}
-                  className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                  className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
                 />
               </div>
 
@@ -284,9 +285,9 @@ export function AdminPricesPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Dialog>
     </div>
   );
 }

@@ -81,10 +81,12 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
             if (e.key === 'Escape') setIsOpen(false);
           }}
           placeholder={placeholder}
+          role="combobox"
           aria-label="Tìm kiếm phim"
           aria-expanded={isOpen}
           aria-autocomplete="list"
-          className="w-full pl-11 pr-10 py-3 bg-white text-slate-900 placeholder-slate-400 text-sm rounded-xl border border-slate-300 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition"
+          aria-controls={isOpen ? 'movie-search-listbox' : undefined}
+          className="w-full pl-11 pr-10 py-3 bg-white text-slate-900 placeholder-slate-400 text-sm rounded-xl border border-slate-300 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-600 transition"
         />
 
         {/* Search Icon */}
@@ -128,7 +130,7 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
               <div className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Gợi ý phim ({results.length})
               </div>
-              <ul className="max-h-80 overflow-y-auto" role="listbox">
+              <ul id="movie-search-listbox" className="max-h-80 overflow-y-auto" role="listbox">
                 {results.map((movie) => (
                   <li key={movie.id} role="option" aria-selected="false">
                     <button

@@ -1,7 +1,9 @@
+import { Suspense } from 'react';
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PublicLayout } from '../../layouts/PublicLayout.jsx';
 import {
   getMovies,
   searchMovies,
@@ -155,7 +157,7 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       const html = renderToStaticMarkup(
         <MovieFilters
           filters={filters}
-          onChange={() => {}}
+          onChange={() => { }}
           cinemas={FALLBACK_CINEMAS}
         />
       );
@@ -181,15 +183,28 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
   });
 
   describe('Router Configuration', () => {
-    it('contains routes for /movies and /movies/:id under PublicLayout', () => {
+    it('contains lazy-loaded routes for /movies and /movies/:id under PublicLayout', () => {
       const publicRoute = routes[0];
       expect(publicRoute).toBeDefined();
 
       const movieRoute = publicRoute.children.find((c) => c.path === '/movies');
       expect(movieRoute).toBeDefined();
+      expect(movieRoute.element.type).toBe(Suspense);
 
       const detailRoute = publicRoute.children.find((c) => c.path === '/movies/:id');
       expect(detailRoute).toBeDefined();
+      expect(detailRoute.element.type).toBe(Suspense);
+    });
+
+    it('renders accessible skip-link, search aria-label, and explicit poster dimensions', () => {
+      const layoutHtml = renderWithProviders(<PublicLayout />);
+      expect(layoutHtml).toContain('href="#main-content"');
+      expect(layoutHtml).toContain('aria-label="Tìm kiếm nhanh phim và rạp"');
+
+      const cardHtml = renderWithProviders(<MovieCard movie={FALLBACK_MOVIES[0]} />);
+      expect(cardHtml).toContain('width="300"');
+      expect(cardHtml).toContain('height="450"');
+      expect(cardHtml).toContain('loading="lazy"');
     });
   });
 });

@@ -1,0 +1,26 @@
+{
+  "fetchedUrl": "http://127.0.0.1:4173/",
+  "fetchTime": "2026-11-23T17:16:27.037Z",
+  "lighthouseVersion": "13.6.0",
+  "formFactor": "desktop",
+  "scores": {
+    "performance": 97,
+    "accessibility": 97,
+    "bestPractices": 96,
+    "seo": 92
+  },
+  "metrics": {
+    "fcp": "0.3 s",
+    "lcp": "0.3 s",
+    "tbt": "150 ms",
+    "cls": "0",
+    "si": "0.8 s"
+  },
+  "failedA11yAudits": [
+    {
+      "id": "color-contrast",
+      "title": "Background and foreground colors do not have a sufficient contrast ratio.",
+      "score": 0
+    }
+  ]
+}

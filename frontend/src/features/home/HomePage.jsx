@@ -5,6 +5,7 @@ import { getHealth } from '../../lib/api.js';
 import { getMovies } from '../movies/movie.api.js';
 import { MovieCard } from '../movies/MovieCard.jsx';
 import { MovieSearchBar } from '../movies/MovieSearchBar.jsx';
+import { ErrorState } from '@/components/common/ErrorState';
 
 export function HomePage() {
   const [activeTab, setActiveTab] = useState('now_showing');
@@ -17,7 +18,13 @@ export function HomePage() {
   });
 
   // Movies query
-  const { data: moviesResponse, isLoading: isMoviesLoading } = useQuery({
+  const {
+    data: moviesResponse,
+    isLoading: isMoviesLoading,
+    isError: isMoviesError,
+    error: moviesError,
+    refetch: refetchMovies,
+  } = useQuery({
     queryKey: ['home-movies', activeTab],
     queryFn: () => getMovies({ status: activeTab, limit: 4 }),
   });
@@ -79,13 +86,13 @@ export function HomePage() {
           </div>
 
           {/* Tab Switcher */}
-          <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold" role="tablist">
+          <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-xl text-xs font-semibold" role="tablist" aria-label="Danh mục phim trang chủ">
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'now_showing'}
               onClick={() => setActiveTab('now_showing')}
-              className={`px-3 py-1.5 rounded-lg transition ${
+              className={`px-3 py-1.5 rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                 activeTab === 'now_showing'
                   ? 'bg-white text-blue-600 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -98,7 +105,7 @@ export function HomePage() {
               role="tab"
               aria-selected={activeTab === 'coming_soon'}
               onClick={() => setActiveTab('coming_soon')}
-              className={`px-3 py-1.5 rounded-lg transition ${
+              className={`px-3 py-1.5 rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
                 activeTab === 'coming_soon'
                   ? 'bg-white text-purple-600 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
@@ -120,6 +127,12 @@ export function HomePage() {
               </div>
             ))}
           </div>
+        ) : isMoviesError ? (
+          <ErrorState
+            title="Không thể tải danh sách phim"
+            message={moviesError?.message || 'Không thể kết nối máy chủ phim. Vui lòng thử lại.'}
+            onRetry={() => refetchMovies()}
+          />
         ) : movies.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {movies.map((movie) => (
@@ -150,7 +163,7 @@ export function HomePage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-semibold text-sm text-slate-800">Trạng thái kết nối Backend & Kiến trúc</h2>
-          <span className="text-xs font-mono text-slate-400">S-02 3-Service SOA</span>
+          <span className="text-xs font-mono text-slate-600">S-02 3-Service SOA</span>
         </div>
         {isHealthPending && <p className="text-xs text-slate-500">Đang kiểm tra kết nối API...</p>}
         {isHealthError && (

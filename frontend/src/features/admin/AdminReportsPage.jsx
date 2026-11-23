@@ -117,12 +117,13 @@ export function AdminReportsPage() {
       {/* Filters Bar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">Cụm Rạp</label>
+          <label htmlFor="report-filter-cinema" className="block font-semibold text-slate-700 mb-1">Cụm Rạp</label>
           <select
+            id="report-filter-cinema"
             value={effectiveCinemaId}
             onChange={(e) => setSelectedCinemaId(e.target.value)}
             disabled={isManager}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none disabled:bg-slate-100 disabled:cursor-not-allowed"
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 disabled:bg-slate-100 disabled:cursor-not-allowed"
           >
             {isManager ? (
               assignedCinemaId ? (
@@ -149,11 +150,12 @@ export function AdminReportsPage() {
         </div>
 
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">Bộ Phim</label>
+          <label htmlFor="report-filter-movie" className="block font-semibold text-slate-700 mb-1">Bộ Phim</label>
           <select
+            id="report-filter-movie"
             value={selectedMovieId}
             onChange={(e) => setSelectedMovieId(e.target.value)}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none"
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
           >
             <option value="">Tất cả các phim</option>
             {movies.map((m) => (
@@ -163,22 +165,24 @@ export function AdminReportsPage() {
         </div>
 
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">Từ ngày</label>
+          <label htmlFor="report-filter-start-date" className="block font-semibold text-slate-700 mb-1">Từ ngày</label>
           <input
+            id="report-filter-start-date"
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none"
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
           />
         </div>
 
         <div>
-          <label className="block font-semibold text-slate-700 mb-1">Đến ngày</label>
+          <label htmlFor="report-filter-end-date" className="block font-semibold text-slate-700 mb-1">Đến ngày</label>
           <input
+            id="report-filter-end-date"
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none"
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
           />
         </div>
       </div>
@@ -239,11 +243,13 @@ export function AdminReportsPage() {
       </div>
 
       {/* Tabs Switcher: Doanh Thu vs Tỷ Lệ Lấp Đầy */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-2" role="tablist" aria-label="Loại báo cáo">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'revenue'}
           onClick={() => setActiveTab('revenue')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
             activeTab === 'revenue'
               ? 'bg-blue-600 text-white shadow-xs'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
@@ -253,8 +259,10 @@ export function AdminReportsPage() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'occupancy'}
           onClick={() => setActiveTab('occupancy')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
             activeTab === 'occupancy'
               ? 'bg-blue-600 text-white shadow-xs'
               : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'

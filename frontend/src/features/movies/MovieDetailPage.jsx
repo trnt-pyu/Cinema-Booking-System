@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { getMovieById, getShowtimes, getCinemas } from './movie.api.js';
 import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx';
 import { formatVnd } from '../../lib/format.js';
+import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export function MovieDetailPage() {
   const { id } = useParams();
@@ -158,7 +159,10 @@ export function MovieDetailPage() {
                 <img
                   src={movie.posterUrl}
                   alt={`Poster phim ${movie.title}`}
-                  loading="lazy"
+                  width={300}
+                  height={450}
+                  fetchPriority="high"
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -372,29 +376,21 @@ export function MovieDetailPage() {
       </section>
 
       {/* Trailer Modal */}
-      {showTrailer && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 rounded-2xl max-w-3xl w-full p-4 relative text-white border border-slate-800 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="font-bold text-sm">Trailer: {movie.title}</h3>
-              <button
-                type="button"
-                onClick={() => setShowTrailer(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg"
-                aria-label="Đóng trailer"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="aspect-video w-full mt-3 bg-black rounded-lg overflow-hidden flex items-center justify-center">
-              <p className="text-xs text-slate-400 text-center p-6">
-                🎬 Trình phát trailer mẫu cho <strong>{movie.title}</strong>.<br />
-                Đường dẫn liên kết: <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">{movie.trailerUrl}</a>
-              </p>
-            </div>
-          </div>
+      <Dialog
+        open={showTrailer}
+        onClose={() => setShowTrailer(false)}
+        className="max-w-3xl bg-slate-900 border-slate-800 text-white p-4"
+      >
+        <DialogHeader className="pb-3 border-b border-slate-800 mb-3">
+          <DialogTitle className="text-sm font-bold text-white">Trailer: {movie.title}</DialogTitle>
+        </DialogHeader>
+        <div className="aspect-video w-full bg-black rounded-lg overflow-hidden flex items-center justify-center">
+          <p className="text-xs text-slate-400 text-center p-6">
+            🎬 Trình phát trailer mẫu cho <strong>{movie.title}</strong>.<br />
+            Đường dẫn liên kết: <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">{movie.trailerUrl}</a>
+          </p>
         </div>
-      )}
+      </Dialog>
     </div>
   );
 }
