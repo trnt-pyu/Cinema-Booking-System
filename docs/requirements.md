@@ -38,8 +38,7 @@ Mọi endpoint cần bảo vệ phải kiểm tra quyền trên server. Staff v�
 ### 3.2. Quản lý rạp, phim và suất chiếu
 
 - Admin quản lý cụm rạp, phòng chiếu và sơ đồ ghế.
-- Hỗ trợ ghế thường, VIP và ghế đôi (ghế đôi bắt buộc phải được đặt và giữ theo cặp nguyên tử, không bán lẻ).
-- Admin quản lý phim, thông tin phim, bảng giá và suất chiếu.
+- Hỗ trợ ghế thường, VIP
 - Manager quản lý lịch chiếu và vận hành suất chiếu thuộc cụm rạp được phân công.
 - Kiểm tra để tránh trùng lịch chiếu trong cùng một phòng (thời gian chiếm phòng = thời lượng phim + 15 phút dọn vệ sinh).
 - Hỗ trợ các trạng thái vận hành suất chiếu: `draft`, `on_sale`, `started`, `completed`.

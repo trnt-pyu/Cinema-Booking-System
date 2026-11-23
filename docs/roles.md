@@ -10,7 +10,7 @@
 |---|---|---|---|
 | A | Đan Thần | Authentication, Cinema, RBAC, Shared Design System | Chưa cập nhật |
 | B | Ngô Trung Nghĩa (@NgoTrungNghia) | Movie, Showtime, Pricing, Reports, Layout | 6 ngày (B-01 đến B-09) |
-| C | Hoàng Anh | Booking, SeatMap, Seat Hold, Payment, Checkout | Chưa cập nhật |
+| C | Hoàng Anh (@ciroz217) | Booking, SeatMap, Seat Hold, Payment, Checkout | 3 ngày |
 | D | Trâm | Ticket, Check-in, Email, Docker, CI/CD, Cloud, Logging | Chưa cập nhật |
 
 Mỗi thành viên chịu trách nhiệm chính cho module của mình, bao gồm phần backend, frontend liên quan, cơ sở dữ liệu, API Contract, kiểm thử và tài liệu. Các phần tích hợp chung cần được review bởi những người có liên quan.
