@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
@@ -12,6 +13,9 @@ import {
 } from '../src/modules/showtime/showtime.schema.js';
 import { toShowtimeDto, toPriceDto } from '../src/modules/showtime/showtime.mapper.js';
 import { ShowtimeService } from '../src/modules/showtime/showtime.service.js';
+import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
+
+const adminAuth = bearer({ role: 'admin' });
 
 describe('Showtime & Price Schema Validation', () => {
   it('validates listShowtimesQuerySchema defaults', () => {
@@ -310,22 +314,116 @@ describe('ShowtimeService Domain Logic (Overlap Conflict & Creation)', () => {
     expect(endObj.getTime() - startObj.getTime()).toBe(120 * 60 * 1000);
   });
 
-  it('updates showtime status and price', async () => {
-    const statusRes = await service.updateShowtimeStatus(existingShowtimeId, 'completed');
-    expect(statusRes.data.status).toBe('completed');
+  it('updates showtime status step-by-step and updates price', async () => {
+    // existingShowtimeId starts as 'on_sale': must move on_sale -> started -> completed
+    const startedRes = await service.updateShowtimeStatus(existingShowtimeId, 'started');
+    expect(startedRes.data.status).toBe('started');
+
+    const completedRes = await service.updateShowtimeStatus(existingShowtimeId, 'completed');
+    expect(completedRes.data.status).toBe('completed');
 
     const priceRes = await service.updatePrice('p-01', { amountVnd: 95000 });
     expect(priceRes.data.amountVnd).toBe(95000);
   });
 
-  it('validates movie and room existence on updateShowtime', async () => {
+  it('enforces strict status transition flow draft -> on_sale -> started -> completed', async () => {
+    // Create a draft showtime after buffer
+    const created = await service.createShowtime({
+      movieId,
+      roomId,
+      startsAt: '2026-11-20T17:00:00+07:00',
+      status: 'draft',
+    });
+    const draftId = created.data.id;
+
+    // Skipping steps from draft -> started or draft -> completed must fail with 422
+    await expect(service.updateShowtimeStatus(draftId, 'started'))
+      .rejects.toMatchObject({ code: 'INVALID_STATUS_TRANSITION', status: 422 });
+    await expect(service.updateShowtimeStatus(draftId, 'completed'))
+      .rejects.toMatchObject({ code: 'INVALID_STATUS_TRANSITION', status: 422 });
+    // Repeating same status must fail
+    await expect(service.updateShowtimeStatus(draftId, 'draft'))
+      .rejects.toMatchObject({ code: 'INVALID_STATUS_TRANSITION', status: 422 });
+
+    // Valid step: draft -> on_sale
+    const onSale = await service.updateShowtimeStatus(draftId, 'on_sale');
+    expect(onSale.data.status).toBe('on_sale');
+
+    // Skipping on_sale -> completed or going backwards on_sale -> draft must fail
+    await expect(service.updateShowtimeStatus(draftId, 'completed'))
+      .rejects.toMatchObject({ code: 'INVALID_STATUS_TRANSITION', status: 422 });
+    await expect(service.updateShowtimeStatus(draftId, 'draft'))
+      .rejects.toMatchObject({ code: 'INVALID_STATUS_TRANSITION', status: 422 });
+
+    // Valid steps: on_sale -> started -> completed
+    await service.updateShowtimeStatus(draftId, 'started');
+    await service.updateShowtimeStatus(draftId, 'completed');
+
+    // Terminal state 'completed' cannot transition anywhere
+    await expect(service.updateShowtimeStatus(draftId, 'started'))
+      .rejects.toMatchObject({ code: 'INVALID_STATUS_TRANSITION', status: 422 });
+  });
+
+  it('prevents double-booking when concurrent requests schedule overlapping showtimes in the same room', async () => {
+    // Inject artificial async delay into checkOverlap & insert to expose race conditions if unserialized
+    const origCheck = mockRepo.checkOverlap;
+    const origCreate = mockRepo.createShowtimeWithSeatsAndPrices;
+    mockRepo.checkOverlap = async (args) => {
+      await delay(15);
+      return origCheck(args);
+    };
+    mockRepo.createShowtimeWithSeatsAndPrices = async (args) => {
+      await delay(15);
+      return origCreate(args);
+    };
+
+    const results = await Promise.allSettled([
+      service.createShowtime({
+        movieId,
+        roomId,
+        startsAt: '2026-11-20T18:00:00+07:00',
+      }),
+      service.createShowtime({
+        movieId,
+        roomId,
+        startsAt: '2026-11-20T18:30:00+07:00',
+      }),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toMatchObject({ code: 'SHOWTIME_OVERLAP', status: 409 });
+  });
+
+  it('validates movie and room existence on updateShowtime and blocks room change when on_sale or seats are held/booked', async () => {
     await expect(service.updateShowtime(existingShowtimeId, {
       movieId: '00000000-0000-0000-0000-000000000000',
     })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
 
+    // existingShowtimeId is 'on_sale' => changing room must be rejected with 409 ROOM_CHANGE_NOT_ALLOWED
     await expect(service.updateShowtime(existingShowtimeId, {
       roomId: '00000000-0000-0000-0000-000000000000',
+    })).rejects.toMatchObject({ code: 'ROOM_CHANGE_NOT_ALLOWED', status: 409 });
+
+    // Draft showtime: unknown target room returns 404, active seats/bookings returns 409
+    const draft = await service.createShowtime({
+      movieId,
+      roomId,
+      startsAt: '2026-11-20T21:00:00+07:00',
+      status: 'draft',
+    });
+    await expect(service.updateShowtime(draft.data.id, {
+      roomId: '00000000-0000-0000-0000-000000000000',
     })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
+
+    const room2Id = '77777777-7777-4777-8777-777777777777';
+    mockRepo.rooms.push({ id: room2Id, name: 'Phòng 2', cinema_id: 'cn-01', cinema_name: 'CGV' });
+    mockRepo.hasActiveSeatsOrBookings = async () => true;
+    await expect(service.updateShowtime(draft.data.id, {
+      roomId: room2Id,
+    })).rejects.toMatchObject({ code: 'ROOM_CHANGE_NOT_ALLOWED', status: 409 });
   });
 });
 
@@ -443,6 +541,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
 
     const showtimeService = new ShowtimeService(mockRepo);
     app = createApp();
+    app.locals.jwtSecret = TEST_JWT_SECRET;
     app.set('showtimeService', showtimeService);
   });
 
@@ -473,6 +572,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
     // Starting at 15:30 -> overlap!
     const res = await request(app)
       .post('/api/v1/showtimes')
+      .set('Authorization', adminAuth)
       .send({
         movieId,
         roomId,
@@ -488,6 +588,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
     // 16:20 is after 16:00 + 15m cleaning buffer
     const res = await request(app)
       .post('/api/v1/showtimes')
+      .set('Authorization', adminAuth)
       .send({
         movieId,
         roomId,
@@ -506,6 +607,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
   it('PATCH /api/v1/showtimes/:id/status updates status', async () => {
     const res = await request(app)
       .patch(`/api/v1/showtimes/${showtimeId}/status`)
+      .set('Authorization', adminAuth)
       .send({ status: 'started' });
 
     expect(res.status).toBe(200);
@@ -522,6 +624,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
   it('POST /api/v1/prices creates new price tier', async () => {
     const res = await request(app)
       .post('/api/v1/prices')
+      .set('Authorization', adminAuth)
       .send({
         showtimeId,
         seatType: 'vip',
@@ -535,9 +638,73 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
   it('PATCH /api/v1/prices/:id updates price amount', async () => {
     const res = await request(app)
       .patch(`/api/v1/prices/${priceId}`)
+      .set('Authorization', adminAuth)
       .send({ amountVnd: 90000 });
 
     expect(res.status).toBe(200);
     expect(res.body.data.amountVnd).toBe(90000);
+  });
+
+  it('enforces JWT authentication, role check, manager cinema scope, and status flow', async () => {
+    const noToken = await request(app).post('/api/v1/showtimes').send({});
+    expect(noToken.status).toBe(401);
+
+    const customer = await request(app)
+      .post('/api/v1/showtimes')
+      .set('Authorization', bearer({ role: 'customer' }))
+      .send({});
+    expect(customer.status).toBe(403);
+    expect(customer.body.error.code).toBe('FORBIDDEN_ROLE');
+
+    // Manager of cinema cn-other cannot mutate showtime in cn-01
+    const otherManager = bearer({ role: 'manager', cinemaId: 'cn-other' });
+    const crossCinema = await request(app)
+      .patch(`/api/v1/showtimes/${showtimeId}/status`)
+      .set('Authorization', otherManager)
+      .send({ status: 'started' });
+    expect(crossCinema.status).toBe(403);
+    expect(crossCinema.body.error.code).toBe('FORBIDDEN_CINEMA_SCOPE');
+
+    // Manager of cn-01 cannot move an on_sale showtime backwards to draft or skip to completed
+    const ownManager = bearer({ role: 'manager', cinemaId: 'cn-01' });
+    const backward = await request(app)
+      .patch(`/api/v1/showtimes/${showtimeId}/status`)
+      .set('Authorization', ownManager)
+      .send({ status: 'draft' });
+    expect(backward.status).toBe(422);
+    expect(backward.body.error.code).toBe('INVALID_STATUS_TRANSITION');
+
+    const skipped = await request(app)
+      .patch(`/api/v1/showtimes/${showtimeId}/status`)
+      .set('Authorization', ownManager)
+      .send({ status: 'completed' });
+    expect(skipped.status).toBe(422);
+    expect(skipped.body.error.code).toBe('INVALID_STATUS_TRANSITION');
+  });
+
+  it('POST /api/v1/showtimes handles concurrent overlapping requests with exactly one 201 and one 409 SHOWTIME_OVERLAP', async () => {
+    const [res1, res2] = await Promise.all([
+      request(app)
+        .post('/api/v1/showtimes')
+        .set('Authorization', adminAuth)
+        .send({
+          movieId,
+          roomId,
+          startsAt: '2026-11-20T19:00:00+07:00',
+        }),
+      request(app)
+        .post('/api/v1/showtimes')
+        .set('Authorization', adminAuth)
+        .send({
+          movieId,
+          roomId,
+          startsAt: '2026-11-20T19:30:00+07:00',
+        }),
+    ]);
+
+    const statuses = [res1.status, res2.status].sort((a, b) => a - b);
+    expect(statuses).toEqual([201, 409]);
+    const conflictRes = res1.status === 409 ? res1 : res2;
+    expect(conflictRes.body.error.code).toBe('SHOWTIME_OVERLAP');
   });
 });

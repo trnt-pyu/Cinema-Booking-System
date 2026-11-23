@@ -14,10 +14,13 @@ function getService(req) {
   return new ReportService(repo);
 }
 
+// Phạm vi truy cập CHỈ lấy từ JWT đã được middleware `authenticate` xác minh.
+// Không đọc header do client tự gửi và không mặc định quyền Admin.
 function getUserScope(req) {
-  const role = req.user?.role || req.headers['x-user-role'] || 'admin';
-  const cinemaId = req.user?.cinemaId || req.headers['x-cinema-id'] || null;
-  return { role, cinemaId };
+  return {
+    role: req.user?.role ?? null,
+    cinemaId: req.user?.cinemaId ?? null,
+  };
 }
 
 function handleZodError(res, error) {

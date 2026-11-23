@@ -1,10 +1,15 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useOutletContext } from 'react-router';
 import { getAdminShowtimes, updateShowtimePrices } from './admin.api.js';
 import { formatVnd } from '../../lib/format.js';
 
 export function AdminPricesPage() {
   const queryClient = useQueryClient();
+  const context = useOutletContext() || {};
+  const currentRole = context.currentRole || 'admin';
+  const assignedCinemaId = context.assignedCinemaId || '';
+  const effectiveCinemaId = currentRole === 'manager' ? (assignedCinemaId || undefined) : undefined;
   const [editingShowtime, setEditingShowtime] = useState(null);
   const [standardPrice, setStandardPrice] = useState(90000);
   const [vipPrice, setVipPrice] = useState(120000);
@@ -18,8 +23,8 @@ export function AdminPricesPage() {
   };
 
   const { data: showtimes = [], isLoading, isError: pricesFailed, error: pricesError } = useQuery({
-    queryKey: ['admin-showtimes-prices'],
-    queryFn: () => getAdminShowtimes(),
+    queryKey: ['admin-showtimes-prices', effectiveCinemaId],
+    queryFn: () => getAdminShowtimes({ cinemaId: effectiveCinemaId }),
   });
 
   const mutation = useMutation({
