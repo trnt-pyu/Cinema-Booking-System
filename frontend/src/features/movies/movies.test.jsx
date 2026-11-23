@@ -106,15 +106,15 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
     it('renders AgeRatingBadge with correct label and colors', () => {
       const htmlP = renderToStaticMarkup(<AgeRatingBadge rating="P" />);
       expect(htmlP).toContain('P');
-      expect(htmlP).toContain('bg-emerald-600');
+      expect(htmlP).toContain('bg-emerald-700');
 
       const htmlT18 = renderToStaticMarkup(<AgeRatingBadge rating="T18" />);
       expect(htmlT18).toContain('T18');
-      expect(htmlT18).toContain('bg-rose-600');
+      expect(htmlT18).toContain('bg-rose-700');
 
       const htmlT16 = renderToStaticMarkup(<AgeRatingBadge rating="T16" />);
       expect(htmlT16).toContain('T16');
-      expect(htmlT16).toContain('bg-orange-600');
+      expect(htmlT16).toContain('bg-orange-700');
     });
 
     it('renders FormatBadge with 2D, 3D, and IMAX styles', () => {

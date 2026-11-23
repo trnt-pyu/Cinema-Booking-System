@@ -359,7 +359,7 @@ export function AdminShowtimesPage() {
       <Dialog
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        className="max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl"
+        className="mx-4 max-w-xl max-h-[90vh] overflow-y-auto"
       >
         <DialogHeader className="pb-3 border-b border-slate-100 mb-4">
           <DialogTitle className="font-bold text-base text-slate-900">
@@ -470,7 +470,7 @@ export function AdminShowtimesPage() {
                 onChange={(e) => setFormBufferMin(e.target.value)}
                 className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
               />
-              <span className="text-[10px] text-slate-400 mt-0.5 block">Mặc định 15 phút đệm dọn dẹp</span>
+              <span className="text-[10px] text-slate-600 mt-0.5 block">Mặc định 15 phút đệm dọn dẹp</span>
             </div>
           </div>
 

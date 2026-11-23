@@ -8,6 +8,7 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
   const [results, setResults] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef(null);
   const navigate = useNavigate();
 
@@ -26,6 +27,7 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
       try {
         const res = await searchMovies(trimmed, 5);
         setResults(res?.data || []);
+        setActiveIndex(-1);
         setIsOpen(true);
       } catch (_err) {
         setResults([]);
@@ -78,7 +80,19 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
             if (results.length > 0) setIsOpen(true);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setIsOpen(false);
+            if (e.key === 'Escape') {
+              setIsOpen(false);
+              setActiveIndex(-1);
+            } else if (e.key === 'ArrowDown' && isOpen && results.length > 0) {
+              e.preventDefault();
+              setActiveIndex((prev) => (prev + 1) % results.length);
+            } else if (e.key === 'ArrowUp' && isOpen && results.length > 0) {
+              e.preventDefault();
+              setActiveIndex((prev) => (prev <= 0 ? results.length - 1 : prev - 1));
+            } else if (e.key === 'Enter' && isOpen && activeIndex >= 0 && results[activeIndex]) {
+              e.preventDefault();
+              handleSelectMovie(results[activeIndex].id);
+            }
           }}
           placeholder={placeholder}
           role="combobox"
@@ -86,6 +100,7 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
           aria-expanded={isOpen}
           aria-autocomplete="list"
           aria-controls={isOpen ? 'movie-search-listbox' : undefined}
+          aria-activedescendant={isOpen && activeIndex >= 0 && results[activeIndex] ? `movie-option-${results[activeIndex].id}` : undefined}
           className="w-full pl-11 pr-10 py-3 bg-white text-slate-900 placeholder-slate-400 text-sm rounded-xl border border-slate-300 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-600 transition"
         />
 
@@ -131,12 +146,19 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
                 Gợi ý phim ({results.length})
               </div>
               <ul id="movie-search-listbox" className="max-h-80 overflow-y-auto" role="listbox">
-                {results.map((movie) => (
-                  <li key={movie.id} role="option" aria-selected="false">
+                {results.map((movie, idx) => (
+                  <li
+                    key={movie.id}
+                    id={`movie-option-${movie.id}`}
+                    role="option"
+                    aria-selected={idx === activeIndex}
+                  >
                     <button
                       type="button"
                       onClick={() => handleSelectMovie(movie.id)}
-                      className="w-full text-left px-3 py-2.5 flex items-center gap-3 hover:bg-slate-50 transition group"
+                      className={`w-full text-left px-3 py-2.5 flex items-center gap-3 hover:bg-slate-50 transition group ${
+                        idx === activeIndex ? 'bg-blue-50' : ''
+                      }`}
                     >
                       {/* Thumbnail Poster */}
                       <div className="w-12 h-16 rounded-md overflow-hidden bg-slate-200 shrink-0 border border-slate-200">

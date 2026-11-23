@@ -33,6 +33,7 @@ export function MovieDetailPage() {
   const [selectedDate, setSelectedDate] = useState(dateOptions[0].date);
   const [selectedCinemaId, setSelectedCinemaId] = useState('');
   const [showTrailer, setShowTrailer] = useState(false);
+  const [posterError, setPosterError] = useState(false);
 
   // Query Movie Detail
   const {
@@ -155,7 +156,7 @@ export function MovieDetailPage() {
           {/* Poster Column */}
           <div className="md:col-span-4 lg:col-span-3">
             <div className="relative aspect-2/3 rounded-xl overflow-hidden shadow-md bg-slate-100 border border-slate-200">
-              {movie.posterUrl ? (
+              {movie.posterUrl && !posterError ? (
                 <img
                   src={movie.posterUrl}
                   alt={`Poster phim ${movie.title}`}
@@ -163,10 +164,14 @@ export function MovieDetailPage() {
                   height={450}
                   fetchPriority="high"
                   decoding="async"
+                  onError={() => setPosterError(true)}
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-4xl">🎬</div>
+                <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-blue-950 to-indigo-950 text-slate-200 p-4 text-center">
+                  <span className="text-4xl mb-2" aria-hidden="true">🎬</span>
+                  <span className="text-xs font-semibold">{movie.title}</span>
+                </div>
               )}
               <div className="absolute top-3 left-3">
                 <AgeRatingBadge rating={movie.rating} size="md" />
@@ -243,7 +248,7 @@ export function MovieDetailPage() {
               <div className="pt-4 border-t border-slate-100 flex items-center gap-4">
                 <a
                   href="#showtimes"
-                  className="px-6 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-md hover:bg-blue-700 transition"
+                  className="px-6 py-3 rounded-xl bg-blue-700 !text-white text-sm font-bold shadow-md hover:bg-blue-800 transition"
                 >
                   🎟️ Xem Lịch Chiếu & Đặt Vé
                 </a>

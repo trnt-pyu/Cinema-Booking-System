@@ -92,11 +92,10 @@ export function HomePage() {
               role="tab"
               aria-selected={activeTab === 'now_showing'}
               onClick={() => setActiveTab('now_showing')}
-              className={`px-3 py-1.5 rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-                activeTab === 'now_showing'
-                  ? 'bg-white text-blue-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-3 py-1.5 rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${activeTab === 'now_showing'
+                ? 'bg-white text-blue-600 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               🎬 Đang Chiếu
             </button>
@@ -105,11 +104,10 @@ export function HomePage() {
               role="tab"
               aria-selected={activeTab === 'coming_soon'}
               onClick={() => setActiveTab('coming_soon')}
-              className={`px-3 py-1.5 rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-                activeTab === 'coming_soon'
-                  ? 'bg-white text-purple-600 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-3 py-1.5 rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${activeTab === 'coming_soon'
+                ? 'bg-white text-purple-600 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               ✨ Sắp Chiếu
             </button>

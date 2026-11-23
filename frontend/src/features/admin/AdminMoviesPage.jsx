@@ -295,7 +295,7 @@ export function AdminMoviesPage() {
       <Dialog
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl"
+        className="mx-4 max-w-2xl max-h-[90vh] overflow-y-auto"
       >
         <DialogHeader className="pb-4 border-b border-slate-100 mb-4">
           <DialogTitle className="font-bold text-base text-slate-900">
@@ -312,6 +312,7 @@ export function AdminMoviesPage() {
               <input
                 id="admin-movie-title"
                 type="text"
+                aria-invalid={Boolean(formErrors.title)}
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
@@ -327,6 +328,7 @@ export function AdminMoviesPage() {
               <input
                 id="admin-movie-duration"
                 type="number"
+                aria-invalid={Boolean(formErrors.durationMinutes)}
                 value={formData.durationMinutes}
                 onChange={(e) => setFormData({ ...formData, durationMinutes: Number(e.target.value) })}
                 className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
@@ -487,20 +489,20 @@ export function AdminMoviesPage() {
       <Dialog
         open={Boolean(deletingId)}
         onClose={() => setDeletingId(null)}
-        className="max-w-sm rounded-2xl text-center"
+        className="mx-4 max-w-sm text-center"
       >
         <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3 text-xl" aria-hidden="true">
           ⚠️
         </div>
         <DialogTitle className="font-bold text-base text-slate-900">Xác nhận xóa phim?</DialogTitle>
-        <p className="text-xs text-slate-500 mt-2">
+        <p className="text-xs text-slate-600 mt-2">
           Hành động này sẽ gỡ bỏ bộ phim khỏi danh mục hệ thống. Bạn có chắc chắn muốn tiếp tục?
         </p>
         <div className="mt-5 flex items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => setDeletingId(null)}
-            className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+            className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
           >
             Hủy bỏ
           </button>
@@ -508,7 +510,7 @@ export function AdminMoviesPage() {
             type="button"
             onClick={() => deleteMutation.mutate(deletingId)}
             disabled={deleteMutation.isPending}
-            className="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 shadow-xs"
+            className="px-4 py-2 rounded-lg bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 shadow-xs"
           >
             {deleteMutation.isPending ? 'Đang xóa...' : 'Xóa Phim'}
           </button>

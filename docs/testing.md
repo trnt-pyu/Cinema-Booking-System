@@ -89,24 +89,29 @@ Trong phạm vi Issue #22, Role B đã triển khai tách bundle theo route, s�
 
 ### 4.1. Danh Sách Tối Ưu Đã Thực Hiện
 
-1. **Tách bundle theo route (`frontend/src/app/router.jsx`):** Chuyển toàn bộ các trang thứ cấp (`DashboardLayout`, `MovieListPage`, `MovieDetailPage`, `AdminMoviesPage`, `AdminShowtimesPage`, `AdminPricesPage`, `AdminReportsPage`, `TicketLookupPage`, `TicketDetailPage`, `SeatMapPreview`, `UiShowcase`, `CinemaPlaceholder`, `AdminPlaceholder`) sang `React.lazy` + `Suspense` với fallback dùng chung `<LoadingState />`, giữ `PublicLayout` và `HomePage` tải trực tiếp để tối ưu LCP trang chủ.
-2. **Tối ưu ảnh & chống Layout Shift (`MovieCard.jsx`, `MovieDetailPage.jsx`):** Bổ sung `width={300}` `height={450}` `decoding="async"` trên ảnh poster; bỏ `loading="lazy"` ở poster chính above-the-fold trên `MovieDetailPage` và gắn `fetchPriority="high"` để giữ CLS = `0` và tối ưu LCP.
-3. **Chuẩn hóa Modal & Trợ năng bàn phím (`AdminMoviesPage.jsx`, `AdminShowtimesPage.jsx`, `AdminPricesPage.jsx`, `MovieDetailPage.jsx`):** Chuyển toàn bộ modal tự viết sang shared component `<Dialog>` (`@/components/ui/dialog`) hỗ trợ `Escape`, click-outside backdrop, `role="dialog"`, `aria-modal="true"` và nút đóng có `aria-label`.
-4. **Liên kết Label, Focus Ring & ARIA (`PublicLayout.jsx`, `MovieSearchBar.jsx`, `Admin*.jsx`, `HomePage.jsx`):**
+1. **Tách bundle theo route (`frontend/src/app/router.jsx`):** Tách toàn bộ 13 trang thứ cấp (`DashboardLayout`, `MovieListPage`, `MovieDetailPage`, `AdminMoviesPage`, `AdminShowtimesPage`, `AdminPricesPage`, `AdminReportsPage`, `TicketLookupPage`, `TicketDetailPage`, `SeatMapPreview`, `UiShowcase`, `CinemaPlaceholder`, `AdminPlaceholder`) qua helper `lazyNamed` (`React.lazy`) + `Suspense` với fallback dùng chung `<LoadingState />`; giữ `PublicLayout` và `HomePage` tải trực tiếp để tối ưu LCP trang chủ.
+2. **Tối ưu ảnh, chống Layout Shift & xử lý lỗi tải ảnh (`MovieCard.jsx`, `MovieDetailPage.jsx`, `01_movie_catalog.cjs`):** Bổ sung `width={300}` `height={450}` `decoding="async"` và fallback `onError` trên poster; bỏ `loading="lazy"` ở poster chính above-the-fold trên `MovieDetailPage` và gắn `fetchPriority="high"` để giữ CLS = `0`; thay thế URL poster bị hỏng của *Kung Fu Panda 4*.
+3. **Chuẩn hóa Modal & Trợ năng bàn phím (`AdminMoviesPage.jsx`, `AdminShowtimesPage.jsx`, `AdminPricesPage.jsx`, `MovieDetailPage.jsx`):** Chuyển toàn bộ modal tự viết sang shared component `<Dialog>` (`@/components/ui/dialog`, giữ token `rounded-xl` + `mx-4` an toàn trên mobile `360px`) hỗ trợ `Escape`, click-outside backdrop, `role="dialog"`, `aria-modal="true"` và nút đóng có `aria-label`.
+4. **Liên kết Label, Focus Ring, Combobox & Tương phản WCAG AA (`PublicLayout.jsx`, `MovieSearchBar.jsx`, `MovieBadges.jsx`, `Admin*.jsx`, `HomePage.jsx`):**
    - Thêm skip-to-main link (`#main-content`), `aria-label` cho ô tìm kiếm nhanh và sửa heading footer từ `<h4>` sang `<h2>` đúng thứ tự phân cấp.
-   - Bổ sung `role="combobox"` + `aria-controls` cho `MovieSearchBar` và `role="tablist"`/`role="tab"`/`aria-selected` cho tab báo cáo ở `AdminReportsPage`.
-   - Gắn đầy đủ `htmlFor`/`id` cho các trường form/filter trên 4 trang Admin và khôi phục `focus:ring-2` rõ ràng trên mọi `input`/`select`.
-   - Cải thiện tương phản màu văn bản phụ ở footer và thẻ phim (`text-slate-300` trên nền tối, `text-slate-600` trên nền sáng).
+   - Bổ sung `role="combobox"`, `aria-controls`, `aria-activedescendant` và điều hướng bàn phím `ArrowUp`/`ArrowDown`/`Enter`/`Escape` cho `MovieSearchBar`; thêm `role="tablist"`/`role="tab"`/`aria-selected` cho tab báo cáo ở `AdminReportsPage`.
+   - Gắn đầy đủ `htmlFor`/`id`, `aria-invalid` cho trường lỗi và khôi phục `focus:ring-2` rõ ràng trên mọi `input`/`select` của 4 trang Admin.
+   - Nâng tương phản màu đạt **WCAG AA (`>= 4.5:1`)**: nút `Đặt Vé` / `Xem Lịch Chiếu` (`bg-blue-700 !text-white`), huy hiệu độ tuổi (`-700`), văn bản phụ ở footer (`text-slate-300` trên nền tối) và thẻ phim/form (`text-slate-600` trên nền sáng).
 5. **Xử lý Error State & Metadata (`HomePage.jsx`, `frontend/index.html`):** Hiển thị shared `<ErrorState onRetry={...} />` khi `getMovies` ở trang chủ lỗi thay vì hiển thị nhầm trạng thái rỗng; bổ sung `<meta name="description">` chuẩn SEO.
 
 ### 4.2. Ma Trận Kiểm Thử Responsive & Bằng Chứng Ảnh (`360px` – `768px` – `1280px`)
 
-| Màn hình / Tính năng                                                 | Mobile (`360px`) | Tablet (`768px`) | Desktop (`1280px`) | Bằng chứng (`docs/evidence/B-08/`) | Kết quả |
-| -------------------------------------------------------------------- | ---------------- | ---------------- | ------------------ | ---------------------------------- | :-----: |
-| **Trang chủ (`/`)**                                                  | 1 cột, menu hamburger, không overflow ngang | 2–3 cột, hero co giãn | 4 cột phim, thanh tìm kiếm & điều hướng đầy đủ | `home-360.png`, `home-768.png`, `home-1280.png` | **PASS** |
-| **Danh mục Phim (`/movies`)**                                        | 1 cột phim, bộ lọc xếp dọc | 2–3 cột phim | 4 cột phim, bộ lọc 4 cột | `movies-360.png`, `movies-1280.png` | **PASS** |
-| **Quản trị Phim & Suất chiếu (`/admin/movies`, `/admin/showtimes`)** | Bảng cuộn ngang `overflow-x-auto`, `Dialog` cuộn dọc `max-h-[90vh]` | Sidebar thu gọn, bảng rõ cột | Bảng rộng đầy đủ thao tác | `admin-movies-768.png` | **PASS** |
-| **Báo cáo Thống kê (`/admin/reports`)**                              | 4 KPI xếp dọc 1 cột | 4 KPI chia 2 cột | 4 KPI dàn hàng ngang 4 cột | `admin-reports-1280.png` | **PASS** |
+*(Theo `docs/requirements.md` §7.4: trang khách hàng kiểm tra ở `360px`/`768px`/`1280px`; các trang quản trị sử dụng từ máy tính bảng `768px` trở lên).*
+
+| Màn hình / Tính năng | Viewports đã chụp | Bằng chứng (`docs/evidence/B-08/`) | Kết quả |
+| --- | --- | --- | :-----: |
+| **Trang chủ (`/`)** | `360px`, `768px`, `1280px` | `home-360.png`, `home-768.png`, `home-1280.png` | **PASS** |
+| **Danh mục Phim (`/movies`)** | `360px`, `768px`, `1280px` | `movies-360.png`, `movies-768.png`, `movies-1280.png` | **PASS** |
+| **Chi tiết Phim & Lịch chiếu (`/movies/:id`)** | `360px`, `768px`, `1280px` | `movie-detail-360.png`, `movie-detail-768.png`, `movie-detail-1280.png` | **PASS** |
+| **Quản trị Phim (`/admin/movies`)** | `768px`, `1280px` | `admin-movies-768.png`, `admin-movies-1280.png` | **PASS** |
+| **Quản trị Suất chiếu (`/admin/showtimes`)** | `768px`, `1280px` | `admin-showtimes-768.png`, `admin-showtimes-1280.png` | **PASS** |
+| **Quản trị Bảng giá (`/admin/prices`)** | `768px`, `1280px` | `admin-prices-768.png`, `admin-prices-1280.png` | **PASS** |
+| **Báo cáo Thống kê (`/admin/reports`)** | `768px`, `1280px` | `admin-reports-768.png`, `admin-reports-1280.png` | **PASS** |
 
 ### 4.3. Đo Lường Bundle Size Trước / Sau Tối Ưu (Target $\le 250\text{ KB}$ gzip)
 
@@ -114,27 +119,25 @@ Kết quả thực tế từ `npm run build` (Vite 8.3.8) sau khi tách route la
 
 | Chỉ số | Trước tối ưu (`S-03`) | Sau tối ưu (`B-08`) | Mục tiêu | Kết quả |
 | --- | ---: | ---: | ---: | :--: |
-| Chunk entry chính (`index-*.js`) | 537.84 kB (`153.04 kB` gzip, cảnh báo > 500 kB) | **344.10 kB (`107.39 kB` gzip)** | $\le 250\text{ KB}$ gzip | **PASS** |
-| Tổng JS ban đầu cho trang `/` (`index` + `hooks` + `react` + runtime) | `153.04 kB` gzip (1 chunk đơn) | **`135.52 kB` gzip** (đã tách 15+ route chunks) | $\le 250\text{ KB}$ gzip | **PASS** |
+| Chunk entry chính (`index-*.js`) | 537.84 kB (`153.04 kB` gzip, cảnh báo > 500 kB) | **344.30 kB (`107.55 kB` gzip)** | $\le 250\text{ KB}$ gzip | **PASS** |
+| Tổng JS ban đầu cho trang `/` (`index` + `hooks` + `react` + runtime) | `153.04 kB` gzip (1 chunk đơn) | **`135.68 kB` gzip** (đã tách 15+ route chunks) | $\le 250\text{ KB}$ gzip | **PASS** |
 | Cảnh báo Vite chunk > 500 kB | Có cảnh báo | **Không còn cảnh báo** | Không cảnh báo | **PASS** |
 
 ### 4.4. Kết Quả Đo Thực Tế Lighthouse Desktop (Target Performance $\ge 80$)
 
-Đo thực tế trên bản production preview (`vite preview` kết nối PostgreSQL backend thật tại `http://127.0.0.1:4173/`) bằng **Lighthouse 13.6.0 (`--preset=desktop`)**, lưu tại `docs/evidence/B-08/lighthouse-home-desktop.json`:
+Đo thực tế trên bản production preview (`vite preview` kết nối PostgreSQL backend thật tại `http://127.0.0.1:4173/`) bằng **Lighthouse 13.6.0 (`--preset=desktop`)** — báo cáo JSON đầy đủ lưu tại `docs/evidence/B-08/lighthouse-home-desktop.json`:
 
 | Hạng mục / Chỉ số | Kết quả thực tế | Mục tiêu | Đánh giá |
 | --- | :---: | :---: | :---: |
-| **Performance** | **97 / 100** | $\ge 80$ | **PASS** |
-| **Accessibility** | **97 / 100** | WCAG AA | **PASS** |
+| **Performance** | **100 / 100** | $\ge 80$ | **PASS** |
+| **Accessibility** | **100 / 100** (0 lỗi audit) | WCAG AA | **PASS** |
 | **Best Practices** | **96 / 100** | — | **PASS** |
 | **SEO** | **92 / 100** | — | **PASS** |
-| First Contentful Paint (FCP) | **0.3 s** | — | Tốt |
-| Largest Contentful Paint (LCP) | **0.3 s** | — | Tốt |
-| Total Blocking Time (TBT) | **150 ms** | — | Tốt |
+| First Contentful Paint (FCP) | **0.2 s** | — | Tốt |
+| Largest Contentful Paint (LCP) | **0.2 s** | — | Tốt |
+| Total Blocking Time (TBT) | **70 ms** | — | Tốt |
 | Cumulative Layout Shift (CLS) | **0** | $\le 0.1$ | Tốt |
-| Speed Index (SI) | **0.8 s** | — | Tốt |
-
-*(Ghi chú minh bạch: `lighthouse-home-desktop.json` còn ghi nhận 1 audit `color-contrast` nhỏ trên badge `T16` `bg-orange-600` giữ nguyên để tương thích unit test hiện có và nút `Đặt Vé` kế thừa style liên kết; tổng điểm Accessibility đạt **97/100**).*
+| Speed Index (SI) | **0.6 s** | — | Tốt |
 
 ---
 

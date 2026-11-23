@@ -4,45 +4,23 @@ import { PublicLayout } from '../layouts/PublicLayout.jsx';
 import { HomePage } from '../features/home/HomePage.jsx';
 import { LoadingState } from '@/components/common/LoadingState';
 
-const DashboardLayout = lazy(() =>
-  import('../layouts/DashboardLayout.jsx').then((m) => ({ default: m.DashboardLayout }))
-);
-const CinemaPlaceholder = lazy(() =>
-  import('../features/auth/CinemaPlaceholder.jsx').then((m) => ({ default: m.CinemaPlaceholder }))
-);
-const MovieListPage = lazy(() =>
-  import('../features/movies/MovieListPage.jsx').then((m) => ({ default: m.MovieListPage }))
-);
-const MovieDetailPage = lazy(() =>
-  import('../features/movies/MovieDetailPage.jsx').then((m) => ({ default: m.MovieDetailPage }))
-);
-const SeatMapPreview = lazy(() =>
-  import('../features/booking/SeatMapPreview.jsx').then((m) => ({ default: m.SeatMapPreview }))
-);
-const TicketLookupPage = lazy(() =>
-  import('../features/tickets/TicketLookupPage.jsx').then((m) => ({ default: m.TicketLookupPage }))
-);
-const TicketDetailPage = lazy(() =>
-  import('../features/tickets/TicketDetailPage.jsx').then((m) => ({ default: m.TicketDetailPage }))
-);
-const UiShowcase = lazy(() =>
-  import('../features/showcase/UiShowcase.jsx').then((m) => ({ default: m.UiShowcase }))
-);
-const AdminPlaceholder = lazy(() =>
-  import('../features/admin/AdminPlaceholder.jsx').then((m) => ({ default: m.AdminPlaceholder }))
-);
-const AdminMoviesPage = lazy(() =>
-  import('../features/admin/AdminMoviesPage.jsx').then((m) => ({ default: m.AdminMoviesPage }))
-);
-const AdminShowtimesPage = lazy(() =>
-  import('../features/admin/AdminShowtimesPage.jsx').then((m) => ({ default: m.AdminShowtimesPage }))
-);
-const AdminPricesPage = lazy(() =>
-  import('../features/admin/AdminPricesPage.jsx').then((m) => ({ default: m.AdminPricesPage }))
-);
-const AdminReportsPage = lazy(() =>
-  import('../features/admin/AdminReportsPage.jsx').then((m) => ({ default: m.AdminReportsPage }))
-);
+function lazyNamed(loader, exportName) {
+  return lazy(() => loader().then((m) => ({ default: m[exportName] })));
+}
+
+const DashboardLayout = lazyNamed(() => import('../layouts/DashboardLayout.jsx'), 'DashboardLayout');
+const CinemaPlaceholder = lazyNamed(() => import('../features/auth/CinemaPlaceholder.jsx'), 'CinemaPlaceholder');
+const MovieListPage = lazyNamed(() => import('../features/movies/MovieListPage.jsx'), 'MovieListPage');
+const MovieDetailPage = lazyNamed(() => import('../features/movies/MovieDetailPage.jsx'), 'MovieDetailPage');
+const SeatMapPreview = lazyNamed(() => import('../features/booking/SeatMapPreview.jsx'), 'SeatMapPreview');
+const TicketLookupPage = lazyNamed(() => import('../features/tickets/TicketLookupPage.jsx'), 'TicketLookupPage');
+const TicketDetailPage = lazyNamed(() => import('../features/tickets/TicketDetailPage.jsx'), 'TicketDetailPage');
+const UiShowcase = lazyNamed(() => import('../features/showcase/UiShowcase.jsx'), 'UiShowcase');
+const AdminPlaceholder = lazyNamed(() => import('../features/admin/AdminPlaceholder.jsx'), 'AdminPlaceholder');
+const AdminMoviesPage = lazyNamed(() => import('../features/admin/AdminMoviesPage.jsx'), 'AdminMoviesPage');
+const AdminShowtimesPage = lazyNamed(() => import('../features/admin/AdminShowtimesPage.jsx'), 'AdminShowtimesPage');
+const AdminPricesPage = lazyNamed(() => import('../features/admin/AdminPricesPage.jsx'), 'AdminPricesPage');
+const AdminReportsPage = lazyNamed(() => import('../features/admin/AdminReportsPage.jsx'), 'AdminReportsPage');
 
 function withSuspense(element, message = 'Đang tải trang...') {
   return <Suspense fallback={<LoadingState message={message} />}>{element}</Suspense>;
