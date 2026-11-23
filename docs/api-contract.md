@@ -253,7 +253,7 @@ Logout không yêu cầu Bearer Access Token: request được xác thực bằn
 
 | Method | Endpoint                          | Quyền hạn      | Mô tả                                                                                                                                           |
 | ------ | --------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/showtimes/:id/seats`     | Public         | Lấy sơ đồ ghế suất chiếu và trạng thái thời gian thực (`available`, `held`, `booked`)                                                           |
+| `GET`  | `/api/v1/showtimes/:id/seats`     | Public         | Lấy sơ đồ ghế suất chiếu và trạng thái thời gian thực (`available`, `held`, `sold`)                                                           |
 | `GET`  | `/api/v1/products`                | Public         | Lấy danh mục bắp nước, combo đính kèm đơn đặt vé                                                                                                |
 | `POST` | `/api/v1/bookings`                | Public/Auth    | Tạo đơn đặt vé: hỗ trợ Customer hoặc Guest, khóa ghế nguyên tử **10 phút**, kiểm tra ghế đôi theo cặp                                           |
 | `GET`  | `/api/v1/bookings/me`             | Customer       | Lấy lịch sử các đơn đặt vé của người dùng đăng nhập                                                                                             |
@@ -300,9 +300,9 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   }
   ```
 - **Xử lý:**
-  - Nếu `status = "succeeded"`: Đổi Booking sang `confirmed`, cập nhật `showtime_seats` thành `booked`, tạo bản ghi `tickets` và sinh mã QR.
-  - Nếu `status = "failed"`: Đổi Booking sang `failed`, mở khóa ghế về `available`.
-- **Response:** `200 OK` `{ "status": "confirmed", "ticketsIssued": 2 }`
+  - Nếu `status = "succeeded"`: Đổi Booking sang `confirmed`, cập nhật `showtime_seats` thành `sold`, tạo bản ghi `tickets` và sinh mã QR.
+  - Nếu `status = "failed"`: Đổi Booking sang `cancelled` và mở khóa ghế về `available`.
+- **Response:** `200 OK` `{ "bookingId": "...", "status": "confirmed", "ticketsIssued": 2 }` khi thành công; khi thất bại, `status` là `cancelled` và `ticketsIssued` là `0`.
 
 ### 3.2. `POST /internal/v1/payments/refund`
 
@@ -416,7 +416,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Giá:** Tổng tiền dùng `prices.amountVnd` theo `seatType` của suất chiếu cộng `booking_items.unitPriceVnd * quantity`; client không gửi số tiền.
 - **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.
 - **Trạng thái Booking:** `pending | confirmed | cancelled | expired`.
-- **Trạng thái Seat:** `available | held | booked`.
+- **Trạng thái Seat:** `available | held | sold`.
 - **Lỗi:** `400 VALIDATION_ERROR`, `409 SEAT_ALREADY_HELD`, `404 SHOWTIME_NOT_FOUND`.
 
 ### 4.2. Thanh Toán Giả Lập (`POST /api/v1/payments/process`)
@@ -447,13 +447,13 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 - **Payment states:** `pending -> succeeded | failed`; `succeeded -> refunded` after cancellation. The database must not expose a second terminal transition outside this contract.
 - **Idempotency:** Header `Idempotency-Key` is required and unique. Reusing the key with the same `bookingId`, `paymentMethod`, and `simulateOutcome` returns the original result; reusing it for a different payload returns `409 IDEMPOTENCY_CONFLICT`.
-- **Confirmation handoff:** On `succeeded`, Payment Service calls Core Service `PATCH /internal/v1/bookings/:id/payment-result`. Core Service verifies booking and amount, transitions `pending -> confirmed`, transitions all held seats `held -> booked`, and invokes `issueTicketsForConfirmedBooking(trx, bookingId)` inside the same transaction. Retries return existing Tickets and never recreate them.
+- **Confirmation handoff:** On `succeeded`, Payment Service calls Core Service `PATCH /internal/v1/bookings/:id/payment-result`. Core Service verifies booking and amount, transitions `pending -> confirmed`, transitions all held seats `held -> sold`, and invokes `issueTicketsForConfirmedBooking(trx, bookingId)` inside the same transaction. Retries return existing Tickets and never recreate them.
 
 ### 4.3. Hủy Vé (`POST /api/v1/bookings/:id/cancel`)
 
 - **Customer:** Authorization bằng Bearer JWT và ownership; Guest xác minh bằng `referenceCode` và `email` trong request body.
 - **Điều kiện:** Booking đang `confirmed`, vé chưa check-in, và suất chiếu còn ít nhất 120 phút.
-- **Quy trình atomic:** gọi refund, cập nhật Payment `refunded`, Booking `cancelled`, Ticket `cancelled`, và Seat `booked -> available`.
+- **Quy trình atomic:** gọi refund, cập nhật Payment `refunded`, Booking `cancelled`, Ticket `cancelled`, và Seat `sold -> available`.
 - **Response `200 OK`:**
   ```json
   {

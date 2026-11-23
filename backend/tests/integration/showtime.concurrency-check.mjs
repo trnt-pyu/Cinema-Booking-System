@@ -151,7 +151,7 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, e
   // 4) Create real booked seat + booking_seats + ticket, then attempt room change:
   // Must be rejected with 409 ROOM_CHANGE_NOT_ALLOWED (never 500 FK error) and leave all seat/booking/ticket rows intact!
   const targetShowtimeSeatId = seatsAfterDraftMove[0].id;
-  await db('showtime_seats').where({ id: targetShowtimeSeatId }).update({ status: 'booked' });
+  await db('showtime_seats').where({ id: targetShowtimeSeatId }).update({ status: 'sold' });
 
   const bookingId = await insertId('bookings', {
     showtime_id: showtimeId,
@@ -187,7 +187,7 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, e
   assert.equal(stAfter.room_id, room2Id);
 
   const seatAfter = await db('showtime_seats').where({ id: targetShowtimeSeatId }).first('status');
-  assert.equal(seatAfter.status, 'booked');
+  assert.equal(seatAfter.status, 'sold');
 
   const bsAfter = await db('booking_seats').where({ id: bookingSeatId }).first('showtime_seat_id');
   assert.equal(bsAfter.showtime_seat_id, targetShowtimeSeatId);

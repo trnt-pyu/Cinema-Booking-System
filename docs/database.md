@@ -134,7 +134,7 @@ erDiagram
         uuid id PK
         uuid showtime_id FK
         uuid seat_id FK
-        string status "available | held | booked"
+        string status "available | held | sold"
         timestamp hold_expires_at
         uuid held_by_booking_id FK
     }
@@ -145,6 +145,7 @@ erDiagram
         uuid showtime_id FK
         string reference_code UK
         string guest_email
+        string guest_full_name
         string guest_phone
         string status "pending | confirmed | cancelled | expired"
         int total_amount_vnd
@@ -256,6 +257,11 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
 5. **`20261111000400_ticket.cjs` (Role D):**
    - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `reference_code`, `qr_code`, `status`, `created_at`).
    - Khởi tạo bảng `ticket_checkins` (`id`, `ticket_id`, `staff_user_id`, `cinema_id`, `checked_in_at`).
+
+6. **`20261124000100_c01_booking_constraints.cjs` (Role C):**
+   - Bổ sung `seats.couple_pair_id` (FK, không tự tham chiếu), `showtime_seats.held_by_booking_id` (FK), index cho booking đang giữ và index tra cứu ghế theo suất/trạng thái/hạn giữ.
+   - Bổ sung `bookings.guest_full_name`, `bookings.guest_phone`, `payments.idempotency_key`, `payments.refunded_at`, và `products.image_url`.
+   - Chuẩn hóa trạng thái ghế `booked` cũ thành `sold`, sau đó áp dụng `CHECK` cho trạng thái ghế, booking và payment.
 
 ---
 
@@ -373,52 +379,6 @@ exports.down = async function (knex) {
 
 ## 5. Các Cơ Chế Ràng Buộc Nghiệp Vụ Cốt Lõi
 
-### 5.6. Booking State Machine
-
-```mermaid
-stateDiagram-v2
-    [*] --> pending: create booking
-    pending --> confirmed: payment succeeded
-    pending --> cancelled: payment failed/cancel request
-    pending --> expired: hold TTL 10 minutes elapsed
-    confirmed --> cancelled: valid cancellation
-    confirmed --> cancelled: eligible refund and ticket cancellation
-    cancelled --> [*]
-    expired --> [*]
-    confirmed --> [*]
-```
-
-### 5.7. Seat State Machine
-
-```mermaid
-stateDiagram-v2
-    [*] --> available
-    available --> held: atomic hold (TTL 10 minutes)
-    held --> booked: payment succeeded
-    held --> available: payment failed, cancellation, or hold expiry
-    booked --> available: eligible confirmed booking cancellation/refund
-```
-
-### 5.8. Payment State Machine
-
-```mermaid
-stateDiagram-v2
-    [*] --> pending: create payment attempt
-    pending --> succeeded: simulator succeeds
-    pending --> failed: simulator fails
-    succeeded --> refunded: eligible cancellation/refund succeeds
-    failed --> [*]
-    refunded --> [*]
-    succeeded --> [*]
-```
-
-Quy tắc chuyển trạng thái bắt buộc:
-
-- Ghế chỉ chuyển `held -> booked` trong cùng transaction xác nhận thanh toán; đặt vé trùng ghế bị khóa bằng `SELECT ... FOR UPDATE`.
-- Booking chỉ chuyển `pending -> confirmed` sau `payments.status = succeeded` và kiểm tra số tiền cùng booking/payment.
-- Payment dùng `idempotency_key` duy nhất; retry cùng key/payload trả kết quả cũ, retry khác payload trả `409 IDEMPOTENCY_CONFLICT`.
-- Hủy Booking chỉ hợp lệ với `confirmed`, chưa check-in và `starts_at - now >= 120 minutes`; sau refund thành công chuyển Booking `cancelled`, Payment `refunded`, Ticket `cancelled`, và Seat `available`.
-
 ### 5.1. Cơ Chế Khóa Ghế Nguyên Tử Chống Trùng (Atomic Seat Hold)
 
 - **TTL giữ ghế:** Đúng **10 phút** (`600s`).
@@ -433,11 +393,12 @@ Quy tắc chuyển trạng thái bắt buộc:
 - **Điều kiện hợp lệ để giữ ghế:**
   Mỗi ghế phải thỏa mãn:
   `status = 'available'` HOẶC (`status = 'held'` VÀ `hold_expires_at < NOW()`).
-  Nếu bất kỳ ghế nào đang có `status = 'booked'` hoặc đang bị khách khác giữ (`status = 'held'` và `hold_expires_at >= NOW()`), transaction rollback ngay lập tức và ném lỗi `409 SEAT_ALREADY_HELD`.
+  Nếu bất kỳ ghế nào đang có `status = 'sold'` hoặc đang bị khách khác giữ (`status = 'held'` và `hold_expires_at >= NOW()`), transaction rollback ngay lập tức và ném lỗi `409 SEAT_ALREADY_HELD`.
 
 ### 5.2. Quy Tắc Cặp Ghế Đôi (Couple Seat Rule)
 
 - Trong bảng `seats`, ghế đôi được cấu hình theo từng cặp: Ghế $A$ có `couple_pair_id = B.id` và ngược lại.
+- Database không cho phép `couple_pair_id` trỏ đến chính ghế đó.
 - Khi kiểm tra danh sách `seatIds` gửi lên: Nếu tồn tại một ghế có `seat_type = 'couple'`, hệ thống kiểm tra bắt buộc phải có mặt cả `couple_pair_id` tương ứng trong payload. Nếu thiếu một trong hai ghế, backend từ chối với lỗi `400 VALIDATION_ERROR` (_"Ghế đôi phải được đặt nguyên cặp"_).
 
 ### 5.3. Cơ Chế Chống Trùng Lịch Chiếu Cùng Phòng (Overlap Conflict Validation)
@@ -459,6 +420,52 @@ Quy tắc chuyển trạng thái bắt buộc:
 
 - Ràng buộc `UNIQUE(booking_seat_id)` trên bảng `tickets` đảm bảo trong mọi trường hợp (kể cả retry webhook hoặc gọi lặp endpoint), mỗi ghế trong đơn đặt chỉ có tối đa một vé điện tử được phát hành.
 - Khóa soát vé `ticket_checkins`: Nhân viên quét mã QR tại rạp sẽ ghi nhận vào bảng `ticket_checkins`. Nếu vé đã có bản ghi check-in trước đó, hệ thống từ chối với lỗi `409 TICKET_ALREADY_CHECKED_IN` kèm thời điểm và nhân viên đã soát vé.
+
+### 5.6. Booking State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: create booking
+    pending --> confirmed: payment succeeded
+    pending --> cancelled: payment failed/cancel request
+    pending --> expired: hold TTL 10 minutes elapsed
+    confirmed --> cancelled: valid cancellation
+    confirmed --> cancelled: eligible refund and ticket cancellation
+    cancelled --> [*]
+    expired --> [*]
+    confirmed --> [*]
+```
+
+### 5.7. Seat State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> available
+    available --> held: atomic hold (TTL 10 minutes)
+    held --> sold: payment succeeded
+    held --> available: payment failed, cancellation, or hold expiry
+    sold --> available: eligible confirmed booking cancellation/refund
+```
+
+### 5.8. Payment State Machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: create payment attempt
+    pending --> succeeded: simulator succeeds
+    pending --> failed: simulator fails
+    succeeded --> refunded: eligible cancellation/refund succeeds
+    failed --> [*]
+    refunded --> [*]
+    succeeded --> [*]
+```
+
+Quy tắc chuyển trạng thái bắt buộc:
+
+- Ghế chỉ chuyển `held -> sold` trong cùng transaction xác nhận thanh toán; đặt vé trùng ghế bị khóa bằng `SELECT ... FOR UPDATE`.
+- Booking chỉ chuyển `pending -> confirmed` sau `payments.status = succeeded` và kiểm tra số tiền cùng booking/payment.
+- Payment dùng `idempotency_key` duy nhất; retry cùng key/payload trả kết quả cũ, retry khác payload trả `409 IDEMPOTENCY_CONFLICT`.
+- Hủy Booking chỉ hợp lệ với `confirmed`, chưa check-in và `starts_at - now >= 120 minutes`; sau refund thành công chuyển Booking `cancelled`, Payment `refunded`, Ticket `cancelled`, và Seat `available`.
 
 ### Ticket Design – D-03
 
