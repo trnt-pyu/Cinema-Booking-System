@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { NavLink, Link, Outlet, useNavigate } from 'react-router';
+import { useAuth } from '../features/auth/AuthProvider.jsx';
 
 export function PublicLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const [logoutError, setLogoutError] = useState(false);
+  const signOut = async () => { try { await logout(); setLogoutError(false); navigate('/login'); } catch { setLogoutError(true); } };
 
   const navLinks = [
     { to: '/', label: 'Trang chủ', end: true },
@@ -40,7 +44,7 @@ export function PublicLayout() {
             </Link>
 
             {/* Desktop Navigation */}
-            <nav className="hidden md:flex items-center gap-1" aria-label="Điều hướng chính">
+            <nav className="hidden lg:flex items-center gap-1" aria-label="Điều hướng chính">
               {navLinks.map((item) => (
                 <NavLink
                   key={item.to}
@@ -84,6 +88,7 @@ export function PublicLayout() {
                 </svg>
               </form>
 
+              {user ? <><Link to="/profile" className="text-sm text-blue-700">{user.email}</Link><button type="button" onClick={signOut} className="text-sm text-slate-700 underline">Đăng xuất</button></> : <Link to="/login" className="text-sm text-blue-700 underline">Đăng nhập</Link>}
               {/* Admin Portal Link */}
               <Link
                 to="/admin"
@@ -98,7 +103,7 @@ export function PublicLayout() {
             </div>
 
             {/* Mobile Hamburger Button */}
-            <div className="flex md:hidden items-center gap-2">
+            <div className="flex lg:hidden items-center gap-2">
               <Link
                 to="/admin"
                 className="px-2.5 py-1 text-xs font-semibold rounded bg-slate-100 text-slate-700"
@@ -128,7 +133,7 @@ export function PublicLayout() {
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-2 pb-4 space-y-1 shadow-lg">
+          <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-2 pb-4 space-y-1 shadow-lg">
             {navLinks.map((item) => (
               <NavLink
                 key={item.to}
@@ -147,6 +152,7 @@ export function PublicLayout() {
               </NavLink>
             ))}
             <div className="pt-2 border-t border-slate-100 mt-2">
+              {user ? <><Link to="/profile" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2">Hồ sơ</Link><button type="button" onClick={() => { setMobileMenuOpen(false); void signOut(); }} className="px-3 py-2">Đăng xuất</button></> : <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2">Đăng nhập</Link>}
               <Link
                 to="/admin"
                 onClick={() => setMobileMenuOpen(false)}
@@ -159,6 +165,7 @@ export function PublicLayout() {
         )}
       </header>
 
+      {logoutError && <p role="alert" className="mx-auto mt-4 max-w-7xl px-4 text-sm text-red-700">Không thể thu hồi phiên trên máy chủ. Phiên cục bộ đã kết thúc.</p>}
       {/* Main Content Area */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Outlet />

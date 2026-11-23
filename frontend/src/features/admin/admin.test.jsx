@@ -193,19 +193,21 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
 
       const moviesRoute = adminRoute.children.find((c) => c.path === 'movies');
       expect(moviesRoute).toBeDefined();
-      expect(moviesRoute.element.type).toBe(AdminMoviesPage);
+      expect(moviesRoute.element.props.children.type).toBe(AdminMoviesPage);
+      expect(moviesRoute.element.props.roles).toEqual(['admin']);
 
       const showtimesRoute = adminRoute.children.find((c) => c.path === 'showtimes');
       expect(showtimesRoute).toBeDefined();
-      expect(showtimesRoute.element.type).toBe(AdminShowtimesPage);
+      expect(showtimesRoute.element.props.children.type).toBe(AdminShowtimesPage);
+      expect(showtimesRoute.element.props.roles).toEqual(['admin', 'manager']);
 
       const pricesRoute = adminRoute.children.find((c) => c.path === 'prices');
       expect(pricesRoute).toBeDefined();
-      expect(pricesRoute.element.type).toBe(AdminPricesPage);
+      expect(pricesRoute.element.props.children.type).toBe(AdminPricesPage);
 
       const reportsRoute = adminRoute.children.find((c) => c.path === 'reports');
       expect(reportsRoute).toBeDefined();
-      expect(reportsRoute.element.type).toBe(AdminReportsPage);
+      expect(reportsRoute.element.props.children.type).toBe(AdminReportsPage);
     });
   });
 });
