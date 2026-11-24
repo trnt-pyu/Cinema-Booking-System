@@ -28,7 +28,7 @@ Nhóm thống nhất công nghệ: **Tailwind CSS 4**, **shadcn/ui** (dạng Jav
 | **Ghế Đôi (`couple`)** | `#EC4899` | `bg-pink-100 hover:bg-pink-200 border-pink-500 text-pink-900` | Ghế đôi sofa ở hàng cuối, chiều rộng gấp đôi (`w-20`), bắt buộc chọn theo cặp. |
 | **Ghế Đang Chọn (`selected`)**| `#2563EB` | `bg-blue-600 border-blue-700 text-white font-bold shadow-md` | Ghế khách hàng đang nhấn chọn trong phiên hiện tại. |
 | **Ghế Đang Giữ Chỗ (`held`)** | `#CBD5E1` | `bg-slate-200 border-dashed border-slate-400 text-slate-400 cursor-not-allowed` | Ghế đang có người khác giữ chỗ trong 10 phút. Con trỏ cấm, hiển thị tooltip "Đang có người giữ". |
-| **Ghế Đã Bán (`booked`)** | `#475569` | `bg-slate-700 border-slate-800 text-slate-400 opacity-60 cursor-not-allowed` | Ghế đã thanh toán và phát hành vé thành công. Vô hiệu hóa click. |
+| **Ghế Đã Bán (`sold`)** | `#475569` | `bg-slate-700 border-slate-800 text-slate-400 opacity-60 cursor-not-allowed` | Ghế đã thanh toán và phát hành vé thành công. Vô hiệu hóa click. |
 
 ---
 

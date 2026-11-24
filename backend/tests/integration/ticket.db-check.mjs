@@ -82,10 +82,10 @@ test('D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in sch
         .returning('id');
 
       const [showtimeSeat1] = await trx('showtime_seats')
-        .insert({ showtime_id: showtime.id, seat_id: seat1.id, status: 'booked' })
+        .insert({ showtime_id: showtime.id, seat_id: seat1.id, status: 'sold' })
         .returning('id');
       const [showtimeSeat2] = await trx('showtime_seats')
-        .insert({ showtime_id: showtime.id, seat_id: seat2.id, status: 'booked' })
+        .insert({ showtime_id: showtime.id, seat_id: seat2.id, status: 'sold' })
         .returning('id');
 
       const [booking] = await trx('bookings')
