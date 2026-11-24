@@ -26,3 +26,8 @@ export const createBookingSchema = z.object({
     });
   }
 });
+
+export const processPaymentSchema = z.object({
+  bookingId: z.uuid('ID booking phải là UUID hợp lệ'),
+  result: z.enum(['success', 'failed']),
+}).strict();
