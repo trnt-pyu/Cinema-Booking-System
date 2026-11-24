@@ -112,6 +112,34 @@ export class BookingRepository {
         }
       }
 
+      const prices = await trx('prices')
+        .where({ showtime_id: payload.showtimeId })
+        .whereIn('seat_type', [...new Set(rows.map((row) => row.seat_type))]);
+      const priceBySeatType = new Map(prices.map((price) => [price.seat_type, Number(price.amount_vnd)]));
+      for (const row of rows) {
+        if (!priceBySeatType.has(row.seat_type)) {
+          throw new BookingError(409, 'SEAT_PRICE_NOT_FOUND', `Chưa cấu hình giá cho ghế ${row.seat_type}.`);
+        }
+      }
+
+      const comboItems = [];
+      if (payload.combos.length) {
+        const productIds = payload.combos.map((combo) => combo.productId);
+        const products = await trx('products').whereIn('id', productIds);
+        const productById = new Map(products.map((product) => [product.id, product]));
+        for (const combo of payload.combos) {
+          const product = productById.get(combo.productId);
+          if (!product) {
+            throw new BookingError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm đã chọn.');
+          }
+          comboItems.push({
+            productId: product.id,
+            quantity: combo.quantity,
+            unitPriceVnd: Number(product.price_vnd),
+          });
+        }
+      }
+
       const [booking] = await trx('bookings').insert({
         showtime_id: payload.showtimeId,
         user_id: customer?.userId || null,
@@ -124,7 +152,7 @@ export class BookingRepository {
       }).returning(['id', 'reference_code']);
 
       const holdExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
-      const showtimeSeatIds = [];
+      let seatTotalVnd = 0;
       for (const row of rows) {
         const expired = row.status === 'held'
           && (!row.hold_expires_at || new Date(row.hold_expires_at).getTime() <= Date.now());
@@ -140,17 +168,29 @@ export class BookingRepository {
           held_by_booking_id: booking.id,
           hold_expires_at: holdExpiresAt,
         });
-        showtimeSeatIds.push(row.id);
+        const unitPriceVnd = priceBySeatType.get(row.seat_type);
+        seatTotalVnd += unitPriceVnd;
         await trx('booking_seats').insert({
           booking_id: booking.id,
           showtime_seat_id: row.id,
-          unit_price_vnd: 0,
+          unit_price_vnd: unitPriceVnd,
         });
       }
 
-      await trx('booking_seats')
-        .where({ booking_id: booking.id })
-        .update({ unit_price_vnd: 0 });
+      const comboTotalVnd = comboItems.reduce(
+        (sum, item) => sum + item.unitPriceVnd * item.quantity,
+        0,
+      );
+      const totalAmountVnd = seatTotalVnd + comboTotalVnd;
+      await trx('bookings').where({ id: booking.id }).update({ total_amount_vnd: totalAmountVnd });
+      for (const item of comboItems) {
+        await trx('booking_items').insert({
+          booking_id: booking.id,
+          product_id: item.productId,
+          quantity: item.quantity,
+          unit_price_vnd: item.unitPriceVnd,
+        });
+      }
 
       let guestCheckoutToken = null;
       if (!customer) {
@@ -168,7 +208,7 @@ export class BookingRepository {
           bookingId: booking.id,
           referenceCode: booking.reference_code,
           status: 'pending',
-          totalAmountVnd: 0,
+          totalAmountVnd,
           holdExpiresAt: holdExpiresAt.toISOString(),
           holdRemainingSeconds: 600,
           guestCheckoutToken,

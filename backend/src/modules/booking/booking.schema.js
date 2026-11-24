@@ -16,4 +16,13 @@ export const createBookingSchema = z.object({
     email: z.email('Email guest không hợp lệ').max(255),
     phone: z.string().trim().min(8).max(20),
   }).strict().optional(),
-}).strict();
+}).strict().superRefine((value, ctx) => {
+  const ids = value.combos.map((combo) => combo.productId.toLowerCase());
+  if (new Set(ids).size !== ids.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['combos'],
+      message: 'Sản phẩm trong đơn không được trùng.',
+    });
+  }
+});
