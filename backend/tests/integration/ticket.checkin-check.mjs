@@ -25,7 +25,7 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
     // Auth service reads the app jwtSecret via auth.routes or environment; set the test-only secret for this test process.
     const old=process.env.AUTH_JWT_SECRET; process.env.AUTH_JWT_SECRET=TEST_JWT_SECRET;
     try {
-      const login=await request(app).post('/api/v1/auth/login').send({email:f.staffA.email,password:f.password});
+      const login=await request(app).post('/api/v1/auth/login').set('Origin', 'http://localhost:5173').send({email:f.staffA.email,password:f.password});
       assert.equal(login.status,200);
       const token=login.body.data.accessToken;
       assert.ok(token);
