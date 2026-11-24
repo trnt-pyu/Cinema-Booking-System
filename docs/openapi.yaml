@@ -1127,7 +1127,7 @@ paths:
                 amountVnd: { type: integer }
       responses:
         "200":
-          description: Booking confirmed on success, or cancelled on payment failure
+          description: Cập nhật booking và phát hành vé thành công
           content:
             application/json:
               schema:
@@ -1139,7 +1139,7 @@ paths:
                     format: uuid
                   status:
                     type: string
-                    description: Payment succeeded confirms the booking; failure cancels it and releases held seats.
+                    description: Thanh toán thành công đồng nghĩa với việc xác nhận đặt chỗ; thanh toán thất bại sẽ hủy đặt chỗ đó và giải phóng các chỗ ngồi đã được giữ.
                     enum: [confirmed, cancelled]
                   ticketsIssued:
                     type: integer

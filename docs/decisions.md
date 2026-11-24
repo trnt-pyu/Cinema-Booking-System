@@ -115,7 +115,7 @@ Hệ thống chính thức chốt phân chia 3 dịch vụ Express độc lập:
 1. **Bước 1:** Khách hàng tại Frontend gọi `POST /api/v1/bookings` tới `core-service`. Core Service mở DB Transaction kiểm tra ghế trống, khóa ghế nguyên tử trong bảng `showtime_seats` với `hold_expires_at = now() + 10 phút`, tạo bản ghi `bookings` trạng thái `pending`.
 2. **Bước 2:** Frontend gọi `POST /api/v1/payments/process` tới `payment-service` kèm `Idempotency-Key` và `bookingId`. Payment Service lưu bản ghi `payments` và mô phỏng giao dịch.
 3. **Bước 3:**
-   - Nếu thanh toán **thành công (`succeeded`)**: `payment-service` gọi nội bộ `PATCH /internal/v1/bookings/:id/payment-result` sang `core-service`. Core Service đổi Booking sang `confirmed`, chuyển ghế sang `booked`, sinh bản ghi `tickets` và tạo chuỗi mã QR an toàn (chứa `ticketId`, `showtimeId`, HMAC ký bảo mật).
+   - Nếu thanh toán **thành công (`succeeded`)**: `payment-service` gọi nội bộ `PATCH /internal/v1/bookings/:id/payment-result` sang `core-service`. Core Service đổi Booking sang `confirmed`, chuyển ghế sang `sold`, sinh bản ghi `tickets` và tạo chuỗi mã QR an toàn (chứa `ticketId`, `showtimeId`, HMAC ký bảo mật).
    - Nếu thanh toán **thất bại (`failed`)** hoặc quá hạn: Core Service hủy booking và lập tức mở khóa ghế.
 4. **Bước 4:** `core-service` gọi `POST /internal/v1/notifications/send-ticket` sang `notification-service`. Notification Service dựng template HTML có mã QR và gửi email đến địa chỉ của khách hàng (hoặc Guest Email).
 

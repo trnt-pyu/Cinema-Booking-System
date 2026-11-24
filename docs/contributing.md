@@ -74,8 +74,6 @@ Mỗi PR cần:
 - Ghi kết quả lint/test/build có thật.
 - Có hình ảnh hoặc log khi cần chứng minh UI, API, Docker, CI.
 - Cập nhật OpenAPI, API Contract và migration nếu thay đổi cấu trúc liên quan.
-- PR title, bao gồm title dùng khi squash/merge, theo Conventional Commits `type(scope): description` (ví dụ: `feat(booking): add C-01 schema constraints and state machine docs`).
-
 Sử dụng Pull Request Template tại `.github/pull_request_template.md`.
 
 Không đánh dấu checklist đã hoàn thành khi chưa chạy kiểm tra hoặc chưa có kết quả.

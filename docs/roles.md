@@ -8,10 +8,10 @@
 
 | Role | Thành viên | Phạm vi chính | Estimate |
 |---|---|---|---|
-| A | Đan Thần | Authentication, Cinema, RBAC, Shared Design System | Chưa cập nhật |
-| B | Ngô Trung Nghĩa (@NgoTrungNghia) | Movie, Showtime, Pricing, Reports, Layout | 6 ngày (B-01 đến B-09) |
-| C | Hoàng Anh (@ciroz217) | Booking, SeatMap, Seat Hold, Payment, Checkout | 3 ngày |
-| D | Trâm | Ticket, Check-in, Email, Docker, CI/CD, Cloud, Logging | Chưa cập nhật |
+| A | Đan Thần (@thandan1241) | Authentication, Cinema, RBAC, Shared Design System | 5 ngày (A-01 đến A-06) |
+| B | Ngô Trung Nghĩa (@ntnghia1612) | Movie, Showtime, Pricing, Reports, Layout | 6 ngày (B-01 đến B-09) |
+| C | Hoàng Anh (@ciroz217) | Booking, SeatMap, Seat Hold, Payment, Checkout | 3 ngày (C1-01 -đến C-06)|
+| D | Trâm (@trnt-pyu)| Ticket, Check-in, Email, Docker, CI/CD, Cloud, Logging | Chưa cập nhật |
 
 Mỗi thành viên chịu trách nhiệm chính cho module của mình, bao gồm phần backend, frontend liên quan, cơ sở dữ liệu, API Contract, kiểm thử và tài liệu. Các phần tích hợp chung cần được review bởi những người có liên quan.
 

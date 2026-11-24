@@ -97,7 +97,7 @@ sequenceDiagram
 
     alt Thanh toán Thành công (succeeded)
         Payment->>Core: PATCH /internal/v1/bookings/:id/payment-result<br/>(Header: X-Internal-Api-Key, status: succeeded, paymentId)
-        Note over Core: DB Transaction:<br/>1. Đổi Booking status = confirmed<br/>2. Đổi showtime_seats = booked<br/>3. Sinh bản ghi tickets & mã QR an toàn
+        Note over Core: DB Transaction:<br/>1. Đổi Booking status = confirmed<br/>2. Đổi showtime_seats = sold<br/>3. Sinh bản ghi tickets & mã QR an toàn
         Core-->>Payment: 200 OK (confirmed)
         Payment-->>Client: 200 OK (payment succeeded, booking confirmed)
 

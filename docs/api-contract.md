@@ -445,9 +445,9 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   }
   ```
 
-- **Payment states:** `pending -> succeeded | failed`; `succeeded -> refunded` after cancellation. The database must not expose a second terminal transition outside this contract.
-- **Idempotency:** Header `Idempotency-Key` is required and unique. Reusing the key with the same `bookingId`, `paymentMethod`, and `simulateOutcome` returns the original result; reusing it for a different payload returns `409 IDEMPOTENCY_CONFLICT`.
-- **Confirmation handoff:** On `succeeded`, Payment Service calls Core Service `PATCH /internal/v1/bookings/:id/payment-result`. Core Service verifies booking and amount, transitions `pending -> confirmed`, transitions all held seats `held -> sold`, and invokes `issueTicketsForConfirmedBooking(trx, bookingId)` inside the same transaction. Retries return existing Tickets and never recreate them.
+- **Trạng thái thanh toán:** `pending -> succeeded | failed`; `succeeded -> refunded` khi hủy vé. Không cho phép chuyển tiếp lần nữa khỏi các trạng thái kết thúc này.
+- **Tính lũy nghiệm:** Header `Idempotency-Key` là bắt buộc và có giá trị duy nhất. Gửi lại cùng key và cùng `bookingId`, `paymentMethod`, `simulateOutcome` sẽ nhận kết quả ban đầu; nếu payload khác, trả `409 IDEMPOTENCY_CONFLICT`.
+- **Bàn giao xác nhận:** Khi thanh toán `succeeded`, Payment Service gọi Core Service qua `PATCH /internal/v1/bookings/:id/payment-result`. Core Service xác minh booking và số tiền, chuyển booking `pending -> confirmed`, chuyển toàn bộ ghế đang giữ `held -> sold`, rồi gọi `issueTicketsForConfirmedBooking(trx, bookingId)` trong cùng transaction. Khi retry, trả lại các vé đã có, không phát hành trùng.
 
 ### 4.3. Hủy Vé (`POST /api/v1/bookings/:id/cancel`)
 

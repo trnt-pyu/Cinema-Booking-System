@@ -429,8 +429,7 @@ stateDiagram-v2
     pending --> confirmed: payment succeeded
     pending --> cancelled: payment failed/cancel request
     pending --> expired: hold TTL 10 minutes elapsed
-    confirmed --> cancelled: valid cancellation
-    confirmed --> cancelled: eligible refund and ticket cancellation
+    confirmed --> cancelled: valid cancellation / eligible refund and ticket cancellation
     cancelled --> [*]
     expired --> [*]
     confirmed --> [*]
