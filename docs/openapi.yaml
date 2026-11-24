@@ -1070,12 +1070,21 @@ paths:
   /api/v1/bookings:
     post:
       summary: Tạo đơn đặt vé, khóa ghế nguyên tử trong 10 phút
-      security: []
+      description: |
+        Customer gửi Bearer JWT để gắn booking với tài khoản; Guest không gửi JWT và phải cung cấp guestInfo.
+        Response guestCheckoutToken chỉ dùng cho Guest thanh toán booking vừa tạo. JWT lỗi không được hạ cấp thành Guest.
+      security:
+        - bearerAuth: []
+        - {}
       requestBody:
+        description: Guest phải cung cấp guestInfo; Customer được xác định từ JWT.
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/BookingCreateInput" }
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/CustomerBookingCreateInput"
+                - $ref: "#/components/schemas/GuestBookingCreateInput"
       responses:
         "201":
           description: Đã tạo đơn và giữ ghế 10 phút
@@ -1084,13 +1093,14 @@ paths:
               schema:
                 type: object
                 properties:
-                  data: { $ref: "#/components/schemas/BookingResult" }
+                  data: { $ref: "#/components/schemas/BookingCreateResult" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "409":
           description: Ghế đã có người giữ hoặc đã bán
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
 
   /api/v1/bookings/me:
     get:
@@ -1101,8 +1111,8 @@ paths:
 
   /api/v1/bookings/{referenceCode}:
     get:
-      summary: Tra cứu chi tiết đơn đặt vé theo mã tham chiếu
-      security: []
+      summary: Customer tra cứu booking thuộc quyền sở hữu
+      description: Requires a valid Customer JWT. The server verifies bookings.user_id equals the authenticated user ID. Guests must use D-06 OTP lookup.
       parameters:
         - name: referenceCode
           in: path
@@ -1110,7 +1120,7 @@ paths:
           schema: { type: string }
       responses:
         "200":
-          description: Thông tin đơn vé
+          description: Thông tin booking của chính Customer
           content:
             application/json:
               schema:
@@ -1118,26 +1128,47 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/BookingDetail"
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
 
   /api/v1/bookings/{id}/cancel:
     post:
       summary: Khách yêu cầu hủy vé (yêu cầu trước giờ chiếu >= 120 phút)
+      description: |
+        Customer phải dùng Bearer JWT và là chủ booking; OTP Guest không thể thay thế quyền sở hữu JWT của Customer.
+        Guest chỉ được hủy booking không có user_id và phải gửi challenge D-06 trực tiếp; không gọi lookup-verify trước.
+        OTP HMAC, giới hạn 5 lần/challenge và rate limit 25 lần/IP, 7 lần/challenge trong 15 phút theo D-06.
+        Thất bại OTP phải được ghi nhận bền vững độc lập với transaction hủy. Refund dùng intent bền vững và khóa idempotency refund:<paymentId>;
+        check-in bị chặn trong khi intent đang xử lý. Trả 202 khi đang chờ refund; chỉ hoàn tất hủy và giải phóng ghế sau khi Payment xác nhận refund.
+        Timeout hoặc kết quả chưa xác định phải giữ intent refund_pending. Chỉ dùng failed khi Payment Service xác nhận dứt khoát không có refund;
+        trường hợp này trả REFUND_FAILED, giữ Booking confirmed, Payment succeeded và Ticket valid, đồng thời cho phép check-in.
+        Không tự động thử refund lại cho intent failed. Chuyển intent sang completed cùng transaction cập nhật Payment refunded,
+        Booking cancelled, Ticket cancelled và Seat available.
+      security:
+        - bearerAuth: []
+        - {}
       parameters:
         - name: id
           in: path
           required: true
           schema: { type: string, format: uuid }
       requestBody:
-        description: Thông tin xác minh chính chủ tùy chọn (bắt buộc cho Guest không có JWT)
+        description: Guest bắt buộc gửi đủ lookupId và code; Customer xác thực bằng JWT và có thể bỏ body.
         required: false
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                referenceCode: { type: string, example: BK-20261115-8891 }
-                email:
-                  { type: string, format: email, example: guest@example.com }
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [lookupId, code]
+                  properties:
+                    lookupId: { type: string, format: uuid }
+                    code: { type: string, pattern: '^[0-9]{6}$' }
+                - type: object
+                  additionalProperties: false
+                  maxProperties: 0
       responses:
         "200":
           description: Hủy vé và kích hoạt hoàn tiền thành công
@@ -1155,23 +1186,57 @@ paths:
                       status: { type: string, enum: [cancelled] }
                       paymentStatus: { type: string, enum: [refunded] }
                       refundedAt: { type: string, format: date-time }
+        "202":
+          description: Đã lưu ý định hủy; đang chờ Payment Service xác nhận refund. Booking và ghế chưa được giải phóng.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [bookingId, cancellationStatus]
+                    properties:
+                      bookingId: { type: string, format: uuid }
+                      cancellationStatus: { type: string, enum: [refund_pending] }
+        "400":
+          description: VALIDATION_ERROR hoặc INVALID_OR_EXPIRED_CODE
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "403":
-          description: Người dùng không được phép hủy booking này
+          description: INVALID_BOOKING_ACCESS; OTP Guest không thể hủy booking Customer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: Customer JWT thiếu hoặc không hợp lệ
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "404":
-          description: Không tìm thấy booking
+          description: BOOKING_NOT_FOUND
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
-          description: Booking đã hủy hoặc vé đã check-in
+          description: ALREADY_CANCELLED, TICKET_ALREADY_CHECKED_IN, CANCELLATION_IN_PROGRESS hoặc CANCELLATION_PAYMENT_MISMATCH
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "422":
-          description: Đã quá thời hạn hủy vé (< 120 phút trước giờ chiếu)
+          description: CANCELLATION_TOO_CLOSE hoặc REFUND_FAILED (Payment xác nhận dứt khoát không có refund)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429":
+          description: RATE_LIMITED theo D-06 OTP policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503":
+          description: CANCELLATION_UNAVAILABLE; không thể lưu intent nên không gửi refund hoặc giải phóng ghế
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -1182,7 +1247,10 @@ paths:
   /api/v1/payments/process:
     post:
       summary: Xử lý thanh toán giả lập với Idempotency-Key
-      security: []
+      description: Customer must own the booking through JWT. Guest must provide a short-lived guestCheckoutToken scoped to payment:process.
+      security:
+        - bearerAuth: []
+        - guestCheckoutToken: []
       parameters:
         - name: Idempotency-Key
           in: header
@@ -1216,13 +1284,23 @@ paths:
                     $ref: "#/components/schemas/PaymentResult"
         "400":
           description: Thanh toán thất bại hoặc dữ liệu không hợp lệ
+        "401":
+          description: Thiếu JWT hoặc Guest Checkout Token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: Không sở hữu booking hoặc Guest token không đúng scope/booking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
           description: Xung đột Idempotency-Key
 
   /api/v1/payments/{bookingId}:
     get:
-      summary: Tra cứu kết quả giao dịch thanh toán của đơn đặt vé
-      security: []
+      summary: Customer tra cứu kết quả thanh toán của booking thuộc quyền sở hữu
+      description: Requires Customer JWT and booking ownership. Guests use payment response and D-06 OTP lookup; this endpoint is not public.
       parameters:
         - name: bookingId
           in: path
@@ -1238,6 +1316,9 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/PaymentResult"
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
 
   # ==========================================
   # Role D - Tickets, QR & Check-in (Core:3000)
@@ -1314,6 +1395,8 @@ paths:
         - Yêu cầu JWT hợp lệ và vai trò được cấp quyền.
         - Kiểm tra phạm vi cụm rạp của nhân viên.
         - Xác minh mã QR tại backend.
+        - Khóa Booking rồi Ticket; sau khi khóa phải đọc lại trạng thái và kiểm tra cancellation intent bền vững.
+        - Từ chối với CANCELLATION_IN_PROGRESS nếu refund cancellation đang chờ; triển khai guard cùng migration lưu intent và regression test cho race check-in/cancellation.
         - Chỉ chấp nhận ticket có trạng thái valid.
         - Chuyển valid sang used bằng thao tác nguyên tử.
         - Ghi nhận kết quả vào ticket_checkins.
@@ -1337,7 +1420,10 @@ paths:
         "403":
           description: Nhân viên không đúng phạm vi rạp
         "409":
-          description: Vé đã check-in trước đó
+          description: TICKET_ALREADY_CHECKED_IN hoặc CANCELLATION_IN_PROGRESS khi cancellation intent đang chờ refund
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   # ==========================================
   # Internal APIs (/internal/v1/*)
@@ -1384,7 +1470,7 @@ paths:
                   description: Thời điểm Payment Service xác nhận thành công; null khi thanh toán thất bại.
       responses:
         "200":
-          description: Cập nhật booking và phát hành vé thành công
+          description: Booking được xác nhận hoặc hủy; không phát hành vé nếu hold không còn hợp lệ
           content:
             application/json:
               schema:
@@ -1396,30 +1482,89 @@ paths:
                     format: uuid
                   status:
                     type: string
-                    description: Thanh toán thành công đồng nghĩa với việc xác nhận đặt chỗ; thanh toán thất bại sẽ hủy đặt chỗ đó và giải phóng các chỗ ngồi đã được giữ.
+                    description: Thanh toán thành công chỉ xác nhận khi mọi ghế vẫn held bởi booking; thanh toán thất bại hủy booking và giải phóng ghế.
                     enum: [confirmed, cancelled]
                   ticketsIssued:
                     type: integer
                     minimum: 0
+        "409":
+          description: BOOKING_HOLD_EXPIRED hoặc SEAT_HOLD_LOST; không phát hành vé và phải reconciliation/hoàn tiền
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /internal/v1/payments/refund:
     post:
       summary: Yêu cầu hoàn tiền từ Core Service sang Payment Service
+      description: |
+        Idempotent theo payment. Core gửi Idempotency-Key ổn định `refund:<paymentId>` và paymentId trong body.
+        Payment Service xác minh payment thuộc bookingId. Retry cùng key và cùng paymentId/bookingId/amountVnd
+        trả cùng refundId và trạng thái hiện tại; không thực hiện refund lần hai. Cùng key với payload khác trả 409 IDEMPOTENCY_CONFLICT.
+        Core chỉ đánh dấu payment refunded sau khi Payment Service xác nhận hoàn tiền; khi refund đang xử lý hoặc chưa rõ kết quả,
+        giữ intent refund_pending và reconciliation retry cùng key. Nếu payments.status đã là refunded, đối chiếu refunded_at và cập nhật
+        intent hiện có sang refunded, không tạo refund mới. Chỉ trả REFUND_FAILED khi provider xác nhận dứt khoát không có refund;
+        lỗi này là kết quả cuối của cùng idempotency key và không được tự động thử lại.
       security:
         - internalApiKey: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Khóa ổn định cho mỗi payment, theo dạng refund:<paymentId>.
+          schema:
+            type: string
+            example: refund:5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [bookingId, amountVnd]
+              required: [paymentId, bookingId, amountVnd]
               properties:
+                paymentId: { type: string, format: uuid }
                 bookingId: { type: string, format: uuid }
-                amountVnd: { type: integer }
+                amountVnd: { type: integer, minimum: 0 }
+                reason: { type: string }
       responses:
         "200":
-          description: Hoàn tiền thành công
+          description: Refund đã được xác nhận; retry trả lại cùng refundId
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refundId, paymentId, status, refundedAt]
+                properties:
+                  refundId: { type: string, format: uuid }
+                  paymentId: { type: string, format: uuid }
+                  status: { type: string, enum: [refunded] }
+                  refundedAt: { type: string, format: date-time }
+        "202":
+          description: Refund đang xử lý; retry cùng key trả trạng thái hiện tại và không tạo refund mới
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refundId, paymentId, status]
+                properties:
+                  refundId: { type: string, format: uuid }
+                  paymentId: { type: string, format: uuid }
+                  status: { type: string, enum: [pending] }
+        "404":
+          description: PAYMENT_NOT_FOUND hoặc PAYMENT_BOOKING_MISMATCH
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: IDEMPOTENCY_CONFLICT khi cùng key được gửi với payload khác
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "422":
+          description: REFUND_FAILED; provider xác nhận dứt khoát không có refund, retry cùng key trả lại kết quả này
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /internal/v1/notifications/send-verification:
     post:
@@ -1502,6 +1647,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access Token JWT HS256 thời hạn 15 phút; backend xác minh chữ ký, thuật toán, iss, aud và exp (jose).
+    guestCheckoutToken:
+      type: apiKey
+      in: header
+      name: X-Guest-Checkout-Token
+      description: Guest-only signed, booking-scoped capability with payment:process scope and hold-expiry.
     internalApiKey:
       type: apiKey
       in: header
@@ -1726,10 +1876,24 @@ components:
               quantity: { type: integer, minimum: 1 }
         guestInfo:
           type: object
+          required: [fullName, email, phone]
           properties:
             fullName: { type: string }
             email: { type: string, format: email }
             phone: { type: string }
+
+    CustomerBookingCreateInput:
+      allOf:
+        - $ref: "#/components/schemas/BookingCreateInput"
+        - type: object
+          not:
+            required: [guestInfo]
+
+    GuestBookingCreateInput:
+      allOf:
+        - $ref: "#/components/schemas/BookingCreateInput"
+        - type: object
+          required: [guestInfo]
 
     BookingResult:
       type: object
@@ -1743,6 +1907,16 @@ components:
         totalAmountVnd: { type: integer }
         holdExpiresAt: { type: string, format: date-time }
         holdRemainingSeconds: { type: integer, example: 600 }
+
+    BookingCreateResult:
+      allOf:
+        - $ref: "#/components/schemas/BookingResult"
+        - type: object
+          required: [guestCheckoutToken]
+          properties:
+            guestCheckoutToken:
+              type: [string, "null"]
+              description: Guest-only short-lived token scoped to payment:process; null for authenticated Customer.
 
     BookingDetail:
       allOf:

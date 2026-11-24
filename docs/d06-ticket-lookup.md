@@ -21,7 +21,7 @@
 ## Security and limitations
 
 - Legacy GET `/api/v1/tickets/lookup` is disabled with 410 to prevent exposure using query-string credentials. This is an intentional API contract change requiring Role A/C review.
-- OTP challenge IDs are UUIDv4. Lookup rate limiting uses atomic PostgreSQL UPSERT, hashed IP/email/reference keys with 15-minute windows. The IP request threshold is 30 per window to reduce shared-NAT false positives; per-email (6) and per-reference (8) limits remain. Verification also limits attempts per challenge and IP.
+- OTP challenge IDs are UUIDv4. OTP hashes use HMAC-SHA256 and constant-time comparison. Lookup rate limiting uses atomic PostgreSQL UPSERT, HMAC-hashed keys and 15-minute windows. Request limits are 30 per IP, 6 per email and 8 per matched booking. The booking-level bucket is consumed only after matching a confirmed booking, its email and an existing ticket. Verification allows at most 5 attempts per challenge, 25 attempts per IP and 7 attempts per challenge per 15 minutes.
 - One-shot retention cleanup script: run `node scripts/d06-cleanup.mjs` from `backend/` with explicit `DATABASE_URL`. It deletes challenges that expired more than 24 hours ago and rate-limit rows with windows older than 24 hours. Schedule separately in deployment; this PR does not install a cron job.
 - All valid ticket QR tokens are rotated on successful verification; previous QR tokens immediately become invalid. This limits token sharing and means emailed QR can also become invalid after a subsequent lookup.
 - No raw QR is logged or saved in database; once returned and emailed, the server cannot reconstruct it.
@@ -31,6 +31,10 @@
 - All Ticket Lookup success/error responses use `Cache-Control: no-store`. Verify responses also include `Referrer-Policy: no-referrer`.
 - Raw QR bearer tokens are used only internally for QR PNG generation and confirmation email attachments. API JSON includes only `qrDataUrl` for valid tickets (not a redundant `qrCode` property); the QR image remains a bearer credential and must still be protected.
 - The root React entry mounts `AppProviders` with `TicketSessionProvider`, sharing in-memory verification data across the two ticket routes. No browser storage is used. HTTPS and strict deployment configuration remain required.
+- Guest cancellation is valid only for a booking with `user_id IS NULL`; a Guest OTP never replaces JWT ownership for Customer bookings. Submit `{lookupId,code}` directly to `POST /api/v1/bookings/:id/cancel`, not `/tickets/lookup/verify`. The challenge must bind to the guest booking/email and use the D-06 HMAC, constant-time comparison, 5-attempt and IP/challenge rate limits.
+- Failed OTP attempts for cancellation are committed independently before the cancellation transaction returns an error, so a later booking/refund failure cannot roll back the attempt count. Consume a valid challenge atomically when the durable cancellation intent is recorded.
+- D-07 check-in and cancellation share lock order Booking then Ticket rows (ordered by ticket ID) and re-read Booking/Ticket status after locks. Only `refund_pending` or `refunded` cancellation intents block D-07 check-in; `failed` means the provider definitively declined the refund and the booking remains usable.
+- D-06 OTP verification/QR rotation does not call the D-07 pending-intent guard. Cancellation intents must not cause guest lookup to fail; check-in guard belongs in D-07 `checkInTicket()` after the shared migration/interface is integrated.
 - D-06 cannot demonstrate Payment → Booking → Ticket → Email E2E until C-06 is implemented.
 
 ## Test plan
