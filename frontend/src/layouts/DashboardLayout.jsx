@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { NavLink, Link, Outlet, useLocation } from 'react-router';
+import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../features/auth/AuthProvider.jsx';
-import { useNavigate } from 'react-router';
 
 export function DashboardLayout() {
   const { user: authUser, logout } = useAuth();
   const navigate = useNavigate();
-  const [logoutError, setLogoutError] = useState(false);
-  const signOut = async () => { try { await logout(); navigate('/login'); } catch { setLogoutError(true); } };
+  const signOut = async () => { try { await logout(); navigate('/login'); } catch { navigate('/login', { state: { logoutError: true } }); } };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const currentRole = authUser?.role;
   const assignedCinemaId = authUser?.cinemaId || null;
@@ -162,7 +160,6 @@ export function DashboardLayout() {
               <p className="text-[10px] text-slate-400 capitalize">{currentRole}</p>
             </div>
           </div>
-          {logoutError && <p role="alert" className="mt-2 text-xs text-red-300">Không thể thu hồi phiên trên máy chủ. Phiên cục bộ đã kết thúc.</p>}
           <button type="button" onClick={signOut} className="mt-2 text-xs text-white underline">Đăng xuất</button>
           <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
             <Link to="/" className="hover:text-white transition flex items-center gap-1">

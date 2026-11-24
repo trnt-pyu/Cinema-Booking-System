@@ -26,9 +26,9 @@ export const routes = [
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/cinemas', element: <CinemaPlaceholder /> },
-      { path: '/login', element: <AuthForm mode="login" /> },
-      { path: '/register', element: <AuthForm mode="register" /> },
-      { path: '/verify-email', element: <AuthForm mode="verify" /> },
+      { path: '/login', element: <AuthForm key="login" mode="login" /> },
+      { path: '/register', element: <AuthForm key="register" mode="register" /> },
+      { path: '/verify-email', element: <AuthForm key="verify" mode="verify" /> },
       { path: '/profile', element: <ProtectedRoute><ProfilePage /></ProtectedRoute> },
       { path: '/movies', element: <MovieListPage /> },
       { path: '/movies/:id', element: <MovieDetailPage /> },

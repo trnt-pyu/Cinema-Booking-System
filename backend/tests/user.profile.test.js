@@ -15,5 +15,12 @@ describe('current user profile', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ id: 'user-1', email: 'customer@example.com', role: 'customer', emailVerified: true, cinemaId: null });
     expect(res.body.data).not.toHaveProperty('password_hash');
+    expect((await request(app).get('/api/v1/users/me').set('Authorization', bearer({ userId: 'missing', role: 'customer' }))).status).toBe(404);
+  });
+  it('returns 503 when the database is not configured', async () => {
+    const app = createApp();
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    const res = await request(app).get('/api/v1/users/me').set('Authorization', bearer({ userId: 'user-1', role: 'customer' }));
+    expect(res.status).toBe(503);
   });
 });

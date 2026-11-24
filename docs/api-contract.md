@@ -117,11 +117,11 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `PATCH`  | `/api/v1/cinemas/:id`             | Admin                  | Chỉnh sửa thông tin rạp                                       |
 | `DELETE` | `/api/v1/cinemas/:id`             | Admin                  | Xóa cụm rạp                                                   |
 | `GET`    | `/api/v1/cinemas/:cinemaId/rooms` | Public                 | Lấy danh sách phòng chiếu theo cụm rạp                        |
-| `POST`   | `/api/v1/cinemas/:cinemaId/rooms` | Admin/Manager          | Tạo mới phòng chiếu (Manager chỉ trong rạp phụ trách)         |
-| `PATCH`  | `/api/v1/rooms/:roomId`           | Admin/Manager          | Chỉnh sửa tên, trạng thái phòng chiếu                         |
-| `DELETE` | `/api/v1/rooms/:roomId`           | Admin/Manager          | Xóa phòng chiếu                                               |
+| `POST`   | `/api/v1/cinemas/:cinemaId/rooms` | Admin                  | Tạo mới phòng chiếu         |
+| `PATCH`  | `/api/v1/rooms/:roomId`           | Admin                  | Chỉnh sửa tên, trạng thái phòng chiếu                         |
+| `DELETE` | `/api/v1/rooms/:roomId`           | Admin                  | Xóa phòng chiếu                                               |
 | `GET`    | `/api/v1/rooms/:roomId/seats`     | Public                 | Lấy sơ đồ cấu hình ghế của phòng                              |
-| `POST`   | `/api/v1/rooms/:roomId/seats`     | Admin/Manager          | Khởi tạo / cập nhật ma trận ghế (`standard`, `vip`, `couple`) |
+| `PUT`    | `/api/v1/rooms/:roomId/seats`     | Admin                  | Khởi tạo / cập nhật ma trận ghế (`standard`, `vip`, `couple`) |
 
 #### Auth request/response examples
 

@@ -88,7 +88,7 @@ export function PublicLayout() {
                 </svg>
               </form>
 
-              {user ? <><Link to="/profile" className="text-sm text-blue-700">{user.email}</Link><button type="button" onClick={signOut} className="text-sm text-slate-700 underline">Đăng xuất</button></> : <Link to="/login" className="text-sm text-blue-700 underline">Đăng nhập</Link>}
+              {user ? <><Link to="/profile" className="max-w-48 truncate text-sm text-blue-700">{user.email}</Link><button type="button" onClick={signOut} className="text-sm text-slate-700 underline">Đăng xuất</button></> : <Link to="/login" className="text-sm text-blue-700 underline">Đăng nhập</Link>}
               {/* Admin Portal Link */}
               <Link
                 to="/admin"

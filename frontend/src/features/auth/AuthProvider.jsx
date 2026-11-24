@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { setAdminAccessToken } from '../admin/admin.api.js';
 import { authRequest, request } from './auth.api.js';
 
 const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
+  const queryClient = useQueryClient();
   const [session, setSession] = useState(null);
   const version = useRef(0);
   const login = useCallback(async (email, password) => {
@@ -27,12 +29,13 @@ export function AuthProvider({ children }) {
     const refreshToken = session?.refreshToken;
     setSession(null);
     setAdminAccessToken(null);
+    queryClient.clear();
     if (refreshToken) await authRequest('/auth/logout', { refreshToken });
-  }, [session]);
+  }, [session, queryClient]);
   useEffect(() => {
     if (!session?.refreshToken) return undefined;
     const current = version.current;
-    const delay = Math.max(1000, (session.expiresIn - 30) * 1000);
+    const delay = Math.max(1000, ((Number(session.expiresIn) || 900) - 30) * 1000);
     const timer = setTimeout(async () => {
       try {
         const tokens = await authRequest('/auth/refresh', { refreshToken: session.refreshToken });

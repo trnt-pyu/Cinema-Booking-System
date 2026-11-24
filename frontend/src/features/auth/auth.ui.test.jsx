@@ -13,8 +13,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function setup(path = '/login') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><AuthProvider><MemoryRouter initialEntries={[path]}><Routes>
-    <Route path="/login" element={<AuthForm mode="login" />} />
-    <Route path="/register" element={<AuthForm mode="register" />} />
+    <Route path="/login" element={<AuthForm key="login" mode="login" />} />
+    <Route path="/register" element={<AuthForm key="register" mode="register" />} />
     <Route path="/profile" element={<ProtectedRoute><p>Hồ sơ đã bảo vệ</p></ProtectedRoute>} />
     <Route path="/admin" element={<ProtectedRoute roles={['admin']}><p>Quản trị bí mật</p></ProtectedRoute>} />
   </Routes></MemoryRouter></AuthProvider></QueryClientProvider>);
@@ -24,6 +24,12 @@ describe('authentication UI', () => {
     setup('/admin');
     expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeTruthy();
     expect(screen.queryByText('Quản trị bí mật')).toBeNull();
+  });
+  it('clears login password when navigating to registration', async () => {
+    setup('/login');
+    await userEvent.type(screen.getByLabelText('Mật khẩu'), 'Password1');
+    await userEvent.click(screen.getByRole('link', { name: 'Đăng ký' }));
+    expect(screen.getByLabelText('Mật khẩu').value).toBe('');
   });
   it('validates registration without sending a request', async () => {
     const fetch = vi.fn(); vi.stubGlobal('fetch', fetch); setup('/register');
