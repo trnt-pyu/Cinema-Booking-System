@@ -10,6 +10,7 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef(null);
+  const optionRefs = useRef([]);
   const navigate = useNavigate();
 
   // Debounce 300ms
@@ -38,6 +39,10 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
 
     return () => clearTimeout(timer);
   }, [query]);
+
+  useEffect(() => {
+    if (isOpen && activeIndex >= 0) optionRefs.current[activeIndex]?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeIndex, isOpen]);
 
   // Click outside to close
   useEffect(() => {
@@ -83,12 +88,14 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
             if (e.key === 'Escape') {
               setIsOpen(false);
               setActiveIndex(-1);
-            } else if (e.key === 'ArrowDown' && isOpen && results.length > 0) {
+            } else if (e.key === 'ArrowDown' && results.length > 0) {
               e.preventDefault();
-              setActiveIndex((prev) => (prev + 1) % results.length);
-            } else if (e.key === 'ArrowUp' && isOpen && results.length > 0) {
+              setIsOpen(true);
+              setActiveIndex((prev) => isOpen ? (prev + 1) % results.length : 0);
+            } else if (e.key === 'ArrowUp' && results.length > 0) {
               e.preventDefault();
-              setActiveIndex((prev) => (prev <= 0 ? results.length - 1 : prev - 1));
+              setIsOpen(true);
+              setActiveIndex((prev) => !isOpen || prev <= 0 ? results.length - 1 : prev - 1);
             } else if (e.key === 'Enter' && isOpen && activeIndex >= 0 && results[activeIndex]) {
               e.preventDefault();
               handleSelectMovie(results[activeIndex].id);
@@ -149,6 +156,7 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
                 {results.map((movie, idx) => (
                   <li
                     key={movie.id}
+                    ref={(node) => { optionRefs.current[idx] = node; }}
                     id={`movie-option-${movie.id}`}
                     role="option"
                     tabIndex={-1}

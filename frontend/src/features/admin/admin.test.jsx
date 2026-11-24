@@ -23,7 +23,8 @@ import { AdminShowtimesPage } from './AdminShowtimesPage.jsx';
 import { AdminPricesPage } from './AdminPricesPage.jsx';
 import { AdminReportsPage } from './AdminReportsPage.jsx';
 import { routes } from '../../app/router.jsx';
-import { TicketSessionProvider } from '../tickets/TicketSession.jsx';
+import { ProtectedRoute } from '../auth/ProtectedRoute.jsx';
+import { PublicLayout } from '../../layouts/PublicLayout.jsx';
 
 function renderWithProviders(ui) {
   const queryClient = new QueryClient({
@@ -192,19 +193,23 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
     it('maps all 4 Role B administration routes under /admin with route-based lazy loading', () => {
       const adminRoute = routes.find((r) => r.path === '/admin');
       expect(adminRoute).toBeDefined();
-      expect(adminRoute.element.type).toBe(Suspense);
+      expect(adminRoute.element.type).toBe(ProtectedRoute);
+      expect(adminRoute.element.props.roles).toEqual(['admin', 'manager', 'staff']);
+      expect(adminRoute.element.props.children.type).toBe(Suspense);
 
       for (const path of ['movies', 'showtimes', 'prices', 'reports']) {
         const route = adminRoute.children.find((c) => c.path === path);
         expect(route).toBeDefined();
-        expect(route.element.type).toBe(Suspense);
-        expect(route.element.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));
+        expect(route.element.type).toBe(ProtectedRoute);
+        expect(route.element.props.roles).toEqual(path === 'movies' ? ['admin'] : ['admin', 'manager']);
+        expect(route.element.props.children.type).toBe(Suspense);
+        expect(route.element.props.children.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));
       }
     });
 
-    it('preserves TicketSessionProvider around lazy-loaded D-06 ticket routes', () => {
+    it('keeps lazy-loaded D-06 ticket routes under PublicLayout', () => {
       const publicRoute = routes.find((r) => !r.path);
-      expect(publicRoute.element.type).toBe(TicketSessionProvider);
+      expect(publicRoute.element.type).toBe(PublicLayout);
       for (const path of ['/tickets', '/tickets/detail']) {
         const route = publicRoute.children.find((c) => c.path === path);
         expect(route).toBeDefined();

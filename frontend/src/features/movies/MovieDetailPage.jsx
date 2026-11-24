@@ -368,7 +368,7 @@ export function MovieDetailPage() {
       <Dialog
         open={showTrailer}
         onClose={() => setShowTrailer(false)}
-        className="mx-4 max-w-3xl bg-slate-900 border-slate-800 text-white p-4"
+        className="max-w-3xl bg-slate-900 border-slate-800 text-white p-4"
       >
         <DialogHeader className="pb-3 border-b border-slate-800 mb-3">
           <DialogTitle className="text-sm font-bold text-white">Trailer: {movie.title}</DialogTitle>

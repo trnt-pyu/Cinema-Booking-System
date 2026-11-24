@@ -104,7 +104,7 @@ export class ReportRepository {
         .select('showtime_id')
         .count({ total_seats: '*' })
         .count({
-          booked_seats: this.db.raw("CASE WHEN status = 'booked' THEN 1 END"),
+          booked_seats: this.db.raw("CASE WHEN status = 'sold' THEN 1 END"),
         });
 
       for (const stat of seatStats) {

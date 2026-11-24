@@ -204,7 +204,7 @@ export function AdminPricesPage() {
       <Dialog
         open={Boolean(editingShowtime)}
         onClose={() => setEditingShowtime(null)}
-        className="mx-4 max-w-md"
+        className="max-w-md"
       >
         <DialogHeader className="pb-3 border-b border-slate-100 mb-3">
           <DialogTitle className="font-bold text-base text-slate-900">

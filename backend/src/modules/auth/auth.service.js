@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { promisify } from 'node:util';
+import { promisify, TextEncoder } from 'node:util';
+import { SignJWT } from 'jose';
+import { ACCESS_TOKEN_TTL_SECONDS, JWT_AUDIENCE, JWT_ISSUER } from '../../config/auth.js';
 
 const scrypt = promisify(crypto.scrypt);
-const ACCESS_TOKEN_TTL_SECONDS = 900;
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const VERIFICATION_CODE_TTL_MS = 15 * 60 * 1000;
 
@@ -37,21 +38,19 @@ async function verifyPassword(password, storedHash) {
   return expected.length === derivedKey.length && crypto.timingSafeEqual(expected, derivedKey);
 }
 
-function createAccessToken(user, secret) {
+async function createAccessToken(user, secret) {
   if (!secret) throw new Error('AUTH_JWT_SECRET is not configured');
-  const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const header = encode({ alg: 'HS256', typ: 'JWT' });
-  const payload = encode({
+  return new SignJWT({
     userId: user.id,
     role: user.role,
     cinemaId: user.cinema_id ?? null,
-    exp: Math.floor(Date.now() / 1000) + ACCESS_TOKEN_TTL_SECONDS,
-  });
-  const signature = crypto
-    .createHmac('sha256', secret)
-    .update(`${header}.${payload}`)
-    .digest('base64url');
-  return `${header}.${payload}.${signature}`;
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .setIssuer(JWT_ISSUER)
+    .setAudience(JWT_AUDIENCE)
+    .setExpirationTime(`${ACCESS_TOKEN_TTL_SECONDS}s`)
+    .sign(new TextEncoder().encode(secret));
 }
 
 function createRefreshToken() {
@@ -93,7 +92,7 @@ export function createAuthService(database, options = {}) {
       expires_at: expiresAt,
     }).returning(['id']);
     return {
-      accessToken: createAccessToken(user, secret),
+      accessToken: await createAccessToken(user, secret),
       refreshToken,
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
       sessionId: session.id,
@@ -141,7 +140,7 @@ export function createAuthService(database, options = {}) {
         return { error: 'UNAUTHORIZED' };
       }
       if (!user.email_verified) return { error: 'EMAIL_NOT_VERIFIED' };
-      return withoutSessionId(await issueSession(user));
+      return { ...withoutSessionId(await issueSession(user)), userId: user.id };
     },
 
     async verifyEmail({ email, code }) {
@@ -171,33 +170,45 @@ export function createAuthService(database, options = {}) {
       return updated ? { email, emailVerified: true } : { error: 'INVALID_CODE' };
     },
 
-    async refresh({ refreshToken }) {
+    async refresh({ refreshToken, userId }) {
       const tokenHash = hashToken(refreshToken);
-      const session = await database('refresh_sessions')
-        .where({ token_hash: tokenHash })
-        .whereNull('revoked_at')
-        .where('expires_at', '>', new Date())
-        .first();
-      if (!session) return { error: 'UNAUTHORIZED' };
-      const user = await database('users').where({ id: session.user_id }).first();
-      if (!user) return { error: 'UNAUTHORIZED' };
       return database.transaction(async (trx) => {
-        const updated = await trx('refresh_sessions')
-          .where({ id: session.id })
-          .whereNull('revoked_at')
-          .update({ revoked_at: new Date() });
-        if (updated !== 1) return { error: 'UNAUTHORIZED' };
+        const session = await trx('refresh_sessions').where({ token_hash: tokenHash }).forUpdate().first();
+        if (!session || (userId && session.user_id !== userId)) return { error: 'UNAUTHORIZED' };
+        if (session.revoked_at) {
+          // Lock each descendant before inspecting it so concurrent rotations cannot
+          // escape revocation. Independent login chains remain untouched.
+          const visited = new Set([session.id]);
+          let descendantId = session.replaced_by_session_id;
+          while (descendantId && !visited.has(descendantId)) {
+            visited.add(descendantId);
+            const descendant = await trx('refresh_sessions').where({ id: descendantId }).forUpdate().first();
+            if (!descendant) break;
+            if (!descendant.revoked_at) {
+              await trx('refresh_sessions').where({ id: descendant.id }).update({ revoked_at: new Date() });
+            }
+            descendantId = descendant.replaced_by_session_id;
+          }
+          return { error: 'UNAUTHORIZED' };
+        }
+        if (new Date(session.expires_at).getTime() <= Date.now()) return { error: 'UNAUTHORIZED' };
+        const user = await trx('users').where({ id: session.user_id }).first();
+        if (!user) return { error: 'UNAUTHORIZED' };
+        await trx('refresh_sessions').where({ id: session.id }).update({ revoked_at: new Date() });
         const tokens = await issueSession(user, trx);
         await trx('refresh_sessions')
           .where({ id: session.id })
           .update({ replaced_by_session_id: tokens.sessionId });
-        return withoutSessionId(tokens);
+        return { ...withoutSessionId(tokens), userId: user.id };
       });
     },
 
-    async logout({ refreshToken }) {
+    async logout({ refreshToken, userId }) {
+      const session = await database('refresh_sessions').where({ token_hash: hashToken(refreshToken) }).first('user_id');
+      if (session && userId && session.user_id !== userId) return { error: 'SESSION_MISMATCH' };
       const revoked = await database('refresh_sessions')
         .where({ token_hash: hashToken(refreshToken) })
+        .modify((query) => { if (userId) query.where({ user_id: userId }); })
         .whereNull('revoked_at')
         .update({ revoked_at: new Date() });
       return revoked === 1 ? { loggedOut: true } : { error: 'UNAUTHORIZED' };

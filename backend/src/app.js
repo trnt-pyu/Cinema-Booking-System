@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 
 import { authRouter } from './modules/auth/auth.routes.js';
+import { userRouter } from './modules/user/user.routes.js';
 import { cinemaRouter } from './modules/cinema/cinema.routes.js';
 import { movieRouter } from './modules/movie/movie.routes.js';
 import { showtimeRouter } from './modules/showtime/showtime.routes.js';
@@ -21,7 +22,7 @@ export function createApp({ database } = {}) {
   
   app.disable('x-powered-by');
   app.use(helmet());
-  app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173' }));
+  app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173', credentials: true }));
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/v1/health', (_req, res) => {
@@ -42,6 +43,7 @@ export function createApp({ database } = {}) {
 
   const api = express.Router();
   api.use('/auth', authRouter);
+  api.use(userRouter);
   api.use(cinemaRouter);
   api.use(movieRouter);
   api.use(showtimeRouter);

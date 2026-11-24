@@ -2,7 +2,8 @@ import { Suspense } from 'react';
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
+import { AppProviders } from '../../app/AppProviders.jsx';
 import { PublicLayout } from '../../layouts/PublicLayout.jsx';
 import {
   getMovies,
@@ -26,9 +27,9 @@ function renderWithProviders(ui) {
     },
   });
   return renderToStaticMarkup(
-    <QueryClientProvider client={queryClient}>
+    <AppProviders queryClient={queryClient}>
       <MemoryRouter>{ui}</MemoryRouter>
-    </QueryClientProvider>
+    </AppProviders>
   );
 }
 

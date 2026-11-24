@@ -29,10 +29,10 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
 - **Kịch bản Happy Path:**
   1. Khách hàng gọi `POST /api/v1/bookings` trên `core-service` $\rightarrow$ Ghế được khóa trong 10 phút, booking tạo với trạng thái `pending`.
   2. Khách hàng gọi `POST /api/v1/payments/process` trên `payment-service` kèm `Idempotency-Key` $\rightarrow$ Thanh toán giả lập thành công (`succeeded`).
-  3. `payment-service` gọi nội bộ `PATCH /internal/v1/bookings/:id/payment-result` sang `core-service` với header `X-Internal-Api-Key` $\rightarrow$ Booking chuyển sang `confirmed`, ghế chuyển sang `booked`, bản ghi `tickets` được tạo kèm mã QR.
+  3. `payment-service` gọi nội bộ `PATCH /internal/v1/bookings/:id/payment-result` sang `core-service` với header `X-Internal-Api-Key` $\rightarrow$ Booking chuyển sang `confirmed`, ghế chuyển sang `sold`, thời điểm thanh toán được lưu vào `payments.paid_at`, bản ghi `tickets` được tạo kèm mã QR.
   4. `core-service` gọi `POST /internal/v1/notifications/send-ticket` sang `notification-service` $\rightarrow$ Dịch vụ thông báo nhận yêu cầu (HTTP 202) và gửi email vé điện tử.
 - **Kịch bản Failure Path:**
-  - Nếu thanh toán thất bại (`simulateOutcome = failed`) hoặc hết hạn 10 phút $\rightarrow$ Ghế tự động hoàn lại trạng thái `available`, booking chuyển sang `failed`/`expired`.
+  - Nếu thanh toán thất bại (`simulateOutcome = failed`) hoặc hết hạn 10 phút $\rightarrow$ Ghế tự động hoàn lại trạng thái `available`, booking chuyển sang `cancelled`/`expired`.
 
 ### 2.2. Kiểm Thử Tranh Chấp & Giữ Ghế Đồng Thời (Concurrency & Atomic Seat Hold)
 
@@ -144,6 +144,8 @@ Kết quả thực tế từ `npm run build` (Vite 8.3.8) sau khi tách route la
 ## 5. Tổng Kết Nghiệm Thu Test Suites & Coverage Role B (B-09 / Issue #23)
 
 Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23, toàn bộ các chức năng của Role B đã được kiểm chứng bằng test suites tự động:
+
+**Đo lại sau tích hợp router và Radix Dialog:** Lighthouse 13.6.0, desktop preset trên production preview kết nối backend PostgreSQL sandbox (một mẫu): Performance 100/100, Accessibility 100/100, FCP 0.3 s, LCP 0.3 s, CLS 0. Browser log ghi nhận 404 `favicon.ico`; kết quả không đại diện đo tải hoặc môi trường production. Báo cáo thô: [lighthouse-home-integrated.json](evidence/B-08/lighthouse-home-integrated.json).
 
 ### 5.1. Backend Test Suites (66 / 66 Tests PASS)
 

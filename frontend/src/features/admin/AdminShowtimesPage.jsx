@@ -359,7 +359,7 @@ export function AdminShowtimesPage() {
       <Dialog
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        className="mx-4 max-w-xl max-h-[90vh] overflow-y-auto"
+        className="max-w-xl max-h-[90vh] overflow-y-auto"
       >
         <DialogHeader className="pb-3 border-b border-slate-100 mb-4">
           <DialogTitle className="font-bold text-base text-slate-900">

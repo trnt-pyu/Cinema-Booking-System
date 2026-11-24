@@ -295,7 +295,7 @@ export function AdminMoviesPage() {
       <Dialog
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        className="mx-4 max-w-2xl max-h-[90vh] overflow-y-auto"
+        className="max-w-2xl max-h-[90vh] overflow-y-auto"
       >
         <DialogHeader className="pb-4 border-b border-slate-100 mb-4">
           <DialogTitle className="font-bold text-base text-slate-900">
@@ -489,7 +489,7 @@ export function AdminMoviesPage() {
       <Dialog
         open={Boolean(deletingId)}
         onClose={() => setDeletingId(null)}
-        className="mx-4 max-w-sm text-center"
+        className="max-w-sm text-center"
       >
         <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3 text-xl" aria-hidden="true">
           ⚠️

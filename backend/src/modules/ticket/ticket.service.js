@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { createTicketQrCredential, hashTicketQr } from './ticket.crypto.js';
+import {
+  CANCELLATION_INTENT_CHECKIN_BLOCKING_STATUSES,
+  CANCELLATION_INTENT_STATUS,
+} from './ticket.contract.js';
 
 // This module is an internal Core Service API. Do not expose it as a public
 // Express endpoint. Role C must authenticate/verify payment confirmation.
@@ -15,6 +19,200 @@ function assertUuid(value, code) {
   if (!z.uuid().safeParse(value).success) {
     throw new TicketServiceError(code, 'Invalid identifier');
   }
+}
+
+const CANCELLATION_INTENT_COLUMNS = [
+  'id',
+  'booking_id',
+  'payment_id',
+  'refund_idempotency_key',
+  'status',
+  'refund_id',
+  'refunded_at',
+  'created_at',
+  'completed_at',
+];
+
+async function assertCancellationTicketsAreValid(trx, bookingId) {
+  const tickets = await trx('tickets')
+    .where({ booking_id: bookingId })
+    .forUpdate()
+    .orderBy('id', 'asc')
+    .select(['id', 'status']);
+  if (tickets.length === 0) {
+    throw new TicketServiceError('TICKET_NOT_ISSUED', 'No tickets were issued for this booking');
+  }
+  if (tickets.some((ticket) => ticket.status !== 'valid')) {
+    throw new TicketServiceError(
+      'TICKET_ALREADY_CHECKED_IN',
+      'Cannot cancel a booking with used or cancelled tickets',
+    );
+  }
+}
+
+export async function assertBookingAllowsCheckin(trx, bookingId) {
+  assertUuid(bookingId, 'INVALID_BOOKING_ID');
+  const intent = await trx('booking_cancellation_intents')
+    .where({ booking_id: bookingId })
+    .whereIn('status', CANCELLATION_INTENT_CHECKIN_BLOCKING_STATUSES)
+    .forUpdate()
+    .first(['id', 'status']);
+  if (intent) {
+    throw new TicketServiceError(
+      'CANCELLATION_IN_PROGRESS',
+      'This booking is being cancelled',
+    );
+  }
+}
+
+export async function createCancellationIntent(
+  trx,
+  { bookingId, paymentId },
+) {
+  assertUuid(bookingId, 'INVALID_BOOKING_ID');
+  assertUuid(paymentId, 'INVALID_PAYMENT_ID');
+  const refundKey = `refund:${paymentId.toLowerCase()}`;
+
+  const booking = await trx('bookings')
+    .where({ id: bookingId })
+    .forUpdate()
+    .first(['id', 'status']);
+  if (!booking) {
+    throw new TicketServiceError('BOOKING_NOT_FOUND', 'Booking does not exist');
+  }
+
+  const observedIntent = await trx('booking_cancellation_intents')
+    .where({ booking_id: bookingId })
+    .first(CANCELLATION_INTENT_COLUMNS);
+  if (
+    observedIntent
+    && observedIntent.payment_id.toLowerCase() !== paymentId.toLowerCase()
+  ) {
+    throw new TicketServiceError(
+      'CANCELLATION_PAYMENT_MISMATCH',
+      'Cancellation intent is already associated with another payment',
+    );
+  }
+  if (
+    observedIntent
+    && observedIntent.refund_idempotency_key !== refundKey
+  ) {
+    throw new TicketServiceError(
+      'CANCELLATION_IDEMPOTENCY_CONFLICT',
+      'Cancellation intent has an inconsistent refund idempotency key',
+    );
+  }
+  if (
+    observedIntent
+    && [
+      CANCELLATION_INTENT_STATUS.FAILED,
+      CANCELLATION_INTENT_STATUS.COMPLETED,
+    ].includes(observedIntent.status)
+  ) {
+    return observedIntent;
+  }
+
+  if (booking.status !== 'confirmed') {
+    throw new TicketServiceError(
+      'BOOKING_NOT_CONFIRMED',
+      'Booking must be confirmed while cancellation is pending',
+    );
+  }
+
+  await assertCancellationTicketsAreValid(trx, bookingId);
+
+  const intent = await trx('booking_cancellation_intents')
+    .where({ booking_id: bookingId })
+    .forUpdate()
+    .first(CANCELLATION_INTENT_COLUMNS);
+  if (intent && intent.payment_id.toLowerCase() !== paymentId.toLowerCase()) {
+    throw new TicketServiceError(
+      'CANCELLATION_PAYMENT_MISMATCH',
+      'Cancellation intent is already associated with another payment',
+    );
+  }
+  if (intent && intent.refund_idempotency_key !== refundKey) {
+    throw new TicketServiceError(
+      'CANCELLATION_IDEMPOTENCY_CONFLICT',
+      'Cancellation intent has an inconsistent refund idempotency key',
+    );
+  }
+  if (
+    intent
+    && [
+      CANCELLATION_INTENT_STATUS.FAILED,
+      CANCELLATION_INTENT_STATUS.COMPLETED,
+    ].includes(intent.status)
+  ) {
+    return intent;
+  }
+
+  const payment = await trx('payments')
+    .where({ id: paymentId, booking_id: bookingId })
+    .forUpdate()
+    .first(['id', 'status', 'refunded_at']);
+  if (!payment) {
+    throw new TicketServiceError('PAYMENT_NOT_FOUND', 'Payment does not belong to this booking');
+  }
+  if (payment.status === CANCELLATION_INTENT_STATUS.REFUNDED) {
+    if (!payment.refunded_at) {
+      throw new TicketServiceError(
+        'PAYMENT_REFUND_TIMESTAMP_MISSING',
+        'A refunded payment must have a refund timestamp',
+      );
+    }
+    if (
+      !intent
+      || ![
+        CANCELLATION_INTENT_STATUS.REFUND_PENDING,
+        CANCELLATION_INTENT_STATUS.REFUNDED,
+      ].includes(intent.status)
+    ) {
+      throw new TicketServiceError(
+        'CANCELLATION_PAYMENT_STATE_MISMATCH',
+        'A refunded payment has no reconcilable cancellation intent',
+      );
+    }
+    const [reconciledIntent] = await trx('booking_cancellation_intents')
+      .where({ id: intent.id, booking_id: bookingId, payment_id: paymentId })
+      .update({
+        status: CANCELLATION_INTENT_STATUS.REFUNDED,
+        refunded_at: payment.refunded_at,
+      })
+      .returning(CANCELLATION_INTENT_COLUMNS);
+    if (!reconciledIntent) {
+      throw new TicketServiceError(
+        'CANCELLATION_INTENT_NOT_FOUND',
+        'Cancellation intent disappeared during refund reconciliation',
+      );
+    }
+    return reconciledIntent;
+  }
+  if (payment.status !== 'succeeded') {
+    throw new TicketServiceError(
+      'PAYMENT_NOT_REFUNDABLE',
+      'Only a succeeded payment can be refunded',
+    );
+  }
+  if (intent) {
+    if (intent.status !== CANCELLATION_INTENT_STATUS.REFUND_PENDING) {
+      throw new TicketServiceError(
+        'CANCELLATION_PAYMENT_STATE_MISMATCH',
+        'Cancellation intent and payment states are inconsistent',
+      );
+    }
+    return intent;
+  }
+
+  const [createdIntent] = await trx('booking_cancellation_intents')
+    .insert({
+      booking_id: bookingId,
+      payment_id: paymentId,
+      refund_idempotency_key: refundKey,
+      status: CANCELLATION_INTENT_STATUS.REFUND_PENDING,
+    })
+    .returning(CANCELLATION_INTENT_COLUMNS);
+  return createdIntent;
 }
 
 /**
