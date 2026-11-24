@@ -12,7 +12,7 @@ The C-01 migration is covered by:
 
 The cancellation-intent persistence and D-07 guard are covered by:
 
-- Migration: `backend/db/migrations/20261124000200_c02_cancellation_intents.cjs`
+- Migration: `backend/db/migrations/20261125000100_c02_cancellation_intents.cjs`
 - Unit contract: `backend/tests/ticket.contract.test.js`
 - Integration: `backend/tests/integration/cancellation.intent-check.mjs`
 

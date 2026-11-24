@@ -265,7 +265,7 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Bổ sung `bookings.guest_full_name`, `bookings.guest_phone`, `payments.idempotency_key`, `payments.paid_at`, `payments.refunded_at`, và `products.image_url`.
    - Chuẩn hóa trạng thái ghế `booked` cũ thành `sold`, sau đó áp dụng `CHECK` cho trạng thái ghế, booking và payment.
 
-7. **`20261124000200_c02_cancellation_intents.cjs` (Role C):**
+7. **`20261125000100_c02_cancellation_intents.cjs` (Role C):**
    - Tạo bảng `booking_cancellation_intents` để lưu intent hủy/refund bền vững.
    - Khóa một intent duy nhất theo `booking_id`, dùng `refund:<paymentId>` làm refund idempotency key.
    - Trạng thái: `refund_pending -> refunded -> completed`; `failed` được dùng khi reconciliation không thành công.

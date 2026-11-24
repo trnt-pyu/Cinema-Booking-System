@@ -91,30 +91,6 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
     assert.equal((await check(f.manager,{qrCode:f.ticketsA[3].qrCode})).status,404);
     assert.equal((await check(f.manager,{qrCode:newQr.qrCode})).status,200);
   });
-  await t.test('pending cancellation intent blocks check-in without changing ticket or audit', async () => {
-    const [payment] = await db('payments').insert({
-      booking_id: f.bookings[0],
-      amount_vnd: 85000,
-      status: 'succeeded',
-    }).returning(['id']);
-    try {
-      await db('booking_cancellation_intents').insert({
-        booking_id: f.bookings[0],
-        payment_id: payment.id,
-        refund_idempotency_key: `refund:${payment.id}`,
-        status: 'refund_pending',
-      });
-      const ticketId = f.ticketsA[4].ticketId;
-      const response = await check(f.staffA, code(4));
-      assert.equal(response.status, 409);
-      assert.equal(response.body.error.code, 'CANCELLATION_IN_PROGRESS');
-      assert.equal((await db('tickets').where({id:ticketId}).first()).status, 'valid');
-      assert.equal((await audit(ticketId)).length, 0);
-    } finally {
-      await db('booking_cancellation_intents').where({booking_id:f.bookings[0]}).del();
-      await db('payments').where({id:payment.id}).del();
-    }
-  });
   await t.test('audience is paginated, scoped and contains no PII or QR', async () => {
     const res=await attendees(f.staffA,f.showtimes[0],'?page=1&limit=2'); assert.equal(res.status,200);
     assert.deepEqual(res.body.pagination,{page:1,limit:2,total:5,totalPages:3});
