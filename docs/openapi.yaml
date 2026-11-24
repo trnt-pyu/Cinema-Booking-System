@@ -121,7 +121,7 @@ paths:
 
   /api/v1/auth/login:
     post:
-      summary: Đăng nhập lấy cặp Access Token và Refresh Token
+      summary: Đăng nhập lấy Access Token và cookie refresh HttpOnly
       security: []
       requestBody:
         required: true
@@ -135,7 +135,7 @@ paths:
                 password: { type: string }
       responses:
         "200":
-          description: Đăng nhập thành công
+          description: Đăng nhập thành công; Set-Cookie chứa refresh token HttpOnly, SameSite=Strict.
           content:
             application/json:
               schema:
@@ -151,22 +151,15 @@ paths:
   /api/v1/auth/refresh:
     post:
       summary: Đổi Refresh Token lấy Access Token mới (kèm rotation)
-      description: |
-        Xoay vòng refresh token: token cũ bị thu hồi ngay khi đổi. Nếu một token đã thu hồi bị dùng lại,
-        chỉ chuỗi phiên kế thừa của token đó bị thu hồi (phát hiện sử dụng lại), các đăng nhập độc lập khác giữ nguyên; trả 401.
       security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [refreshToken]
-              properties:
-                refreshToken: { type: string }
+      parameters:
+        - { in: header, name: X-Session-User, required: true, schema: { type: string, format: uuid }, description: User ID trả về khi đăng nhập; ngăn tab dùng phiên của tài khoản khác. }
+      description: |
+        Gửi cookie cinema_refresh cùng Origin hoặc Referer khớp FRONTEND_ORIGIN.
+        Mỗi lần đổi cấp cookie mới và thu hồi token cũ; dùng lại thu hồi chuỗi kế thừa.
       responses:
         "200":
-          description: Cấp token mới thành công
+          description: Cấp access token và Set-Cookie refresh token mới.
           content:
             application/json:
               schema:
@@ -182,18 +175,9 @@ paths:
     post:
       summary: Đăng xuất và thu hồi Refresh Token
       security: []
-      description: |
-        Xác thực bằng chính `refreshToken` trong request body (refresh-token revocation),
-        không yêu cầu Bearer Access Token. Trả `401` nếu token không tồn tại hoặc đã bị thu hồi.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [refreshToken]
-              properties:
-                refreshToken: { type: string }
+      description: Thu hồi refresh token trong cookie; yêu cầu Origin hoặc Referer khớp FRONTEND_ORIGIN.
+      parameters:
+        - { in: header, name: X-Session-User, required: true, schema: { type: string, format: uuid } }
       responses:
         "200":
           description: Đăng xuất thành công
@@ -1527,10 +1511,10 @@ components:
   schemas:
     AuthTokens:
       type: object
-      required: [accessToken, refreshToken, expiresIn]
+      required: [accessToken, userId, expiresIn]
       properties:
         accessToken: { type: string }
-        refreshToken: { type: string }
+        userId: { type: string, format: uuid }
         expiresIn: { type: integer, example: 900 }
 
     User:

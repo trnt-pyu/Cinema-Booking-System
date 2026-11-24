@@ -140,7 +140,7 @@ export function createAuthService(database, options = {}) {
         return { error: 'UNAUTHORIZED' };
       }
       if (!user.email_verified) return { error: 'EMAIL_NOT_VERIFIED' };
-      return withoutSessionId(await issueSession(user));
+      return { ...withoutSessionId(await issueSession(user)), userId: user.id };
     },
 
     async verifyEmail({ email, code }) {
@@ -170,11 +170,11 @@ export function createAuthService(database, options = {}) {
       return updated ? { email, emailVerified: true } : { error: 'INVALID_CODE' };
     },
 
-    async refresh({ refreshToken }) {
+    async refresh({ refreshToken, userId }) {
       const tokenHash = hashToken(refreshToken);
       return database.transaction(async (trx) => {
         const session = await trx('refresh_sessions').where({ token_hash: tokenHash }).forUpdate().first();
-        if (!session) return { error: 'UNAUTHORIZED' };
+        if (!session || (userId && session.user_id !== userId)) return { error: 'UNAUTHORIZED' };
         if (session.revoked_at) {
           // Lock each descendant before inspecting it so concurrent rotations cannot
           // escape revocation. Independent login chains remain untouched.
@@ -199,13 +199,16 @@ export function createAuthService(database, options = {}) {
         await trx('refresh_sessions')
           .where({ id: session.id })
           .update({ replaced_by_session_id: tokens.sessionId });
-        return withoutSessionId(tokens);
+        return { ...withoutSessionId(tokens), userId: user.id };
       });
     },
 
-    async logout({ refreshToken }) {
+    async logout({ refreshToken, userId }) {
+      const session = await database('refresh_sessions').where({ token_hash: hashToken(refreshToken) }).first('user_id');
+      if (session && userId && session.user_id !== userId) return { error: 'SESSION_MISMATCH' };
       const revoked = await database('refresh_sessions')
         .where({ token_hash: hashToken(refreshToken) })
+        .modify((query) => { if (userId) query.where({ user_id: userId }); })
         .whereNull('revoked_at')
         .update({ revoked_at: new Date() });
       return revoked === 1 ? { loggedOut: true } : { error: 'UNAUTHORIZED' };

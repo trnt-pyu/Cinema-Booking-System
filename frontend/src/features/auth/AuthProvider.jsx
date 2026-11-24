@@ -8,46 +8,57 @@ export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState(null);
   const version = useRef(0);
-  const login = useCallback(async (email, password) => {
-    const attempt = ++version.current;
-    const tokens = await authRequest('/auth/login', { email, password });
-    let user;
-    try { user = await request('/users/me', { token: tokens.accessToken }); }
-    catch (error) {
-      try { await authRequest('/auth/logout', { refreshToken: tokens.refreshToken }); } catch { /* preserve the profile error */ }
-      throw error;
-    }
-    if (version.current !== attempt) {
-      try { await authRequest('/auth/logout', { refreshToken: tokens.refreshToken }); } catch { /* session is already discarded locally */ }
-      return;
-    }
-    setAdminAccessToken(tokens.accessToken);
-    setSession({ ...tokens, user });
+  const pending = useRef(Promise.resolve());
+  const enqueue = useCallback((task) => {
+    const run = () => globalThis.navigator?.locks ? globalThis.navigator.locks.request('cinema-auth-cookie', task) : task();
+    const next = pending.current.then(run, run);
+    pending.current = next.catch(() => {});
+    return next;
   }, []);
-  const logout = useCallback(async () => {
+  const login = useCallback((email, password) => {
+    const attempt = ++version.current;
+    return enqueue(async () => {
+      const tokens = await authRequest('/auth/login', { email, password });
+      let user;
+      try { user = await request('/users/me', { token: tokens.accessToken }); }
+      catch (error) {
+        try { await authRequest('/auth/logout', undefined, tokens.userId); } catch { /* preserve the profile error */ }
+        throw error;
+      }
+      if (version.current !== attempt) {
+        try { await authRequest('/auth/logout', undefined, tokens.userId); } catch { /* session was discarded locally */ }
+        return;
+      }
+      setAdminAccessToken(tokens.accessToken);
+      setSession({ ...tokens, user });
+    });
+  }, [enqueue]);
+  const logout = useCallback(() => {
     version.current += 1;
-    const refreshToken = session?.refreshToken;
     setSession(null);
     setAdminAccessToken(null);
     queryClient.clear();
-    if (refreshToken) await authRequest('/auth/logout', { refreshToken });
-  }, [session, queryClient]);
+    return enqueue(() => authRequest('/auth/logout', undefined, session?.userId));
+  }, [enqueue, queryClient, session]);
   useEffect(() => {
-    if (!session?.refreshToken) return undefined;
+    if (!session?.accessToken) return undefined;
     const current = version.current;
     const delay = Math.max(1000, ((Number(session.expiresIn) || 900) - 30) * 1000);
-    const timer = setTimeout(async () => {
-      try {
-        const tokens = await authRequest('/auth/refresh', { refreshToken: session.refreshToken });
+    const timer = setTimeout(() => {
+      enqueue(async () => {
         if (version.current !== current) return;
-        setAdminAccessToken(tokens.accessToken);
-        setSession((previous) => previous ? { ...previous, ...tokens } : null);
-      } catch {
-        if (version.current === current) { setAdminAccessToken(null); setSession(null); }
-      }
+        try {
+          const tokens = await authRequest('/auth/refresh', undefined, session.userId);
+          if (version.current !== current) return;
+          setAdminAccessToken(tokens.accessToken);
+          setSession((previous) => previous ? { ...previous, ...tokens } : null);
+        } catch {
+          if (version.current === current) { setAdminAccessToken(null); setSession(null); queryClient.clear(); }
+        }
+      });
     }, delay);
     return () => clearTimeout(timer);
-  }, [session]);
+  }, [session, enqueue, queryClient]);
   return <AuthContext.Provider value={{ user: session?.user || null, token: session?.accessToken || null, login, logout }}>{children}</AuthContext.Provider>;
 }
 export function useAuth() { return useContext(AuthContext); }
