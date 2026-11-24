@@ -1086,12 +1086,21 @@ paths:
   /api/v1/bookings:
     post:
       summary: Tạo đơn đặt vé, khóa ghế nguyên tử trong 10 phút
-      security: []
+      description: |
+        Customer gửi Bearer JWT để gắn booking với tài khoản; Guest không gửi JWT và phải cung cấp guestInfo.
+        Response guestCheckoutToken chỉ dùng cho Guest thanh toán booking vừa tạo. JWT lỗi không được hạ cấp thành Guest.
+      security:
+        - bearerAuth: []
+        - {}
       requestBody:
+        description: Guest phải cung cấp guestInfo; Customer được xác định từ JWT.
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/BookingCreateInput" }
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/CustomerBookingCreateInput"
+                - $ref: "#/components/schemas/GuestBookingCreateInput"
       responses:
         "201":
           description: Đã tạo đơn và giữ ghế 10 phút
@@ -1100,13 +1109,14 @@ paths:
               schema:
                 type: object
                 properties:
-                  data: { $ref: "#/components/schemas/BookingResult" }
+                  data: { $ref: "#/components/schemas/BookingCreateResult" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "409":
           description: Ghế đã có người giữ hoặc đã bán
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
 
   /api/v1/bookings/me:
     get:
@@ -1141,7 +1151,12 @@ paths:
   /api/v1/bookings/{id}/cancel:
     post:
       summary: Khách yêu cầu hủy vé (yêu cầu trước giờ chiếu >= 120 phút)
-      description: Customer uses Bearer JWT and ownership. Guest submits a D-06 OTP challenge directly; do not call the lookup-verify endpoint first because it consumes the challenge.
+      description: |
+        Customer phải dùng Bearer JWT và là chủ booking; OTP Guest không thể thay thế quyền sở hữu JWT của Customer.
+        Guest chỉ được hủy booking không có user_id và phải gửi challenge D-06 trực tiếp; không gọi lookup-verify trước.
+        OTP HMAC, giới hạn 5 lần/challenge và rate limit 25 lần/IP, 7 lần/challenge trong 15 phút theo D-06.
+        Thất bại OTP phải được ghi nhận bền vững độc lập với transaction hủy. Refund dùng intent bền vững và khóa idempotency refund:<paymentId>;
+        check-in bị chặn trong khi intent đang xử lý. Trả 202 khi đang chờ refund; chỉ hoàn tất hủy và giải phóng ghế sau khi Payment xác nhận refund.
       security:
         - bearerAuth: []
         - {}
@@ -1151,16 +1166,21 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       requestBody:
-        description: Guest OTP challenge; Customer may send an empty object
+        description: Guest bắt buộc gửi đủ lookupId và code; Customer xác thực bằng JWT và có thể bỏ body.
         required: false
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              properties:
-                lookupId: { type: string, format: uuid }
-                code: { type: string, pattern: '^[0-9]{6}$' }
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [lookupId, code]
+                  properties:
+                    lookupId: { type: string, format: uuid }
+                    code: { type: string, pattern: '^[0-9]{6}$' }
+                - type: object
+                  additionalProperties: false
+                  maxProperties: 0
       responses:
         "200":
           description: Hủy vé và kích hoạt hoàn tiền thành công
@@ -1178,28 +1198,57 @@ paths:
                       status: { type: string, enum: [cancelled] }
                       paymentStatus: { type: string, enum: [refunded] }
                       refundedAt: { type: string, format: date-time }
+        "202":
+          description: Đã lưu ý định hủy; đang chờ Payment Service xác nhận refund. Booking và ghế chưa được giải phóng.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [bookingId, cancellationStatus]
+                    properties:
+                      bookingId: { type: string, format: uuid }
+                      cancellationStatus: { type: string, enum: [refund_pending] }
+        "400":
+          description: VALIDATION_ERROR hoặc INVALID_OR_EXPIRED_CODE
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "403":
-          description: Người dùng không được phép hủy booking này
+          description: INVALID_BOOKING_ACCESS; OTP Guest không thể hủy booking Customer
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "401":
-          description: Customer JWT hoặc Guest OTP không hợp lệ
+          description: Customer JWT thiếu hoặc không hợp lệ
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "404":
-          description: Không tìm thấy booking
+          description: BOOKING_NOT_FOUND
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
-          description: Booking đã hủy hoặc vé đã check-in
+          description: ALREADY_CANCELLED, TICKET_ALREADY_CHECKED_IN hoặc CANCELLATION_IN_PROGRESS
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "422":
-          description: Đã quá thời hạn hủy vé (< 120 phút trước giờ chiếu)
+          description: CANCELLATION_TOO_CLOSE; còn dưới 120 phút trước giờ chiếu
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429":
+          description: RATE_LIMITED theo D-06 OTP policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503":
+          description: CANCELLATION_UNAVAILABLE; không thể lưu intent nên không gửi refund hoặc giải phóng ghế
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -1551,7 +1600,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access Token JWT HS256 thời hạn 15 phút; backend xác minh chữ ký, thuật toán, iss, aud và exp (jose).
->>>>>>> origin/main
+    guestCheckoutToken:
+      type: apiKey
+      in: header
+      name: X-Guest-Checkout-Token
+      description: Guest-only signed, booking-scoped capability with payment:process scope and hold-expiry.
     internalApiKey:
       type: apiKey
       in: header
@@ -1776,10 +1829,24 @@ components:
               quantity: { type: integer, minimum: 1 }
         guestInfo:
           type: object
+          required: [fullName, email, phone]
           properties:
             fullName: { type: string }
             email: { type: string, format: email }
             phone: { type: string }
+
+    CustomerBookingCreateInput:
+      allOf:
+        - $ref: "#/components/schemas/BookingCreateInput"
+        - type: object
+          not:
+            required: [guestInfo]
+
+    GuestBookingCreateInput:
+      allOf:
+        - $ref: "#/components/schemas/BookingCreateInput"
+        - type: object
+          required: [guestInfo]
 
     BookingResult:
       type: object
@@ -1798,6 +1865,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/BookingResult"
         - type: object
+          required: [guestCheckoutToken]
           properties:
             guestCheckoutToken:
               type: [string, "null"]

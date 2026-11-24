@@ -469,6 +469,8 @@ Quy tắc chuyển trạng thái bắt buộc:
 - Booking chỉ chuyển `pending -> confirmed` sau `payments.status = succeeded` và kiểm tra số tiền cùng booking/payment.
 - Payment dùng `idempotency_key` duy nhất; retry cùng key/payload trả kết quả cũ, retry khác payload trả `409 IDEMPOTENCY_CONFLICT`.
 - Hủy Booking chỉ hợp lệ với `confirmed`, chưa check-in và `starts_at - now >= 120 minutes`; sau refund thành công chuyển Booking `cancelled`, Payment `refunded`, Ticket `cancelled`, và Seat `available`.
+- Cancellation và D-07 Check-in phải khóa theo thứ tự Booking rồi Ticket (các Ticket theo `id` tăng dần), sau đó đọc lại trạng thái. Cancellation phải ghi cancellation intent/outbox bền vững trước khi gọi Payment Service; intent đang chờ chặn check-in và retry hủy trùng.
+- Refund dùng idempotency key `refund:<paymentId>`. Gọi Payment Service ngoài transaction DB; timeout được retry/reconcile cùng key. Chỉ khi provider xác nhận refund mới hoàn tất Payment/Booking/Ticket/Seat trong transaction mới; trong thời gian chờ không giải phóng ghế. Cần migration riêng cho intent/outbox trước khi triển khai luồng hủy.
 
 ### 5.9. Thanh Toán Thành Công Sau Khi Hết Hạn Giữ Ghế
 

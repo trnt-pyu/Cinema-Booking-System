@@ -389,6 +389,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 ### 4.1. Tạo Booking Khóa Ghế (`POST /api/v1/bookings`)
 
+- **Xác thực:** Customer gửi Bearer JWT; Core xác định `user_id` từ JWT và payload không có `guestInfo`. Guest không gửi JWT và phải cung cấp đủ `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone`. JWT có mặt nhưng không hợp lệ phải trả `401`, không được hạ cấp thành Guest.
 - **Request Body:**
   ```json
   {
@@ -421,7 +422,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   ```
 
 - **Seat hold:** `available -> held`, với `heldByBookingId` và `holdExpiresAt = now + 10 minutes`.
-- **Guest checkout token:** Với booking Guest, Core trả `guestCheckoutToken` dùng riêng cho `payment:process`, gắn với `bookingId` và hết hạn tại `holdExpiresAt`. Token HMAC-SHA256 chứa `bookingId`, scope và hạn dùng (không chứa PII), được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` cấu hình giống nhau ở Core/Payment; không ghi token vào log, URL hoặc localStorage. Customer không nhận token này và phải dùng JWT.
+- **Guest checkout token:** Response luôn có `guestCheckoutToken`: Guest nhận token dùng riêng cho `payment:process`, gắn với `bookingId` và hết hạn tại `holdExpiresAt`; Customer nhận `null`. Token HMAC-SHA256 chứa `bookingId`, scope và hạn dùng (không chứa PII), được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` cấu hình giống nhau ở Core/Payment; không ghi token vào log, URL hoặc localStorage.
 - **Ghế đôi:** Khi payload chọn một ghế `seatType = couple`, client phải gửi cả hai ghế trong cặp thông qua `couplePairId`; server đối chiếu trong transaction và từ chối nếu thiếu.
 - **Giá:** Tổng tiền dùng `prices.amountVnd` theo `seatType` của suất chiếu cộng `booking_items.unitPriceVnd * quantity`; client không gửi số tiền.
 - **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.
@@ -468,15 +469,22 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 ### 4.3. Hủy Vé (`POST /api/v1/bookings/:id/cancel`)
 
-- **Customer:** Bearer JWT; server phải xác minh `bookings.user_id` khớp `userId` trong token.
-- **Guest:** Gửi yêu cầu OTP qua `POST /api/v1/tickets/lookup/request` với `referenceCode` và email đã lưu cho booking, nhận `lookupId`, rồi gửi `{ "lookupId", "code" }` trực tiếp vào body hủy. Không dùng riêng referenceCode/email làm bằng chứng sở hữu và không gọi `/tickets/lookup/verify` trước khi hủy, vì endpoint đó tiêu thụ challenge. Endpoint hủy xác minh challenge phải khớp booking/email, chưa dùng, chưa hết hạn, còn attempt hợp lệ; challenge được tiêu thụ cùng transaction hủy.
-- Không gọi `/tickets/lookup/verify` trước khi hủy: endpoint verify tiêu thụ OTP và không thể dùng lại challenge đó để hủy.
+- **Customer:** Bắt buộc Bearer JWT; server phải xác minh `bookings.user_id` khớp `userId` trong token. OTP Guest không được dùng thay JWT cho booking thuộc Customer.
+- **Guest:** Chỉ booking có `user_id IS NULL` mới được hủy bằng OTP. Gửi yêu cầu OTP qua `POST /api/v1/tickets/lookup/request` với `referenceCode` và email Guest đã lưu, nhận `lookupId`, rồi gửi đủ `{ "lookupId", "code" }` trực tiếp vào body hủy. Không dùng riêng referenceCode/email làm bằng chứng sở hữu và không gọi `/tickets/lookup/verify` trước khi hủy, vì endpoint đó tiêu thụ challenge. Challenge phải khớp booking và email Guest, chưa dùng, chưa hết hạn; xác minh HMAC-SHA256 bằng so sánh constant-time.
+- Áp dụng cùng chính sách D-06: tối đa 5 lần thử/challenge; rate limit bền vững theo IP (25 lần/15 phút) và challenge (7 lần/15 phút), dùng khóa HMAC thay vì lưu IP/email thô. Mỗi OTP sai phải tăng `attempts` trong transaction riêng đã commit trước khi trả lỗi; không được rollback bộ đếm nếu transaction hủy hoặc refund sau đó thất bại. Challenge hợp lệ chỉ được tiêu thụ cùng lúc lưu cancellation intent.
 - **Guest request body:**
   ```json
   { "lookupId": "uuid-from-otp-request", "code": "123456" }
   ```
 - **Điều kiện:** Booking đang `confirmed`, vé chưa check-in, và suất chiếu còn ít nhất 120 phút.
-- **Quy trình atomic:** gọi refund, cập nhật Payment `refunded`, Booking `cancelled`, Ticket `cancelled`, và Seat `sold -> available`.
+- **Lock order:** Mọi luồng Cancellation và D-07 Check-in khóa Booking trước, sau đó khóa các Ticket liên quan theo thứ tự tăng dần `ticket.id`; phải đọc lại trạng thái Booking/Ticket sau khi lấy khóa. Không quyết định từ QR/status đọc trước lock.
+- **Quy trình refund:** Trong transaction đầu, xác minh điều kiện hủy và lưu cancellation intent bền vững duy nhất cho booking/payment (cùng với việc tiêu thụ OTP hợp lệ); commit intent rồi mới gọi Payment Service ngoài transaction. Intent đang chờ phải chặn check-in và yêu cầu hủy trùng. Cần migration lưu intent/outbox trước khi triển khai endpoint; không giữ transaction DB mở trong lúc gọi mạng.
+- Refund luôn dùng idempotency key ổn định `refund:<paymentId>`. Khi timeout/lỗi mạng, giữ intent ở trạng thái chờ và retry/reconcile cùng key; Payment Service phải trả lại kết quả refund trước đó thay vì hoàn tiền lần nữa. Không đánh dấu Payment `refunded`, hủy Ticket/Booking hoặc giải phóng ghế trước khi Payment xác nhận refund.
+- Khi refund đã xác nhận, transaction hoàn tất phải khóa lại Booking -> Tickets, kiểm tra lại cancellation intent và trạng thái vé, sau đó cập nhật Payment `refunded`, Booking `cancelled`, Ticket `cancelled`, Seat `sold -> available` và đánh dấu intent hoàn tất. Trong khi chờ, trả `202 refund_pending`; khi hoàn tất trả `200`.
+- **Response `202 Accepted`:**
+  ```json
+  { "data": { "bookingId": "8f12a3b4-5c6d-7e8f-9a0b-1c2d3e4f5a6b", "cancellationStatus": "refund_pending" } }
+  ```
 - **Response `200 OK`:**
   ```json
   {
@@ -488,8 +496,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
     }
   }
   ```
-- **Lỗi:** `403 FORBIDDEN`, `404 BOOKING_NOT_FOUND`, `409 ALREADY_CANCELLED` hoặc `TICKET_ALREADY_CHECKED_IN`, `422 CANCELLATION_TOO_CLOSE`.
-  - Guest OTP: `401 UNAUTHORIZED` hoặc `400 INVALID_OR_EXPIRED_CODE`; ownership mismatch: `403 INVALID_BOOKING_ACCESS`.
+- **Lỗi:** `400 VALIDATION_ERROR` hoặc `INVALID_OR_EXPIRED_CODE`; `401 UNAUTHORIZED` cho JWT thiếu/không hợp lệ; `403 INVALID_BOOKING_ACCESS`; `404 BOOKING_NOT_FOUND`; `409 ALREADY_CANCELLED`, `TICKET_ALREADY_CHECKED_IN` hoặc `CANCELLATION_IN_PROGRESS`; `422 CANCELLATION_TOO_CLOSE`; `429 RATE_LIMITED`; `503 CANCELLATION_UNAVAILABLE` nếu không lưu được intent. Mọi lỗi OTP/limit dùng thông điệp không tiết lộ booking tồn tại.
 
 ### 4.4. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
 

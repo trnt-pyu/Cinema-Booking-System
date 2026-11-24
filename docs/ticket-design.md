@@ -167,11 +167,19 @@ Required rules:
 - Authenticate Staff/Manager.
 - Verify cinema-scoped authorization.
 - Verify QR and ticket validity.
+- Use the same row-lock order as issuance/cancellation: lock Booking first, then Ticket; re-read Booking and Ticket status after acquiring locks rather than trusting a pre-lock QR lookup.
+- If a durable cancellation intent is pending, reject check-in with `409 CANCELLATION_IN_PROGRESS`.
 - Atomically update valid to used.
 - Record check-in history.
 - Reject duplicate check-in with HTTP 409.
 
 Implementation belongs to D-07.
+
+Cancellation and check-in must serialize on the Booking lock before locking
+Ticket rows in ascending ticket ID. Cancellation rechecks ticket status and
+`ticket_checkins` after locking; check-in rechecks that no cancellation intent
+is pending before changing `valid` to `used`. Cancellation intent/outbox
+persistence and refund reconciliation require a migration before implementation.
 
 ## 9. Pending Decisions
 
