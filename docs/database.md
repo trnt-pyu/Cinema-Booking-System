@@ -267,8 +267,9 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
 
 7. **`20261125000100_c02_cancellation_intents.cjs` (Role C):**
    - Tạo bảng `booking_cancellation_intents` để lưu intent hủy/refund bền vững.
-   - Khóa một intent duy nhất theo `booking_id`, dùng `refund:<paymentId>` làm refund idempotency key.
-   - Trạng thái: `refund_pending -> refunded -> completed`; `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund.
+   - Khóa một intent duy nhất theo `booking_id`, gắn với đúng `payment_id` và dùng `refund:<paymentId>` làm refund idempotency key; retry cùng cặp trả cùng shape, payment mismatch bị từ chối.
+   - Trạng thái: `refund_pending -> refunded -> completed`; nếu Payment đã `refunded`, reconciliation đồng bộ timestamp từ `payments.refunded_at` và không tạo refund mới.
+   - `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund; đây là terminal, không tự động retry sau khi mở lại check-in. `completed` phải được ghi cùng transaction cập nhật Payment, Booking, Ticket và Seat.
    - D-07 phải kiểm tra intent sau khi khóa Booking/Ticket. Chỉ `refund_pending` và `refunded` chặn check-in; `failed` và `completed` không chặn.
 
 ---

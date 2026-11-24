@@ -1157,6 +1157,10 @@ paths:
         OTP HMAC, giới hạn 5 lần/challenge và rate limit 25 lần/IP, 7 lần/challenge trong 15 phút theo D-06.
         Thất bại OTP phải được ghi nhận bền vững độc lập với transaction hủy. Refund dùng intent bền vững và khóa idempotency refund:<paymentId>;
         check-in bị chặn trong khi intent đang xử lý. Trả 202 khi đang chờ refund; chỉ hoàn tất hủy và giải phóng ghế sau khi Payment xác nhận refund.
+        Timeout hoặc kết quả chưa xác định phải giữ intent refund_pending. Chỉ dùng failed khi Payment Service xác nhận dứt khoát không có refund;
+        trường hợp này trả REFUND_FAILED, giữ Booking confirmed, Payment succeeded và Ticket valid, đồng thời cho phép check-in.
+        Không tự động thử refund lại cho intent failed. Chuyển intent sang completed cùng transaction cập nhật Payment refunded,
+        Booking cancelled, Ticket cancelled và Seat available.
       security:
         - bearerAuth: []
         - {}
@@ -1233,12 +1237,12 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
-          description: ALREADY_CANCELLED, TICKET_ALREADY_CHECKED_IN hoặc CANCELLATION_IN_PROGRESS
+          description: ALREADY_CANCELLED, TICKET_ALREADY_CHECKED_IN, CANCELLATION_IN_PROGRESS hoặc CANCELLATION_PAYMENT_MISMATCH
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "422":
-          description: CANCELLATION_TOO_CLOSE; còn dưới 120 phút trước giờ chiếu
+          description: CANCELLATION_TOO_CLOSE hoặc REFUND_FAILED (Payment xác nhận dứt khoát không có refund)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -1512,7 +1516,10 @@ paths:
         Idempotent theo payment. Core gửi Idempotency-Key ổn định `refund:<paymentId>` và paymentId trong body.
         Payment Service xác minh payment thuộc bookingId. Retry cùng key và cùng paymentId/bookingId/amountVnd
         trả cùng refundId và trạng thái hiện tại; không thực hiện refund lần hai. Cùng key với payload khác trả 409 IDEMPOTENCY_CONFLICT.
-        Core chỉ đánh dấu payment refunded sau khi Payment Service xác nhận hoàn tiền; khi refund đang xử lý trả 202 để reconciliation retry cùng key.
+        Core chỉ đánh dấu payment refunded sau khi Payment Service xác nhận hoàn tiền; khi refund đang xử lý hoặc chưa rõ kết quả,
+        giữ intent refund_pending và reconciliation retry cùng key. Nếu payments.status đã là refunded, đối chiếu refunded_at và cập nhật
+        intent hiện có sang refunded, không tạo refund mới. Chỉ trả REFUND_FAILED khi provider xác nhận dứt khoát không có refund;
+        lỗi này là kết quả cuối của cùng idempotency key và không được tự động thử lại.
       security:
         - internalApiKey: []
       parameters:
@@ -1566,6 +1573,11 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
           description: IDEMPOTENCY_CONFLICT khi cùng key được gửi với payload khác
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "422":
+          description: REFUND_FAILED; provider xác nhận dứt khoát không có refund, retry cùng key trả lại kết quả này
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }

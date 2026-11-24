@@ -182,12 +182,32 @@ is pending before changing `valid` to `used`. Cancellation intent/outbox
 persistence is implemented through `booking_cancellation_intents`
 (`20261125000100_c02_cancellation_intents.cjs`) and refund reconciliation requires
 the Payment Service implementation.
+
+`createCancellationIntent()` is idempotent for a booking/payment pair: it
+returns the same intent fields on creation and retry, and rejects a retry whose
+`paymentId` differs from the persisted intent with
+`CANCELLATION_PAYMENT_MISMATCH`. Both paths return
+`id`, `booking_id`, `payment_id`, `refund_idempotency_key`, `status`,
+`refund_id`, `refunded_at`, `created_at`, and `completed_at`. If Payment has
+already persisted `status = refunded`, reconciliation copies its authoritative
+`refunded_at` to the matching pending intent and advances it to `refunded`; it
+does not initiate another provider refund. A missing timestamp or an
+incompatible payment/intent state fails with
+`PAYMENT_REFUND_TIMESTAMP_MISSING` or
+`CANCELLATION_PAYMENT_STATE_MISMATCH`, not a successful fallback.
+
+`failed` is terminal only after the provider definitively confirms that no
+refund occurred. It leaves Booking confirmed, Payment succeeded, and Ticket
+valid, reopening check-in; the same intent must not automatically retry a
+refund afterward. `completed` is written in the same transaction that changes
+Payment to refunded, Booking to cancelled, Ticket to cancelled, and held/sold
+Seats back to available.
+
 The shared guard helper is not yet wired to a D-07 check-in service/API; it must
 be integrated there, not into D-06 QR rotation. `refund_pending` also represents
-unknown outcomes and must remain blocking until retried/reconciled. Set `failed`
-only after authoritative confirmation that no refund occurred; reject
-cancellation, retain the confirmed booking and valid ticket, and permit
-check-in. This terminal state avoids indefinite blocking.
+unknown outcomes and remains blocking until retried/reconciled. Only
+`refund_pending` and `refunded` block check-in; D-07 integration and both
+Cancellation/Check-in race orders remain Role D follow-up work.
 Add PostgreSQL regression coverage for both race orders: check-in commits first
 and cancellation rejects without refund; cancellation intent commits first and
 check-in returns `409 CANCELLATION_IN_PROGRESS`.

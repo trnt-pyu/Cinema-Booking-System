@@ -82,6 +82,25 @@ test('C-02: cancellation intent helper distinguishes blocking and terminal state
         paymentId: payment.id,
       });
       assert.equal(intent.status, 'refund_pending');
+      assert.equal(intent.refund_idempotency_key, `refund:${payment.id}`);
+      const retriedIntent = await createCancellationIntent(trx, {
+        bookingId: booking.id,
+        paymentId: payment.id,
+      });
+      assert.deepEqual(retriedIntent, intent);
+      assert.deepEqual(
+        Object.keys(retriedIntent).sort(),
+        Object.keys(intent).sort(),
+      );
+
+      await assert.rejects(
+        () => createCancellationIntent(trx, {
+          bookingId: booking.id,
+          paymentId: randomUUID(),
+        }),
+        (error) => error instanceof TicketServiceError
+          && error.code === 'CANCELLATION_PAYMENT_MISMATCH',
+      );
 
       await assert.rejects(
         () => assertBookingAllowsCheckin(trx, booking.id),
@@ -89,32 +108,101 @@ test('C-02: cancellation intent helper distinguishes blocking and terminal state
           && error.code === 'CANCELLATION_IN_PROGRESS',
       );
 
+      const refundedAt = new Date();
+      await trx('payments')
+        .where({ id: payment.id })
+        .update({ status: 'refunded' });
+      await assert.rejects(
+        () => createCancellationIntent(trx, {
+          bookingId: booking.id,
+          paymentId: payment.id,
+        }),
+        (error) => error instanceof TicketServiceError
+          && error.code === 'PAYMENT_REFUND_TIMESTAMP_MISSING',
+      );
+      await trx('payments')
+        .where({ id: payment.id })
+        .update({ refunded_at: refundedAt });
+      const reconciledIntent = await createCancellationIntent(trx, {
+        bookingId: booking.id,
+        paymentId: payment.id,
+      });
+      assert.equal(reconciledIntent.status, 'refunded');
+      assert.equal(reconciledIntent.refunded_at.toISOString(), refundedAt.toISOString());
+      const reconciledRetry = await createCancellationIntent(trx, {
+        bookingId: booking.id,
+        paymentId: payment.id,
+      });
+      assert.deepEqual(reconciledRetry, reconciledIntent);
+      assert.deepEqual(
+        Object.keys(reconciledIntent).sort(),
+        Object.keys(intent).sort(),
+      );
+      await assert.rejects(
+        () => assertBookingAllowsCheckin(trx, booking.id),
+        (error) => error instanceof TicketServiceError
+          && error.code === 'CANCELLATION_IN_PROGRESS',
+      );
+
+      await trx('payments')
+        .where({ id: payment.id })
+        .update({ status: 'succeeded', refunded_at: null });
       await trx('booking_cancellation_intents')
         .where({ booking_id: booking.id })
         .update({ status: 'failed' });
       await assert.doesNotReject(
         () => assertBookingAllowsCheckin(trx, booking.id),
       );
+      const failedIntentRetry = await createCancellationIntent(trx, {
+        bookingId: booking.id,
+        paymentId: payment.id,
+      });
+      assert.equal(failedIntentRetry.status, 'failed');
+      assert.equal(failedIntentRetry.id, intent.id);
 
+      const completedAt = new Date();
+      await trx('payments')
+        .where({ id: payment.id })
+        .update({ status: 'refunded', refunded_at: refundedAt });
+      await trx('bookings')
+        .where({ id: booking.id })
+        .update({ status: 'cancelled' });
+      await trx('tickets')
+        .where({ id: ticket.id })
+        .update({ status: 'cancelled' });
+      await trx('showtime_seats')
+        .where({ id: showtimeSeat.id })
+        .update({ status: 'available' });
       await trx('booking_cancellation_intents')
         .where({ booking_id: booking.id })
-        .update({ status: 'refunded' });
-      await assert.rejects(
-        () => assertBookingAllowsCheckin(trx, booking.id),
-        (error) => error instanceof TicketServiceError
-          && error.code === 'CANCELLATION_IN_PROGRESS',
-      );
-
-      await trx('booking_cancellation_intents')
-        .where({ booking_id: booking.id })
-        .update({ status: 'completed' });
+        .update({
+          status: 'completed',
+          refunded_at: refundedAt,
+          completed_at: completedAt,
+        });
       await assert.doesNotReject(
         () => assertBookingAllowsCheckin(trx, booking.id),
       );
 
+      await trx('payments')
+        .where({ id: payment.id })
+        .update({ status: 'succeeded', refunded_at: null });
+      await trx('bookings')
+        .where({ id: booking.id })
+        .update({ status: 'confirmed' });
+      await trx('tickets')
+        .where({ id: ticket.id })
+        .update({ status: 'valid' });
+      await trx('showtime_seats')
+        .where({ id: showtimeSeat.id })
+        .update({ status: 'sold' });
       await trx('booking_cancellation_intents')
         .where({ booking_id: booking.id })
-        .update({ status: 'refund_pending' });
+        .update({
+          status: 'refund_pending',
+          refunded_at: null,
+          completed_at: null,
+        });
       await assert.doesNotReject(
         () => rotateTicketQrForAuthorizedBooking(trx, {
           ticketId: ticket.id,
