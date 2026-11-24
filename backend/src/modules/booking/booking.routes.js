@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { listShowtimeSeatsHandler } from './booking.controller.js';
-import { notImplemented } from '../../utils/not-implemented.js';
+import { createBookingHandler, listShowtimeSeatsHandler } from './booking.controller.js';
 
 export const bookingRouter = Router();
 
 bookingRouter.get('/showtimes/:id/seats', listShowtimeSeatsHandler);
-bookingRouter.post('/bookings', notImplemented('booking'));
+bookingRouter.post('/bookings', createBookingHandler);

@@ -30,4 +30,12 @@ export class BookingService {
       })),
     };
   }
+
+  async createBooking(payload, customer = null) {
+    if (!customer && !payload.guestInfo) {
+      throw new BookingError(401, 'UNAUTHORIZED', 'Customer cần đăng nhập hoặc cung cấp guestInfo.');
+    }
+
+    return this.repository.createSeatHold(payload, customer);
+  }
 }
