@@ -14,11 +14,13 @@ test('registration rolls back user and verification token when email delivery fa
   const email = `rollback-${randomUUID()}@example.test`;
   t.after(async () => { await db('users').where({ email }).del(); await db.destroy(); });
   const app = createApp({ database: db });
+  const pepper = `test-pepper-${randomUUID()}`;
   let tokenHash;
   app.locals.authService = createAuthService(db, {
     jwtSecret: 'a03-ci-secret-not-real',
+    verificationCodePepper: pepper,
     sendVerificationCode: async ({ code }) => {
-      tokenHash = createHmac('sha256', 'a03-ci-secret-not-real').update(code).digest('hex');
+      tokenHash = createHmac('sha256', pepper).update(code).digest('hex');
       throw new Error('SMTP delivery failed');
     },
   });
