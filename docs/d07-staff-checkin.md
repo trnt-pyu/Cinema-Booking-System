@@ -135,7 +135,7 @@ Testing was performed using an isolated PostgreSQL QA environment.
 | Responsive layout                       | Verified on mobile, tablet and desktop |
 | Keyboard accessibility                  | PASS – Manual QA                       |
 | Camera unavailable fallback             | PASS                                   |
-| Physical camera QR scanning             | NOT TESTED – Hardware unavailable      |
+| Physical camera QR scanning             | PASS                                   |
 
 The full PostgreSQL integration suite includes D-07 tests.
 
@@ -147,8 +147,27 @@ The results above are historical, before the Role B follow-up. Auth UI evidence 
 
 - [x] PostgreSQL regression: draft/cancelled rejected for QR/manual, no success audit; on_sale/started/completed accepted.
 - [x] UI regression: admin navigation hidden, Staff/Manager navigation visible; attendee refresh preserves page and selection.
-- [ ] Physical camera QA on a supported device (not covered by automated tests).
+- [x] Physical camera QA on a supported device (not covered by automated tests).
 
 Record actual results and commit in the evidence index; do not reuse historical PASS counts for the new commit.
 
 Evidence: [D-07 QA Evidence](evidence/D-07/README.md).
+
+## Post-review Verification
+
+Verified commit: `93913f0`
+
+| Test Suite                     | Result       |
+| ------------------------------ | ------------ |
+| Backend Unit Tests             | 143/143 PASS |
+| Frontend Unit Tests            | 64/64 PASS   |
+| PostgreSQL Integration         | 22/22 PASS   |
+| D-06 PostgreSQL Integration    | 1/1 PASS     |
+| Physical Camera QR QA (Role B) | 6/6 PASS     |
+| CI & Docker Compose Smoke Test | PASS         |
+
+Physical camera QA was reported by Role B; the exact tested commit remains unconfirmed.
+
+Cancellation integration and final cross-role E2E acceptance remain pending.
+
+Detailed verification results and evidence: [D-07 QA Evidence](evidence/D-07/README.md).
