@@ -103,7 +103,7 @@ export function SeatMap({ seats, selectedSeatIds = [], onSelectionChange }) {
                       disabled={disabled}
                       title={groupStatus === 'held' ? 'Đang có người giữ' : pairIsInvalid ? 'Cặp ghế không hợp lệ' : `${typeLabel} · ${formatVnd(price)}`}
                       onClick={() => toggleSeat(group)}
-                      className={`h-10 min-w-0 rounded-lg border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${seatTypeClasses[seat.seatType] ?? seatTypeClasses.standard} ${statusClasses[groupStatus] ?? ''} ${isSelected ? '!border-blue-700 !bg-blue-600 !font-bold !text-white shadow-md' : ''}`}
+                      className={`h-10 min-w-0 rounded-lg border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 ${seatTypeClasses[seat.seatType] ?? seatTypeClasses.standard} ${statusClasses[groupStatus] ?? ''} ${isSelected ? 'border-blue-700! bg-blue-600! font-bold! text-white! shadow-md' : ''}`}
                     >
                       {isCouple ? group.map((item) => item.id).join('+') : seat.seatNumber ?? seat.id}
                     </button>
