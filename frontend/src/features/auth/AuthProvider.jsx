@@ -43,11 +43,11 @@ export function AuthProvider({ children }) {
         setAdminAccessToken(tokens.accessToken);
         setSession((previous) => previous ? { ...previous, ...tokens } : null);
       } catch {
-        if (version.current === current) { setAdminAccessToken(null); setSession(null); }
+        if (version.current === current) { setAdminAccessToken(null); setSession(null); queryClient.clear(); }
       }
     }, delay);
     return () => clearTimeout(timer);
-  }, [session]);
+  }, [session, queryClient]);
   return <AuthContext.Provider value={{ user: session?.user || null, token: session?.accessToken || null, login, logout }}>{children}</AuthContext.Provider>;
 }
 export function useAuth() { return useContext(AuthContext); }
