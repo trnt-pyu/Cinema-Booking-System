@@ -1,0 +1,36 @@
+export const DEMO_SEATS = [
+  ...[1, 2, 3, 4].map((seatNumber) => ({
+    id: `A${seatNumber}`,
+    rowLabel: 'A',
+    seatNumber,
+    seatType: seatNumber < 3 ? 'standard' : 'vip',
+    status: seatNumber === 4 ? 'sold' : 'available',
+    priceVnd: seatNumber < 3 ? 95000 : 120000,
+  })),
+  ...[1, 2, 3, 4, 5].map((seatNumber) => ({
+    id: `B${seatNumber}`,
+    rowLabel: 'B',
+    seatNumber,
+    seatType: seatNumber === 3 ? 'vip' : 'standard',
+    status: seatNumber === 5 ? 'held' : 'available',
+    priceVnd: seatNumber === 3 ? 120000 : 95000,
+  })),
+  ...[1, 2].map((seatNumber) => ({
+    id: `C${seatNumber}`,
+    rowLabel: 'C',
+    seatNumber,
+    seatType: 'couple',
+    status: 'available',
+    priceVnd: 105000,
+    couplePairId: 'C-pair-1',
+  })),
+  ...[3, 4].map((seatNumber) => ({
+    id: `C${seatNumber}`,
+    rowLabel: 'C',
+    seatNumber,
+    seatType: 'couple',
+    status: 'available',
+    priceVnd: 105000,
+    couplePairId: 'C-pair-2',
+  })),
+];
