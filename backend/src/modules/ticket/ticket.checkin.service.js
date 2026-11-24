@@ -8,6 +8,7 @@ const fail = (status, code, message) => { throw new CheckinError(status, code, m
 const invalid = () => fail(404, 'TICKET_NOT_FOUND', 'Không tìm thấy vé hợp lệ.');
 const forbidden = () => fail(403, 'FORBIDDEN_CINEMA_SCOPE', 'Không có quyền truy cập cụm rạp này.');
 const uuid = z.uuid();
+const CHECKIN_SHOWTIME_STATUSES = ['on_sale', 'started', 'completed'];
 export const checkinInput = z.strictObject({
   qrCode: z.string().trim().min(1).max(128).optional(),
   ticketCode: uuid.optional(),
@@ -64,14 +65,16 @@ export async function checkInTicket(db, actor, raw) {
     if (!booking) invalid();
     const ticket = await trx('tickets').where({ id: candidate.id, ...match }).forUpdate().first('id', 'status', 'checked_in_at');
     if (!ticket) invalid(); // QR may have rotated while waiting on the booking lock.
-    const row = await ticketRows(trx).where('t.id', ticket.id).first({
+    // Lock only the showtime row so a concurrent status update cannot invalidate this check.
+    const row = await ticketRows(trx).where('t.id', ticket.id).forShare('sh').first({
       cinemaId: 'r.cinema_id', showtimeId: 'sh.id', movieTitle: 'm.title', roomName: 'r.name',
-      startsAt: 'sh.starts_at', rowLabel: 's.row_label', seatNumber: 's.seat_number',
+      startsAt: 'sh.starts_at', showtimeStatus: 'sh.status', rowLabel: 's.row_label', seatNumber: 's.seat_number',
     });
     if (!row) invalid();
     if (!cinemas.includes(row.cinemaId) || (input.cinemaId && input.cinemaId !== row.cinemaId)) forbidden();
     if (ticket.status === 'used') fail(409, 'TICKET_ALREADY_CHECKED_IN', 'Vé đã được soát.');
     if (ticket.status !== 'valid' || booking.status !== 'confirmed') fail(409, 'TICKET_NOT_VALID', 'Vé không còn hợp lệ.');
+    if (!CHECKIN_SHOWTIME_STATUSES.includes(row.showtimeStatus)) fail(409, 'SHOWTIME_NOT_ELIGIBLE', 'Suất chiếu không ở trạng thái cho phép soát vé.');
     const checkedInAt = new Date();
     const updated = await trx('tickets').where({ id: ticket.id, status: 'valid' }).update({ status: 'used', checked_in_at: checkedInAt });
     if (updated !== 1) fail(409, 'TICKET_ALREADY_CHECKED_IN', 'Vé đã được soát.');
@@ -85,7 +88,7 @@ export async function checkInTicket(db, actor, raw) {
 export async function listCheckinShowtimes(db, actor, { page, limit }) {
   return db.transaction(async trx => {
     const { cinemas } = await scope(trx, actor);
-    const q = showtimes(trx).whereIn('r.cinema_id', cinemas);
+    const q = showtimes(trx).whereIn('r.cinema_id', cinemas).whereIn('sh.status', CHECKIN_SHOWTIME_STATUSES);
     const { total } = await q.clone().count({ total: 'sh.id' }).first();
     const data = await q.select({ id: 'sh.id', cinemaName: 'c.name', roomName: 'r.name', movieTitle: 'm.title', startsAt: 'sh.starts_at', status: 'sh.status' })
       .orderBy('sh.starts_at', 'desc').orderBy('sh.id').offset((page - 1) * limit).limit(limit);

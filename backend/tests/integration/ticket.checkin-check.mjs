@@ -42,6 +42,28 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
     assert.equal((await audit(f.ticketsA[0].ticketId)).length,0);
     assert.equal((await db('tickets').where({id:f.ticketsA[0].ticketId}).first()).status,'valid');
   });
+  await t.test('showtime eligibility filters selector and rejects QR/manual without mutation', async () => {
+    const showtimeId = f.showtimes[0];
+    try {
+      for (const status of ['draft', 'cancelled', 'on_sale', 'started', 'completed']) {
+        await db('showtimes').where({id:showtimeId}).update({status});
+        const list = await auth(request(app).get('/api/v1/check-in/showtimes'),f.staffA);
+        assert.equal(list.status,200);
+        const allowed = ['on_sale','started','completed'].includes(status);
+        assert.deepEqual(list.body.data.map(s=>s.id),allowed?[showtimeId]:[]);
+        assert.equal(list.body.pagination.total,allowed?1:0);
+        if (allowed) { assert.equal(list.body.data[0].status,status); continue; }
+        for (const payload of [code(0), {qrCode:f.ticketsA[0].qrCode}]) {
+          const rejected = await check(f.staffA,payload);
+          assert.equal(rejected.status,409);
+          assert.equal(rejected.body.error.code,'SHOWTIME_NOT_ELIGIBLE');
+        }
+        const ticket = await db('tickets').where({id:f.ticketsA[0].ticketId}).first();
+        assert.equal(ticket.status,'valid'); assert.equal(ticket.checked_in_at,null);
+        assert.equal((await audit(ticket.id)).length,0);
+      }
+    } finally { await db('showtimes').where({id:showtimeId}).update({status:'on_sale'}); }
+  });
   await t.test('manual code succeeds, records exactly one audit, retry is 409', async () => {
     const ok=await check(f.staffA,code(0)); assert.equal(ok.status,200); assert.equal(ok.body.data.status,'used');
     assert.equal(ok.body.data.seatLabel,'A1'); assert.equal(ok.headers['cache-control'],'no-store');
@@ -50,6 +72,7 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
     assert.equal((await audit(f.ticketsA[0].ticketId)).length,1);
   });
   await t.test('parallel QR/manual requests produce one success and one conflict', async () => {
+    await db('showtimes').where({id:f.showtimes[0]}).update({status:'started'});
     const results=await Promise.all([check(f.staffA,code(1)),check(f.staffA,{qrCode:f.ticketsA[1].qrCode})]);
     assert.deepEqual(results.map(r=>r.status).sort(),[200,409]); assert.equal((await audit(f.ticketsA[1].ticketId)).length,1);
   });
@@ -63,6 +86,7 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
     assert.equal((await audit(f.ticketsA[2].ticketId)).length,0); assert.equal((await audit(f.ticketsA[4].ticketId)).length,0);
   });
   await t.test('rotated QR is rejected; current QR is accepted by assigned Manager', async () => {
+    await db('showtimes').where({id:f.showtimes[0]}).update({status:'completed'});
     const newQr=await db.transaction(trx=>rotateTicketQrForAuthorizedBooking(trx,{ticketId:f.ticketsA[3].ticketId,verifiedBookingId:f.bookings[0]}));
     assert.equal((await check(f.manager,{qrCode:f.ticketsA[3].qrCode})).status,404);
     assert.equal((await check(f.manager,{qrCode:newQr.qrCode})).status,200);

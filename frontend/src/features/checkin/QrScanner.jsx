@@ -21,7 +21,7 @@ export function QrScanner({ onCode }) {
     stop(); setError(''); setRunning(true);
     const session = { stream:null, frame:null }; active.current = session;
     try {
-      if (!globalThis.navigator?.mediaDevices?.getUserMedia) throw new Error('Camera cần localhost hoặc HTTPS và trình duyệt hỗ trợ.');
+      if (!globalThis.navigator?.mediaDevices?.getUserMedia) { stop(); setRunning(false); setError('Camera cần localhost hoặc HTTPS và trình duyệt hỗ trợ. Hãy nhập mã thủ công.'); return; }
       const { default: jsQR } = await import('jsqr');
       if (active.current !== session) return;
       const stream = await globalThis.navigator.mediaDevices.getUserMedia({ video:{facingMode:{ideal:'environment'}}, audio:false });
@@ -32,7 +32,7 @@ export function QrScanner({ onCode }) {
       if (active.current !== session) return;
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d',{willReadFrequently:true});
-      if (!ctx) throw new Error('Không thể khởi tạo bộ đọc QR.');
+      if (!ctx) { stop(); setRunning(false); setError('Không thể khởi tạo bộ đọc QR. Hãy nhập mã thủ công.'); return; }
       let last = 0;
       const scan = (time) => {
         if (active.current !== session) return;
@@ -42,7 +42,7 @@ export function QrScanner({ onCode }) {
             canvas.width=Math.round(el.videoWidth*ratio); canvas.height=Math.round(el.videoHeight*ratio);
             ctx.drawImage(el,0,0,canvas.width,canvas.height);
             const frame=ctx.getImageData(0,0,canvas.width,canvas.height);
-            const found=jsQR(frame.data,frame.width,frame.height,{inversionAttempts:'dontInvert'});
+            const found=jsQR(frame.data,frame.width,frame.height,{inversionAttempts:'attemptBoth'});
             if(found?.data) { stop(); setRunning(false); onCode(found.data); return; }
           }
           session.frame=globalThis.requestAnimationFrame(scan);

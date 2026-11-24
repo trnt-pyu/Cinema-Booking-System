@@ -3,14 +3,14 @@
 ## Scope and coordination
 
 - Uses existing D-05 opaque QR (`ctk_v1_…`, SHA-256 hash in DB) and the existing Ticket UUID as the manual ticket code. A booking reference is NOT a ticket code. Do not expose the manual code in audience listings or public URLs/logs.
-- Staff/Manager only. Admin/Customer denied by default per the Role D Staff/Manager API table; ask Role A/B to confirm this choice (the older OpenAPI description also mentioned Admin).
+- Staff/Manager only. Admin/Customer denied; Role B confirmed matching sidebar visibility to the route and backend in PR #88.
 - Authenticate JWT using Role A middleware. Current DB `users.role`, `email_verified` and `staff_assignments` are authoritative; non-null JWT `cinemaId` narrows the allowed cinemas. A-07 owns creating/updating assignments. No changes to Auth or Cinema module.
-- Use `bookings.status === confirmed` and `tickets.status === valid`. No change to Booking/Payment/Seat state or schema; C-01 status migration is independent. No new check-in time window is assumed (requires business decision if needed).
-- Lock order: assignment/user authorization, Booking, Ticket. Recheck QR hash after locking. Update Ticket and insert one successful audit in the same transaction. Role C cancellation must lock Booking before Ticket and reject used tickets; integration sign-off remains pending until implemented.
+- Use `bookings.status === confirmed` and `tickets.status === valid`; allow only showtime status `on_sale`, `started`, `completed`. Draft/cancelled return 409 SHOWTIME_NOT_ELIGIBLE without mutation or audit. No new time window is introduced. No change to Booking/Payment/Seat state or schema; C-01 status migration is independent. No new check-in time window is assumed (requires business decision if needed).
+- Lock order: assignment/user authorization, Booking, Ticket, shared Showtime row for status validation. Recheck QR hash after locking. Update Ticket and insert one successful audit in the same transaction. Role C cancellation must lock Booking before Ticket and reject used tickets; integration sign-off remains pending until implemented.
 - No schema migration required. `ticket_checkins` existing fields: ticket_id, staff_user_id, result, created_at. Failed requests do not write success audit or mutate Ticket.
-- Audience lists all issued tickets for the selected showtime (including cancelled), only seat label, status, checkedInAt. No guest PII or raw QR. Showtimes are scoped to assigned cinemas. Page defaults 1 / 20, max limit 100.
+- Audience lists all issued tickets for the selected showtime (including cancelled), only seat label, status, checkedInAt. No guest PII or raw QR. Showtime selector is scoped to assigned cinemas and eligible statuses only; direct audience lookup retains cinema-scoped historical access. Check-in refreshes attendees only and preserves selected showtime and attendee page; manual refresh updates both lists without removing existing data during same-page loading. Page defaults 1 / 20, max limit 100.
 - Camera uses jsQR (lazy import); browser secure context (localhost or HTTPS) and permission required. Camera stops on decode, close, unmount. Confirm before sending. Manual code works without camera.
-- UI reuses Role A/B token helper, no second AuthProvider. On current main, A-06 login UI is not yet merged. Use isolated QA token bootstrap via actual login endpoint only; final E2E must use merged A-06 UI and A-07 assignment management.
+- UI reuses Role A/B token helper, no second AuthProvider. A-06 (#80) is merged. Use the official Login UI with isolated seed accounts. Final E2E with #89 cookie sessions and A-07 assignment management remains pending.
 
 ## Sequence
 
@@ -94,7 +94,7 @@ Fixture output contains private local test credentials and manual codes; do not 
 docker compose @d07 cp backend:/tmp/d07-qa.png "$env:TEMP/d07-qa.png"
 ```
 
-For the pre-A06 main branch, authenticate using the actual `/api/v1/auth/login` and inject only the returned access token into the existing in-memory `setAdminAccessToken` helper via Vite DevTools for isolated manual QA. No application authentication bypass or hardcoded token is committed. When A-06 merges, use its login UI and repeat the scenarios. Seed accounts are QA-only and do not replace A-07 acceptance.
+Open `http://localhost:5575/login` and authenticate using the Staff seed email and password. Navigate to `/admin/checkin` through the UI; do not inject a token in DevTools. Seed accounts are QA-only and do not replace A-07 acceptance.
 
 ### PostgreSQL integration
 
@@ -141,6 +141,14 @@ The full PostgreSQL integration suite includes D-07 tests.
 
 Physical camera scanning requires additional verification on a device with a supported camera. Backend QR verification and manual ticket entry have been successfully tested.
 
-Final cross-role E2E verification remains subject to integration with Auth UI, Staff assignment management, D-06 hotfix and Booking Cancellation.
+The results above are historical, before the Role B follow-up. Auth UI evidence has since been added; final cross-role E2E remains subject to #89, Staff assignment management, D-06 hotfix and Booking Cancellation.
+
+## Role B follow-up verification
+
+- [x] PostgreSQL regression: draft/cancelled rejected for QR/manual, no success audit; on_sale/started/completed accepted.
+- [x] UI regression: admin navigation hidden, Staff/Manager navigation visible; attendee refresh preserves page and selection.
+- [ ] Physical camera QA on a supported device (not covered by automated tests).
+
+Record actual results and commit in the evidence index; do not reuse historical PASS counts for the new commit.
 
 Evidence: [D-07 QA Evidence](evidence/D-07/README.md).

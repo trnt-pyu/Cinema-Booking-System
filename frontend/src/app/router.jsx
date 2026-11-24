@@ -1,5 +1,5 @@
-import { CheckinPage } from '../features/checkin/CheckinPage.jsx';
 import { createBrowserRouter, Link } from 'react-router';
+import { CheckinPage } from '../features/checkin/CheckinPage.jsx';
 import { PublicLayout } from '../layouts/PublicLayout.jsx';
 import { DashboardLayout } from '../layouts/DashboardLayout.jsx';
 import { HomePage } from '../features/home/HomePage.jsx';

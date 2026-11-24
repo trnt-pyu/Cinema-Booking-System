@@ -943,7 +943,7 @@ paths:
         '401': { $ref: '#/components/responses/UnauthorizedError' }
         '403': { $ref: '#/components/responses/ForbiddenError' }
         '404': { $ref: '#/components/responses/NotFoundError' }
-        '503': { description: Dịch vụ chưa khả dụng }
+        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
 
   /api/v1/reports/revenue:
     get:
@@ -1358,6 +1358,7 @@ paths:
         D-07. JWT và phân công rạp hiện tại trong database là bắt buộc.
         cinemaId nếu gửi chỉ là gợi ý cần đối chiếu, không cấp quyền.
         Chỉ Booking confirmed và Ticket valid được chuyển sang used; ghi audit cùng transaction.
+        Showtime phải thuộc on_sale, started hoặc completed; draft/cancelled bị từ chối.
         Không trả hoặc ghi log raw QR/token. Admin/Customer không có quyền.
       security:
         - bearerAuth: []
@@ -1407,19 +1408,18 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '409':
-          description: TICKET_ALREADY_CHECKED_IN hoặc TICKET_NOT_VALID
+          description: TICKET_ALREADY_CHECKED_IN, TICKET_NOT_VALID hoặc SHOWTIME_NOT_ELIGIBLE
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         '500':
           description: Lỗi máy chủ
-        '503':
-          description: Auth hoặc database chưa khả dụng
+        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
 
   /api/v1/check-in/showtimes:
     get:
       summary: Danh sách suất chiếu thuộc rạp được phân công
-      description: D-07. Staff/Manager, kiểm tra quyền hiện tại trong database.
+      description: D-07. Staff/Manager, kiểm tra quyền hiện tại trong database. Chỉ trả suất on_sale, started hoặc completed.
       security:
         - bearerAuth: []
       parameters:
@@ -1448,12 +1448,12 @@ paths:
                         roomName: { type: string }
                         movieTitle: { type: string }
                         startsAt: { type: string, format: date-time }
-                        status: { type: string }
+                        status: { type: string, enum: [on_sale, started, completed] }
                   pagination: { $ref: '#/components/schemas/Pagination' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/UnauthorizedError' }
         '403': { $ref: '#/components/responses/ForbiddenError' }
-        '503': { description: Dịch vụ chưa khả dụng }
+        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
 
   # ==========================================
   # Internal APIs (/internal/v1/*)
