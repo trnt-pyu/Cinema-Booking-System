@@ -104,6 +104,7 @@ Thư viện component dùng chung, xây dựng theo mẫu shadcn/ui với CVA + 
   - `clsx` — Conditional class builder
   - `tailwind-merge` — Giải quyết xung đột class Tailwind
   - `lucide-react` — Icon library
+  - `@radix-ui/react-dialog` — Dialog accessibility và focus management
 
 > Các component theo pattern shadcn/ui. `Dialog` dùng Radix Dialog với `open`/`onClose`, liên kết tiêu đề/mô tả, giữ focus trong modal, hỗ trợ `Escape` và trả focus về phần tử trước đó khi đóng.
 

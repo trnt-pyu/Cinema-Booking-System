@@ -51,4 +51,28 @@ describe('Dialog accessibility', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
+  it('keeps a non-dismissible dialog open on Escape and supports an accessible label', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(<Dialog open aria-label="Pending operation"><button>Wait</button></Dialog>));
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog.getAttribute('aria-label')).toBe('Pending operation');
+    expect(dialog.className).toContain('overflow-y-auto');
+    await act(async () => document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+  });
+  it('closes safely when the previously focused trigger is removed', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(<Example />));
+    const trigger = container.querySelector('button');
+    trigger.focus();
+    await act(async () => trigger.click());
+    trigger.remove();
+    await act(async () => document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    container.prepend(trigger);
+  });
 });

@@ -3,7 +3,13 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { cn } from '@/lib/utils';
 import { X } from 'lucide-react';
 
-function Dialog({ open, onClose, children, className }) {
+function hasDescription(children) {
+  return React.Children.toArray(children).some((child) =>
+    React.isValidElement(child) && (child.type === DialogDescription || hasDescription(child.props.children))
+  );
+}
+
+function Dialog({ open, onClose, children, className, ...props }) {
   const previousFocus = React.useRef(null);
 
   return (
@@ -11,13 +17,16 @@ function Dialog({ open, onClose, children, className }) {
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
         <DialogPrimitive.Content
+          {...(!hasDescription(children) && !('aria-describedby' in props) ? { 'aria-describedby': undefined } : {})}
+          {...props}
+          onEscapeKeyDown={(event) => { if (!onClose) event.preventDefault(); props.onEscapeKeyDown?.(event); }}
           onOpenAutoFocus={() => { previousFocus.current = document.activeElement; }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            previousFocus.current?.focus();
+            if (previousFocus.current?.isConnected && typeof previousFocus.current.focus === 'function') previousFocus.current.focus();
           }}
           className={cn(
-            'fixed left-1/2 top-1/2 z-50 w-full max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-6 shadow-xl',
+            'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-6 shadow-xl',
             className,
           )}
         >

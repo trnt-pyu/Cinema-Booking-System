@@ -130,15 +130,22 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Run Knex migrations on isolated CI database
+        id: migrate
         run: |
           mkdir -p ci-logs
           set -o pipefail
           npm run db:migrate 2>&1 | tee ci-logs/migrations.log
-      - name: Verify Ticket database constraints
+      - name: Verify PostgreSQL integration suites (D-04, D-05, Role B)
         run: |
           mkdir -p ci-logs
           set -o pipefail
           npm run test:integration 2>&1 | tee ci-logs/postgres-integration.log
+      - name: Verify D-06 Ticket Lookup PostgreSQL integration
+        if: ${{ !cancelled() && steps.migrate.outcome == 'success' }}
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run test:d06:integration 2>&1 | tee ci-logs/d06-ticket-lookup-integration.log
       - name: Upload PostgreSQL integration logs
         if: always()
         uses: actions/upload-artifact@v4

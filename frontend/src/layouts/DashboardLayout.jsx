@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { NavLink, Link, Outlet, useLocation } from 'react-router';
-import { getCurrentUserFromToken } from '../features/admin/admin.api.js';
+import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { useAuth } from '../features/auth/AuthProvider.jsx';
 
 export function DashboardLayout() {
-  const authUser = getCurrentUserFromToken();
+  const { user: authUser, logout } = useAuth();
+  const navigate = useNavigate();
+  const signOut = async () => { try { await logout(); navigate('/login'); } catch { navigate('/login', { state: { logoutError: true } }); } };
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [currentRole, setCurrentRole] = useState(authUser?.role || 'admin'); // 'admin' | 'manager' | 'staff'
+  const currentRole = authUser?.role;
   const assignedCinemaId = authUser?.cinemaId || null;
   const location = useLocation();
 
@@ -21,7 +23,7 @@ export function DashboardLayout() {
       title: 'Quản Lý Rạp & Phòng (Role A)',
       items: [
         { to: '/admin/cinemas', label: 'Cụm Rạp', icon: '🏢', roles: ['admin'] },
-        { to: '/admin/rooms', label: 'Phòng Chiếu & Sơ Đồ', icon: '💺', roles: ['admin', 'manager'] },
+        { to: '/admin/rooms', label: 'Phòng Chiếu & Sơ Đồ', icon: '💺', roles: ['admin'] },
         { to: '/admin/users', label: 'Tài Khoản & RBAC', icon: '👥', roles: ['admin'] },
       ],
     },
@@ -111,23 +113,6 @@ export function DashboardLayout() {
           </button>
         </div>
 
-        {/* Role Switcher (Dành cho việc dev, preview và kiểm thử phân quyền các Role) */}
-        <div className="px-4 py-3 border-b border-slate-800/80 bg-slate-950/40">
-          <label htmlFor="dashboard-role-select" className="text-[10px] uppercase font-semibold tracking-wider text-slate-400 block mb-1">
-            Vai trò trải nghiệm:
-          </label>
-          <select
-            id="dashboard-role-select"
-            value={currentRole}
-            onChange={(e) => setCurrentRole(e.target.value)}
-            className="w-full text-xs bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:ring-1 focus:ring-blue-500 focus:outline-none"
-          >
-            <option value="admin">Quản Trị Viên (Admin)</option>
-            <option value="manager">Quản Lý Rạp (Manager)</option>
-            <option value="staff">Nhân Viên Soát Vé (Staff)</option>
-          </select>
-        </div>
-
         {/* Nav Items List */}
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
           {navGroups.map((group) => {
@@ -168,13 +153,14 @@ export function DashboardLayout() {
         <div className="p-4 border-t border-slate-800 bg-slate-950/60">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30 flex items-center justify-center font-bold text-xs">
-              NT
+              {authUser?.email?.slice(0, 2).toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium text-white truncate">Ngô Trung Nghĩa</p>
-              <p className="text-[10px] text-slate-400 capitalize">{currentRole} · Role B</p>
+              <p className="text-xs font-medium text-white truncate">{authUser?.email}</p>
+              <p className="text-[10px] text-slate-400 capitalize">{currentRole}</p>
             </div>
           </div>
+          <button type="button" onClick={signOut} className="mt-2 text-xs text-white underline">Đăng xuất</button>
           <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
             <Link to="/" className="hover:text-white transition flex items-center gap-1">
               <span>← Về trang chủ</span>
