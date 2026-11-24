@@ -179,7 +179,9 @@ Cancellation and check-in must serialize on the Booking lock before locking
 Ticket rows in ascending ticket ID. Cancellation rechecks ticket status and
 `ticket_checkins` after locking; check-in rechecks that no cancellation intent
 is pending before changing `valid` to `used`. Cancellation intent/outbox
-persistence and refund reconciliation require a migration before implementation.
+persistence is implemented through `booking_cancellation_intents`
+(`20261125000100_c02_cancellation_intents.cjs`) and refund reconciliation requires
+the Payment Service implementation.
 Add PostgreSQL regression coverage for both race orders: check-in commits first
 and cancellation rejects without refund; cancellation intent commits first and
 check-in returns `409 CANCELLATION_IN_PROGRESS`.

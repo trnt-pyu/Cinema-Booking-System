@@ -6,6 +6,7 @@ import {
   sampleConfirmedBooking,
   isConfirmedBookingPayload,
   canTransitionTicket,
+  CANCELLATION_INTENT_STATUS,
 } from '../src/modules/ticket/ticket.contract.js';
 
 describe('D-03 Ticket contract', () => {
@@ -75,5 +76,10 @@ describe('D-03 Ticket contract', () => {
     expect(
       canTransitionTicket(TICKET_STATUS.VALID, TICKET_STATUS.VALID),
     ).toBe(false);
+  });
+
+  it('defines durable cancellation intent states', () => {
+    expect(CANCELLATION_INTENT_STATUS.REFUND_PENDING).toBe('refund_pending');
+    expect(CANCELLATION_INTENT_STATUS.COMPLETED).toBe('completed');
   });
 });

@@ -6,6 +6,13 @@ export const TICKET_STATUS = Object.freeze({
   CANCELLED: 'cancelled',
 });
 
+export const CANCELLATION_INTENT_STATUS = Object.freeze({
+  REFUND_PENDING: 'refund_pending',
+  REFUNDED: 'refunded',
+  FAILED: 'failed',
+  COMPLETED: 'completed',
+});
+
 export const BOOKING_STATUS = Object.freeze({
   PENDING: 'pending',
   CONFIRMED: 'confirmed',
