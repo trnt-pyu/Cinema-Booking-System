@@ -4,6 +4,9 @@ import { PublicLayout } from '../layouts/PublicLayout.jsx';
 import { DashboardLayout } from '../layouts/DashboardLayout.jsx';
 import { HomePage } from '../features/home/HomePage.jsx';
 import { CinemaPlaceholder } from '../features/auth/CinemaPlaceholder.jsx';
+import { AuthForm, ProfilePage } from '../features/auth/AuthPages.jsx';
+import { ProtectedRoute } from '../features/auth/ProtectedRoute.jsx';
+import { AdminCinemasPage, AdminRoomsPage } from '../features/cinema/AdminCinemaPages.jsx';
 import { MovieListPage } from '../features/movies/MovieListPage.jsx';
 import { MovieDetailPage } from '../features/movies/MovieDetailPage.jsx';
 import { SeatMapPreview } from '../features/booking/SeatMapPreview.jsx';
@@ -24,6 +27,10 @@ export const routes = [
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/cinemas', element: <CinemaPlaceholder /> },
+      { path: '/login', element: <AuthForm key="login" mode="login" /> },
+      { path: '/register', element: <AuthForm key="register" mode="register" /> },
+      { path: '/verify-email', element: <AuthForm key="verify" mode="verify" /> },
+      { path: '/profile', element: <ProtectedRoute><ProfilePage /></ProtectedRoute> },
       { path: '/movies', element: <MovieListPage /> },
       { path: '/movies/:id', element: <MovieDetailPage /> },
       { path: '/booking/demo', element: <SeatMapPreview /> },
@@ -46,20 +53,20 @@ export const routes = [
   },
   {
     path: '/admin',
-    element: <DashboardLayout />,
+    element: <ProtectedRoute roles={['admin', 'manager', 'staff']}><DashboardLayout /></ProtectedRoute>,
     children: [
       { index: true, element: <AdminPlaceholder /> },
-      { path: 'cinemas', element: <AdminPlaceholder title="Quản Lý Cụm Rạp" moduleOwner="Role A (Auth & Cinema)" /> },
-      { path: 'rooms', element: <AdminPlaceholder title="Quản Lý Phòng Chiếu & Sơ Đồ Ghế" moduleOwner="Role A (Cinema)" /> },
-      { path: 'users', element: <AdminPlaceholder title="Quản Lý Người Dùng & Phân Quyền RBAC" moduleOwner="Role A (Auth)" /> },
-      { path: 'movies', element: <AdminMoviesPage /> },
-      { path: 'showtimes', element: <AdminShowtimesPage /> },
-      { path: 'prices', element: <AdminPricesPage /> },
-      { path: 'reports', element: <AdminReportsPage /> },
-      { path: 'bookings', element: <AdminPlaceholder title="Quản Lý Đơn Đặt Chỗ" moduleOwner="Role C (Booking)" /> },
-      { path: 'payments', element: <AdminPlaceholder title="Quản Lý Giao Dịch Thanh Toán" moduleOwner="Role C (Payment)" /> },
-      { path: 'checkin', element: <CheckinPage /> },
-      { path: 'system', element: <AdminPlaceholder title="Giám Sát Hệ Thống & Nhật Ký Log" moduleOwner="Role D (DevOps)" /> },
+      { path: 'cinemas', element: <ProtectedRoute roles={['admin']}><AdminCinemasPage /></ProtectedRoute> },
+      { path: 'rooms', element: <ProtectedRoute roles={['admin']}><AdminRoomsPage /></ProtectedRoute> },
+      { path: 'users', element: <ProtectedRoute roles={['admin']}><AdminPlaceholder title="Quản Lý Người Dùng & Phân Quyền RBAC" moduleOwner="Role A (Auth)" /></ProtectedRoute> },
+      { path: 'movies', element: <ProtectedRoute roles={['admin']}><AdminMoviesPage /></ProtectedRoute> },
+      { path: 'showtimes', element: <ProtectedRoute roles={['admin', 'manager']}><AdminShowtimesPage /></ProtectedRoute> },
+      { path: 'prices', element: <ProtectedRoute roles={['admin', 'manager']}><AdminPricesPage /></ProtectedRoute> },
+      { path: 'reports', element: <ProtectedRoute roles={['admin', 'manager']}><AdminReportsPage /></ProtectedRoute> },
+      { path: 'bookings', element: <ProtectedRoute roles={['admin', 'manager']}><AdminPlaceholder title="Quản Lý Đơn Đặt Chỗ" moduleOwner="Role C (Booking)" /></ProtectedRoute> },
+      { path: 'payments', element: <ProtectedRoute roles={['admin']}><AdminPlaceholder title="Quản Lý Giao Dịch Thanh Toán" moduleOwner="Role C (Payment)" /></ProtectedRoute> },
+      { path: 'checkin', element: <ProtectedRoute roles={['manager', 'staff']}><CheckinPage /></ProtectedRoute> },
+      { path: 'system', element: <ProtectedRoute roles={['admin']}><AdminPlaceholder title="Giám Sát Hệ Thống & Nhật Ký Log" moduleOwner="Role D (DevOps)" /></ProtectedRoute> },
     ],
   },
 ];
