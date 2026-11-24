@@ -260,7 +260,7 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `ticket_checkins` (`id`, `ticket_id`, `staff_user_id`, `cinema_id`, `checked_in_at`).
 
 6. **`20261124000100_c01_booking_constraints.cjs` (Role C):**
-   - Phụ thuộc migration `20261123000100_seat_couple_pairs.cjs` của Role A-05 để tạo `seats.couple_pair_id`. C-01 không tạo/xóa cột này và hiện không thêm CHECK constraint cho quan hệ cặp ghế; API phải từ chối ghế tự ghép.
+   - Phụ thuộc migration `20261123000100_seat_couple_pairs.cjs` của Role A-05 để tạo `seats.couple_pair_id`. C-01 không tạo/xóa cột này và thêm CHECK `couple_pair_id IS NULL OR couple_pair_id <> id` để chặn ghế tự ghép.
    - Bổ sung `showtime_seats.held_by_booking_id` (FK), index cho booking đang giữ và index tra cứu ghế theo suất/trạng thái/hạn giữ.
    - Bổ sung `bookings.guest_full_name`, `bookings.guest_phone`, `payments.idempotency_key`, `payments.paid_at`, `payments.refunded_at`, và `products.image_url`.
    - Chuẩn hóa trạng thái ghế `booked` cũ thành `sold`, sau đó áp dụng `CHECK` cho trạng thái ghế, booking và payment.
@@ -402,7 +402,7 @@ exports.down = async function (knex) {
 ### 5.2. Quy Tắc Cặp Ghế Đôi (Couple Seat Rule)
 
 - Trong bảng `seats`, ghế đôi được cấu hình theo từng cặp: Ghế $A$ có `couple_pair_id = B.id` và ngược lại.
-- Migration A-05 chỉ sở hữu cột/FK `couple_pair_id`; hiện chưa có CHECK ở database ngăn ghế tự tham chiếu hoặc kiểm tra quan hệ hai chiều. API phải từ chối self-pair và chỉ chấp nhận cặp ghế hợp lệ, đối ứng.
+- Migration A-05 sở hữu cột/FK `couple_pair_id`; C-01 sở hữu CHECK chặn ghế tham chiếu chính nó. API vẫn phải kiểm tra quan hệ hai chiều và chỉ chấp nhận cặp ghế hợp lệ, đối ứng.
 - Khi kiểm tra danh sách `seatIds` gửi lên: Nếu tồn tại một ghế có `seat_type = 'couple'`, hệ thống kiểm tra bắt buộc phải có mặt cả `couple_pair_id` tương ứng trong payload. Nếu thiếu một trong hai ghế, backend từ chối với lỗi `400 VALIDATION_ERROR` (_"Ghế đôi phải được đặt nguyên cặp"_).
 
 ### 5.3. Cơ Chế Chống Trùng Lịch Chiếu Cùng Phòng (Overlap Conflict Validation)

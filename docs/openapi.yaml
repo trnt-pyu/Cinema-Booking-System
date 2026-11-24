@@ -848,8 +848,8 @@ paths:
 
   /api/v1/bookings/{referenceCode}:
     get:
-      summary: Tra cứu chi tiết đơn đặt vé theo mã tham chiếu
-      security: []
+      summary: Customer tra cứu booking thuộc quyền sở hữu
+      description: Requires a valid Customer JWT. The server verifies bookings.user_id equals the authenticated user ID. Guests must use D-06 OTP lookup.
       parameters:
         - name: referenceCode
           in: path
@@ -857,7 +857,7 @@ paths:
           schema: { type: string }
       responses:
         "200":
-          description: Thông tin đơn vé
+          description: Thông tin booking của chính Customer
           content:
             application/json:
               schema:
@@ -865,26 +865,33 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/BookingDetail"
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
 
   /api/v1/bookings/{id}/cancel:
     post:
       summary: Khách yêu cầu hủy vé (yêu cầu trước giờ chiếu >= 120 phút)
+      description: Customer uses Bearer JWT and ownership. Guest submits a D-06 OTP challenge directly; do not call the lookup-verify endpoint first because it consumes the challenge.
+      security:
+        - bearerAuth: []
+        - {}
       parameters:
         - name: id
           in: path
           required: true
           schema: { type: string, format: uuid }
       requestBody:
-        description: Thông tin xác minh chính chủ tùy chọn (bắt buộc cho Guest không có JWT)
+        description: Guest OTP challenge; Customer may send an empty object
         required: false
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
-                referenceCode: { type: string, example: BK-20261115-8891 }
-                email:
-                  { type: string, format: email, example: guest@example.com }
+                lookupId: { type: string, format: uuid }
+                code: { type: string, pattern: '^[0-9]{6}$' }
       responses:
         "200":
           description: Hủy vé và kích hoạt hoàn tiền thành công
@@ -904,6 +911,11 @@ paths:
                       refundedAt: { type: string, format: date-time }
         "403":
           description: Người dùng không được phép hủy booking này
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: Customer JWT hoặc Guest OTP không hợp lệ
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -929,7 +941,10 @@ paths:
   /api/v1/payments/process:
     post:
       summary: Xử lý thanh toán giả lập với Idempotency-Key
-      security: []
+      description: Customer must own the booking through JWT. Guest must provide a short-lived guestCheckoutToken scoped to payment:process.
+      security:
+        - bearerAuth: []
+        - guestCheckoutToken: []
       parameters:
         - name: Idempotency-Key
           in: header
@@ -963,13 +978,23 @@ paths:
                     $ref: "#/components/schemas/PaymentResult"
         "400":
           description: Thanh toán thất bại hoặc dữ liệu không hợp lệ
+        "401":
+          description: Thiếu JWT hoặc Guest Checkout Token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: Không sở hữu booking hoặc Guest token không đúng scope/booking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
           description: Xung đột Idempotency-Key
 
   /api/v1/payments/{bookingId}:
     get:
-      summary: Tra cứu kết quả giao dịch thanh toán của đơn đặt vé
-      security: []
+      summary: Customer tra cứu kết quả thanh toán của booking thuộc quyền sở hữu
+      description: Requires Customer JWT and booking ownership. Guests use payment response and D-06 OTP lookup; this endpoint is not public.
       parameters:
         - name: bookingId
           in: path
@@ -985,6 +1010,9 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/PaymentResult"
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
 
   # ==========================================
   # Role D - Tickets, QR & Check-in (Core:3000)
@@ -1131,7 +1159,7 @@ paths:
                   description: Thời điểm Payment Service xác nhận thành công; null khi thanh toán thất bại.
       responses:
         "200":
-          description: Cập nhật booking và phát hành vé thành công
+          description: Booking được xác nhận hoặc hủy; không phát hành vé nếu hold không còn hợp lệ
           content:
             application/json:
               schema:
@@ -1143,11 +1171,16 @@ paths:
                     format: uuid
                   status:
                     type: string
-                    description: Thanh toán thành công đồng nghĩa với việc xác nhận đặt chỗ; thanh toán thất bại sẽ hủy đặt chỗ đó và giải phóng các chỗ ngồi đã được giữ.
+                    description: Thanh toán thành công chỉ xác nhận khi mọi ghế vẫn held bởi booking; thanh toán thất bại hủy booking và giải phóng ghế.
                     enum: [confirmed, cancelled]
                   ticketsIssued:
                     type: integer
                     minimum: 0
+        "409":
+          description: BOOKING_HOLD_EXPIRED hoặc SEAT_HOLD_LOST; không phát hành vé và phải reconciliation/hoàn tiền
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /internal/v1/payments/refund:
     post:
@@ -1249,6 +1282,11 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access Token JWT có thời hạn 15 phút.
+    guestCheckoutToken:
+      type: apiKey
+      in: header
+      name: X-Guest-Checkout-Token
+      description: Guest-only signed, booking-scoped capability with payment:process scope and hold-expiry.
     internalApiKey:
       type: apiKey
       in: header
@@ -1487,6 +1525,15 @@ components:
         totalAmountVnd: { type: integer }
         holdExpiresAt: { type: string, format: date-time }
         holdRemainingSeconds: { type: integer, example: 600 }
+
+    BookingCreateResult:
+      allOf:
+        - $ref: "#/components/schemas/BookingResult"
+        - type: object
+          properties:
+            guestCheckoutToken:
+              type: [string, "null"]
+              description: Guest-only short-lived token scoped to payment:process; null for authenticated Customer.
 
     BookingDetail:
       allOf:

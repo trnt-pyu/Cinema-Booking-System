@@ -257,8 +257,8 @@ Logout không yêu cầu Bearer Access Token: request được xác thực bằn
 | `GET`  | `/api/v1/products`                | Public         | Lấy danh mục bắp nước, combo đính kèm đơn đặt vé                                                                                                |
 | `POST` | `/api/v1/bookings`                | Public/Auth    | Tạo đơn đặt vé Customer hoặc Guest; Guest nhận checkout token ngắn hạn, khóa ghế nguyên tử **10 phút**                                          |
 | `GET`  | `/api/v1/bookings/me`             | Customer       | Lấy lịch sử các đơn đặt vé của người dùng đăng nhập                                                                                             |
-| `GET`  | `/api/v1/bookings/:referenceCode` | Public/Auth    | Tra cứu chi tiết đơn đặt chỗ qua mã tham chiếu                                                                                                  |
-| `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Hủy vé: kiểm tra trước giờ chiếu $\ge 120$ phút; hỗ trợ Guest xác minh qua body `{ "referenceCode", "email" }`; gọi hoàn tiền và giải phóng ghế |
+| `GET`  | `/api/v1/bookings/:referenceCode` | Customer       | Customer tra cứu booking theo referenceCode; server xác minh JWT và `bookings.user_id = userId`                                                   |
+| `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Customer dùng JWT; Guest dùng OTP D-06; kiểm tra trước giờ chiếu $\ge 120$ phút, hoàn tiền và giải phóng ghế                                    |
 
 #### b) Thực thi tại `payment-service:3001` (Cổng Thanh Toán Giả Lập):
 
@@ -424,6 +424,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Trạng thái Booking:** `pending | confirmed | cancelled | expired`.
 - **Trạng thái Seat:** `available | held | sold`.
 - **Lỗi:** `400 VALIDATION_ERROR`, `409 SEAT_ALREADY_HELD`, `404 SHOWTIME_NOT_FOUND`.
+- **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` không công khai. Customer phải có Bearer JWT và `bookings.user_id` phải khớp `userId` trong JWT. Guest không truy cập endpoint này; sử dụng luồng OTP D-06 để tra cứu vé.
 
 ### 4.2. Thanh Toán Giả Lập (`POST /api/v1/payments/process`)
 
@@ -454,6 +455,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   ```
 
 - **Trạng thái thanh toán:** `pending -> succeeded | failed`; `succeeded -> refunded` khi hủy vé. Không cho phép chuyển tiếp lần nữa khỏi các trạng thái kết thúc này.
+- **Xác thực xử lý thanh toán:** Customer gửi Bearer JWT và chỉ được thanh toán booking thuộc về tài khoản. Guest gửi `X-Guest-Checkout-Token` nhận trong response tạo booking; token phải gắn đúng `bookingId`, scope `payment:process`, còn hạn và không chứa PII. `GET /api/v1/payments/:bookingId` chỉ cho Customer đã xác thực/sở hữu booking.
 - **Tính lũy nghiệm:** Header `Idempotency-Key` là bắt buộc và có giá trị duy nhất. Gửi lại cùng key và cùng `bookingId`, `paymentMethod`, `simulateOutcome` sẽ nhận kết quả ban đầu; nếu payload khác, trả `409 IDEMPOTENCY_CONFLICT`.
 - **Quyền thanh toán:** Customer phải gửi JWT hợp lệ và là chủ booking. Guest phải gửi `X-Guest-Checkout-Token` nhận từ `POST /bookings`; token chứa `bookingId`, scope `payment:process`, thời hạn đến `holdExpiresAt`, được ký HMAC-SHA256 bởi secret dùng chung Core/Payment.
 - Guest có thể gửi lại cùng request với cùng `Idempotency-Key` để nhận lại kết quả ban đầu khi mạng lỗi; token phải còn hạn và đúng booking. `GET /payments/:bookingId` không cho truy cập công khai.
@@ -462,7 +464,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 ### 4.3. Hủy Vé (`POST /api/v1/bookings/:id/cancel`)
 
 - **Customer:** Bearer JWT; server phải xác minh `bookings.user_id` khớp `userId` trong token.
-- **Guest:** Gửi yêu cầu OTP qua `POST /api/v1/tickets/lookup/request` với `referenceCode` và email đã lưu cho booking, nhận `lookupId`, rồi gửi `{ "lookupId", "code" }` vào body hủy. Không dùng riêng referenceCode/email làm bằng chứng sở hữu. Endpoint xác minh OTP và booking phải cùng khớp, chưa dùng, chưa hết hạn; challenge được tiêu thụ cùng giao dịch hủy.
+- **Guest:** Gửi yêu cầu OTP qua `POST /api/v1/tickets/lookup/request` với `referenceCode` và email đã lưu cho booking, nhận `lookupId`, rồi gửi `{ "lookupId", "code" }` trực tiếp vào body hủy. Không dùng riêng referenceCode/email làm bằng chứng sở hữu và không gọi `/tickets/lookup/verify` trước khi hủy, vì endpoint đó tiêu thụ challenge. Endpoint hủy xác minh challenge phải khớp booking/email, chưa dùng, chưa hết hạn, còn attempt hợp lệ; challenge được tiêu thụ cùng transaction hủy.
 - Không gọi `/tickets/lookup/verify` trước khi hủy: endpoint verify tiêu thụ OTP và không thể dùng lại challenge đó để hủy.
 - **Guest request body:**
   ```json
@@ -482,6 +484,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   }
   ```
 - **Lỗi:** `403 FORBIDDEN`, `404 BOOKING_NOT_FOUND`, `409 ALREADY_CANCELLED` hoặc `TICKET_ALREADY_CHECKED_IN`, `422 CANCELLATION_TOO_CLOSE`.
+  - Guest OTP: `401 UNAUTHORIZED` hoặc `400 INVALID_OR_EXPIRED_CODE`; ownership mismatch: `403 INVALID_BOOKING_ACCESS`.
 
 ### 4.4. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
 

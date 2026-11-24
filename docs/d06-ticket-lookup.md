@@ -27,6 +27,7 @@
 - QR PNG is delivered to the verified browser and SMTP mailbox; whoever possesses it can present it at gate, subject to ticket state/check-in authorization D-07.
 - SMTP sandbox is a test environment. Production must use protected credentials, trusted notification service, secure email deliverability, and audit policies.
 - Reference codes must be unpredictable. Role C owns generation and uniqueness; this is a required integration review.
+- Guest cancellation must submit the D-06 `{lookupId,code}` directly to `POST /api/v1/bookings/:id/cancel`, not to `/tickets/lookup/verify` first. The cancellation transaction verifies the challenge's booking/email binding, expiry and attempt limit, and consumes the challenge atomically while cancelling/refunding.
 - Frontend response is `Cache-Control: no-store`; HTTPS and strict deployment configuration remain required.
 - D-06 cannot demonstrate Payment → Booking → Ticket → Email E2E until C-06 is implemented.
 
