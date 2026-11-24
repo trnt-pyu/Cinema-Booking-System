@@ -80,6 +80,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `409 Conflict`      | `ROOM_CHANGE_NOT_ALLOWED`     | Không thể đổi phòng chiếu khi suất chiếu không còn ở trạng thái `draft` hoặc đã có ghế giữ/đặt. |
 | `409 Conflict`      | `TICKET_ALREADY_CHECKED_IN`   | Vé đã được quét QR check-in trước đó.                                              |
 | `409 Conflict`      | `IDEMPOTENCY_CONFLICT`        | Header `Idempotency-Key` gửi lên với payload khác so với yêu cầu trước đó.         |
+| `409 Conflict`      | `RESOURCE_IN_USE`             | Không thể xóa/sửa tài nguyên đang được tham chiếu (rạp còn phòng, phòng còn lịch chiếu, ghế đã dùng). |
 | `422 Unprocessable` | `CANCELLATION_WINDOW_EXPIRED` | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
 | `422 Unprocessable` | `INVALID_STATUS_TRANSITION`   | Chuyển trạng thái suất chiếu không đúng luồng (`draft → on_sale → started → completed`) hoặc sửa suất đã chiếu. |
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
@@ -112,16 +113,20 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `GET`    | `/api/v1/admin/users`             | Admin                  | Quản lý danh sách người dùng (Customer, Staff, Manager)       |
 | `POST`   | `/api/v1/admin/users`             | Admin                  | Tạo tài khoản Staff/Manager và gắn `cinemaId` quản lý         |
 | `PATCH`  | `/api/v1/admin/users/:id`         | Admin                  | Cập nhật vai trò hoặc chuyển đổi cụm rạp công tác             |
-| `GET`    | `/api/v1/cinemas`                 | Public                 | Lấy danh sách tất cả cụm rạp                                  |
+| `GET`    | `/api/v1/cinemas`                 | Public                 | Lấy danh sách cụm rạp (phân trang `page`, `limit`, tìm kiếm `q`) |
 | `POST`   | `/api/v1/cinemas`                 | Admin                  | Thêm mới cụm rạp                                              |
+| `GET`    | `/api/v1/cinemas/:id`             | Public                 | Chi tiết cụm rạp                                              |
 | `PATCH`  | `/api/v1/cinemas/:id`             | Admin                  | Chỉnh sửa thông tin rạp                                       |
-| `DELETE` | `/api/v1/cinemas/:id`             | Admin                  | Xóa cụm rạp                                                   |
+| `DELETE` | `/api/v1/cinemas/:id`             | Admin                  | Xóa cụm rạp (chặn khi còn phòng chiếu)                        |
 | `GET`    | `/api/v1/cinemas/:cinemaId/rooms` | Public                 | Lấy danh sách phòng chiếu theo cụm rạp                        |
-| `POST`   | `/api/v1/cinemas/:cinemaId/rooms` | Admin/Manager          | Tạo mới phòng chiếu (Manager chỉ trong rạp phụ trách)         |
-| `PATCH`  | `/api/v1/rooms/:roomId`           | Admin/Manager          | Chỉnh sửa tên, trạng thái phòng chiếu                         |
-| `DELETE` | `/api/v1/rooms/:roomId`           | Admin/Manager          | Xóa phòng chiếu                                               |
+| `GET`    | `/api/v1/rooms?cinemaId=...`       | Public                 | Alias tương thích cho danh sách phòng theo cụm rạp             |
+| `POST`   | `/api/v1/cinemas/:cinemaId/rooms` | Admin                  | Tạo mới phòng chiếu                                           |
+| `PATCH`  | `/api/v1/rooms/:id`               | Admin                  | Chỉnh sửa tên phòng chiếu                                     |
+| `DELETE` | `/api/v1/rooms/:id`               | Admin                  | Xóa phòng chiếu (chặn khi đã có lịch chiếu)                   |
 | `GET`    | `/api/v1/rooms/:roomId/seats`     | Public                 | Lấy sơ đồ cấu hình ghế của phòng                              |
-| `POST`   | `/api/v1/rooms/:roomId/seats`     | Admin/Manager          | Khởi tạo / cập nhật ma trận ghế (`standard`, `vip`, `couple`) |
+| `PUT`/`POST` | `/api/v1/rooms/:roomId/seats` | Admin                  | Thay thế ma trận ghế (`standard`, `vip`, `couple`); chặn khi phòng đã có lịch chiếu |
+
+Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đối ứng trong cùng payload; hai ghế phải liên kết hai chiều. Ghế thường/VIP không có `couplePairId`. Các ghế cũ chưa được ghép cần cấu hình lại trước khi hỗ trợ đặt ghế đôi.
 
 #### Auth request/response examples
 
@@ -253,9 +258,9 @@ Logout không yêu cầu Bearer Access Token: request được xác thực bằn
 
 | Method | Endpoint                          | Quyền hạn      | Mô tả                                                                                                                                           |
 | ------ | --------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/showtimes/:id/seats`     | Public         | Lấy sơ đồ ghế suất chiếu và trạng thái thời gian thực (`available`, `held`, `booked`)                                                           |
+| `GET`  | `/api/v1/showtimes/:id/seats`     | Public         | Lấy sơ đồ ghế suất chiếu và trạng thái thời gian thực (`available`, `held`, `sold`)                                                           |
 | `GET`  | `/api/v1/products`                | Public         | Lấy danh mục bắp nước, combo đính kèm đơn đặt vé                                                                                                |
-| `POST` | `/api/v1/bookings`                | Public/Auth    | Tạo đơn đặt vé: hỗ trợ Customer hoặc Guest, khóa ghế nguyên tử **10 phút**, kiểm tra ghế đôi theo cặp                                           |
+| `POST` | `/api/v1/bookings`                | Public/Auth    | Tạo đơn đặt vé Customer hoặc Guest; Guest nhận checkout token ngắn hạn, khóa ghế nguyên tử **10 phút**                                          |
 | `GET`  | `/api/v1/bookings/me`             | Customer       | Lấy lịch sử các đơn đặt vé của người dùng đăng nhập                                                                                             |
 | `GET`  | `/api/v1/bookings/:referenceCode` | Public/Auth    | Tra cứu chi tiết đơn đặt chỗ qua mã tham chiếu                                                                                                  |
 | `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Hủy vé: kiểm tra trước giờ chiếu $\ge 120$ phút; hỗ trợ Guest xác minh qua body `{ "referenceCode", "email" }`; gọi hoàn tiền và giải phóng ghế |
@@ -264,8 +269,8 @@ Logout không yêu cầu Bearer Access Token: request được xác thực bằn
 
 | Method | Endpoint                      | Quyền hạn   | Mô tả                                                                                                          |
 | ------ | ----------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
-| `POST` | `/api/v1/payments/process`    | Public/Auth | Xử lý thanh toán giả lập. **Bắt buộc Header:** `Idempotency-Key`. Hỗ trợ test case: `succeeded` hoặc `failed`. |
-| `GET`  | `/api/v1/payments/:bookingId` | Public/Auth | Tra cứu kết quả giao dịch thanh toán của đơn đặt vé                                                            |
+| `POST` | `/api/v1/payments/process`    | Customer/Guest | Customer phải sở hữu booking theo JWT; Guest dùng `X-Guest-Checkout-Token` nhận khi tạo booking. **Bắt buộc:** `Idempotency-Key`. |
+| `GET`  | `/api/v1/payments/:bookingId` | Customer       | Yêu cầu JWT và xác minh booking thuộc người dùng; Guest xem kết quả từ response thanh toán và tra cứu vé qua D-06 OTP. |
 
 ---
 
@@ -300,9 +305,12 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   }
   ```
 - **Xử lý:**
-  - Nếu `status = "succeeded"`: Đổi Booking sang `confirmed`, cập nhật `showtime_seats` thành `booked`, tạo bản ghi `tickets` và sinh mã QR.
-  - Nếu `status = "failed"`: Đổi Booking sang `failed`, mở khóa ghế về `available`.
-- **Response:** `200 OK` `{ "status": "confirmed", "ticketsIssued": 2 }`
+  - Trong transaction, khóa Booking rồi khóa tất cả `showtime_seats`; chỉ tiếp tục nếu Booking còn `pending` và mọi ghế đều `held`, `held_by_booking_id` trỏ đến Booking này, `hold_expires_at > NOW()`.
+  - Nếu `status = "succeeded"`: Payment Service lưu thời điểm xác nhận giao dịch vào `payments.paid_at`; Core Service nhận thời điểm này qua `paidAt`, đổi Booking sang `confirmed`, cập nhật `showtime_seats` thành `sold`, tạo bản ghi `tickets` và sinh mã QR.
+  - Nếu `status = "failed"`: Đổi Booking sang `cancelled` và mở khóa ghế về `available`.
+- **Response:** `200 OK` `{ "bookingId": "...", "status": "confirmed", "ticketsIssued": 2 }` khi thành công; khi thất bại, `status` là `cancelled` và `ticketsIssued` là `0`.
+- Trường `paidAt` trong kết quả thanh toán lấy từ `payments.paid_at`, do Payment Service ghi nhận khi xác nhận giao dịch thành công; với thanh toán đang chờ hoặc thất bại, giá trị là `null`. Core Service không ghi trực tiếp vào bảng `payments`.
+- Nếu callback `succeeded` đến sau khi hết hạn giữ ghế hoặc ghế không còn ở trạng thái `held` với `held_by_booking_id` bằng booking này, Core Service không xác nhận booking và không phát hành vé; trả `409 BOOKING_HOLD_EXPIRED` hoặc `409 SEAT_HOLD_LOST`. Payment Service phải hoàn tiền toàn bộ với khóa idempotency ổn định `refund:<paymentId>`. Nếu nhà cung cấp hoàn tiền lỗi, giữ payment ở `succeeded`, retry callback/hoàn tiền qua tiến trình reconciliation; chỉ chuyển sang `refunded` và ghi `refunded_at` sau khi hoàn tiền được xác nhận.
 
 ### 3.2. `POST /internal/v1/payments/refund`
 
@@ -406,15 +414,28 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
       "status": "pending",
       "totalAmountVnd": 255000,
       "holdExpiresAt": "2026-11-15T19:40:00+07:00",
-      "holdRemainingSeconds": 600
+      "holdRemainingSeconds": 600,
+      "guestCheckoutToken": "signed-booking-scoped-token"
     }
   }
   ```
+
+- **Seat hold:** `available -> held`, với `heldByBookingId` và `holdExpiresAt = now + 10 minutes`.
+- **Guest checkout token:** Với booking Guest, Core trả `guestCheckoutToken` dùng riêng cho `payment:process`, gắn với `bookingId` và hết hạn tại `holdExpiresAt`. Token HMAC-SHA256 chứa `bookingId`, scope và hạn dùng (không chứa PII), được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` cấu hình giống nhau ở Core/Payment; không ghi token vào log, URL hoặc localStorage. Customer không nhận token này và phải dùng JWT.
+- **Ghế đôi:** Khi payload chọn một ghế `seatType = couple`, client phải gửi cả hai ghế trong cặp thông qua `couplePairId`; server đối chiếu trong transaction và từ chối nếu thiếu.
+- **Giá:** Tổng tiền dùng `prices.amountVnd` theo `seatType` của suất chiếu cộng `booking_items.unitPriceVnd * quantity`; client không gửi số tiền.
+- **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.
+- **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` yêu cầu JWT Customer; server chỉ trả dữ liệu khi `bookings.user_id` bằng `userId` trong JWT. Guest dùng luồng OTP D-06, không truy cập API này và không nhận PII qua mã tham chiếu.
+- **Trạng thái Booking:** `pending | confirmed | cancelled | expired`.
+- **Trạng thái Seat:** `available | held | sold`.
+- **Lỗi:** `400 VALIDATION_ERROR`, `409 SEAT_ALREADY_HELD`, `404 SHOWTIME_NOT_FOUND`.
 
 ### 4.2. Thanh Toán Giả Lập (`POST /api/v1/payments/process`)
 
 - **Headers:**
   - `Idempotency-Key: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d`
+  - Customer: `Authorization: Bearer <JWT>`; Payment Service xác minh người dùng sở hữu `bookingId`.
+  - Guest: `X-Guest-Checkout-Token: <guestCheckoutToken>`; token phải đúng booking, scope `payment:process`, chưa hết hạn và booking vẫn trong thời gian giữ ghế.
 - **Request Body:**
   ```json
   {
@@ -437,7 +458,37 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   }
   ```
 
-### 4.3. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
+- **Trạng thái thanh toán:** `pending -> succeeded | failed`; `succeeded -> refunded` khi hủy vé. Không cho phép chuyển tiếp lần nữa khỏi các trạng thái kết thúc này.
+- **Tính lũy nghiệm:** Header `Idempotency-Key` là bắt buộc và có giá trị duy nhất. Gửi lại cùng key và cùng `bookingId`, `paymentMethod`, `simulateOutcome` sẽ nhận kết quả ban đầu; nếu payload khác, trả `409 IDEMPOTENCY_CONFLICT`.
+- **Quyền thanh toán:** Customer phải gửi JWT hợp lệ và là chủ booking. Guest phải gửi `X-Guest-Checkout-Token` nhận từ `POST /bookings`; token chứa `bookingId`, scope `payment:process`, thời hạn đến `holdExpiresAt`, được ký HMAC-SHA256 bởi secret dùng chung Core/Payment.
+- Guest có thể gửi lại cùng request với cùng `Idempotency-Key` để nhận lại kết quả ban đầu khi mạng lỗi; token phải còn hạn và đúng booking. `GET /payments/:bookingId` không cho truy cập công khai.
+- **Bàn giao xác nhận:** Khi thanh toán `succeeded`, Payment Service gọi Core Service qua `PATCH /internal/v1/bookings/:id/payment-result`. Core Service xác minh booking và số tiền, chuyển booking `pending -> confirmed`, chuyển toàn bộ ghế đang giữ `held -> sold`, rồi gọi `issueTicketsForConfirmedBooking(trx, bookingId)` trong cùng transaction. Khi retry, trả lại các vé đã có, không phát hành trùng.
+
+### 4.3. Hủy Vé (`POST /api/v1/bookings/:id/cancel`)
+
+- **Customer:** Bearer JWT; server phải xác minh `bookings.user_id` khớp `userId` trong token.
+- **Guest:** Gửi yêu cầu OTP qua `POST /api/v1/tickets/lookup/request` với `referenceCode` và email đã lưu cho booking, nhận `lookupId`, rồi gửi `{ "lookupId", "code" }` vào body hủy. Không dùng riêng referenceCode/email làm bằng chứng sở hữu. Endpoint xác minh OTP và booking phải cùng khớp, chưa dùng, chưa hết hạn; challenge được tiêu thụ cùng giao dịch hủy.
+- Không gọi `/tickets/lookup/verify` trước khi hủy: endpoint verify tiêu thụ OTP và không thể dùng lại challenge đó để hủy.
+- **Guest request body:**
+  ```json
+  { "lookupId": "uuid-from-otp-request", "code": "123456" }
+  ```
+- **Điều kiện:** Booking đang `confirmed`, vé chưa check-in, và suất chiếu còn ít nhất 120 phút.
+- **Quy trình atomic:** gọi refund, cập nhật Payment `refunded`, Booking `cancelled`, Ticket `cancelled`, và Seat `sold -> available`.
+- **Response `200 OK`:**
+  ```json
+  {
+    "data": {
+      "bookingId": "8f12a3b4-5c6d-7e8f-9a0b-1c2d3e4f5a6b",
+      "status": "cancelled",
+      "paymentStatus": "refunded",
+      "refundedAt": "2026-11-15T19:40:00+07:00"
+    }
+  }
+  ```
+- **Lỗi:** `403 FORBIDDEN`, `404 BOOKING_NOT_FOUND`, `409 ALREADY_CANCELLED` hoặc `TICKET_ALREADY_CHECKED_IN`, `422 CANCELLATION_TOO_CLOSE`.
+
+### 4.4. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
 
 - **Header:** `Authorization: Bearer <STAFF_JWT>`
 - **Request Body:**
