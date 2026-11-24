@@ -32,7 +32,7 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
   3. `payment-service` gọi nội bộ `PATCH /internal/v1/bookings/:id/payment-result` sang `core-service` với header `X-Internal-Api-Key` $\rightarrow$ Booking chuyển sang `confirmed`, ghế chuyển sang `sold`, thời điểm thanh toán được lưu vào `payments.paid_at`, bản ghi `tickets` được tạo kèm mã QR.
   4. `core-service` gọi `POST /internal/v1/notifications/send-ticket` sang `notification-service` $\rightarrow$ Dịch vụ thông báo nhận yêu cầu (HTTP 202) và gửi email vé điện tử.
 - **Kịch bản Failure Path:**
-  - Nếu thanh toán thất bại (`simulateOutcome = failed`) hoặc hết hạn 10 phút $\rightarrow$ Ghế tự động hoàn lại trạng thái `available`, booking chuyển sang `failed`/`expired`.
+  - Nếu thanh toán thất bại (`simulateOutcome = failed`) hoặc hết hạn 10 phút $\rightarrow$ Ghế tự động hoàn lại trạng thái `available`, booking chuyển sang `cancelled`/`expired`.
 
 ### 2.2. Kiểm Thử Tranh Chấp & Giữ Ghế Đồng Thời (Concurrency & Atomic Seat Hold)
 
