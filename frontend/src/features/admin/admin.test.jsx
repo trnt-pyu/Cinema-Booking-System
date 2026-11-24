@@ -23,6 +23,7 @@ import { AdminShowtimesPage } from './AdminShowtimesPage.jsx';
 import { AdminPricesPage } from './AdminPricesPage.jsx';
 import { AdminReportsPage } from './AdminReportsPage.jsx';
 import { routes } from '../../app/router.jsx';
+import { TicketSessionProvider } from '../tickets/TicketSession.jsx';
 
 function renderWithProviders(ui) {
   const queryClient = new QueryClient({
@@ -195,6 +196,17 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
 
       for (const path of ['movies', 'showtimes', 'prices', 'reports']) {
         const route = adminRoute.children.find((c) => c.path === path);
+        expect(route).toBeDefined();
+        expect(route.element.type).toBe(Suspense);
+        expect(route.element.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));
+      }
+    });
+
+    it('preserves TicketSessionProvider around lazy-loaded D-06 ticket routes', () => {
+      const publicRoute = routes.find((r) => !r.path);
+      expect(publicRoute.element.type).toBe(TicketSessionProvider);
+      for (const path of ['/tickets', '/tickets/detail']) {
+        const route = publicRoute.children.find((c) => c.path === path);
         expect(route).toBeDefined();
         expect(route.element.type).toBe(Suspense);
         expect(route.element.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));

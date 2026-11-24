@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Link } from 'react-router';
 import { PublicLayout } from '../layouts/PublicLayout.jsx';
 import { HomePage } from '../features/home/HomePage.jsx';
+import { TicketSessionProvider } from '../features/tickets/TicketSession.jsx';
 import { LoadingState } from '@/components/common/LoadingState';
 
 function lazyNamed(loader, exportName) {
@@ -28,7 +29,11 @@ function withSuspense(element, message = 'Đang tải trang...') {
 
 export const routes = [
   {
-    element: <PublicLayout />,
+    element: (
+      <TicketSessionProvider>
+        <PublicLayout />
+      </TicketSessionProvider>
+    ),
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/cinemas', element: withSuspense(<CinemaPlaceholder />) },

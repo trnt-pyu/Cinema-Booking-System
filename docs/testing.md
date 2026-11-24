@@ -89,9 +89,9 @@ Trong phạm vi Issue #22, Role B đã triển khai tách bundle theo route, s�
 
 ### 4.1. Danh Sách Tối Ưu Đã Thực Hiện
 
-1. **Tách bundle theo route (`frontend/src/app/router.jsx`):** Tách toàn bộ 13 trang thứ cấp (`DashboardLayout`, `MovieListPage`, `MovieDetailPage`, `AdminMoviesPage`, `AdminShowtimesPage`, `AdminPricesPage`, `AdminReportsPage`, `TicketLookupPage`, `TicketDetailPage`, `SeatMapPreview`, `UiShowcase`, `CinemaPlaceholder`, `AdminPlaceholder`) qua helper `lazyNamed` (`React.lazy`) + `Suspense` với fallback dùng chung `<LoadingState />`; giữ `PublicLayout` và `HomePage` tải trực tiếp để tối ưu LCP trang chủ.
+1. **Tách bundle theo route (`frontend/src/app/router.jsx`):** Tách toàn bộ 13 trang thứ cấp (`DashboardLayout`, `MovieListPage`, `MovieDetailPage`, `AdminMoviesPage`, `AdminShowtimesPage`, `AdminPricesPage`, `AdminReportsPage`, `TicketLookupPage`, `TicketDetailPage`, `SeatMapPreview`, `UiShowcase`, `CinemaPlaceholder`, `AdminPlaceholder`) qua helper `lazyNamed` (`React.lazy`) + `Suspense` với fallback dùng chung `<LoadingState />`; giữ `PublicLayout` và `HomePage` tải trực tiếp để tối ưu LCP trang chủ, đồng thời bọc `<TicketSessionProvider>` quanh nhánh public routes để bảo toàn phiên tra cứu vé D-06 qua các route lazy-loaded.
 2. **Tối ưu ảnh, chống Layout Shift & xử lý lỗi tải ảnh (`MoviePoster.jsx`, `MovieCard.jsx`, `MovieDetailPage.jsx`, `01_movie_catalog.cjs`):** Tách component dùng chung `MoviePoster.jsx` có `width={300}` `height={450}` `decoding="async"` và fallback `onError` tự reset khi đổi `src`/route `:id`; bỏ `loading="lazy"` ở poster chính above-the-fold trên `MovieDetailPage` và gắn `fetchPriority="high"` để giữ CLS = `0`; thay thế URL poster bị hỏng của *Kung Fu Panda 4*.
-3. **Chuẩn hóa Modal & Trợ năng bàn phím (`AdminMoviesPage.jsx`, `AdminShowtimesPage.jsx`, `AdminPricesPage.jsx`, `MovieDetailPage.jsx`):** Chuyển toàn bộ modal tự viết sang shared component `<Dialog>` (`@/components/ui/dialog`, giữ token `rounded-xl` + `mx-4` an toàn trên mobile `360px`) hỗ trợ `Escape`, click-outside backdrop, `role="dialog"`, `aria-modal="true"` và nút đóng có `aria-label`.
+3. **Chuẩn hóa Modal & Trợ năng bàn phím (`dialog.jsx`, `dialog.test.jsx`, `AdminMoviesPage.jsx`, `AdminShowtimesPage.jsx`, `AdminPricesPage.jsx`, `MovieDetailPage.jsx`):** Chuyển toàn bộ modal sang shared component `<Dialog>` (`@/components/ui/dialog`, giữ `p-4` + `max-h-[90vh] overflow-y-auto` không tràn ngang trên mobile `360px`) hỗ trợ đầy đủ **initial focus**, **focus trap** (`Tab`/`Shift+Tab`), **focus restoration** khi đóng, liên kết `aria-labelledby` tự động với `<DialogTitle>`, `Escape`, click-outside backdrop, `role="dialog"`, `aria-modal="true"` và nút đóng `type="button"` có `aria-label` (đã kiểm thử bằng 5 unit tests trong `dialog.test.jsx` và kiểm chứng trực tiếp trên Chrome headless 360px).
 4. **Liên kết Label, Focus Ring, Combobox & Tương phản WCAG AA (`PublicLayout.jsx`, `MovieSearchBar.jsx`, `MovieBadges.jsx`, `Admin*.jsx`, `HomePage.jsx`):**
    - Thêm skip-to-main link (`#main-content`), `aria-label` cho ô tìm kiếm nhanh và sửa heading footer từ `<h4>` sang `<h2>` đúng thứ tự phân cấp.
    - Bổ sung `role="combobox"`, `aria-controls`, `aria-activedescendant` và điều hướng bàn phím `ArrowUp`/`ArrowDown`/`Enter`/`Escape` cho `MovieSearchBar`; thêm `role="tablist"`/`role="tab"`/`aria-selected` cho tab báo cáo ở `AdminReportsPage`.
@@ -101,17 +101,17 @@ Trong phạm vi Issue #22, Role B đã triển khai tách bundle theo route, s�
 
 ### 4.2. Ma Trận Kiểm Thử Responsive & Bằng Chứng Ảnh (`360px` – `768px` – `1280px`)
 
-*(Theo `docs/requirements.md` §7.4: trang khách hàng kiểm tra ở `360px`/`768px`/`1280px`; các trang quản trị sử dụng từ máy tính bảng `768px` trở lên).*
+*(Kiểm tra đầy đủ cả 3 viewport `360px`, `768px`, `1280px` cho cả trang khách hàng lẫn 4 trang quản trị + modal đang mở ở `360px` — toàn bộ đạt `scrollWidth <= innerWidth`, không tràn ngang).*
 
 | Màn hình / Tính năng | Viewports đã chụp | Bằng chứng (`docs/evidence/B-08/`) | Kết quả |
 | --- | --- | --- | :-----: |
 | **Trang chủ (`/`)** | `360px`, `768px`, `1280px` | `home-360.png`, `home-768.png`, `home-1280.png` | **PASS** |
 | **Danh mục Phim (`/movies`)** | `360px`, `768px`, `1280px` | `movies-360.png`, `movies-768.png`, `movies-1280.png` | **PASS** |
 | **Chi tiết Phim & Lịch chiếu (`/movies/:id`)** | `360px`, `768px`, `1280px` | `movie-detail-360.png`, `movie-detail-768.png`, `movie-detail-1280.png` | **PASS** |
-| **Quản trị Phim (`/admin/movies`)** | `768px`, `1280px` | `admin-movies-768.png`, `admin-movies-1280.png` | **PASS** |
-| **Quản trị Suất chiếu (`/admin/showtimes`)** | `768px`, `1280px` | `admin-showtimes-768.png`, `admin-showtimes-1280.png` | **PASS** |
-| **Quản trị Bảng giá (`/admin/prices`)** | `768px`, `1280px` | `admin-prices-768.png`, `admin-prices-1280.png` | **PASS** |
-| **Báo cáo Thống kê (`/admin/reports`)** | `768px`, `1280px` | `admin-reports-768.png`, `admin-reports-1280.png` | **PASS** |
+| **Quản trị Phim (`/admin/movies` + Modal)** | `360px`, `768px`, `1280px` | `admin-movies-360.png`, `admin-movies-modal-360.png`, `admin-movies-768.png`, `admin-movies-1280.png` | **PASS** |
+| **Quản trị Suất chiếu (`/admin/showtimes`)** | `360px`, `768px`, `1280px` | `admin-showtimes-360.png`, `admin-showtimes-768.png`, `admin-showtimes-1280.png` | **PASS** |
+| **Quản trị Bảng giá (`/admin/prices`)** | `360px`, `768px`, `1280px` | `admin-prices-360.png`, `admin-prices-768.png`, `admin-prices-1280.png` | **PASS** |
+| **Báo cáo Thống kê (`/admin/reports`)** | `360px`, `768px`, `1280px` | `admin-reports-360.png`, `admin-reports-768.png`, `admin-reports-1280.png` | **PASS** |
 
 ### 4.3. Đo Lường Bundle Size Trước / Sau Tối Ưu (Target $\le 250\text{ KB}$ gzip)
 
