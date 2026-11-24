@@ -223,6 +223,9 @@ paths:
                 type: object
                 properties:
                   data: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/cinemas:
     get:
@@ -1466,6 +1469,7 @@ components:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
         role: { type: string, enum: [customer, staff, manager, admin] }
+        emailVerified: { type: boolean }
         cinemaId:
           type: [string, "null"]
           format: uuid
