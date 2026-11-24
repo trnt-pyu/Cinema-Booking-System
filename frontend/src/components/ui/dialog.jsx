@@ -3,30 +3,37 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { cn } from '@/lib/utils';
 import { X } from 'lucide-react';
 
-function hasDescription(children) {
-  return React.Children.toArray(children).some((child) =>
-    React.isValidElement(child) && (child.type === DialogDescription || hasDescription(child.props.children))
-  );
-}
-
 function Dialog({ open, onClose, children, className, ...props }) {
   const previousFocus = React.useRef(null);
+  const focusAncestors = React.useRef([]);
+  const wasOpen = React.useRef(false);
+  if (open && !wasOpen.current && typeof document !== 'undefined') {
+    previousFocus.current = document.activeElement;
+    focusAncestors.current = [];
+    for (let node = document.activeElement?.parentElement; node; node = node.parentElement) focusAncestors.current.push(node);
+  }
+  wasOpen.current = open;
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose?.(); }}>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
         <DialogPrimitive.Content
-          {...(!hasDescription(children) && !('aria-describedby' in props) ? { 'aria-describedby': undefined } : {})}
           {...props}
-          onEscapeKeyDown={(event) => { if (!onClose) event.preventDefault(); props.onEscapeKeyDown?.(event); }}
-          onOpenAutoFocus={() => { previousFocus.current = document.activeElement; }}
+          onEscapeKeyDown={(event) => { props.onEscapeKeyDown?.(event); if (!onClose) event.preventDefault(); }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            if (previousFocus.current?.isConnected && typeof previousFocus.current.focus === 'function') previousFocus.current.focus();
+            const target = previousFocus.current?.isConnected ? previousFocus.current : focusAncestors.current.find((node) => node.isConnected);
+            if (target && typeof target.focus === 'function') {
+              const hadTabIndex = target.hasAttribute('tabindex');
+              if (!hadTabIndex && target !== previousFocus.current) target.setAttribute('tabindex', '-1');
+              target.focus();
+              if (!hadTabIndex && target !== previousFocus.current) target.removeAttribute('tabindex');
+            }
           }}
           className={cn(
             'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-6 shadow-xl',
+            onClose && 'pr-12',
             className,
           )}
         >

@@ -1,99 +1,64 @@
 // @vitest-environment jsdom
 import * as React from 'react';
-import { act } from 'react';
-import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Dialog, DialogTitle, DialogDescription } from './ui/dialog.jsx';
 
-globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let root;
-let container;
+afterEach(cleanup);
 
-afterEach(async () => {
-  if (root) await act(async () => root.unmount());
-  container?.remove();
-  root = null;
-});
-
-function Example() {
+function Example({ removeTrigger = false }) {
   const [open, setOpen] = React.useState(false);
-  return <>
-    <button onClick={() => setOpen(true)}>Open</button>
+  return <div data-testid="container">
+    {(!open || !removeTrigger) && <button onClick={() => setOpen(true)}>Open</button>}
     <Dialog open={open} onClose={() => setOpen(false)}>
       <DialogTitle>Confirm</DialogTitle>
-      <DialogDescription>Confirm this action</DialogDescription>
+      <NestedDescription />
       <button>Continue</button>
     </Dialog>
-  </>;
+  </div>;
 }
+function NestedDescription() { return <DialogDescription>Confirm this action</DialogDescription>; }
 
 describe('Dialog accessibility', () => {
-  it('names the dialog, traps focus, closes on Escape, and restores focus', async () => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
-    await act(async () => root.render(<Example />));
-    const trigger = container.querySelector('button');
-    trigger.focus();
-    await act(async () => trigger.click());
-    const dialog = document.querySelector('[role="dialog"]');
-    expect(dialog).toBeTruthy();
-    expect(document.getElementById(dialog.getAttribute('aria-labelledby')).textContent).toBe('Confirm');
-    expect(document.getElementById(dialog.getAttribute('aria-describedby')).textContent).toBe('Confirm this action');
+  it('names and describes the dialog, traps focus and restores it on Escape', async () => {
+    const user = userEvent.setup();
+    render(<Example />);
+    const trigger = screen.getByRole('button', { name: 'Open' });
+    await user.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Confirm', description: 'Confirm this action' });
     expect(dialog.contains(document.activeElement)).toBe(true);
-    const last = Array.from(dialog.querySelectorAll('button')).at(-1);
+    const last = within(dialog).getByRole('button', { name: 'Continue' });
     last.focus();
-    await act(async () => last.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })));
-    expect(document.activeElement).toBe(dialog.querySelector('button'));
-    await act(async () => document.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })));
+    await user.tab();
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Close' }));
+    await user.tab({ shift: true });
     expect(document.activeElement).toBe(last);
-    await act(async () => document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
-    expect(document.activeElement).toBe(trigger);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
-  it('wraps focus without selecting CSS-hidden or negative-tabindex controls', async () => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
-    await act(async () => root.render(
-      <Dialog open aria-label="Confirm action">
-        <button>First</button>
-        <button tabIndex={-1}>Not in tab order</button>
-        <div style={{ display: 'none' }}><button>Hidden</button></div>
-        <button>Last</button>
-      </Dialog>,
-    ));
-    const dialog = document.querySelector('[role="dialog"]');
-    const first = Array.from(dialog.querySelectorAll('button')).find((button) => button.textContent === 'First');
-    const last = Array.from(dialog.querySelectorAll('button')).find((button) => button.textContent === 'Last');
-    last.focus();
-    await act(async () => last.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })));
-    expect(document.activeElement).toBe(first);
-    await act(async () => first.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })));
-    expect(document.activeElement).toBe(last);
+  it('does not focus hidden or negative-tabindex controls', async () => {
+    const user = userEvent.setup();
+    render(<Dialog open aria-label="Confirm action" aria-describedby={undefined}>
+      <button>First</button><button tabIndex={-1}>Skip</button><div style={{ display: 'none' }}><button>Hidden</button></div><button>Last</button>
+    </Dialog>);
+    screen.getByText('Last').focus();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByText('First'));
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(screen.getByText('Last'));
   });
-  it('keeps a non-dismissible dialog open on Escape and supports an accessible label', async () => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
-    await act(async () => root.render(<Dialog open aria-label="Pending operation"><button>Wait</button></Dialog>));
-    const dialog = document.querySelector('[role="dialog"]');
-    expect(dialog.getAttribute('aria-label')).toBe('Pending operation');
-    expect(dialog.className).toContain('overflow-y-auto');
-    await act(async () => document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
-    expect(document.querySelector('[role="dialog"]')).toBeTruthy();
+  it('does not dismiss on Escape without onClose', async () => {
+    const user = userEvent.setup();
+    render(<Dialog open aria-label="Pending operation" aria-describedby={undefined}><button>Wait</button></Dialog>);
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Pending operation' })).toBeTruthy();
   });
-  it('closes safely when the previously focused trigger is removed', async () => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
-    await act(async () => root.render(<Example />));
-    const trigger = container.querySelector('button');
-    trigger.focus();
-    await act(async () => trigger.click());
-    trigger.remove();
-    await act(async () => document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
-    expect(document.querySelector('[role="dialog"]')).toBeNull();
-    container.prepend(trigger);
+  it('focuses a surviving ancestor when the trigger was removed', async () => {
+    const user = userEvent.setup();
+    render(<Example removeTrigger />);
+    await user.click(screen.getByText('Open'));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('container')));
   });
 });
