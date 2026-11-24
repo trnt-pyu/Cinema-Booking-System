@@ -13,6 +13,11 @@ export const CANCELLATION_INTENT_STATUS = Object.freeze({
   COMPLETED: 'completed',
 });
 
+export const CANCELLATION_INTENT_CHECKIN_BLOCKING_STATUSES = Object.freeze([
+  CANCELLATION_INTENT_STATUS.REFUND_PENDING,
+  CANCELLATION_INTENT_STATUS.REFUNDED,
+]);
+
 export const BOOKING_STATUS = Object.freeze({
   PENDING: 'pending',
   CONFIRMED: 'confirmed',

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createTicketQrCredential, hashTicketQr } from './ticket.crypto.js';
+import { CANCELLATION_INTENT_CHECKIN_BLOCKING_STATUSES } from './ticket.contract.js';
 
 // This module is an internal Core Service API. Do not expose it as a public
 // Express endpoint. Role C must authenticate/verify payment confirmation.
@@ -21,7 +22,7 @@ export async function assertBookingAllowsCheckin(trx, bookingId) {
   assertUuid(bookingId, 'INVALID_BOOKING_ID');
   const intent = await trx('booking_cancellation_intents')
     .where({ booking_id: bookingId })
-    .whereIn('status', ['refund_pending', 'refunded'])
+    .whereIn('status', CANCELLATION_INTENT_CHECKIN_BLOCKING_STATUSES)
     .forUpdate()
     .first(['id', 'status']);
   if (intent) {
