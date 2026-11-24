@@ -178,7 +178,7 @@ Ticket rows in ascending ticket ID. Cancellation rechecks ticket status and
 `ticket_checkins` after locking; check-in rechecks that no cancellation intent
 is pending before changing `valid` to `used`. Cancellation intent/outbox
 persistence is implemented through `booking_cancellation_intents`
-(`20261125000100_c02_cancellation_intents.cjs`) and refund reconciliation requires
+(`20261124000200_c02_cancellation_intents.cjs`) and refund reconciliation requires
 the Payment Service implementation.
 Add PostgreSQL regression coverage for both race orders: check-in commits first
 and cancellation rejects without refund; cancellation intent commits first and

@@ -40,7 +40,7 @@ test('D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in sch
     '20261111000400_ticket.cjs',
     '20261117000100_auth_sessions_verification_assignments.cjs',
     '20261124000100_c01_booking_constraints.cjs',
-    '20261125000100_c02_cancellation_intents.cjs',
+    '20261124000200_c02_cancellation_intents.cjs',
   ];
 
   const rows = await db('knex_migrations').select('name');

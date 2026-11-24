@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { hashTicketQr } from './ticket.crypto.js';
+import { assertBookingAllowsCheckin, TicketServiceError } from './ticket.service.js';
 
 export class CheckinError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -63,6 +64,14 @@ export async function checkInTicket(db, actor, raw) {
     // Same lock order as D-05 issuance/QR rotation and proposed Role C cancellation.
     const booking = await trx('bookings').where({ id: candidate.booking_id }).forUpdate().first('id', 'status');
     if (!booking) invalid();
+    try {
+      await assertBookingAllowsCheckin(trx, booking.id);
+    } catch (error) {
+      if (error instanceof TicketServiceError && error.code === 'CANCELLATION_IN_PROGRESS') {
+        fail(409, 'CANCELLATION_IN_PROGRESS', 'Đang xử lý yêu cầu hủy và hoàn tiền.');
+      }
+      throw error;
+    }
     const ticket = await trx('tickets').where({ id: candidate.id, ...match }).forUpdate().first('id', 'status', 'checked_in_at');
     if (!ticket) invalid(); // QR may have rotated while waiting on the booking lock.
     // Lock only the showtime row so a concurrent status update cannot invalidate this check.
