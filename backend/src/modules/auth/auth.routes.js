@@ -1,12 +1,17 @@
 import { Router } from 'express';
 import { createAuthController } from './auth.controller.js';
 import { createAuthService } from './auth.service.js';
+import { createVerificationCodeSender } from '../notification/email.sender.js';
 
 export const authRouter = Router();
 
 function getController(req) {
-  const service = req.app.locals.authService || createAuthService(req.app.locals.db);
-  return createAuthController(service);
+  if (!req.app.locals.authService) {
+    req.app.locals.authService = createAuthService(req.app.locals.db, {
+      sendVerificationCode: createVerificationCodeSender(),
+    });
+  }
+  return createAuthController(req.app.locals.authService);
 }
 
 authRouter.post('/register', (req, res) => getController(req).register(req, res));
