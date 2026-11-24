@@ -182,6 +182,7 @@ erDiagram
         int amount_vnd
         string status "pending | succeeded | failed | refunded"
         string provider_reference UK
+        timestamp paid_at
         timestamp refunded_at
         timestamp created_at
     }
@@ -259,8 +260,9 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `ticket_checkins` (`id`, `ticket_id`, `staff_user_id`, `cinema_id`, `checked_in_at`).
 
 6. **`20261124000100_c01_booking_constraints.cjs` (Role C):**
-   - Bổ sung `seats.couple_pair_id` (FK, không tự tham chiếu), `showtime_seats.held_by_booking_id` (FK), index cho booking đang giữ và index tra cứu ghế theo suất/trạng thái/hạn giữ.
-   - Bổ sung `bookings.guest_full_name`, `bookings.guest_phone`, `payments.idempotency_key`, `payments.refunded_at`, và `products.image_url`.
+   - Phụ thuộc migration `20261123000100_seat_couple_pairs.cjs` của Role A-05 để tạo `seats.couple_pair_id`; thêm CHECK constraint ngăn ghế tự ghép với chính nó.
+   - Bổ sung `showtime_seats.held_by_booking_id` (FK), index cho booking đang giữ và index tra cứu ghế theo suất/trạng thái/hạn giữ.
+   - Bổ sung `bookings.guest_full_name`, `bookings.guest_phone`, `payments.idempotency_key`, `payments.paid_at`, `payments.refunded_at`, và `products.image_url`.
    - Chuẩn hóa trạng thái ghế `booked` cũ thành `sold`, sau đó áp dụng `CHECK` cho trạng thái ghế, booking và payment.
 
 ---
@@ -336,6 +338,7 @@ exports.up = async function (knex) {
   // 6. Ràng buộc bảo đảm tính lũy nghiệm và hoàn tiền trên payments (Role C)
   await knex.schema.alterTable("payments", (t) => {
     t.string("idempotency_key", 100).nullable().unique();
+    t.timestamp("paid_at", { useTz: true }).nullable();
     t.timestamp("refunded_at", { useTz: true }).nullable();
   });
 
@@ -355,6 +358,7 @@ exports.down = async function (knex) {
   });
   await knex.schema.alterTable("payments", (t) => {
     t.dropColumn("refunded_at");
+    t.dropColumn("paid_at");
     t.dropUnique(["idempotency_key"]);
     t.dropColumn("idempotency_key");
   });

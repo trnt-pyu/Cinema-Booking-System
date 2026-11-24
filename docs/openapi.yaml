@@ -1125,6 +1125,10 @@ paths:
                 status: { type: string, enum: [succeeded, failed] }
                 providerReference: { type: string }
                 amountVnd: { type: integer }
+                paidAt:
+                  type: [string, "null"]
+                  format: date-time
+                  description: Thời điểm Payment Service xác nhận thành công; null khi thanh toán thất bại.
       responses:
         "200":
           description: Cập nhật booking và phát hành vé thành công

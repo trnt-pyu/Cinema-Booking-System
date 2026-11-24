@@ -1,12 +1,5 @@
 // C-01. Booking, payment, seat-hold, and couple-seat constraints.
 exports.up = async function (knex) {
-  await knex.schema.alterTable('seats', (t) => {
-    t.uuid('couple_pair_id')
-      .nullable()
-      .references('id')
-      .inTable('seats')
-      .onDelete('SET NULL');
-  });
   await knex.raw(
     'ALTER TABLE seats ADD CONSTRAINT seats_couple_pair_not_self_check CHECK (couple_pair_id IS NULL OR couple_pair_id <> id)',
   );
@@ -28,6 +21,7 @@ exports.up = async function (knex) {
 
   await knex.schema.alterTable('payments', (t) => {
     t.string('idempotency_key', 100).nullable().unique();
+    t.timestamp('paid_at', { useTz: true }).nullable();
     t.timestamp('refunded_at', { useTz: true }).nullable();
   });
 
@@ -60,6 +54,7 @@ exports.down = async function (knex) {
   });
   await knex.schema.alterTable('payments', (t) => {
     t.dropUnique(['idempotency_key']);
+    t.dropColumn('paid_at');
     t.dropColumn('refunded_at');
     t.dropColumn('idempotency_key');
   });
@@ -71,8 +66,5 @@ exports.down = async function (knex) {
     t.dropIndex(['held_by_booking_id']);
     t.dropIndex(['showtime_id', 'status', 'hold_expires_at']);
     t.dropColumn('held_by_booking_id');
-  });
-  await knex.schema.alterTable('seats', (t) => {
-    t.dropColumn('couple_pair_id');
   });
 };
