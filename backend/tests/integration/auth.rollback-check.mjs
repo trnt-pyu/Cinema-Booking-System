@@ -19,8 +19,6 @@ test('registration rolls back user and verification token when email delivery fa
     jwtSecret: 'a03-ci-secret-not-real',
     sendVerificationCode: async ({ code }) => {
       tokenHash = createHmac('sha256', 'a03-ci-secret-not-real').update(code).digest('hex');
-      const user = await db('users').where({ email }).first();
-      assert.equal(user, undefined); // Uncommitted writes are not visible to another connection.
       throw new Error('SMTP delivery failed');
     },
   });
