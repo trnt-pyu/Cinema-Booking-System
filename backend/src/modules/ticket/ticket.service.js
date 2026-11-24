@@ -17,80 +17,6 @@ function assertUuid(value, code) {
   }
 }
 
-export async function assertBookingAllowsCheckin(trx, bookingId) {
-  assertUuid(bookingId, 'INVALID_BOOKING_ID');
-  const intent = await trx('booking_cancellation_intents')
-    .where({ booking_id: bookingId })
-    .whereNotIn('status', ['completed'])
-    .forUpdate()
-    .first(['id', 'status']);
-  if (intent) {
-    throw new TicketServiceError(
-      'CANCELLATION_IN_PROGRESS',
-      'This booking is being cancelled',
-    );
-  }
-}
-
-export async function createCancellationIntent(
-  trx,
-  { bookingId, paymentId },
-) {
-  assertUuid(bookingId, 'INVALID_BOOKING_ID');
-  assertUuid(paymentId, 'INVALID_PAYMENT_ID');
-
-  const booking = await trx('bookings')
-    .where({ id: bookingId })
-    .forUpdate()
-    .first(['id', 'status', 'showtime_id']);
-  if (!booking) {
-    throw new TicketServiceError('BOOKING_NOT_FOUND', 'Booking does not exist');
-  }
-  if (booking.status !== 'confirmed') {
-    throw new TicketServiceError('BOOKING_NOT_CONFIRMED', 'Booking must be confirmed');
-  }
-
-  const payment = await trx('payments')
-    .where({ id: paymentId, booking_id: bookingId, status: 'succeeded' })
-    .first(['id']);
-  if (!payment) {
-    throw new TicketServiceError('PAYMENT_NOT_FOUND', 'Payment is not valid for this booking');
-  }
-
-  const tickets = await trx('tickets')
-    .where({ booking_id: bookingId })
-    .forUpdate()
-    .orderBy('id', 'asc')
-    .select(['id', 'status']);
-  if (tickets.length === 0) {
-    throw new TicketServiceError('TICKET_NOT_ISSUED', 'No tickets were issued for this booking');
-  }
-  if (tickets.some((ticket) => ticket.status !== 'valid')) {
-    throw new TicketServiceError(
-      'TICKET_ALREADY_CHECKED_IN',
-      'Cannot cancel a booking with used or cancelled tickets',
-    );
-  }
-
-  const existing = await trx('booking_cancellation_intents')
-    .where({ booking_id: bookingId })
-    .forUpdate()
-    .first(['id', 'status']);
-  if (existing) {
-    return existing;
-  }
-
-  const [intent] = await trx('booking_cancellation_intents')
-    .insert({
-      booking_id: bookingId,
-      payment_id: paymentId,
-      refund_idempotency_key: `refund:${paymentId}`,
-      status: 'refund_pending',
-    })
-    .returning(['id', 'booking_id', 'payment_id', 'status']);
-  return intent;
-}
-
 /**
  * Call inside an EXISTING Knex transaction:
  * await database.transaction(trx => issueTicketsForConfirmedBooking(trx, bookingId));
@@ -227,7 +153,6 @@ export async function rotateTicketQrForAuthorizedBooking(
   if (!booking || booking.status !== 'confirmed') {
     throw new TicketServiceError('BOOKING_NOT_CONFIRMED', 'Booking is not confirmed');
   }
-  await assertBookingAllowsCheckin(trx, verifiedBookingId);
   const ticket = await trx('tickets')
     .where({ id: ticketId, booking_id: verifiedBookingId })
     .forUpdate()
