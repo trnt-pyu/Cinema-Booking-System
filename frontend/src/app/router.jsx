@@ -1,3 +1,4 @@
+import { CheckinPage } from '../features/checkin/CheckinPage.jsx';
 import { createBrowserRouter, Link } from 'react-router';
 import { PublicLayout } from '../layouts/PublicLayout.jsx';
 import { DashboardLayout } from '../layouts/DashboardLayout.jsx';
@@ -57,7 +58,7 @@ export const routes = [
       { path: 'reports', element: <AdminReportsPage /> },
       { path: 'bookings', element: <AdminPlaceholder title="Quản Lý Đơn Đặt Chỗ" moduleOwner="Role C (Booking)" /> },
       { path: 'payments', element: <AdminPlaceholder title="Quản Lý Giao Dịch Thanh Toán" moduleOwner="Role C (Payment)" /> },
-      { path: 'checkin', element: <AdminPlaceholder title="Quản Lý Soát Vé & Khách Khán Giả" moduleOwner="Role D (Ticket & Check-in)" /> },
+      { path: 'checkin', element: <CheckinPage /> },
       { path: 'system', element: <AdminPlaceholder title="Giám Sát Hệ Thống & Nhật Ký Log" moduleOwner="Role D (DevOps)" /> },
     ],
   },

@@ -281,6 +281,7 @@ Logout không yêu cầu Bearer Access Token: request được xác thực bằn
 | `GET`  | `/api/v1/tickets/lookup`          | Public        | Tra cứu vé điện tử cho Guest/Customer qua referenceCode, email, giới hạn dữ liệu, rate limit                                 |
 | `POST` | `/api/v1/tickets/check-in`        | Staff/Manager | Soát vé qua quét mã QR tại cổng rạp. Ràng buộc theo `cinemaId` và chống check-in lặp. JWT, role cinema scope, mã QR, lỗi 409 |
 | `GET`  | `/api/v1/showtimes/:id/attendees` | Staff/Manager | Danh sách khán giả đã đặt vé và tình trạng check-in theo suất chiếu. Staff/Manager, phân trang, giới hạn theo rạp            |
+| `GET` | `/api/v1/check-in/showtimes` | Staff/Manager | Danh sách suất chiếu thuộc rạp được phân công, phân trang |
 | `GET`  | `/api/v1/health`                  | Public        | Kiểm tra liveness trạng thái hoạt động của dịch vụ Express                                                                   |
 | `GET`  | `/api/v1/ready`                   | Public        | Kiểm tra kết nối cơ sở dữ liệu PostgreSQL                                                                                    |
 
@@ -444,29 +445,14 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 ### 4.3. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
 
-- **Header:** `Authorization: Bearer <STAFF_JWT>`
-- **Request Body:**
-  ```json
-  {
-    "qrCode": "TICKET:ticket-uuid-1:HMAC_SIGNATURE",
-    "cinemaId": "7d21c4e5-4d5e-6f7a-8b9c-0d1e2f3a4b5c"
-  }
-  ```
-- **Quy tắc xử lý:**
-  - Xác thực chữ ký HMAC bảo vệ mã QR.
-  - So khớp `cinemaId` của suất chiếu với cụm rạp nhân viên được phân công. Nếu sai rạp $\rightarrow$ `403 FORBIDDEN_CINEMA_SCOPE`.
-  - Kiểm tra bảng `ticket_checkins`. Nếu đã quét trước đó $\rightarrow$ `409 TICKET_ALREADY_CHECKED_IN` kèm thời điểm quét trước đó.
-- **Response `200 OK`:**
-  ```json
-  {
-    "data": {
-      "ticketId": "ticket-uuid-1",
-      "seatLabel": "A1",
-      "movieTitle": "Mai",
-      "roomName": "Phòng Chiếu 1",
-      "startsAt": "2026-11-15T20:00:00+07:00",
-      "checkedInAt": "2026-11-15T19:45:00+07:00",
-      "staffEmail": "staff.q1@cinema.vn"
-    }
-  }
-  ```
+
+- **Header:** `Authorization: Bearer <ACCESS_TOKEN>`; Staff/Manager only.
+- **Request:** exactly one of `{"qrCode":"ctk_v1_..."}` or `{"ticketCode":"<ticket UUID>"}`. Optional `cinemaId` must match actual ticket cinema and cannot authorize access.
+- **Authorization:** verify JWT, current user role/email verification, and live `staff_assignments`; a non-null JWT cinema claim further limits scope. Never trust client role, staff ID or cinema ID.
+- **Atomic processing:** lock Booking then Ticket; revalidate QR hash after lock; confirmed Booking + valid Ticket only. Update `valid -> used`, set `checked_in_at`, insert successful `ticket_checkins` audit with authenticated staff ID in same transaction. Cancellation (Role C) must follow same lock order and reject used tickets.
+- **200 response:** `{ "data": { "ticketId": "<uuid>", "status": "used", "showtimeId": "<uuid>", "cinemaId": "<uuid>", "seatLabel": "A1", "movieTitle": "Mai", "roomName": "Room 1", "startsAt": "<ISO timestamp>", "checkedInAt": "<ISO timestamp>", "staffEmail": "staff@example.test" } }`.
+- **Errors:** 400 `VALIDATION_ERROR`; 401 `UNAUTHORIZED`; 403 `FORBIDDEN_ROLE` / `FORBIDDEN_CINEMA_SCOPE`; 404 `TICKET_NOT_FOUND`; 409 `TICKET_ALREADY_CHECKED_IN` / `TICKET_NOT_VALID`; 503 if Auth/database unavailable. No state changes for rejected requests. No raw QR/token in logs or response.
+- **Audience:** `GET /api/v1/showtimes/:id/attendees?page=1&limit=20` returns `{ data: [{seatLabel, status, checkedInAt}], pagination: {page, limit, total, totalPages} }`. Authorize the showtime's cinema first. Do not return customer PII, booking code, ticket code or QR.
+- **Showtime selector:** `GET /api/v1/check-in/showtimes?page=1&limit=20` returns `{ data: [{id, cinemaName, roomName, movieTitle, startsAt, status}], pagination }`, scoped to current assignments. Limit 1–100 on both list APIs. All D-07 responses use `Cache-Control: no-store`.
+- Further integration and QA: [D-07 documentation](d07-staff-checkin.md).
+

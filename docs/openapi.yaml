@@ -902,15 +902,45 @@ paths:
 
   /api/v1/showtimes/{id}/attendees:
     get:
-      summary: Danh sách khán giả theo suất chiếu dành cho Staff
+      summary: Danh sách khán giả và trạng thái soát vé theo suất chiếu
+      description: D-07. Staff/Manager chỉ truy cập suất chiếu thuộc rạp được phân công. Không trả guest PII, mã đặt vé, QR hoặc hash.
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
-        "200":
-          description: Danh sách người tham dự và tình trạng check-in
+        '200':
+          description: Danh sách vé và phân trang; Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [seatLabel, status, checkedInAt]
+                      properties:
+                        seatLabel: { type: string }
+                        status: { type: string, enum: [valid, used, cancelled] }
+                        checkedInAt: { type: [string, 'null'], format: date-time }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '503': { description: Dịch vụ chưa khả dụng }
 
   /api/v1/reports/revenue:
     get:
@@ -1270,37 +1300,107 @@ paths:
 
   /api/v1/tickets/check-in:
     post:
-      summary: Soát vé qua quét mã QR (Staff/Manager/Admin)
-      description: |
-        D-03: Hợp đồng nghiệp vụ dự kiến, triển khai tại D-07.
-
-        - Yêu cầu JWT hợp lệ và vai trò được cấp quyền.
-        - Kiểm tra phạm vi cụm rạp của nhân viên.
-        - Xác minh mã QR tại backend.
-        - Chỉ chấp nhận ticket có trạng thái valid.
-        - Chuyển valid sang used bằng thao tác nguyên tử.
-        - Ghi nhận kết quả vào ticket_checkins.
-        - Từ chối vé đã used hoặc cancelled.
-        - Chống check-in trùng khi có request đồng thời.
-
-        Định dạng QR cuối cùng cần được Role A/C/D xác nhận.
+      summary: Soát vé bằng QR hoặc mã vé thủ công (Staff/Manager)
+      description: >-
+        D-07. JWT và phân công rạp hiện tại trong database là bắt buộc.
+        cinemaId nếu gửi chỉ là gợi ý cần đối chiếu, không cấp quyền.
+        Chỉ Booking confirmed và Ticket valid được chuyển sang used; ghi audit cùng transaction.
+        Không trả hoặc ghi log raw QR/token. Admin/Customer không có quyền.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [qrCode, cinemaId]
+              additionalProperties: false
               properties:
-                qrCode: { type: string }
-                cinemaId: { type: string, format: uuid }
+                qrCode: { type: string, minLength: 1, maxLength: 128 }
+                ticketCode: { type: string, format: uuid, description: Mã UUID của Ticket }
+                cinemaId: { type: string, format: uuid, description: Gợi ý tùy chọn; không cấp quyền }
+              oneOf:
+                - required: [qrCode]
+                - required: [ticketCode]
       responses:
-        "200":
-          description: Check-in thành công
-        "403":
-          description: Nhân viên không đúng phạm vi rạp
-        "409":
-          description: Vé đã check-in trước đó
+        '200':
+          description: Check-in thành công; Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [ticketId, status, showtimeId, cinemaId, seatLabel, movieTitle, roomName, startsAt, checkedInAt, staffEmail]
+                    properties:
+                      ticketId: { type: string, format: uuid }
+                      status: { type: string, enum: [used] }
+                      showtimeId: { type: string, format: uuid }
+                      cinemaId: { type: string, format: uuid }
+                      seatLabel: { type: string }
+                      movieTitle: { type: string }
+                      roomName: { type: string }
+                      startsAt: { type: string, format: date-time }
+                      checkedInAt: { type: string, format: date-time }
+                      staffEmail: { type: string, format: email }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404':
+          description: TICKET_NOT_FOUND
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: TICKET_ALREADY_CHECKED_IN hoặc TICKET_NOT_VALID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500':
+          description: Lỗi máy chủ
+        '503':
+          description: Auth hoặc database chưa khả dụng
+
+  /api/v1/check-in/showtimes:
+    get:
+      summary: Danh sách suất chiếu thuộc rạp được phân công
+      description: D-07. Staff/Manager, kiểm tra quyền hiện tại trong database.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Danh sách suất chiếu và phân trang
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        cinemaName: { type: string }
+                        roomName: { type: string }
+                        movieTitle: { type: string }
+                        startsAt: { type: string, format: date-time }
+                        status: { type: string }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '503': { description: Dịch vụ chưa khả dụng }
 
   # ==========================================
   # Internal APIs (/internal/v1/*)

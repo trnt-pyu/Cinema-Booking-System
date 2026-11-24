@@ -1,8 +1,8 @@
-# Cinema Booking System – Foundation D1–D4
+# Cinema Booking System
 
 HCMUS · Web Application Development · React SPA + Express REST API + PostgreSQL.
 
-> **Trạng thái:** chỉ là nền tảng ngày 1–4. Chưa có xác thực, giữ ghế, thanh toán, phát hành vé hoặc check-in thật. Các route nghiệp vụ backend trả `501 NOT_IMPLEMENTED` có chủ đích. Giao diện dữ liệu mẫu không kết nối database. Không triển khai bản này như sản phẩm thật.
+> **Trạng thái phát triển:** Backend Auth/JWT, Cinema, Movie/Showtime/Report và Ticket issuance/lookup đã có implementation. D-07 bổ sung Staff Check-in và danh sách khán giả trên branch này. Booking/Payment và tích hợp đầy đủ Auth UI, phân công Staff/Manager, email và end-to-end đang được phát triển; chưa phải release production. Xem GitHub Issues/PRs để biết trạng thái nghiệm thu.
 
 ## Yêu cầu môi trường
 
@@ -20,11 +20,11 @@ docker compose up --build
 
 | Địa chỉ | Ý nghĩa |
 |---|---|
-| http://localhost:5173 | React SPA dùng dữ liệu minh họa |
+| http://localhost:5173 | React SPA (một số module vẫn đang phát triển) |
 | http://localhost:5173/ui-showcase | Demo theme và UI elements |
 | http://localhost:3000/api/v1/health | Kiểm tra Express đang chạy |
 | http://localhost:3000/api/v1/ready | Kiểm tra kết nối PostgreSQL |
-| http://localhost:3000/api/v1/movies | API chưa viết – trả 501 |
+| http://localhost:3000/api/v1/movies | API danh sách phim |
 
 Kiểm tra bằng PowerShell:
 
@@ -39,7 +39,7 @@ Dừng: `docker compose down`. Không dùng `docker compose down -v` nếu muố
 
 ```bash
 cd backend
-npm install
+npm ci
 cp .env.example .env  # Trên Windows PowerShell: Copy-Item .env.example .env
 npm run db:migrate
 npm run db:seed
@@ -50,7 +50,7 @@ Trong terminal khác:
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -81,7 +81,7 @@ Khi thêm hoặc cập nhật dependency, cần cập nhật `package.json` và 
 | C | `backend/src/modules/booking` và `frontend/src/features/booking`; SeatMap preview |
 | D | `backend/src/modules/ticket`, `docker-compose.yml`, Dockerfile, `.github/workflows`, môi trường |
 
-Chỉ có Role D infrastructure + ticket contract ở Foundation; API thật được phát triển ở những giai đoạn sau.
+Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng định hoàn tất.
 
 ## Tài liệu
 
@@ -98,6 +98,19 @@ Chỉ có Role D infrastructure + ticket contract ở Foundation; API thật đ�
 - [`docs/deployment.md`](docs/deployment.md): Docker và môi trường.
 - [`docs/testing.md`](docs/testing.md): Cách kiểm thử.
 
-## Không nằm trong Foundation
+## Các hạng mục đang tích hợp
 
-`Login/Register` thật; CRUD phim/rạp; auth/RBAC; ghế realtime; transaction giữ ghế; thanh toán; QR và check-in thật; gửi mail; triển khai cloud; coverage 60%; test E2E đầy đủ. Đây là các Issues trong các giai đoạn tiếp theo.
+Booking/Payment, phân công Staff/Manager, E2E và triển khai production cần nghiệm thu theo issue tương ứng.
+
+## Staff Check-in (D-07)
+
+- `/admin/checkin`: Staff/Manager có phân công rạp; Auth UI đầy đủ phụ thuộc A-06/A-07.
+- `POST /api/v1/tickets/check-in`: QR hoặc mã Ticket UUID, JWT và live cinema scope.
+- `GET /api/v1/check-in/showtimes` và `GET /api/v1/showtimes/:id/attendees`: dữ liệu phân trang thuộc rạp được phân công.
+- `backend`: `npm run test:integration` bao gồm bộ D-07; dùng PostgreSQL cô lập `cinema_test` qua `TEST_DATABASE_URL` và chạy migration trước. `npm run test:d06:integration` vẫn được giữ riêng.
+- Camera cần localhost/HTTPS và quyền camera. Có nhập mã thủ công. Cấu hình JWT secret thực tế qua biến môi trường; không commit `.env`.
+- [D-07 technical documentation](docs/d07-staff-checkin.md).
+
+## Project Documentation
+
+- [Google Docs – Cinema Booking Project Website](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing)

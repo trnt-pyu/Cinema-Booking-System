@@ -33,8 +33,5 @@ describe('D-06 – Ticket Lookup public API contract', () => {
     expect(finish.body.data.tickets).toEqual([]);
     expect(finish.headers['cache-control']).toBe('no-store');
   });
-  it('does not expose unfinished check-in implementation', async () => {
-    const result = await request(app).post('/api/v1/tickets/check-in').send({});
-    expect(result.status).toBe(501);
-  });
+  // D-07 check-in authorization is now covered by ticket.checkin.test.js.
 });
