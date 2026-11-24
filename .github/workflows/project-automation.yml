@@ -35,6 +35,10 @@ permissions:
   issues: read
   pull-requests: read
 
+concurrency:
+  group: project-automation-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number || github.ref }}
+  cancel-in-progress: false
+
 jobs:
   sync-project-status:
     name: Sync GitHub Project #4 Status
