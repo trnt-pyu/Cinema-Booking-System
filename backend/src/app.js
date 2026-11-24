@@ -4,6 +4,7 @@ import helmet from 'helmet';
 
 import { authRouter } from './modules/auth/auth.routes.js';
 import { userRouter } from './modules/user/user.routes.js';
+import { adminUserRouter } from './modules/user/admin-user.routes.js';
 import { cinemaRouter } from './modules/cinema/cinema.routes.js';
 import { movieRouter } from './modules/movie/movie.routes.js';
 import { showtimeRouter } from './modules/showtime/showtime.routes.js';
@@ -44,6 +45,7 @@ export function createApp({ database } = {}) {
   const api = express.Router();
   api.use('/auth', authRouter);
   api.use(userRouter);
+  api.use(adminUserRouter);
   api.use(cinemaRouter);
   api.use(movieRouter);
   api.use(showtimeRouter);

@@ -66,6 +66,19 @@ export async function authenticate(req, res, next) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Access token không hợp lệ hoặc đã hết hạn.');
   }
 
+  const db = req.app?.locals?.db;
+  if (db) {
+    const current = await db('users').where({ id: user.userId }).first('role');
+    if (!current || current.role !== user.role) {
+      return sendError(res, 401, 'UNAUTHORIZED', 'Quyền tài khoản đã thay đổi. Vui lòng đăng nhập lại.');
+    }
+    if (['staff', 'manager'].includes(user.role)) {
+      const assignments = await db('staff_assignments').where({ user_id: user.userId, role: user.role }).orderBy('cinema_id').select('cinema_id');
+      user.cinemaIds = assignments.map((assignment) => assignment.cinema_id);
+      // A single cinema is a safe default; null lets consumers handle multiple assignments.
+      user.cinemaId = user.cinemaIds.length === 1 ? user.cinemaIds[0] : null;
+    }
+  }
   req.user = user;
   return next();
 }
@@ -81,7 +94,7 @@ export function requireRole(...allowedRoles) {
     if (!allowedRoles.includes(req.user.role)) {
       return sendError(res, 403, 'FORBIDDEN_ROLE', 'Vai trò của bạn không có quyền thực hiện thao tác này.');
     }
-    if (req.user.role === 'manager' && !req.user.cinemaId) {
+    if (req.user.role === 'manager' && !(req.user.cinemaIds?.length || req.user.cinemaId)) {
       return sendError(
         res,
         403,

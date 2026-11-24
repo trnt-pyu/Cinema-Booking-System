@@ -20,10 +20,10 @@ export class ReportService {
       if (!userScope.cinemaId) {
         throw forbidden('Tài khoản quản lý chưa được phân công cụm rạp.');
       }
-      if (requestedCinemaId && requestedCinemaId !== userScope.cinemaId) {
+      if (requestedCinemaId && !(userScope.cinemaIds ?? [userScope.cinemaId]).includes(requestedCinemaId)) {
         throw forbidden('Quản lý chỉ được phép truy cập dữ liệu của rạp được phân công.');
       }
-      return userScope.cinemaId;
+      return requestedCinemaId || userScope.cinemaId;
     }
 
     // Thiếu thông tin xác thực hoặc vai trò khác: từ chối (không mặc định Admin).

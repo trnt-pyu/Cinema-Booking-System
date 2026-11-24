@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../features/auth/AuthProvider.jsx';
+import { useQuery } from '@tanstack/react-query';
+import { allCinemas } from '../features/cinema/cinema.api.js';
 
 export function DashboardLayout() {
   const { user: authUser, logout } = useAuth();
@@ -8,7 +10,10 @@ export function DashboardLayout() {
   const signOut = async () => { try { await logout(); navigate('/login'); } catch { navigate('/login', { state: { logoutError: true } }); } };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const currentRole = authUser?.role;
-  const assignedCinemaId = authUser?.cinemaId || null;
+  const [selectedCinemaId, setSelectedCinemaId] = useState('');
+  const assignedCinemas = authUser?.cinemaIds || (authUser?.cinemaId ? [authUser.cinemaId] : []);
+  const assignedCinemaId = assignedCinemas.includes(selectedCinemaId) ? selectedCinemaId : assignedCinemas[0] || null;
+  const { data: cinemas = [] } = useQuery({ queryKey: ['admin-users-cinemas'], queryFn: allCinemas, enabled: currentRole === 'manager' });
   const location = useLocation();
 
   // Danh mục navigation phân nhóm theo module và vai trò
@@ -182,11 +187,12 @@ export function DashboardLayout() {
           </div>
           <div className="flex items-center gap-3">
             {currentRole === 'manager' && (
-              <span className="text-xs bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-full font-medium">
-                {assignedCinemaId
-                  ? `Phạm vi cụm rạp: ${assignedCinemaId}`
-                  : 'Phạm vi cụm rạp: theo tài khoản Manager (JWT)'}
-              </span>
+              <label className="text-xs text-amber-800">Rạp đang quản lý{' '}
+                <select value={assignedCinemaId || ''} onChange={(event) => setSelectedCinemaId(event.target.value)} className="rounded border p-1">
+                  {!assignedCinemaId && <option value="">Chưa được phân công</option>}
+                  {assignedCinemas.map((id) => <option key={id} value={id}>{cinemas.find((cinema) => cinema.id === id)?.name || id}</option>)}
+                </select>
+              </label>
             )}
             <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full font-medium border border-slate-200">
               Quyền: <strong className="uppercase">{currentRole}</strong>

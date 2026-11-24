@@ -110,9 +110,10 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `POST`   | `/api/v1/auth/logout`             | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB                   |
 | `GET`    | `/api/v1/users/me`                | Authenticated          | Lấy thông tin tài khoản đang đăng nhập                        |
 | `PATCH`  | `/api/v1/users/me`                | Authenticated          | Cập nhật hồ sơ cá nhân (tên, số điện thoại)                   |
-| `GET`    | `/api/v1/admin/users`             | Admin                  | Quản lý danh sách người dùng (Customer, Staff, Manager)       |
-| `POST`   | `/api/v1/admin/users`             | Admin                  | Tạo tài khoản Staff/Manager và gắn `cinemaId` quản lý         |
-| `PATCH`  | `/api/v1/admin/users/:id`         | Admin                  | Cập nhật vai trò hoặc chuyển đổi cụm rạp công tác             |
+| `GET`    | `/api/v1/admin/users`             | Admin                  | A-07 draft: danh sách người dùng và các rạp được phân công (50 người/trang) |
+| `PUT`    | `/api/v1/admin/users/:id`         | Admin                  | A-07 draft: thay thế vai trò và danh sách rạp của tài khoản hiện có |
+| `POST`   | `/api/v1/admin/users`             | Admin                  | Đề xuất S-02, chưa triển khai trong A-07: tạo tài khoản Staff/Manager |
+| `PATCH`  | `/api/v1/admin/users/:id`         | Admin                  | Đề xuất S-02, chưa triển khai trong A-07 |
 | `GET`    | `/api/v1/cinemas`                 | Public                 | Lấy danh sách cụm rạp (phân trang `page`, `limit`, tìm kiếm `q`) |
 | `POST`   | `/api/v1/cinemas`                 | Admin                  | Thêm mới cụm rạp                                              |
 | `GET`    | `/api/v1/cinemas/:id`             | Public                 | Chi tiết cụm rạp                                              |

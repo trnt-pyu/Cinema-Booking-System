@@ -13,6 +13,7 @@ import { TicketLookupPage } from '../features/tickets/TicketLookupPage.jsx';
 import { TicketDetailPage } from '../features/tickets/TicketDetailPage.jsx';
 import { UiShowcase } from '../features/showcase/UiShowcase.jsx';
 import { AdminPlaceholder } from '../features/admin/AdminPlaceholder.jsx';
+import { AdminUsersPage } from '../features/admin/AdminUsersPage.jsx';
 import {
   AdminMoviesPage,
   AdminShowtimesPage,
@@ -57,7 +58,7 @@ export const routes = [
       { index: true, element: <AdminPlaceholder /> },
       { path: 'cinemas', element: <ProtectedRoute roles={['admin']}><AdminCinemasPage /></ProtectedRoute> },
       { path: 'rooms', element: <ProtectedRoute roles={['admin']}><AdminRoomsPage /></ProtectedRoute> },
-      { path: 'users', element: <ProtectedRoute roles={['admin']}><AdminPlaceholder title="Quản Lý Người Dùng & Phân Quyền RBAC" moduleOwner="Role A (Auth)" /></ProtectedRoute> },
+      { path: 'users', element: <ProtectedRoute roles={['admin']}><AdminUsersPage /></ProtectedRoute> },
       { path: 'movies', element: <ProtectedRoute roles={['admin']}><AdminMoviesPage /></ProtectedRoute> },
       { path: 'showtimes', element: <ProtectedRoute roles={['admin', 'manager']}><AdminShowtimesPage /></ProtectedRoute> },
       { path: 'prices', element: <ProtectedRoute roles={['admin', 'manager']}><AdminPricesPage /></ProtectedRoute> },
