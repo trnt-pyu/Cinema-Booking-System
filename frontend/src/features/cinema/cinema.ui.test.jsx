@@ -26,7 +26,7 @@ async function signIn() {
 describe('cinema administration', () => {
   it('creates a cinema through the API with the logged in bearer token', async () => {
     const fetch = vi.fn(async (url, options = {}) => {
-      if (url.endsWith('/auth/login')) return json({ accessToken: 'access', refreshToken: 'refresh', expiresIn: 900 });
+      if (url.endsWith('/auth/login')) return json({ accessToken: 'access', userId: '1', expiresIn: 900 });
       if (url.endsWith('/users/me')) return json({ id: 'admin', email: 'admin@example.com', role: 'admin' });
       if (options.method === 'POST') return json({ id: 'c1', name: 'Rạp mới', address: 'Hà Nội' });
       return { ok: true, json: async () => ({ data: [], pagination: { totalPages: 1 } }) };
@@ -39,7 +39,7 @@ describe('cinema administration', () => {
   });
   it('confirms cinema deletion through the shared dialog', async () => {
     const fetch = vi.fn(async (url, options = {}) => {
-      if (url.endsWith('/auth/login')) return json({ accessToken: 'access', refreshToken: 'refresh', expiresIn: 900 });
+      if (url.endsWith('/auth/login')) return json({ accessToken: 'access', userId: '1', expiresIn: 900 });
       if (url.endsWith('/users/me')) return json({ id: 'admin', email: 'admin@example.com', role: 'admin' });
       if (options.method === 'DELETE') return json({});
       return { ok: true, json: async () => ({ data: [{ id: 'c1', name: 'Cinema', address: 'Hà Nội' }], pagination: { totalPages: 1 } }) };
@@ -53,7 +53,7 @@ describe('cinema administration', () => {
   });
   it('creates a reciprocal couple pair in the seat layout', async () => {
     const fetch = vi.fn(async (url, options = {}) => {
-      if (url.endsWith('/auth/login')) return json({ accessToken: 'access', refreshToken: 'refresh', expiresIn: 900 });
+      if (url.endsWith('/auth/login')) return json({ accessToken: 'access', userId: '1', expiresIn: 900 });
       if (url.endsWith('/users/me')) return json({ id: 'admin', email: 'admin@example.com', role: 'admin' });
       if (url.includes('/cinemas?page=')) return { ok: true, json: async () => ({ data: [{ id: 'c1', name: 'Cinema' }], pagination: { totalPages: 1 } }) };
       if (url.endsWith('/cinemas/c1/rooms')) return json([{ id: 'r1', name: 'Phòng 1' }]);
