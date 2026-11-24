@@ -1,6 +1,6 @@
 # D-06 — Guest Ticket Lookup, Ticket UI and Email Confirmation
 
-**Owner:** Role D. **Issue:** #38. **Status:** Implemented on branch; pending local/CI/sandbox verification and A/C review.
+**Owner:** Role D. **Issue:** #38. **Status:** Post-merge review hotfix; independent D-06 QA and Role A acceptance pending.
 
 ## Source of truth
 
@@ -11,23 +11,26 @@
 ## Safe lookup sequence
 
 1. POST `/api/v1/tickets/lookup/request` with `{referenceCode,email}`.
-2. Server validates input and checks persistent rate limits for IP/email; looks up only **confirmed** bookings matching email (guest email or account email), with at least one ticket.
+2. Server validates input and checks persistent rate limits for IP/email/reference; looks up only **confirmed** bookings matching email (guest email or account email), with at least one ticket.
 3. If found, generate a 6-digit code using `crypto.randomInt`, store only `HMAC-SHA256(lookupId:code)` with 10-minute expiry and 5 attempts; send code via SMTP. All valid requests receive the same generic 202 response regardless of booking existence.
 4. POST `/api/v1/tickets/lookup/verify` with `{lookupId,code}`. Server atomically consumes challenge after matching OTP. Failures do not reveal booking metadata.
 5. In a transaction, for each `valid` ticket call D-05 `rotateTicketQrForAuthorizedBooking` and return a fresh QR credential with ticket metadata. `used`/`cancelled` tickets have **no** usable QR.
 6. Frontend shows QR from server-generated PNG data URI only after verification. It is stored only in volatile React Context state, never in browser URL or localStorage. Browser refresh requires re-verification.
-7. After database commit, send ticket confirmation email through Nodemailer (QR PNG attachments via CID). Email failure is recorded without changing Booking/Payment status. Frontend gets `emailSent: false` and can retain its verified QR until the session ends.
+7. After database commit, send ticket confirmation email through Nodemailer (QR PNG attachments via CID). Email failure is recorded without changing Booking/Payment status. Verify OTP requires the secret, but does not require the SMTP transport to be available. Frontend gets `emailSent: false` if delivery fails and can retain its verified QR until the session ends.
 
 ## Security and limitations
 
 - Legacy GET `/api/v1/tickets/lookup` is disabled with 410 to prevent exposure using query-string credentials. This is an intentional API contract change requiring Role A/C review.
-- OTP challenge IDs are UUIDv4. Lookup rate limiting uses atomic PostgreSQL UPSERT, hashed keys, 15-minute windows. Verification also limits attempts per challenge and IP. Expired rows require scheduled cleanup before sustained production traffic.
+- OTP challenge IDs are UUIDv4. Lookup rate limiting uses atomic PostgreSQL UPSERT, hashed IP/email/reference keys with 15-minute windows. The IP request threshold is 30 per window to reduce shared-NAT false positives; per-email (6) and per-reference (8) limits remain. Verification also limits attempts per challenge and IP.
+- One-shot retention cleanup script: run `node scripts/d06-cleanup.mjs` from `backend/` with explicit `DATABASE_URL`. It deletes challenges that expired more than 24 hours ago and rate-limit rows with windows older than 24 hours. Schedule separately in deployment; this PR does not install a cron job.
 - All valid ticket QR tokens are rotated on successful verification; previous QR tokens immediately become invalid. This limits token sharing and means emailed QR can also become invalid after a subsequent lookup.
 - No raw QR is logged or saved in database; once returned and emailed, the server cannot reconstruct it.
 - QR PNG is delivered to the verified browser and SMTP mailbox; whoever possesses it can present it at gate, subject to ticket state/check-in authorization D-07.
 - SMTP sandbox is a test environment. Production must use protected credentials, trusted notification service, secure email deliverability, and audit policies.
 - Reference codes must be unpredictable. Role C owns generation and uniqueness; this is a required integration review.
-- Frontend response is `Cache-Control: no-store`; HTTPS and strict deployment configuration remain required.
+- All Ticket Lookup success/error responses use `Cache-Control: no-store`. Verify responses also include `Referrer-Policy: no-referrer`.
+- Raw QR bearer tokens are used only internally for QR PNG generation and confirmation email attachments. API JSON includes only `qrDataUrl` for valid tickets (not a redundant `qrCode` property); the QR image remains a bearer credential and must still be protected.
+- The root React entry mounts `AppProviders` with `TicketSessionProvider`, sharing in-memory verification data across the two ticket routes. No browser storage is used. HTTPS and strict deployment configuration remain required.
 - D-06 cannot demonstrate Payment → Booking → Ticket → Email E2E until C-06 is implemented.
 
 ## Test plan
@@ -45,6 +48,11 @@
 | D06-09 | Mailpit sandbox | OTP and QR confirmation emails received |
 | D06-10 | Frontend responsive | Desktop/mobile, Loading/Error/Empty |
 | D06-11 | Rate limiting | HTTP 429 after threshold |
+| D06-13 | App providers | /tickets renders; unverified /tickets/detail redirects without crash |
+| D06-14 | OTP expiry/attempt limit | Expired OTP and sixth attempt rejected |
+| D06-15 | SMTP outage after OTP issuance | Verify succeeds; emailSent false |
+| D06-16 | No-store on errors | 400/429/410 responses not cached |
+| D06-17 | Public QR response | qrDataUrl present, raw qrCode property absent |
 | D06-12 | C-06 E2E | BLOCKED until Role C merged |
 
 ## Deployment

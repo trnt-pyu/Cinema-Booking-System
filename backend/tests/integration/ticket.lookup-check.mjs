@@ -71,14 +71,66 @@ test('D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and
       assert.equal(verified.tickets.length, 1);
       assert.equal(verified.tickets[0].seatLabel, 'A1');
       assert.ok(verified.tickets[0].qrDataUrl.startsWith('data:image/png;base64,'));
+      assert.equal(Object.hasOwn(verified.tickets[0], 'qrCode'), false);
       assert.equal((await verifyTicketQrToken(trx, originalQR)).valid, false);
-      assert.equal((await verifyTicketQrToken(trx, verified.tickets[0].qrCode)).valid, true);
+      // Email transport receives the raw token; the public response never does.
+      assert.equal((await verifyTicketQrToken(trx, delivered[0].tickets[0].qrCode)).valid, true);
       assert.equal(verified.emailSent, true);
       assert.equal(delivered.length, 1);
       assert.equal(delivered[0].to, 'guest@example.invalid');
       await assert.rejects(() => svc.verify({ lookupId: start.lookupId, code }, 'ip-verify'),
         (err) => err.code === 'INVALID_OR_EXPIRED_CODE');
       assert.equal(await trx('ticket_lookup_challenges').where({ id: start.lookupId }).count('* as cnt').first().then(x=>Number(x.cnt)), 1);
+
+      // Once the OTP exists, SMTP failure must not prevent successful verification.
+      const offlineStart = await svc.request({ referenceCode: reference, email: 'guest@example.invalid' }, 'ip-offline-start');
+      const offlineCode = sentOtp.at(-1).code;
+      const offlineSvc = createTicketLookupService(trx, {
+        secret: 'd06-integration-test-pepper-not-real',
+        mailer: { configured: false },
+        logger: { warn: () => {} },
+      });
+      const offlineVerified = await offlineSvc.verify({ lookupId: offlineStart.lookupId, code: offlineCode }, 'ip-offline-verify');
+      assert.equal(offlineVerified.emailSent, false);
+      assert.ok(offlineVerified.tickets[0].qrDataUrl.startsWith('data:image/png;base64,'));
+      assert.equal(Object.hasOwn(offlineVerified.tickets[0], 'qrCode'), false);
+
+      // Expiry is checked at the database challenge level.
+      const expiredStart = await svc.request({ referenceCode: reference, email: 'guest@example.invalid' }, 'ip-expiry-start');
+      const expiredCode = sentOtp.at(-1).code;
+      await trx('ticket_lookup_challenges').where({ id: expiredStart.lookupId })
+        .update({ expires_at: new Date(Date.now() - 60_000) });
+      await assert.rejects(
+        () => svc.verify({ lookupId: expiredStart.lookupId, code: expiredCode }, 'ip-expiry-verify'),
+        (err) => err.code === 'INVALID_OR_EXPIRED_CODE',
+      );
+
+      // 5 wrong codes exhaust a challenge. A subsequently correct code is rejected.
+      const attemptsStart = await svc.request({ referenceCode: reference, email: 'guest@example.invalid' }, 'ip-attempts-start');
+      const attemptsCode = sentOtp.at(-1).code;
+      const wrongCode = attemptsCode === '000000' ? '000001' : '000000';
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        await assert.rejects(
+          () => svc.verify({ lookupId: attemptsStart.lookupId, code: wrongCode }, 'ip-attempts-verify'),
+          (err) => err.code === 'INVALID_OR_EXPIRED_CODE',
+        );
+      }
+      await assert.rejects(
+        () => svc.verify({ lookupId: attemptsStart.lookupId, code: attemptsCode }, 'ip-attempts-verify'),
+        (err) => err.code === 'INVALID_OR_EXPIRED_CODE',
+      );
+      const exhausted = await trx('ticket_lookup_challenges').where({ id: attemptsStart.lookupId }).first();
+      assert.equal(exhausted.attempts, 5);
+
+      // 6 requests per email / 15 minutes accepted, seventh blocked with 429.
+      // Four requests were already made above on guest@example.invalid.
+      for (let i = 0; i < 2; i += 1) {
+        await svc.request({ referenceCode: reference, email: 'guest@example.invalid' }, `ip-limit-${i}`);
+      }
+      await assert.rejects(
+        () => svc.request({ referenceCode: reference, email: 'guest@example.invalid' }, 'ip-limit-overflow'),
+        (err) => err.code === 'RATE_LIMITED' && err.status === 429,
+      );
       passed = true;
       throw rollbackSentinel;
     });

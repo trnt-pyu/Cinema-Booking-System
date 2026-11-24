@@ -73,11 +73,15 @@ async function loadTicketRows(db, bookingId) {
     .orderBy('s.row_label').orderBy('s.seat_number');
 }
 
-function assertConfig(secret, mailer) {
+function assertSecret(secret) {
   if (typeof secret !== 'string' || Buffer.byteLength(secret) < 32) {
     throw new TicketLookupError('LOOKUP_UNAVAILABLE', 503);
   }
-  if (!mailer?.configured || !mailer || typeof mailer.sendOtp !== 'function' || typeof mailer.sendConfirmation !== 'function') {
+}
+
+function assertRequestConfig(secret, mailer) {
+  assertSecret(secret);
+  if (!mailer?.configured || typeof mailer.sendOtp !== 'function') {
     throw new TicketLookupError('LOOKUP_UNAVAILABLE', 503);
   }
 }
@@ -90,12 +94,13 @@ function assertConfig(secret, mailer) {
 export function createTicketLookupService(db, { secret, mailer, logger = console } = {}) {
   return {
     async request(input, ip = 'unknown') {
-      assertConfig(secret, mailer);
+      assertRequestConfig(secret, mailer);
       const parsed = lookupRequestSchema.safeParse(input);
       if (!parsed.success) throw new TicketLookupError('VALIDATION_ERROR');
       const { referenceCode, email } = parsed.data;
-      await hitRateLimit(db, secret, `lookup-ip:${ip}`, 12);
+      await hitRateLimit(db, secret, `lookup-ip:${ip}`, 30);
       await hitRateLimit(db, secret, `lookup-email:${email}`, 6);
+      await hitRateLimit(db, secret, `lookup-reference:${referenceCode.toUpperCase()}`, 8);
       const lookupId = randomUUID(); // Always return opaque ID, including unknown references.
       const booking = await loadBooking(db, referenceCode, email);
       if (booking) {
@@ -120,7 +125,7 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
     },
 
     async verify(input, ip = 'unknown') {
-      assertConfig(secret, mailer);
+      assertSecret(secret);
       const parsed = lookupVerifySchema.safeParse(input);
       if (!parsed.success) throw new TicketLookupError('VALIDATION_ERROR');
       const { lookupId, code } = parsed.data;
@@ -165,15 +170,30 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
         ...t, qrDataUrl: t.qrCode ? await QRCode.toDataURL(t.qrCode, { width: 240, margin: 2 }) : null,
       })));
       let emailSent = false;
-      try {
-        // SMTP failure must NOT rollback a confirmed booking or invalidate tickets.
-        // The verified web response still includes valid newly rotated QR credentials.
-        await mailer.sendConfirmation({ to: result.deliveryEmail, booking: result.booking, tickets });
-        emailSent = true;
-      } catch {
-        logger.warn('TICKET_CONFIRMATION_EMAIL_FAILED');
+      if (typeof mailer?.sendConfirmation === 'function') {
+        try {
+          // SMTP is best-effort after the committed QR rotation.
+          await mailer.sendConfirmation({ to: result.deliveryEmail, booking: result.booking, tickets });
+          emailSent = true;
+        } catch {
+          logger.warn('TICKET_CONFIRMATION_EMAIL_FAILED');
+        }
+      } else {
+        logger.warn('TICKET_CONFIRMATION_EMAIL_UNAVAILABLE');
       }
-      return { booking: result.booking, tickets, emailSent };
+      // Allowlist response properties. Never expose the additional raw QR bearer token.
+      // qrDataUrl is still a usable QR credential; keep no-store and in-memory frontend handling.
+      const publicTickets = tickets.map((ticket) => ({
+        ticketId: ticket.ticketId,
+        seatLabel: ticket.seatLabel,
+        status: ticket.status,
+        qrDataUrl: ticket.qrDataUrl,
+        movieTitle: ticket.movieTitle,
+        cinemaName: ticket.cinemaName,
+        roomName: ticket.roomName,
+        startsAt: ticket.startsAt,
+      }));
+      return { booking: result.booking, tickets: publicTickets, emailSent };
     },
   };
 }
