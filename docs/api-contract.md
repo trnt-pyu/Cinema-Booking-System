@@ -316,15 +316,20 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 - **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `payment-service`
 - **Mục đích:** Yêu cầu hoàn tiền khi khách hủy vé hợp lệ trước giờ chiếu $\ge 120$ phút.
+- **Xác thực:** Header `X-Internal-Api-Key` hợp lệ.
+- **Idempotency:** Bắt buộc gửi `Idempotency-Key: refund:<paymentId>`; `paymentId` phải là payment thuộc `bookingId` trong request. Payment Service lưu kết quả theo key. Gửi lại cùng key và cùng `paymentId`, `bookingId`, `amountVnd` trả cùng `refundId` và trạng thái hiện tại, không tạo refund lần hai. Cùng key nhưng payload khác trả `409 IDEMPOTENCY_CONFLICT`.
 - **Request Body:**
   ```json
   {
+    "paymentId": "5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c",
     "bookingId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
     "amountVnd": 255000,
     "reason": "Customer cancellation before 120 minutes"
   }
   ```
-- **Response:** `200 OK` `{ "refundId": "uuid", "status": "refunded", "refundedAt": "..." }`
+- **Response:** `200 OK` `{ "refundId": "uuid", "paymentId": "uuid", "status": "refunded", "refundedAt": "..." }`. Retry sau khi refund hoàn tất trả lại chính response này.
+- **Refund đang xử lý:** `202 Accepted` `{ "refundId": "uuid", "paymentId": "uuid", "status": "pending" }`; retry cùng key tiếp tục trả `202` cho đến khi xác nhận hoàn tiền, sau đó trả `200` với cùng `refundId`.
+- **Lỗi:** `404 PAYMENT_NOT_FOUND` hoặc `PAYMENT_BOOKING_MISMATCH`; `409 IDEMPOTENCY_CONFLICT`. Chỉ ghi `payments.status = refunded` và `refunded_at` sau khi Payment Service xác nhận refund thành công; timeout/lỗi mạng được retry hoặc reconciliation bằng cùng idempotency key.
 
 ### 3.3. `POST /internal/v1/notifications/send-verification`
 
@@ -511,7 +516,10 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Quy tắc xử lý:**
   - Xác thực chữ ký HMAC bảo vệ mã QR.
   - So khớp `cinemaId` của suất chiếu với cụm rạp nhân viên được phân công. Nếu sai rạp $\rightarrow$ `403 FORBIDDEN_CINEMA_SCOPE`.
+  - Khóa Booking trước rồi Ticket; sau khi lấy khóa phải đọc lại trạng thái Booking/Ticket và kiểm tra cancellation intent bền vững. Nếu intent đang chờ refund $\rightarrow$ `409 CANCELLATION_IN_PROGRESS`.
   - Kiểm tra bảng `ticket_checkins`. Nếu đã quét trước đó $\rightarrow$ `409 TICKET_ALREADY_CHECKED_IN` kèm thời điểm quét trước đó.
+  - Migration lưu cancellation intent và regression test cho race giữa cancellation/check-in là điều kiện bắt buộc khi triển khai luồng Cancellation; không triển khai pending-intent guard nếu chưa có persistence tương ứng.
+- **Lỗi:** `403 FORBIDDEN_CINEMA_SCOPE`; `409 TICKET_ALREADY_CHECKED_IN` hoặc `CANCELLATION_IN_PROGRESS`.
 - **Response `200 OK`:**
   ```json
   {

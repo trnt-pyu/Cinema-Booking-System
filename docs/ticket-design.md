@@ -180,6 +180,9 @@ Ticket rows in ascending ticket ID. Cancellation rechecks ticket status and
 `ticket_checkins` after locking; check-in rechecks that no cancellation intent
 is pending before changing `valid` to `used`. Cancellation intent/outbox
 persistence and refund reconciliation require a migration before implementation.
+Add PostgreSQL regression coverage for both race orders: check-in commits first
+and cancellation rejects without refund; cancellation intent commits first and
+check-in returns `409 CANCELLATION_IN_PROGRESS`.
 
 ## 9. Pending Decisions
 

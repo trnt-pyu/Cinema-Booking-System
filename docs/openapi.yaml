@@ -1407,6 +1407,8 @@ paths:
         - Yêu cầu JWT hợp lệ và vai trò được cấp quyền.
         - Kiểm tra phạm vi cụm rạp của nhân viên.
         - Xác minh mã QR tại backend.
+        - Khóa Booking rồi Ticket; sau khi khóa phải đọc lại trạng thái và kiểm tra cancellation intent bền vững.
+        - Từ chối với CANCELLATION_IN_PROGRESS nếu refund cancellation đang chờ; triển khai guard cùng migration lưu intent và regression test cho race check-in/cancellation.
         - Chỉ chấp nhận ticket có trạng thái valid.
         - Chuyển valid sang used bằng thao tác nguyên tử.
         - Ghi nhận kết quả vào ticket_checkins.
@@ -1430,7 +1432,10 @@ paths:
         "403":
           description: Nhân viên không đúng phạm vi rạp
         "409":
-          description: Vé đã check-in trước đó
+          description: TICKET_ALREADY_CHECKED_IN hoặc CANCELLATION_IN_PROGRESS khi cancellation intent đang chờ refund
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   # ==========================================
   # Internal APIs (/internal/v1/*)
@@ -1503,21 +1508,67 @@ paths:
   /internal/v1/payments/refund:
     post:
       summary: Yêu cầu hoàn tiền từ Core Service sang Payment Service
+      description: |
+        Idempotent theo payment. Core gửi Idempotency-Key ổn định `refund:<paymentId>` và paymentId trong body.
+        Payment Service xác minh payment thuộc bookingId. Retry cùng key và cùng paymentId/bookingId/amountVnd
+        trả cùng refundId và trạng thái hiện tại; không thực hiện refund lần hai. Cùng key với payload khác trả 409 IDEMPOTENCY_CONFLICT.
+        Core chỉ đánh dấu payment refunded sau khi Payment Service xác nhận hoàn tiền; khi refund đang xử lý trả 202 để reconciliation retry cùng key.
       security:
         - internalApiKey: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Khóa ổn định cho mỗi payment, theo dạng refund:<paymentId>.
+          schema:
+            type: string
+            example: refund:5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [bookingId, amountVnd]
+              required: [paymentId, bookingId, amountVnd]
               properties:
+                paymentId: { type: string, format: uuid }
                 bookingId: { type: string, format: uuid }
-                amountVnd: { type: integer }
+                amountVnd: { type: integer, minimum: 0 }
+                reason: { type: string }
       responses:
         "200":
-          description: Hoàn tiền thành công
+          description: Refund đã được xác nhận; retry trả lại cùng refundId
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refundId, paymentId, status, refundedAt]
+                properties:
+                  refundId: { type: string, format: uuid }
+                  paymentId: { type: string, format: uuid }
+                  status: { type: string, enum: [refunded] }
+                  refundedAt: { type: string, format: date-time }
+        "202":
+          description: Refund đang xử lý; retry cùng key trả trạng thái hiện tại và không tạo refund mới
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refundId, paymentId, status]
+                properties:
+                  refundId: { type: string, format: uuid }
+                  paymentId: { type: string, format: uuid }
+                  status: { type: string, enum: [pending] }
+        "404":
+          description: PAYMENT_NOT_FOUND hoặc PAYMENT_BOOKING_MISMATCH
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: IDEMPOTENCY_CONFLICT khi cùng key được gửi với payload khác
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /internal/v1/notifications/send-verification:
     post:
