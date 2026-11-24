@@ -105,7 +105,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | -------- | --------------------------------- | ---------------------- | ------------------------------------------------------------- |
 | `POST`   | `/api/v1/auth/register`           | Public                 | Đăng ký tài khoản Customer                                    |
 | `POST`   | `/api/v1/auth/verify-email`       | Public                 | Xác thực email bằng mã OTP / Token                            |
-| `POST`   | `/api/v1/auth/login`              | Public                 | Đăng nhập lấy cặp Access & Refresh Token                      |
+| `POST`   | `/api/v1/auth/login`              | Public                 | Đăng nhập lấy Access Token và cookie refresh                      |
 | `POST`   | `/api/v1/auth/refresh`            | Public                 | Đổi Refresh Token lấy Access Token mới                        |
 | `POST`   | `/api/v1/auth/logout`             | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB                   |
 | `GET`    | `/api/v1/users/me`                | Authenticated          | Lấy thông tin tài khoản đang đăng nhập                        |
@@ -171,7 +171,7 @@ Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đ�
 {
   "data": {
     "accessToken": "<JWT>",
-    "refreshToken": "<opaque-token>",
+    "userId": "<UUID>",
     "expiresIn": 900
   }
 }
@@ -188,13 +188,12 @@ Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đ�
 `POST /api/v1/auth/refresh`
 
 ```json
-// request
-{ "refreshToken": "<opaque-token>" }
+// Cookie: cinema_refresh=<HttpOnly>; X-Session-User: <UUID>; Origin: <FRONTEND_ORIGIN>
 // 200 response
 {
   "data": {
     "accessToken": "<NEW_JWT>",
-    "refreshToken": "<NEW_OPAQUE_TOKEN>",
+    "userId": "<UUID>",
     "expiresIn": 900
   }
 }
@@ -210,11 +209,10 @@ Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đ�
 
 `POST /api/v1/auth/logout`
 
-Logout không yêu cầu Bearer Access Token: request được xác thực bằng chính `refreshToken` trong body (tương tự token revocation endpoint), nên endpoint được khai báo là public kèm Refresh Token.
+Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp `FRONTEND_ORIGIN`; không yêu cầu Bearer Access Token.
 
 ```json
-// request
-{ "refreshToken": "<opaque-token>" }
+// Cookie: cinema_refresh=<HttpOnly>; X-Session-User: <UUID>; Origin: <FRONTEND_ORIGIN>
 // 200 response
 { "data": { "loggedOut": true } }
 // 401 response — refresh token không hợp lệ
