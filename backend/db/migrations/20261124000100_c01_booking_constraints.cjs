@@ -1,5 +1,9 @@
 // C-01. Booking, payment, seat-hold, and couple-seat constraints.
 exports.up = async function (knex) {
+  // A-05 owns the couple_pair_id column; C-01 owns this cross-role invariant.
+  await knex.raw(
+    'ALTER TABLE seats ADD CONSTRAINT seats_couple_pair_not_self_check CHECK (couple_pair_id IS NULL OR couple_pair_id <> id)',
+  );
 
   await knex.schema.alterTable('showtime_seats', (t) => {
     t.uuid('held_by_booking_id')
@@ -43,6 +47,7 @@ exports.down = async function (knex) {
   await knex.raw('ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_status_check');
   await knex.raw('ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_status_check');
   await knex.raw('ALTER TABLE showtime_seats DROP CONSTRAINT IF EXISTS showtime_seats_status_check');
+  await knex.raw('ALTER TABLE seats DROP CONSTRAINT IF EXISTS seats_couple_pair_not_self_check');
   await knex('showtime_seats').where({ status: 'sold' }).update({ status: 'booked' });
 
   await knex.schema.alterTable('products', (t) => {
