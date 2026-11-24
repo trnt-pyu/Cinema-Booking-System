@@ -330,6 +330,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Response:** `200 OK` `{ "refundId": "uuid", "paymentId": "uuid", "status": "refunded", "refundedAt": "..." }`. Retry sau khi refund hoàn tất trả lại chính response này.
 - **Refund đang xử lý:** `202 Accepted` `{ "refundId": "uuid", "paymentId": "uuid", "status": "pending" }`; retry cùng key tiếp tục trả `202` cho đến khi xác nhận hoàn tiền, sau đó trả `200` với cùng `refundId`.
 - **Lỗi:** `404 PAYMENT_NOT_FOUND` hoặc `PAYMENT_BOOKING_MISMATCH`; `409 IDEMPOTENCY_CONFLICT`. Chỉ ghi `payments.status = refunded` và `refunded_at` sau khi Payment Service xác nhận refund thành công; timeout/lỗi mạng được retry hoặc reconciliation bằng cùng idempotency key.
+- Timeout/lỗi mạng hoặc phản hồi không xác định phải giữ cancellation intent ở `refund_pending` và được reconciliation retry bằng cùng key. Chỉ chuyển sang `failed` khi Payment Service xác nhận dứt khoát không có refund: cancellation bị từ chối, Booking vẫn `confirmed`, Payment vẫn `succeeded`, Ticket vẫn `valid`, và D-07 cho phép check-in. Không giữ vé bị khóa vì lỗi refund đã kết thúc.
 
 ### 3.3. `POST /internal/v1/notifications/send-verification`
 
@@ -516,9 +517,9 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Quy tắc xử lý:**
   - Xác thực chữ ký HMAC bảo vệ mã QR.
   - So khớp `cinemaId` của suất chiếu với cụm rạp nhân viên được phân công. Nếu sai rạp $\rightarrow$ `403 FORBIDDEN_CINEMA_SCOPE`.
-  - Khóa Booking trước rồi Ticket; sau khi lấy khóa phải đọc lại trạng thái Booking/Ticket và kiểm tra cancellation intent bền vững. Nếu intent đang chờ refund $\rightarrow$ `409 CANCELLATION_IN_PROGRESS`.
+  - D-07 khóa Booking trước rồi Ticket; sau khi lấy khóa phải đọc lại trạng thái Booking/Ticket và kiểm tra cancellation intent bền vững. Chỉ intent `refund_pending` hoặc `refunded` $\rightarrow$ `409 CANCELLATION_IN_PROGRESS`. Intent `failed` là refund bị từ chối dứt khoát, không còn chặn check-in; `completed` là hủy đã hoàn tất.
   - Kiểm tra bảng `ticket_checkins`. Nếu đã quét trước đó $\rightarrow$ `409 TICKET_ALREADY_CHECKED_IN` kèm thời điểm quét trước đó.
-  - Migration lưu cancellation intent và regression test cho race giữa cancellation/check-in là điều kiện bắt buộc khi triển khai luồng Cancellation; không triển khai pending-intent guard nếu chưa có persistence tương ứng.
+  - Guard phải được gọi từ `checkInTicket()` của D-07, không gọi trong D-06 QR rotation/lookup. Migration lưu cancellation intent và regression test cho race giữa cancellation/check-in là điều kiện bắt buộc khi tích hợp; helper-level test không thay thế integration test cho D-07 API hoặc concurrent race.
 - **Lỗi:** `403 FORBIDDEN_CINEMA_SCOPE`; `409 TICKET_ALREADY_CHECKED_IN` hoặc `CANCELLATION_IN_PROGRESS`.
 - **Response `200 OK`:**
   ```json

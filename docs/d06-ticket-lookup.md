@@ -29,7 +29,8 @@
 - Reference codes must be unpredictable. Role C owns generation and uniqueness; this is a required integration review.
 - Guest cancellation is valid only for a booking with `user_id IS NULL`; a Guest OTP never replaces JWT ownership for Customer bookings. Submit `{lookupId,code}` directly to `POST /api/v1/bookings/:id/cancel`, not `/tickets/lookup/verify`. The challenge must bind to the guest booking/email and use the D-06 HMAC, constant-time comparison, 5-attempt and IP/challenge rate limits.
 - Failed OTP attempts for cancellation are committed independently before the cancellation transaction returns an error, so a later booking/refund failure cannot roll back the attempt count. Consume a valid challenge atomically when the durable cancellation intent is recorded.
-- Cancellation and D-07 check-in share lock order Booking then Ticket rows (ordered by ticket ID) and re-read Booking/Ticket status after locks. A persisted pending cancellation intent must block check-in until refund reconciliation finishes.
+- D-07 check-in and cancellation share lock order Booking then Ticket rows (ordered by ticket ID) and re-read Booking/Ticket status after locks. Only `refund_pending` or `refunded` cancellation intents block D-07 check-in; `failed` means the provider definitively declined the refund and the booking remains usable.
+- D-06 OTP verification/QR rotation does not call the D-07 pending-intent guard. Cancellation intents must not cause guest lookup to fail; check-in guard belongs in D-07 `checkInTicket()` after the shared migration/interface is integrated.
 - Frontend response is `Cache-Control: no-store`; HTTPS and strict deployment configuration remain required.
 - D-06 cannot demonstrate Payment → Booking → Ticket → Email E2E until C-06 is implemented.
 

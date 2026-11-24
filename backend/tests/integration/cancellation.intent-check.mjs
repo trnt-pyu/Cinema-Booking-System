@@ -6,6 +6,7 @@ import {
   assertBookingAllowsCheckin,
   createCancellationIntent,
   TicketServiceError,
+  rotateTicketQrForAuthorizedBooking,
 } from '../../src/modules/ticket/ticket.service.js';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -14,7 +15,7 @@ if (decodeURIComponent(new URL(connection).pathname.slice(1)) !== 'cinema_test')
   throw new Error('Refusing to run outside cinema_test');
 }
 
-test('C-02: durable cancellation intent blocks D-07 check-in', async (t) => {
+test('C-02: cancellation intent helper distinguishes blocking and terminal states', async (t) => {
   const db = knex({ client: 'pg', connection, pool: { min: 1, max: 4 } });
   t.after(async () => db.destroy());
 
@@ -86,6 +87,39 @@ test('C-02: durable cancellation intent blocks D-07 check-in', async (t) => {
         () => assertBookingAllowsCheckin(trx, booking.id),
         (error) => error instanceof TicketServiceError
           && error.code === 'CANCELLATION_IN_PROGRESS',
+      );
+
+      await trx('booking_cancellation_intents')
+        .where({ booking_id: booking.id })
+        .update({ status: 'failed' });
+      await assert.doesNotReject(
+        () => assertBookingAllowsCheckin(trx, booking.id),
+      );
+
+      await trx('booking_cancellation_intents')
+        .where({ booking_id: booking.id })
+        .update({ status: 'refunded' });
+      await assert.rejects(
+        () => assertBookingAllowsCheckin(trx, booking.id),
+        (error) => error instanceof TicketServiceError
+          && error.code === 'CANCELLATION_IN_PROGRESS',
+      );
+
+      await trx('booking_cancellation_intents')
+        .where({ booking_id: booking.id })
+        .update({ status: 'completed' });
+      await assert.doesNotReject(
+        () => assertBookingAllowsCheckin(trx, booking.id),
+      );
+
+      await trx('booking_cancellation_intents')
+        .where({ booking_id: booking.id })
+        .update({ status: 'refund_pending' });
+      await assert.doesNotReject(
+        () => rotateTicketQrForAuthorizedBooking(trx, {
+          ticketId: ticket.id,
+          verifiedBookingId: booking.id,
+        }),
       );
 
       await trx('tickets').where({ id: ticket.id }).update({ status: 'used' });

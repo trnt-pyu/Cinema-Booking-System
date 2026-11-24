@@ -168,7 +168,7 @@ Required rules:
 - Verify cinema-scoped authorization.
 - Verify QR and ticket validity.
 - Use the same row-lock order as issuance/cancellation: lock Booking first, then Ticket; re-read Booking and Ticket status after acquiring locks rather than trusting a pre-lock QR lookup.
-- If a durable cancellation intent is pending, reject check-in with `409 CANCELLATION_IN_PROGRESS`.
+- If a durable cancellation intent is `refund_pending` or `refunded`, reject check-in with `409 CANCELLATION_IN_PROGRESS`. A definitive `failed` refund does not block check-in; `completed` means the ticket is cancelled and cannot be checked in.
 - Atomically update valid to used.
 - Record check-in history.
 - Reject duplicate check-in with HTTP 409.
@@ -182,6 +182,12 @@ is pending before changing `valid` to `used`. Cancellation intent/outbox
 persistence is implemented through `booking_cancellation_intents`
 (`20261125000100_c02_cancellation_intents.cjs`) and refund reconciliation requires
 the Payment Service implementation.
+The shared guard helper is not yet wired to a D-07 check-in service/API; it must
+be integrated there, not into D-06 QR rotation. `refund_pending` also represents
+unknown outcomes and must remain blocking until retried/reconciled. Set `failed`
+only after authoritative confirmation that no refund occurred; reject
+cancellation, retain the confirmed booking and valid ticket, and permit
+check-in. This terminal state avoids indefinite blocking.
 Add PostgreSQL regression coverage for both race orders: check-in commits first
 and cancellation rejects without refund; cancellation intent commits first and
 check-in returns `409 CANCELLATION_IN_PROGRESS`.

@@ -268,8 +268,8 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
 7. **`20261125000100_c02_cancellation_intents.cjs` (Role C):**
    - Tạo bảng `booking_cancellation_intents` để lưu intent hủy/refund bền vững.
    - Khóa một intent duy nhất theo `booking_id`, dùng `refund:<paymentId>` làm refund idempotency key.
-   - Trạng thái: `refund_pending -> refunded -> completed`; `failed` được dùng khi reconciliation không thành công.
-   - D-07 phải kiểm tra intent sau khi khóa Booking/Ticket và từ chối `CANCELLATION_IN_PROGRESS`.
+   - Trạng thái: `refund_pending -> refunded -> completed`; `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund.
+   - D-07 phải kiểm tra intent sau khi khóa Booking/Ticket. Chỉ `refund_pending` và `refunded` chặn check-in; `failed` và `completed` không chặn.
 
 ---
 
@@ -477,6 +477,8 @@ Quy tắc chuyển trạng thái bắt buộc:
 - Hủy Booking chỉ hợp lệ với `confirmed`, chưa check-in và `starts_at - now >= 120 minutes`; sau refund thành công chuyển Booking `cancelled`, Payment `refunded`, Ticket `cancelled`, và Seat `available`.
 - Cancellation và D-07 Check-in phải khóa theo thứ tự Booking rồi Ticket (các Ticket theo `id` tăng dần), sau đó đọc lại trạng thái. Cancellation phải ghi cancellation intent/outbox bền vững trước khi gọi Payment Service; intent đang chờ chặn check-in và retry hủy trùng.
 - Refund dùng idempotency key `refund:<paymentId>`. Gọi Payment Service ngoài transaction DB; timeout được retry/reconcile cùng key. Chỉ khi provider xác nhận refund mới hoàn tất Payment/Booking/Ticket/Seat trong transaction mới; trong thời gian chờ không giải phóng ghế. Cần migration riêng cho intent/outbox trước khi triển khai luồng hủy.
+- `refund_pending` bao gồm cả trạng thái đang xử lý và kết quả chưa xác định (timeout/lỗi mạng); không được đổi sang `failed` chỉ vì request lỗi hoặc hết thời gian chờ. Khi provider xác nhận refund, đổi intent sang `refunded`; D-07 tiếp tục chặn check-in cho đến khi transaction hoàn tất và intent thành `completed`.
+- Chỉ dùng `failed` khi provider xác nhận cuối cùng rằng không có khoản refund nào được thực hiện. Khi đó cancellation bị từ chối, Booking giữ `confirmed`, Payment giữ `succeeded`, Ticket giữ `valid`, và check-in được phép. Nếu cần can thiệp sau trạng thái này, xử lý qua quy trình support/compensation được kiểm toán; không giữ guard khóa vé vô thời hạn.
 
 ### 5.9. Thanh Toán Thành Công Sau Khi Hết Hạn Giữ Ghế
 

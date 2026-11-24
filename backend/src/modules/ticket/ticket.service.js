@@ -21,7 +21,7 @@ export async function assertBookingAllowsCheckin(trx, bookingId) {
   assertUuid(bookingId, 'INVALID_BOOKING_ID');
   const intent = await trx('booking_cancellation_intents')
     .where({ booking_id: bookingId })
-    .whereNotIn('status', ['completed'])
+    .whereIn('status', ['refund_pending', 'refunded'])
     .forUpdate()
     .first(['id', 'status']);
   if (intent) {
@@ -227,7 +227,6 @@ export async function rotateTicketQrForAuthorizedBooking(
   if (!booking || booking.status !== 'confirmed') {
     throw new TicketServiceError('BOOKING_NOT_CONFIRMED', 'Booking is not confirmed');
   }
-  await assertBookingAllowsCheckin(trx, verifiedBookingId);
   const ticket = await trx('tickets')
     .where({ id: ticketId, booking_id: verifiedBookingId })
     .forUpdate()
