@@ -397,7 +397,7 @@ describe('ShowtimeService Domain Logic (Overlap Conflict & Creation)', () => {
     expect(rejected[0].reason).toMatchObject({ code: 'SHOWTIME_OVERLAP', status: 409 });
   });
 
-  it('validates movie and room existence on updateShowtime and blocks room change when on_sale or seats are held/booked', async () => {
+  it('validates movie and room existence on updateShowtime and blocks room change when on_sale or seats are held/sold', async () => {
     await expect(service.updateShowtime(existingShowtimeId, {
       movieId: '00000000-0000-0000-0000-000000000000',
     })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });

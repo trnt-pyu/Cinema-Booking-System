@@ -26,7 +26,7 @@ async function insertId(table, row) {
   return result.id;
 }
 
-test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects booked/held seats on room change', async (t) => {
+test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects sold/held seats on room change', async (t) => {
   const fixtures = { cinemaId: null, roomIds: [], movieId: null, bookingIds: [] };
 
   t.after(async () => {
@@ -124,7 +124,7 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, e
   const showtimeId = dbRows[0].id;
   assert.equal(dbRows[0].status, 'draft');
 
-  // 2) Draft showtime with no held/booked seats CAN safely change room from room1 -> room2
+  // 2) Draft showtime with no held/sold seats CAN safely change room from room1 -> room2
   const draftRoomChange = await request(app)
     .patch(`/api/v1/showtimes/${showtimeId}`)
     .set('Authorization', adminAuth)
@@ -148,10 +148,10 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, e
     .send({ status: 'on_sale' });
   assert.equal(toOnSale.status, 200);
 
-  // 4) Create real booked seat + booking_seats + ticket, then attempt room change:
+  // 4) Create real sold seat + booking_seats + ticket, then attempt room change:
   // Must be rejected with 409 ROOM_CHANGE_NOT_ALLOWED (never 500 FK error) and leave all seat/booking/ticket rows intact!
   const targetShowtimeSeatId = seatsAfterDraftMove[0].id;
-  await db('showtime_seats').where({ id: targetShowtimeSeatId }).update({ status: 'booked' });
+  await db('showtime_seats').where({ id: targetShowtimeSeatId }).update({ status: 'sold' });
 
   const bookingId = await insertId('bookings', {
     showtime_id: showtimeId,
@@ -187,7 +187,7 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, e
   assert.equal(stAfter.room_id, room2Id);
 
   const seatAfter = await db('showtime_seats').where({ id: targetShowtimeSeatId }).first('status');
-  assert.equal(seatAfter.status, 'booked');
+  assert.equal(seatAfter.status, 'sold');
 
   const bsAfter = await db('booking_seats').where({ id: bookingSeatId }).first('showtime_seat_id');
   assert.equal(bsAfter.showtime_seat_id, targetShowtimeSeatId);

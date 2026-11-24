@@ -1127,6 +1127,13 @@ paths:
       responses:
         "200":
           description: Thông tin đơn vé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/BookingDetail"
 
   /api/v1/bookings/{id}/cancel:
     post:
@@ -1150,6 +1157,35 @@ paths:
       responses:
         "200":
           description: Hủy vé và kích hoạt hoàn tiền thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [bookingId, status, paymentStatus, refundedAt]
+                    properties:
+                      bookingId: { type: string, format: uuid }
+                      status: { type: string, enum: [cancelled] }
+                      paymentStatus: { type: string, enum: [refunded] }
+                      refundedAt: { type: string, format: date-time }
+        "403":
+          description: Người dùng không được phép hủy booking này
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Không tìm thấy booking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: Booking đã hủy hoặc vé đã check-in
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "422":
           description: Đã quá thời hạn hủy vé (< 120 phút trước giờ chiếu)
           content:
@@ -1187,6 +1223,13 @@ paths:
       responses:
         "200":
           description: Thanh toán thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PaymentResult"
         "400":
           description: Thanh toán thất bại hoặc dữ liệu không hợp lệ
         "409":
@@ -1204,6 +1247,13 @@ paths:
       responses:
         "200":
           description: Chi tiết giao dịch thanh toán
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PaymentResult"
 
   # ==========================================
   # Role D - Tickets, QR & Check-in (Core:3000)
@@ -1344,9 +1394,29 @@ paths:
                 status: { type: string, enum: [succeeded, failed] }
                 providerReference: { type: string }
                 amountVnd: { type: integer }
+                paidAt:
+                  type: [string, "null"]
+                  format: date-time
+                  description: Thời điểm Payment Service xác nhận thành công; null khi thanh toán thất bại.
       responses:
         "200":
           description: Cập nhật booking và phát hành vé thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bookingId, status, ticketsIssued]
+                properties:
+                  bookingId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    description: Thanh toán thành công đồng nghĩa với việc xác nhận đặt chỗ; thanh toán thất bại sẽ hủy đặt chỗ đó và giải phóng các chỗ ngồi đã được giữ.
+                    enum: [confirmed, cancelled]
+                  ticketsIssued:
+                    type: integer
+                    minimum: 0
 
   /internal/v1/payments/refund:
     post:
@@ -1505,7 +1575,7 @@ components:
         rowLabel: { type: string }
         seatNumber: { type: integer }
         seatType: { type: string, enum: [standard, vip, couple] }
-        status: { type: string, enum: [available, held, booked] }
+        status: { type: string, enum: [available, held, sold] }
         amountVnd: { type: integer }
         couplePairId:
           type: [string, "null"]
@@ -1682,10 +1752,36 @@ components:
       properties:
         bookingId: { type: string, format: uuid }
         referenceCode: { type: string }
-        status: { type: string, example: pending }
+        status:
+          type: string
+          enum: [pending, confirmed, cancelled, expired]
+          example: pending
         totalAmountVnd: { type: integer }
         holdExpiresAt: { type: string, format: date-time }
         holdRemainingSeconds: { type: integer, example: 600 }
+
+    BookingDetail:
+      allOf:
+        - $ref: "#/components/schemas/BookingResult"
+        - type: object
+          properties:
+            guestFullName: { type: [string, "null"] }
+            guestEmail: { type: [string, "null"], format: email }
+            guestPhone: { type: [string, "null"] }
+
+    PaymentResult:
+      type: object
+      required: [paymentId, bookingId, amountVnd, status]
+      properties:
+        paymentId: { type: string, format: uuid }
+        bookingId: { type: string, format: uuid }
+        amountVnd: { type: integer, minimum: 0 }
+        status:
+          type: string
+          enum: [pending, succeeded, failed, refunded]
+        providerReference: { type: [string, "null"] }
+        paidAt: { type: [string, "null"], format: date-time }
+        refundedAt: { type: [string, "null"], format: date-time }
 
     Pagination:
       type: object
