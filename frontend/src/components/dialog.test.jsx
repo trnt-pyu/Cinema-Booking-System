@@ -51,6 +51,27 @@ describe('Dialog accessibility', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
+  it('wraps focus without selecting CSS-hidden or negative-tabindex controls', async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(
+      <Dialog open aria-label="Confirm action">
+        <button>First</button>
+        <button tabIndex={-1}>Not in tab order</button>
+        <div style={{ display: 'none' }}><button>Hidden</button></div>
+        <button>Last</button>
+      </Dialog>,
+    ));
+    const dialog = document.querySelector('[role="dialog"]');
+    const first = Array.from(dialog.querySelectorAll('button')).find((button) => button.textContent === 'First');
+    const last = Array.from(dialog.querySelectorAll('button')).find((button) => button.textContent === 'Last');
+    last.focus();
+    await act(async () => last.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })));
+    expect(document.activeElement).toBe(first);
+    await act(async () => first.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })));
+    expect(document.activeElement).toBe(last);
+  });
   it('keeps a non-dismissible dialog open on Escape and supports an accessible label', async () => {
     container = document.createElement('div');
     document.body.appendChild(container);
