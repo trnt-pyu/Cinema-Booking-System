@@ -1570,13 +1570,15 @@ components:
 
     SeatAvailability:
       type: object
+      required: [seatId, rowLabel, seatNumber, seatLabel, seatType, status]
       properties:
         seatId: { type: string, format: uuid }
         rowLabel: { type: string }
         seatNumber: { type: integer }
+        seatLabel: { type: string }
         seatType: { type: string, enum: [standard, vip, couple] }
         status: { type: string, enum: [available, held, sold] }
-        amountVnd: { type: integer }
+        amountVnd: { type: [integer, "null"] }
         couplePairId:
           type: [string, "null"]
           format: uuid
