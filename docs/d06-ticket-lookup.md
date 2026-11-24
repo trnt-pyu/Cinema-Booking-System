@@ -35,28 +35,65 @@
 
 ## Test plan
 
-| ID | Test | Expected |
-|---|---|---|
-| D06-01 | Unknown booking/email | Generic 202; no booking metadata |
-| D06-02 | Valid confirmed booking | OTP sent to matching email |
-| D06-03 | Invalid OTP | 400; retry bounded |
-| D06-04 | Correct OTP | Returns verified details and new QR |
-| D06-05 | Reusing OTP | 400 |
-| D06-06 | Old QR after new lookup | Invalid |
-| D06-07 | Used/cancelled ticket | No usable QR |
-| D06-08 | SMTP failure | Payment/Booking unaffected; `emailSent: false` |
-| D06-09 | Mailpit sandbox | OTP and QR confirmation emails received |
-| D06-10 | Frontend responsive | Desktop/mobile, Loading/Error/Empty |
-| D06-11 | Rate limiting | HTTP 429 after threshold |
-| D06-13 | App providers | /tickets renders; unverified /tickets/detail redirects without crash |
-| D06-14 | OTP expiry/attempt limit | Expired OTP and sixth attempt rejected |
-| D06-15 | SMTP outage after OTP issuance | Verify succeeds; emailSent false |
-| D06-16 | No-store on errors | 400/429/410 responses not cached |
-| D06-17 | Public QR response | qrDataUrl present, raw qrCode property absent |
-| D06-12 | C-06 E2E | BLOCKED until Role C merged |
+| ID     | Test                           | Expected                                                             |
+| ------ | ------------------------------ | -------------------------------------------------------------------- |
+| D06-01 | Unknown booking/email          | Generic 202; no booking metadata                                     |
+| D06-02 | Valid confirmed booking        | OTP sent to matching email                                           |
+| D06-03 | Invalid OTP                    | 400; retry bounded                                                   |
+| D06-04 | Correct OTP                    | Returns verified details and new QR                                  |
+| D06-05 | Reusing OTP                    | 400                                                                  |
+| D06-06 | Old QR after new lookup        | Invalid                                                              |
+| D06-07 | Used/cancelled ticket          | No usable QR                                                         |
+| D06-08 | SMTP failure                   | Payment/Booking unaffected; `emailSent: false`                       |
+| D06-09 | Mailpit sandbox                | OTP and QR confirmation emails received                              |
+| D06-10 | Frontend responsive            | Desktop/mobile, Loading/Error/Empty                                  |
+| D06-11 | Rate limiting                  | HTTP 429 after threshold                                             |
+| D06-13 | App providers                  | /tickets renders; unverified /tickets/detail redirects without crash |
+| D06-14 | OTP expiry/attempt limit       | Expired OTP and sixth attempt rejected                               |
+| D06-15 | SMTP outage after OTP issuance | Verify succeeds; emailSent false                                     |
+| D06-16 | No-store on errors             | 400/429/410 responses not cached                                     |
+| D06-17 | Public QR response             | qrDataUrl present, raw qrCode property absent                        |
+| D06-12 | C-06 E2E                       | BLOCKED until Role C merged                                          |
 
 ## Deployment
 
 Dev-only Mailpit overlay `docker-compose.d06.mailpit.yml`; needs `TICKET_LOOKUP_SECRET` set in root `.env` (minimum 32 bytes, randomly generated). Mailpit web UI at http://localhost:8025 by default.
 
 Run `npm install --save nodemailer qrcode` inside `backend` to update `package.json` and `package-lock.json`; do not edit dependencies by hand. No additional frontend dependency required.
+
+## Post-merge Review Follow-up
+
+### Shared App Providers
+
+AppProviders contains QueryClientProvider, AuthProvider and
+TicketSessionProvider at the application root.
+
+Ticket Lookup and Ticket Detail share one in-memory ticket
+session across route changes. Authentication and ProtectedRoute
+remain available after integrating A-06.
+
+No additional TicketSessionProvider should be mounted in the router.
+
+### Booking Rate-limit Hardening
+
+- IP limit: 30 requests per 15 minutes.
+- Email limit: 6 requests per 15 minutes.
+- Booking limit: 8 matched requests per 15 minutes.
+- The booking-level bucket is consumed only after matching a
+  confirmed booking, its email and an existing ticket.
+- Unmatched email requests do not consume the booking bucket.
+- Booking-level throttling returns the generic 202 response
+  without sending an OTP.
+- IP/email throttling continues to return HTTP 429.
+- Existing OTP verification and attempt limits remain unchanged.
+
+### Regression Coverage
+
+- Eight unmatched emails do not prevent a legitimate customer
+  from receiving an OTP.
+- IP and email abuse limits remain enforced.
+- Ticket Lookup renders with shared providers.
+- Unverified Ticket Detail redirects to Ticket Lookup.
+- Authentication context remains available to ProtectedRoute.
+
+Related: PR #85, PR #87 and PR #81.

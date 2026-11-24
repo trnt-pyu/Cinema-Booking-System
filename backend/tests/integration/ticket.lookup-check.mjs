@@ -56,16 +56,57 @@ test('D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and
         secret: 'd06-integration-test-pepper-not-real', mailer,
         logger: { warn: () => {} },
       });
-      const unknown = await svc.request({ referenceCode: reference, email: 'other@example.invalid' }, 'ip-unknown');
-      assert.ok(unknown.lookupId);
+      // Regression: unmatched emails must not exhaust the booking rate limit.
+      const unmatchedResponses = [];
+
+      for (let i = 0; i < 8; i += 1) {
+        const result = await svc.request(
+          {
+            referenceCode: reference,
+            email: `wrong-${i}@example.invalid`,
+          },
+          'ip-rate-limit-regression',
+        );
+
+        assert.ok(result.lookupId);
+        assert.equal(result.expiresInSeconds, 600);
+
+        unmatchedResponses.push(result);
+      }
+
       assert.equal(sentOtp.length, 0);
-      const start = await svc.request({ referenceCode: reference, email: 'GUEST@example.invalid' }, 'ip-valid');
+
+      // The legitimate customer must still receive an OTP after 8 wrong emails.
+      const unknown = unmatchedResponses[0];
+
+      const start = await svc.request(
+        {
+          referenceCode: reference,
+          email: 'GUEST@example.invalid',
+        },
+        'ip-rate-limit-regression',
+      );
+
+      assert.ok(start.lookupId);
+      assert.equal(start.message, unknown.message);
       assert.equal(start.message, unknown.message); // No account enumeration.
       assert.equal(sentOtp.length, 1);
       assert.equal(sentOtp[0].to, 'guest@example.invalid');
       const code = sentOtp[0].code;
-      await assert.rejects(() => svc.verify({ lookupId: start.lookupId, code: '000001' }, 'ip-verify'),
-        (err) => err.code === 'INVALID_OR_EXPIRED_CODE');
+      const incorrectCode = code === '000000'
+        ? '000001'
+        : '000000';
+
+      await assert.rejects(
+        () => svc.verify(
+          {
+            lookupId: start.lookupId,
+            code: incorrectCode,
+          },
+          'ip-verify',
+        ),
+        (err) => err.code === 'INVALID_OR_EXPIRED_CODE',
+      );
       const verified = await svc.verify({ lookupId: start.lookupId, code }, 'ip-verify');
       assert.equal(verified.booking.referenceCode, reference);
       assert.equal(verified.tickets.length, 1);
@@ -129,6 +170,30 @@ test('D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and
       }
       await assert.rejects(
         () => svc.request({ referenceCode: reference, email: 'guest@example.invalid' }, 'ip-limit-overflow'),
+        (err) => err.code === 'RATE_LIMITED' && err.status === 429,
+      );
+
+      // IP abuse protection remains active for unmatched requests.
+      const abuseIp = `ip-abuse-${randomUUID()}`;
+
+      for (let i = 0; i < 30; i += 1) {
+        await svc.request(
+          {
+            referenceCode: reference,
+            email: `abuse-${i}@example.invalid`,
+          },
+          abuseIp,
+        );
+      }
+
+      await assert.rejects(
+        () => svc.request(
+          {
+            referenceCode: reference,
+            email: 'abuse-overflow@example.invalid',
+          },
+          abuseIp,
+        ),
         (err) => err.code === 'RATE_LIMITED' && err.status === 429,
       );
       passed = true;

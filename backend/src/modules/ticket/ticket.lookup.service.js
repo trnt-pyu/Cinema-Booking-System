@@ -95,33 +95,85 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
   return {
     async request(input, ip = 'unknown') {
       assertRequestConfig(secret, mailer);
+
       const parsed = lookupRequestSchema.safeParse(input);
-      if (!parsed.success) throw new TicketLookupError('VALIDATION_ERROR');
+
+      if (!parsed.success) {
+        throw new TicketLookupError('VALIDATION_ERROR');
+      }
+
       const { referenceCode, email } = parsed.data;
+
+      // Apply abuse limits before querying booking information.
       await hitRateLimit(db, secret, `lookup-ip:${ip}`, 30);
       await hitRateLimit(db, secret, `lookup-email:${email}`, 6);
-      await hitRateLimit(db, secret, `lookup-reference:${referenceCode.toUpperCase()}`, 8);
-      const lookupId = randomUUID(); // Always return opaque ID, including unknown references.
+
+      // Return the same response shape for matched and unmatched requests.
+      const lookupId = randomUUID();
+
+      const response = {
+        lookupId,
+        expiresInSeconds: 600,
+        message: GENERIC,
+      };
+
       const booking = await loadBooking(db, referenceCode, email);
-      if (booking) {
-        const hasTicket = await db('tickets').where({ booking_id: booking.id }).first('id');
-        if (hasTicket) {
-          const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-          await db('ticket_lookup_challenges').insert({
-            id: lookupId, booking_id: booking.id, delivery_email: email,
-            otp_hash: hmac(secret, `${lookupId}:${code}`),
-            expires_at: new Date(Date.now() + CHALLENGE_TTL_MS),
-          });
-          try {
-            await mailer.sendOtp({ to: email, code });
-          } catch {
-            await db('ticket_lookup_challenges').where({ id: lookupId }).del();
-            // Do not reveal whether the booking exists via response differences.
-            logger.warn('TICKET_LOOKUP_OTP_DELIVERY_FAILED');
-          }
-        }
+
+      if (!booking) {
+        return response;
       }
-      return { lookupId, expiresInSeconds: 600, message: GENERIC };
+
+      const hasTicket = await db('tickets')
+        .where({ booking_id: booking.id })
+        .first('id');
+
+      if (!hasTicket) {
+        return response;
+      }
+
+      // Only matched booking/email requests may consume the booking bucket.
+      try {
+        await hitRateLimit(
+          db,
+          secret,
+          `lookup-booking:${booking.id}`,
+          8,
+        );
+      } catch (error) {
+        if (
+          error instanceof TicketLookupError &&
+          error.code === 'RATE_LIMITED'
+        ) {
+          // Preserve the generic response to avoid booking enumeration.
+          return response;
+        }
+
+        throw error;
+      }
+
+      const code = String(
+        randomInt(0, 1_000_000),
+      ).padStart(6, '0');
+
+      await db('ticket_lookup_challenges').insert({
+        id: lookupId,
+        booking_id: booking.id,
+        delivery_email: email,
+        otp_hash: hmac(secret, `${lookupId}:${code}`),
+        expires_at: new Date(Date.now() + CHALLENGE_TTL_MS),
+      });
+
+      try {
+        await mailer.sendOtp({ to: email, code });
+      } catch {
+        await db('ticket_lookup_challenges')
+          .where({ id: lookupId })
+          .del();
+
+        logger.warn('TICKET_LOOKUP_OTP_DELIVERY_FAILED');
+      }
+
+      return response;
     },
 
     async verify(input, ip = 'unknown') {
