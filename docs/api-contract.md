@@ -80,6 +80,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `409 Conflict`      | `ROOM_CHANGE_NOT_ALLOWED`     | Không thể đổi phòng chiếu khi suất chiếu không còn ở trạng thái `draft` hoặc đã có ghế giữ/đặt. |
 | `409 Conflict`      | `TICKET_ALREADY_CHECKED_IN`   | Vé đã được quét QR check-in trước đó.                                              |
 | `409 Conflict`      | `IDEMPOTENCY_CONFLICT`        | Header `Idempotency-Key` gửi lên với payload khác so với yêu cầu trước đó.         |
+| `409 Conflict`      | `RESOURCE_IN_USE`             | Không thể xóa/sửa tài nguyên đang được tham chiếu (rạp còn phòng, phòng còn lịch chiếu, ghế đã dùng). |
 | `422 Unprocessable` | `CANCELLATION_WINDOW_EXPIRED` | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
 | `422 Unprocessable` | `INVALID_STATUS_TRANSITION`   | Chuyển trạng thái suất chiếu không đúng luồng (`draft → on_sale → started → completed`) hoặc sửa suất đã chiếu. |
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
@@ -112,16 +113,20 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `GET`    | `/api/v1/admin/users`             | Admin                  | Quản lý danh sách người dùng (Customer, Staff, Manager)       |
 | `POST`   | `/api/v1/admin/users`             | Admin                  | Tạo tài khoản Staff/Manager và gắn `cinemaId` quản lý         |
 | `PATCH`  | `/api/v1/admin/users/:id`         | Admin                  | Cập nhật vai trò hoặc chuyển đổi cụm rạp công tác             |
-| `GET`    | `/api/v1/cinemas`                 | Public                 | Lấy danh sách tất cả cụm rạp                                  |
+| `GET`    | `/api/v1/cinemas`                 | Public                 | Lấy danh sách cụm rạp (phân trang `page`, `limit`, tìm kiếm `q`) |
 | `POST`   | `/api/v1/cinemas`                 | Admin                  | Thêm mới cụm rạp                                              |
+| `GET`    | `/api/v1/cinemas/:id`             | Public                 | Chi tiết cụm rạp                                              |
 | `PATCH`  | `/api/v1/cinemas/:id`             | Admin                  | Chỉnh sửa thông tin rạp                                       |
-| `DELETE` | `/api/v1/cinemas/:id`             | Admin                  | Xóa cụm rạp                                                   |
+| `DELETE` | `/api/v1/cinemas/:id`             | Admin                  | Xóa cụm rạp (chặn khi còn phòng chiếu)                        |
 | `GET`    | `/api/v1/cinemas/:cinemaId/rooms` | Public                 | Lấy danh sách phòng chiếu theo cụm rạp                        |
-| `POST`   | `/api/v1/cinemas/:cinemaId/rooms` | Admin                  | Tạo mới phòng chiếu         |
-| `PATCH`  | `/api/v1/rooms/:roomId`           | Admin                  | Chỉnh sửa tên, trạng thái phòng chiếu                         |
-| `DELETE` | `/api/v1/rooms/:roomId`           | Admin                  | Xóa phòng chiếu                                               |
+| `GET`    | `/api/v1/rooms?cinemaId=...`       | Public                 | Alias tương thích cho danh sách phòng theo cụm rạp             |
+| `POST`   | `/api/v1/cinemas/:cinemaId/rooms` | Admin                  | Tạo mới phòng chiếu                                           |
+| `PATCH`  | `/api/v1/rooms/:id`               | Admin                  | Chỉnh sửa tên phòng chiếu                                     |
+| `DELETE` | `/api/v1/rooms/:id`               | Admin                  | Xóa phòng chiếu (chặn khi đã có lịch chiếu)                   |
 | `GET`    | `/api/v1/rooms/:roomId/seats`     | Public                 | Lấy sơ đồ cấu hình ghế của phòng                              |
-| `PUT`    | `/api/v1/rooms/:roomId/seats`     | Admin                  | Khởi tạo / cập nhật ma trận ghế (`standard`, `vip`, `couple`) |
+| `PUT`/`POST` | `/api/v1/rooms/:roomId/seats` | Admin                  | Thay thế ma trận ghế (`standard`, `vip`, `couple`); chặn khi phòng đã có lịch chiếu |
+
+Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đối ứng trong cùng payload; hai ghế phải liên kết hai chiều. Ghế thường/VIP không có `couplePairId`. Các ghế cũ chưa được ghép cần cấu hình lại trước khi hỗ trợ đặt ghế đôi.
 
 #### Auth request/response examples
 
