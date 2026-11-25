@@ -5,81 +5,144 @@ import { SeatMap, SeatMapLegend, SelectedSeatsSummary } from './SeatMap.jsx';
 
 afterEach(cleanup);
 
+const seatIds = {
+  a1: '00000000-0000-4000-8000-000000000001',
+  a2: '00000000-0000-4000-8000-000000000002',
+  a3: '00000000-0000-4000-8000-000000000003',
+  b1: '00000000-0000-4000-8000-000000000004',
+  b2: '00000000-0000-4000-8000-000000000005',
+};
+
 const testSeats = [
-  { id: 'A1', rowLabel: 'A', seatNumber: 1, seatType: 'standard', status: 'available', priceVnd: 90000 },
-  { id: 'A2', rowLabel: 'A', seatNumber: 2, seatType: 'vip', status: 'held', priceVnd: 120000 },
-  { id: 'A3', rowLabel: 'A', seatNumber: 3, seatType: 'standard', status: 'sold', priceVnd: 90000 },
-  { id: 'B1', rowLabel: 'B', seatNumber: '1-2', seatType: 'couple', status: 'available', priceVnd: 200000, couplePairId: 'pair-1' },
-  { id: 'B2', rowLabel: 'B', seatNumber: '1-2', seatType: 'couple', status: 'available', priceVnd: 200000, couplePairId: 'pair-1' },
+  { seatId: seatIds.a1, rowLabel: 'A', seatNumber: 1, seatType: 'standard', status: 'available', amountVnd: 90000 },
+  { seatId: seatIds.a2, rowLabel: 'A', seatNumber: 2, seatType: 'vip', status: 'held', amountVnd: 120000 },
+  { seatId: seatIds.a3, rowLabel: 'A', seatNumber: 3, seatType: 'standard', status: 'sold', amountVnd: 90000 },
+  { seatId: seatIds.b1, rowLabel: 'B', seatNumber: 1, seatType: 'couple', status: 'available', amountVnd: 200000, couplePairId: seatIds.b2 },
+  { seatId: seatIds.b2, rowLabel: 'B', seatNumber: 2, seatType: 'couple', status: 'available', amountVnd: 200000, couplePairId: seatIds.b1 },
 ];
 
 describe('SeatMap', () => {
-  it('renders the supplied seats and disables held and sold seats', () => {
+  it('renders the supplied availability contract and disables held and sold seats', () => {
     const onSelectionChange = vi.fn();
     render(<SeatMap seats={testSeats} onSelectionChange={onSelectionChange} />);
 
     expect(screen.getByRole('button', { name: /Ghế thường A1/ }).disabled).toBe(false);
     expect(screen.getByRole('button', { name: /Ghế VIP A2/ }).disabled).toBe(true);
     expect(screen.getByRole('button', { name: /Ghế thường A3/ }).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: /Ghế đôi B1/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Ghế đôi B1, B2/ }).textContent).toBe('B1+B2');
     expect(screen.getByRole('button', { name: /Ghế VIP A2/ }).title).toBe('Đang có người giữ');
+    expect(document.body.textContent).not.toContain(seatIds.a1);
   });
 
-  it('reports selected and deselected seats through the supplied callback', () => {
+  it('reports selected and deselected seats by ID', () => {
     const onSelectionChange = vi.fn();
     const { rerender } = render(<SeatMap seats={testSeats} onSelectionChange={onSelectionChange} />);
-    const availableSeat = screen.getByRole('button', { name: /Ghế thường A1/ });
 
-    fireEvent.click(availableSeat);
-    expect(onSelectionChange).toHaveBeenLastCalledWith(['A1']);
+    fireEvent.click(screen.getByRole('button', { name: /Ghế thường A1/ }));
+    expect(onSelectionChange).toHaveBeenLastCalledWith([seatIds.a1]);
 
-    rerender(<SeatMap seats={testSeats} selectedSeatIds={['A1']} onSelectionChange={onSelectionChange} />);
+    rerender(<SeatMap seats={testSeats} selectedSeatIds={[seatIds.a1]} onSelectionChange={onSelectionChange} />);
     fireEvent.click(screen.getByRole('button', { name: /Ghế thường A1/ }));
     expect(onSelectionChange).toHaveBeenLastCalledWith([]);
   });
 
-  it('selects and deselects both seats in a couple pair atomically', () => {
+  it('selects and deselects reciprocal couple seats atomically', () => {
     const onSelectionChange = vi.fn();
     const { rerender } = render(<SeatMap seats={testSeats} onSelectionChange={onSelectionChange} />);
     fireEvent.click(screen.getByRole('button', { name: /Ghế đôi B1, B2/ }));
-    expect(onSelectionChange).toHaveBeenLastCalledWith(['B1', 'B2']);
+    expect(onSelectionChange).toHaveBeenLastCalledWith([seatIds.b1, seatIds.b2]);
 
-    rerender(<SeatMap seats={testSeats} selectedSeatIds={['B1', 'B2']} onSelectionChange={onSelectionChange} />);
+    rerender(
+      <SeatMap
+        seats={testSeats}
+        selectedSeatIds={[seatIds.b1, seatIds.b2]}
+        onSelectionChange={onSelectionChange}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: /Ghế đôi B1, B2/ }));
     expect(onSelectionChange).toHaveBeenLastCalledWith([]);
   });
 
-  it('keeps an incomplete or unavailable couple pair unselectable', () => {
+  it('keeps incomplete or non-reciprocal couple links unselectable', () => {
     const onSelectionChange = vi.fn();
-    const incompletePair = testSeats.filter((seat) => seat.id !== 'B2');
+    const incompletePair = testSeats.filter((seat) => seat.seatId !== seatIds.b2);
     const { rerender } = render(<SeatMap seats={incompletePair} onSelectionChange={onSelectionChange} />);
-    expect(screen.getByRole('button', { name: /Ghế đôi B1/ }).disabled).toBe(true);
-    expect(onSelectionChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Cặp ghế không hợp lệ/ }).disabled).toBe(true);
 
-    const unavailablePair = testSeats.map((seat) => (
-      seat.id === 'B2' ? { ...seat, status: 'held' } : seat
+    const nonReciprocalPair = testSeats.map((seat) => (
+      seat.seatId === seatIds.b2 ? { ...seat, couplePairId: seatIds.b2 } : seat
     ));
-    rerender(<SeatMap seats={unavailablePair} onSelectionChange={onSelectionChange} />);
-    const couplePair = screen.getByRole('button', { name: /Ghế đôi B1, B2/ });
-    expect(couplePair.disabled).toBe(true);
-    expect(couplePair.getAttribute('aria-label')).toContain('Đang được giữ');
-    expect(couplePair.title).toBe('Đang có người giữ');
+    rerender(<SeatMap seats={nonReciprocalPair} onSelectionChange={onSelectionChange} />);
+    expect(screen.getAllByRole('button', { name: /Cặp ghế không hợp lệ/ })).toHaveLength(2);
+    expect(onSelectionChange).not.toHaveBeenCalled();
+  });
+
+  it('clears selected seats when updated availability makes them unavailable', () => {
+    const onSelectionChange = vi.fn();
+    const selectedSeatIds = [seatIds.a1];
+    const { rerender } = render(
+      <>
+        <SeatMap seats={testSeats} selectedSeatIds={selectedSeatIds} onSelectionChange={onSelectionChange} />
+        <SelectedSeatsSummary seats={testSeats} selectedSeatIds={selectedSeatIds} />
+      </>,
+    );
+
+    const updatedSeats = testSeats.map((seat) => (
+      seat.seatId === seatIds.a1 ? { ...seat, status: 'held' } : seat
+    ));
+    rerender(
+      <>
+        <SeatMap seats={updatedSeats} selectedSeatIds={selectedSeatIds} onSelectionChange={onSelectionChange} />
+        <SelectedSeatsSummary seats={updatedSeats} selectedSeatIds={selectedSeatIds} />
+      </>,
+    );
+
+    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
+    expect(screen.getByText('Chưa chọn ghế')).toBeTruthy();
+    expect(screen.getByLabelText(/^Tổng tiền/).textContent).toBe('0 ₫');
+  });
+
+  it('keeps a ten-seat row in a horizontally scrollable lane', () => {
+    const seats = Array.from({ length: 10 }, (_, index) => ({
+      seatId: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+      rowLabel: 'A',
+      seatNumber: index + 1,
+      seatType: 'standard',
+      status: 'available',
+      amountVnd: 90000,
+    }));
+    const onSelectionChange = vi.fn();
+    render(<SeatMap seats={seats} onSelectionChange={onSelectionChange} />);
+
+    expect(screen.getByLabelText('Ghế hàng A').className).toContain('overflow-x-auto');
+    const lastSeat = screen.getByRole('button', { name: /Ghế thường A10/ });
+    expect(lastSeat.className).toContain('shrink-0');
+    fireEvent.click(lastSeat);
+    expect(onSelectionChange).toHaveBeenLastCalledWith([seats[9].seatId]);
+  });
+
+  it('shows an empty state when no seat data is supplied', () => {
+    render(<SeatMap seats={[]} onSelectionChange={vi.fn()} />);
+    expect(screen.getByText('Chưa có sơ đồ ghế')).toBeTruthy();
   });
 });
 
 describe('SeatMapLegend and SelectedSeatsSummary', () => {
-  it('shows the legend and computes the selected-seat total from supplied data', () => {
+  it('shows the legend and computes selected seat totals from supplied data', () => {
     render(
       <>
         <SeatMapLegend />
-        <SelectedSeatsSummary seats={testSeats} selectedSeatIds={['A1', 'B1', 'B2']} />
+        <SelectedSeatsSummary
+          seats={testSeats}
+          selectedSeatIds={[seatIds.a1, seatIds.b1, seatIds.b2]}
+        />
       </>,
     );
 
     expect(screen.getByLabelText('Chú thích trạng thái ghế')).toBeTruthy();
     expect(screen.getByText('Ghế thường')).toBeTruthy();
     expect(screen.getByText('Ghế VIP')).toBeTruthy();
-    expect(screen.getByText('Đang giữ')).toBeTruthy();
+    expect(screen.getByText('Đang được giữ')).toBeTruthy();
     expect(screen.getByText('A1, B1, B2').getAttribute('aria-live')).toBe('polite');
     expect(screen.getByLabelText(/^Tổng tiền/).textContent).toBe('490.000 ₫');
   });

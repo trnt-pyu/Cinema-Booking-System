@@ -263,6 +263,8 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 | `GET`  | `/api/v1/bookings/:referenceCode` | Customer       | Customer tra cứu booking theo referenceCode; server xác minh JWT và `bookings.user_id = userId`                                                   |
 | `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Customer dùng JWT; Guest dùng OTP D-06; kiểm tra trước giờ chiếu $\ge 120$ phút, hoàn tiền và giải phóng ghế                                    |
 
+**Đồng bộ lựa chọn SeatMap:** `GET /api/v1/showtimes/:id/seats` trả snapshot trạng thái ghế hiện tại, không giữ chỗ. Mỗi khi client nhận snapshot mới, phải reconcile `selectedSeatIds` với trạng thái trả về: chỉ giữ ID có `status = available`; nếu một ghế trong cặp `couple` không còn khả dụng thì loại cả hai ID khỏi lựa chọn. Danh sách ghế và tổng tiền trên UI phải được tính lại từ lựa chọn đã reconcile. Server vẫn là nguồn sự thật: nếu ghế chuyển sang `held`/`sold` sau snapshot nhưng trước khi tạo booking, `POST /api/v1/bookings` từ chối yêu cầu bằng `409 SEAT_ALREADY_HELD`.
+
 #### b) Thực thi tại `payment-service:3001` (Cổng Thanh Toán Giả Lập):
 
 | Method | Endpoint                      | Quyền hạn   | Mô tả                                                                                                          |
