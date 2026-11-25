@@ -128,7 +128,7 @@ describe('SeatMap', () => {
 });
 
 describe('SeatMapLegend and SelectedSeatsSummary', () => {
-  it('shows the legend and computes selected seat totals from supplied data', () => {
+  it('shows the legend and sums the price of each selected seat, including both couple seats', () => {
     render(
       <>
         <SeatMapLegend />
