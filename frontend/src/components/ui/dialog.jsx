@@ -6,13 +6,17 @@ import { X } from 'lucide-react';
 function Dialog({ open, onClose, children, className, ...props }) {
   const previousFocus = React.useRef(null);
   const focusAncestors = React.useRef([]);
-  const wasOpen = React.useRef(false);
-  if (open && !wasOpen.current && typeof document !== 'undefined') {
-    previousFocus.current = document.activeElement;
-    focusAncestors.current = [];
-    for (let node = document.activeElement?.parentElement; node; node = node.parentElement) focusAncestors.current.push(node);
-  }
-  wasOpen.current = open;
+  React.useLayoutEffect(() => {
+    if (open) return undefined;
+    const rememberFocus = (element) => {
+      previousFocus.current = element;
+      focusAncestors.current = [];
+      for (let node = element?.parentElement; node; node = node.parentElement) focusAncestors.current.push(node);
+    };
+    const onFocus = (event) => rememberFocus(event.target);
+    document.addEventListener('focusin', onFocus);
+    return () => document.removeEventListener('focusin', onFocus);
+  }, [open]);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(nextOpen) => { if (!nextOpen) onClose?.(); }}>
@@ -20,8 +24,17 @@ function Dialog({ open, onClose, children, className, ...props }) {
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
         <DialogPrimitive.Content
           {...props}
+          onOpenAutoFocus={(event) => {
+            if (!previousFocus.current) {
+              previousFocus.current = document.activeElement;
+              for (let node = document.activeElement?.parentElement; node; node = node.parentElement) focusAncestors.current.push(node);
+            }
+            props.onOpenAutoFocus?.(event);
+          }}
           onEscapeKeyDown={(event) => { props.onEscapeKeyDown?.(event); if (!onClose) event.preventDefault(); }}
           onCloseAutoFocus={(event) => {
+            props.onCloseAutoFocus?.(event);
+            if (event.defaultPrevented) return;
             event.preventDefault();
             const target = previousFocus.current?.isConnected ? previousFocus.current : focusAncestors.current.find((node) => node.isConnected);
             if (target && typeof target.focus === 'function') {
@@ -32,9 +45,10 @@ function Dialog({ open, onClose, children, className, ...props }) {
             }
           }}
           className={cn(
-            'fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-6 shadow-xl',
+            'fixed inset-x-0 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-6 shadow-xl',
             onClose && 'pr-12',
             className,
+            'mx-auto',
           )}
         >
           {onClose && (

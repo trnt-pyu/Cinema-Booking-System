@@ -12,7 +12,13 @@ if (!connection || new URL(connection).pathname !== '/cinema_test') throw new Er
 test('registration rolls back user and verification token when email delivery fails', async (t) => {
   const db = knex({ client: 'pg', connection });
   const email = `rollback-${randomUUID()}@example.test`;
-  t.after(async () => { await db('users').where({ email }).del(); await db.destroy(); });
+  t.after(async () => {
+    try {
+      await db('users').where({ email }).del();
+    } finally {
+      await db.destroy();
+    }
+  });
   const app = createApp({ database: db });
   const pepper = `test-pepper-${randomUUID()}`;
   let tokenHash;
