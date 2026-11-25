@@ -1,6 +1,5 @@
 import { Link } from 'react-router';
 import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx';
-import { MoviePoster } from './MoviePoster.jsx';
 
 export function MovieCard({ movie }) {
   if (!movie) return null;
@@ -14,11 +13,19 @@ export function MovieCard({ movie }) {
     >
       {/* Poster Container */}
       <div className="relative aspect-2/3 w-full bg-slate-100 overflow-hidden">
-        <MoviePoster
-          src={movie.posterUrl}
-          title={movie.title}
-          imgClassName="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-        />
+        {movie.posterUrl ? (
+          <img
+            src={movie.posterUrl}
+            alt={`Poster phim ${movie.title}`}
+            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+            loading="lazy"
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-200 text-slate-400 p-4 text-center">
+            <span className="text-4xl mb-2">🎬</span>
+            <span className="text-xs font-medium">Chưa có poster</span>
+          </div>
+        )}
 
         {/* Badges Overlay */}
         <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 z-10">
@@ -66,7 +73,7 @@ export function MovieCard({ movie }) {
           )}
 
           {movie.releaseDate && (
-            <p className="mt-1 text-[11px] text-slate-600">
+            <p className="mt-1 text-[11px] text-slate-400">
               Khởi chiếu: {movie.releaseDate}
             </p>
           )}
@@ -84,7 +91,7 @@ export function MovieCard({ movie }) {
           {isNowShowing ? (
             <Link
               to={`/movies/${movie.id}#showtimes`}
-              className="flex-1 text-center py-2 px-3 rounded-lg bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 shadow-xs transition"
+              className="flex-1 text-center py-2 px-3 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 shadow-xs transition"
             >
               Đặt Vé
             </Link>

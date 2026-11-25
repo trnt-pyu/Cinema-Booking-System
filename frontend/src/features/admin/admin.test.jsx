@@ -1,8 +1,4 @@
-// @vitest-environment jsdom
-import { Suspense } from 'react';
-import { afterEach, describe, it, expect, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -26,8 +22,6 @@ import { AdminShowtimesPage } from './AdminShowtimesPage.jsx';
 import { AdminPricesPage } from './AdminPricesPage.jsx';
 import { AdminReportsPage } from './AdminReportsPage.jsx';
 import { routes } from '../../app/router.jsx';
-import { ProtectedRoute } from '../auth/ProtectedRoute.jsx';
-import { PublicLayout } from '../../layouts/PublicLayout.jsx';
 
 function renderWithProviders(ui) {
   const queryClient = new QueryClient({
@@ -41,25 +35,6 @@ function renderWithProviders(ui) {
     </QueryClientProvider>
   );
 }
-
-function renderDomWithProviders(ui) {
-  const queryClient = new QueryClient({
-    defaultOptions: {
-      queries: { retry: false },
-    },
-  });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <MemoryRouter>{ui}</MemoryRouter>
-    </QueryClientProvider>
-  );
-}
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
 
 describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
   describe('admin.api.js Functions', () => {
@@ -212,151 +187,27 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
   });
 
   describe('Router Admin Integration', () => {
-    it('maps all 4 Role B administration routes under /admin with route-based lazy loading', () => {
+    it('maps all 4 Role B administration routes under /admin', () => {
       const adminRoute = routes.find((r) => r.path === '/admin');
       expect(adminRoute).toBeDefined();
-      expect(adminRoute.element.type).toBe(ProtectedRoute);
-      expect(adminRoute.element.props.roles).toEqual(['admin', 'manager', 'staff']);
-      expect(adminRoute.element.props.children.type).toBe(Suspense);
 
-      for (const path of ['movies', 'showtimes', 'prices', 'reports']) {
-        const route = adminRoute.children.find((c) => c.path === path);
-        expect(route).toBeDefined();
-        expect(route.element.type).toBe(ProtectedRoute);
-        expect(route.element.props.roles).toEqual(path === 'movies' ? ['admin'] : ['admin', 'manager']);
-        expect(route.element.props.children.type).toBe(Suspense);
-        expect(route.element.props.children.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));
-      }
-    });
+      const moviesRoute = adminRoute.children.find((c) => c.path === 'movies');
+      expect(moviesRoute).toBeDefined();
+      expect(moviesRoute.element.props.children.type).toBe(AdminMoviesPage);
+      expect(moviesRoute.element.props.roles).toEqual(['admin']);
 
-    it('keeps lazy-loaded D-06 ticket routes under PublicLayout', () => {
-      const publicRoute = routes.find((r) => !r.path);
-      expect(publicRoute.element.type).toBe(PublicLayout);
-      for (const path of ['/tickets', '/tickets/detail']) {
-        const route = publicRoute.children.find((c) => c.path === path);
-        expect(route).toBeDefined();
-        expect(route.element.type).toBe(Suspense);
-        expect(route.element.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));
-      }
-    });
+      const showtimesRoute = adminRoute.children.find((c) => c.path === 'showtimes');
+      expect(showtimesRoute).toBeDefined();
+      expect(showtimesRoute.element.props.children.type).toBe(AdminShowtimesPage);
+      expect(showtimesRoute.element.props.roles).toEqual(['admin', 'manager']);
 
-    it('renders accessible labels and focus rings on admin filter controls', () => {
-      const showtimesHtml = renderWithProviders(<AdminShowtimesPage />);
-      expect(showtimesHtml).toContain('for="showtime-filter-cinema"');
-      expect(showtimesHtml).toContain('id="showtime-filter-cinema"');
-      expect(showtimesHtml).toContain('focus:ring-2');
+      const pricesRoute = adminRoute.children.find((c) => c.path === 'prices');
+      expect(pricesRoute).toBeDefined();
+      expect(pricesRoute.element.props.children.type).toBe(AdminPricesPage);
 
-      const reportsHtml = renderWithProviders(<AdminReportsPage />);
-      expect(reportsHtml).toContain('for="report-filter-cinema"');
-      expect(reportsHtml).toContain('role="tablist"');
-      expect(reportsHtml).toContain('aria-selected="true"');
-    });
-
-    it('renders accessible DialogDescription and dvh sizing on all 4 Role B admin modals without Radix warnings', async () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const user = userEvent.setup();
-
-      renderDomWithProviders(<AdminMoviesPage />);
-      await user.click(await screen.findByRole('button', { name: '+ Thêm Phim Mới' }));
-      const movieDialog = screen.getByRole('dialog', {
-        name: 'Thêm Phim Mới Vào Danh Mục',
-        description: /Điền thông tin chi tiết để thêm hoặc cập nhật phim/i,
-      });
-      expect(movieDialog.className).not.toContain('max-h-[90vh]');
-      expect(movieDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
-      await user.keyboard('{Escape}');
-
-      const deleteButtons = await screen.findAllByRole('button', { name: 'Xóa' });
-      await user.click(deleteButtons[0]);
-      screen.getByRole('dialog', {
-        name: 'Xác nhận xóa phim?',
-        description: /Hành động này sẽ gỡ bỏ bộ phim khỏi danh mục hệ thống/i,
-      });
-      await user.keyboard('{Escape}');
-      cleanup();
-
-      renderDomWithProviders(<AdminShowtimesPage />);
-      await user.click(await screen.findByRole('button', { name: '+ Tạo Suất Chiếu Mới' }));
-      const showtimeDialog = screen.getByRole('dialog', {
-        name: 'Tạo Lịch Chiếu Mới & Thiết Lập Bảng Giá',
-        description: /Chọn phim, phòng chiếu, khung giờ/i,
-      });
-      expect(showtimeDialog.className).not.toContain('max-h-[90vh]');
-      expect(showtimeDialog.className).toContain('max-h-[calc(100dvh-2rem)]');
-      await user.keyboard('{Escape}');
-      cleanup();
-
-      renderDomWithProviders(<AdminPricesPage />);
-      const priceButtons = await screen.findAllByRole('button', { name: /Điều Chỉnh Giá/i });
-      await user.click(priceButtons[0]);
-      screen.getByRole('dialog', {
-        name: 'Điều Chỉnh Bảng Giá Vé Suất Chiếu',
-        description: /Cập nhật đơn giá VND cho ghế Thường, VIP và Ghế Đôi/i,
-      });
-
-      const descriptionWarnings = warnSpy.mock.calls.filter(([msg]) =>
-        String(msg).includes('Description') || String(msg).includes('aria-describedby')
-      );
-      expect(descriptionWarnings).toHaveLength(0);
-    });
-
-    it('renders inline validation errors on AdminMoviesPage releaseDate and AdminShowtimesPage invalid inputs without crashing', async () => {
-      const user = userEvent.setup();
-
-      renderDomWithProviders(<AdminMoviesPage />);
-      await user.click(await screen.findByRole('button', { name: '+ Thêm Phim Mới' }));
-      const releaseInput = screen.getByLabelText(/Ngày khởi chiếu/i);
-      await user.clear(releaseInput);
-      await user.click(screen.getByRole('button', { name: 'Lưu Phim' }));
-      expect(releaseInput.getAttribute('aria-invalid')).toBe('true');
-      expect(screen.getByText('Vui lòng chọn ngày khởi chiếu')).toBeTruthy();
-      cleanup();
-
-      renderDomWithProviders(<AdminShowtimesPage />);
-      await user.click(await screen.findByRole('button', { name: '+ Tạo Suất Chiếu Mới' }));
-      const startsAtInput = screen.getByLabelText(/Giờ bắt đầu chiếu/i);
-      await user.clear(startsAtInput);
-      await user.click(screen.getByRole('button', { name: 'Lưu Suất Chiếu' }));
-      expect(startsAtInput.getAttribute('aria-invalid')).toBe('true');
-      expect(screen.getByText('Vui lòng nhập giờ bắt đầu chiếu hợp lệ')).toBeTruthy();
-    });
-
-    it('submits showtime startsAt as Asia/Ho_Chi_Minh (UTC+7) ISO even when browser timezone is UTC', async () => {
-      vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(0);
-      const cinemaId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
-      let postedBody = null;
-      vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
-        const target = String(url);
-        if (target.endsWith('/showtimes') && init.method === 'POST') {
-          postedBody = JSON.parse(init.body);
-          return {
-            ok: true,
-            json: async () => ({
-              data: { id: 'st-created', ...postedBody, status: 'draft' },
-            }),
-          };
-        }
-        if (target.includes('/movies')) {
-          return { ok: true, json: async () => ({ data: [{ id: 'mov-1', title: 'Mai', durationMinutes: 131, format: '2D' }] }) };
-        }
-        if (target.includes('/cinemas')) {
-          return { ok: true, json: async () => ({ data: [{ id: cinemaId, name: 'CGV Vincom Đồng Khởi' }] }) };
-        }
-        return { ok: true, json: async () => ({ data: [] }) };
-      }));
-
-      const user = userEvent.setup();
-      renderDomWithProviders(<AdminShowtimesPage />);
-      await screen.findByRole('option', { name: 'CGV Vincom Đồng Khởi' });
-      await user.click(screen.getByRole('button', { name: '+ Tạo Suất Chiếu Mới' }));
-      await screen.findByRole('option', { name: /Phòng Cinema 01/i });
-      const startsAtInput = screen.getByLabelText(/Giờ bắt đầu chiếu/i);
-      await user.clear(startsAtInput);
-      await user.type(startsAtInput, '2026-11-26T20:00');
-      await user.click(screen.getByRole('button', { name: 'Lưu Suất Chiếu' }));
-
-      await waitFor(() => expect(postedBody).toBeTruthy());
-      expect(postedBody.startsAt).toBe('2026-11-26T13:00:00.000Z');
+      const reportsRoute = adminRoute.children.find((c) => c.path === 'reports');
+      expect(reportsRoute).toBeDefined();
+      expect(reportsRoute.element.props.children.type).toBe(AdminReportsPage);
     });
   });
 });

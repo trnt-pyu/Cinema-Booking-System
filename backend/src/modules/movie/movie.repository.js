@@ -1,15 +1,4 @@
 import { db as defaultDb } from '../../config/db.js';
-import { requireVietnamDayBounds } from '../../utils/vietnam-time.js';
-
-function applySearchFilter(builder, term) {
-  const pattern = `%${term}%`;
-  builder.where(function () {
-    this.whereILike('movies.title', pattern)
-      .orWhereILike('movies.genre', pattern)
-      .orWhereILike('movies.director', pattern)
-      .orWhereILike('movies.cast', pattern);
-  });
-}
 
 export class MovieRepository {
   constructor(database = defaultDb) {
@@ -20,7 +9,7 @@ export class MovieRepository {
     const query = this.db('movies');
 
     if (q) {
-      applySearchFilter(query, q);
+      query.whereILike('movies.title', `%${q}%`);
     }
 
     if (status) {
@@ -36,7 +25,6 @@ export class MovieRepository {
     }
 
     if (cinemaId || date) {
-      const dayBounds = date ? requireVietnamDayBounds(date, 'date') : null;
       query.whereExists(function () {
         const sub = this.select('*')
           .from('showtimes')
@@ -47,9 +35,8 @@ export class MovieRepository {
             .where('rooms.cinema_id', cinemaId);
         }
 
-        if (dayBounds) {
-          sub.where('showtimes.starts_at', '>=', dayBounds.startIso)
-            .andWhere('showtimes.starts_at', '<', dayBounds.nextStartIso);
+        if (date) {
+          sub.whereRaw('showtimes.starts_at::date = ?', [date]);
         }
       });
     }
@@ -71,10 +58,9 @@ export class MovieRepository {
   }
 
   async search({ q, limit = 5 }) {
-    const query = this.db('movies')
-      .select('id', 'title', 'duration_minutes', 'poster_url', 'rating', 'format', 'genre', 'status');
-    applySearchFilter(query, q);
-    return query
+    return this.db('movies')
+      .select('id', 'title', 'duration_minutes', 'poster_url', 'rating', 'format', 'status')
+      .whereILike('title', `%${q}%`)
       .orderBy('title', 'asc')
       .limit(limit);
   }

@@ -36,7 +36,7 @@ Một quyết định chỉ được đánh dấu đã thống nhất khi các o
 | ADR-012 | GitHub Issue → branch → Pull Request → review → CI → merge `main` | Đã áp dụng chuẩn mực trong `docs/contributing.md` |
 | ADR-013 | Docker Compose cho môi trường tích hợp; GitHub Actions cho lint/test/build; cloud cho bản nộp | Theo đề bài |
 | ADR-014 | Giao diện tiếng Việt, mã nguồn và dữ liệu API tiếng Anh; thời gian Asia/Ho_Chi_Minh, tiền VND | Theo đề bài |
-| ADR-015 | Sử dụng `@radix-ui/react-dialog` cho Shared `Dialog` (`frontend/src/components/ui/dialog.jsx`) để chuẩn hóa focus trap, Escape, focus restoration và tên/mô tả truy cập, giữ nguyên API `open`/`onClose` và responsive 360px | Đã thống nhất giữa Role A, Role B và Role D (tích hợp tại PR #81 / #79) |
+| ADR-015 | Đề xuất dùng Radix Dialog làm Dialog chung: ưu tiên quản lý focus và bàn phím có sẵn, chấp nhận tăng bundle; giữ responsive của B-08 | Chờ Role B và Role D xác nhận khi tích hợp #79/#81 |
 
 ---
 

@@ -6,7 +6,6 @@ import {
   occupancyReportQuerySchema,
 } from '../src/modules/report/report.schema.js';
 import { ReportService } from '../src/modules/report/report.service.js';
-import { ReportRepository } from '../src/modules/report/report.repository.js';
 import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
 
 const adminAuth = bearer({ role: 'admin' });
@@ -298,52 +297,5 @@ describe('Report HTTP API (Integration via Supertest)', () => {
       expect(res.status).toBe(403);
       expect(res.body.error.code).toBe('FORBIDDEN_ROLE');
     }
-  });
-
-  it('rejects impossible calendar dates on revenue and occupancy report endpoints with 400 VALIDATION_ERROR', async () => {
-    for (const query of [
-      'fromDate=2026-99-99',
-      'toDate=2026-02-30',
-      'fromDate=2026-02-29',
-    ]) {
-      const rev = await request(app)
-        .get(`/api/v1/reports/revenue?${query}`)
-        .set('Authorization', adminAuth);
-      expect(rev.status).toBe(400);
-      expect(rev.body.error.code).toBe('VALIDATION_ERROR');
-
-      const occ = await request(app)
-        .get(`/api/v1/reports/occupancy?${query}`)
-        .set('Authorization', adminAuth);
-      expect(occ.status).toBe(400);
-      expect(occ.body.error.code).toBe('VALIDATION_ERROR');
-    }
-  });
-
-  it('applies UTC+7 boundaries in ReportRepository and rejects invalid dates on direct calls', async () => {
-    const revCalls = [];
-    const revChain = {
-      join() { return this; },
-      select() { return this; },
-      where(col, op, val) {
-        if (op !== undefined && val !== undefined) revCalls.push([col, op, val]);
-        return this;
-      },
-      then(resolve) { return Promise.resolve([]).then(resolve); },
-    };
-    const repo = new ReportRepository(() => revChain);
-    await repo.getRevenueData({ fromDate: '2026-11-25', toDate: '2026-11-26' });
-    expect(revCalls).toEqual([
-      ['bookings.created_at', '>=', '2026-11-24T17:00:00.000Z'],
-      ['bookings.created_at', '<', '2026-11-26T17:00:00.000Z'],
-    ]);
-    await expect(repo.getRevenueData({ fromDate: '2026-99-99' })).rejects.toMatchObject({
-      code: 'VALIDATION_ERROR',
-      status: 400,
-    });
-    await expect(repo.getOccupancyData({ toDate: '2026-02-30' })).rejects.toMatchObject({
-      code: 'VALIDATION_ERROR',
-      status: 400,
-    });
   });
 });

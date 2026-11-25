@@ -13,7 +13,6 @@ import {
 } from '../src/modules/showtime/showtime.schema.js';
 import { toShowtimeDto, toPriceDto } from '../src/modules/showtime/showtime.mapper.js';
 import { ShowtimeService } from '../src/modules/showtime/showtime.service.js';
-import { ShowtimeRepository } from '../src/modules/showtime/showtime.repository.js';
 import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
 
 const adminAuth = bearer({ role: 'admin' });
@@ -707,38 +706,5 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
     expect(statuses).toEqual([201, 409]);
     const conflictRes = res1.status === 409 ? res1 : res2;
     expect(conflictRes.body.error.code).toBe('SHOWTIME_OVERLAP');
-  });
-
-  it('rejects impossible calendar dates on GET /api/v1/showtimes with 400 VALIDATION_ERROR', async () => {
-    for (const badDate of ['2026-99-99', '2026-02-30']) {
-      const res = await request(app).get(`/api/v1/showtimes?date=${badDate}`);
-      expect(res.status).toBe(400);
-      expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    }
-  });
-
-  it('uses UTC+7 boundaries in ShowtimeRepository.findMany and rejects invalid date direct calls', async () => {
-    const rangeCalls = [];
-    const chain = {
-      join() { return this; },
-      select() { return this; },
-      where(col, op, val) {
-        if (op !== undefined) rangeCalls.push([col, op, val]);
-        return this;
-      },
-      andWhere(col, op, val) { rangeCalls.push([col, op, val]); return this; },
-      orderBy() { return this; },
-      then(resolve) { return Promise.resolve([]).then(resolve); },
-    };
-    const repo = new ShowtimeRepository(() => chain);
-    await repo.findMany({ date: '2026-11-25' });
-    expect(rangeCalls).toEqual([
-      ['showtimes.starts_at', '>=', '2026-11-24T17:00:00.000Z'],
-      ['showtimes.starts_at', '<', '2026-11-25T17:00:00.000Z'],
-    ]);
-    await expect(repo.findMany({ date: '2026-02-30' })).rejects.toMatchObject({
-      code: 'VALIDATION_ERROR',
-      status: 400,
-    });
   });
 });

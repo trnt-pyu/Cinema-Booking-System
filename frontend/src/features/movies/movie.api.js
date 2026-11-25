@@ -78,7 +78,7 @@ export const FALLBACK_MOVIES = [
     id: '44444444-4444-4444-8444-444444444444',
     title: 'Kung Fu Panda 4',
     durationMinutes: 94,
-    posterUrl: 'https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=600&q=80',
+    posterUrl: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=600&q=80',
     description: 'Po chuẩn bị trở thành Thủ lĩnh Tinh thần của Thung lũng Bình Yên và phải tìm kiếm một Thần Long Đại Hiệp mới trong khi đối đầu với mụ Tắc Kè Hoa quỷ quyệt.',
     genre: 'Hoạt hình, Hành động, Hài hước',
     director: 'Mike Mitchell',

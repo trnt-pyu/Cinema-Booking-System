@@ -1,13 +1,9 @@
 import { z } from 'zod';
-import { isValidCalendarDate } from '../../utils/vietnam-time.js';
 
 export const listShowtimesQuerySchema = z.object({
   cinemaId: z.string().uuid('cinemaId phải là UUID hợp lệ').optional(),
   movieId: z.string().uuid('movieId phải là UUID hợp lệ').optional(),
-  date: z.string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Định dạng date phải là YYYY-MM-DD')
-    .refine(isValidCalendarDate, 'date phải là ngày lịch hợp lệ')
-    .optional(),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Định dạng date phải là YYYY-MM-DD').optional(),
   status: z.enum(['draft', 'on_sale', 'started', 'completed']).default('on_sale'),
 });
 

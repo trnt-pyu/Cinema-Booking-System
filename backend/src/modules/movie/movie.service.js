@@ -32,7 +32,6 @@ export class MovieService {
         posterUrl: r.poster_url || null,
         rating: r.rating || 'P',
         format: r.format || '2D',
-        genre: r.genre || null,
         status: r.status || 'now_showing',
       })),
     };
