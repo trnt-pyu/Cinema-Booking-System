@@ -39,6 +39,8 @@ test('D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in sch
     '20261111000300_booking.cjs',
     '20261111000400_ticket.cjs',
     '20261117000100_auth_sessions_verification_assignments.cjs',
+    '20261124000100_c01_booking_constraints.cjs',
+    '20261125000100_c02_cancellation_intents.cjs',
   ];
 
   const rows = await db('knex_migrations').select('name');
@@ -82,10 +84,10 @@ test('D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in sch
         .returning('id');
 
       const [showtimeSeat1] = await trx('showtime_seats')
-        .insert({ showtime_id: showtime.id, seat_id: seat1.id, status: 'booked' })
+        .insert({ showtime_id: showtime.id, seat_id: seat1.id, status: 'sold' })
         .returning('id');
       const [showtimeSeat2] = await trx('showtime_seats')
-        .insert({ showtime_id: showtime.id, seat_id: seat2.id, status: 'booked' })
+        .insert({ showtime_id: showtime.id, seat_id: seat2.id, status: 'sold' })
         .returning('id');
 
       const [booking] = await trx('bookings')

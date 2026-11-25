@@ -25,3 +25,4 @@ export const refreshSchema = z.object({
 });
 
 export const logoutSchema = refreshSchema;
+export const sessionUserSchema = z.string().uuid();

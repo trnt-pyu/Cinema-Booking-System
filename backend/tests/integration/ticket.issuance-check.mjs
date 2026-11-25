@@ -84,7 +84,7 @@ test('D-05: confirmed booking, idempotent retry, concurrency, QR, rollback', asy
       room_id: roomId, row_label: 'D', seat_number: n,
     });
     const showtimeSeatId = await insertId(db, 'showtime_seats', {
-      showtime_id: showtimeId, seat_id: seatId, status: 'booked',
+      showtime_id: showtimeId, seat_id: seatId, status: 'sold',
     });
     showtimeSeatIds.push(showtimeSeatId);
   }

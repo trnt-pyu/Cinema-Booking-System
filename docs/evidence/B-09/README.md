@@ -1,7 +1,8 @@
 # B-09 – Tổng Hợp Nghiệm Thu, Lịch Sử Đóng Góp & Nội Dung Thuyết Minh Role B
 
 **Phụ trách:** Ngô Trung Nghĩa (`@NgoTrungNghia` / `@ntnghia1612`) – **Role B** (Movie, Showtime, Pricing, Reports & Shared Layouts)  
-**Issue liên quan:** `#15` (`B-01`) đến `#23` (`B-09`)
+**Issue liên quan:** `#15` (`B-01`) đến `#23` (`B-09`)  
+**Đồng bộ theo `main` tại commit:** `d33916d` *(sau khi hợp nhất PR #81 `B-08`)*
 
 ---
 
@@ -18,9 +19,10 @@
 | **#57** | `feat/B-06-movie-catalog-ui` | `#18` (`B-04`) | Giao diện khách hàng: `HomePage`, `MovieListPage`, `MovieDetailPage`, `MovieSearchBar`, `MovieFilters`, `MovieBadges` và `movies.test.jsx` | **MERGED** |
 | **#58** | `feat/B-08-admin-management-ui` | `#20`–`#23` (`B-06`..`B-09`) | Giao diện Quản trị Admin (`AdminMoviesPage`, `AdminShowtimesPage`, `AdminPricesPage`, `AdminReportsPage`), `admin.test.jsx` và tài liệu kiểm thử ban đầu | **MERGED** |
 | **#61** | `fix/D-B-real-api-qa` | `#18`, `#20`, `#21`, `#23` | Phối hợp với Role D sửa lỗi tích hợp Frontend/API thực tế, bộ lọc ngày giờ và xử lý lỗi API | **MERGED** |
-| **#68** | `fix/B-review-rbac` | `#17`, `#19`, `#20`, `#21` | Bổ sung middleware JWT/RBAC (`auth.middleware.js`), khóa phòng `SELECT ... FOR UPDATE` chống race condition trùng lịch, chặn đổi phòng khi có ghế giữ/đặt (`409 ROOM_CHANGE_NOT_ALLOWED`), luồng trạng thái chặt (`422 INVALID_STATUS_TRANSITION`), gỡ hardcode `cinemaId`/`localStorage` ở Admin UI, thêm test PostgreSQL `showtime.concurrency-check.mjs` | **MERGED** |
+| **#68** | `fix/B-review-rbac` | `#17`, `#19`, `#20`, `#21` | Bổ sung middleware JWT/RBAC (`auth.middleware.js`), khóa phòng `SELECT ... FOR UPDATE` chống race condition trùng lịch, chặn đổi phòng khi có ghế giữ/bán (`409 ROOM_CHANGE_NOT_ALLOWED`), luồng trạng thái chặt (`422 INVALID_STATUS_TRANSITION`), gỡ hardcode `cinemaId`/`localStorage` ở Admin UI, thêm test PostgreSQL `showtime.concurrency-check.mjs` | **MERGED** |
 | **#71** | `chore/github-codeowners-and-ci` | Quy trình nhóm | Thiết lập `.github/CODEOWNERS`, workflow tự động đồng bộ cột trạng thái Project #4 (`project-automation.yml` + 7 unit tests) và quy tắc review chéo tại `docs/contributing.md` §6.1 | **MERGED** |
-| **#81** | `feat/B-08-perf-a11y` | `#22` (`B-08`) | Tách route-based lazy loading (`107.68 kB` gzip entry), sửa WCAG AA a11y + `Dialog` + `MoviePoster`, đạt **Lighthouse Desktop Performance 100/100 & Accessibility 100/100**, bổ sung 17 ảnh responsive `360/768/1280px` | **OPEN (In review)** |
+| **#81** | `feat/B-08-perf-a11y` | `#22` (`B-08`) | Tách route-based lazy loading (`344.71 kB` / `107.33 kB` gzip entry), chuẩn hóa shared `<Dialog>` Radix (`ADR-015`), WCAG AA a11y + `MoviePoster` + `vietnam-time.js` UTC+7 & kiểm tra ngày lịch hợp lệ (`ADR-014`), đạt **Lighthouse Desktop Performance 100/100 & Accessibility 100/100** (`lighthouse-home-integrated.json`), bổ sung 17 ảnh responsive `360/768/1280px` | **MERGED (`d33916d`)** |
+| **#83** | `docs/B-09-finalize-docs-coverage` | `#23` (`B-09`) | Đồng bộ `openapi.yaml` / `database.md` / `testing.md`, đo lại V8 coverage, latency API phim & tổng hợp nghiệm thu Role B trên `main` (`d33916d`) | **OPEN (In review)** |
 
 ---
 
@@ -30,23 +32,40 @@
    - *Vấn đề:* Hai request tạo suất chiếu cùng một phòng chạy song song có thể cùng vượt qua bước `SELECT` kiểm tra trùng giờ nếu không khóa tài nguyên.
    - *Giải pháp (`showtime.repository.js` & `showtime.service.js`):* Mở transaction, khóa dòng phòng chiếu `SELECT id FROM rooms WHERE id = :roomId FOR UPDATE` để tuần tự hóa các thao tác ghi trong cùng một phòng, sau đó kiểm tra giao thoa khoảng thời gian `[starts_at, ends_at + cleaning_buffer_minutes]` trên các suất chiếu hiệu lực (`.whereNot('status', 'cancelled')`). Được kiểm chứng trên PostgreSQL thật tại `tests/integration/showtime.concurrency-check.mjs`.
 2. **Bảo vệ toàn vẹn ghế khi cập nhật suất chiếu (`409 ROOM_CHANGE_NOT_ALLOWED`):**
-   - Chỉ cho phép đổi `roomId` khi suất chiếu còn ở trạng thái `draft` và chưa có bất kỳ ghế nào ở trạng thái khác `available` hay có bản ghi `booking_seats`. Khi đổi phòng hợp lệ, hệ thống tái tạo danh sách `showtime_seats` theo phòng mới trong cùng transaction.
+   - Chỉ cho phép đổi `roomId` khi suất chiếu còn ở trạng thái `draft` và chưa có bất kỳ ghế nào ở trạng thái khác `available` (như `held` hoặc `sold`) hay có bản ghi `booking_seats`. Khi đổi phòng hợp lệ, hệ thống tái tạo danh sách `showtime_seats` theo phòng mới trong cùng transaction.
 3. **Máy trạng thái vận hành suất chiếu chặt chẽ (`422 INVALID_STATUS_TRANSITION`):**
    - Chỉ cho phép chuyển tiếp một chiều đúng thứ tự: `draft -> on_sale -> started -> completed`; chặn mọi thao tác chỉnh sửa thông tin suất chiếu khi suất đã chuyển sang `started` hoặc `completed`.
 4. **Phân quyền Cinema-Scoped RBAC từ JWT Payload (`auth.middleware.js`):**
-   - Xác thực chữ ký HMAC-SHA256 (`HS256`) và hạn `exp` của Bearer token; với tài khoản `manager`, mọi thao tác tạo/sửa suất chiếu, cập nhật bảng giá và truy vấn báo cáo đều bị khóa cứng theo `req.user.cinemaId` trong JWT (không tin tưởng header giả lập từ client).
-5. **Tối ưu hiệu năng React SPA & Trợ năng WCAG AA (`B-08` / PR #81):**
-   - Dùng `React.lazy` + `Suspense` tách 13 route thứ cấp giúp giảm chunk entry chính từ `537.84 kB` xuống `344.56 kB` (`107.68 kB` gzip).
+   - Xác thực chữ ký HMAC-SHA256 (`HS256`), `iss`, `aud` và `exp` qua `jose` (`jwtVerify`) của Bearer token; với tài khoản `manager`, mọi thao tác tạo/sửa suất chiếu, cập nhật bảng giá và truy vấn báo cáo đều bị khóa cứng theo `req.user.cinemaId` trong JWT (không tin tưởng header giả lập từ client).
+5. **Tối ưu hiệu năng React SPA, Trợ năng WCAG AA & Chuẩn hóa Timezone UTC+7 (`B-08` / PR #81):**
+   - Dùng `React.lazy` + `Suspense` tách 15+ route/component thứ cấp giúp giảm chunk entry chính từ `537.84 kB` (`153.04 kB` gzip) xuống `344.71 kB` (`107.33 kB` gzip).
    - Giữ `CLS = 0` nhờ khai báo kích thước khung poster `width={300} height={450}` kết hợp `aspect-2/3`, gắn `fetchPriority="high"` cho poster LCP và xử lý `onError` fallback tại `MoviePoster.jsx`.
+   - Chuẩn hóa ngày lịch & khung giờ `Asia/Ho_Chi_Minh` (`vietnam-time.js` và `vietnamLocalInputToIso` ở `AdminShowtimesPage.jsx`) để tránh lệch ngày hoặc chấp nhận ngày không tồn tại như `2026-02-30`.
 
 ---
 
-## 3. Hạng Mục Liên Module Đang Chờ Role Khác Trước Khi Đóng Cuối Cùng `#23 (B-09)`
+## 3. Hiện Trạng Tích Hợp Liên Module & Các Hạng Mục Chờ Trước Khi Đóng `#23 (B-09)`
 
-| Hạng mục | Phụ thuộc vào | Trạng thái hiện tại | Mốc nghiệm thu |
+*(Đã đối chiếu trực tiếp với `main` tại commit `d33916d`. Bằng chứng trước tích hợp lưu trong lịch sử commit của PR #83; các số liệu ở Mục 4 bên dưới được đo lại sau khi đồng bộ `main` `d33916d`, chưa phải nghiệm thu cuối cùng vì vẫn còn các hạng mục phụ thuộc Role A và Role C chưa hoàn tất).*
+
+| Hạng mục | Phụ thuộc / PR liên quan | Trạng thái thực tế trên `main` (`d33916d`) | Mốc nghiệm thu |
 | --- | --- | --- | --- |
-| Merge bằng chứng Lighthouse 100/100 & 17 ảnh responsive của `B-08` vào `main` | Reviewer duyệt & merge **PR #81** (`#22 [B-08]`) | PR #81 đã mở, CI & bằng chứng đầy đủ | Ngay khi PR #81 merge |
-| Bộ lọc Cụm rạp / Phòng chiếu gọi API thực (`GET /api/v1/cinemas`, `GET /api/v1/rooms`) | **Role A** hoàn thiện và merge **Issue #10 (`[A-05]`) / PR #72** | Trên `main`, `cinema.routes.js` còn trả `501`; UI Role B đang dùng dev fallback an toàn | Milestone `S-03` (`#45`) |
-| Bỏ bộ chọn vai trò giả lập trên header `DashboardLayout.jsx` | **Role A** hoàn thiện UI Đăng nhập & RBAC (**Issue #11 `[A-06]`**, **#12 `[A-07]`**) | `admin.api.js` đã đọc role/cinemaId từ JWT in-memory | Milestone `S-03` (`#45`) |
-| Nghiệm thu luồng chuyển sang chọn ghế (`/booking/demo?showtimeId=...`) và Báo cáo doanh thu trên đơn đặt vé thật | **Role C** triển khai Booking & Payment (**Issue #24–#30 `[C-01]`..`[C-07]`**) | Trên `main`, `booking.routes.js` còn trả `501`; `report.repository.js` đã truy vấn bảng `bookings`/`showtime_seats` thật trong PostgreSQL | Milestone `S-04` (`#46`) & `S-05` (`#47`) |
-| Điền nội dung vào Google Docs báo cáo chung (Tabs `01, 03, 05, 08, 09, 11, 12`) | Link Google Docs chung của nhóm | Toàn bộ nội dung, bảng số liệu và ảnh đã chuẩn bị sẵn tại `docs/testing.md`, `docs/evidence/B-08/` và file này | Trước mốc `S-06` (`#48`) |
+| Hợp nhất bằng chứng Lighthouse 100/100, 17 ảnh responsive & tối ưu `B-08` | **PR #81** (`#22 [B-08]`) | **ĐÃ MERGED** vào `main` (`d33916d`) | Hoàn tất |
+| API Cụm rạp & Phòng chiếu thực (`GET /api/v1/cinemas`, `GET /api/v1/rooms`, `seats`) | **Role A — PR #72 (`[A-05]`)** | **ĐÃ MERGED** trên `main`: `cinema.routes.js` đã phục vụ API thực; `movie.api.js`/`admin.api.js` vẫn giữ fallback mock an toàn cho `MODE=test`/`VITE_DEMO_FALLBACK=true` | Đã tích hợp API rạp/phòng; chờ `A-07` cho RBAC gán rạp |
+| Gỡ bộ chọn vai trò giả lập & lấy phiên đăng nhập từ `AuthProvider` | **Role A — PR #80 (`[A-06]`)** | **ĐÃ MERGED** trên `main`: `DashboardLayout.jsx` đã đọc `user` (`role`, `cinemaId`) từ `useAuth()`/`AuthProvider` | Hoàn tất phần `A-06` |
+| Quản lý tài khoản nhân viên, gán `cinemaId` (`manager`/`staff`) & xác minh tích hợp RBAC liên module | **Role A — Issue #12 (`[A-07]` / PR `#91` Draft)** | **ĐANG CHỜ** (`PR #91` đang ở trạng thái Draft trên GitHub) | Milestone `S-03` (`#45`) |
+| Schema ràng buộc ghế (`sold`), cặp ghế đôi & state machine Booking/Payment | **Role C — PR #82 / #90 (`[C-01]`)** | **ĐÃ MERGED** trên `main`: ERD (`docs/database.md`), `docs/openapi.yaml` và các migration `c01`/`c02` đã có trên `main`; `showtime.concurrency-check.mjs` và `report.repository.js` đã đồng bộ dùng trạng thái `sold` | Hoàn tất phần thiết kế `C-01` |
+| Nghiệm thu luồng chọn ghế (`/booking/demo?showtimeId=...`), thanh toán & báo cáo doanh thu trên đơn đặt vé thật | **Role C — Issue #24–#30 (`[C-02]`..`[C-07]`)** | **ĐANG CHỜ**: trên `main` (`d33916d`), `booking.routes.js` còn trả `501` (`PR #92 [C-02]` mới mở phần UI SeatMap dùng mock data) | Milestone `S-04` (`#46`) & `S-05` (`#47`) |
+| Cập nhật & chốt báo cáo tổng kết trên Google Docs (Tabs `01, 03, 05, 08, 09, 11, 12`) | Link Google Docs chung của nhóm | Đã chuẩn bị nội dung & bằng chứng đồng bộ `main` `d33916d`; cần cập nhật lại bảng nghiệm thu cuối sau khi `A-07`, `C-02`..`C-07`, `D-07` hoàn tất | Trước mốc `S-06` (`#48`) |
+
+---
+
+## 4. Tóm Tắt Kết Quả Kiểm Chứng Sau Đồng Bộ `main` (`d33916d`) & Giới Hạn Phạm Vi
+
+- **Backend Lint & Unit/Contract Tests (`backend/ci`):** `npm run lint` PASS; `vitest run` đạt **`159 / 159` PASS** (`16` files; trong đó Role B: **`80` tests** = `movie.test.js` `37` + `showtime.test.js` `27` + `report.test.js` `16`).
+- **Backend V8 Coverage (`docs/evidence/B-09/backend-tests-and-coverage.txt`):**
+  - Toàn Backend (`All files`): **`60.30%` Statements | `50.25%` Branches | `60.21%` Functions | `61.99%` Lines** *(Lưu ý: `Branches` toàn Backend hiện là `50.25% < 60%`; cần phân biệt rõ các chỉ số này khi báo cáo).*
+  - Các module Role B: `movie` (**`84.26%` Stmts | `76.08%` Branch | `84.37%` Funcs | `85.08%` Lines**), `report` (**`81.70%` Stmts | `55.44%` Branch | `82.60%` Funcs | `83.33%` Lines**), `showtime` (**`64.85%` Stmts | `56.29%` Branch | `62.06%` Funcs | `65.68%` Lines**), `auth.middleware.js` (**`81.25%` Stmts | `75.75%` Branch | `100.00%` Funcs | `83.33%` Lines**), `vietnam-time.js` (**`91.66%` Stmts | `85.71%` Branch | `100.00%` Funcs | `100.00%` Lines**).
+- **PostgreSQL Integration Tests trên `cinema_test` (`docs/evidence/B-09/backend-integration.txt`):** `npm run test:integration` **`15 / 15` PASS** (9 files, bao gồm `showtime.concurrency-check.mjs`) + `npm run test:d06:integration` **`1 / 1` PASS** = **`16 / 16` PASS**.
+- **Frontend Lint, Unit Tests & Production Build (`docs/evidence/B-09/frontend-tests.txt`):** `npm run lint` PASS; `vitest run` đạt **`79 / 79` PASS** (`16` files); `vite build` PASS (`index-*.js` **`344.71 kB` / `107.33 kB` gzip**).
+- **Movie API Latency (`docs/evidence/B-09/movie-api-latency.txt`):** `GET /api/v1/movies?page=1&limit=10` đạt `min 2.56 ms` · `avg 3.56 ms` · `p95 5.45 ms` · `max 8.20 ms` (`< 200 ms`). *Phạm vi:* `20` mẫu tuần tự từ một client local (`127.0.0.1`) tới PostgreSQL 17 `cinema_dev` sau 1 lượt warmup; **không** suy rộng thành kết quả load testing đồng thời hay hiệu năng cloud production.

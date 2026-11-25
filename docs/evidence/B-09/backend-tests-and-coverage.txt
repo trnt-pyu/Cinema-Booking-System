@@ -1,75 +1,91 @@
-
- RUN  v4.1.12 D:/Cinema-Booking-System/backend
-      Coverage enabled with v8
-
- ✓ tests/auth.service.test.js (5 tests) 791ms
-     ✓ rejects login after valid credentials when email is unverified  395ms
- ✓ tests/auth.controller.test.js (7 tests) 62ms
- ✓ tests/ticket.issuance.test.js (2 tests) 38ms
- ✓ tests/ticket.contract.test.js (7 tests) 39ms
- ✓ tests/health.test.js (5 tests) 346ms
- ✓ tests/ticket.lookup.test.js (5 tests) 428ms
- ✓ tests/auth.routes.test.js (5 tests) 521ms
-     ✓ exposes POST /api/v1/auth/register  306ms
- ✓ tests/report.test.js (14 tests) 647ms
- ✓ tests/showtime.test.js (25 tests) 1111ms
- ✓ tests/movie.test.js (33 tests) 1247ms
-
- Test Files  10 passed (10)
-      Tests  108 passed (108)
-   Start at  00:56:24
-   Duration  10.35s (transform 4.44s, setup 0ms, import 45.78s, tests 5.23s, environment 5ms)
-
- % Coverage report from v8
--------------------|---------|----------|---------|---------|-------------------
-File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
--------------------|---------|----------|---------|---------|-------------------
-All files          |   59.32 |    48.42 |   57.92 |    60.6 |                   
- src               |   90.62 |    85.71 |      80 |   90.62 |                   
-  app.js           |   90.62 |    85.71 |      80 |   90.62 | 39,57-58          
- src/config        |     100 |       50 |     100 |     100 |                   
-  db.js            |     100 |       50 |     100 |     100 | 4                 
- src/middleware    |   78.26 |    75.55 |     100 |   85.36 |                   
-  ...middleware.js |   78.26 |    75.55 |     100 |   85.36 | 36,64-66,90,96    
- src/modules/auth  |   64.63 |    57.53 |   63.41 |   67.16 |                   
-  ...controller.js |   77.27 |    63.63 |     100 |   78.12 | 45,61-63,69-71    
-  auth.routes.js   |     100 |      100 |     100 |     100 |                   
-  auth.service.js  |      52 |    53.06 |      40 |   57.47 | ...41,144,175-203 
-  ...validation.js |     100 |      100 |     100 |     100 |                   
- ...odules/booking |     100 |      100 |     100 |     100 |                   
-  ...ing.routes.js |     100 |      100 |     100 |     100 |                   
- ...modules/cinema |     100 |      100 |     100 |     100 |                   
-  cinema.routes.js |     100 |      100 |     100 |     100 |                   
- src/modules/movie |   74.34 |    65.67 |      70 |   74.28 |                   
-  ...controller.js |   86.15 |    71.42 |     100 |   85.93 | ...12,119,124,149 
-  movie.mapper.js  |   89.18 |    91.37 |     100 |     100 | 2,8,38,41,46      
-  ...repository.js |       0 |        0 |       0 |       0 | 5-113             
-  movie.routes.js  |     100 |      100 |     100 |     100 |                   
-  movie.schema.js  |     100 |      100 |     100 |     100 |                   
-  movie.service.js |     100 |       60 |     100 |     100 | 10-12,32-35,50    
- ...s/notification |       0 |        0 |       0 |       0 |                   
-  ticket.mailer.js |       0 |        0 |       0 |       0 | 5-47              
- ...modules/report |   68.98 |    42.57 |   68.18 |   70.19 |                   
-  ...controller.js |   81.81 |       50 |     100 |   81.25 | 12,52-63,91       
-  ...repository.js |       0 |        0 |       0 |       0 | 5-120             
-  report.routes.js |     100 |      100 |     100 |     100 |                   
-  report.schema.js |     100 |      100 |     100 |     100 |                   
-  ...rt.service.js |   97.43 |       75 |     100 |   98.66 | 84                
- ...dules/showtime |   60.36 |    52.75 |   55.17 |   61.29 |                   
-  ...controller.js |   65.26 |       50 |      75 |   65.95 | ...21,228,233,241 
-  ...ime.mapper.js |   76.92 |    76.92 |     100 |    87.5 | 5                 
-  ...repository.js |       0 |        0 |       0 |       0 | 5-234             
-  ...ime.routes.js |     100 |      100 |     100 |     100 |                   
-  ...ime.schema.js |     100 |      100 |     100 |     100 |                   
-  ...me.service.js |   80.81 |    75.86 |     100 |   80.58 | ...41-344,348-349 
- ...modules/ticket |   22.28 |     6.25 |   33.33 |   22.61 |                   
-  ...t.contract.js |     100 |       50 |     100 |     100 | 56                
-  ticket.crypto.js |     100 |      100 |     100 |     100 |                   
-  ...controller.js |   57.14 |     8.33 |      75 |   57.89 | 8-29,37,46        
-  ...up.schemas.js |     100 |      100 |     100 |     100 |                   
-  ...up.service.js |    3.75 |        0 |       0 |    4.16 | 12-15,22-176      
-  ticket.routes.js |     100 |      100 |     100 |     100 |                   
-  ...et.service.js |       0 |        0 |       0 |       0 | 8-171             
- src/utils         |     100 |      100 |     100 |     100 |                   
-  ...mplemented.js |     100 |      100 |     100 |     100 |                   
--------------------|---------|----------|---------|---------|-------------------
+﻿
+ RUN  v4.1.12 D:/Cinema-Booking-System/backend
+      Coverage enabled with v8
+
+ ✓ tests/auth.service.test.js (5 tests) 419ms
+ ✓ tests/auth.refresh.test.js (5 tests) 380ms
+     ✓ revokes the active descendant even after more than 1000 rotations  322ms
+ ✓ tests/auth.security.test.js (13 tests) 166ms
+ ✓ tests/auth.cookie.test.js (6 tests) 387ms
+ ✓ tests/report.test.js (16 tests) 370ms
+ ✓ tests/cinema.test.js (11 tests) 368ms
+ ✓ tests/showtime.test.js (27 tests) 550ms
+ ✓ tests/auth.routes.test.js (8 tests) 477ms
+ ✓ tests/movie.test.js (37 tests) 675ms
+ ✓ tests/ticket.issuance.test.js (2 tests) 21ms
+ ✓ tests/ticket.contract.test.js (8 tests) 22ms
+ ✓ tests/auth.controller.test.js (7 tests) 35ms
+ ✓ tests/email.sender.test.js (2 tests) 16ms
+ ✓ tests/health.test.js (5 tests) 205ms
+ ✓ tests/user.profile.test.js (2 tests) 195ms
+ ✓ tests/ticket.lookup.test.js (5 tests) 209ms
+
+ Test Files  16 passed (16)
+      Tests  159 passed (159)
+   Start at  23:58:50
+   Duration  8.24s (transform 2.00s, setup 0ms, import 28.84s, tests 4.50s, environment 4ms)
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |    60.3 |    50.25 |   60.21 |   61.99 |                   
+ src               |    90.9 |    85.71 |      80 |    90.9 |                   
+  app.js           |    90.9 |    85.71 |      80 |    90.9 | 40,59-60          
+ src/config        |     100 |    83.33 |     100 |     100 |                   
+  auth.js          |     100 |      100 |     100 |     100 |                   
+  db.js            |     100 |       50 |     100 |     100 | 4                 
+ src/middleware    |   81.25 |    75.75 |     100 |   83.33 |                   
+  ...middleware.js |   81.25 |    75.75 |     100 |   83.33 | 53-55,79,85       
+ src/modules/auth  |   84.86 |    73.87 |      84 |   89.77 |                   
+  ...controller.js |   90.56 |    83.33 |     100 |    92.5 | 67-69             
+  auth.cookie.js   |   89.65 |    88.88 |     100 |   95.45 | 10                
+  auth.routes.js   |     100 |      100 |     100 |     100 |                   
+  auth.service.js  |   77.47 |    65.67 |      68 |   85.41 | ...40,143,207-214 
+  ...validation.js |     100 |      100 |     100 |     100 |                   
+ ...odules/booking |     100 |      100 |     100 |     100 |                   
+  ...ing.routes.js |     100 |      100 |     100 |     100 |                   
+ ...modules/cinema |   33.68 |    28.35 |   27.27 |   36.09 |                   
+  ...controller.js |   46.39 |       40 |      75 |   50.63 | ...91,107-143,153 
+  cinema.mapper.js |       0 |        0 |       0 |       0 | 2-21              
+  ...repository.js |       0 |        0 |       0 |       0 | 6-106             
+  cinema.routes.js |     100 |      100 |     100 |     100 |                   
+  cinema.schema.js |     100 |      100 |     100 |     100 |                   
+  ...ma.service.js |       0 |        0 |       0 |       0 | 4-124             
+ src/modules/movie |   84.26 |    76.08 |   84.37 |   85.08 |                   
+  ...controller.js |   86.15 |    71.42 |     100 |   85.93 | ...12,119,124,149 
+  movie.mapper.js  |   89.18 |    91.37 |     100 |     100 | 2,8,38,41,46      
+  ...repository.js |   57.14 |       64 |   54.54 |   57.14 | ...1,35,46,83-127 
+  movie.routes.js  |     100 |      100 |     100 |     100 |                   
+  movie.schema.js  |     100 |      100 |     100 |     100 |                   
+  movie.service.js |     100 |    59.25 |     100 |     100 | 10-12,32-36,51    
+ ...s/notification |   20.83 |    32.25 |   28.57 |      20 |                   
+  email.sender.js  |     100 |    83.33 |     100 |     100 | 11                
+  ticket.mailer.js |       0 |        0 |       0 |       0 | 5-47              
+ ...modules/report |    81.7 |    55.44 |    82.6 |   83.33 |                   
+  ...controller.js |   84.84 |    53.84 |     100 |   84.37 | 12,52-63          
+  ...repository.js |   48.88 |    34.28 |   42.85 |   52.38 | ...,92-93,100-125 
+  report.routes.js |     100 |      100 |     100 |     100 |                   
+  report.schema.js |     100 |      100 |     100 |     100 |                   
+  ...rt.service.js |   97.43 |       75 |     100 |   98.66 | 84                
+ ...dules/showtime |   64.85 |    56.29 |   62.06 |   65.68 |                   
+  ...controller.js |   69.47 |    53.84 |   91.66 |   69.14 | ...21,228,233,241 
+  ...ime.mapper.js |   76.92 |    76.92 |     100 |    87.5 | 5                 
+  ...repository.js |   16.47 |    11.66 |    8.69 |   17.72 | ...6,29,43,50-237 
+  ...ime.routes.js |     100 |      100 |     100 |     100 |                   
+  ...ime.schema.js |     100 |      100 |     100 |     100 |                   
+  ...me.service.js |   80.81 |    75.86 |     100 |   80.58 | ...41-344,348-349 
+ ...modules/ticket |   18.33 |     4.05 |   29.72 |   18.38 |                   
+  ...t.contract.js |     100 |       50 |     100 |     100 | 68                
+  ticket.crypto.js |     100 |      100 |     100 |     100 |                   
+  ...controller.js |   57.14 |     8.33 |      75 |   57.89 | 8-29,37,46        
+  ...up.schemas.js |     100 |      100 |     100 |     100 |                   
+  ...up.service.js |    3.75 |        0 |       0 |    4.16 | 12-15,22-176      
+  ticket.routes.js |     100 |      100 |     100 |     100 |                   
+  ...et.service.js |     0.9 |        0 |       0 |    0.94 | 12-20,37-369      
+ src/modules/user  |     100 |      100 |     100 |     100 |                   
+  user.routes.js   |     100 |      100 |     100 |     100 |                   
+ src/utils         |    92.3 |    85.71 |     100 |     100 |                   
+  ...mplemented.js |     100 |      100 |     100 |     100 |                   
+  vietnam-time.js  |   91.66 |    85.71 |     100 |     100 | 6,30              
+-------------------|---------|----------|---------|---------|-------------------

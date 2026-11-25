@@ -29,10 +29,10 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
 - **Kịch bản Happy Path:**
   1. Khách hàng gọi `POST /api/v1/bookings` trên `core-service` $\rightarrow$ Ghế được khóa trong 10 phút, booking tạo với trạng thái `pending`.
   2. Khách hàng gọi `POST /api/v1/payments/process` trên `payment-service` kèm `Idempotency-Key` $\rightarrow$ Thanh toán giả lập thành công (`succeeded`).
-  3. `payment-service` gọi nội bộ `PATCH /internal/v1/bookings/:id/payment-result` sang `core-service` với header `X-Internal-Api-Key` $\rightarrow$ Booking chuyển sang `confirmed`, ghế chuyển sang `booked`, bản ghi `tickets` được tạo kèm mã QR.
+  3. `payment-service` gọi nội bộ `PATCH /internal/v1/bookings/:id/payment-result` sang `core-service` với header `X-Internal-Api-Key` $\rightarrow$ Booking chuyển sang `confirmed`, ghế chuyển sang `sold`, thời điểm thanh toán được lưu vào `payments.paid_at`, bản ghi `tickets` được tạo kèm mã QR.
   4. `core-service` gọi `POST /internal/v1/notifications/send-ticket` sang `notification-service` $\rightarrow$ Dịch vụ thông báo nhận yêu cầu (HTTP 202) và gửi email vé điện tử.
 - **Kịch bản Failure Path:**
-  - Nếu thanh toán thất bại (`simulateOutcome = failed`) hoặc hết hạn 10 phút $\rightarrow$ Ghế tự động hoàn lại trạng thái `available`, booking chuyển sang `failed`/`expired`.
+  - Nếu thanh toán thất bại (`simulateOutcome = failed`) hoặc hết hạn 10 phút $\rightarrow$ Ghế tự động hoàn lại trạng thái `available`, booking chuyển sang `cancelled`/`expired`.
 
 ### 2.2. Kiểm Thử Tranh Chấp & Giữ Ghế Đồng Thời (Concurrency & Atomic Seat Hold)
 
@@ -85,74 +85,89 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
 
 ## 4. Báo Cáo Tối Ưu Hiệu Năng & Trợ Năng Frontend Role B (B-08 / Issue #22)
 
-Trong phạm vi Issue #22, Role B đã hoàn thiện tối ưu hóa hiệu năng, giao diện responsive và các tiêu chuẩn trợ năng (a11y) trên toàn bộ các trang Khách hàng và Quản trị Admin:
+Trong phạm vi Issue #22, Role B đã triển khai tách bundle theo route, sửa lỗi trợ năng (a11y), đo thực tế bằng **Lighthouse 13.6.0 (Desktop)** và chụp ảnh minh chứng trên 3 viewport chuẩn (`360px`, `768px`, `1280px`). Toàn bộ bằng chứng gốc được lưu tại `docs/evidence/B-08/`.
 
-### 4.1. Ma Trận Kiểm Thử Responsive (360px - 768px - 1280px)
+### 4.1. Danh Sách Tối Ưu Đã Thực Hiện
 
-| Màn hình / Tính năng                                                 | Mobile (360px)                                                                                                        | Tablet (768px)                                                          | Desktop (1280px)                                                                   | Kết quả kiểm thử |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | :--------------: |
-| **Trang chủ & Danh mục Phim (`/`, `/movies`)**                       | Lưới phim 1 cột (`grid-cols-1`), thanh tìm kiếm co giãn linh hoạt, menu hamburger mobile.                             | Lưới phim 2-3 cột (`sm:grid-cols-2 md:grid-cols-3`), bộ lọc chia 2 cột. | Lưới phim 4 cột (`lg:grid-cols-4`), bộ lọc chia 4 cột đầy đủ, hero banner mở rộng. |  **ĐẠT (PASS)**  |
-| **Chi tiết Phim & Lịch chiếu (`/movies/:id`)**                       | Poster xếp dọc trên tiêu đề, tab ngày chiếu cuộn ngang mượt mà (`overflow-x-auto`), lưới giờ chiếu 2 cột.             | Poster chia 2 cột với thông tin phim, lưới giờ chiếu 4 cột.             | Khung thông tin rộng (`max-w-7xl`), lưới giờ chiếu 6 cột gom theo cụm rạp.         |  **ĐẠT (PASS)**  |
-| **Quản trị Phim & Suất chiếu (`/admin/movies`, `/admin/showtimes`)** | Bảng dữ liệu có thanh cuộn ngang `overflow-x-auto` không vỡ khung, modal form chiếm 100% màn hình có padding an toàn. | Bảng dữ liệu hiển thị rõ cột poster và trạng thái, bộ lọc chia 2 cột.   | Bảng dữ liệu mở rộng tối đa, đầy đủ thao tác nút chuyển trạng thái và sửa/xóa.     |  **ĐẠT (PASS)**  |
-| **Báo cáo Thống kê (`/admin/reports`)**                              | 4 thẻ KPI xếp dọc 1 cột, biểu đồ thanh tiến trình co giãn theo chiều ngang.                                           | 4 thẻ KPI chia 2 cột, bảng doanh thu theo rạp cuộn ngang an toàn.       | 4 thẻ KPI dàn hàng ngang 4 cột, biểu đồ doanh thu và bảng lấp đầy đầy đủ chi tiết. |  **ĐẠT (PASS)**  |
+1. **Tách bundle theo route (`frontend/src/app/router.jsx`, `frontend/src/app/AppProviders.jsx`):** Tách toàn bộ các trang thứ cấp (`DashboardLayout`, `AuthForm`, `ProfilePage`, `AdminCinemasPage`, `AdminRoomsPage`, `MovieListPage`, `MovieDetailPage`, `AdminMoviesPage`, `AdminShowtimesPage`, `AdminPricesPage`, `AdminReportsPage`, `TicketLookupPage`, `TicketDetailPage`, `SeatMapPreview`, `UiShowcase`, `CinemaPlaceholder`, `AdminPlaceholder`) qua helper `lazyNamed` (`React.lazy`) + `Suspense` với fallback dùng chung `<LoadingState />`, bảo toàn `<ProtectedRoute>` RBAC và giữ **một `<TicketSessionProvider>` duy nhất tại `AppProviders.jsx`** (cùng `QueryClientProvider` và `AuthProvider`); giữ `PublicLayout` và `HomePage` tải trực tiếp để tối ưu LCP trang chủ.
+2. **Tối ưu ảnh, chống Layout Shift & xử lý lỗi tải ảnh (`MoviePoster.jsx`, `MovieCard.jsx`, `MovieDetailPage.jsx`, `MovieSearchBar.jsx`, `AdminMoviesPage.jsx`, `01_movie_catalog.cjs`):** Tách component dùng chung `MoviePoster.jsx` (hỗ trợ cả chế độ `compact` cho thumbnail bảng quản trị & gợi ý tìm kiếm) có `width={300}` `height={450}` `decoding="async"` và fallback `onError` tự reset khi đổi `src`/route `:id`; bỏ `loading="lazy"` ở poster chính above-the-fold trên `MovieDetailPage` và gắn `fetchPriority="high"` để giữ CLS = `0`; thay thế URL poster bị hỏng của *Kung Fu Panda 4*.
+3. **Chuẩn hóa Modal & Trợ năng bàn phím (`dialog.jsx`, `dialog.test.jsx`, `AdminMoviesPage.jsx`, `AdminShowtimesPage.jsx`, `AdminPricesPage.jsx`, `MovieDetailPage.jsx`, `AdminCinemaPages.jsx`):** Thống nhất shared component `<Dialog>` (`@/components/ui/dialog`) trên nền **`@radix-ui/react-dialog`** theo phiên bản đã merge ở `main` (#79 / `ADR-015`), giữ nguyên API `open`/`onClose` và khung cuộn an toàn trên mobile `360px` (`w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto`, loại bỏ `max-h-[90vh]` dư ở modal phim/suất chiếu), bổ sung `<DialogDescription>` cho cả 5 modal Role B (bao gồm cảnh báo xóa phim ở `AdminMoviesPage`) để liên kết `aria-describedby` và tránh cảnh báo Radix, giữ `p-4 pr-12` + `break-words` trên Trailer modal để tên phim dài không đè nút đóng ở `360px`, hỗ trợ đầy đủ **initial focus**, **focus trap** (`Tab`/`Shift+Tab`, bỏ qua phần tử ẩn/`tabIndex=-1`), **focus restoration** khi đóng (kể cả fallback khi trigger bị unmount), phím `Escape` (không tự đóng khi thiếu `onClose`) và nút đóng `type="button"` có `aria-label`. Đã kiểm thử tự động trong `frontend/src/components/dialog.test.jsx`, `admin.test.jsx`, `movies.test.jsx`, `router.integration.test.jsx`, `search.keyboard.test.jsx` (**79/79 frontend tests PASS**) và kiểm tra trình duyệt Chrome thật ở viewport `360px`/`768px`/`1280px` trên cả 6 modal Role B/Role A.
+4. **Liên kết Label, Validation, Focus Ring, Combobox, Timezone & Tương phản WCAG AA (`PublicLayout.jsx`, `DashboardLayout.jsx`, `MovieSearchBar.jsx`, `MovieBadges.jsx`, `Admin*.jsx`, `HomePage.jsx`, `format.js`, `vietnam-time.js`):**
+   - Thêm skip-to-main link (`#main-content`), `aria-label` cho ô tìm kiếm nhanh và sửa heading footer từ `<h4>` sang `<h2>` đúng thứ tự phân cấp.
+   - Bổ sung `role="combobox"`, `aria-controls`, `aria-activedescendant`, điều hướng `ArrowUp`/`ArrowDown`/`Enter`/`Escape` và trạng thái lỗi `role="alert"` khi autocomplete gặp lỗi mạng cho `MovieSearchBar`; đồng bộ tìm kiếm BE (`movie.repository.js`) theo `title`/`genre`/`director`/`cast` và chuẩn hóa lọc/nhập/hiển thị ngày giờ theo `Asia/Ho_Chi_Minh` (`ADR-014`: `vietnamLocalInputToIso` ở `AdminShowtimesPage` và xác thực ngày lịch thực `isValidCalendarDate` ở Movie/Showtime/Report APIs để trả `400 VALIDATION_ERROR` cho ngày không tồn tại như `2026-02-30`, `2026-99-99`); thêm `role="tablist"`/`role="tab"`/`aria-selected` cho tab báo cáo ở `AdminReportsPage`.
+   - Gắn đầy đủ `htmlFor`/`id`, `aria-invalid`, thông báo lỗi inline cạnh trường nhập (bao gồm `releaseDate` ở `AdminMoviesPage` và validation đầy đủ trước submit ở `AdminShowtimesPage`) cùng `focus:ring-2` / `focus-visible` ring (kể cả nút drawer mobile trong `DashboardLayout`).
+   - Nâng tương phản màu đạt **WCAG AA (`>= 4.5:1`)**: nút `Đặt Vé` / `Xem Lịch Chiếu` (`bg-blue-700 text-white`), huy hiệu độ tuổi (`-700`), văn bản phụ ở footer (`text-slate-300` trên nền tối) và thay `text-slate-400` trên nền sáng bằng `text-slate-600` tại các trang/bảng/KPI Role B.
+5. **Xử lý Error State & Metadata (`HomePage.jsx`, `frontend/index.html`):** Hiển thị shared `<ErrorState onRetry={...} />` khi `getMovies` ở trang chủ lỗi thay vì hiển thị nhầm trạng thái rỗng; bổ sung `<meta name="description">` chuẩn SEO và inline SVG favicon loại bỏ lỗi console `404 favicon.ico`.
 
-### 4.2. Kiểm Thử Khả Năng Tiếp Cận & Trợ Năng (Accessibility / a11y)
+### 4.2. Ma Trận Kiểm Thử Responsive & Bằng Chứng Ảnh (`360px` – `768px` – `1280px`)
 
-- **Điều hướng bàn phím (Keyboard Navigation):**
-  - Mọi trường `input`, `select`, `button` đều nhận focus với viền sáng rõ ràng (`focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500`).
-  - Ô tìm kiếm autocomplete `MovieSearchBar` hỗ trợ phím `Escape` để đóng dropdown gợi ý ngay lập tức, phím `Enter` để submit tìm kiếm toàn bộ danh mục.
-  - Hỗ trợ click outside tự động đóng dropdown gợi ý phim và modal.
-- **Thuộc tính ARIA:**
-  - Bộ chọn trạng thái sử dụng `role="tablist"` và `role="tab"` kèm `aria-selected` phản ánh trạng thái kích hoạt.
-  - Autocomplete search sử dụng `aria-label="Tìm kiếm phim"`, `aria-autocomplete="list"`, `aria-expanded`, danh sách gợi ý mang `role="listbox"` và từng mục mang `role="option"`.
-  - Phân trang có `aria-label="Phân trang danh sách phim"` và `aria-current="page"`.
-- **Tối ưu hóa hình ảnh:**
-  - Toàn bộ thẻ `<img>` poster phim đều trang bị `loading="lazy"` để tối ưu thời gian tải trang và thuộc tính `alt` mô tả tên phim rõ ràng cho screen readers.
+*(Kiểm tra đầy đủ cả 3 viewport `360px`, `768px`, `1280px` cho cả trang khách hàng lẫn 4 trang quản trị + modal đang mở ở `360px` — toàn bộ đạt `scrollWidth <= innerWidth`, không tràn ngang).*
 
-### 4.3. Đo Lường Kích Thước Gói JavaScript (Bundle Size Target $\le 250\text{ KB}$)
+| Màn hình / Tính năng | Viewports đã chụp | Bằng chứng (`docs/evidence/B-08/`) | Kết quả |
+| --- | --- | --- | :-----: |
+| **Trang chủ (`/`)** | `360px`, `768px`, `1280px` | `home-360.png`, `home-768.png`, `home-1280.png` | **PASS** |
+| **Danh mục Phim (`/movies`)** | `360px`, `768px`, `1280px` | `movies-360.png`, `movies-768.png`, `movies-1280.png` | **PASS** |
+| **Chi tiết Phim & Lịch chiếu (`/movies/:id`)** | `360px`, `768px`, `1280px` | `movie-detail-360.png`, `movie-detail-768.png`, `movie-detail-1280.png` | **PASS** |
+| **Quản trị Phim (`/admin/movies` + Modal)** | `360px`, `768px`, `1280px` | `admin-movies-360.png`, `admin-movies-modal-360.png`, `admin-movies-768.png`, `admin-movies-1280.png` | **PASS** |
+| **Quản trị Suất chiếu (`/admin/showtimes`)** | `360px`, `768px`, `1280px` | `admin-showtimes-360.png`, `admin-showtimes-768.png`, `admin-showtimes-1280.png` | **PASS** |
+| **Quản trị Bảng giá (`/admin/prices`)** | `360px`, `768px`, `1280px` | `admin-prices-360.png`, `admin-prices-768.png`, `admin-prices-1280.png` | **PASS** |
+| **Báo cáo Thống kê (`/admin/reports`)** | `360px`, `768px`, `1280px` | `admin-reports-360.png`, `admin-reports-768.png`, `admin-reports-1280.png` | **PASS** |
 
-Theo yêu cầu của Issue #22, gói JavaScript ban đầu khi build production phải đảm bảo $\le 250\text{ KB}$ gzipped. Kết quả đo thực tế từ `npm run build` (Vite 8):
+### 4.3. Đo Lường Bundle Size Trước / Sau Tối Ưu (Target $\le 250\text{ KB}$ gzip)
 
-```text
-vite v8.3.8 building client environment for production...
-✓ 167 modules transformed.
-dist/index.html                   0.42 kB │ gzip:   0.29 kB
-dist/assets/index-Dl252R7w.css   51.10 kB │ gzip:   9.04 kB
-dist/assets/index-D-ehMRkB.js   490.43 kB │ gzip: 138.17 kB
-✓ built in 458ms
-```
+Kết quả thực tế từ `npm run build` (Vite 8.3.8) sau khi tách route lazy loading:
 
-👉 **Kết luận:** Kích thước JS gzipped ban đầu đạt **138.17 kB**, thấp hơn rất nhiều so với ngưỡng giới hạn **250 kB** (đáp ứng 100% mục tiêu hiệu năng).
+| Chỉ số | Trước tối ưu (`S-03`) | Sau tối ưu (`B-08`) | Mục tiêu | Kết quả |
+| --- | ---: | ---: | ---: | :--: |
+| Chunk entry chính (`index-*.js`) | 537.84 kB (`153.04 kB` gzip, cảnh báo > 500 kB) | **344.71 kB (`107.33 kB` gzip)** | $\le 250\text{ KB}$ gzip | **PASS** |
+| Tổng JS ban đầu cho trang `/` (`index` + `hooks` + `react` + runtime + `movie.api`) | `153.04 kB` gzip (1 chunk đơn) | **`138.61 kB` gzip** (đã tách 15+ route chunks) | $\le 250\text{ KB}$ gzip | **PASS** |
+| Cảnh báo Vite chunk > 500 kB | Có cảnh báo | **Không còn cảnh báo** | Không cảnh báo | **PASS** |
+
+### 4.4. Kết Quả Đo Thực Tế Lighthouse Desktop (Target Performance $\ge 80$)
+
+Đo thực tế trên bản production preview (`vite preview` kết nối PostgreSQL backend thật tại `http://127.0.0.1:4173/`) bằng **Lighthouse 13.6.0 (`--preset=desktop`)** — báo cáo JSON gốc ban đầu lưu tại `docs/evidence/B-08/lighthouse-home-desktop.json` và bản đo lại sau đồng bộ `main` (#79/#80/#85/#87/#89/#90) lưu tại `docs/evidence/B-08/lighthouse-home-integrated.json` (**0 lỗi console**, đã hết 404 `favicon.ico`):
+
+| Hạng mục / Chỉ số | Kết quả thực tế | Mục tiêu | Đánh giá |
+| --- | :---: | :---: | :---: |
+| **Performance** | **100 / 100** | $\ge 80$ | **PASS** |
+| **Accessibility** | **100 / 100** (0 lỗi audit) | WCAG AA | **PASS** |
+| **Best Practices** | **100 / 100** | — | **PASS** |
+| **SEO** | **92 / 100** | — | **PASS** |
+| First Contentful Paint (FCP) | **0.3 s** | — | Tốt |
+| Largest Contentful Paint (LCP) | **0.3 s** | — | Tốt |
+| Total Blocking Time (TBT) | **30 ms** | — | Tốt |
+| Cumulative Layout Shift (CLS) | **0** | $\le 0.1$ | Tốt |
+| Speed Index (SI) | **0.8 s** | — | Tốt |
+
+**Đo lại sau tích hợp `main` (#79) & hoàn thiện 5 modal Role B:** Lighthouse 13.6.0, desktop preset trên production preview kết nối backend PostgreSQL sandbox (`http://127.0.0.1:4173/`, một mẫu khi CPU rảnh): Performance **100/100**, Accessibility **100/100**, Best Practices **100/100**, SEO **92/100**, FCP `0.3 s`, LCP `0.3 s`, TBT `30 ms`, CLS `0`, SI `0.8 s`, **0 console errors**. Kết quả không đại diện đo tải hoặc môi trường production. Báo cáo thô: [lighthouse-home-integrated.json](evidence/B-08/lighthouse-home-integrated.json). Đã kiểm thử Browser QA thật (PostgreSQL + Express + SMTP capture local): tạo/sửa/xóa phim, tạo/trùng lịch `409`/mở bán suất chiếu, cập nhật bảng giá, báo cáo, RBAC `ProtectedRoute`, `Tab`/`Shift+Tab`/`Escape`/trả focus trên đủ 6 modal ở `360px` (gồm Trailer tên dài không đè nút đóng), và tra cứu vé OTP D-06 + huỷ phiên khi reload (`F5`). *(Lưu ý hành vi auth hiện tại của Role A trên `main`: reload `F5` trên `/admin/*` xóa `accessToken` trong bộ nhớ và chuyển về `/login`; sau khi đăng nhập lại, dữ liệu ghi xuống PostgreSQL hiển thị đầy đủ).*
 
 ---
 
 ## 5. Tổng Kết Nghiệm Thu Test Suites & Coverage Role B (B-09 / Issue #23)
 
-Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23 (sau khi hợp nhất PR #68 `fix/B-review-rbac`), toàn bộ bộ kiểm thử tự động trên `main` đã được chạy lại và lưu log thực tế tại `docs/evidence/B-09/`:
+Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23 — đã đồng bộ với `main` tại commit `d33916d` (sau khi hợp nhất `#81` `B-08`, `#80` `A-06`, `#82`/`#90` `C-01`, `#85` `D-06`, `#89` `A-04`), toàn bộ bộ kiểm thử tự động đã được chạy lại và lưu log thực tế tại `docs/evidence/B-09/` *(Issue `#23` vẫn giữ trạng thái `In progress` cho tới khi các hạng mục liên module `A-07`, `C-02`..`C-07` và nghiệm thu cuối `S-03`/`S-04`/`S-05` hoàn tất)*:
 
-### 5.1. Backend Test Suites (`108 / 108` Vitest PASS + `9 / 9` PostgreSQL Integration PASS)
+### 5.1. Backend Test Suites (`159 / 159` Vitest PASS + `16 / 16` PostgreSQL Integration PASS)
 
-- **Role B — Vitest (`72` tests, log tại `docs/evidence/B-09/backend-tests-and-coverage.txt`):**
-  1. `tests/movie.test.js` (`33` tests) – CRUD phim, tìm kiếm autocomplete, bộ lọc rạp/ngày/trạng thái, phân trang, timezone `Asia/Ho_Chi_Minh`, bảo vệ JWT/RBAC (`401`/`403`) cho thao tác Admin.
-  2. `tests/showtime.test.js` (`25` tests) – Quản lý suất chiếu, chống trùng lịch `+15p` (`409 SHOWTIME_OVERLAP`), chuyển trạng thái chặt (`422 INVALID_STATUS_TRANSITION`), chặn đổi phòng khi không ở `draft`/đã có ghế (`409 ROOM_CHANGE_NOT_ALLOWED`), bảng giá 3 loại ghế, kiểm tra phạm vi cụm rạp Manager (`403`).
-  3. `tests/report.test.js` (`14` tests) – Báo cáo doanh thu & tỷ lệ lấp đầy, từ chối đơn chưa thanh toán, phân quyền JWT/RBAC rạp (`Admin` vs `Manager`).
-- **Các module khác trên `main` — Vitest (`36` tests):**
-  - `tests/health.test.js` (`5`), `tests/auth.service.test.js` (`5`), `tests/auth.controller.test.js` (`7`), `tests/auth.routes.test.js` (`5`), `tests/ticket.contract.test.js` (`7`), `tests/ticket.issuance.test.js` (`2`), `tests/ticket.lookup.test.js` (`5`).
-- **PostgreSQL Integration Tests (`9 / 9` PASS trên DB `cinema_test`, log tại `docs/evidence/B-09/backend-integration.txt`):**
-  - `tests/integration/showtime.concurrency-check.mjs` (Role B) – xác minh khóa hàng `SELECT ... FOR UPDATE` chống trùng lịch đồng thời, luồng trạng thái chặt và bảo vệ ghế `held`/`booked` khi đổi phòng trên PostgreSQL thật.
-  - `tests/integration/ticket.db-check.mjs` & `tests/integration/ticket.issuance-check.mjs` (Role D).
+- **Role B — Vitest (`80` tests, log tại `docs/evidence/B-09/backend-tests-and-coverage.txt`):**
+  1. `tests/movie.test.js` (`37` tests) – CRUD phim, tìm kiếm autocomplete (`title`/`genre`/`director`/`cast`), bộ lọc rạp/ngày/trạng thái, kiểm tra ngày lịch hợp lệ (`400 VALIDATION_ERROR`), phân trang, timezone `Asia/Ho_Chi_Minh`, bảo vệ JWT/RBAC (`401`/`403`) cho thao tác Admin.
+  2. `tests/showtime.test.js` (`27` tests) – Quản lý suất chiếu, chống trùng lịch `+15p` (`409 SHOWTIME_OVERLAP`), chuyển trạng thái chặt (`422 INVALID_STATUS_TRANSITION`), chặn đổi phòng khi không ở `draft`/đã có ghế (`409 ROOM_CHANGE_NOT_ALLOWED`), bảng giá 3 loại ghế, kiểm tra phạm vi cụm rạp Manager (`403`), xác thực ngày lịch và khung giờ `Asia/Ho_Chi_Minh`.
+  3. `tests/report.test.js` (`16` tests) – Báo cáo doanh thu & tỷ lệ lấp đầy, từ chối đơn chưa thanh toán, phân quyền JWT/RBAC rạp (`Admin` vs `Manager`), xác thực ngày lịch `fromDate`/`toDate` theo `Asia/Ho_Chi_Minh`.
+- **Các module khác trên `main` (`d33916d`) — Vitest (`79` tests):**
+  - `tests/health.test.js` (`5`), `tests/auth.service.test.js` (`5`), `tests/auth.controller.test.js` (`7`), `tests/auth.routes.test.js` (`8`), `tests/auth.security.test.js` (`13`), `tests/auth.cookie.test.js` (`6`), `tests/auth.refresh.test.js` (`5`), `tests/cinema.test.js` (`11`), `tests/user.profile.test.js` (`2`), `tests/email.sender.test.js` (`2`), `tests/ticket.contract.test.js` (`8`), `tests/ticket.issuance.test.js` (`2`), `tests/ticket.lookup.test.js` (`5`).
+- **PostgreSQL Integration Tests trên `cinema_test` (`15 / 15` `test:integration` + `1 / 1` `test:d06:integration` = `16 / 16` PASS, log tại `docs/evidence/B-09/backend-integration.txt`):**
+  - `tests/integration/showtime.concurrency-check.mjs` (`1` test, Role B) – xác minh khóa hàng `SELECT ... FOR UPDATE` chống trùng lịch đồng thời, luồng trạng thái chặt và bảo vệ ghế `sold`/`held` khi đổi phòng trên PostgreSQL thật.
+  - Role A: `auth.db-check.mjs` (`1`), `auth.rollback-check.mjs` (`1`), `auth.security-check.mjs` (`1`), `cinema.db-check.mjs` (`1`).
+  - Role C: `booking.constraints-check.mjs` (`1`), `cancellation.intent-check.mjs` (`1`).
+  - Role D: `ticket.db-check.mjs` (`1`), `ticket.issuance-check.mjs` (`7`), `ticket.lookup-check.mjs` (`1`).
 
-### 5.2. Frontend Test Suites (`42 / 42` Vitest PASS trên `main`)
+### 5.2. Frontend Test Suites (`79 / 79` Vitest PASS trên `main` `d33916d`)
 
-Log thực tế lưu tại `docs/evidence/B-09/frontend-tests.txt`:
+Log thực tế và kết quả `npm run build` lưu tại `docs/evidence/B-09/frontend-tests.txt`:
 
-1. `src/lib/format.test.js` (`1` test) – Định dạng tiền tệ VND (`formatVnd`).
-2. `src/layouts/layouts.test.js` (`3` tests) – Định tuyến và cấu trúc `PublicLayout`, `DashboardLayout`.
-3. `src/features/movies/movies.test.jsx` (`15` tests) – API client, `MovieBadges`, `MovieCard`, `MovieFilters`, `MovieSearchBar`, router phim.
-4. `src/features/admin/admin.test.jsx` (`16` tests) – CRUD API client, `409 SHOWTIME_OVERLAP`, chuyển trạng thái, đọc động `cinemaId` từ JWT in-memory, render 4 trang Admin.
-5. `src/components/design-system.test.jsx` (`4` tests, Role A) và `src/features/tickets/ticket.api.test.js` (`3` tests, Role D).
-
-*(Lưu ý: PR #81 của `B-08` bổ sung thêm 3 test lazy route/a11y nâng tổng frontend tests lên `45 / 45` sau khi merge).*
+1. **Role B & Shared Layout/Router/Dialog (`54` tests):** `src/lib/format.test.js` (`3`), `src/layouts/layouts.test.js` (`4`), `src/features/movies/movies.test.jsx` (`17`), `src/features/movies/search.keyboard.test.jsx` (`2`), `src/features/admin/admin.test.jsx` (`21`), `src/components/dialog.test.jsx` (`6`), `src/app/router.integration.test.jsx` (`1`).
+2. **Role A & Shared AppProviders (`22` tests):** `src/app/AppProviders.test.jsx` (`2`), `src/components/design-system.test.jsx` (`4`), `src/features/auth/auth.api.test.js` (`2`), `src/features/auth/auth.session.test.jsx` (`2`), `src/features/auth/auth.cookie-session.test.jsx` (`2`), `src/features/auth/auth.ui.test.jsx` (`5`), `src/features/cinema/cinema.api.test.js` (`2`), `src/features/cinema/cinema.ui.test.jsx` (`3`).
+3. **Role D (`3` tests):** `src/features/tickets/ticket.api.test.js` (`3`).
 
 ---
 
@@ -160,24 +175,26 @@ Log thực tế lưu tại `docs/evidence/B-09/frontend-tests.txt`:
 
 ### 6.1. Độ Phủ Mã Nguồn Backend (Code Coverage Target $\ge 60\%$)
 
-Đo thực tế trên `backend/` bằng `@vitest/coverage-v8` (`vitest run --coverage`, loại trừ `src/server.js`), log đầy đủ tại `docs/evidence/B-09/backend-tests-and-coverage.txt`:
+Đo thực tế trên `main` (`d33916d`) tại `backend/` bằng `@vitest/coverage-v8` (`vitest run --coverage --coverage.provider=v8 --coverage.include="src/**/*.js" --coverage.exclude="src/server.js"`), log đầy đủ tại `docs/evidence/B-09/backend-tests-and-coverage.txt`:
 
-| Phạm vi / Module | Statements | Branches | Functions | Lines | Đánh giá ($\ge 60\%$ Lines & Stmts) |
+| Phạm vi / Module | Statements | Branches | Functions | Lines | Đánh giá (Target $\ge 60\%$) |
 | --- | ---: | ---: | ---: | ---: | --- |
-| **`src/modules/movie` (Role B)** | **74.34%** | **65.67%** | **70.00%** | **74.28%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
-| **`src/modules/report` (Role B)** | **68.98%** | 42.57% | **68.18%** | **70.19%** | **Đạt Lines/Stmts/Funcs** (`Branches < 60%`) |
-| **`src/modules/showtime` (Role B)** | **60.36%** | 52.75% | 55.17% | **61.29%** | **Đạt Lines & Stmts** (`Branches/Funcs < 60%`) |
-| **`src/middleware/auth.middleware.js` (RBAC)** | **78.26%** | **75.55%** | **100.00%** | **85.36%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
-| **Toàn bộ Backend (`All files`)** | 59.32% | 48.42% | 57.92% | **60.60%** | **Đạt theo Lines (`60.60%`)**; Stmts/Branches/Funcs `< 60%` do module của Role khác chưa có unit test |
+| **`src/modules/movie` (Role B)** | **84.26%** | **76.08%** | **84.37%** | **85.08%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
+| **`src/modules/report` (Role B)** | **81.70%** | 55.44% | **82.60%** | **83.33%** | **Đạt Stmts/Funcs/Lines** (`Branches 55.44% < 60%`) |
+| **`src/modules/showtime` (Role B)** | **64.85%** | 56.29% | **62.06%** | **65.68%** | **Đạt Stmts/Funcs/Lines** (`Branches 56.29% < 60%`) |
+| **`src/middleware/auth.middleware.js` (RBAC)** | **81.25%** | **75.75%** | **100.00%** | **83.33%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
+| **`src/utils/vietnam-time.js` (UTC+7)** | **91.66%** | **85.71%** | **100.00%** | **100.00%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
+| **Toàn bộ Backend (`All files`)** | **60.30%** | 50.25% | **60.21%** | **61.99%** | **Đạt Stmts/Funcs/Lines (`>= 60%`)**; **`Branches 50.25% < 60%`** (các module của Role khác chưa có đủ unit test nhánh) |
 
-*(Lưu ý kỹ thuật: các file `*.repository.js` có 0% trong Vitest unit test vì dùng mock repository, nhưng `showtime.repository.js` đã được kiểm thử trực tiếp trên PostgreSQL thật trong `tests/integration/showtime.concurrency-check.mjs`).*
+*(Lưu ý kỹ thuật: các file `*.repository.js` chỉ được phủ một phần trong Vitest unit test vì phần lớn unit test mock repository để cô lập tầng service/controller; riêng `showtime.repository.js` được kiểm chứng đầy đủ trên PostgreSQL thật trong `tests/integration/showtime.concurrency-check.mjs`).*
 
 ### 6.2. Đo Thời Gian Phản Hồi API Danh Sách Phim (Target $< 200\text{ ms}$) & Tổng Hợp B-09
 
-- **Latency `GET /api/v1/movies?page=1&limit=10` trên PostgreSQL thật (`cinema_dev`, 20 mẫu, log tại `docs/evidence/B-09/movie-api-latency.txt`):**
-  - `min`: **4.79 ms** · `avg`: **7.15 ms** · `p95`: **21.87 ms** · `max`: **21.87 ms** (đạt mục tiêu **$< 200\text{ ms}$** theo `docs/requirements.md` §7.3).
-- **Hiệu năng & Trợ năng Frontend (`B-08` / PR #81):** Lighthouse 13.6.0 Desktop đạt **Performance 100/100** ($\ge 80$), **Accessibility 100/100**, **CLS 0**, chunk JS chính giảm xuống **344.56 kB (`107.68 kB` gzip $\le 250\text{ KB}$)** kèm 17 ảnh responsive tại `docs/evidence/B-08/` (sẽ hợp nhất vào `main` khi PR #81 merge).
-- **Tổng hợp PR/commits, bài học kỹ thuật, nội dung thuyết minh vấn đáp & các mục đang chờ Role A/C:** Xem chi tiết tại `docs/evidence/B-09/README.md`.
+- **Latency `GET /api/v1/movies?page=1&limit=10` (`main` `d33916d`, log tại `docs/evidence/B-09/movie-api-latency.txt`):**
+  - `min`: **2.56 ms** · `avg`: **3.56 ms** · `p95`: **5.45 ms** · `max`: **8.20 ms** (đạt mục tiêu **$< 200\text{ ms}$** theo `docs/requirements.md` §7.3).
+  - *Phạm vi đo:* `20` request tuần tự từ một client nội bộ (`127.0.0.1`) tới Express + PostgreSQL 17 `cinema_dev` trên máy phát triển (sau 1 lượt warmup); **không** phải kết quả load testing đồng thời hay hiệu năng môi trường cloud production.
+- **Hiệu năng & Trợ năng Frontend (`B-08` / PR #81 — đã merge vào `main` `d33916d`):** Lighthouse 13.6.0 Desktop (`docs/evidence/B-08/lighthouse-home-integrated.json`) đạt **Performance 100/100** ($\ge 80$), **Accessibility 100/100**, **Best Practices 100/100**, **SEO 92/100**, **CLS 0**, chunk JS chính `index-*.js` đạt **344.71 kB (`107.33 kB` gzip $\le 250\text{ KB}$)** kèm 17 ảnh responsive tại `docs/evidence/B-08/`.
+- **Tổng hợp PR/commits, bài học kỹ thuật, nội dung thuyết minh vấn đáp & các mục liên module còn chờ (`A-07`, `C-02`..`C-07`):** Xem chi tiết tại `docs/evidence/B-09/README.md`.
 
 ## 7. S-03 – Core Modules Integration Verification
 

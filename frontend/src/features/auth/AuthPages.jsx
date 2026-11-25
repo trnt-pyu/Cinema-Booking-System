@@ -1,0 +1,228 @@
+import { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Input } from "@/components/ui/input.jsx";
+import { Button } from "@/components/ui/button.jsx";
+import { authRequest, request } from "./auth.api.js";
+import { useAuth } from "./AuthProvider.jsx";
+import { useQuery } from "@tanstack/react-query";
+import { LoadingState } from "@/components/common/LoadingState.jsx";
+import { ErrorState } from "@/components/common/ErrorState.jsx";
+
+const email = z.string().trim().email("Email không hợp lệ");
+const loginSchema = z.object({
+  email,
+  password: z.string().min(1, "Vui lòng nhập mật khẩu"),
+});
+const registerSchema = z.object({
+  email,
+  password: z
+    .string()
+    .min(8, "Mật khẩu cần ít nhất 8 ký tự")
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
+      "Cần chữ hoa, chữ thường và chữ số",
+    ),
+});
+const verifySchema = z.object({
+  email,
+  code: z.string().regex(/^\d{6}$/, "Mã xác thực gồm 6 chữ số"),
+});
+const errorsText = {
+  EMAIL_NOT_VERIFIED: "Email chưa được xác thực.",
+  UNAUTHORIZED: "Email hoặc mật khẩu không đúng.",
+  CONFLICT: "Email đã được đăng ký.",
+  INVALID_CODE: "Mã xác thực không đúng hoặc đã hết hạn.",
+  NOTIFICATION_UNAVAILABLE:
+    "Không thể gửi email xác thực. Vui lòng thử lại sau.",
+};
+function Shell({ title, children }) {
+  return (
+    <section className="mx-auto my-10 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <h1 className="mb-6 text-2xl font-bold text-slate-900">{title}</h1>
+      {children}
+    </section>
+  );
+}
+function Message({ error }) {
+  return error ? (
+    <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+      {errorsText[error.code] || error.message || "Không thể kết nối dịch vụ."}
+    </p>
+  ) : null;
+}
+export function AuthForm({ mode }) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const auth = useAuth();
+  const [error, setError] = useState(null);
+  const schema =
+    mode === "register"
+      ? registerSchema
+      : mode === "verify"
+        ? verifySchema
+        : loginSchema;
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      email: location.state?.email || "",
+      password: "",
+      code: "",
+    },
+  });
+  const submit = handleSubmit(async (values) => {
+    setError(null);
+    try {
+      if (mode === "login") {
+        await auth.login(values.email, values.password);
+        const from = location.state?.from;
+        navigate(
+          typeof from === "string" &&
+            from.startsWith("/") &&
+            !from.startsWith("//") &&
+            !from.includes("\\")
+            ? from
+            : "/profile",
+          { replace: true },
+        );
+      } else if (mode === "register") {
+        await authRequest("/auth/register", {
+          email: values.email,
+          password: values.password,
+        });
+        navigate("/verify-email", {
+          state: { email: values.email, registered: true },
+        });
+      } else {
+        await authRequest("/auth/verify-email", {
+          email: values.email,
+          code: values.code,
+        });
+        navigate("/login", { state: { email: values.email, verified: true } });
+      }
+    } catch (e) {
+      setError(e);
+    }
+  });
+  const title =
+    mode === "register"
+      ? "Tạo tài khoản"
+      : mode === "verify"
+        ? "Xác thực email"
+        : "Đăng nhập";
+  return (
+    <Shell title={title}>
+      {location.state?.logoutError && (
+        <p role="alert" className="mb-4 text-sm text-red-700">
+          Không thể thu hồi phiên trên máy chủ. Phiên cục bộ đã kết thúc.
+        </p>
+      )}
+      {location.state?.registered && (
+        <p role="status" className="mb-4 text-sm text-emerald-700">
+          Mã xác thực đã được gửi. Kiểm tra email của bạn.
+        </p>
+      )}
+      {location.state?.verified && (
+        <p role="status" className="mb-4 text-sm text-emerald-700">
+          Email đã được xác thực. Bạn có thể đăng nhập.
+        </p>
+      )}
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <Message error={error} />
+        <Input
+          id="auth-email"
+          type="email"
+          label="Email"
+          autoComplete="email"
+          error={errors.email?.message}
+          {...register("email")}
+        />
+        {mode === "verify" ? (
+          <Input
+            id="auth-code"
+            label="Mã xác thực"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            error={errors.code?.message}
+            {...register("code")}
+          />
+        ) : (
+          <Input
+            id="auth-password"
+            type="password"
+            label="Mật khẩu"
+            autoComplete={
+              mode === "register" ? "new-password" : "current-password"
+            }
+            error={errors.password?.message}
+            {...register("password")}
+          />
+        )}
+        <Button type="submit" disabled={isSubmitting} className="w-full">
+          {isSubmitting ? "Đang xử lý…" : title}
+        </Button>
+      </form>
+      <p className="mt-5 text-sm text-slate-600">
+        {mode === "login" ? (
+          <>
+            Chưa có tài khoản?{" "}
+            <Link className="text-blue-700 underline" to="/register">
+              Đăng ký
+            </Link>{" "}
+            ·{" "}
+            <Link className="text-blue-700 underline" to="/verify-email">
+              Xác thực email
+            </Link>
+          </>
+        ) : (
+          <>
+            Đã có tài khoản?{" "}
+            <Link className="text-blue-700 underline" to="/login">
+              Đăng nhập
+            </Link>
+          </>
+        )}
+      </p>
+    </Shell>
+  );
+}
+export function ProfilePage() {
+  const { token, user } = useAuth();
+  const query = useQuery({
+    queryKey: ["profile", user?.id],
+    queryFn: () => request("/users/me", { token }),
+    enabled: !!token,
+  });
+  return (
+    <Shell title="Hồ sơ tài khoản">
+      {query.isError ? (
+        <ErrorState message={query.error?.message} onRetry={query.refetch} />
+      ) : !query.data ? (
+        <LoadingState message="Đang tải hồ sơ…" />
+      ) : (
+        <dl className="space-y-3 text-sm">
+          <div>
+            <dt className="text-slate-500">Email</dt>
+            <dd>{query.data.email}</dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">Vai trò</dt>
+            <dd>{query.data.role}</dd>
+          </div>
+          <div>
+            <dt className="text-slate-500">Xác thực email</dt>
+            <dd>
+              {query.data.emailVerified ? "Đã xác thực" : "Chưa xác thực"}
+            </dd>
+          </div>
+        </dl>
+      )}
+    </Shell>
+  );
+}

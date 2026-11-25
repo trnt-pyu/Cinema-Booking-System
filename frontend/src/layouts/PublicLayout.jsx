@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { NavLink, Link, Outlet, useNavigate } from 'react-router';
+import { useAuth } from '../features/auth/AuthProvider.jsx';
 
 export function PublicLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const [logoutError, setLogoutError] = useState(false);
+  const signOut = async () => { try { await logout(); setLogoutError(false); navigate('/login'); } catch { setLogoutError(true); } };
 
   const navLinks = [
     { to: '/', label: 'Trang chủ', end: true },
@@ -17,6 +21,12 @@ export function PublicLayout() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-blue-700 focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"
+      >
+        Chuyển tới nội dung chính
+      </a>
       {/* Top Banner / Announcement */}
       <div className="bg-slate-900 text-slate-300 text-xs py-1.5 px-4 text-center">
         <span>🎬 Hệ thống đặt vé Cinema Ticket Booking – Trải nghiệm điện ảnh đỉnh cao</span>
@@ -40,7 +50,7 @@ export function PublicLayout() {
             </Link>
 
             {/* Desktop Navigation */}
-            <nav className="hidden md:flex items-center gap-1" aria-label="Điều hướng chính">
+            <nav className="hidden lg:flex items-center gap-1" aria-label="Điều hướng chính">
               {navLinks.map((item) => (
                 <NavLink
                   key={item.to}
@@ -74,16 +84,18 @@ export function PublicLayout() {
               >
                 <input
                   type="text"
+                  aria-label="Tìm kiếm nhanh phim và rạp"
                   placeholder="Tìm phim, rạp..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-48 pl-8 pr-3 py-1.5 text-xs bg-slate-100 rounded-full border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
+                  className="w-48 pl-8 pr-3 py-1.5 text-xs bg-slate-100 rounded-full border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition"
                 />
-                <svg className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </form>
 
+              {user ? <><Link to="/profile" className="max-w-48 truncate text-sm text-blue-700">{user.email}</Link><button type="button" onClick={signOut} className="text-sm text-slate-700 underline">Đăng xuất</button></> : <Link to="/login" className="text-sm text-blue-700 underline">Đăng nhập</Link>}
               {/* Admin Portal Link */}
               <Link
                 to="/admin"
@@ -98,7 +110,7 @@ export function PublicLayout() {
             </div>
 
             {/* Mobile Hamburger Button */}
-            <div className="flex md:hidden items-center gap-2">
+            <div className="flex lg:hidden items-center gap-2">
               <Link
                 to="/admin"
                 className="px-2.5 py-1 text-xs font-semibold rounded bg-slate-100 text-slate-700"
@@ -108,7 +120,7 @@ export function PublicLayout() {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus:outline-none"
+                className="p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
                 aria-label="Mở menu"
                 aria-expanded={mobileMenuOpen}
               >
@@ -128,7 +140,7 @@ export function PublicLayout() {
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-white px-4 pt-2 pb-4 space-y-1 shadow-lg">
+          <div className="lg:hidden border-t border-slate-200 bg-white px-4 pt-2 pb-4 space-y-1 shadow-lg">
             {navLinks.map((item) => (
               <NavLink
                 key={item.to}
@@ -147,6 +159,7 @@ export function PublicLayout() {
               </NavLink>
             ))}
             <div className="pt-2 border-t border-slate-100 mt-2">
+              {user ? <><Link to="/profile" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2">Hồ sơ</Link><button type="button" onClick={() => { setMobileMenuOpen(false); void signOut(); }} className="px-3 py-2">Đăng xuất</button></> : <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2">Đăng nhập</Link>}
               <Link
                 to="/admin"
                 onClick={() => setMobileMenuOpen(false)}
@@ -159,8 +172,9 @@ export function PublicLayout() {
         )}
       </header>
 
+      {logoutError && <p role="alert" className="mx-auto mt-4 max-w-7xl px-4 text-sm text-red-700">Không thể thu hồi phiên trên máy chủ. Phiên cục bộ đã kết thúc.</p>}
       {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Outlet />
       </main>
 
@@ -181,7 +195,7 @@ export function PublicLayout() {
 
             {/* Col 2 */}
             <div>
-              <h4 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Khám Phá</h4>
+              <h2 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Khám Phá</h2>
               <ul className="space-y-2 text-xs">
                 <li><Link to="/movies" className="hover:text-white transition">Phim đang chiếu</Link></li>
                 <li><Link to="/movies" className="hover:text-white transition">Phim sắp chiếu</Link></li>
@@ -192,7 +206,7 @@ export function PublicLayout() {
 
             {/* Col 3 */}
             <div>
-              <h4 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Quy Định & Hỗ Trợ</h4>
+              <h2 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Quy Định & Hỗ Trợ</h2>
               <ul className="space-y-2 text-xs">
                 <li><span className="hover:text-white transition cursor-pointer">Điều khoản sử dụng</span></li>
                 <li><span className="hover:text-white transition cursor-pointer">Chính sách thanh toán</span></li>
@@ -203,9 +217,9 @@ export function PublicLayout() {
 
             {/* Col 4 */}
             <div>
-              <h4 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Thông Tin Dự Án</h4>
-              <p className="text-xs text-slate-400 mb-2">Đồ án môn học · Nhóm 4 thành viên</p>
-              <div className="text-[11px] text-slate-500 space-y-1">
+              <h2 className="text-xs font-semibold text-white uppercase tracking-wider mb-3">Thông Tin Dự Án</h2>
+              <p className="text-xs text-slate-300 mb-2">Đồ án môn học · Nhóm 4 thành viên</p>
+              <div className="text-[11px] text-slate-300 space-y-1">
                 <p>• Role A: Authentication & Cinema</p>
                 <p>• Role B: Movie, Showtime & Layout</p>
                 <p>• Role C: Booking & Payment</p>
@@ -214,7 +228,7 @@ export function PublicLayout() {
             </div>
           </div>
 
-          <div className="mt-8 pt-6 border-t border-slate-800 text-center text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
+          <div className="mt-8 pt-6 border-t border-slate-800 text-center text-xs text-slate-300 flex flex-col sm:flex-row items-center justify-between gap-2">
             <span>© 2026 Cinema Ticket Booking System. Mọi quyền được bảo lưu.</span>
             <span>Múi giờ: Asia/Ho_Chi_Minh · Tiền tệ: VND</span>
           </div>

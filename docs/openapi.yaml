@@ -113,11 +113,15 @@ paths:
                     properties:
                       email: { type: string, format: email }
                       emailVerified: { type: boolean, example: true }
-        "400": { $ref: "#/components/responses/ValidationError" }
+        "400":
+          description: Dữ liệu không hợp lệ (VALIDATION_ERROR) hoặc mã xác thực sai, hết hạn hay đã dùng (INVALID_CODE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/auth/login:
     post:
-      summary: Đăng nhập lấy cặp Access Token và Refresh Token
+      summary: Đăng nhập lấy Access Token và cookie refresh HttpOnly
       security: []
       requestBody:
         required: true
@@ -131,7 +135,7 @@ paths:
                 password: { type: string }
       responses:
         "200":
-          description: Đăng nhập thành công
+          description: Đăng nhập thành công; Set-Cookie chứa refresh token HttpOnly, SameSite=Strict.
           content:
             application/json:
               schema:
@@ -140,6 +144,7 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/AuthTokens"
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
 
@@ -147,18 +152,14 @@ paths:
     post:
       summary: Đổi Refresh Token lấy Access Token mới (kèm rotation)
       security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [refreshToken]
-              properties:
-                refreshToken: { type: string }
+      parameters:
+        - { in: header, name: X-Session-User, required: true, schema: { type: string, format: uuid }, description: User ID trả về khi đăng nhập; ngăn tab dùng phiên của tài khoản khác. }
+      description: |
+        Gửi cookie cinema_refresh cùng Origin hoặc Referer khớp FRONTEND_ORIGIN.
+        Mỗi lần đổi cấp cookie mới và thu hồi token cũ; dùng lại thu hồi chuỗi kế thừa.
       responses:
         "200":
-          description: Cấp token mới thành công
+          description: Cấp access token và Set-Cookie refresh token mới.
           content:
             application/json:
               schema:
@@ -167,24 +168,16 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/AuthTokens"
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
 
   /api/v1/auth/logout:
     post:
       summary: Đăng xuất và thu hồi Refresh Token
       security: []
-      description: |
-        Xác thực bằng chính `refreshToken` trong request body (refresh-token revocation),
-        không yêu cầu Bearer Access Token. Trả `401` nếu token không tồn tại hoặc đã bị thu hồi.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [refreshToken]
-              properties:
-                refreshToken: { type: string }
+      description: Thu hồi refresh token trong cookie; yêu cầu Origin hoặc Referer khớp FRONTEND_ORIGIN.
+      parameters:
+        - { in: header, name: X-Session-User, required: true, schema: { type: string, format: uuid } }
       responses:
         "200":
           description: Đăng xuất thành công
@@ -214,13 +207,26 @@ paths:
                 type: object
                 properties:
                   data: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/cinemas:
     get:
-      summary: Lấy danh sách toàn bộ cụm rạp
+      summary: Lấy danh sách cụm rạp (phân trang, tìm kiếm)
       security: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+        - name: q
+          in: query
+          schema: { type: string }
       responses:
-        "200":
+        '200':
           description: Danh sách cụm rạp
           content:
             application/json:
@@ -229,7 +235,9 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: "#/components/schemas/Cinema" }
+                    items: { $ref: '#/components/schemas/Cinema' }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ValidationError' }
     post:
       summary: Thêm mới cụm rạp (Admin)
       requestBody:
@@ -240,11 +248,95 @@ paths:
               type: object
               required: [name, address]
               properties:
-                name: { type: string }
-                address: { type: string }
+                name: { type: string, minLength: 1, maxLength: 255 }
+                address: { type: string, minLength: 1, maxLength: 500 }
       responses:
-        "201":
+        '201':
           description: Tạo cụm rạp thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+
+  /api/v1/cinemas/{cinemaId}:
+    get:
+      summary: Chi tiết cụm rạp
+      security: []
+      parameters:
+        - name: cinemaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Thông tin cụm rạp
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    patch:
+      summary: Cập nhật cụm rạp (Admin)
+      parameters:
+        - name: cinemaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: { type: string, minLength: 1, maxLength: 255 }
+                address: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Cinema' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    delete:
+      summary: Xóa cụm rạp (Admin)
+      parameters:
+        - name: cinemaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Xóa thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
 
   /api/v1/cinemas/{cinemaId}/rooms:
     get:
@@ -256,7 +348,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        "200":
+        '200':
           description: Danh sách phòng chiếu
           content:
             application/json:
@@ -265,7 +357,118 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: "#/components/schemas/Room" }
+                    items: { $ref: '#/components/schemas/Room' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    post:
+      summary: Tạo phòng chiếu trong rạp (Admin)
+      parameters:
+        - name: cinemaId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        '201':
+          description: Tạo phòng thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Room' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+
+  /api/v1/rooms:
+    get:
+      summary: Lấy phòng chiếu theo rạp (alias tương thích)
+      security: []
+      parameters:
+        - in: query
+          name: cinemaId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Danh sách phòng chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Room' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+
+  /api/v1/rooms/{roomId}:
+    patch:
+      summary: Cập nhật phòng chiếu (Admin)
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        '200':
+          description: Cập nhật thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Room' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+    delete:
+      summary: Xóa phòng chiếu (Admin)
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Xóa thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message: { type: string }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
 
   /api/v1/rooms/{roomId}/seats:
     get:
@@ -277,7 +480,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        "200":
+        '200':
           description: Sơ đồ ghế cấu hình
           content:
             application/json:
@@ -286,7 +489,57 @@ paths:
                 properties:
                   data:
                     type: array
-                    items: { $ref: "#/components/schemas/Seat" }
+                    items: { $ref: '#/components/schemas/Seat' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+    put: &replaceSeatsOperation
+      summary: Thay thế sơ đồ ghế của phòng (Admin)
+      description: Chỉ cho phép khi phòng chưa có lịch chiếu. Ghế đôi phải khai báo id và couplePairId liên kết hai chiều trong cùng payload; không được trùng hàng/số ghế hoặc ID.
+      parameters:
+        - name: roomId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seats]
+              properties:
+                seats:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [rowLabel, seatNumber]
+                    properties:
+                      id: { type: string, format: uuid, description: Bắt buộc cho ghế đôi }
+                      couplePairId: { type: string, format: uuid, description: ID ghế đôi đối ứng trong cùng phòng }
+                      rowLabel: { type: string, minLength: 1, maxLength: 8 }
+                      seatNumber: { type: integer, minimum: 1, maximum: 2147483647 }
+                      seatType: { type: string, enum: [standard, vip, couple], default: standard }
+      responses:
+        '200':
+          description: Cập nhật sơ đồ ghế thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Seat' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '409': { $ref: '#/components/responses/ConflictError' }
+    post:
+      <<: *replaceSeatsOperation
+      summary: Thay thế sơ đồ ghế (alias POST tương thích)
 
   # ==========================================
   # Role B - Movies, Showtimes, Prices & Reports
@@ -850,12 +1103,21 @@ paths:
   /api/v1/bookings:
     post:
       summary: Tạo đơn đặt vé, khóa ghế nguyên tử trong 10 phút
-      security: []
+      description: |
+        Customer gửi Bearer JWT để gắn booking với tài khoản; Guest không gửi JWT và phải cung cấp guestInfo.
+        Response guestCheckoutToken chỉ dùng cho Guest thanh toán booking vừa tạo. JWT lỗi không được hạ cấp thành Guest.
+      security:
+        - bearerAuth: []
+        - {}
       requestBody:
+        description: Guest phải cung cấp guestInfo; Customer được xác định từ JWT.
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/BookingCreateInput" }
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/CustomerBookingCreateInput"
+                - $ref: "#/components/schemas/GuestBookingCreateInput"
       responses:
         "201":
           description: Đã tạo đơn và giữ ghế 10 phút
@@ -864,13 +1126,14 @@ paths:
               schema:
                 type: object
                 properties:
-                  data: { $ref: "#/components/schemas/BookingResult" }
+                  data: { $ref: "#/components/schemas/BookingCreateResult" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "409":
           description: Ghế đã có người giữ hoặc đã bán
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
 
   /api/v1/bookings/me:
     get:
@@ -881,8 +1144,8 @@ paths:
 
   /api/v1/bookings/{referenceCode}:
     get:
-      summary: Tra cứu chi tiết đơn đặt vé theo mã tham chiếu
-      security: []
+      summary: Customer tra cứu booking thuộc quyền sở hữu
+      description: Requires a valid Customer JWT. The server verifies bookings.user_id equals the authenticated user ID. Guests must use D-06 OTP lookup.
       parameters:
         - name: referenceCode
           in: path
@@ -890,32 +1153,123 @@ paths:
           schema: { type: string }
       responses:
         "200":
-          description: Thông tin đơn vé
+          description: Thông tin booking của chính Customer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/BookingDetail"
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
 
   /api/v1/bookings/{id}/cancel:
     post:
       summary: Khách yêu cầu hủy vé (yêu cầu trước giờ chiếu >= 120 phút)
+      description: |
+        Customer phải dùng Bearer JWT và là chủ booking; OTP Guest không thể thay thế quyền sở hữu JWT của Customer.
+        Guest chỉ được hủy booking không có user_id và phải gửi challenge D-06 trực tiếp; không gọi lookup-verify trước.
+        OTP HMAC, giới hạn 5 lần/challenge và rate limit 25 lần/IP, 7 lần/challenge trong 15 phút theo D-06.
+        Thất bại OTP phải được ghi nhận bền vững độc lập với transaction hủy. Refund dùng intent bền vững và khóa idempotency refund:<paymentId>;
+        check-in bị chặn trong khi intent đang xử lý. Trả 202 khi đang chờ refund; chỉ hoàn tất hủy và giải phóng ghế sau khi Payment xác nhận refund.
+        Timeout hoặc kết quả chưa xác định phải giữ intent refund_pending. Chỉ dùng failed khi Payment Service xác nhận dứt khoát không có refund;
+        trường hợp này trả REFUND_FAILED, giữ Booking confirmed, Payment succeeded và Ticket valid, đồng thời cho phép check-in.
+        Không tự động thử refund lại cho intent failed. Chuyển intent sang completed cùng transaction cập nhật Payment refunded,
+        Booking cancelled, Ticket cancelled và Seat available.
+      security:
+        - bearerAuth: []
+        - {}
       parameters:
         - name: id
           in: path
           required: true
           schema: { type: string, format: uuid }
       requestBody:
-        description: Thông tin xác minh chính chủ tùy chọn (bắt buộc cho Guest không có JWT)
+        description: Guest bắt buộc gửi đủ lookupId và code; Customer xác thực bằng JWT và có thể bỏ body.
         required: false
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                referenceCode: { type: string, example: BK-20261115-8891 }
-                email:
-                  { type: string, format: email, example: guest@example.com }
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [lookupId, code]
+                  properties:
+                    lookupId: { type: string, format: uuid }
+                    code: { type: string, pattern: '^[0-9]{6}$' }
+                - type: object
+                  additionalProperties: false
+                  maxProperties: 0
       responses:
         "200":
           description: Hủy vé và kích hoạt hoàn tiền thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [bookingId, status, paymentStatus, refundedAt]
+                    properties:
+                      bookingId: { type: string, format: uuid }
+                      status: { type: string, enum: [cancelled] }
+                      paymentStatus: { type: string, enum: [refunded] }
+                      refundedAt: { type: string, format: date-time }
+        "202":
+          description: Đã lưu ý định hủy; đang chờ Payment Service xác nhận refund. Booking và ghế chưa được giải phóng.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [bookingId, cancellationStatus]
+                    properties:
+                      bookingId: { type: string, format: uuid }
+                      cancellationStatus: { type: string, enum: [refund_pending] }
+        "400":
+          description: VALIDATION_ERROR hoặc INVALID_OR_EXPIRED_CODE
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: INVALID_BOOKING_ACCESS; OTP Guest không thể hủy booking Customer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "401":
+          description: Customer JWT thiếu hoặc không hợp lệ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: BOOKING_NOT_FOUND
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: ALREADY_CANCELLED, TICKET_ALREADY_CHECKED_IN, CANCELLATION_IN_PROGRESS hoặc CANCELLATION_PAYMENT_MISMATCH
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "422":
-          description: Đã quá thời hạn hủy vé (< 120 phút trước giờ chiếu)
+          description: CANCELLATION_TOO_CLOSE hoặc REFUND_FAILED (Payment xác nhận dứt khoát không có refund)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429":
+          description: RATE_LIMITED theo D-06 OTP policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503":
+          description: CANCELLATION_UNAVAILABLE; không thể lưu intent nên không gửi refund hoặc giải phóng ghế
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -926,7 +1280,10 @@ paths:
   /api/v1/payments/process:
     post:
       summary: Xử lý thanh toán giả lập với Idempotency-Key
-      security: []
+      description: Customer must own the booking through JWT. Guest must provide a short-lived guestCheckoutToken scoped to payment:process.
+      security:
+        - bearerAuth: []
+        - guestCheckoutToken: []
       parameters:
         - name: Idempotency-Key
           in: header
@@ -951,15 +1308,32 @@ paths:
       responses:
         "200":
           description: Thanh toán thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PaymentResult"
         "400":
           description: Thanh toán thất bại hoặc dữ liệu không hợp lệ
+        "401":
+          description: Thiếu JWT hoặc Guest Checkout Token
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "403":
+          description: Không sở hữu booking hoặc Guest token không đúng scope/booking
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
           description: Xung đột Idempotency-Key
 
   /api/v1/payments/{bookingId}:
     get:
-      summary: Tra cứu kết quả giao dịch thanh toán của đơn đặt vé
-      security: []
+      summary: Customer tra cứu kết quả thanh toán của booking thuộc quyền sở hữu
+      description: Requires Customer JWT and booking ownership. Guests use payment response and D-06 OTP lookup; this endpoint is not public.
       parameters:
         - name: bookingId
           in: path
@@ -968,6 +1342,16 @@ paths:
       responses:
         "200":
           description: Chi tiết giao dịch thanh toán
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: "#/components/schemas/PaymentResult"
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
 
   # ==========================================
   # Role D - Tickets, QR & Check-in (Core:3000)
@@ -1044,6 +1428,8 @@ paths:
         - Yêu cầu JWT hợp lệ và vai trò được cấp quyền.
         - Kiểm tra phạm vi cụm rạp của nhân viên.
         - Xác minh mã QR tại backend.
+        - Khóa Booking rồi Ticket; sau khi khóa phải đọc lại trạng thái và kiểm tra cancellation intent bền vững.
+        - Từ chối với CANCELLATION_IN_PROGRESS nếu refund cancellation đang chờ; triển khai guard cùng migration lưu intent và regression test cho race check-in/cancellation.
         - Chỉ chấp nhận ticket có trạng thái valid.
         - Chuyển valid sang used bằng thao tác nguyên tử.
         - Ghi nhận kết quả vào ticket_checkins.
@@ -1067,7 +1453,10 @@ paths:
         "403":
           description: Nhân viên không đúng phạm vi rạp
         "409":
-          description: Vé đã check-in trước đó
+          description: TICKET_ALREADY_CHECKED_IN hoặc CANCELLATION_IN_PROGRESS khi cancellation intent đang chờ refund
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   # ==========================================
   # Internal APIs (/internal/v1/*)
@@ -1108,28 +1497,107 @@ paths:
                 status: { type: string, enum: [succeeded, failed] }
                 providerReference: { type: string }
                 amountVnd: { type: integer }
+                paidAt:
+                  type: [string, "null"]
+                  format: date-time
+                  description: Thời điểm Payment Service xác nhận thành công; null khi thanh toán thất bại.
       responses:
         "200":
-          description: Cập nhật booking và phát hành vé thành công
+          description: Booking được xác nhận hoặc hủy; không phát hành vé nếu hold không còn hợp lệ
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bookingId, status, ticketsIssued]
+                properties:
+                  bookingId:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                    description: Thanh toán thành công chỉ xác nhận khi mọi ghế vẫn held bởi booking; thanh toán thất bại hủy booking và giải phóng ghế.
+                    enum: [confirmed, cancelled]
+                  ticketsIssued:
+                    type: integer
+                    minimum: 0
+        "409":
+          description: BOOKING_HOLD_EXPIRED hoặc SEAT_HOLD_LOST; không phát hành vé và phải reconciliation/hoàn tiền
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /internal/v1/payments/refund:
     post:
       summary: Yêu cầu hoàn tiền từ Core Service sang Payment Service
+      description: |
+        Idempotent theo payment. Core gửi Idempotency-Key ổn định `refund:<paymentId>` và paymentId trong body.
+        Payment Service xác minh payment thuộc bookingId. Retry cùng key và cùng paymentId/bookingId/amountVnd
+        trả cùng refundId và trạng thái hiện tại; không thực hiện refund lần hai. Cùng key với payload khác trả 409 IDEMPOTENCY_CONFLICT.
+        Core chỉ đánh dấu payment refunded sau khi Payment Service xác nhận hoàn tiền; khi refund đang xử lý hoặc chưa rõ kết quả,
+        giữ intent refund_pending và reconciliation retry cùng key. Nếu payments.status đã là refunded, đối chiếu refunded_at và cập nhật
+        intent hiện có sang refunded, không tạo refund mới. Chỉ trả REFUND_FAILED khi provider xác nhận dứt khoát không có refund;
+        lỗi này là kết quả cuối của cùng idempotency key và không được tự động thử lại.
       security:
         - internalApiKey: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Khóa ổn định cho mỗi payment, theo dạng refund:<paymentId>.
+          schema:
+            type: string
+            example: refund:5f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [bookingId, amountVnd]
+              required: [paymentId, bookingId, amountVnd]
               properties:
+                paymentId: { type: string, format: uuid }
                 bookingId: { type: string, format: uuid }
-                amountVnd: { type: integer }
+                amountVnd: { type: integer, minimum: 0 }
+                reason: { type: string }
       responses:
         "200":
-          description: Hoàn tiền thành công
+          description: Refund đã được xác nhận; retry trả lại cùng refundId
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refundId, paymentId, status, refundedAt]
+                properties:
+                  refundId: { type: string, format: uuid }
+                  paymentId: { type: string, format: uuid }
+                  status: { type: string, enum: [refunded] }
+                  refundedAt: { type: string, format: date-time }
+        "202":
+          description: Refund đang xử lý; retry cùng key trả trạng thái hiện tại và không tạo refund mới
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refundId, paymentId, status]
+                properties:
+                  refundId: { type: string, format: uuid }
+                  paymentId: { type: string, format: uuid }
+                  status: { type: string, enum: [pending] }
+        "404":
+          description: PAYMENT_NOT_FOUND hoặc PAYMENT_BOOKING_MISMATCH
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409":
+          description: IDEMPOTENCY_CONFLICT khi cùng key được gửi với payload khác
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "422":
+          description: REFUND_FAILED; provider xác nhận dứt khoát không có refund, retry cùng key trả lại kết quả này
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /internal/v1/notifications/send-verification:
     post:
@@ -1211,7 +1679,12 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Access Token JWT có thời hạn 15 phút.
+      description: Access Token JWT HS256 thời hạn 15 phút; backend xác minh chữ ký, thuật toán, iss, aud và exp (jose).
+    guestCheckoutToken:
+      type: apiKey
+      in: header
+      name: X-Guest-Checkout-Token
+      description: Guest-only signed, booking-scoped capability with payment:process scope and hold-expiry.
     internalApiKey:
       type: apiKey
       in: header
@@ -1221,10 +1694,10 @@ components:
   schemas:
     AuthTokens:
       type: object
-      required: [accessToken, refreshToken, expiresIn]
+      required: [accessToken, userId, expiresIn]
       properties:
         accessToken: { type: string }
-        refreshToken: { type: string }
+        userId: { type: string, format: uuid }
         expiresIn: { type: integer, example: 900 }
 
     User:
@@ -1233,6 +1706,7 @@ components:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
         role: { type: string, enum: [customer, staff, manager, admin] }
+        emailVerified: { type: boolean }
         cinemaId:
           type: [string, "null"]
           format: uuid
@@ -1255,9 +1729,11 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
+        roomId: { type: string, format: uuid }
         rowLabel: { type: string }
         seatNumber: { type: integer }
         seatType: { type: string, enum: [standard, vip, couple] }
+        couplePairId: { type: [string, "null"], format: uuid }
 
     SeatAvailability:
       type: object
@@ -1266,7 +1742,7 @@ components:
         rowLabel: { type: string }
         seatNumber: { type: integer }
         seatType: { type: string, enum: [standard, vip, couple] }
-        status: { type: string, enum: [available, held, booked] }
+        status: { type: string, enum: [available, held, sold] }
         amountVnd: { type: integer }
         couplePairId:
           type: [string, "null"]
@@ -1444,20 +1920,70 @@ components:
               quantity: { type: integer, minimum: 1 }
         guestInfo:
           type: object
+          required: [fullName, email, phone]
           properties:
             fullName: { type: string }
             email: { type: string, format: email }
             phone: { type: string }
+
+    CustomerBookingCreateInput:
+      allOf:
+        - $ref: "#/components/schemas/BookingCreateInput"
+        - type: object
+          not:
+            required: [guestInfo]
+
+    GuestBookingCreateInput:
+      allOf:
+        - $ref: "#/components/schemas/BookingCreateInput"
+        - type: object
+          required: [guestInfo]
 
     BookingResult:
       type: object
       properties:
         bookingId: { type: string, format: uuid }
         referenceCode: { type: string }
-        status: { type: string, example: pending }
+        status:
+          type: string
+          enum: [pending, confirmed, cancelled, expired]
+          example: pending
         totalAmountVnd: { type: integer }
         holdExpiresAt: { type: string, format: date-time }
         holdRemainingSeconds: { type: integer, example: 600 }
+
+    BookingCreateResult:
+      allOf:
+        - $ref: "#/components/schemas/BookingResult"
+        - type: object
+          required: [guestCheckoutToken]
+          properties:
+            guestCheckoutToken:
+              type: [string, "null"]
+              description: Guest-only short-lived token scoped to payment:process; null for authenticated Customer.
+
+    BookingDetail:
+      allOf:
+        - $ref: "#/components/schemas/BookingResult"
+        - type: object
+          properties:
+            guestFullName: { type: [string, "null"] }
+            guestEmail: { type: [string, "null"], format: email }
+            guestPhone: { type: [string, "null"] }
+
+    PaymentResult:
+      type: object
+      required: [paymentId, bookingId, amountVnd, status]
+      properties:
+        paymentId: { type: string, format: uuid }
+        bookingId: { type: string, format: uuid }
+        amountVnd: { type: integer, minimum: 0 }
+        status:
+          type: string
+          enum: [pending, succeeded, failed, refunded]
+        providerReference: { type: [string, "null"] }
+        paidAt: { type: [string, "null"], format: date-time }
+        refundedAt: { type: [string, "null"], format: date-time }
 
     Pagination:
       type: object
