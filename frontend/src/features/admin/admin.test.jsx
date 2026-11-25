@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Suspense } from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
@@ -57,6 +57,7 @@ function renderDomWithProviders(ui) {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -318,6 +319,44 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       await user.click(screen.getByRole('button', { name: 'Lưu Suất Chiếu' }));
       expect(startsAtInput.getAttribute('aria-invalid')).toBe('true');
       expect(screen.getByText('Vui lòng nhập giờ bắt đầu chiếu hợp lệ')).toBeTruthy();
+    });
+
+    it('submits showtime startsAt as Asia/Ho_Chi_Minh (UTC+7) ISO even when browser timezone is UTC', async () => {
+      vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(0);
+      const cinemaId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+      let postedBody = null;
+      vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
+        const target = String(url);
+        if (target.endsWith('/showtimes') && init.method === 'POST') {
+          postedBody = JSON.parse(init.body);
+          return {
+            ok: true,
+            json: async () => ({
+              data: { id: 'st-created', ...postedBody, status: 'draft' },
+            }),
+          };
+        }
+        if (target.includes('/movies')) {
+          return { ok: true, json: async () => ({ data: [{ id: 'mov-1', title: 'Mai', durationMinutes: 131, format: '2D' }] }) };
+        }
+        if (target.includes('/cinemas')) {
+          return { ok: true, json: async () => ({ data: [{ id: cinemaId, name: 'CGV Vincom Đồng Khởi' }] }) };
+        }
+        return { ok: true, json: async () => ({ data: [] }) };
+      }));
+
+      const user = userEvent.setup();
+      renderDomWithProviders(<AdminShowtimesPage />);
+      await screen.findByRole('option', { name: 'CGV Vincom Đồng Khởi' });
+      await user.click(screen.getByRole('button', { name: '+ Tạo Suất Chiếu Mới' }));
+      await screen.findByRole('option', { name: /Phòng Cinema 01/i });
+      const startsAtInput = screen.getByLabelText(/Giờ bắt đầu chiếu/i);
+      await user.clear(startsAtInput);
+      await user.type(startsAtInput, '2026-11-26T20:00');
+      await user.click(screen.getByRole('button', { name: 'Lưu Suất Chiếu' }));
+
+      await waitFor(() => expect(postedBody).toBeTruthy());
+      expect(postedBody.startsAt).toBe('2026-11-26T13:00:00.000Z');
     });
   });
 });

@@ -1,5 +1,5 @@
 import { db as defaultDb } from '../../config/db.js';
-import { vietnamDayBounds } from '../../utils/vietnam-time.js';
+import { requireVietnamDayBounds } from '../../utils/vietnam-time.js';
 
 export class ShowtimeRepository {
   constructor(database = defaultDb) {
@@ -29,11 +29,9 @@ export class ShowtimeRepository {
       query.where('showtimes.status', status);
     }
     if (date) {
-      const dayBounds = vietnamDayBounds(date);
-      if (dayBounds) {
-        query.where('showtimes.starts_at', '>=', dayBounds.startIso)
-          .andWhere('showtimes.starts_at', '<', dayBounds.nextStartIso);
-      }
+      const dayBounds = requireVietnamDayBounds(date, 'date');
+      query.where('showtimes.starts_at', '>=', dayBounds.startIso)
+        .andWhere('showtimes.starts_at', '<', dayBounds.nextStartIso);
     }
 
     query.orderBy('showtimes.starts_at', 'asc');

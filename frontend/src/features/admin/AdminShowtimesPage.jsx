@@ -3,7 +3,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router';
 import { getMovies, getCinemas } from '../movies/movie.api.js';
 import { getAdminShowtimes, createShowtime, updateShowtimeStatus, getRooms } from './admin.api.js';
-import { formatVnd, formatVietnamDateTime } from '../../lib/format.js';
+import {
+  formatVnd,
+  formatVietnamDateTime,
+  defaultVietnamDateTimeLocal,
+  vietnamLocalInputToIso,
+} from '../../lib/format.js';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 export function AdminShowtimesPage() {
@@ -56,12 +61,8 @@ export function AdminShowtimesPage() {
     : cinemas;
   const managerMissingScope = isManager && !assignedCinemaId;
 
-  // Form State
-  const defaultStartsAt = () => {
-    const d = new Date();
-    d.setHours(d.getHours() + 2, 0, 0, 0);
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  };
+  // Form State (luôn tính và gửi theo múi giờ rạp Asia/Ho_Chi_Minh UTC+7)
+  const defaultStartsAt = () => defaultVietnamDateTimeLocal(2);
 
   const [formCinemaId, setFormCinemaId] = useState('');
   const [formRoomId, setFormRoomId] = useState('');
@@ -128,7 +129,7 @@ export function AdminShowtimesPage() {
 
     const resolvedCinemaId = isManager ? (assignedCinemaId || '') : formCinemaId;
     const resolvedRoomId = formRoomId || availableRooms[0]?.id || '';
-    const parsedStartsAt = formStartsAt ? new Date(formStartsAt) : null;
+    const startsAtIso = vietnamLocalInputToIso(formStartsAt);
     const bufferVal = Number(formBufferMin);
     const stdVal = Number(formStandardPrice);
     const vipVal = Number(formVipPrice);
@@ -138,7 +139,7 @@ export function AdminShowtimesPage() {
     if (!formMovieId) errs.movieId = 'Vui lòng chọn phim chiếu';
     if (!resolvedCinemaId) errs.cinemaId = 'Vui lòng chọn cụm rạp';
     if (!resolvedRoomId) errs.roomId = 'Vui lòng chọn phòng chiếu khả dụng';
-    if (!parsedStartsAt || Number.isNaN(parsedStartsAt.getTime())) {
+    if (!startsAtIso) {
       errs.startsAt = 'Vui lòng nhập giờ bắt đầu chiếu hợp lệ';
     }
     if (Number.isNaN(bufferVal) || bufferVal < 0 || bufferVal > 120) {
@@ -155,7 +156,7 @@ export function AdminShowtimesPage() {
       movieId: formMovieId,
       cinemaId: resolvedCinemaId,
       roomId: resolvedRoomId,
-      startsAt: parsedStartsAt.toISOString(),
+      startsAt: startsAtIso,
       cleaningBufferMinutes: bufferVal,
       prices: [
         { seatType: 'standard', amountVnd: stdVal },
@@ -473,7 +474,7 @@ export function AdminShowtimesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="showtime-form-starts-at" className="block font-semibold text-slate-700 mb-1">
-                Giờ bắt đầu chiếu <span className="text-rose-500">*</span>
+                Giờ bắt đầu chiếu (UTC+7) <span className="text-rose-500">*</span>
               </label>
               <input
                 id="showtime-form-starts-at"

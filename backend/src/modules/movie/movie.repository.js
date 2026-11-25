@@ -1,5 +1,5 @@
 import { db as defaultDb } from '../../config/db.js';
-import { vietnamDayBounds } from '../../utils/vietnam-time.js';
+import { requireVietnamDayBounds } from '../../utils/vietnam-time.js';
 
 function applySearchFilter(builder, term) {
   const pattern = `%${term}%`;
@@ -36,7 +36,7 @@ export class MovieRepository {
     }
 
     if (cinemaId || date) {
-      const dayBounds = date ? vietnamDayBounds(date) : null;
+      const dayBounds = date ? requireVietnamDayBounds(date, 'date') : null;
       query.whereExists(function () {
         const sub = this.select('*')
           .from('showtimes')
