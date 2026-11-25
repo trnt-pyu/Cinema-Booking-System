@@ -11,8 +11,8 @@
 ## Safe lookup sequence
 
 1. POST `/api/v1/tickets/lookup/request` with `{referenceCode,email}`.
-2. Server validates input and checks persistent rate limits for IP/email/reference; looks up only **confirmed** bookings matching email (guest email or account email), with at least one ticket.
-3. If found, generate a 6-digit code using `crypto.randomInt`, store only `HMAC-SHA256(lookupId:code)` with 10-minute expiry and 5 attempts; send code via SMTP. All valid requests receive the same generic 202 response regardless of booking existence.
+2. Server validates input and applies the persistent IP limit before querying. Only **confirmed** bookings matching email (guest email or account email), with at least one ticket, may consume the matched email and booking quotas.
+3. If found, generate a 6-digit code using `crypto.randomInt`, store only `HMAC-SHA256(lookupId:code)` with 10-minute expiry and 5 attempts; send code via SMTP. Within the IP limit, matched, unmatched and recipient/booking-throttled requests receive the same generic 202 response; no OTP is sent for unmatched or throttled requests.
 4. POST `/api/v1/tickets/lookup/verify` with `{lookupId,code}`. Server atomically consumes challenge after matching OTP. Failures do not reveal booking metadata.
 5. In a transaction, for each `valid` ticket call D-05 `rotateTicketQrForAuthorizedBooking` and return a fresh QR credential with ticket metadata. `used`/`cancelled` tickets have **no** usable QR.
 6. Frontend shows QR from server-generated PNG data URI only after verification. It is stored only in volatile React Context state, never in browser URL or localStorage. Browser refresh requires re-verification.
@@ -21,7 +21,7 @@
 ## Security and limitations
 
 - Legacy GET `/api/v1/tickets/lookup` is disabled with 410 to prevent exposure using query-string credentials. This is an intentional API contract change requiring Role A/C review.
-- OTP challenge IDs are UUIDv4. OTP hashes use HMAC-SHA256 and constant-time comparison. Lookup rate limiting uses atomic PostgreSQL UPSERT, HMAC-hashed keys and 15-minute windows. Request limits are 30 per IP, 6 per email and 8 per matched booking. The booking-level bucket is consumed only after matching a confirmed booking, its email and an existing ticket. Verification allows at most 5 attempts per challenge, 25 attempts per IP and 7 attempts per challenge per 15 minutes.
+- OTP challenge IDs are UUIDv4. OTP hashes use HMAC-SHA256 and constant-time comparison. Lookup rate limiting uses atomic PostgreSQL UPSERT, HMAC-hashed keys and 15-minute windows. Request limits are 30 per IP, 6 per matched email and 8 per matched booking. Only requests matching a confirmed booking, its email and an existing ticket can consume the email or booking bucket. IP overflow returns 429; matched email/booking overflow returns generic 202 with no challenge or OTP delivery. Verification allows at most 5 attempts per challenge, 25 attempts per IP and 7 attempts per challenge per 15 minutes.
 - One-shot retention cleanup script: run `node scripts/d06-cleanup.mjs` from `backend/` with explicit `DATABASE_URL`. It deletes challenges that expired more than 24 hours ago and rate-limit rows with windows older than 24 hours. Schedule separately in deployment; this PR does not install a cron job.
 - All valid ticket QR tokens are rotated on successful verification; previous QR tokens immediately become invalid. This limits token sharing and means emailed QR can also become invalid after a subsequent lookup.
 - No raw QR is logged or saved in database; once returned and emailed, the server cannot reconstruct it.
@@ -51,7 +51,7 @@
 | D06-08 | SMTP failure                   | Payment/Booking unaffected; `emailSent: false`                       |
 | D06-09 | Mailpit sandbox                | OTP and QR confirmation emails received                              |
 | D06-10 | Frontend responsive            | Desktop/mobile, Loading/Error/Empty                                  |
-| D06-11 | Rate limiting                  | HTTP 429 after threshold                                             |
+| D06-11 | Rate limiting                  | IP overflow 429; matched email/booking overflow generic 202, no OTP   |
 | D06-13 | App providers                  | /tickets renders; unverified /tickets/detail redirects without crash |
 | D06-14 | OTP expiry/attempt limit       | Expired OTP and sixth attempt rejected                               |
 | D06-15 | SMTP outage after OTP issuance | Verify succeeds; emailSent false                                     |
@@ -78,24 +78,26 @@ remain available after integrating A-06.
 
 No additional TicketSessionProvider should be mounted in the router.
 
-### Booking Rate-limit Hardening
+### Matched Email and Booking Rate-limit Hardening
 
-- IP limit: 30 requests per 15 minutes.
-- Email limit: 6 requests per 15 minutes.
+- IP limit: 30 requests per 15 minutes; applied before the booking query.
+- Email limit: 6 matched requests per 15 minutes.
 - Booking limit: 8 matched requests per 15 minutes.
-- The booking-level bucket is consumed only after matching a
-  confirmed booking, its email and an existing ticket.
-- Unmatched email requests do not consume the booking bucket.
-- Booking-level throttling returns the generic 202 response
-  without sending an OTP.
-- IP/email throttling continues to return HTTP 429.
+- Email and booking quotas are evaluated only after matching a confirmed
+  booking, its email and an existing ticket. Unmatched requests consume neither.
+- Email quota is evaluated before booking quota. If either is exceeded,
+  return generic 202 without creating a challenge or delivering an OTP.
+- IP overflow returns HTTP 429. The generic 202 does not indicate that
+  a booking exists, that a challenge was created, or that mail was delivered.
 - Existing OTP verification and attempt limits remain unchanged.
 
 ### Regression Coverage
 
 - Eight unmatched emails do not prevent a legitimate customer
   from receiving an OTP.
-- IP and email abuse limits remain enforced.
+- Six nonexistent references with the same real email do not prevent OTP delivery from a different IP.
+- Matched email and booking quota overflow suppresses OTP and challenge creation without changing the generic response.
+- IP abuse protection still returns 429 for unmatched requests.
 - Ticket Lookup renders with shared providers.
 - Unverified Ticket Detail redirects to Ticket Lookup.
 - Authentication context remains available to ProtectedRoute.

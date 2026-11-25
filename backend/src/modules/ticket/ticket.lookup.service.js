@@ -104,9 +104,8 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
 
       const { referenceCode, email } = parsed.data;
 
-      // Apply abuse limits before querying booking information.
+      // Apply IP abuse protection before querying booking information.
       await hitRateLimit(db, secret, `lookup-ip:${ip}`, 30);
-      await hitRateLimit(db, secret, `lookup-email:${email}`, 6);
 
       // Return the same response shape for matched and unmatched requests.
       const lookupId = randomUUID();
@@ -131,8 +130,10 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
         return response;
       }
 
-      // Only matched booking/email requests may consume the booking bucket.
+      // Only confirmed bookings with a matching email and ticket consume
+      // recipient/booking quotas. Suppress delivery without revealing a match.
       try {
+        await hitRateLimit(db, secret, `lookup-email:${email}`, 6);
         await hitRateLimit(
           db,
           secret,
