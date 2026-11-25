@@ -8,7 +8,7 @@ export function SeatMapPreview() {
   return (
     <section className="mx-auto max-w-5xl space-y-6">
       <header className="space-y-2">
-        <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Role C · C-02</p>
+        <p className="text-sm font-semibold uppercase tracking-wide text-blue-700">Bản demo · Dữ liệu mẫu</p>
         <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Chọn ghế</h1>
         <p className="max-w-3xl text-sm leading-6 text-slate-600">
           Bản demo giao diện dùng dữ liệu mẫu trên trình duyệt. Chưa gọi API, giữ ghế thật hay tạo đơn đặt vé.
