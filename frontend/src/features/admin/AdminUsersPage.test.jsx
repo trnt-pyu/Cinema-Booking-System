@@ -4,10 +4,25 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { routes } from '../../app/router.jsx';
 import { AdminUsersPage } from './AdminUsersPage.jsx';
 
-vi.mock('../auth/AuthProvider.jsx', () => ({ useAuth: () => ({ token: 'admin-token', user: { id: 'admin' } }) }));
+vi.mock('../auth/AuthProvider.jsx', () => ({ useAuth: () => ({ token: 'admin-token', user: { id: 'admin', role: 'admin' } }) }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+it('loads user management through the protected admin route', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url) => ({
+    ok: true,
+    json: async () => url.includes('/cinemas')
+      ? { data: [], pagination: { totalPages: 1 } }
+      : { data: [] },
+  })));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter(routes, { initialEntries: ['/admin/users'] });
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  expect(await screen.findByRole('heading', { name: 'Quản lý người dùng và phân quyền' })).toBeTruthy();
+});
 
 it('assigns a role and cinema through the authenticated admin API', async () => {
   const fetch = vi.fn(async (url, options) => {

@@ -10,6 +10,8 @@ import {
 } from '../src/modules/movie/movie.schema.js';
 import { toMovieDto, toMovieDb } from '../src/modules/movie/movie.mapper.js';
 import { MovieService } from '../src/modules/movie/movie.service.js';
+import { MovieRepository } from '../src/modules/movie/movie.repository.js';
+import { isValidCalendarDate, vietnamDayBounds } from '../src/utils/vietnam-time.js';
 import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
 
 const adminAuth = bearer({ role: 'admin' });
@@ -525,6 +527,89 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
     it('keeps public catalog endpoints accessible without a token', async () => {
       const res = await request(app).get('/api/v1/movies');
       expect(res.status).toBe(200);
+    });
+  });
+
+  describe('Vietnam Timezone Bounds & Multi-field Search Query', () => {
+    it('computes half-open UTC bounds for Asia/Ho_Chi_Minh calendar dates and rejects invalid dates', () => {
+      expect(isValidCalendarDate('2024-02-29')).toBe(true);
+      expect(isValidCalendarDate('2026-02-30')).toBe(false);
+      expect(isValidCalendarDate('2026-99-99')).toBe(false);
+      expect(vietnamDayBounds('2026-11-25')).toEqual({
+        startIso: '2026-11-24T17:00:00.000Z',
+        nextStartIso: '2026-11-25T17:00:00.000Z',
+      });
+      expect(vietnamDayBounds('2026-02-30')).toBeNull();
+      expect(vietnamDayBounds('2026-99-99')).toBeNull();
+    });
+
+    it('rejects impossible calendar dates on GET /api/v1/movies with 400 VALIDATION_ERROR', async () => {
+      for (const badDate of ['2026-99-99', '2026-02-30']) {
+        const res = await request(app).get(`/api/v1/movies?date=${badDate}`);
+        expect(res.status).toBe(400);
+        expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      }
+    });
+
+    it('applies UTC+7 day boundaries when filtering movies by showtime date', async () => {
+      const rangeCalls = [];
+      const countChain = { first: () => Promise.resolve({ count: '0' }) };
+      const rowsChain = {
+        select() { return this; },
+        orderBy() { return this; },
+        offset() { return this; },
+        limit() { return Promise.resolve([]); },
+      };
+      const queryBuilder = {
+        whereExists(fn) {
+          const sub = {
+            select() { return this; },
+            from() { return this; },
+            whereRaw() { return this; },
+            where(col, op, val) { rangeCalls.push([col, op, val]); return this; },
+            andWhere(col, op, val) { rangeCalls.push([col, op, val]); return this; },
+          };
+          fn.call(sub);
+          return this;
+        },
+        clone() {
+          return {
+            count() { return countChain; },
+            ...rowsChain,
+          };
+        },
+      };
+      const repo = new MovieRepository(() => queryBuilder);
+      await repo.findMany({ date: '2026-11-25' });
+      expect(rangeCalls).toEqual([
+        ['showtimes.starts_at', '>=', '2026-11-24T17:00:00.000Z'],
+        ['showtimes.starts_at', '<', '2026-11-25T17:00:00.000Z'],
+      ]);
+    });
+
+    it('builds ILIKE filters across title, genre, director, and cast in search()', async () => {
+      const calls = [];
+      const builder = {
+        select() { return this; },
+        where(fn) {
+          const group = {
+            whereILike(col, pat) { calls.push(['whereILike', col, pat]); return this; },
+            orWhereILike(col, pat) { calls.push(['orWhereILike', col, pat]); return this; },
+          };
+          fn.call(group);
+          return this;
+        },
+        orderBy() { return this; },
+        limit() { return Promise.resolve([]); },
+      };
+      const repo = new MovieRepository(() => builder);
+      await repo.search({ q: 'Trấn Thành', limit: 5 });
+      expect(calls).toEqual([
+        ['whereILike', 'movies.title', '%Trấn Thành%'],
+        ['orWhereILike', 'movies.genre', '%Trấn Thành%'],
+        ['orWhereILike', 'movies.director', '%Trấn Thành%'],
+        ['orWhereILike', 'movies.cast', '%Trấn Thành%'],
+      ]);
     });
   });
 });
