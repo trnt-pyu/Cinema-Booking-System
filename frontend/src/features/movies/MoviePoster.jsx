@@ -4,6 +4,7 @@ export function MoviePoster({
   src,
   title,
   priority = false,
+  compact = false,
   imgClassName = 'w-full h-full object-cover',
 }) {
   const [failedSrc, setFailedSrc] = useState(null);
@@ -22,6 +23,14 @@ export function MoviePoster({
         onError={() => setFailedSrc(src)}
         className={imgClassName}
       />
+    );
+  }
+
+  if (compact) {
+    return (
+      <div className="w-full h-full flex items-center justify-center bg-slate-100 text-slate-600 text-sm" aria-hidden="true">
+        🎬
+      </div>
     );
   }
 

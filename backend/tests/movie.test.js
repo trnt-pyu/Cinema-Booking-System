@@ -10,6 +10,8 @@ import {
 } from '../src/modules/movie/movie.schema.js';
 import { toMovieDto, toMovieDb } from '../src/modules/movie/movie.mapper.js';
 import { MovieService } from '../src/modules/movie/movie.service.js';
+import { MovieRepository } from '../src/modules/movie/movie.repository.js';
+import { vietnamDayBounds } from '../src/utils/vietnam-time.js';
 import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
 
 const adminAuth = bearer({ role: 'admin' });
@@ -525,6 +527,41 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
     it('keeps public catalog endpoints accessible without a token', async () => {
       const res = await request(app).get('/api/v1/movies');
       expect(res.status).toBe(200);
+    });
+  });
+
+  describe('Vietnam Timezone Bounds & Multi-field Search Query', () => {
+    it('computes half-open UTC bounds for Asia/Ho_Chi_Minh calendar dates', () => {
+      expect(vietnamDayBounds('2026-11-25')).toEqual({
+        startIso: '2026-11-24T17:00:00.000Z',
+        nextStartIso: '2026-11-25T17:00:00.000Z',
+      });
+      expect(vietnamDayBounds('invalid-date')).toBeNull();
+    });
+
+    it('builds ILIKE filters across title, genre, director, and cast in search()', async () => {
+      const calls = [];
+      const builder = {
+        select() { return this; },
+        where(fn) {
+          const group = {
+            whereILike(col, pat) { calls.push(['whereILike', col, pat]); return this; },
+            orWhereILike(col, pat) { calls.push(['orWhereILike', col, pat]); return this; },
+          };
+          fn.call(group);
+          return this;
+        },
+        orderBy() { return this; },
+        limit() { return Promise.resolve([]); },
+      };
+      const repo = new MovieRepository(() => builder);
+      await repo.search({ q: 'Trấn Thành', limit: 5 });
+      expect(calls).toEqual([
+        ['whereILike', 'movies.title', '%Trấn Thành%'],
+        ['orWhereILike', 'movies.genre', '%Trấn Thành%'],
+        ['orWhereILike', 'movies.director', '%Trấn Thành%'],
+        ['orWhereILike', 'movies.cast', '%Trấn Thành%'],
+      ]);
     });
   });
 });

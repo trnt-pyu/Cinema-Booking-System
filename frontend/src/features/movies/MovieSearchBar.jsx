@@ -2,11 +2,13 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { searchMovies } from './movie.api.js';
 import { AgeRatingBadge, FormatBadge } from './MovieBadges.jsx';
+import { MoviePoster } from './MoviePoster.jsx';
 
 export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, diễn viên, thể loại...', className = '', onSearch }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [searchError, setSearchError] = useState(null);
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef(null);
@@ -18,6 +20,7 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
     const trimmed = query.trim();
     if (!trimmed) {
       setResults([]);
+      setSearchError(null);
       setIsLoading(false);
       setIsOpen(false);
       return undefined;
@@ -26,12 +29,16 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
     setIsLoading(true);
     const timer = setTimeout(async () => {
       try {
+        setSearchError(null);
         const res = await searchMovies(trimmed, 5);
         setResults(res?.data || []);
         setActiveIndex(-1);
         setIsOpen(true);
-      } catch (_err) {
+      } catch (err) {
         setResults([]);
+        setActiveIndex(-1);
+        setSearchError(err?.message || 'Không thể tìm kiếm phim lúc này. Vui lòng thử lại.');
+        setIsOpen(true);
       } finally {
         setIsLoading(false);
       }
@@ -149,7 +156,7 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
         <div className="absolute left-0 right-0 mt-2 bg-white rounded-xl shadow-xl border border-slate-200 overflow-hidden z-50 animate-in fade-in duration-150">
           {results.length > 0 ? (
             <div className="py-2 divide-y divide-slate-100">
-              <div className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400">
+              <div className="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
                 Gợi ý phim ({results.length})
               </div>
               <ul id="movie-search-listbox" className="max-h-80 overflow-y-auto" role="listbox">
@@ -169,18 +176,12 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
                   >
                     {/* Thumbnail Poster */}
                     <div className="w-12 h-16 rounded-md overflow-hidden bg-slate-200 shrink-0 border border-slate-200">
-                      {movie.posterUrl ? (
-                        <img
-                          src={movie.posterUrl}
-                          alt={movie.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition duration-200"
-                          loading="lazy"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs" aria-hidden="true">
-                          🎬
-                        </div>
-                      )}
+                      <MoviePoster
+                        src={movie.posterUrl}
+                        title={movie.title}
+                        compact
+                        imgClassName="w-full h-full object-cover group-hover:scale-105 transition duration-200"
+                      />
                     </div>
 
                     {/* Movie Info */}
@@ -220,10 +221,14 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
                 </button>
               </div>
             </div>
+          ) : searchError ? (
+            <div role="alert" className="py-5 px-4 text-center">
+              <p className="text-sm font-medium text-rose-700">{searchError}</p>
+            </div>
           ) : query.trim() && !isLoading ? (
             <div className="py-6 px-4 text-center">
-              <p className="text-sm text-slate-500">Không tìm thấy phim phù hợp với từ khóa &quot;{query}&quot;</p>
-              <p className="text-xs text-slate-400 mt-1">Thử tìm kiếm với tên phim khác hoặc xem toàn bộ danh mục</p>
+              <p className="text-sm text-slate-600">Không tìm thấy phim phù hợp với từ khóa &quot;{query}&quot;</p>
+              <p className="text-xs text-slate-600 mt-1">Thử tìm kiếm với tên phim khác hoặc xem toàn bộ danh mục</p>
             </div>
           ) : null}
         </div>

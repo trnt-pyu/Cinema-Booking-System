@@ -84,7 +84,7 @@ export function MovieCard({ movie }) {
           {isNowShowing ? (
             <Link
               to={`/movies/${movie.id}#showtimes`}
-              className="flex-1 text-center py-2 px-3 rounded-lg bg-blue-700 !text-white text-xs font-semibold hover:bg-blue-800 shadow-xs transition"
+              className="flex-1 text-center py-2 px-3 rounded-lg bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 shadow-xs transition"
             >
               Đặt Vé
             </Link>

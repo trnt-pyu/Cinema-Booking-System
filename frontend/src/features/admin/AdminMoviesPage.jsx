@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getMovies } from '../movies/movie.api.js';
 import { createMovie, updateMovie, deleteMovie } from './admin.api.js';
 import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from '../movies/MovieBadges.jsx';
-import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { MoviePoster } from '../movies/MoviePoster.jsx';
+import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 export function AdminMoviesPage() {
   const queryClient = useQueryClient();
@@ -234,16 +235,7 @@ export function AdminMoviesPage() {
                   <tr key={movie.id} className="hover:bg-slate-50/70 transition">
                     <td className="py-3 px-4">
                       <div className="w-10 h-14 rounded-md overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
-                        {movie.posterUrl ? (
-                          <img
-                            src={movie.posterUrl}
-                            alt={`Poster phim ${movie.title}`}
-                            loading="lazy"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-sm">🎬</div>
-                        )}
+                        <MoviePoster src={movie.posterUrl} title={movie.title} compact />
                       </div>
                     </td>
                     <td className="py-3 px-4 max-w-xs">
@@ -295,12 +287,15 @@ export function AdminMoviesPage() {
       <Dialog
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        className="max-w-2xl max-h-[90vh] overflow-y-auto"
+        className="max-w-2xl"
       >
         <DialogHeader className="pb-4 border-b border-slate-100 mb-4">
           <DialogTitle className="font-bold text-base text-slate-900">
             {editingMovie ? 'Chỉnh Sửa Thông Tin Phim' : 'Thêm Phim Mới Vào Danh Mục'}
           </DialogTitle>
+          <DialogDescription className="text-xs text-slate-600">
+            Điền thông tin chi tiết để thêm hoặc cập nhật phim trong danh mục rạp.
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
@@ -367,10 +362,12 @@ export function AdminMoviesPage() {
               <input
                 id="admin-movie-release-date"
                 type="date"
+                aria-invalid={Boolean(formErrors.releaseDate)}
                 value={formData.releaseDate}
                 onChange={(e) => setFormData({ ...formData, releaseDate: e.target.value })}
                 className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
               />
+              {formErrors.releaseDate && <p className="text-rose-600 text-[11px] mt-1">{formErrors.releaseDate}</p>}
             </div>
 
             <div>
@@ -495,9 +492,9 @@ export function AdminMoviesPage() {
           ⚠️
         </div>
         <DialogTitle className="font-bold text-base text-slate-900">Xác nhận xóa phim?</DialogTitle>
-        <p className="text-xs text-slate-600 mt-2">
+        <DialogDescription className="text-xs text-slate-600 mt-2">
           Hành động này sẽ gỡ bỏ bộ phim khỏi danh mục hệ thống. Bạn có chắc chắn muốn tiếp tục?
-        </p>
+        </DialogDescription>
         <div className="mt-5 flex items-center justify-center gap-3">
           <button
             type="button"

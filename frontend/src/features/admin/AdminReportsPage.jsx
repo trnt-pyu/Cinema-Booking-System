@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router';
 import { getCinemas, getMovies } from '../movies/movie.api.js';
 import { getRevenueReport, getOccupancyReport } from './admin.api.js';
-import { formatVnd } from '../../lib/format.js';
+import { formatVnd, formatVietnamTime, formatVietnamDate } from '../../lib/format.js';
 
 function vietnamDate(date) {
   const parts = Object.fromEntries(
@@ -191,11 +191,11 @@ export function AdminReportsPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-testid="report-kpi-cards">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Tổng Doanh Thu</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">Tổng Doanh Thu</span>
             <div className="text-xl sm:text-2xl font-black text-blue-600 mt-1">
               {formatVnd(revSummary.totalRevenueVnd)}
             </div>
-            <span className="text-[11px] text-emerald-600 font-semibold mt-1 block">✓ Đã thanh toán</span>
+            <span className="text-[11px] text-emerald-700 font-semibold mt-1 block">✓ Đã thanh toán</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl font-bold">
             💵
@@ -204,11 +204,11 @@ export function AdminReportsPage() {
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Số Vé Đã Bán</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">Số Vé Đã Bán</span>
             <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
-              {revSummary.ticketsSold} <span className="text-sm font-normal text-slate-500">vé</span>
+              {revSummary.ticketsSold} <span className="text-sm font-normal text-slate-600">vé</span>
             </div>
-            <span className="text-[11px] text-slate-400 mt-1 block">Toàn bộ cụm rạp</span>
+            <span className="text-[11px] text-slate-600 mt-1 block">Toàn bộ cụm rạp</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl font-bold">
             🎟️
@@ -217,11 +217,11 @@ export function AdminReportsPage() {
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Đơn Hàng Thành Công</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">Đơn Hàng Thành Công</span>
             <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
-              {revSummary.confirmedBookings} <span className="text-sm font-normal text-slate-500">đơn</span>
+              {revSummary.confirmedBookings} <span className="text-sm font-normal text-slate-600">đơn</span>
             </div>
-            <span className="text-[11px] text-emerald-600 font-semibold mt-1 block">Trạng thái CONFIRMED</span>
+            <span className="text-[11px] text-emerald-700 font-semibold mt-1 block">Trạng thái CONFIRMED</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-2xl font-bold">
             📋
@@ -230,11 +230,11 @@ export function AdminReportsPage() {
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Tỷ Lệ Lấp Đầy Ghế</span>
-            <div className="text-xl sm:text-2xl font-black text-emerald-600 mt-1">
+            <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">Tỷ Lệ Lấp Đầy Ghế</span>
+            <div className="text-xl sm:text-2xl font-black text-emerald-700 mt-1">
               {occSummary.occupancyRatePercent}%
             </div>
-            <span className="text-[11px] text-slate-400 mt-1 block">{occSummary.bookedSeats}/{occSummary.totalSeats} ghế</span>
+            <span className="text-[11px] text-slate-600 mt-1 block">{occSummary.bookedSeats}/{occSummary.totalSeats} ghế</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl font-bold">
             📊
@@ -281,9 +281,9 @@ export function AdminReportsPage() {
               <span>🎬</span> Doanh Thu Đóng Góp Theo Bộ Phim
             </h3>
             {isRevLoading ? (
-              <p className="text-xs text-slate-400">Đang tải biểu đồ doanh thu...</p>
+              <p className="text-xs text-slate-600">Đang tải biểu đồ doanh thu...</p>
             ) : byMovie.length === 0 ? (
-              <p className="text-xs text-slate-400">Không có dữ liệu trong khoảng thời gian đã chọn.</p>
+              <p className="text-xs text-slate-600">Không có dữ liệu trong khoảng thời gian đã chọn.</p>
             ) : (
               <div className="space-y-3">
                 {byMovie.map((item) => {
@@ -343,7 +343,7 @@ export function AdminReportsPage() {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-100 font-bold text-sm text-slate-900 flex items-center justify-between">
             <span>💺 Tỷ Lệ Lấp Đầy Ghế Theo Từng Suất Chiếu</span>
-            <span className="text-xs text-slate-400 font-normal">Xếp theo thứ tự suất chiếu</span>
+            <span className="text-xs text-slate-600 font-normal">Xếp theo thứ tự suất chiếu</span>
           </div>
           {isOccLoading ? (
             <div className="p-8 text-center text-xs text-slate-500">Đang tính toán tỷ lệ lấp đầy...</div>
@@ -370,8 +370,8 @@ export function AdminReportsPage() {
                       <tr key={st.showtimeId} className="hover:bg-slate-50/70">
                         <td className="py-3 px-4">
                           <div className="font-bold text-slate-900">{st.movieTitle}</div>
-                          <div className="text-[11px] text-slate-400">
-                            {new Date(st.startsAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · {new Date(st.startsAt).toLocaleDateString('vi-VN')}
+                          <div className="text-[11px] text-slate-600">
+                            {formatVietnamTime(st.startsAt)} · {formatVietnamDate(st.startsAt)}
                           </div>
                         </td>
                         <td className="py-3 px-4">

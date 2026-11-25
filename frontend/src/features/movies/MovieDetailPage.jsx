@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { getMovieById, getShowtimes, getCinemas } from './movie.api.js';
 import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx';
 import { MoviePoster } from './MoviePoster.jsx';
-import { formatVnd } from '../../lib/format.js';
-import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { formatVnd, formatVietnamTime } from '../../lib/format.js';
+import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 export function MovieDetailPage() {
   const { id } = useParams();
@@ -119,16 +119,6 @@ export function MovieDetailPage() {
 
   const isComingSoon = movie.status === 'coming_soon';
 
-  const formatTime = (isoString) => {
-    if (!isoString) return '--:--';
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
-    } catch (_e) {
-      return isoString;
-    }
-  };
-
   const getMinPrice = (prices = []) => {
     if (!prices || prices.length === 0) return 90000;
     const amounts = prices.map((p) => Number(p.amountVnd || p.amount_vnd || 0)).filter(Boolean);
@@ -232,7 +222,7 @@ export function MovieDetailPage() {
               <div className="pt-4 border-t border-slate-100 flex items-center gap-4">
                 <a
                   href="#showtimes"
-                  className="px-6 py-3 rounded-xl bg-blue-700 !text-white text-sm font-bold shadow-md hover:bg-blue-800 transition"
+                  className="px-6 py-3 rounded-xl bg-blue-700 text-white text-sm font-bold shadow-md hover:bg-blue-800 transition"
                 >
                   🎟️ Xem Lịch Chiếu & Đặt Vé
                 </a>
@@ -335,10 +325,10 @@ export function MovieDetailPage() {
                         data-testid={`showtime-slot-${showtime.id}`}
                       >
                         <div className="font-extrabold text-sm text-slate-900 group-hover:text-blue-600 transition">
-                          {formatTime(showtime.startsAt)}
+                          {formatVietnamTime(showtime.startsAt)}
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
-                          ~ {formatTime(showtime.endsAt)}
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          ~ {formatVietnamTime(showtime.endsAt)}
                         </div>
                         <div className="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 truncate">
                           {showtime.roomName || 'Phòng chiếu'}
@@ -368,10 +358,13 @@ export function MovieDetailPage() {
       <Dialog
         open={showTrailer}
         onClose={() => setShowTrailer(false)}
-        className="max-w-3xl bg-slate-900 border-slate-800 text-white p-4"
+        className="max-w-3xl bg-slate-900 border-slate-800 text-white p-4 pr-12"
       >
         <DialogHeader className="pb-3 border-b border-slate-800 mb-3">
-          <DialogTitle className="text-sm font-bold text-white">Trailer: {movie.title}</DialogTitle>
+          <DialogTitle className="text-sm font-bold text-white break-words leading-snug">Trailer: {movie.title}</DialogTitle>
+          <DialogDescription className="text-xs text-slate-300">
+            Xem liên kết trailer chính thức của bộ phim.
+          </DialogDescription>
         </DialogHeader>
         <div className="aspect-video w-full bg-black rounded-lg overflow-hidden flex items-center justify-center">
           <p className="text-xs text-slate-400 text-center p-6">

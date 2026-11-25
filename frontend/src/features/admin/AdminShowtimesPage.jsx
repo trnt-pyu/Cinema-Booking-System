@@ -3,8 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router';
 import { getMovies, getCinemas } from '../movies/movie.api.js';
 import { getAdminShowtimes, createShowtime, updateShowtimeStatus, getRooms } from './admin.api.js';
-import { formatVnd } from '../../lib/format.js';
-import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { formatVnd, formatVietnamDateTime } from '../../lib/format.js';
+import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 export function AdminShowtimesPage() {
   const queryClient = useQueryClient();
@@ -19,6 +19,7 @@ export function AdminShowtimesPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [overlapError, setOverlapError] = useState(null);
+  const [formErrors, setFormErrors] = useState({});
   const [toast, setToast] = useState(null);
 
   const showToast = (message, type = 'success') => {
@@ -117,6 +118,7 @@ export function AdminShowtimesPage() {
     setFormVipPrice(120000);
     setFormCouplePrice(220000);
     setOverlapError(null);
+    setFormErrors({});
     setIsModalOpen(true);
   };
 
@@ -124,17 +126,41 @@ export function AdminShowtimesPage() {
     e.preventDefault();
     setOverlapError(null);
 
-    const startsAtIso = new Date(formStartsAt).toISOString();
+    const resolvedCinemaId = isManager ? (assignedCinemaId || '') : formCinemaId;
+    const resolvedRoomId = formRoomId || availableRooms[0]?.id || '';
+    const parsedStartsAt = formStartsAt ? new Date(formStartsAt) : null;
+    const bufferVal = Number(formBufferMin);
+    const stdVal = Number(formStandardPrice);
+    const vipVal = Number(formVipPrice);
+    const cplVal = Number(formCouplePrice);
+
+    const errs = {};
+    if (!formMovieId) errs.movieId = 'Vui lòng chọn phim chiếu';
+    if (!resolvedCinemaId) errs.cinemaId = 'Vui lòng chọn cụm rạp';
+    if (!resolvedRoomId) errs.roomId = 'Vui lòng chọn phòng chiếu khả dụng';
+    if (!parsedStartsAt || Number.isNaN(parsedStartsAt.getTime())) {
+      errs.startsAt = 'Vui lòng nhập giờ bắt đầu chiếu hợp lệ';
+    }
+    if (Number.isNaN(bufferVal) || bufferVal < 0 || bufferVal > 120) {
+      errs.buffer = 'Thời gian dọn phòng phải từ 0 đến 120 phút';
+    }
+    if ([stdVal, vipVal, cplVal].some((p) => Number.isNaN(p) || p < 0)) {
+      errs.prices = 'Giá vé tất cả các loại ghế phải lớn hơn hoặc bằng 0 VND';
+    }
+
+    setFormErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     createMutation.mutate({
       movieId: formMovieId,
-      cinemaId: formCinemaId,
-      roomId: formRoomId || availableRooms[0]?.id,
-      startsAt: startsAtIso,
-      cleaningBufferMinutes: Number(formBufferMin),
+      cinemaId: resolvedCinemaId,
+      roomId: resolvedRoomId,
+      startsAt: parsedStartsAt.toISOString(),
+      cleaningBufferMinutes: bufferVal,
       prices: [
-        { seatType: 'standard', amountVnd: Number(formStandardPrice) },
-        { seatType: 'vip', amountVnd: Number(formVipPrice) },
-        { seatType: 'couple', amountVnd: Number(formCouplePrice) },
+        { seatType: 'standard', amountVnd: stdVal },
+        { seatType: 'vip', amountVnd: vipVal },
+        { seatType: 'couple', amountVnd: cplVal },
       ],
     });
   };
@@ -154,15 +180,7 @@ export function AdminShowtimesPage() {
     );
   };
 
-  const formatDateTime = (iso) => {
-    if (!iso) return 'N/A';
-    try {
-      const d = new Date(iso);
-      return `${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false })} · ${d.toLocaleDateString('vi-VN')}`;
-    } catch (_e) {
-      return iso;
-    }
-  };
+  const formatDateTime = (iso) => formatVietnamDateTime(iso);
 
   return (
     <div className="space-y-6" data-testid="admin-showtimes-page">
@@ -293,15 +311,15 @@ export function AdminShowtimesPage() {
                   <tr key={st.id} className="hover:bg-slate-50/70 transition">
                     <td className="py-3 px-4 max-w-xs">
                       <div className="font-bold text-slate-900 truncate">{st.movieTitle || 'Phim'}</div>
-                      <div className="text-[11px] text-slate-400">ID: {st.id}</div>
+                      <div className="text-[11px] text-slate-600">ID: {st.id}</div>
                     </td>
                     <td className="py-3 px-4">
                       <div className="font-semibold text-slate-800">{st.cinemaName || 'CGV Cinema'}</div>
-                      <div className="text-slate-500 text-[11px]">{st.roomName || 'Phòng 1'}</div>
+                      <div className="text-slate-600 text-[11px]">{st.roomName || 'Phòng 1'}</div>
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
                       <div className="font-bold text-slate-900">{formatDateTime(st.startsAt)}</div>
-                      <div className="text-[11px] text-slate-400">đến {formatDateTime(st.endsAt)}</div>
+                      <div className="text-[11px] text-slate-600">đến {formatDateTime(st.endsAt)}</div>
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex flex-col gap-0.5 text-[11px]">
@@ -344,7 +362,7 @@ export function AdminShowtimesPage() {
                         </button>
                       )}
                       {st.status === 'completed' && (
-                        <span className="text-[11px] text-slate-400 font-medium italic">Đã kết thúc</span>
+                        <span className="text-[11px] text-slate-600 font-medium italic">Đã kết thúc</span>
                       )}
                     </td>
                   </tr>
@@ -359,12 +377,15 @@ export function AdminShowtimesPage() {
       <Dialog
         open={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        className="max-w-xl max-h-[90vh] overflow-y-auto"
+        className="max-w-xl"
       >
         <DialogHeader className="pb-3 border-b border-slate-100 mb-4">
           <DialogTitle className="font-bold text-base text-slate-900">
             Tạo Lịch Chiếu Mới & Thiết Lập Bảng Giá
           </DialogTitle>
+          <DialogDescription className="text-xs text-slate-600">
+            Chọn phim, phòng chiếu, khung giờ (+15 phút dọn phòng) và thiết lập giá vé theo từng loại ghế.
+          </DialogDescription>
         </DialogHeader>
 
         {/* Cảnh báo lỗi trùng lịch SHOWTIME_OVERLAP */}
@@ -389,6 +410,7 @@ export function AdminShowtimesPage() {
             </label>
             <select
               id="showtime-form-movie"
+              aria-invalid={Boolean(formErrors.movieId)}
               value={formMovieId}
               onChange={(e) => setFormMovieId(e.target.value)}
               className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
@@ -399,6 +421,7 @@ export function AdminShowtimesPage() {
                 </option>
               ))}
             </select>
+            {formErrors.movieId && <p className="text-rose-600 text-[11px] mt-1">{formErrors.movieId}</p>}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -408,6 +431,7 @@ export function AdminShowtimesPage() {
               </label>
               <select
                 id="showtime-form-cinema"
+                aria-invalid={Boolean(formErrors.cinemaId)}
                 value={isManager ? (assignedCinemaId || '') : formCinemaId}
                 onChange={(e) => {
                   setFormCinemaId(e.target.value);
@@ -424,6 +448,7 @@ export function AdminShowtimesPage() {
                   <option value={assignedCinemaId || ''}>Theo cụm rạp được phân công (JWT)</option>
                 )}
               </select>
+              {formErrors.cinemaId && <p className="text-rose-600 text-[11px] mt-1">{formErrors.cinemaId}</p>}
             </div>
 
             <div>
@@ -432,6 +457,7 @@ export function AdminShowtimesPage() {
               </label>
               <select
                 id="showtime-form-room"
+                aria-invalid={Boolean(formErrors.roomId)}
                 value={formRoomId || availableRooms[0]?.id || ''}
                 onChange={(e) => setFormRoomId(e.target.value)}
                 className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
@@ -440,6 +466,7 @@ export function AdminShowtimesPage() {
                   <option key={r.id} value={r.id}>{r.name} ({r.totalSeats || 48} ghế)</option>
                 ))}
               </select>
+              {formErrors.roomId && <p className="text-rose-600 text-[11px] mt-1">{formErrors.roomId}</p>}
             </div>
           </div>
 
@@ -451,10 +478,12 @@ export function AdminShowtimesPage() {
               <input
                 id="showtime-form-starts-at"
                 type="datetime-local"
+                aria-invalid={Boolean(formErrors.startsAt)}
                 value={formStartsAt}
                 onChange={(e) => setFormStartsAt(e.target.value)}
                 className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
               />
+              {formErrors.startsAt && <p className="text-rose-600 text-[11px] mt-1">{formErrors.startsAt}</p>}
             </div>
 
             <div>
@@ -466,11 +495,16 @@ export function AdminShowtimesPage() {
                 type="number"
                 min="10"
                 max="60"
+                aria-invalid={Boolean(formErrors.buffer)}
                 value={formBufferMin}
                 onChange={(e) => setFormBufferMin(e.target.value)}
                 className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
               />
-              <span className="text-[10px] text-slate-600 mt-0.5 block">Mặc định 15 phút đệm dọn dẹp</span>
+              {formErrors.buffer ? (
+                <p className="text-rose-600 text-[11px] mt-1">{formErrors.buffer}</p>
+              ) : (
+                <span className="text-[10px] text-slate-600 mt-0.5 block">Mặc định 15 phút đệm dọn dẹp</span>
+              )}
             </div>
           </div>
 
@@ -484,6 +518,7 @@ export function AdminShowtimesPage() {
                   id="showtime-price-standard"
                   type="number"
                   step="5000"
+                  aria-invalid={Boolean(formErrors.prices)}
                   value={formStandardPrice}
                   onChange={(e) => setFormStandardPrice(e.target.value)}
                   className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
@@ -495,6 +530,7 @@ export function AdminShowtimesPage() {
                   id="showtime-price-vip"
                   type="number"
                   step="5000"
+                  aria-invalid={Boolean(formErrors.prices)}
                   value={formVipPrice}
                   onChange={(e) => setFormVipPrice(e.target.value)}
                   className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
@@ -506,12 +542,14 @@ export function AdminShowtimesPage() {
                   id="showtime-price-couple"
                   type="number"
                   step="5000"
+                  aria-invalid={Boolean(formErrors.prices)}
                   value={formCouplePrice}
                   onChange={(e) => setFormCouplePrice(e.target.value)}
                   className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
                 />
               </div>
             </div>
+            {formErrors.prices && <p className="text-rose-600 text-[11px] mt-1.5">{formErrors.prices}</p>}
           </fieldset>
 
           <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2">

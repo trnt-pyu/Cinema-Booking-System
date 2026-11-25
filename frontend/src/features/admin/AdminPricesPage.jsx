@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router';
 import { getAdminShowtimes, updateShowtimePrices } from './admin.api.js';
-import { formatVnd } from '../../lib/format.js';
-import { Dialog, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { formatVnd, formatVietnamTime, formatVietnamDate } from '../../lib/format.js';
+import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 export function AdminPricesPage() {
   const queryClient = useQueryClient();
@@ -165,8 +165,8 @@ export function AdminPricesPage() {
                     <tr key={st.id} className="hover:bg-slate-50/70 transition">
                       <td className="py-3 px-4 max-w-xs">
                         <div className="font-bold text-slate-900 truncate">{st.movieTitle || 'Phim'}</div>
-                        <div className="text-[11px] text-slate-400">
-                          {new Date(st.startsAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} · {new Date(st.startsAt).toLocaleDateString('vi-VN')}
+                        <div className="text-[11px] text-slate-600">
+                          {formatVietnamTime(st.startsAt)} · {formatVietnamDate(st.startsAt)}
                         </div>
                       </td>
                       <td className="py-3 px-4">
@@ -210,6 +210,9 @@ export function AdminPricesPage() {
           <DialogTitle className="font-bold text-base text-slate-900">
             Điều Chỉnh Bảng Giá Vé Suất Chiếu
           </DialogTitle>
+          <DialogDescription className="text-xs text-slate-600">
+            Cập nhật đơn giá VND cho ghế Thường, VIP và Ghế Đôi của suất chiếu đã chọn.
+          </DialogDescription>
         </DialogHeader>
 
         {editingShowtime && (

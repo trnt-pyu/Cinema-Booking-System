@@ -26,3 +26,14 @@ it('keeps the active option visible and reopens on ArrowDown after Escape', asyn
   expect(input.getAttribute('aria-activedescendant')).toBe('movie-option-0');
   delete globalThis.HTMLElement.prototype.scrollIntoView;
 });
+
+it('shows an error alert instead of empty state when autocomplete search fails', async () => {
+  searchMovies.mockRejectedValueOnce(new Error('Mất kết nối API'));
+  const user = userEvent.setup();
+  render(<MemoryRouter><MovieSearchBar /></MemoryRouter>);
+  const input = screen.getByRole('combobox');
+  await user.type(input, 'dune');
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('Mất kết nối API');
+  expect(screen.queryByText(/Không tìm thấy phim phù hợp/i)).toBeNull();
+});

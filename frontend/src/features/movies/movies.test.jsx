@@ -1,10 +1,14 @@
+// @vitest-environment jsdom
 import { Suspense } from 'react';
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient } from '@tanstack/react-query';
 import { AppProviders } from '../../app/AppProviders.jsx';
 import { PublicLayout } from '../../layouts/PublicLayout.jsx';
+import { MovieDetailPage } from './MovieDetailPage.jsx';
 import {
   getMovies,
   searchMovies,
@@ -32,6 +36,12 @@ function renderWithProviders(ui) {
     </AppProviders>
   );
 }
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
   describe('movie.api.js Client & Fallback Safety', () => {
@@ -207,6 +217,51 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       expect(cardHtml).toContain('width="300"');
       expect(cardHtml).toContain('height="450"');
       expect(cardHtml).toContain('loading="lazy"');
+    });
+
+    it('preserves close button right padding and accessible description on Trailer dialog with long title', async () => {
+      const longTitle = 'Bộ Phim Điện Ảnh Có Tiêu Đề Rất Dài Để Kiểm Tra Xuống Dòng Không Đè Nút Đóng Trên Màn Hình Hẹp 360px';
+      vi.stubGlobal('fetch', vi.fn(async (url) => {
+        if (String(url).includes('/movies/')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: {
+                ...FALLBACK_MOVIES[0],
+                id: '11111111-1111-4111-8111-111111111111',
+                title: longTitle,
+                trailerUrl: 'https://www.youtube.com/watch?v=long_title_demo',
+              },
+            }),
+          };
+        }
+        if (String(url).includes('/cinemas')) {
+          return { ok: true, json: async () => ({ data: FALLBACK_CINEMAS }) };
+        }
+        return { ok: true, json: async () => ({ data: [] }) };
+      }));
+
+      const user = userEvent.setup();
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={queryClient}>
+          <MemoryRouter initialEntries={['/movies/11111111-1111-4111-8111-111111111111']}>
+            <Routes>
+              <Route path="/movies/:id" element={<MovieDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      await user.click(await screen.findByRole('button', { name: /Xem Trailer Chính Thức/i }));
+      const dialog = screen.getByRole('dialog', {
+        name: `Trailer: ${longTitle}`,
+        description: 'Xem liên kết trailer chính thức của bộ phim.',
+      });
+      expect(dialog.className).toContain('p-4');
+      expect(dialog.className).toContain('pr-12');
+      const heading = screen.getByRole('heading', { name: `Trailer: ${longTitle}` });
+      expect(heading.className).toContain('break-words');
     });
   });
 });
