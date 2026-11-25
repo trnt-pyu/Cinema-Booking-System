@@ -8,6 +8,7 @@ import { cinemaRouter } from './modules/cinema/cinema.routes.js';
 import { movieRouter } from './modules/movie/movie.routes.js';
 import { showtimeRouter } from './modules/showtime/showtime.routes.js';
 import { bookingRouter } from './modules/booking/booking.routes.js';
+import { paymentConfirmationRouter } from './modules/booking/payment-confirmation.routes.js';
 import { ticketRouter } from './modules/ticket/ticket.routes.js';
 import { reportRouter } from './modules/report/report.routes.js';
 
@@ -51,6 +52,7 @@ export function createApp({ database } = {}) {
   api.use(ticketRouter);
   api.use(reportRouter);
   app.use('/api/v1', api);
+  app.use(paymentConfirmationRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy endpoint.' } });

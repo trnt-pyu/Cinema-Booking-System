@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createBookingSchema, processPaymentSchema } from '../src/modules/booking/booking.schema.js';
+import { createBookingSchema } from '../src/modules/booking/booking.schema.js';
 import { BookingService } from '../src/modules/booking/booking.service.js';
 
 describe('C-04 seat hold', () => {
@@ -39,17 +39,6 @@ describe('C-04 seat hold', () => {
         { productId: '33333333-3333-4333-8333-333333333333', quantity: 1 },
         { productId: '33333333-3333-4333-8333-333333333333', quantity: 2 },
       ],
-    }).success).toBe(false);
-  });
-
-  it('requires a payment result and valid idempotency payload', () => {
-    expect(processPaymentSchema.safeParse({
-      bookingId: '11111111-1111-4111-8111-111111111111',
-      result: 'success',
-    }).success).toBe(true);
-    expect(processPaymentSchema.safeParse({
-      bookingId: '11111111-1111-4111-8111-111111111111',
-      result: 'pending',
     }).success).toBe(false);
   });
 });

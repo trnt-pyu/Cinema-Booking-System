@@ -1388,7 +1388,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [status, paymentId]
+              required: [paymentId, providerReference, status, amountVnd, paidAt]
               properties:
                 paymentId: { type: string, format: uuid }
                 status: { type: string, enum: [succeeded, failed] }
@@ -1405,7 +1405,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [bookingId, status, ticketsIssued]
+                required: [bookingId, status, ticketsIssued, tickets]
                 properties:
                   bookingId:
                     type: string

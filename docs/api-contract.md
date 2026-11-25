@@ -310,7 +310,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   - Nếu `status = "failed"`: Đổi Booking sang `cancelled` và mở khóa ghế về `available`.
 - **Response:** `200 OK` `{ "bookingId": "...", "status": "confirmed", "ticketsIssued": 2 }` khi thành công; khi thất bại, `status` là `cancelled` và `ticketsIssued` là `0`.
 - Trường `paidAt` trong kết quả thanh toán lấy từ `payments.paid_at`, do Payment Service ghi nhận khi xác nhận giao dịch thành công; với thanh toán đang chờ hoặc thất bại, giá trị là `null`. Core Service không ghi trực tiếp vào bảng `payments`.
-- Nếu callback `succeeded` đến sau khi hết hạn giữ ghế hoặc ghế không còn ở trạng thái `held` với `held_by_booking_id` bằng booking này, Core Service không xác nhận booking và không phát hành vé; trả `409 BOOKING_HOLD_EXPIRED` hoặc `409 SEAT_HOLD_LOST`. Payment Service phải hoàn tiền toàn bộ với khóa idempotency ổn định `refund:<paymentId>`. Nếu nhà cung cấp hoàn tiền lỗi, giữ payment ở `succeeded`, retry callback/hoàn tiền qua tiến trình reconciliation; chỉ chuyển sang `refunded` và ghi `refunded_at` sau khi hoàn tiền được xác nhận.
+- Nếu callback `succeeded` đến sau khi hold hết hạn, ghế không còn được giữ hoặc booking không còn pending, Core không xác nhận booking và không phát hành vé; trả lỗi `409`. Với simulator, Payment Service chuyển payment sang `refunded`, ghi `refunded_at` và trả lỗi để client không coi booking là đã xác nhận.
 
 ### 3.2. `POST /internal/v1/payments/refund`
 
@@ -421,7 +421,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   ```
 
 - **Seat hold:** `available -> held`, với `heldByBookingId` và `holdExpiresAt = now + 10 minutes`.
-- **Guest checkout token:** Với booking Guest, Core trả `guestCheckoutToken` dùng riêng cho `payment:process`, gắn với `bookingId` và hết hạn tại `holdExpiresAt`. Token HMAC-SHA256 chứa `bookingId`, scope và hạn dùng (không chứa PII), được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` cấu hình giống nhau ở Core/Payment; không ghi token vào log, URL hoặc localStorage. Customer không nhận token này và phải dùng JWT.
+- **Guest checkout token:** Với booking Guest, Core trả `guestCheckoutToken` gắn với `bookingId`, có hạn dùng `holdExpiresAt` và nonce; HMAC-SHA256 xác thực booking ID cùng hạn dùng. Token không chứa PII, được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` dùng chung giữa Core/Payment; không ghi token vào log, URL hoặc localStorage. Customer không nhận token này và phải dùng JWT.
 - **Ghế đôi:** Khi payload chọn một ghế `seatType = couple`, client phải gửi cả hai ghế trong cặp thông qua `couplePairId`; server đối chiếu trong transaction và từ chối nếu thiếu.
 - **Giá:** Tổng tiền dùng `prices.amountVnd` theo `seatType` của suất chiếu cộng `booking_items.unitPriceVnd * quantity`; client không gửi số tiền.
 - **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.
@@ -435,7 +435,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Headers:**
   - `Idempotency-Key: 9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d`
   - Customer: `Authorization: Bearer <JWT>`; Payment Service xác minh người dùng sở hữu `bookingId`.
-  - Guest: `X-Guest-Checkout-Token: <guestCheckoutToken>`; token phải đúng booking, scope `payment:process`, chưa hết hạn và booking vẫn trong thời gian giữ ghế.
+  - Guest: `X-Guest-Checkout-Token: <guestCheckoutToken>`; token phải đúng booking và chưa hết hạn.
 - **Request Body:**
   ```json
   {
@@ -460,7 +460,8 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 - **Trạng thái thanh toán:** `pending -> succeeded | failed`; `succeeded -> refunded` khi hủy vé. Không cho phép chuyển tiếp lần nữa khỏi các trạng thái kết thúc này.
 - **Tính lũy nghiệm:** Header `Idempotency-Key` là bắt buộc và có giá trị duy nhất. Gửi lại cùng key và cùng `bookingId`, `paymentMethod`, `simulateOutcome` sẽ nhận kết quả ban đầu; nếu payload khác, trả `409 IDEMPOTENCY_CONFLICT`.
-- **Quyền thanh toán:** Customer phải gửi JWT hợp lệ và là chủ booking. Guest phải gửi `X-Guest-Checkout-Token` nhận từ `POST /bookings`; token chứa `bookingId`, scope `payment:process`, thời hạn đến `holdExpiresAt`, được ký HMAC-SHA256 bởi secret dùng chung Core/Payment.
+- `paymentMethod` hiện chỉ chấp nhận `simulator_card`; simulator mặc định bật ngoài production và phải tắt trong production (`PAYMENT_SIMULATOR_ENABLED=false`). Kết quả giả lập `failed` vẫn trả `200` với `status: "failed"` sau khi Booking bị hủy và các ghế giữ được giải phóng.
+- **Quyền thanh toán:** Customer phải gửi JWT hợp lệ và là chủ booking. Guest phải gửi `X-Guest-Checkout-Token` nhận từ `POST /bookings`; token gắn `bookingId`, có hạn đến `holdExpiresAt` và được ký HMAC-SHA256 bằng secret dùng chung Core/Payment.
 - Guest có thể gửi lại cùng request với cùng `Idempotency-Key` để nhận lại kết quả ban đầu khi mạng lỗi; token phải còn hạn và đúng booking. `GET /payments/:bookingId` không cho truy cập công khai.
 - **Bàn giao xác nhận:** Khi thanh toán `succeeded`, Payment Service gọi Core Service qua `PATCH /internal/v1/bookings/:id/payment-result`. Core Service xác minh booking và số tiền, chuyển booking `pending -> confirmed`, chuyển toàn bộ ghế đang giữ `held -> sold`, rồi gọi `issueTicketsForConfirmedBooking(trx, bookingId)` trong cùng transaction. Khi retry, trả lại các vé đã có, không phát hành trùng.
 

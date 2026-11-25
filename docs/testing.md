@@ -50,7 +50,16 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
 - **Kịch bản kiểm thử:**
   1. Gửi request thanh toán lần 1 với `Idempotency-Key: KEY_123` $\rightarrow$ Nhận kết quả thành công (`paymentId_1`).
   2. Gửi lại request lần 2 với cùng `Idempotency-Key: KEY_123` và cùng payload $\rightarrow$ Hệ thống không thực hiện lại giao dịch mà trả về đúng kết quả cũ (`paymentId_1`, HTTP 200).
-  3. Gửi request lần 3 với cùng `Idempotency-Key: KEY_123` nhưng payload khác (thay đổi `amountVnd` hoặc `bookingId`) $\rightarrow$ Hệ thống lập tức từ chối với lỗi `409 IDEMPOTENCY_CONFLICT`.
+  3. Gửi request lần 3 với cùng `Idempotency-Key: KEY_123` nhưng `bookingId` hoặc `simulateOutcome` khác $\rightarrow$ Hệ thống lập tức từ chối với lỗi `409 IDEMPOTENCY_CONFLICT`.
+
+Kiểm thử PostgreSQL C-06/D-05 chạy qua Payment Service và Core callback thật:
+
+```powershell
+$env:TEST_DATABASE_URL = "<connection-to-isolated-cinema_test>"
+node --test backend/tests/integration/payment.process-check.mjs backend/tests/integration/payment.confirmation-check.mjs
+```
+
+Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, quyền sở hữu Customer/Guest, retry cùng key, xung đột key, hai request đồng thời và phát hành đúng một Ticket.
 
 ### 2.4. Kiểm Thử Chính Sách Hủy Vé & Khung Thời Gian (Cancellation Window)
 
