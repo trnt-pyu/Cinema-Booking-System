@@ -39,7 +39,7 @@ describe('authentication UI', () => {
   });
   it('revokes the new refresh session if loading the profile fails', async () => {
     const fetch = vi.fn(async (url) => {
-      if (url.endsWith('/auth/login')) return { ok: true, json: async () => ({ data: { accessToken: 'access', refreshToken: 'refresh', expiresIn: 900 } }) };
+      if (url.endsWith('/auth/login')) return { ok: true, json: async () => ({ data: { accessToken: 'access', userId: '1', expiresIn: 900 } }) };
       if (url.endsWith('/users/me')) return { ok: false, status: 503, json: async () => ({ error: { message: 'Không thể tải hồ sơ' } }) };
       return { ok: true, json: async () => ({ data: { loggedOut: true } }) };
     });
@@ -48,10 +48,10 @@ describe('authentication UI', () => {
     await userEvent.type(screen.getByLabelText('Mật khẩu'), 'Password1');
     await userEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(fetch).toHaveBeenCalledWith('/api/v1/auth/logout', expect.objectContaining({ body: JSON.stringify({ refreshToken: 'refresh' }) }));
+    expect(fetch).toHaveBeenCalledWith('/api/v1/auth/logout', expect.objectContaining({ method: 'POST', credentials: 'include' }));
   });
   it('logs in using the API and rejects a customer from the admin page', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url) => ({ ok: true, json: async () => ({ data: url.endsWith('/auth/login') ? { accessToken: 'access', refreshToken: 'refresh', expiresIn: 900 } : { id: '1', email: 'user@example.com', role: 'customer', emailVerified: true } }) })));
+    vi.stubGlobal('fetch', vi.fn(async (url) => ({ ok: true, json: async () => ({ data: url.endsWith('/auth/login') ? { accessToken: 'access', userId: '1', expiresIn: 900 } : { id: '1', email: 'user@example.com', role: 'customer', emailVerified: true } }) })));
     setup('/admin');
     await userEvent.type(await screen.findByLabelText('Email'), 'user@example.com');
     await userEvent.type(screen.getByLabelText('Mật khẩu'), 'Password1');

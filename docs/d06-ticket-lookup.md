@@ -21,12 +21,16 @@
 ## Security and limitations
 
 - Legacy GET `/api/v1/tickets/lookup` is disabled with 410 to prevent exposure using query-string credentials. This is an intentional API contract change requiring Role A/C review.
-- OTP challenge IDs are UUIDv4. Lookup rate limiting uses atomic PostgreSQL UPSERT, hashed keys, 15-minute windows. Verification also limits attempts per challenge and IP. Expired rows require scheduled cleanup before sustained production traffic.
+- OTP challenge IDs are UUIDv4. OTP hashes use HMAC-SHA256 and constant-time comparison. Lookup rate limiting uses atomic PostgreSQL UPSERT, HMAC-hashed keys, 15-minute windows. Verification allows at most 5 attempts per challenge, 25 attempts per IP and 7 attempts per challenge per 15 minutes. Expired rows require scheduled cleanup before sustained production traffic.
 - All valid ticket QR tokens are rotated on successful verification; previous QR tokens immediately become invalid. This limits token sharing and means emailed QR can also become invalid after a subsequent lookup.
 - No raw QR is logged or saved in database; once returned and emailed, the server cannot reconstruct it.
 - QR PNG is delivered to the verified browser and SMTP mailbox; whoever possesses it can present it at gate, subject to ticket state/check-in authorization D-07.
 - SMTP sandbox is a test environment. Production must use protected credentials, trusted notification service, secure email deliverability, and audit policies.
 - Reference codes must be unpredictable. Role C owns generation and uniqueness; this is a required integration review.
+- Guest cancellation is valid only for a booking with `user_id IS NULL`; a Guest OTP never replaces JWT ownership for Customer bookings. Submit `{lookupId,code}` directly to `POST /api/v1/bookings/:id/cancel`, not `/tickets/lookup/verify`. The challenge must bind to the guest booking/email and use the D-06 HMAC, constant-time comparison, 5-attempt and IP/challenge rate limits.
+- Failed OTP attempts for cancellation are committed independently before the cancellation transaction returns an error, so a later booking/refund failure cannot roll back the attempt count. Consume a valid challenge atomically when the durable cancellation intent is recorded.
+- D-07 check-in and cancellation share lock order Booking then Ticket rows (ordered by ticket ID) and re-read Booking/Ticket status after locks. Only `refund_pending` or `refunded` cancellation intents block D-07 check-in; `failed` means the provider definitively declined the refund and the booking remains usable.
+- D-06 OTP verification/QR rotation does not call the D-07 pending-intent guard. Cancellation intents must not cause guest lookup to fail; check-in guard belongs in D-07 `checkInTicket()` after the shared migration/interface is integrated.
 - Frontend response is `Cache-Control: no-store`; HTTPS and strict deployment configuration remain required.
 - D-06 cannot demonstrate Payment → Booking → Ticket → Email E2E until C-06 is implemented.
 

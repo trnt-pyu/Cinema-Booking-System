@@ -23,7 +23,7 @@ export function createApp({ database } = {}) {
   
   app.disable('x-powered-by');
   app.use(helmet());
-  app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173' }));
+  app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173', credentials: true }));
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/v1/health', (_req, res) => {
