@@ -39,4 +39,4 @@ Validation results:
 - `backend/`: `npm test` — 162 tests passed; `npm run lint` — passed.
 - OpenAPI YAML syntax and required operations — passed.
 
-PostgreSQL integration tests were not run. These checks cover the UI and mock data only; no server-side seat hold, real-time availability, or booking is performed by this demo.
+PostgreSQL integration tests were not run locally; the GitHub CI run after push passed them. These checks cover the UI and mock data only; no server-side seat hold, real-time availability, or booking is performed by this demo.
