@@ -11,13 +11,13 @@ export const DEMO_SEATS = [
     status: seatNumber === 4 ? 'sold' : 'available',
     amountVnd: seatNumber < 3 ? 95000 : 120000,
   })),
-  ...[1, 2, 3, 4, 5].map((seatNumber) => ({
-    seatId: demoSeatId(4 + seatNumber),
+  ...Array.from({ length: 10 }, (_, index) => index + 1).map((seatNumber) => ({
+    seatId: demoSeatId(seatNumber <= 5 ? 4 + seatNumber : 14 + seatNumber),
     rowLabel: 'B',
     seatNumber,
-    seatType: seatNumber === 3 ? 'vip' : 'standard',
-    status: seatNumber === 5 ? 'held' : 'available',
-    amountVnd: seatNumber === 3 ? 120000 : 95000,
+    seatType: seatNumber === 3 || seatNumber === 8 ? 'vip' : 'standard',
+    status: seatNumber === 5 ? 'held' : seatNumber === 10 ? 'sold' : 'available',
+    amountVnd: seatNumber === 3 || seatNumber === 8 ? 120000 : 95000,
   })),
   ...[1, 2].map((seatNumber) => ({
     seatId: demoSeatId(10 + seatNumber),

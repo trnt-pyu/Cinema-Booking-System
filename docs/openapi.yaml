@@ -494,7 +494,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFoundError' }
     put: &replaceSeatsOperation
       summary: Thay thế sơ đồ ghế của phòng (Admin)
-      description: Chỉ cho phép khi phòng chưa có lịch chiếu. Ghế đôi phải khai báo id và couplePairId liên kết hai chiều trong cùng payload; không được trùng hàng/số ghế hoặc ID.
+      description: Chỉ cho phép khi phòng chưa có lịch chiếu. Ghế đôi phải khai báo id và couplePairId liên kết hai chiều trong cùng phòng/payload; không bắt buộc cùng hàng hoặc liền kề. Không được trùng hàng/số ghế hoặc ID.
       parameters:
         - name: roomId
           in: path
@@ -1718,7 +1718,7 @@ components:
         status: { type: string, enum: [available, held, sold] }
         amountVnd:
           type: [integer, "null"]
-          description: Giá theo loại ghế; null nếu chưa cấu hình giá cho loại ghế này.
+          description: Đơn giá của một ghế theo seatType; mỗi ghế couple có amountVnd riêng và tổng cặp bằng tổng hai ghế. Null nếu chưa cấu hình giá cho loại ghế này.
         couplePairId:
           type: [string, "null"]
           format: uuid
