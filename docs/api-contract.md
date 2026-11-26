@@ -263,7 +263,25 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 | `GET`  | `/api/v1/bookings/:referenceCode` | Customer       | Customer tra cứu booking theo referenceCode; server xác minh JWT và `bookings.user_id = userId`                                                   |
 | `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Customer dùng JWT; Guest dùng OTP D-06; kiểm tra trước giờ chiếu $\ge 120$ phút, hoàn tiền và giải phóng ghế                                    |
 
-**Đồng bộ lựa chọn SeatMap:** `GET /api/v1/showtimes/:id/seats` trả snapshot trạng thái ghế hiện tại, không giữ chỗ. Mỗi khi client nhận snapshot mới, phải reconcile `selectedSeatIds` với trạng thái trả về: chỉ giữ ID có `status = available`; nếu một ghế trong cặp `couple` không còn khả dụng thì loại cả hai ID khỏi lựa chọn. Danh sách ghế và tổng tiền trên UI phải được tính lại từ lựa chọn đã reconcile. Server vẫn là nguồn sự thật: nếu ghế chuyển sang `held`/`sold` sau snapshot nhưng trước khi tạo booking, `POST /api/v1/bookings` từ chối yêu cầu bằng `409 SEAT_ALREADY_HELD`.
+**SeatMap response:** API trả `data` là danh sách ghế của phòng thuộc suất chiếu, sắp xếp theo hàng và số ghế. Mỗi phần tử có `seatId`, `rowLabel`, `seatNumber`, `seatType`, `status`, `amountVnd` và `couplePairId`; giá được lấy theo `seatType`, `amountVnd` là `null` nếu loại ghế chưa có giá. Ghế `held` chỉ được trả về trạng thái `held` khi `hold_expires_at` còn ở tương lai; ghế đã hết hạn được trả là `available`. Ghế đã bán vẫn là `sold`. API không trả người dùng/booking đang giữ và không tạo giữ chỗ.
+
+```json
+{
+  "data": [
+    {
+      "seatId": "11111111-1111-4111-8111-111111111111",
+      "rowLabel": "A",
+      "seatNumber": 1,
+      "seatType": "standard",
+      "status": "available",
+      "amountVnd": 85000,
+      "couplePairId": null
+    }
+  ]
+}
+```
+
+**Đồng bộ lựa chọn và refresh SeatMap:** Client tải snapshot khi mở SeatMap, làm mới mỗi 30 giây khi trang đang hiển thị và ngay khi người dùng quay lại tab. Mỗi snapshot mới phải reconcile `selectedSeatIds`: chỉ giữ ID có `status = available`; nếu một ghế trong cặp `couple` không còn khả dụng thì loại cả hai ID khỏi lựa chọn. Danh sách ghế và tổng tiền trên UI phải được tính lại từ lựa chọn đã reconcile. Không dùng snapshot cache làm căn cứ giữ ghế. Server vẫn là nguồn sự thật: nếu ghế chuyển sang `held`/`sold` sau snapshot nhưng trước khi tạo booking, `POST /api/v1/bookings` từ chối yêu cầu bằng `409 SEAT_ALREADY_HELD`.
 
 #### b) Thực thi tại `payment-service:3001` (Cổng Thanh Toán Giả Lập):
 

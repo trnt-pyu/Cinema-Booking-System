@@ -1040,7 +1040,10 @@ paths:
   # ==========================================
   /api/v1/showtimes/{id}/seats:
     get:
-      summary: Lấy sơ đồ ghế và trạng thái thời gian thực (10m TTL hold)
+      summary: Lấy sơ đồ ghế và snapshot trạng thái hiện tại của suất chiếu
+      description: |
+        Trả ghế của đúng phòng chiếu và giá theo seatType. Ghế held chỉ được xem là held khi hold_expires_at còn ở tương lai; hold hết hạn được trả là available. Không trả dữ liệu khách hàng và không tạo giữ chỗ.
+        Frontend tải snapshot khi mở SeatMap, làm mới mỗi 30 giây khi trang đang hiển thị và khi quay lại tab; sau snapshot mới phải reconcile lựa chọn với các ghế available.
       security: []
       parameters:
         - name: id
@@ -1058,6 +1061,8 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/SeatAvailability" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
 
   /api/v1/products:
     get:
@@ -1704,13 +1709,16 @@ components:
 
     SeatAvailability:
       type: object
+      required: [seatId, rowLabel, seatNumber, seatType, status, amountVnd, couplePairId]
       properties:
         seatId: { type: string, format: uuid }
         rowLabel: { type: string }
         seatNumber: { type: integer }
         seatType: { type: string, enum: [standard, vip, couple] }
         status: { type: string, enum: [available, held, sold] }
-        amountVnd: { type: integer }
+        amountVnd:
+          type: [integer, "null"]
+          description: Giá theo loại ghế; null nếu chưa cấu hình giá cho loại ghế này.
         couplePairId:
           type: [string, "null"]
           format: uuid

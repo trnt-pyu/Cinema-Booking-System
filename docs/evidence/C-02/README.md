@@ -9,24 +9,16 @@ The demo at `/booking/demo` uses `DEMO_SEATS` as sample input. `SeatMap` receive
   seatNumber,     // integer shown beside the row label
   seatType,       // standard | vip | couple
   status,         // available | held | sold
-<<<<<<< HEAD
   amountVnd,      // price for this individual seat, including each couple seat
-=======
-  amountVnd,      // supplied amount for this seat
->>>>>>> ac1fbe123200dd5c74722c48e7ccbb09734f9c14
   couplePairId,   // UUID of the partner seat; links are reciprocal
 }
 ```
 
 `selectedSeatIds` contains `seatId` values. User-facing labels use the row and seat number rather than exposing API identifiers. A couple pair is valid only when both `couplePairId` values point to the other seat's `seatId`; it can only be toggled together. Held/sold seats and malformed pairs cannot be selected. If an updated availability payload invalidates a current selection, the UI removes it through `onSelectionChange` and excludes it from the summary. A long row stays on one lane and can be scrolled horizontally on narrow screens.
 
-<<<<<<< HEAD
 `SeatMapLegend` derives its labels and colors from the same configuration used by the map. `SelectedSeatsSummary` derives the selected-seat list and VND total from current, selectable records. `amountVnd` is the price of one individual seat; selecting a couple pair selects both seats and sums both amounts. The booking/payment server remains authoritative for the final amount.
 
 `SeatMap` consumes the `SeatAvailability` contract from `docs/openapi.yaml` (`seatId`, `amountVnd`). It does not accept the cinema-layout `Seat` DTO shape (`id`) or infer prices. A caller using another DTO must adapt it to `SeatAvailability` before passing it to the component.
-=======
-`SeatMapLegend` derives its labels and colors from the same configuration used by the map. `SelectedSeatsSummary` derives the selected-seat list and VND total from current, selectable records. Amounts in this demo are summed per selected seat; the business rule for whether a couple-seat price represents one seat or the pair still needs confirmation before booking integration.
->>>>>>> ac1fbe123200dd5c74722c48e7ccbb09734f9c14
 
 ## Evidence
 
