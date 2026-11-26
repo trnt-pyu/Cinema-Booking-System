@@ -37,51 +37,50 @@ function getSeatLabel(seat) {
   return `${seat.rowLabel}${seat.seatNumber}`;
 }
 
-function getSeatGroups(seats, rowLabel) {
-  const rowSeats = seats.filter((seat) => seat.rowLabel === rowLabel);
-  const grouped = [];
-  const usedIds = new Set();
+function getSeatGroup(seat, seatsById) {
+  if (seat.seatType !== 'couple') return [seat];
 
-  for (const seat of rowSeats) {
-    if (usedIds.has(seat.seatId)) continue;
-
-    const partner = seat.seatType === 'couple' && seat.couplePairId
-      ? seats.find((item) => item.seatId === seat.couplePairId)
-      : null;
-    const isReciprocalPair = partner
-      && partner.seatId !== seat.seatId
-      && partner.couplePairId === seat.seatId
-      && partner.seatType === 'couple'
-      && partner.rowLabel === rowLabel;
-    const group = isReciprocalPair ? [seat, partner] : [seat];
-
-    grouped.push(group);
-    group.forEach((item) => usedIds.add(item.seatId));
+  const partner = seatsById.get(seat.couplePairId);
+  if (
+    !partner
+    || partner.seatId === seat.seatId
+    || partner.seatType !== 'couple'
+    || partner.couplePairId !== seat.seatId
+  ) {
+    return null;
   }
-
-  return grouped;
-}
-
-function isValidSeatGroup(group) {
-  if (group[0].seatType !== 'couple') return true;
-
-  return group.length === 2
-    && group[0].seatId !== group[1].seatId
-    && group.every((seat) => seat.seatType === 'couple' && seat.rowLabel === group[0].rowLabel)
-    && group[0].couplePairId === group[1].seatId
-    && group[1].couplePairId === group[0].seatId;
+  return [seat, partner].sort((left, right) => (
+    left.rowLabel.localeCompare(right.rowLabel) || left.seatNumber - right.seatNumber
+  ));
 }
 
 function isSelectableSeatGroup(group) {
-  return isValidSeatGroup(group) && group.every((seat) => seat.status === 'available');
+  return group !== null && group.every((seat) => seat.status === 'available');
 }
 
 function getSelectedSeatGroups(seats, selectedSeatIds) {
+  const seatsById = new Map(seats.map((seat) => [seat.seatId, seat]));
   const selectedIds = new Set(selectedSeatIds);
-  const rows = [...new Set(seats.map((seat) => seat.rowLabel))];
+  const usedIds = new Set();
+  const groups = [];
 
-  return rows.flatMap((rowLabel) => getSeatGroups(seats, rowLabel)
-    .filter((group) => isSelectableSeatGroup(group) && group.every((seat) => selectedIds.has(seat.seatId))));
+  for (const seat of seats) {
+    if (usedIds.has(seat.seatId)) continue;
+    const group = getSeatGroup(seat, seatsById);
+    if (!group) {
+      usedIds.add(seat.seatId);
+      continue;
+    }
+
+    group.forEach((item) => usedIds.add(item.seatId));
+    if (
+      isSelectableSeatGroup(group)
+      && group.every((item) => selectedIds.has(item.seatId))
+    ) {
+      groups.push(group);
+    }
+  }
+  return groups;
 }
 
 function sameIds(left, right) {
@@ -89,17 +88,22 @@ function sameIds(left, right) {
 }
 
 export function SeatMap({ seats, selectedSeatIds = [], onSelectionChange }) {
-  const rows = [...new Set(seats.map((seat) => seat.rowLabel))];
+  const rows = [...new Set(seats.map((seat) => seat.rowLabel))].sort((left, right) => left.localeCompare(right));
+  const seatsById = new Map(seats.map((seat) => [seat.seatId, seat]));
+  const seatsByRow = new Map(rows.map((rowLabel) => [
+    rowLabel,
+    seats
+      .filter((seat) => seat.rowLabel === rowLabel)
+      .sort((left, right) => left.seatNumber - right.seatNumber),
+  ]));
   const selectedSeatGroups = getSelectedSeatGroups(seats, selectedSeatIds);
   const selectedIds = new Set(selectedSeatGroups.flat().map((seat) => seat.seatId));
 
   useEffect(() => {
     if (!onSelectionChange) return;
 
-    const selectableSelectedIds = new Set(
-      getSelectedSeatGroups(seats, selectedSeatIds).flat().map((seat) => seat.seatId),
-    );
-    const nextSelectedSeatIds = selectedSeatIds.filter((id) => selectableSelectedIds.has(id));
+    const selectableSelectedIds = new Set(getSelectedSeatGroups(seats, selectedSeatIds).flat().map((seat) => seat.seatId));
+    const nextSelectedSeatIds = [...new Set(selectedSeatIds.filter((id) => selectableSelectedIds.has(id)))];
     if (!sameIds(selectedSeatIds, nextSelectedSeatIds)) {
       onSelectionChange(nextSelectedSeatIds);
     }
@@ -130,41 +134,50 @@ export function SeatMap({ seats, selectedSeatIds = [], onSelectionChange }) {
           />
         ) : (
           <>
-            <div className="mx-auto max-w-2xl rounded-t-[50%] border-t-4 border-blue-400 bg-slate-100 px-4 py-3 text-center text-xs font-semibold tracking-[0.2em] text-slate-600">
-              MÀN HÌNH
-            </div>
-            <div className="min-w-0 space-y-4" role="group" aria-label="Sơ đồ ghế theo hàng">
-              {rows.map((rowLabel) => (
-                <div key={rowLabel} className="grid min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-center gap-2">
-                  <span className="text-sm font-semibold text-slate-500" aria-hidden="true">{rowLabel}</span>
-                  <div className="min-w-0 overflow-x-auto" aria-label={`Ghế hàng ${rowLabel}`}>
-                    <div className="flex w-max min-w-full gap-2">
-                      {getSeatGroups(seats, rowLabel).map((group) => {
-                        const seat = group[0];
+            <div className="min-w-0 overflow-x-auto" role="group" aria-label="Sơ đồ ghế theo hàng">
+              <div className="min-w-[42rem] space-y-4">
+                <div className="mx-auto w-full max-w-2xl rounded-t-[50%] border-t-4 border-blue-400 bg-slate-100 px-4 py-3 text-center text-xs font-semibold tracking-[0.2em] text-slate-600">
+                  MÀN HÌNH
+                </div>
+                {rows.map((rowLabel) => (
+                  <div key={rowLabel} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-2">
+                    <span className="text-sm font-semibold text-slate-500" aria-hidden="true">{rowLabel}</span>
+                    <div className="flex w-max min-w-full gap-2" aria-label={`Ghế hàng ${rowLabel}`}>
+                      {seatsByRow.get(rowLabel).map((seat) => {
+                        const group = getSeatGroup(seat, seatsById);
                         const isCouple = seat.seatType === 'couple';
-                        const pairIsInvalid = isCouple && !isValidSeatGroup(group);
-                        const groupStatus = group.some((item) => item.status === 'sold')
+                        const pairIsInvalid = isCouple && !group;
+                        const seatGroup = group ?? [seat];
+                        const groupStatus = seatGroup.some((item) => item.status === 'sold')
                           ? 'sold'
-                          : group.some((item) => item.status === 'held') ? 'held' : seat.status;
-                        const isSelected = group.every((item) => selectedIds.has(item.seatId));
+                          : seatGroup.some((item) => item.status === 'held') ? 'held' : seat.status;
+                        const isSelected = group
+                          && group.every((item) => selectedIds.has(item.seatId));
                         const disabled = !isSelectableSeatGroup(group) || !onSelectionChange;
-                        const accessibleSeatLabels = group.map(getSeatLabel);
-                        const accessibleLabel = accessibleSeatLabels.join(', ');
                         const typeLabel = seatTypeConfig[seat.seatType]?.label ?? 'Ghế';
+                        const partner = group?.find((item) => item.seatId !== seat.seatId);
                         const statusLabel = pairIsInvalid
                           ? 'Cặp ghế không hợp lệ'
                           : isSelected ? 'Đã chọn' : seatStatusConfig[groupStatus]?.label ?? groupStatus;
-                        const amountVnd = group.reduce((sum, item) => sum + item.amountVnd, 0);
-                        const title = groupStatus === 'held'
-                          ? 'Đang có người giữ'
-                          : pairIsInvalid ? 'Cặp ghế không hợp lệ' : `${typeLabel} · ${formatVnd(amountVnd)}`;
+                        const amountVnd = group
+                          ? group.reduce((sum, item) => sum + (item.amountVnd ?? 0), 0)
+                          : seat.amountVnd ?? 0;
+                        const seatName = getSeatLabel(seat);
+                        const pairName = partner ? `, cặp với ${getSeatLabel(partner)}` : '';
+                        const title = pairIsInvalid
+                          ? 'Cặp ghế không hợp lệ'
+                          : groupStatus === 'held'
+                            ? 'Đang có người giữ'
+                            : groupStatus === 'sold'
+                              ? 'Đã bán'
+                              : `${typeLabel} · ${formatVnd(amountVnd)}`;
 
                         return (
                           <button
                             key={seat.seatId}
                             type="button"
-                            aria-label={`${typeLabel} ${accessibleLabel}, ${statusLabel}, ${formatVnd(amountVnd)}`}
-                            aria-pressed={isSelected}
+                            aria-label={`${typeLabel} ${seatName}${pairName}, ${statusLabel}, ${formatVnd(amountVnd)}`}
+                            aria-pressed={Boolean(isSelected)}
                             disabled={disabled}
                             title={title}
                             onClick={() => toggleSeat(group)}
@@ -172,18 +185,17 @@ export function SeatMap({ seats, selectedSeatIds = [], onSelectionChange }) {
                               'h-10 w-10 shrink-0 rounded-lg border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2',
                               seatTypeConfig[seat.seatType]?.className ?? seatTypeConfig.standard.className,
                               seatStatusConfig[groupStatus]?.className,
-                              isCouple && 'w-20',
                               isSelected && selectedSeatClassName,
                             )}
                           >
-                            {isCouple ? accessibleSeatLabels.join('+') : seat.seatNumber}
+                            {seat.seatNumber}
                           </button>
                         );
                       })}
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </>
         )}
@@ -213,8 +225,13 @@ export function SeatMapLegend() {
 }
 
 export function SelectedSeatsSummary({ seats, selectedSeatIds = [] }) {
-  const selectedSeats = getSelectedSeatGroups(seats, selectedSeatIds).flat();
-  const total = selectedSeats.reduce((sum, seat) => sum + seat.amountVnd, 0);
+  const selectedSeats = getSelectedSeatGroups(seats, selectedSeatIds)
+    .flat()
+    .sort((left, right) => {
+      const rowOrder = left.rowLabel.localeCompare(right.rowLabel);
+      return rowOrder || left.seatNumber - right.seatNumber;
+    });
+  const total = selectedSeats.reduce((sum, seat) => sum + (seat.amountVnd ?? 0), 0);
 
   return (
     <Card className="h-fit min-w-0">

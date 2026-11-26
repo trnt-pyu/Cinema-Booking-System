@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SeatMap, SeatMapLegend, SelectedSeatsSummary } from './SeatMap.jsx';
 
@@ -29,7 +30,7 @@ describe('SeatMap', () => {
     expect(screen.getByRole('button', { name: /Ghế thường A1/ }).disabled).toBe(false);
     expect(screen.getByRole('button', { name: /Ghế VIP A2/ }).disabled).toBe(true);
     expect(screen.getByRole('button', { name: /Ghế thường A3/ }).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: /Ghế đôi B1, B2/ }).textContent).toBe('B1+B2');
+    expect(screen.getByRole('button', { name: /Ghế đôi B1, cặp với B2/ }).textContent).toBe('1');
     expect(screen.getByRole('button', { name: /Ghế VIP A2/ }).title).toBe('Đang có người giữ');
     expect(document.body.textContent).not.toContain(seatIds.a1);
   });
@@ -49,7 +50,7 @@ describe('SeatMap', () => {
   it('selects and deselects reciprocal couple seats atomically', () => {
     const onSelectionChange = vi.fn();
     const { rerender } = render(<SeatMap seats={testSeats} onSelectionChange={onSelectionChange} />);
-    fireEvent.click(screen.getByRole('button', { name: /Ghế đôi B1, B2/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ghế đôi B1, cặp với B2/ }));
     expect(onSelectionChange).toHaveBeenLastCalledWith([seatIds.b1, seatIds.b2]);
 
     rerender(
@@ -59,7 +60,7 @@ describe('SeatMap', () => {
         onSelectionChange={onSelectionChange}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Ghế đôi B1, B2/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Ghế đôi B1, cặp với B2/ }));
     expect(onSelectionChange).toHaveBeenLastCalledWith([]);
   });
 
@@ -102,7 +103,52 @@ describe('SeatMap', () => {
     expect(screen.getByLabelText(/^Tổng tiền/).textContent).toBe('0 ₫');
   });
 
-  it('keeps a ten-seat row in a horizontally scrollable lane', () => {
+  it.each(['held', 'sold'])('clears both selected couple seats when either seat becomes %s', (status) => {
+    const onSelectionChange = vi.fn();
+    const selectedSeatIds = [seatIds.b1, seatIds.b2];
+    const { rerender } = render(
+      <>
+        <SeatMap seats={testSeats} selectedSeatIds={selectedSeatIds} onSelectionChange={onSelectionChange} />
+        <SelectedSeatsSummary seats={testSeats} selectedSeatIds={selectedSeatIds} />
+      </>,
+    );
+    const updatedSeats = testSeats.map((seat) => (
+      seat.seatId === seatIds.b2 ? { ...seat, status } : seat
+    ));
+
+    rerender(
+      <>
+        <SeatMap seats={updatedSeats} selectedSeatIds={selectedSeatIds} onSelectionChange={onSelectionChange} />
+        <SelectedSeatsSummary seats={updatedSeats} selectedSeatIds={selectedSeatIds} />
+      </>,
+    );
+
+    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
+    expect(screen.getByText('Chưa chọn ghế')).toBeTruthy();
+    expect(screen.getByLabelText(/^Tổng tiền/).textContent).toBe('0 ₫');
+  });
+
+  it('keeps seats in their actual rows and selects a reciprocal couple pair across rows', () => {
+    const crossRowSeats = [
+      { ...testSeats[0], seatType: 'couple', couplePairId: seatIds.b2 },
+      ...testSeats.slice(1, 3),
+      { ...testSeats[4], couplePairId: seatIds.a1 },
+    ];
+    const onSelectionChange = vi.fn();
+    render(
+      <>
+        <SeatMap seats={crossRowSeats} onSelectionChange={onSelectionChange} />
+        <SelectedSeatsSummary seats={crossRowSeats} selectedSeatIds={[seatIds.a1, seatIds.b2]} />
+      </>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Ghế đôi B2, cặp với A1/ }));
+
+    expect(onSelectionChange).toHaveBeenLastCalledWith([seatIds.a1, seatIds.b2]);
+    expect(screen.getByText('A1, B2')).toBeTruthy();
+  });
+
+  it('orders seats by seatNumber and uses one shared horizontal scroll region', () => {
     const seats = Array.from({ length: 10 }, (_, index) => ({
       seatId: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
       rowLabel: 'A',
@@ -110,15 +156,43 @@ describe('SeatMap', () => {
       seatType: 'standard',
       status: 'available',
       amountVnd: 90000,
-    }));
+    })).reverse();
     const onSelectionChange = vi.fn();
     render(<SeatMap seats={seats} onSelectionChange={onSelectionChange} />);
 
-    expect(screen.getByLabelText('Ghế hàng A').className).toContain('overflow-x-auto');
+    expect(screen.getAllByRole('group').filter((element) => element.className.includes('overflow-x-auto'))).toHaveLength(1);
     const lastSeat = screen.getByRole('button', { name: /Ghế thường A10/ });
     expect(lastSeat.className).toContain('shrink-0');
+    const rowButtons = screen.getAllByRole('button', { name: /Ghế thường A/ });
+    expect(rowButtons.map((button) => button.textContent)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
     fireEvent.click(lastSeat);
-    expect(onSelectionChange).toHaveBeenLastCalledWith([seats[9].seatId]);
+    expect(onSelectionChange).toHaveBeenLastCalledWith([seats.find((seat) => seat.seatNumber === 10).seatId]);
+  });
+
+  it('supports Tab, Shift+Tab, Enter and Space for available seats but not held or sold seats', async () => {
+    const onSelectionChange = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(<SeatMap seats={testSeats} onSelectionChange={onSelectionChange} />);
+
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Ghế thường A1/ }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Ghế đôi B1/ }));
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Ghế thường A1/ }));
+    expect(onSelectionChange).not.toHaveBeenCalled();
+
+    const firstSeat = screen.getByRole('button', { name: /Ghế thường A1/ });
+    expect(firstSeat.className).toContain('focus-visible:ring-2');
+    await user.keyboard('{Enter}');
+    expect(onSelectionChange).toHaveBeenLastCalledWith([seatIds.a1]);
+    rerender(<SeatMap seats={testSeats} selectedSeatIds={[seatIds.a1]} onSelectionChange={onSelectionChange} />);
+    screen.getByRole('button', { name: /Ghế thường A1/ }).focus();
+    await user.keyboard(' ');
+    expect(onSelectionChange).toHaveBeenLastCalledWith([]);
+
+    expect(screen.getByRole('button', { name: /Ghế VIP A2/ }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /Ghế thường A3/ }).disabled).toBe(true);
   });
 
   it('shows an empty state when no seat data is supplied', () => {
