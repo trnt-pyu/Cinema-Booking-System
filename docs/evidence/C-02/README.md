@@ -25,7 +25,11 @@ The demo at `/booking/demo` uses `DEMO_SEATS` as sample input. `SeatMap` receive
 - `01-desktop.png` — 1440px desktop demo with standard seat A1 selected, showing the VND total alongside available, held, sold, VIP and couple seats.
 - `02-mobile.png` — 360px mobile view of the same selected-seat state; the page content fits the viewport without horizontal overflow.
 
+<<<<<<< HEAD
 Responsive browser checks used CSS viewport widths of 1280px, 768px, and 360px. At 1280px the map and summary use two columns; at 768px and 360px they stack into one column. None of the three widths causes page-level horizontal overflow. Long seat rows retain their own horizontal scroll lane; the component test verifies that the last seat in a 10-seat row remains selectable.
+=======
+The demo was also checked at 768px. The layout remains responsive, and each seat row keeps a single horizontal lane that can be scrolled on narrow screens.
+>>>>>>> ac1fbe123200dd5c74722c48e7ccbb09734f9c14
 
 Component tests cover clearing a selection after an availability update (callback, selected-seat list, and total) and a 10-seat row whose non-shrinking last seat remains selectable in the horizontal lane.
 
