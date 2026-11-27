@@ -22,14 +22,15 @@ The demo at `/booking/demo` uses `DEMO_SEATS` as sample input. `SeatMap` receive
 
 ## Evidence
 
-- `01-desktop.png` — 1440px desktop demo with standard seat A1 selected, showing the VND total alongside available, held, sold, VIP and couple seats.
-- `02-mobile.png` — 360px mobile view of the selected-seat state.
-- `03-tablet-768.png` — tablet layout at the 768px breakpoint.
-- `04-long-row-360.png` — 360px viewport scrolled to the end of the 10-seat row, showing the last seat remains reachable.
+- All four images capture the booking `<main>` area, omitting site-wide navigation and footer so the evidence focuses on C-02.
+- `01-desktop.png` — 1440px desktop layout with standard seat A1 selected and the summary beside the map.
+- `02-mobile.png` — 360px mobile layout with A1 selected; the map can scroll horizontally without page-level overflow.
+- `03-tablet-768.png` — 768px tablet layout with the map and summary stacked and A1 selected.
+- `04-long-row-360.png` — 360px viewport scrolled to the end of the 10-seat row; B9 is focused and selected with Enter, while sold seat B10 remains visible.
 
 Component tests cover keyboard navigation, selecting reciprocal couple pairs (including cross-row pairs), clearing invalidated selections and totals, and sorting a 10-seat row from unordered input inside the shared scroll region.
 
-Responsive browser checks used CSS viewport widths of 1440px, 1280px, 768px and 360px. At every width, the document `scrollWidth` stayed within `innerWidth`. At 360px, the map's shared scroll region measured 238px wide with 672px of content; scrolling to `scrollLeft=435` exposed the end of row B, and seat B9 was selected with Enter.
+Responsive checks used CSS viewport widths of 1440px, 1280px, 768px and 360px. Document `scrollWidth` stayed within `innerWidth` at every width. At 360px, the page measured 345px wide inside a 360px viewport; the shared map scroll region was 263px wide with 672px of content. Scrolling to `scrollLeft=409` exposed B8–B10, and Enter selected B9; the summary showed B9 and 95,000 VND.
 
 ## Validation
 
