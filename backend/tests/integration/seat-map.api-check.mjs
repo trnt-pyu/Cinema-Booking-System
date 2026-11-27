@@ -74,7 +74,6 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
 
       await trx('prices').insert([
         { showtime_id: showtimeId, seat_type: 'standard', amount_vnd: 85000 },
-        { showtime_id: showtimeId, seat_type: 'vip', amount_vnd: 110000 },
         { showtime_id: showtimeId, seat_type: 'couple', amount_vnd: 130000 },
       ]);
       await trx('showtime_seats').insert([
@@ -129,7 +128,7 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
       ]);
       assert.deepEqual(response.body.data.map((seat) => seat.amountVnd), [
         85000,
-        110000,
+        null,
         130000,
         85000,
         85000,
@@ -147,6 +146,13 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
         'Seat map must not expose customer data',
       );
       assert.equal(JSON.stringify(response.body).includes('Private Customer'), false);
+
+      for (const status of ['draft', 'on_sale', 'started', 'completed']) {
+        await trx('showtimes').where({ id: showtimeId }).update({ status });
+        const snapshot = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
+        assert.equal(snapshot.status, 200, `Seat availability snapshot for ${status} showtime`);
+        assert.equal(snapshot.body.data.length, 7);
+      }
 
       await trx('showtime_seats').where({ showtime_id: showtimeId, seat_id: availableSeatId }).del();
       const incomplete = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
