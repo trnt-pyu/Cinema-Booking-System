@@ -50,6 +50,7 @@ paths:
                   page: { type: integer }
         "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
         "403": { description: Không có quyền quản trị }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
   /api/v1/admin/users/{id}:
     put:
       summary: Cập nhật vai trò và thay thế danh sách phân công rạp (Admin)
@@ -75,6 +76,7 @@ paths:
         "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
         "403": { description: Không có quyền hoặc tự thay đổi tài khoản }
         "404": { description: Không tìm thấy người dùng }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/health:
     get:
@@ -2044,7 +2046,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
-      description: Dịch vụ phụ thuộc (ví dụ gửi email xác thực) không sẵn sàng
+      description: Dịch vụ phụ thuộc không sẵn sàng, bao gồm AUTH_DATABASE_UNAVAILABLE khi không thể kiểm tra quyền tài khoản
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

@@ -9,13 +9,13 @@ export const TEST_JWT_SECRET = 'test-only-jwt-secret-for-role-b';
  * Giữ đồng bộ để các test Role B/C/D dùng trực tiếp; thêm iss/aud như token thật.
  */
 export function signTestToken(
-  { userId = '99999999-9999-4999-8999-999999999999', role = 'admin', cinemaId = null } = {},
+  { userId, role = 'admin', cinemaId = null } = {},
   { secret = TEST_JWT_SECRET, expiresInSeconds = 900 } = {},
 ) {
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const header = encode({ alg: 'HS256', typ: 'JWT' });
   const payload = encode({
-    userId,
+    userId: userId ?? `fixture:${role}:${cinemaId ?? ''}`,
     role,
     cinemaId,
     iss: JWT_ISSUER,

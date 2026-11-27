@@ -79,9 +79,10 @@ describe('verifyAccessToken (jose: signature, alg, iss, aud, exp)', () => {
 });
 
 describe('authenticate + requireRole (RBAC at the backend)', () => {
-  function app() {
+  function app(role = 'admin') {
     const a = express();
     a.locals.jwtSecret = TEST_JWT_SECRET;
+    a.locals.db = () => ({ where: () => ({ first: async () => ({ role }) }) });
     a.post('/admin-only', authenticate, requireRole('admin'), (req, res) => res.json({ ok: true, user: req.user }));
     return a;
   }
@@ -98,7 +99,7 @@ describe('authenticate + requireRole (RBAC at the backend)', () => {
 
   it('forbids a customer from an admin endpoint', async () => {
     const token = await makeToken({ role: 'customer' });
-    const res = await request(app()).post('/admin-only').set('Authorization', `Bearer ${token}`);
+    const res = await request(app('customer')).post('/admin-only').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('FORBIDDEN_ROLE');
   });
@@ -114,5 +115,32 @@ describe('authenticate + requireRole (RBAC at the backend)', () => {
     const token = await makeToken({ role: 'admin' }, { exp: Math.floor(Date.now() / 1000) - 10 });
     const res = await request(app()).post('/admin-only').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(401);
+  });
+
+  it('rejects a valid token when the database is not configured', async () => {
+    const a = app();
+    a.locals.db = null;
+    const res = await request(a).post('/admin-only').set('Authorization', `Bearer ${await makeToken()}`);
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('AUTH_DATABASE_UNAVAILABLE');
+  });
+
+  it('returns 503 if the account lookup fails', async () => {
+    const a = app();
+    a.locals.db = () => ({ where: () => ({ first: async () => { throw new Error('database offline'); } }) });
+    const res = await request(a).post('/admin-only').set('Authorization', `Bearer ${await makeToken()}`);
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('AUTH_DATABASE_UNAVAILABLE');
+    expect(JSON.stringify(res.body)).not.toContain('database offline');
+  });
+
+  it('returns 503 if assignment lookup fails', async () => {
+    const a = app('manager');
+    a.locals.db = (table) => table === 'users'
+      ? { where: () => ({ first: async () => ({ role: 'manager' }) }) }
+      : { where: () => ({ orderBy: () => ({ select: async () => { throw new Error('database offline'); } }) }) };
+    const res = await request(a).post('/admin-only').set('Authorization', `Bearer ${await makeToken({ role: 'manager' })}`);
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('AUTH_DATABASE_UNAVAILABLE');
   });
 });

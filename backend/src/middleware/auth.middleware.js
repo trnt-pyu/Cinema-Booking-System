@@ -67,7 +67,10 @@ export async function authenticate(req, res, next) {
   }
 
   const db = req.app?.locals?.db;
-  if (db) {
+  if (!db) {
+    return sendError(res, 503, 'AUTH_DATABASE_UNAVAILABLE', 'Không thể xác minh quyền tài khoản.');
+  }
+  try {
     const current = await db('users').where({ id: user.userId }).first('role');
     if (!current || current.role !== user.role) {
       return sendError(res, 401, 'UNAUTHORIZED', 'Quyền tài khoản đã thay đổi. Vui lòng đăng nhập lại.');
@@ -78,6 +81,8 @@ export async function authenticate(req, res, next) {
       // A single cinema is a safe default; null lets consumers handle multiple assignments.
       user.cinemaId = user.cinemaIds.length === 1 ? user.cinemaIds[0] : null;
     }
+  } catch {
+    return sendError(res, 503, 'AUTH_DATABASE_UNAVAILABLE', 'Không thể xác minh quyền tài khoản.');
   }
   req.user = user;
   return next();
