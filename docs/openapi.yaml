@@ -1040,10 +1040,7 @@ paths:
   # ==========================================
   /api/v1/showtimes/{id}/seats:
     get:
-      summary: Lấy sơ đồ ghế và snapshot trạng thái hiện tại của suất chiếu
-      description: |
-        Trả ghế của đúng phòng chiếu và giá theo seatType. Ghế held chỉ được xem là held khi hold_expires_at còn ở tương lai; hold hết hạn được trả là available. Không trả dữ liệu khách hàng và không tạo giữ chỗ.
-        Frontend tải snapshot khi mở SeatMap, làm mới mỗi 30 giây khi trang đang hiển thị và khi quay lại tab; sau snapshot mới phải reconcile lựa chọn với các ghế available.
+      summary: Lấy sơ đồ ghế và trạng thái thời gian thực (10m TTL hold)
       security: []
       parameters:
         - name: id
@@ -1061,8 +1058,6 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/SeatAvailability" }
-        "400": { $ref: "#/components/responses/ValidationError" }
-        "404": { $ref: "#/components/responses/NotFoundError" }
 
   /api/v1/products:
     get:

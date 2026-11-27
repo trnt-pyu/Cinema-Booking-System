@@ -38,6 +38,6 @@ At commit `4522947`, responsive checks used CSS viewport widths of 1440px, 1280p
 Validation results:
 
 - Current frontend: `npm test` — 97 tests passed; `npm run lint` — passed; `npm run build` — passed (344.78 kB entry bundle).
-- At commit `4522947`: backend `npm test` — 162 tests passed; `npm run lint` — passed; OpenAPI YAML syntax and required operations — passed.
+- After separating C-03: backend `npm test` — 159 tests passed; `npm run lint` — passed; OpenAPI YAML syntax and required operations — passed.
 
-PostgreSQL integration tests were not run locally; GitHub CI for commit `4522947` passed them. No server-side seat hold, real-time availability, or booking is performed by this demo.
+PostgreSQL integration tests were not rerun locally after separating C-03. No server-side seat hold, real-time availability, or booking is performed by this demo.
