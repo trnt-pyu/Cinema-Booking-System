@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import knex from 'knex';
+import request from 'supertest';
+import { createApp } from '../../src/app.js';
+
+const connection = process.env.TEST_DATABASE_URL;
+if (!connection || decodeURIComponent(new URL(connection).pathname.slice(1)) !== 'cinema_test') {
+  throw new Error('C-03 integration tests only run on cinema_test');
+}
+const db = knex({ client: 'pg', connection, pool: { min: 0, max: 1 } });
+const rollbackSentinel = new Error('C03_ROLLBACK');
+
+async function insertId(trx, table, data) {
+  const [row] = await trx(table).insert(data).returning('id');
+  return row.id;
+}
+
+test('C-03: public seat-map API scopes seats and computes active, expired, and sold status', async (t) => {
+  t.after(async () => db.destroy());
+  let passed = false;
+  try {
+    await db.transaction(async (trx) => {
+      const cinemaId = await insertId(trx, 'cinemas', { name: `C03 ${randomUUID()}`, address: 'Test' });
+      const roomId = await insertId(trx, 'rooms', { cinema_id: cinemaId, name: 'C03 Room' });
+      const otherRoomId = await insertId(trx, 'rooms', { cinema_id: cinemaId, name: 'C03 Other Room' });
+      const movieId = await insertId(trx, 'movies', { title: 'C03 Movie', duration_minutes: 100 });
+      const showtimeId = await insertId(trx, 'showtimes', {
+        movie_id: movieId,
+        room_id: roomId,
+        starts_at: '2030-07-20T10:00:00Z',
+        ends_at: '2030-07-20T11:40:00Z',
+        status: 'on_sale',
+      });
+      const customer = await insertId(trx, 'users', {
+        email: `${randomUUID()}@example.invalid`,
+        password_hash: 'test-only',
+      });
+      const bookingId = await insertId(trx, 'bookings', {
+        user_id: customer,
+        showtime_id: showtimeId,
+        reference_code: `C03-${randomUUID()}`,
+        guest_email: 'private@example.invalid',
+        guest_full_name: 'Private Customer',
+      });
+
+      const activeHeldSeatId = await insertId(trx, 'seats', {
+        room_id: roomId, row_label: 'A', seat_number: 1, seat_type: 'standard',
+      });
+      const expiredHeldSeatId = await insertId(trx, 'seats', {
+        room_id: roomId, row_label: 'A', seat_number: 2, seat_type: 'vip',
+      });
+      const soldSeatId = await insertId(trx, 'seats', {
+        room_id: roomId, row_label: 'A', seat_number: 3, seat_type: 'couple',
+      });
+      const availableSeatId = await insertId(trx, 'seats', {
+        room_id: roomId, row_label: 'A', seat_number: 4, seat_type: 'standard',
+      });
+      const boundarySeatId = await insertId(trx, 'seats', {
+        room_id: roomId, row_label: 'A', seat_number: 5, seat_type: 'standard',
+      });
+      const pairId = await insertId(trx, 'seats', {
+        room_id: roomId, row_label: 'B', seat_number: 1, seat_type: 'couple',
+      });
+      const partnerId = await insertId(trx, 'seats', {
+        room_id: roomId, row_label: 'C', seat_number: 3, seat_type: 'couple', couple_pair_id: pairId,
+      });
+      await trx('seats').where({ id: pairId }).update({ couple_pair_id: partnerId });
+      const otherRoomSeatId = await insertId(trx, 'seats', {
+        room_id: otherRoomId, row_label: 'Z', seat_number: 1, seat_type: 'couple',
+      });
+      await trx('seats').where({ id: soldSeatId }).update({ couple_pair_id: otherRoomSeatId });
+
+      await trx('prices').insert([
+        { showtime_id: showtimeId, seat_type: 'standard', amount_vnd: 85000 },
+        { showtime_id: showtimeId, seat_type: 'vip', amount_vnd: 110000 },
+        { showtime_id: showtimeId, seat_type: 'couple', amount_vnd: 130000 },
+      ]);
+      await trx('showtime_seats').insert([
+        {
+          showtime_id: showtimeId,
+          seat_id: activeHeldSeatId,
+          status: 'held',
+          held_by_booking_id: bookingId,
+          hold_expires_at: new Date(Date.now() + 60_000),
+        },
+        {
+          showtime_id: showtimeId,
+          seat_id: expiredHeldSeatId,
+          status: 'held',
+          held_by_booking_id: bookingId,
+          hold_expires_at: new Date(Date.now() - 60_000),
+        },
+        { showtime_id: showtimeId, seat_id: soldSeatId, status: 'sold' },
+        { showtime_id: showtimeId, seat_id: availableSeatId, status: 'available' },
+        {
+          showtime_id: showtimeId, seat_id: boundarySeatId, status: 'held',
+          held_by_booking_id: bookingId, hold_expires_at: trx.fn.now(),
+        },
+        {
+          showtime_id: showtimeId, seat_id: pairId, status: 'held',
+          held_by_booking_id: bookingId, hold_expires_at: trx.raw("CURRENT_TIMESTAMP + INTERVAL '1 minute'"),
+        },
+        { showtime_id: showtimeId, seat_id: partnerId, status: 'available' },
+        { showtime_id: showtimeId, seat_id: otherRoomSeatId, status: 'available' },
+      ]);
+
+      const app = createApp({ database: trx });
+      const response = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body.data.map((seat) => seat.seatId), [
+        activeHeldSeatId,
+        expiredHeldSeatId,
+        soldSeatId,
+        availableSeatId,
+        boundarySeatId,
+        pairId,
+        partnerId,
+      ]);
+      assert.deepEqual(response.body.data.map((seat) => seat.status), [
+        'held',
+        'available',
+        'sold',
+        'available',
+        'available',
+        'held',
+        'available',
+      ]);
+      assert.deepEqual(response.body.data.map((seat) => seat.amountVnd), [
+        85000,
+        110000,
+        130000,
+        85000,
+        85000,
+        130000,
+        130000,
+      ]);
+      assert.equal(response.body.data.find((seat) => seat.seatId === pairId).couplePairId, partnerId);
+      assert.equal(response.body.data.find((seat) => seat.seatId === partnerId).couplePairId, pairId);
+      assert.equal(response.body.data.find((seat) => seat.seatId === soldSeatId).couplePairId, null);
+      assert.equal(response.body.data.some((seat) => seat.seatId === otherRoomSeatId), false);
+      assert.equal(new Set(response.body.data.map((seat) => seat.seatId)).size, response.body.data.length);
+      assert.equal(
+        JSON.stringify(response.body).includes('private@example.invalid'),
+        false,
+        'Seat map must not expose customer data',
+      );
+      assert.equal(JSON.stringify(response.body).includes('Private Customer'), false);
+
+      await trx('showtime_seats').where({ showtime_id: showtimeId, seat_id: availableSeatId }).del();
+      const incomplete = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
+      assert.equal(incomplete.status, 500);
+      assert.equal(incomplete.body.error.code, 'INTERNAL_SERVER_ERROR');
+
+      const missing = await request(app).get(`/api/v1/showtimes/${randomUUID()}/seats`);
+      assert.equal(missing.status, 404);
+      assert.equal(missing.body.error.code, 'RESOURCE_NOT_FOUND');
+      passed = true;
+      throw rollbackSentinel;
+    });
+  } catch (error) {
+    if (error !== rollbackSentinel) throw error;
+  }
+  assert.equal(passed, true);
+});

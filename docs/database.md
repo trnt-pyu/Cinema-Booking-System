@@ -403,8 +403,8 @@ exports.down = async function (knex) {
   ```
 - **Điều kiện hợp lệ để giữ ghế:**
   Mỗi ghế phải thỏa mãn:
-  `status = 'available'` HOẶC (`status = 'held'` VÀ `hold_expires_at < NOW()`).
-  Nếu bất kỳ ghế nào đang có `status = 'sold'` hoặc đang bị khách khác giữ (`status = 'held'` và `hold_expires_at >= NOW()`), transaction rollback ngay lập tức và ném lỗi `409 SEAT_ALREADY_HELD`.
+  `status = 'available'` HOẶC (`status = 'held'` VÀ `hold_expires_at <= NOW()`).
+  Nếu bất kỳ ghế nào đang có `status = 'sold'` hoặc đang bị khách khác giữ (`status = 'held'` và `hold_expires_at > NOW()`), transaction rollback ngay lập tức và ném lỗi `409 SEAT_ALREADY_HELD`. Tại đúng thời điểm hết hạn, hold không còn hiệu lực.
 
 ### 5.2. Quy Tắc Cặp Ghế Đôi (Couple Seat Rule)
 

@@ -126,7 +126,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `GET`    | `/api/v1/rooms/:roomId/seats`     | Public                 | Lấy sơ đồ cấu hình ghế của phòng                              |
 | `PUT`/`POST` | `/api/v1/rooms/:roomId/seats` | Admin                  | Thay thế ma trận ghế (`standard`, `vip`, `couple`); chặn khi phòng đã có lịch chiếu |
 
-Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đối ứng trong cùng payload; hai ghế phải liên kết hai chiều. Ghế thường/VIP không có `couplePairId`. Các ghế cũ chưa được ghép cần cấu hình lại trước khi hỗ trợ đặt ghế đôi.
+Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đối ứng trong cùng payload; hai ghế phải liên kết hai chiều trong cùng phòng. Contract không yêu cầu hai ghế cùng hàng hoặc liền kề. Ghế thường/VIP không có `couplePairId`. Các ghế cũ chưa được ghép cần cấu hình lại trước khi hỗ trợ đặt ghế đôi.
 
 #### Auth request/response examples
 
@@ -262,6 +262,26 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 | `GET`  | `/api/v1/bookings/me`             | Customer       | Lấy lịch sử các đơn đặt vé của người dùng đăng nhập                                                                                             |
 | `GET`  | `/api/v1/bookings/:referenceCode` | Customer       | Customer tra cứu booking theo referenceCode; server xác minh JWT và `bookings.user_id = userId`                                                   |
 | `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Customer dùng JWT; Guest dùng OTP D-06; kiểm tra trước giờ chiếu $\ge 120$ phút, hoàn tiền và giải phóng ghế                                    |
+
+**SeatMap response:** API trả `data` là danh sách ghế của phòng thuộc suất chiếu, sắp xếp theo hàng và số ghế. Mỗi phần tử có `seatId`, `rowLabel`, `seatNumber`, `seatType`, `status`, `amountVnd` và `couplePairId`; `amountVnd` là đơn giá của một ghế lấy theo `seatType`, và là `null` nếu loại ghế chưa có giá. Với cặp `couple`, mỗi ghế trong cặp có đơn giá riêng trên record của mình; tổng tiền cộng đơn giá của cả hai ghế. Ghế `held` chỉ được trả về trạng thái `held` khi `hold_expires_at > CURRENT_TIMESTAMP`; tại đúng thời điểm hết hạn hoặc sau đó trả `available`. Ghế đã bán vẫn là `sold`. Thiếu record `showtime_seats` của bất kỳ ghế nào trong phòng là dữ liệu chưa hoàn chỉnh: API trả HTTP 500, không trả snapshot khả dụng sai. Liên kết ghế đối ứng ngoài phòng được trả `null`. API không trả người dùng/booking đang giữ và không tạo giữ chỗ.
+
+```json
+{
+  "data": [
+    {
+      "seatId": "11111111-1111-4111-8111-111111111111",
+      "rowLabel": "A",
+      "seatNumber": 1,
+      "seatType": "standard",
+      "status": "available",
+      "amountVnd": 85000,
+      "couplePairId": null
+    }
+  ]
+}
+```
+
+**Đồng bộ lựa chọn và refresh SeatMap:** Client tải snapshot khi mở SeatMap, làm mới mỗi 30 giây khi trang đang hiển thị và ngay khi người dùng quay lại tab. Mỗi snapshot mới phải reconcile `selectedSeatIds`: chỉ giữ ghế available có giá, và loại cả cặp couple nếu một ghế không khả dụng hoặc thiếu giá. Danh sách ghế và tổng tiền phải tính lại từ lựa chọn đã reconcile. Không dùng snapshot cache làm căn cứ giữ ghế; server xác thực lại trạng thái và giá trong transaction. API hiện cho xem snapshot mọi trạng thái suất chiếu; trạng thái ghế không xác nhận suất chiếu đủ điều kiện đặt vé. Quy tắc bookability cần Role B/C thống nhất trước khi tích hợp.
 
 #### b) Thực thi tại `payment-service:3001` (Cổng Thanh Toán Giả Lập):
 
@@ -429,7 +449,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Seat hold:** `available -> held`, với `heldByBookingId` và `holdExpiresAt = now + 10 minutes`.
 - **Guest checkout token:** Response luôn có `guestCheckoutToken`: Guest nhận token dùng riêng cho `payment:process`, gắn với `bookingId` và hết hạn tại `holdExpiresAt`; Customer nhận `null`. Token HMAC-SHA256 chứa `bookingId`, scope và hạn dùng (không chứa PII), được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` cấu hình giống nhau ở Core/Payment; không ghi token vào log, URL hoặc localStorage.
 - **Ghế đôi:** Khi payload chọn một ghế `seatType = couple`, client phải gửi cả hai ghế trong cặp thông qua `couplePairId`; server đối chiếu trong transaction và từ chối nếu thiếu.
-- **Giá:** Tổng tiền dùng `prices.amountVnd` theo `seatType` của suất chiếu cộng `booking_items.unitPriceVnd * quantity`; client không gửi số tiền.
+- **Giá:** `prices.amountVnd` là đơn giá của một ghế theo `seatType` trong suất chiếu; tổng tiền ghế bằng tổng đơn giá từng `seatId` đã chọn (do đó cặp `couple` tính cả hai ghế), cộng `booking_items.unitPriceVnd * quantity`. Client không gửi số tiền.
 - **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.
 - **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` yêu cầu JWT Customer; server chỉ trả dữ liệu khi `bookings.user_id` bằng `userId` trong JWT. Guest dùng luồng OTP D-06, không truy cập API này và không nhận PII qua mã tham chiếu.
 - **Trạng thái Booking:** `pending | confirmed | cancelled | expired`.
