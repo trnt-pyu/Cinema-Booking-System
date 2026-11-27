@@ -46,7 +46,7 @@
 
 ## 3. Hiện Trạng Tích Hợp Liên Module & Các Hạng Mục Chờ Trước Khi Đóng `#23 (B-09)`
 
-*(Đã đối chiếu trực tiếp với `main` tại commit `d33916d`. Bằng chứng trước tích hợp lưu trong lịch sử commit của PR #83; các số liệu ở Mục 4 bên dưới được đo lại sau khi đồng bộ `main` `d33916d`, chưa phải nghiệm thu cuối cùng vì vẫn còn các hạng mục phụ thuộc Role A và Role C chưa hoàn tất).*
+*(Đối chiếu GitHub tại thời điểm cập nhật: PR #83 vẫn **OPEN / CHANGES_REQUESTED**; commit đồng bộ tài liệu hiện tại là `20d39db`. Các evidence kiểm thử/performance ghi rõ `baseMainCommit: d33916d`, là SHA của `main` được dùng để đo; không coi các số liệu này là kết quả sau những thay đổi mới hơn trên `main`.)*
 
 | Hạng mục | Phụ thuộc / PR liên quan | Trạng thái thực tế trên `main` (`d33916d`) | Mốc nghiệm thu |
 | --- | --- | --- | --- |
@@ -55,7 +55,7 @@
 | Gỡ bộ chọn vai trò giả lập & lấy phiên đăng nhập từ `AuthProvider` | **Role A — PR #80 (`[A-06]`)** | **ĐÃ MERGED** trên `main`: `DashboardLayout.jsx` đã đọc `user` (`role`, `cinemaId`) từ `useAuth()`/`AuthProvider` | Hoàn tất phần `A-06` |
 | Quản lý tài khoản nhân viên, gán `cinemaId` (`manager`/`staff`) & xác minh tích hợp RBAC liên module | **Role A — Issue #12 (`[A-07]` / PR `#91` Draft)** | **ĐANG CHỜ** (`PR #91` đang ở trạng thái Draft trên GitHub) | Milestone `S-03` (`#45`) |
 | Schema ràng buộc ghế (`sold`), cặp ghế đôi & state machine Booking/Payment | **Role C — PR #82 / #90 (`[C-01]`)** | **ĐÃ MERGED** trên `main`: ERD (`docs/database.md`), `docs/openapi.yaml` và các migration `c01`/`c02` đã có trên `main`; `showtime.concurrency-check.mjs` và `report.repository.js` đã đồng bộ dùng trạng thái `sold` | Hoàn tất phần thiết kế `C-01` |
-| Nghiệm thu luồng chọn ghế (`/booking/demo?showtimeId=...`), thanh toán & báo cáo doanh thu trên đơn đặt vé thật | **Role C — Issue #24–#30 (`[C-02]`..`[C-07]`)** | **ĐANG CHỜ**: trên `main` (`d33916d`), `booking.routes.js` còn trả `501` (`PR #92 [C-02]` mới mở phần UI SeatMap dùng mock data) | Milestone `S-04` (`#46`) & `S-05` (`#47`) |
+| Nghiệm thu luồng chọn ghế (`/booking/demo?showtimeId=...`), thanh toán & báo cáo doanh thu trên đơn đặt vé thật | **Role C — Issue #24–#30 (`[C-02]`..`[C-07]`)** | **ĐANG CHỜ**: trên `main` (`d33916d`), `booking.routes.js` còn trả `501`; **PR #92 (`[C-02]`) đang OPEN** và mới cung cấp UI SeatMap dùng mock data, chưa phải booking backend thật | Milestone `S-04` (`#46`) & `S-05` (`#47`) |
 | Cập nhật & chốt báo cáo tổng kết trên Google Docs (Tabs `01, 03, 05, 08, 09, 11, 12`) | Link Google Docs chung của nhóm | Đã chuẩn bị nội dung & bằng chứng đồng bộ `main` `d33916d`; cần cập nhật lại bảng nghiệm thu cuối sau khi `A-07`, `C-02`..`C-07`, `D-07` hoàn tất | Trước mốc `S-06` (`#48`) |
 
 ---
