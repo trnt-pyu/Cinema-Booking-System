@@ -54,6 +54,7 @@ export function AdminShowtimesPage() {
         movieId: selectedMovieId || undefined,
         status: statusFilter || undefined,
       }),
+    enabled: !isManager || Boolean(assignedCinemaId),
   });
 
   const scopedCinemas = isManager
@@ -182,6 +183,10 @@ export function AdminShowtimesPage() {
   };
 
   const formatDateTime = (iso) => formatVietnamDateTime(iso);
+
+  if (managerMissingScope) {
+    return <p role="status">Tài khoản quản lý chưa được phân công cụm rạp.</p>;
+  }
 
   return (
     <div className="space-y-6" data-testid="admin-showtimes-page">

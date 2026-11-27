@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { scryptSync } from 'node:crypto';
 import test from 'node:test';
 import express from 'express';
 import request from 'supertest';
@@ -7,6 +8,7 @@ import knex from 'knex';
 import { createApp } from '../../src/app.js';
 import { ReportService } from '../../src/modules/report/report.service.js';
 import { authenticate } from '../../src/middleware/auth.middleware.js';
+import { createAuthService } from '../../src/modules/auth/auth.service.js';
 import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -22,11 +24,11 @@ let reportCinema;
 app.set('reportService', new ReportService({ getRevenueData: async ({ cinemaId }) => { reportCinema = cinemaId; return []; } }));
 
 test('A-07 assignments, forged scopes and revoked roles', async (t) => {
-  const admin = randomUUID(), manager = randomUUID(), customer = randomUUID();
+  const admin = 'abcdefab-cdef-4abc-8def-abcdefabcdef', manager = randomUUID(), customer = randomUUID(), secondAdmin = randomUUID();
   const a = randomUUID(), b = randomUUID(), foreign = randomUUID();
   const room = randomUUID(), movie = randomUUID();
   t.after(async () => {
-    await db('users').whereIn('id', [admin, manager, customer]).delete();
+    await db('users').whereIn('id', [admin, manager, customer, secondAdmin]).delete();
     const showtimes = await db('showtimes').where({ room_id: room }).select('id');
     await db('prices').whereIn('showtime_id', showtimes.map((item) => item.id)).delete();
     await db('showtime_seats').whereIn('showtime_id', showtimes.map((item) => item.id)).delete();
@@ -44,6 +46,8 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
   const managerToken = bearer({ userId: manager, role: 'manager', cinemaId: foreign });
   const customerToken = bearer({ userId: customer, role: 'customer' });
   const api = '/api/v1/admin/users';
+  assert.equal((await request(app).put(`${api}/${admin.toUpperCase()}`).set('Authorization', adminToken).send({ role: 'customer', cinemaIds: [] })).status, 403);
+  assert.equal((await db('users').where({ id: admin }).first('role')).role, 'admin');
   assert.equal((await request(app).get(api).set('Authorization', customerToken)).status, 403);
   assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'manager', cinemaIds: [a, b] })).status, 200);
   const list = await request(app).get(api).set('Authorization', adminToken);
@@ -62,8 +66,27 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
   assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'manager', cinemaIds: [a] })).status, 200);
   assert.equal((await request(scopeApp).get('/test-scope').set('Authorization', managerToken)).body.cinemaId, a);
   assert.equal((await request(app).get(`/api/v1/reports/revenue?cinemaId=${b}`).set('Authorization', managerToken)).status, 403);
+  const password = 'Password1';
+  const salt = 'a07-test-salt';
+  await db('users').where({ id: manager }).update({ password_hash: `scrypt$${salt}$${scryptSync(password, salt, 64).toString('hex')}` });
+  const authService = createAuthService(db, { jwtSecret: TEST_JWT_SECRET });
+  const session = await authService.login({ email: `${manager}@example.test`, password });
+  assert.ok(session.refreshToken);
   assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'customer', cinemaIds: [] })).status, 200);
   assert.equal((await request(app).get('/api/v1/reports/revenue').set('Authorization', managerToken)).status, 401);
+  const refreshed = await authService.refresh({ refreshToken: session.refreshToken, userId: manager });
+  const profile = await request(app).get('/api/v1/users/me').set('Authorization', `Bearer ${refreshed.accessToken}`);
+  assert.equal(profile.status, 200);
+  assert.equal(profile.body.data.role, 'customer');
+  assert.equal((await request(app).get('/api/v1/reports/revenue').set('Authorization', `Bearer ${refreshed.accessToken}`)).status, 403);
   assert.equal((await request(app).put(`${api}/${admin}`).set('Authorization', adminToken).send({ role: 'customer', cinemaIds: [] })).status, 403);
   assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'staff', cinemaIds: [randomUUID()] })).status, 400);
+  await db('users').insert({ id: secondAdmin, email: `${secondAdmin}@example.test`, password_hash: 'test', email_verified: true, role: 'admin' });
+  const secondAdminToken = bearer({ userId: secondAdmin, role: 'admin' });
+  const concurrent = await Promise.all([
+    request(app).put(`${api}/${secondAdmin}`).set('Authorization', adminToken).send({ role: 'customer', cinemaIds: [] }),
+    request(app).put(`${api}/${admin}`).set('Authorization', secondAdminToken).send({ role: 'customer', cinemaIds: [] }),
+  ]);
+  assert.deepEqual(concurrent.map((response) => response.status).sort(), [200, 403]);
+  assert.equal(Number((await db('users').whereIn('id', [admin, secondAdmin]).where({ role: 'admin' }).count('* as count').first()).count), 1);
 });

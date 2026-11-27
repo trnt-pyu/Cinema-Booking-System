@@ -202,7 +202,7 @@ export function DashboardLayout() {
 
         {/* Dynamic Page Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet context={{ currentRole, assignedCinemaId }} />
+          <Outlet key={`${currentRole}:${assignedCinemaId || ''}`} context={{ currentRole, assignedCinemaId }} />
         </main>
       </div>
     </div>

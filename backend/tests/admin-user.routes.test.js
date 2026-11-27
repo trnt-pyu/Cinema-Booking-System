@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+import { bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
+
+function appWithFailure(failAt) {
+  let userReads = 0;
+  const database = () => ({
+    where: () => ({
+      first: async () => {
+        userReads += 1;
+        if (failAt === 'authorization' && userReads === 2) throw new Error('database offline');
+        return { role: 'admin' };
+      },
+    }),
+    select: () => ({ orderBy: () => ({ limit: () => ({ offset: async () => {
+      if (failAt === 'list') throw new Error('database offline');
+      return [];
+    } }) }) }),
+    whereIn: () => ({ orderBy: () => ({ select: async () => {
+      if (failAt === 'assignments') throw new Error('database offline');
+      return [];
+    } }) }),
+  });
+  database.transaction = async () => { throw new Error('database offline'); };
+  const app = createApp({ database });
+  app.locals.jwtSecret = TEST_JWT_SECRET;
+  return app;
+}
+
+describe('Admin User API database failures', () => {
+  it.each(['authorization', 'list', 'assignments'])('returns 503 when %s query fails', async (failure) => {
+    const res = await request(appWithFailure(failure)).get('/api/v1/admin/users').set('Authorization', bearer({ role: 'admin' }));
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('ADMIN_USER_DATABASE_UNAVAILABLE');
+    expect(JSON.stringify(res.body)).not.toContain('database offline');
+  });
+
+  it('returns 503 when the update transaction fails', async () => {
+    const res = await request(appWithFailure('transaction'))
+      .put('/api/v1/admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+      .set('Authorization', bearer({ role: 'admin' }))
+      .send({ role: 'customer', cinemaIds: [] });
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('ADMIN_USER_DATABASE_UNAVAILABLE');
+  });
+});

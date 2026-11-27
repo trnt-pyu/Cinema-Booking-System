@@ -2046,7 +2046,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
-      description: Dịch vụ phụ thuộc không sẵn sàng, bao gồm AUTH_DATABASE_UNAVAILABLE khi không thể kiểm tra quyền tài khoản
+      description: Dịch vụ phụ thuộc không sẵn sàng, bao gồm AUTH_DATABASE_UNAVAILABLE khi không thể kiểm tra quyền và ADMIN_USER_DATABASE_UNAVAILABLE khi không thể truy cập dữ liệu quản lý người dùng
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
