@@ -550,7 +550,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFoundError' }
     put: &replaceSeatsOperation
       summary: Thay thế sơ đồ ghế của phòng (Admin)
-      description: Chỉ cho phép khi phòng chưa có lịch chiếu. Ghế đôi phải khai báo id và couplePairId liên kết hai chiều trong cùng payload; không được trùng hàng/số ghế hoặc ID.
+      description: Chỉ cho phép khi phòng chưa có lịch chiếu. Ghế đôi phải khai báo id và couplePairId liên kết hai chiều trong cùng phòng/payload; không bắt buộc cùng hàng hoặc liền kề. Không được trùng hàng/số ghế hoặc ID.
       parameters:
         - name: roomId
           in: path
@@ -1392,6 +1392,12 @@ paths:
   /api/v1/tickets/lookup/request:
     post:
       summary: Request a one-time email code for guest ticket lookup
+      description: >-
+        IP limit 30 per 15 minutes applies before querying bookings.
+        Only confirmed bookings matching the email and containing a ticket consume
+        the email (6) and booking (8) quotas per 15 minutes. Unmatched requests
+        and matched email/booking throttling return the same generic 202 response;
+        no challenge or OTP is created for those requests.
       security: []
       requestBody:
         required: true
@@ -1406,11 +1412,11 @@ paths:
                 email: { type: string, format: email, maxLength: 255 }
       responses:
         "202":
-          description: Generic response regardless of booking existence; returns lookupId
+          description: Generic response with lookupId; does not confirm booking existence or OTP delivery
         "400":
           description: Invalid input
         "429":
-          description: Rate limited
+          description: Request IP rate limit exceeded
         "503":
           description: SMTP or verification service unavailable
 
@@ -1760,13 +1766,16 @@ components:
 
     SeatAvailability:
       type: object
+      required: [seatId, rowLabel, seatNumber, seatType, status, amountVnd, couplePairId]
       properties:
         seatId: { type: string, format: uuid }
         rowLabel: { type: string }
         seatNumber: { type: integer }
         seatType: { type: string, enum: [standard, vip, couple] }
         status: { type: string, enum: [available, held, sold] }
-        amountVnd: { type: integer }
+        amountVnd:
+          type: [integer, "null"]
+          description: Đơn giá của một ghế theo seatType; mỗi ghế couple có amountVnd riêng và tổng cặp bằng tổng hai ghế. Null nếu chưa cấu hình giá cho loại ghế này.
         couplePairId:
           type: [string, "null"]
           format: uuid
