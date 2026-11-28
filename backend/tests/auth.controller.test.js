@@ -5,6 +5,9 @@ function response() {
   const res = {};
   res.status = vi.fn(() => res);
   res.json = vi.fn(() => res);
+  res.cookie = vi.fn(() => res);
+  res.clearCookie = vi.fn(() => res);
+  res.set = vi.fn(() => res);
   return res;
 }
 
@@ -28,6 +31,7 @@ describe('authentication controller', () => {
         accessToken: 'access',
         refreshToken: 'refresh',
         expiresIn: 900,
+        userId: '11111111-1111-4111-8111-111111111111',
       }),
     };
     const res = response();
@@ -39,7 +43,7 @@ describe('authentication controller', () => {
 
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
-      data: { accessToken: 'access', refreshToken: 'refresh', expiresIn: 900 },
+      data: { accessToken: 'access', expiresIn: 900, userId: '11111111-1111-4111-8111-111111111111' },
     });
   });
 
@@ -47,7 +51,7 @@ describe('authentication controller', () => {
     const service = { [operation]: vi.fn() };
     const res = response();
 
-    await createAuthController(service)[operation]({ body: {} }, res);
+    await createAuthController(service)[operation]({ headers: {}, get: () => undefined, body: {} }, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(service[operation]).not.toHaveBeenCalled();
@@ -58,7 +62,7 @@ describe('authentication controller', () => {
     const res = response();
 
     await createAuthController(service).logout(
-      { body: { refreshToken: 'refresh' } },
+      { headers: { cookie: 'cinema_refresh=refresh' }, get: () => '11111111-1111-4111-8111-111111111111' },
       res,
     );
 

@@ -1,8 +1,10 @@
+import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './auth.cookie.js';
 import {
   loginSchema,
   logoutSchema,
   refreshSchema,
   registerSchema,
+  sessionUserSchema,
   verifyEmailSchema,
 } from './auth.validation.js';
 
@@ -24,6 +26,7 @@ function sendServiceError(res, error) {
     CONFLICT: [409, 'CONFLICT', 'Email already registered'],
     INVALID_CODE: [400, 'INVALID_CODE', 'Invalid or expired verification code'],
     UNAUTHORIZED: [401, 'UNAUTHORIZED', 'Invalid credentials or refresh token'],
+    SESSION_MISMATCH: [401, 'UNAUTHORIZED', 'Invalid credentials or refresh token'],
     EMAIL_NOT_VERIFIED: [403, 'EMAIL_NOT_VERIFIED', 'Email verification is required'],
     NOTIFICATION_UNAVAILABLE: [503, 'NOTIFICATION_UNAVAILABLE', 'Verification email could not be sent'],
     UNAVAILABLE: [503, 'AUTH_UNAVAILABLE', 'Authentication service is unavailable'],
@@ -52,7 +55,10 @@ export function createAuthController(authService) {
       if (!result.success) return sendValidationError(res, result.error);
       const output = await authService.login(result.data);
       if (sendServiceError(res, output.error)) return;
-      return res.status(200).json({ data: output });
+      setRefreshCookie(res, output.refreshToken);
+      res.set('Cache-Control', 'no-store');
+      const data = { accessToken: output.accessToken, expiresIn: output.expiresIn, userId: output.userId };
+      return res.status(200).json({ data });
     },
 
     async verifyEmail(req, res) {
@@ -64,17 +70,22 @@ export function createAuthController(authService) {
     },
 
     async refresh(req, res) {
-      const result = refreshSchema.safeParse(req.body);
+      const result = refreshSchema.extend({ userId: sessionUserSchema }).safeParse({ refreshToken: readRefreshCookie(req), userId: req.get('X-Session-User') });
       if (!result.success) return sendValidationError(res, result.error);
       const output = await authService.refresh(result.data);
       if (sendServiceError(res, output.error)) return;
-      return res.status(200).json({ data: output });
+      setRefreshCookie(res, output.refreshToken);
+      res.set('Cache-Control', 'no-store');
+      const data = { accessToken: output.accessToken, expiresIn: output.expiresIn, userId: output.userId };
+      return res.status(200).json({ data });
     },
 
     async logout(req, res) {
-      const result = logoutSchema.safeParse(req.body);
+      const result = logoutSchema.extend({ userId: sessionUserSchema }).safeParse({ refreshToken: readRefreshCookie(req), userId: req.get('X-Session-User') });
       if (!result.success) return sendValidationError(res, result.error);
       const output = await authService.logout(result.data);
+      res.set('Cache-Control', 'no-store');
+      if (output.error !== 'SESSION_MISMATCH') clearRefreshCookie(res);
       if (sendServiceError(res, output.error)) return;
       return res.status(200).json({ data: output });
     },

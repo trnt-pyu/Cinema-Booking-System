@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { hashTicketQr } from './ticket.crypto.js';
+import { assertBookingAllowsCheckin, TicketServiceError } from './ticket.service.js';
 
 export class CheckinError extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -60,7 +61,7 @@ export async function checkInTicket(db, actor, raw) {
     const match = hash ? { qr_token_hash: hash } : { id: input.ticketCode };
     const candidate = await trx('tickets').where(match).first('id', 'booking_id');
     if (!candidate) invalid();
-    // Same lock order as D-05 issuance/QR rotation and proposed Role C cancellation.
+    // Same lock order as D-05 issuance/QR rotation and Role C cancellation.
     const booking = await trx('bookings').where({ id: candidate.booking_id }).forUpdate().first('id', 'status');
     if (!booking) invalid();
     const ticket = await trx('tickets').where({ id: candidate.id, ...match }).forUpdate().first('id', 'status', 'checked_in_at');
@@ -75,6 +76,16 @@ export async function checkInTicket(db, actor, raw) {
     if (ticket.status === 'used') fail(409, 'TICKET_ALREADY_CHECKED_IN', 'Vé đã được soát.');
     if (ticket.status !== 'valid' || booking.status !== 'confirmed') fail(409, 'TICKET_NOT_VALID', 'Vé không còn hợp lệ.');
     if (!CHECKIN_SHOWTIME_STATUSES.includes(row.showtimeStatus)) fail(409, 'SHOWTIME_NOT_ELIGIBLE', 'Suất chiếu không ở trạng thái cho phép soát vé.');
+    // Booking is already locked; the shared cancellation helper uses the same lock order.
+    // Check only after authorization so a foreign-cinema actor cannot learn intent state.
+    try {
+      await assertBookingAllowsCheckin(trx, booking.id);
+    } catch (err) {
+      if (err instanceof TicketServiceError && err.code === 'CANCELLATION_IN_PROGRESS') {
+        fail(409, 'CANCELLATION_IN_PROGRESS', 'Vé đang trong quá trình hủy hoặc hoàn tiền.');
+      }
+      throw err;
+    }
     const checkedInAt = new Date();
     const updated = await trx('tickets').where({ id: ticket.id, status: 'valid' }).update({ status: 'used', checked_in_at: checkedInAt });
     if (updated !== 1) fail(409, 'TICKET_ALREADY_CHECKED_IN', 'Vé đã được soát.');

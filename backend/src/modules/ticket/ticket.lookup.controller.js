@@ -13,6 +13,8 @@ function serviceFor(req) {
 }
 
 function errorReply(res, err) {
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
   if (err instanceof TicketLookupError) {
     return res.status(err.status).json({
       error: {

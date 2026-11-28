@@ -2,7 +2,7 @@
 
 HCMUS · Web Application Development · React SPA + Express REST API + PostgreSQL.
 
-> **Trạng thái phát triển:** Backend Auth/JWT, Cinema, Movie/Showtime/Report và Ticket issuance/lookup đã có implementation. D-07 bổ sung Staff Check-in và danh sách khán giả trên branch này. Booking/Payment và tích hợp đầy đủ Auth UI, phân công Staff/Manager, email và end-to-end đang được phát triển; chưa phải release production. Xem GitHub Issues/PRs để biết trạng thái nghiệm thu.
+> **Trạng thái phát triển:** Backend Auth/JWT, Cinema, Movie/Showtime/Report và Ticket issuance/lookup đã có implementation. D-07 bổ sung Staff Check-in và danh sách khán giả trên branch này. Auth UI và HttpOnly refresh cookie đã được tích hợp từ #89. Booking/Payment, quản lý phân công Staff/Manager (A-07) và end-to-end vẫn đang được phát triển; chưa phải release production. Xem GitHub Issues/PRs để biết trạng thái nghiệm thu.
 
 ## Yêu cầu môi trường
 
@@ -106,6 +106,7 @@ Booking/Payment, phân công Staff/Manager, E2E và triển khai production cầ
 
 - `/admin/checkin`: Staff/Manager có phân công rạp; Auth UI đầy đủ phụ thuộc A-06/A-07.
 - `POST /api/v1/tickets/check-in`: QR hoặc mã Ticket UUID, JWT và live cinema scope.
+- Check-in kiểm tra cancellation intent từ #90 sau khi khóa Booking/Ticket và xác thực quyền rạp; `refund_pending` / `refunded` trả `409 CANCELLATION_IN_PROGRESS`. Không thay đổi D-06 QR lookup/rotation.
 - `GET /api/v1/check-in/showtimes` và `GET /api/v1/showtimes/:id/attendees`: dữ liệu phân trang thuộc rạp được phân công.
 - `backend`: `npm run test:integration` bao gồm bộ D-07; dùng PostgreSQL cô lập `cinema_test` qua `TEST_DATABASE_URL` và chạy migration trước. `npm run test:d06:integration` vẫn được giữ riêng.
 - Camera cần localhost/HTTPS và quyền camera. Có nhập mã thủ công. Cấu hình JWT secret thực tế qua biến môi trường; không commit `.env`.

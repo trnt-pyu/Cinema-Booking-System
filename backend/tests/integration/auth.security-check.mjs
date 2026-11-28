@@ -23,6 +23,9 @@ app.locals.authService = createAuthService(db, {
 });
 
 const password = 'Password1';
+const origin = 'http://localhost:5173';
+const cookieOf = (res) => res.headers['set-cookie'][0].split(';')[0];
+const cookieValue = (cookie) => decodeURIComponent(cookie.split('=')[1]);
 function passwordHash() {
   const salt = 'a04-salt';
   return `scrypt$${salt}$${crypto.scryptSync(password, salt, 64).toString('hex')}`;
@@ -48,14 +51,14 @@ test('A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL', async (t) => {
   assert.equal(verify.status, 200);
 
   // Admin login -> valid token accesses an allowed API (reports).
-  const adminLogin = await request(app).post('/api/v1/auth/login').send({ email: adminEmail, password });
+  const adminLogin = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email: adminEmail, password });
   assert.equal(adminLogin.status, 200);
   const adminAccess = await request(app).get('/api/v1/reports/revenue')
     .set('Authorization', `Bearer ${adminLogin.body.data.accessToken}`);
   assert.equal(adminAccess.status, 200);
 
   // Customer login -> forbidden from the admin/manager reports API.
-  const customerLogin = await request(app).post('/api/v1/auth/login').send({ email: customerEmail, password });
+  const customerLogin = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email: customerEmail, password });
   assert.equal(customerLogin.status, 200);
   const customerForbidden = await request(app).get('/api/v1/reports/revenue')
     .set('Authorization', `Bearer ${customerLogin.body.data.accessToken}`);
@@ -69,38 +72,48 @@ test('A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL', async (t) => {
   const wrongRes = await request(app).get('/api/v1/reports/revenue').set('Authorization', `Bearer ${wrongSecret}`);
   assert.equal(wrongRes.status, 401);
 
+  // A tab holding a different account ID cannot rotate or revoke this cookie.
+  const wrongUserRefresh = await request(app).post('/api/v1/auth/refresh')
+    .set('Origin', origin).set('Cookie', cookieOf(customerLogin)).set('X-Session-User', adminLogin.body.data.userId);
+  assert.equal(wrongUserRefresh.status, 401);
+  const wrongUserLogout = await request(app).post('/api/v1/auth/logout')
+    .set('Origin', origin).set('Cookie', cookieOf(customerLogin)).set('X-Session-User', adminLogin.body.data.userId);
+  assert.equal(wrongUserLogout.status, 401);
+  assert.equal(wrongUserLogout.headers['set-cookie'], undefined);
+
   // Refresh rotation, then reuse of the old token revokes only that chain.
   const refresh1 = await request(app).post('/api/v1/auth/refresh')
-    .send({ refreshToken: customerLogin.body.data.refreshToken });
+    .set('Origin', origin).set('Cookie', cookieOf(customerLogin)).set('X-Session-User', customerLogin.body.data.userId);
   assert.equal(refresh1.status, 200);
-  const rotatedToken = refresh1.body.data.refreshToken;
+  const rotatedToken = cookieOf(refresh1);
 
   // A second, independent login for the same user (must survive the reuse revoke).
-  const otherLogin = await request(app).post('/api/v1/auth/login').send({ email: customerEmail, password });
+  const otherLogin = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email: customerEmail, password });
   assert.equal(otherLogin.status, 200);
 
   const reuse = await request(app).post('/api/v1/auth/refresh')
-    .send({ refreshToken: customerLogin.body.data.refreshToken });
+    .set('Origin', origin).set('Cookie', cookieOf(customerLogin)).set('X-Session-User', customerLogin.body.data.userId);
   assert.equal(reuse.status, 401);
 
-  const familyDead = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: rotatedToken });
+  const familyDead = await request(app).post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', rotatedToken).set('X-Session-User', customerLogin.body.data.userId);
   assert.equal(familyDead.status, 401);
 
   // The independent session is untouched and can still refresh.
   const otherSurvives = await request(app).post('/api/v1/auth/refresh')
-    .send({ refreshToken: otherLogin.body.data.refreshToken });
+    .set('Origin', origin).set('Cookie', cookieOf(otherLogin)).set('X-Session-User', otherLogin.body.data.userId);
   assert.equal(otherSurvives.status, 200);
 
   // Queue two uses of the same token behind a row lock to force concurrent replay.
-  const concurrentLogin = await request(app).post('/api/v1/auth/login').send({ email: customerEmail, password });
+  const concurrentLogin = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email: customerEmail, password });
   assert.equal(concurrentLogin.status, 200);
-  const concurrentToken = concurrentLogin.body.data.refreshToken;
+  const concurrentCookie = cookieOf(concurrentLogin);
+  const concurrentToken = cookieValue(concurrentCookie);
   const tokenHash = crypto.createHash('sha256').update(concurrentToken).digest('hex');
   const blocker = await db.transaction();
   let attempts;
   try {
     await blocker('refresh_sessions').where({ token_hash: tokenHash }).forUpdate().first();
-    attempts = [1, 2].map(() => request(app).post('/api/v1/auth/refresh').send({ refreshToken: concurrentToken }).then((res) => res));
+    attempts = [1, 2].map(() => request(app).post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', concurrentCookie).set('X-Session-User', concurrentLogin.body.data.userId).then((res) => res));
     const deadline = Date.now() + 5000;
     let waiting = 0;
     while (Date.now() < deadline) {
@@ -116,16 +129,16 @@ test('A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL', async (t) => {
   const concurrent = await Promise.all(attempts);
   assert.deepEqual(concurrent.map((res) => res.status).sort(), [200, 401]);
   const winner = concurrent.find((res) => res.status === 200);
-  const replayedWinner = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: winner.body.data.refreshToken });
+  const replayedWinner = await request(app).post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', cookieOf(winner)).set('X-Session-User', concurrentLogin.body.data.userId);
   assert.equal(replayedWinner.status, 401);
 
   // A fresh login still works and logout revokes the session.
-  const relogin = await request(app).post('/api/v1/auth/login').send({ email: customerEmail, password });
+  const relogin = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email: customerEmail, password });
   assert.equal(relogin.status, 200);
   const logout = await request(app).post('/api/v1/auth/logout')
-    .send({ refreshToken: relogin.body.data.refreshToken });
+    .set('Origin', origin).set('Cookie', cookieOf(relogin)).set('X-Session-User', relogin.body.data.userId);
   assert.equal(logout.status, 200);
   const afterLogout = await request(app).post('/api/v1/auth/refresh')
-    .send({ refreshToken: relogin.body.data.refreshToken });
+    .set('Origin', origin).set('Cookie', cookieOf(relogin)).set('X-Session-User', relogin.body.data.userId);
   assert.equal(afterLogout.status, 401);
 });

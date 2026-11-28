@@ -5,12 +5,12 @@
 - Uses existing D-05 opaque QR (`ctk_v1_…`, SHA-256 hash in DB) and the existing Ticket UUID as the manual ticket code. A booking reference is NOT a ticket code. Do not expose the manual code in audience listings or public URLs/logs.
 - Staff/Manager only. Admin/Customer denied; Role B confirmed matching sidebar visibility to the route and backend in PR #88.
 - Authenticate JWT using Role A middleware. Current DB `users.role`, `email_verified` and `staff_assignments` are authoritative; non-null JWT `cinemaId` narrows the allowed cinemas. A-07 owns creating/updating assignments. No changes to Auth or Cinema module.
-- Use `bookings.status === confirmed` and `tickets.status === valid`; allow only showtime status `on_sale`, `started`, `completed`. Draft/cancelled return 409 SHOWTIME_NOT_ELIGIBLE without mutation or audit. No new time window is introduced. No change to Booking/Payment/Seat state or schema; C-01 status migration is independent. No new check-in time window is assumed (requires business decision if needed).
-- Lock order: assignment/user authorization, Booking, Ticket, shared Showtime row for status validation. Recheck QR hash after locking. Update Ticket and insert one successful audit in the same transaction. Role C cancellation must lock Booking before Ticket and reject used tickets; integration sign-off remains pending until implemented.
-- No schema migration required. `ticket_checkins` existing fields: ticket_id, staff_user_id, result, created_at. Failed requests do not write success audit or mutate Ticket.
+- Use `bookings.status === confirmed` and `tickets.status === valid`; allow only showtime status `on_sale`, `started`, `completed`. Draft/cancelled return 409 SHOWTIME_NOT_ELIGIBLE without mutation or audit. No new time window is introduced. No change to Booking/Payment/Seat state or schema; C-01 status migration is independent. A future check-in time window requires a separate business decision.
+- Lock order: assignment/user authorization, Booking, Ticket, shared Showtime row for status validation. Recheck QR hash after locking. Update Ticket and insert one successful audit in the same transaction. Role C cancellation locks Booking before Ticket. After authorization and eligibility validation, D-07 checks the durable cancellation intent in the same transaction. `refund_pending` and `refunded` return 409 CANCELLATION_IN_PROGRESS without mutation; definitive `failed` allows otherwise valid tickets; completed cancellation is rejected by Booking/Ticket status. Full Cancellation/Payment endpoint E2E remains pending.
+- D-07 reuses the merged Role C migration `20261125000100_c02_cancellation_intents.cjs` and shared `assertBookingAllowsCheckin` helper. No additional D-07 schema migration is required. `ticket_checkins` existing fields: ticket_id, staff_user_id, result, created_at. Failed requests do not write success audit or mutate Ticket.
 - Audience lists all issued tickets for the selected showtime (including cancelled), only seat label, status, checkedInAt. No guest PII or raw QR. Showtime selector is scoped to assigned cinemas and eligible statuses only; direct audience lookup retains cinema-scoped historical access. Check-in refreshes attendees only and preserves selected showtime and attendee page; manual refresh updates both lists without removing existing data during same-page loading. Page defaults 1 / 20, max limit 100.
 - Camera uses jsQR (lazy import); browser secure context (localhost or HTTPS) and permission required. Camera stops on decode, close, unmount. Confirm before sending. Manual code works without camera.
-- UI reuses Role A/B token helper, no second AuthProvider. A-06 (#80) is merged. Use the official Login UI with isolated seed accounts. Final E2E with #89 cookie sessions and A-07 assignment management remains pending.
+- UI reuses Role A/B token helper, no second AuthProvider. A-06 (#80) is merged. Use the official Login UI with isolated seed accounts. #89 cookie sessions are merged; browser cookie E2E on the integrated branch and A-07 assignment management verification remain pending until tested.
 
 ## Sequence
 
@@ -24,7 +24,7 @@ sequenceDiagram
     UI->>API: POST /tickets/check-in + JWT
     API->>DB: Verify user and staff assignments
     API->>DB: Lock Booking then Ticket
-    API->>DB: Recheck QR, status, cinema
+    API->>DB: Recheck QR, status, cinema and active cancellation intent
     alt authorized and valid
         API->>DB: valid to used + audit (atomic)
         API-->>UI: 200 used
@@ -52,7 +52,7 @@ No result is claimed by this document until executed in the actual repository. R
 | Camera allowed, denied, stopped                   | QR populated, manual fallback, tracks stopped |
 | 360px, 768px, 1280px and keyboard                 | usable without unintended horizontal overflow |
 
-Evidence suggested: test summary (no secret), check-in success + audience status, duplicate denial, wrong-cinema denial, camera scan after field cleared/QR hidden, mobile 360px. Use synthetic QA only. Combined branch E2E with A-06/A-07/D-06 and C cancellation is pending until those branches are available.
+Evidence suggested: test summary (no secret), check-in success + audience status, duplicate denial, wrong-cinema denial, camera scan after field cleared/QR hidden, mobile 360px. Use synthetic QA only. Integrated browser QA uses merged A-06/#89. A-07 assignment management, full Cancellation/Payment endpoint E2E, and the D-06 #85 hotfix regression must be tracked separately.
 
 Google Docs: [Project documentation](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing), tabs 04, 07, 08.
 
@@ -106,9 +106,9 @@ docker compose @d07 exec -T db psql -U cinema -d postgres -tAc "SELECT 1 FROM pg
 docker compose @d07 exec -T db createdb -U cinema cinema_test
 $testUrl = 'postgres://cinema:cinema_d07_local_only@db:5432/cinema_test'
 docker compose @d07 exec -T -e "DATABASE_URL=$testUrl" backend npm run db:migrate
-docker compose @d07 exec -T -e "DATABASE_URL=$testUrl" -e "TEST_DATABASE_URL=$testUrl" backend node --test tests/integration/ticket.checkin-check.mjs
-docker compose @d07 exec -T -e "DATABASE_URL=$testUrl" -e "TEST_DATABASE_URL=$testUrl" backend npm run test:integration
-docker compose @d07 exec -T -e "DATABASE_URL=$testUrl" -e "TEST_DATABASE_URL=$testUrl" backend npm run test:d06:integration
+docker compose @d07 exec -T -e "DATABASE_URL=$testUrl" -e "TEST_DATABASE_URL=$testUrl" -e "FRONTEND_ORIGIN=http://localhost:5173" backend node --test tests/integration/ticket.checkin-check.mjs
+docker compose @d07 exec -T -e "DATABASE_URL=$testUrl" -e "TEST_DATABASE_URL=$testUrl" -e "FRONTEND_ORIGIN=http://localhost:5173" backend npm run test:integration
+docker compose @d07 exec -T -e "DATABASE_URL=$testUrl" -e "TEST_DATABASE_URL=$testUrl" -e "FRONTEND_ORIGIN=http://localhost:5173" backend npm run test:d06:integration
 ```
 
 Stop only the D-07 QA project with `docker compose @d07 down`. Remove the QA image from the temporary folder. No `down -v` is required; never delete other projects' volumes.
@@ -135,17 +135,17 @@ Testing was performed using an isolated PostgreSQL QA environment.
 | Responsive layout                       | Verified on mobile, tablet and desktop |
 | Keyboard accessibility                  | PASS – Manual QA                       |
 | Camera unavailable fallback             | PASS                                   |
-| Physical camera QR scanning             | PASS                                   |
+| Physical camera QR scanning             | Not tested in original local run       |
 
 The full PostgreSQL integration suite includes D-07 tests.
 
-Physical camera scanning requires additional verification on a device with a supported camera. Backend QR verification and manual ticket entry have been successfully tested.
+Physical camera was independently reported PASS (6/6) by [Role B](https://github.com/trnt-pyu/Cinema-Booking-System/pull/88#issuecomment-7131813391), Chrome/Edge on localhost:5173, isolated cinema_d07_qa, 24/11/2026. Exact tested commit and inverted QR coverage are unconfirmed; this is historical reviewer evidence, not a new integrated-commit run.
 
-The results above are historical, before the Role B follow-up. Auth UI evidence has since been added; final cross-role E2E remains subject to #89, Staff assignment management, D-06 hotfix and Booking Cancellation.
+The results above are historical, before the Role B follow-up. Auth UI evidence has since been added; final cross-role E2E still requires browser verification after #89, Staff assignment management, D-06 hotfix and full Booking Cancellation.
 
 ## Role B follow-up verification
 
-- [x] PostgreSQL regression: draft/cancelled rejected for QR/manual, no success audit; on_sale/started/completed accepted.
+- [x] PostgreSQL regression: draft/cancelled rejected for QR/manual, no success audit; on_sale/started/completed appear in selector and successful check-ins are covered.
 - [x] UI regression: admin navigation hidden, Staff/Manager navigation visible; attendee refresh preserves page and selection.
 - [x] Physical camera QA on a supported device (not covered by automated tests).
 
@@ -171,3 +171,15 @@ Physical camera QA was reported by Role B; the exact tested commit remains uncon
 Cancellation integration and final cross-role E2E acceptance remain pending.
 
 Detailed verification results and evidence: [D-07 QA Evidence](evidence/D-07/README.md).
+
+## Main integration follow-up
+
+- Reuse #89 AuthProvider and cookie contract; no second AuthProvider or token injection. Browser F5 loses the in-memory session by current design; scheduled refresh is distinct from F5.
+- Reuse #90 cancellation persistence/helper; no changes to D-06 lookup/QR rotation. The D-07 integration test also verifies that D-06 can rotate a QR while cancellation is pending, but the fresh QR cannot be checked in until a definitive refund failure reopens admission.
+- D-06 security hotfix #85, shared dialog #79, route lazy loading #81 and SeatMap #92 are included in the reviewed main snapshot. Verify their regression on the integrated branch; do not overwrite their code.
+- [ ] Integrated CI and PostgreSQL D-07 API regression (including intent/check-in race).
+- [ ] Browser login, automatic refresh, continued check-in and logout on integrated branch.
+- [ ] A-07 assignment management E2E after implementation.
+- [ ] Full Cancellation/Payment E2E after endpoint implementation.
+- [ ] D-06 #85 merged into main and its updated PostgreSQL regression passed on the integrated D-07 branch.
+- [ ] Reviewer sign-off on the integrated commit.
