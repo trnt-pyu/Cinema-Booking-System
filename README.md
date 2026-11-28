@@ -104,4 +104,4 @@ Chỉ có Role D infrastructure + ticket contract ở Foundation; API thật đ�
 
 ## D-09 — Security hardening
 
-Core logging, request limits, CORS/error handling and internal-auth primitives: [security design](docs/d09-security.md). Test with `npm run test:d09` in `backend/`; replay verification uses PostgreSQL `cinema_test` and `npm run test:d09:integration`. See [verification evidence](docs/evidence/D-09/README.md). Real Payment/Notification endpoints and integrated cloud audit remain pending.
+Core logging, request limits, CORS/error handling and internal-auth primitives: [security design](docs/d09-security.md). Test with `npm run test:d09` in `backend/`; replay verification uses PostgreSQL `cinema_test` and `npm run test:d09:integration`. See [verification evidence](docs/evidence/D-09/README.md). Local QA (28/11/2026): 11/11 command groups PASS. Real Payment/Notification endpoints and integrated cloud audit remain pending.

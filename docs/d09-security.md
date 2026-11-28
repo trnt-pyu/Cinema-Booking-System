@@ -1,6 +1,6 @@
 # D-09 — Logging, API hardening and internal service security
 
-Related issue: #41. Baseline: `b99d852`. This is an implementation and verification plan, not a PASS report. Keep A-08 (#13), D-06 (#38/#85), D-07 (#39/#88), D-08 (#40/#97) and Role C's payment implementation in scope for final integration.
+Related issue: #41. Baseline: `b99d852`. Local security verification passed on 28/11/2026; final integrated acceptance remains pending. Keep A-08 (#13), D-06 (#38/#85), D-07 (#39/#88), D-08 (#40/#97) and Role C's payment implementation in scope for final integration.
 
 ## Core API implementation
 
@@ -17,7 +17,7 @@ S-02 currently specifies `X-Internal-Api-Key` for `/internal/v1/*`. `requireInte
 
 After verification, immediately pass the verified object to `consumeSignedEvent(db, event, handler)`. `internal_event_receipts` primary key `(source, event_id)` persists successful claims across processes/restarts; same event and fingerprint returns duplicate without applying effects, changed method/path/body under same event ID returns 409. The receipt and database-only business effects must commit atomically. If the handler fails the receipt rolls back, allowing retry. Handler must not make external network/refund calls: retain existing payment `Idempotency-Key`, refund reconciliation/outbox semantics and separate provider-specific verification. Return duplicate acknowledgment according to endpoint's agreed contract; helper does not cache arbitrary response bodies. Keep receipt rows until a retention policy covers retry and dispute windows; no automatic destructive cleanup. Per-source credential distribution, timestamp synchronization and schema migration must be reviewed before enabling the route.
 
-## Verification matrix (pending actual execution)
+## Verification matrix and local results
 
 | Area | Test | Required evidence |
 |---|---|---|
@@ -31,4 +31,8 @@ After verification, immediately pass the verified object to `consumeSignedEvent(
 
 ## Remaining gates
 
-Full real callback/webhook, external refund idempotency, service deployment, provider-specific signature/raw-body/headers/status contract, proxy-aware distributed limiting, A-08 and D-07 regression on merged code, D-08 cloud audit and current production bundle verification are pending. Do not tick HMAC/replay for real endpoints until the applicable route is wired and tested; do not mark all secrets safe based on canary checks alone. Do not expose new internal routes publicly. No Google Docs, PR description or evidence results until actual verification.
+Full real callback/webhook, external refund idempotency, service deployment, provider-specific signature/raw-body/headers/status contract, proxy-aware distributed limiting, A-08 and D-07 regression on merged code, D-08 cloud audit and current production bundle verification are pending. Do not tick HMAC/replay for real endpoints until the applicable route is wired and tested; do not mark all secrets safe based on canary checks alone. Do not expose new internal routes publicly. Google Docs handover, PR CI and final review remain pending.
+
+## Local verification — 28/11/2026
+
+All 11 QA command groups passed, including D-09 HTTP/HMAC suites, PostgreSQL replay regression, full backend/frontend regression and D-06 persistent OTP regression. Tested source commit: `deb98122b02648245f7a0c669ca3f2f2f9fa9677`; tested Git tree: `3e24ea59e0819f017ff4054e7a3abb52685a7622`. See [local QA evidence](evidence/D-09/README.md). This does not establish real endpoint, provider webhook or cloud security acceptance.

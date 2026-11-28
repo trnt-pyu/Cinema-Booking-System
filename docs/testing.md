@@ -211,4 +211,4 @@ Debug instructions: `docs/ci-debugging.md`. GitHub PR and CI links: add after D-
 
 ## D-09 — Security verification
 
-Run `npm run test:d09` and `npm run test:d09:integration` against a dedicated `cinema_test` database after migrations; the replay suite is also included in `test:integration`. Verify full regression and D-06 separately. See [D-09 security matrix](d09-security.md) and [evidence index](evidence/D-09/README.md). Results remain pending until actual execution.
+Run `npm run test:d09` and `npm run test:d09:integration` against a dedicated `cinema_test` database after migrations; the replay suite is also included in `test:integration`. Verify full regression and D-06 separately. See [D-09 security matrix](d09-security.md) and [evidence index](evidence/D-09/README.md). Local QA on 28/11/2026: 11/11 command groups PASS. See [QA report](evidence/D-09/01-local-qa-report.json). Final PR CI and real endpoint/cloud verification remain pending.
