@@ -1,6 +1,6 @@
 name: E2E Foundation
 
-'on':
+"on":
   pull_request:
     branches: [main]
   push:
@@ -17,7 +17,7 @@ concurrency:
 jobs:
   e2e-foundation:
     name: Playwright E2E Foundation (Chromium)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22.22.0'
+          node-version: "22.22.0"
           cache: npm
           cache-dependency-path: e2e/package-lock.json
       - name: Install locked dependencies
