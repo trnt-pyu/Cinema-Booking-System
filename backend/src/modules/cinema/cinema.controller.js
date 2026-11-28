@@ -1,3 +1,4 @@
+import { logger } from '../../config/security-logger.js';
 import {
   cinemaIdParamSchema,
   cinemaIdPathParamSchema,
@@ -40,8 +41,7 @@ function handleError(req, res, error) {
       error: { code: 'RESOURCE_IN_USE', message: error.message, details: null },
     });
   }
-  const logError = req.log?.error ? req.log.error.bind(req.log) : console.error;
-  logError('Cinema module error:', error);
+  (req.log || logger).error({ event: 'cinema_module_failure' }, 'unexpected module failure');
   return res.status(500).json({
     error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi xử lý máy chủ nội bộ.', details: null },
   });

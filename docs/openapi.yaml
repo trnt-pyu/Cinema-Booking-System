@@ -6,6 +6,7 @@ info:
     Đặc tả OpenAPI 3.1.0 cho toàn bộ hệ thống Cinema Ticket Booking System.
     Hệ thống vận hành theo kiến trúc 3 dịch vụ Express (Core, Payment, Notification).
     Múi giờ chuẩn: Asia/Ho_Chi_Minh (+07:00). Đơn vị tiền tệ: VND.
+    D-09 Core: giới hạn 600 requests/phút/IP/process (trừ health, ready và D-06 lookup request/verify); login thêm 30 requests/15 phút/IP. HTTP 429 RATE_LIMITED kèm Retry-After. Internal signature protocol chưa được gắn vào endpoint.
 
 servers:
   - url: http://localhost:3000
@@ -147,6 +148,15 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "429":
+          description: Vượt giới hạn đăng nhập hoặc Core API (RATE_LIMITED).
+          headers:
+            Retry-After:
+              schema: { type: integer, minimum: 1 }
+              description: Số giây trước khi thử lại.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/auth/refresh:
     post:

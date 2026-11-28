@@ -208,3 +208,7 @@ The PostgreSQL job starts a **separate database named `cinema_test`**. The D-04 
 Check results and artifacts in GitHub Actions. **Do not mark PASS without a link to a successful workflow run**. The CI failure-propagation test uses a separate temporary PR that must **never be merged**; record its red workflow URL as negative-case evidence.
 
 Debug instructions: `docs/ci-debugging.md`. GitHub PR and CI links: add after D-04 PR has run.
+
+## D-09 — Security verification
+
+Run `npm run test:d09` and `npm run test:d09:integration` against a dedicated `cinema_test` database after migrations; the replay suite is also included in `test:integration`. Verify full regression and D-06 separately. See [D-09 security matrix](d09-security.md) and [evidence index](evidence/D-09/README.md). Results remain pending until actual execution.

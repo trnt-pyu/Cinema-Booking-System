@@ -101,3 +101,7 @@ Chỉ có Role D infrastructure + ticket contract ở Foundation; API thật đ�
 ## Không nằm trong Foundation
 
 `Login/Register` thật; CRUD phim/rạp; auth/RBAC; ghế realtime; transaction giữ ghế; thanh toán; QR và check-in thật; gửi mail; triển khai cloud; coverage 60%; test E2E đầy đủ. Đây là các Issues trong các giai đoạn tiếp theo.
+
+## D-09 — Security hardening
+
+Core logging, request limits, CORS/error handling and internal-auth primitives: [security design](docs/d09-security.md). Test with `npm run test:d09` in `backend/`; replay verification uses PostgreSQL `cinema_test` and `npm run test:d09:integration`. See [verification evidence](docs/evidence/D-09/README.md). Real Payment/Notification endpoints and integrated cloud audit remain pending.

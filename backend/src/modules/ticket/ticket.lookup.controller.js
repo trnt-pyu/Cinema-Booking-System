@@ -1,3 +1,4 @@
+import { logger } from '../../config/security-logger.js';
 import { createTicketLookupService, TicketLookupError } from './ticket.lookup.service.js';
 import { createTicketMailer } from '../notification/ticket.mailer.js';
 
@@ -9,6 +10,7 @@ function serviceFor(req) {
   return createTicketLookupService(req.app.locals.db, {
     mailer,
     secret: process.env.TICKET_LOOKUP_SECRET,
+    logger: req.log || logger,
   });
 }
 
@@ -27,7 +29,7 @@ function errorReply(res, err) {
     });
   }
   // Do not log raw request payload, OTP or QR credential.
-  console.error('TICKET_LOOKUP_UNEXPECTED_ERROR');
+  (res.req?.log || logger).error({ event: 'ticket_lookup_failure' }, 'unexpected ticket lookup failure');
   return res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.' } });
 }
 
