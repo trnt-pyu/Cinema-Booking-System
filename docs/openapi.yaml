@@ -639,6 +639,7 @@ paths:
                           type: [string, "null"]
                         rating: { type: string }
                         format: { type: string }
+                        genre: { type: [string, "null"] }
                         status: { type: string }
         "400": { $ref: "#/components/responses/ValidationError" }
 
@@ -1763,19 +1764,19 @@ components:
         id: { type: string, format: uuid }
         title: { type: string }
         durationMinutes: { type: integer }
-        posterUrl: { type: string }
-        description: { type: string }
-        genre: { type: string }
-        director: { type: string }
-        cast: { type: string }
-        releaseDate: { type: string, format: date }
+        posterUrl: { type: [string, "null"] }
+        description: { type: [string, "null"] }
+        genre: { type: [string, "null"] }
+        director: { type: [string, "null"] }
+        cast: { type: [string, "null"] }
+        releaseDate: { type: [string, "null"], format: date }
         rating: { type: string, enum: [P, K, T13, T16, T18, C] }
         format: { type: string, enum: [2D, 3D, IMAX] }
         language: { type: string }
-        trailerUrl: { type: string }
+        trailerUrl: { type: [string, "null"] }
         status: { type: string, enum: [now_showing, coming_soon, ended] }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+        createdAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: [string, "null"], format: date-time }
 
     MovieInput:
       type: object
@@ -1836,11 +1837,11 @@ components:
       properties:
         id: { type: string, format: uuid }
         movieId: { type: string, format: uuid }
-        movieTitle: { type: string }
-        cinemaId: { type: string, format: uuid }
-        cinemaName: { type: string }
+        movieTitle: { type: [string, "null"] }
+        cinemaId: { type: [string, "null"], format: uuid }
+        cinemaName: { type: [string, "null"] }
         roomId: { type: string, format: uuid }
-        roomName: { type: string }
+        roomName: { type: [string, "null"] }
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
         cleaningBufferMinutes: { type: integer, default: 15 }
@@ -1848,8 +1849,8 @@ components:
         prices:
           type: array
           items: { $ref: "#/components/schemas/Price" }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+        createdAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: [string, "null"], format: date-time }
 
     ShowtimeCreateInput:
       type: object
@@ -1895,8 +1896,8 @@ components:
         showtimeId: { type: string, format: uuid }
         seatType: { type: string, enum: [standard, vip, couple] }
         amountVnd: { type: integer }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+        createdAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: [string, "null"], format: date-time }
 
     PriceCreateInput:
       type: object
@@ -2038,17 +2039,17 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ConflictError:
-      description: Xung đột dữ liệu hoặc trùng lịch/trùng ghế (`SHOWTIME_OVERLAP`, `ROOM_CHANGE_NOT_ALLOWED`, `SEAT_ALREADY_HELD`)
+      description: Xung đột dữ liệu hoặc trùng lịch/trùng ghế (ví dụ `SHOWTIME_OVERLAP`, `ROOM_CHANGE_NOT_ALLOWED`, `SEAT_ALREADY_HELD` và các mã xung đột riêng của từng module)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     UnprocessableEntityError:
-      description: Vi phạm quy tắc nghiệp vụ hoặc chuyển trạng thái không hợp lệ (`INVALID_STATUS_TRANSITION`)
+      description: Vi phạm quy tắc nghiệp vụ hoặc chuyển trạng thái không hợp lệ (ví dụ `INVALID_STATUS_TRANSITION`, `CANCELLATION_WINDOW_EXPIRED` và các mã lỗi nghiệp vụ riêng của từng module)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
-      description: Dịch vụ phụ thuộc hoặc cấu hình xác thực (`AUTH_JWT_SECRET`, gửi email xác thực) chưa sẵn sàng (`503 AUTH_NOT_CONFIGURED`, `NOTIFICATION_UNAVAILABLE`)
+      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống (ví dụ gửi email xác thực, `AUTH_JWT_SECRET`, dịch vụ ngoài) chưa sẵn sàng (ví dụ `AUTH_NOT_CONFIGURED`, `NOTIFICATION_UNAVAILABLE` và các mã `503` khác của các module liên quan như A-07/D-07)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

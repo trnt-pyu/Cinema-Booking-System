@@ -1,4 +1,4 @@
-﻿
+
  RUN  v4.1.12 D:/Cinema-Booking-System/backend
       Coverage enabled with v8
 
