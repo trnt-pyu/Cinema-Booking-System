@@ -108,6 +108,7 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
       const app = createApp({ database: trx });
       const response = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
       assert.equal(response.status, 200);
+      assert.equal(response.headers['cache-control'], 'no-store');
       assert.deepEqual(response.body.data.map((seat) => seat.seatId), [
         activeHeldSeatId,
         expiredHeldSeatId,
@@ -157,11 +158,18 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
       await trx('showtime_seats').where({ showtime_id: showtimeId, seat_id: availableSeatId }).del();
       const incomplete = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
       assert.equal(incomplete.status, 500);
+      assert.equal(incomplete.headers['cache-control'], 'no-store');
       assert.equal(incomplete.body.error.code, 'INTERNAL_SERVER_ERROR');
 
       const missing = await request(app).get(`/api/v1/showtimes/${randomUUID()}/seats`);
       assert.equal(missing.status, 404);
+      assert.equal(missing.headers['cache-control'], 'no-store');
       assert.equal(missing.body.error.code, 'RESOURCE_NOT_FOUND');
+
+      const invalid = await request(app).get('/api/v1/showtimes/not-a-uuid/seats');
+      assert.equal(invalid.status, 400);
+      assert.equal(invalid.headers['cache-control'], 'no-store');
+      assert.equal(invalid.body.error.code, 'VALIDATION_ERROR');
       passed = true;
       throw rollbackSentinel;
     });

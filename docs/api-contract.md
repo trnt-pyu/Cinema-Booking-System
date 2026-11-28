@@ -6,7 +6,7 @@ Tài liệu đặc tả toàn bộ giao diện lập trình ứng dụng (API) c
 - **Base URL Internal:** `/internal/v1` (Giao tiếp liên dịch vụ nội bộ, bảo mật bằng header `X-Internal-Api-Key`).
 - **Múi giờ chuẩn:** `Asia/Ho_Chi_Minh` (định dạng ISO-8601, e.g. `2026-11-15T19:30:00+07:00`).
 - **Đơn vị tiền tệ:** `VND` (số nguyên, e.g. `95000`).
-- **Định dạng định danh:** `UUIDv4`.
+- **Định dạng định danh:**` UUIDv4`.
 
 ---
 

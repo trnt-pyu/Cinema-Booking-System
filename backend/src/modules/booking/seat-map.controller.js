@@ -10,6 +10,8 @@ function getService(req) {
 }
 
 export async function getShowtimeSeatsHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
+
   const parsed = showtimeIdParamSchema.safeParse(req.params);
   if (!parsed.success) {
     return res.status(400).json({
