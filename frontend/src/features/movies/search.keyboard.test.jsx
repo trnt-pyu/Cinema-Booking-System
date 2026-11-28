@@ -36,4 +36,16 @@ it('shows an error alert instead of empty state when autocomplete search fails',
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toContain('Mất kết nối API');
   expect(screen.queryByText(/Không tìm thấy phim phù hợp/i)).toBeNull();
+  expect(input.getAttribute('aria-controls')).toBeNull();
+});
+
+it('omits aria-controls when autocomplete dropdown has no listbox options', async () => {
+  searchMovies.mockResolvedValueOnce({ data: [] });
+  const user = userEvent.setup();
+  render(<MemoryRouter><MovieSearchBar /></MemoryRouter>);
+  const input = screen.getByRole('combobox');
+  await user.type(input, 'khong-ton-tai');
+  await screen.findByText(/Không tìm thấy phim phù hợp/i);
+  expect(document.getElementById('movie-search-listbox')).toBeNull();
+  expect(input.getAttribute('aria-controls')).toBeNull();
 });

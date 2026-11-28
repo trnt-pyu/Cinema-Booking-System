@@ -97,7 +97,7 @@ export function AdminPricesPage() {
           <h2 className="text-xl font-bold text-slate-900">Quản Lý Bảng Giá Vé Theo Loại Ghế</h2>
         </div>
         <p className="text-xs text-slate-500 mt-1">
-          Theo dõi và tùy chỉnh giá vé từng suất chiếu cho 3 phân hạng: Ghế Thường (`standard`), Ghế VIP (`vip`), Ghế Đôi (`couple`).
+          Theo dõi và tùy chỉnh giá vé từng suất chiếu cho 3 phân hạng: Ghế Thường (standard), Ghế VIP (vip), Ghế Đôi (couple).
         </p>
       </div>
 
