@@ -10,7 +10,7 @@
 - D-07 reuses the merged Role C migration `20261125000100_c02_cancellation_intents.cjs` and shared `assertBookingAllowsCheckin` helper. No additional D-07 schema migration is required. `ticket_checkins` existing fields: ticket_id, staff_user_id, result, created_at. Failed requests do not write success audit or mutate Ticket.
 - Audience lists all issued tickets for the selected showtime (including cancelled), only seat label, status, checkedInAt. No guest PII or raw QR. Showtime selector is scoped to assigned cinemas and eligible statuses only; direct audience lookup retains cinema-scoped historical access. Check-in refreshes attendees only and preserves selected showtime and attendee page; manual refresh updates both lists without removing existing data during same-page loading. Page defaults 1 / 20, max limit 100.
 - Camera uses jsQR (lazy import); browser secure context (localhost or HTTPS) and permission required. Camera stops on decode, close, unmount. Confirm before sending. Manual code works without camera.
-- UI reuses Role A/B token helper, no second AuthProvider. A-06 (#80) is merged. Use the official Login UI with isolated seed accounts. #89 cookie sessions are merged; browser cookie E2E on the integrated branch and A-07 assignment management verification remain pending until tested.
+- UI reuses Role A/B token helper, no second AuthProvider. A-06 (#80) is merged. Use the official Login UI with isolated seed accounts. #89 cookie sessions are merged; browser login, scheduled refresh, continued check-in and logout were verified on the integrated branch. A-07 assignment management verification remains pending.
 
 ## Sequence
 
@@ -52,7 +52,7 @@ No result is claimed by this document until executed in the actual repository. R
 | Camera allowed, denied, stopped                   | QR populated, manual fallback, tracks stopped |
 | 360px, 768px, 1280px and keyboard                 | usable without unintended horizontal overflow |
 
-Evidence suggested: test summary (no secret), check-in success + audience status, duplicate denial, wrong-cinema denial, camera scan after field cleared/QR hidden, mobile 360px. Use synthetic QA only. Integrated browser QA uses merged A-06/#89. A-07 assignment management, full Cancellation/Payment endpoint E2E, and the D-06 #85 hotfix regression must be tracked separately.
+Evidence suggested: test summary (no secret), check-in success + audience status, duplicate denial, wrong-cinema denial, camera scan after field cleared/QR hidden, mobile 360px. Use synthetic QA only. Integrated browser QA uses merged A-06/#89; the D-06 #85 hotfix regression passed. A-07 assignment management and full Cancellation/Payment endpoint E2E remain pending.
 
 Google Docs: [Project documentation](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing), tabs 04, 07, 08.
 
@@ -141,7 +141,7 @@ The full PostgreSQL integration suite includes D-07 tests.
 
 Physical camera was independently reported PASS (6/6) by [Role B](https://github.com/trnt-pyu/Cinema-Booking-System/pull/88#issuecomment-7131813391), Chrome/Edge on localhost:5173, isolated cinema_d07_qa, 24/11/2026. Exact tested commit and inverted QR coverage are unconfirmed; this is historical reviewer evidence, not a new integrated-commit run.
 
-The results above are historical, before the Role B follow-up. Auth UI evidence has since been added; final cross-role E2E still requires browser verification after #89, Staff assignment management, D-06 hotfix and full Booking Cancellation.
+The results above are historical, before the Role B follow-up. Auth UI evidence has since been added; Browser login/refresh/check-in/logout and the merged D-06 hotfix regression are verified locally. Full Staff assignment management and Booking Cancellation endpoint E2E remain pending.
 
 ## Role B follow-up verification
 
@@ -177,9 +177,14 @@ Detailed verification results and evidence: [D-07 QA Evidence](evidence/D-07/REA
 - Reuse #89 AuthProvider and cookie contract; no second AuthProvider or token injection. Browser F5 loses the in-memory session by current design; scheduled refresh is distinct from F5.
 - Reuse #90 cancellation persistence/helper; no changes to D-06 lookup/QR rotation. The D-07 integration test also verifies that D-06 can rotate a QR while cancellation is pending, but the fresh QR cannot be checked in until a definitive refund failure reopens admission.
 - D-06 security hotfix #85, shared dialog #79, route lazy loading #81 and SeatMap #92 are included in the reviewed main snapshot. Verify their regression on the integrated branch; do not overwrite their code.
-- [ ] Integrated CI and PostgreSQL D-07 API regression (including intent/check-in race).
-- [ ] Browser login, automatic refresh, continued check-in and logout on integrated branch.
+- [x] Local PostgreSQL D-07 API regression (including intent/check-in race).
+- [ ] Integrated GitHub CI on the pushed commit.
+- [x] Browser login, automatic refresh, continued check-in and logout on integrated branch.
 - [ ] A-07 assignment management E2E after implementation.
 - [ ] Full Cancellation/Payment E2E after endpoint implementation.
-- [ ] D-06 #85 merged into main and its updated PostgreSQL regression passed on the integrated D-07 branch.
+- [x] D-06 #85 merged into main and its updated PostgreSQL regression passed on the integrated D-07 branch.
 - [ ] Reviewer sign-off on the integrated commit.
+
+### Local integrated QA — 28/11/2026
+
+Tested source commit `edf74b980c9fa4ec92be53b79101701a845ace30`, tree `a08210f0e3eb381a5af023ef95603fcb126dd938`, integrated main `b99d852d8dce434fab8f7eebef0a60c1ec8a14ad`: 11/11 local regression command groups PASS, including D-07 cancellation guard/concurrency, Auth Cookie integration and D-06 security regression. Browser screenshots show Staff login, scheduled refresh HTTP 200, subsequent A2 check-in HTTP 200, and logout HTTP 200 returning to the login screen. Cookie attributes and revocation are verified by integration tests; the screenshots do not independently establish cookie attributes or direct post-logout protected-route navigation. See [D-07 evidence index](evidence/D-07/README.md) and [local regression report](evidence/D-07/22-integrated-regression.json). Final CI, A-07 assignment-management E2E, full Cancellation/Payment endpoint E2E, and reviewer sign-off remain separate pending checks.

@@ -49,9 +49,58 @@ Do not commit raw credentials, valid QR images, ticket codes or DB connection st
 
 ## Integrated main regression
 
-- [ ] Record tested commit and CI run link.
-- [ ] D-07 API cancellation intent regression and concurrent race.
-- [ ] Cookie login/refresh/logout + scoped API and actual Staff check-in regression.
-- [ ] Browser cookie E2E, with no token/cookie values in evidence.
+- [x] Record tested source commit: `edf74b980c9fa4ec92be53b79101701a845ace30`.
+- [ ] Record final GitHub Actions run link after push.
+- [x] D-07 API cancellation intent regression and concurrent race.
+- [x] Cookie login/refresh/logout + scoped API and actual Staff check-in regression.
+- [x] Browser cookie E2E, with no token/cookie values in evidence.
 - [ ] A-07 assignment-management E2E and full Cancellation/Payment E2E (pending dependencies).
-- [ ] D-06 #85 merged into main and its updated PostgreSQL regression passed on the integrated D-07 branch.
+- [x] D-06 #85 merged into main and its updated PostgreSQL regression passed on the integrated D-07 branch.
+
+## Integrated verification — `edf74b9`
+
+- Tested source commit: `edf74b980c9fa4ec92be53b79101701a845ace30`
+- Tested Git tree: `a08210f0e3eb381a5af023ef95603fcb126dd938`
+- Integrated main: `b99d852d8dce434fab8f7eebef0a60c1ec8a14ad` (includes D-06 #85, Auth Cookie #89, Cancellation Intent #90, SMTP/Dialog #79, B-08 #81 and SeatMap #92).
+- Local automated report timestamp (UTC): 2026-11-28T03:24:02.8141213Z
+- Browser QA: 28/11/2026, Chrome, localhost:5576, synthetic QA data.
+- CI on the pushed commit: pending verification.
+
+### Automated regression — 11/11 command groups PASS
+
+[Machine-readable local report](22-integrated-regression.json)
+
+| Local check | Result |
+| --- | --- |
+| Compose config | PASS |
+| Backend lint | PASS |
+| Backend unit tests | PASS |
+| Frontend lint | PASS |
+| Frontend unit tests | PASS |
+| Frontend build | PASS |
+| PostgreSQL migrations | PASS |
+| Cancellation intent helper | PASS |
+| D-07 PostgreSQL integration | PASS |
+| Full PostgreSQL integration | PASS |
+| D-06 PostgreSQL regression | PASS |
+
+These are command groups, not individual test case counts. The D-07 suite covers the real check-in API, durable intent blocking and check-in/intent-creation concurrency; D-06 lookup and QR rotation remain independent. Cookie attributes, rotation, refresh revocation and scoped access are covered by automated integration.
+
+### Browser QA evidence
+
+| Evidence | Observed result |
+| --- | --- |
+| [19a-cookie-auth-staff-profile.png](19a-cookie-auth-staff-profile.png) | Staff login and profile: login 200, me 200; verified staff role. |
+| [19b-cookie-auth-checkin.png](19b-cookie-auth-checkin.png) | Manual A1 check-in at 10:33 (28/11/2026); check-in and attendee refresh 200; A1 marked used. |
+| [19c-second-ticket-checkin.png](19c-second-ticket-checkin.png) | Manual A5 check-in at 10:35; no refresh request is shown in this run. |
+| [19d-initial-cookie-logout.png](19d-initial-cookie-logout.png) | Initial logout: logout 200 and login screen. |
+| [20-cookie-refresh-checkin.png](20-cookie-refresh-checkin.png) | Scheduled refresh 200 followed by successful A2 check-in at 10:58 and attendees 200; staff session remains active. |
+| [21-cookie-logout-after-refresh.png](21-cookie-logout-after-refresh.png) | Logout 200 after refresh and check-in; browser displays /login. |
+
+The browser flow demonstrates login, scheduled refresh, continued check-in and logout. Screenshots do not independently show the cookie attribute table or a direct post-logout protected-route navigation. Unauthorized access and refresh-session revocation are covered by automated regression. The captured QA account email is synthetic; no raw ticket code, OTP, password, access token or cookie value is shown.
+
+### Remaining verification
+
+- A-07 assignment-management E2E and full Cancellation/Payment endpoint E2E remain pending; the cancellation helper/API race test is not a full refund-provider test.
+- Physical QR scanning: prior Role B report 6/6 PASS; exact tested commit and inverted QR coverage remain unconfirmed. No new physical camera or manual Admin run is claimed.
+- Final CI and reviewer sign-off are pending until the integrated PR is pushed and reviewed.
