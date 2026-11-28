@@ -1,0 +1,65 @@
+# D-10 QA only. Always run with -f docker-compose.e2e.yml and a dedicated -p.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: cinema_e2e
+      POSTGRES_USER: cinema_e2e
+      POSTGRES_PASSWORD: ${D10_DB_PASSWORD:?Run npm run test:qa from e2e}
+    volumes:
+      - qa_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "cinema_e2e", "-d", "cinema_e2e"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports:
+      - '127.0.0.1:58025:8025'
+  backend:
+    build: ./backend
+    environment:
+      NODE_ENV: test
+      PORT: 3000
+      DATABASE_URL: postgres://cinema_e2e:${D10_DB_PASSWORD:?Run npm run test:qa from e2e}@db:5432/cinema_e2e
+      FRONTEND_ORIGIN: http://localhost:55173
+      AUTH_JWT_SECRET: ${D10_JWT_SECRET:?Run npm run test:qa from e2e}
+      AUTH_VERIFICATION_PEPPER: ${D10_VERIFICATION_PEPPER:?Run npm run test:qa from e2e}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_SECURE: 'false'
+      SMTP_USER: ''
+      SMTP_PASS: ''
+      SMTP_FROM: no-reply@cinema.test
+    ports:
+      - '127.0.0.1:53000:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    command: sh -c 'npm run db:migrate && npm run db:seed && npm start'
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+  frontend:
+    build: ./frontend
+    environment:
+      API_PROXY_TARGET: http://backend:3000
+      VITE_API_BASE_URL: /api/v1
+    ports:
+      - '127.0.0.1:55173:5173'
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: npm run dev -- --host 0.0.0.0
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/api/v1/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+volumes:
+  qa_data:
