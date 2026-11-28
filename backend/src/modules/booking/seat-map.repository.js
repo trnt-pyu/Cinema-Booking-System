@@ -30,6 +30,8 @@ export class SeatMapRepository {
         'seats.seat_number',
         'seats.seat_type',
         'partner.id as couple_pair_id',
+        'partner.seat_type as couple_pair_seat_type',
+        'partner.couple_pair_id as couple_pair_back_link',
         'showtime_seats.id as showtime_seat_id',
         'prices.amount_vnd',
         this.db.raw(`
@@ -61,7 +63,11 @@ export class SeatMapRepository {
           seatType: row.seat_type,
           status: row.seat_status,
           amountVnd: row.amount_vnd === null ? null : Number(row.amount_vnd),
-          couplePairId: row.couple_pair_id ?? null,
+          couplePairId: row.seat_type === 'couple'
+            && row.couple_pair_seat_type === 'couple'
+            && row.couple_pair_back_link === row.seat_id
+            ? row.couple_pair_id
+            : null,
         })),
     };
   }

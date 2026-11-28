@@ -71,6 +71,17 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
         room_id: otherRoomId, row_label: 'Z', seat_number: 1, seat_type: 'couple',
       });
       await trx('seats').where({ id: soldSeatId }).update({ couple_pair_id: otherRoomSeatId });
+      const oneWayPairId = await insertId(trx, 'seats', {
+        room_id: roomId, row_label: 'D', seat_number: 1, seat_type: 'couple',
+      });
+      const oneWayPartnerId = await insertId(trx, 'seats', {
+        room_id: roomId, row_label: 'D', seat_number: 2, seat_type: 'couple',
+      });
+      await trx('seats').where({ id: oneWayPairId }).update({ couple_pair_id: oneWayPartnerId });
+      const wrongTypePairId = await insertId(trx, 'seats', {
+        room_id: roomId, row_label: 'E', seat_number: 1, seat_type: 'couple',
+        couple_pair_id: activeHeldSeatId,
+      });
 
       await trx('prices').insert([
         { showtime_id: showtimeId, seat_type: 'standard', amount_vnd: 85000 },
@@ -103,6 +114,9 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
         },
         { showtime_id: showtimeId, seat_id: partnerId, status: 'available' },
         { showtime_id: showtimeId, seat_id: otherRoomSeatId, status: 'available' },
+        { showtime_id: showtimeId, seat_id: oneWayPairId, status: 'available' },
+        { showtime_id: showtimeId, seat_id: oneWayPartnerId, status: 'available' },
+        { showtime_id: showtimeId, seat_id: wrongTypePairId, status: 'available' },
       ]);
 
       const app = createApp({ database: trx });
@@ -117,6 +131,9 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
         boundarySeatId,
         pairId,
         partnerId,
+        oneWayPairId,
+        oneWayPartnerId,
+        wrongTypePairId,
       ]);
       assert.deepEqual(response.body.data.map((seat) => seat.status), [
         'held',
@@ -125,6 +142,9 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
         'available',
         'available',
         'held',
+        'available',
+        'available',
+        'available',
         'available',
       ]);
       assert.deepEqual(response.body.data.map((seat) => seat.amountVnd), [
@@ -135,10 +155,16 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
         85000,
         130000,
         130000,
+        130000,
+        130000,
+        130000,
       ]);
       assert.equal(response.body.data.find((seat) => seat.seatId === pairId).couplePairId, partnerId);
       assert.equal(response.body.data.find((seat) => seat.seatId === partnerId).couplePairId, pairId);
       assert.equal(response.body.data.find((seat) => seat.seatId === soldSeatId).couplePairId, null);
+      assert.equal(response.body.data.find((seat) => seat.seatId === oneWayPairId).couplePairId, null);
+      assert.equal(response.body.data.find((seat) => seat.seatId === oneWayPartnerId).couplePairId, null);
+      assert.equal(response.body.data.find((seat) => seat.seatId === wrongTypePairId).couplePairId, null);
       assert.equal(response.body.data.some((seat) => seat.seatId === otherRoomSeatId), false);
       assert.equal(new Set(response.body.data.map((seat) => seat.seatId)).size, response.body.data.length);
       assert.equal(
@@ -152,7 +178,7 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
         await trx('showtimes').where({ id: showtimeId }).update({ status });
         const snapshot = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
         assert.equal(snapshot.status, 200, `Seat availability snapshot for ${status} showtime`);
-        assert.equal(snapshot.body.data.length, 7);
+        assert.equal(snapshot.body.data.length, 10);
       }
 
       await trx('showtime_seats').where({ showtime_id: showtimeId, seat_id: availableSeatId }).del();
