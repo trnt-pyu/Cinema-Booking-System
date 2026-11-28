@@ -125,7 +125,7 @@ Kết quả thực tế từ `npm run build` (Vite 8.3.8) sau khi tách route la
 
 ### 4.4. Kết Quả Đo Thực Tế Lighthouse Desktop (Target Performance $\ge 80$)
 
-Đo thực tế trên bản production preview (`vite preview` kết nối PostgreSQL backend thật tại `http://127.0.0.1:4173/`) bằng **Lighthouse 13.6.0 (`--preset=desktop`)** — báo cáo JSON gốc ban đầu lưu tại `docs/evidence/B-08/lighthouse-home-desktop.json` và bản đo lại sau đồng bộ `main` (#79/#80/#85/#87/#89/#90) lưu tại `docs/evidence/B-08/lighthouse-home-integrated.json` (**0 lỗi console**, đã hết 404 `favicon.ico`):
+Đo thực tế trên bản production preview (`vite preview` kết nối PostgreSQL backend thật tại `http://127.0.0.1:4173/`) bằng **Lighthouse 13.6.0 (`--preset=desktop`)** — báo cáo JSON gốc ban đầu lưu tại `docs/evidence/B-08/lighthouse-home-desktop.json` và bản đo lại sau đồng bộ `main` (`d33916d`, gồm `#79`/`#80`/`#87`/`#89`/`#90` và D-06 `#69`; chưa bao gồm PR `#85` hợp nhất sau đó) lưu tại `docs/evidence/B-08/lighthouse-home-integrated.json` (**0 lỗi console**, đã hết 404 `favicon.ico`):
 
 | Hạng mục / Chỉ số | Kết quả thực tế | Mục tiêu | Đánh giá |
 | --- | :---: | :---: | :---: |
@@ -145,29 +145,30 @@ Kết quả thực tế từ `npm run build` (Vite 8.3.8) sau khi tách route la
 
 ## 5. Tổng Kết Nghiệm Thu Test Suites & Coverage Role B (B-09 / Issue #23)
 
-Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23 — đã đồng bộ với `main` tại commit `d33916d` (sau khi hợp nhất `#81` `B-08`, `#80` `A-06`, `#82`/`#90` `C-01`, `#85` `D-06`, `#89` `A-04`), toàn bộ bộ kiểm thử tự động đã được chạy lại và lưu log thực tế tại `docs/evidence/B-09/` *(Issue `#23` vẫn giữ trạng thái `In progress` cho tới khi các hạng mục liên module `A-07`, `C-02`..`C-07` và nghiệm thu cuối `S-03`/`S-04`/`S-05` hoàn tất)*:
+Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23 — đã đồng bộ với `main` tại commit `b99d852` (sau khi hợp nhất `#81` `B-08`, `#80`/`#87` `A-06`, `#82`/`#90` `C-01`, `#89` `A-04`, `#79`, `#92` `C-02`, `#85` `D-06`), toàn bộ bộ kiểm thử tự động đã được chạy lại và lưu log thực tế tại `docs/evidence/B-09/` *(riêng ảnh chụp responsive và báo cáo Lighthouse `B-08` tại Mục 4 được đo tại mốc tích hợp `d33916d`; Issue `#23` vẫn giữ trạng thái `In progress` cho tới khi các hạng mục liên module `A-07`, `C-03`..`C-07` và nghiệm thu cuối `S-03`/`S-04`/`S-05` hoàn tất)*:
 
-### 5.1. Backend Test Suites (`159 / 159` Vitest PASS + `16 / 16` PostgreSQL Integration PASS)
+### 5.1. Backend Test Suites (`160 / 160` Vitest PASS + `16 / 16` PostgreSQL Integration PASS)
 
 - **Role B — Vitest (`80` tests, log tại `docs/evidence/B-09/backend-tests-and-coverage.txt`):**
   1. `tests/movie.test.js` (`37` tests) – CRUD phim, tìm kiếm autocomplete (`title`/`genre`/`director`/`cast`), bộ lọc rạp/ngày/trạng thái, kiểm tra ngày lịch hợp lệ (`400 VALIDATION_ERROR`), phân trang, timezone `Asia/Ho_Chi_Minh`, bảo vệ JWT/RBAC (`401`/`403`) cho thao tác Admin.
   2. `tests/showtime.test.js` (`27` tests) – Quản lý suất chiếu, chống trùng lịch `+15p` (`409 SHOWTIME_OVERLAP`), chuyển trạng thái chặt (`422 INVALID_STATUS_TRANSITION`), chặn đổi phòng khi không ở `draft`/đã có ghế (`409 ROOM_CHANGE_NOT_ALLOWED`), bảng giá 3 loại ghế, kiểm tra phạm vi cụm rạp Manager (`403`), xác thực ngày lịch và khung giờ `Asia/Ho_Chi_Minh`.
   3. `tests/report.test.js` (`16` tests) – Báo cáo doanh thu & tỷ lệ lấp đầy, từ chối đơn chưa thanh toán, phân quyền JWT/RBAC rạp (`Admin` vs `Manager`), xác thực ngày lịch `fromDate`/`toDate` theo `Asia/Ho_Chi_Minh`.
-- **Các module khác trên `main` (`d33916d`) — Vitest (`79` tests):**
-  - `tests/health.test.js` (`5`), `tests/auth.service.test.js` (`5`), `tests/auth.controller.test.js` (`7`), `tests/auth.routes.test.js` (`8`), `tests/auth.security.test.js` (`13`), `tests/auth.cookie.test.js` (`6`), `tests/auth.refresh.test.js` (`5`), `tests/cinema.test.js` (`11`), `tests/user.profile.test.js` (`2`), `tests/email.sender.test.js` (`2`), `tests/ticket.contract.test.js` (`8`), `tests/ticket.issuance.test.js` (`2`), `tests/ticket.lookup.test.js` (`5`).
+- **Các module khác trên `main` (`b99d852`) — Vitest (`80` tests):**
+  - `tests/health.test.js` (`5`), `tests/auth.service.test.js` (`5`), `tests/auth.controller.test.js` (`7`), `tests/auth.routes.test.js` (`8`), `tests/auth.security.test.js` (`13`), `tests/auth.cookie.test.js` (`6`), `tests/auth.refresh.test.js` (`5`), `tests/cinema.test.js` (`11`), `tests/user.profile.test.js` (`2`), `tests/email.sender.test.js` (`2`), `tests/ticket.contract.test.js` (`8`), `tests/ticket.issuance.test.js` (`2`), `tests/ticket.lookup.test.js` (`6`).
 - **PostgreSQL Integration Tests trên `cinema_test` (`15 / 15` `test:integration` + `1 / 1` `test:d06:integration` = `16 / 16` PASS, log tại `docs/evidence/B-09/backend-integration.txt`):**
   - `tests/integration/showtime.concurrency-check.mjs` (`1` test, Role B) – xác minh khóa hàng `SELECT ... FOR UPDATE` chống trùng lịch đồng thời, luồng trạng thái chặt và bảo vệ ghế `sold`/`held` khi đổi phòng trên PostgreSQL thật.
   - Role A: `auth.db-check.mjs` (`1`), `auth.rollback-check.mjs` (`1`), `auth.security-check.mjs` (`1`), `cinema.db-check.mjs` (`1`).
   - Role C: `booking.constraints-check.mjs` (`1`), `cancellation.intent-check.mjs` (`1`).
-  - Role D: `ticket.db-check.mjs` (`1`), `ticket.issuance-check.mjs` (`7`), `ticket.lookup-check.mjs` (`1`).
+  - Role D: `ticket.db-check.mjs` (`1`), `ticket.issuance-check.mjs` (`7`), `ticket.lookup-check.mjs` (`1`, đã bao gồm các kiểm tra rate-limit/bảo mật của PR `#85` tại `b99d852`).
 
-### 5.2. Frontend Test Suites (`79 / 79` Vitest PASS trên `main` `d33916d`)
+### 5.2. Frontend Test Suites (`100 / 100` Vitest PASS trên `main` `b99d852`)
 
 Log thực tế và kết quả `npm run build` lưu tại `docs/evidence/B-09/frontend-tests.txt`:
 
 1. **Role B & Shared Layout/Router/Dialog (`54` tests):** `src/lib/format.test.js` (`3`), `src/layouts/layouts.test.js` (`4`), `src/features/movies/movies.test.jsx` (`17`), `src/features/movies/search.keyboard.test.jsx` (`2`), `src/features/admin/admin.test.jsx` (`21`), `src/components/dialog.test.jsx` (`6`), `src/app/router.integration.test.jsx` (`1`).
 2. **Role A & Shared AppProviders (`22` tests):** `src/app/AppProviders.test.jsx` (`2`), `src/components/design-system.test.jsx` (`4`), `src/features/auth/auth.api.test.js` (`2`), `src/features/auth/auth.session.test.jsx` (`2`), `src/features/auth/auth.cookie-session.test.jsx` (`2`), `src/features/auth/auth.ui.test.jsx` (`5`), `src/features/cinema/cinema.api.test.js` (`2`), `src/features/cinema/cinema.ui.test.jsx` (`3`).
-3. **Role D (`3` tests):** `src/features/tickets/ticket.api.test.js` (`3`).
+3. **Role C (`18` tests):** `src/features/booking/SeatMap.test.jsx` (`18`).
+4. **Role D (`6` tests):** `src/features/tickets/ticket.api.test.js` (`3`), `src/features/tickets/ticket.routes.test.jsx` (`3`).
 
 ---
 
@@ -175,7 +176,7 @@ Log thực tế và kết quả `npm run build` lưu tại `docs/evidence/B-09/f
 
 ### 6.1. Độ Phủ Mã Nguồn Backend (Code Coverage Target $\ge 60\%$)
 
-Đo thực tế trên `main` (`d33916d`) tại `backend/` bằng `@vitest/coverage-v8` (`vitest run --coverage --coverage.provider=v8 --coverage.include="src/**/*.js" --coverage.exclude="src/server.js"`), log đầy đủ tại `docs/evidence/B-09/backend-tests-and-coverage.txt`:
+Đo thực tế trên `main` (`b99d852`) tại `backend/` bằng `@vitest/coverage-v8` (`vitest run --coverage --coverage.provider=v8 --coverage.include="src/**/*.js" --coverage.exclude="src/server.js"`), log đầy đủ tại `docs/evidence/B-09/backend-tests-and-coverage.txt`:
 
 | Phạm vi / Module | Statements | Branches | Functions | Lines | Đánh giá (Target $\ge 60\%$) |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -184,17 +185,17 @@ Log thực tế và kết quả `npm run build` lưu tại `docs/evidence/B-09/f
 | **`src/modules/showtime` (Role B)** | **64.85%** | 56.29% | **62.06%** | **65.68%** | **Đạt Stmts/Funcs/Lines** (`Branches 56.29% < 60%`) |
 | **`src/middleware/auth.middleware.js` (RBAC)** | **81.25%** | **75.75%** | **100.00%** | **83.33%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
 | **`src/utils/vietnam-time.js` (UTC+7)** | **91.66%** | **85.71%** | **100.00%** | **100.00%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
-| **Toàn bộ Backend (`All files`)** | **60.30%** | 50.25% | **60.21%** | **61.99%** | **Đạt Stmts/Funcs/Lines (`>= 60%`)**; **`Branches 50.25% < 60%`** (các module của Role khác chưa có đủ unit test nhánh) |
+| **Toàn bộ Backend (`All files`)** | **60.36%** | 50.65% | **60.49%** | **62.04%** | **Đạt Stmts/Funcs/Lines (`>= 60%`)**; **`Branches 50.65% < 60%`** (các module của Role khác chưa có đủ unit test nhánh) |
 
 *(Lưu ý kỹ thuật: các file `*.repository.js` chỉ được phủ một phần trong Vitest unit test vì phần lớn unit test mock repository để cô lập tầng service/controller; riêng `showtime.repository.js` được kiểm chứng đầy đủ trên PostgreSQL thật trong `tests/integration/showtime.concurrency-check.mjs`).*
 
 ### 6.2. Đo Thời Gian Phản Hồi API Danh Sách Phim (Target $< 200\text{ ms}$) & Tổng Hợp B-09
 
-- **Latency `GET /api/v1/movies?page=1&limit=10` (`main` `d33916d`, log tại `docs/evidence/B-09/movie-api-latency.txt`):**
-  - `min`: **2.56 ms** · `avg`: **3.56 ms** · `p95`: **5.45 ms** · `max`: **8.20 ms** (đạt mục tiêu **$< 200\text{ ms}$** theo `docs/requirements.md` §7.3).
+- **Latency `GET /api/v1/movies?page=1&limit=10` (`main` `b99d852`, log tại `docs/evidence/B-09/movie-api-latency.txt`):**
+  - `min`: **2.55 ms** · `avg`: **3.71 ms** · `p95`: **6.11 ms** · `max`: **8.75 ms** (đạt mục tiêu **$< 200\text{ ms}$** theo `docs/requirements.md` §7.3).
   - *Phạm vi đo:* `20` request tuần tự từ một client nội bộ (`127.0.0.1`) tới Express + PostgreSQL 17 `cinema_dev` trên máy phát triển (sau 1 lượt warmup); **không** phải kết quả load testing đồng thời hay hiệu năng môi trường cloud production.
-- **Hiệu năng & Trợ năng Frontend (`B-08` / PR #81 — đã merge vào `main` `d33916d`):** Lighthouse 13.6.0 Desktop (`docs/evidence/B-08/lighthouse-home-integrated.json`) đạt **Performance 100/100** ($\ge 80$), **Accessibility 100/100**, **Best Practices 100/100**, **SEO 92/100**, **CLS 0**, chunk JS chính `index-*.js` đạt **344.71 kB (`107.33 kB` gzip $\le 250\text{ KB}$)** kèm 17 ảnh responsive tại `docs/evidence/B-08/`.
-- **Tổng hợp PR/commits, bài học kỹ thuật, nội dung thuyết minh vấn đáp & các mục liên module còn chờ (`A-07`, `C-02`..`C-07`):** Xem chi tiết tại `docs/evidence/B-09/README.md`.
+- **Hiệu năng & Trợ năng Frontend (`B-08` / PR #81 — đo trên `main` `d33916d`, build kiểm chứng lại trên `b99d852`):** Lighthouse 13.6.0 Desktop (`docs/evidence/B-08/lighthouse-home-integrated.json`) đạt **Performance 100/100** ($\ge 80$), **Accessibility 100/100**, **Best Practices 100/100**, **SEO 92/100**, **CLS 0** kèm 17 ảnh responsive tại `docs/evidence/B-08/`; `vite build` mới nhất trên `b99d852` giữ chunk JS chính `index-W3b8h1UE.js` ở **344.78 kB (`107.35 kB` gzip $\le 250\text{ KB}$)**.
+- **Tổng hợp PR/commits, bài học kỹ thuật, nội dung thuyết minh vấn đáp & các mục liên module còn chờ (`A-07`, `C-03`..`C-07`):** Xem chi tiết tại `docs/evidence/B-09/README.md`.
 
 ## 7. S-03 – Core Modules Integration Verification
 

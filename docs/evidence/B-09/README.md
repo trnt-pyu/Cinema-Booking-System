@@ -2,7 +2,7 @@
 
 **Phụ trách:** Ngô Trung Nghĩa (`@NgoTrungNghia` / `@ntnghia1612`) – **Role B** (Movie, Showtime, Pricing, Reports & Shared Layouts)  
 **Issue liên quan:** `#15` (`B-01`) đến `#23` (`B-09`)  
-**Đồng bộ theo `main` tại commit:** `d33916d` *(sau khi hợp nhất PR #81 `B-08`)*
+**Đồng bộ theo `main` tại commit:** `b99d852` *(sau khi hợp nhất PR #81 `B-08`, PR #92 `C-02` và PR #85 `D-06`)*
 
 ---
 
@@ -22,7 +22,7 @@
 | **#68** | `fix/B-review-rbac` | `#17`, `#19`, `#20`, `#21` | Bổ sung middleware JWT/RBAC (`auth.middleware.js`), khóa phòng `SELECT ... FOR UPDATE` chống race condition trùng lịch, chặn đổi phòng khi có ghế giữ/bán (`409 ROOM_CHANGE_NOT_ALLOWED`), luồng trạng thái chặt (`422 INVALID_STATUS_TRANSITION`), gỡ hardcode `cinemaId`/`localStorage` ở Admin UI, thêm test PostgreSQL `showtime.concurrency-check.mjs` | **MERGED** |
 | **#71** | `chore/github-codeowners-and-ci` | Quy trình nhóm | Thiết lập `.github/CODEOWNERS`, workflow tự động đồng bộ cột trạng thái Project #4 (`project-automation.yml` + 7 unit tests) và quy tắc review chéo tại `docs/contributing.md` §6.1 | **MERGED** |
 | **#81** | `feat/B-08-perf-a11y` | `#22` (`B-08`) | Tách route-based lazy loading (`344.71 kB` / `107.33 kB` gzip entry), chuẩn hóa shared `<Dialog>` Radix (`ADR-015`), WCAG AA a11y + `MoviePoster` + `vietnam-time.js` UTC+7 & kiểm tra ngày lịch hợp lệ (`ADR-014`), đạt **Lighthouse Desktop Performance 100/100 & Accessibility 100/100** (`lighthouse-home-integrated.json`), bổ sung 17 ảnh responsive `360/768/1280px` | **MERGED (`d33916d`)** |
-| **#83** | `docs/B-09-finalize-docs-coverage` | `#23` (`B-09`) | Đồng bộ `openapi.yaml` / `database.md` / `testing.md`, đo lại V8 coverage, latency API phim & tổng hợp nghiệm thu Role B trên `main` (`d33916d`) | **OPEN (In review)** |
+| **#83** | `docs/B-09-finalize-docs-coverage` | `#23` (`B-09`) | Đồng bộ `openapi.yaml` / `database.md` / `testing.md`, đo lại V8 coverage, latency API phim & tổng hợp nghiệm thu Role B trên `main` (`b99d852`) | **OPEN (In review)** |
 
 ---
 
@@ -46,26 +46,28 @@
 
 ## 3. Hiện Trạng Tích Hợp Liên Module & Các Hạng Mục Chờ Trước Khi Đóng `#23 (B-09)`
 
-*(Đối chiếu GitHub tại thời điểm cập nhật: PR #83 vẫn **OPEN / CHANGES_REQUESTED**; commit đồng bộ tài liệu hiện tại là `20d39db`. Các evidence kiểm thử/performance ghi rõ `baseMainCommit: d33916d`, là SHA của `main` được dùng để đo; không coi các số liệu này là kết quả sau những thay đổi mới hơn trên `main`.)*
+*(Đối chiếu GitHub: các evidence kiểm thử/coverage/performance tại `docs/evidence/B-09/` ghi rõ `baseMainCommit: b99d852` — là SHA của `main` sau khi hợp nhất `#81` `B-08`, `#92` `C-02` và `#85` `D-06`; riêng ảnh chụp responsive và Lighthouse `B-08` vẫn giữ tại mốc `d33916d`. Không coi các số liệu này là kết quả nghiệm thu sau những thay đổi mới hơn `b99d852` trên `main`.)*
 
-| Hạng mục | Phụ thuộc / PR liên quan | Trạng thái thực tế trên `main` (`d33916d`) | Mốc nghiệm thu |
+| Hạng mục | Phụ thuộc / PR liên quan | Trạng thái thực tế trên `main` (`b99d852`) | Mốc nghiệm thu |
 | --- | --- | --- | --- |
-| Hợp nhất bằng chứng Lighthouse 100/100, 17 ảnh responsive & tối ưu `B-08` | **PR #81** (`#22 [B-08]`) | **ĐÃ MERGED** vào `main` (`d33916d`) | Hoàn tất |
+| Hợp nhất bằng chứng Lighthouse 100/100, 17 ảnh responsive & tối ưu `B-08` | **PR #81** (`#22 [B-08]`) | **ĐÃ MERGED** vào `main` (`d33916d`, đã đồng bộ vào `b99d852`) | Hoàn tất |
 | API Cụm rạp & Phòng chiếu thực (`GET /api/v1/cinemas`, `GET /api/v1/rooms`, `seats`) | **Role A — PR #72 (`[A-05]`)** | **ĐÃ MERGED** trên `main`: `cinema.routes.js` đã phục vụ API thực; `movie.api.js`/`admin.api.js` vẫn giữ fallback mock an toàn cho `MODE=test`/`VITE_DEMO_FALLBACK=true` | Đã tích hợp API rạp/phòng; chờ `A-07` cho RBAC gán rạp |
 | Gỡ bộ chọn vai trò giả lập & lấy phiên đăng nhập từ `AuthProvider` | **Role A — PR #80 (`[A-06]`)** | **ĐÃ MERGED** trên `main`: `DashboardLayout.jsx` đã đọc `user` (`role`, `cinemaId`) từ `useAuth()`/`AuthProvider` | Hoàn tất phần `A-06` |
-| Quản lý tài khoản nhân viên, gán `cinemaId` (`manager`/`staff`) & xác minh tích hợp RBAC liên module | **Role A — Issue #12 (`[A-07]` / PR `#91` Draft)** | **ĐANG CHỜ** (`PR #91` đang ở trạng thái Draft trên GitHub) | Milestone `S-03` (`#45`) |
+| Quản lý tài khoản nhân viên, gán `cinemaId` (`manager`/`staff`) & xác minh tích hợp RBAC liên module | **Role A — Issue #12 (`[A-07]` / PR `#91`)** | **ĐANG CHỜ** (`PR #91` đang mở ở trạng thái `CHANGES_REQUESTED` trên GitHub) | Milestone `S-03` (`#45`) |
 | Schema ràng buộc ghế (`sold`), cặp ghế đôi & state machine Booking/Payment | **Role C — PR #82 / #90 (`[C-01]`)** | **ĐÃ MERGED** trên `main`: ERD (`docs/database.md`), `docs/openapi.yaml` và các migration `c01`/`c02` đã có trên `main`; `showtime.concurrency-check.mjs` và `report.repository.js` đã đồng bộ dùng trạng thái `sold` | Hoàn tất phần thiết kế `C-01` |
-| Nghiệm thu luồng chọn ghế (`/booking/demo?showtimeId=...`), thanh toán & báo cáo doanh thu trên đơn đặt vé thật | **Role C — Issue #24–#30 (`[C-02]`..`[C-07]`)** | **ĐANG CHỜ**: trên `main` (`d33916d`), `booking.routes.js` còn trả `501`; **PR #92 (`[C-02]`) đang OPEN** và mới cung cấp UI SeatMap dùng mock data, chưa phải booking backend thật | Milestone `S-04` (`#46`) & `S-05` (`#47`) |
-| Cập nhật & chốt báo cáo tổng kết trên Google Docs (Tabs `01, 03, 05, 08, 09, 11, 12`) | Link Google Docs chung của nhóm | Đã chuẩn bị nội dung & bằng chứng đồng bộ `main` `d33916d`; cần cập nhật lại bảng nghiệm thu cuối sau khi `A-07`, `C-02`..`C-07`, `D-07` hoàn tất | Trước mốc `S-06` (`#48`) |
+| SeatMap UI Foundation (mock data) | **Role C — PR #92 (`[C-02]`)** | **ĐÃ MERGED** vào `main` (`7ed3ad3`); `SeatMap.test.jsx` (`18` tests) PASS | Hoàn tất phần UI `C-02` |
+| Nghiệm thu luồng đặt vé, giữ/chọn ghế backend thật, thanh toán & báo cáo doanh thu trên đơn đặt vé thật | **Role C — Issue #25–#30 (`[C-03]`..`[C-07]`)** | **ĐANG CHỜ**: trên `main` (`b99d852`), `booking.routes.js` còn trả `501` (`PR #95 [C-03]` đang mở ở trạng thái Draft/`CHANGES_REQUESTED`) | Milestone `S-04` (`#46`) & `S-05` (`#47`) |
+| Hotfix bảo mật & rate-limit tra cứu vé D-06 | **Role D — PR #85 (`[D-06]`)** | **ĐÃ MERGED** vào `main` (`b99d852`): đã đồng bộ và chạy lại `ticket.lookup.test.js` (`6/6`), `ticket.routes.test.jsx` (`3/3`) và `ticket.lookup-check.mjs` (`PASS`) | Hoàn tất phần `D-06` |
+| Cập nhật & chốt báo cáo tổng kết trên Google Docs (Tabs `01, 03, 05, 08, 09, 11, 12`) | Link Google Docs chung của nhóm | Đã chuẩn bị nội dung & bằng chứng đồng bộ `main` `b99d852`; cần cập nhật lại bảng nghiệm thu cuối sau khi `A-07`, `C-03`..`C-07`, `D-07` hoàn tất | Trước mốc `S-06` (`#48`) |
 
 ---
 
-## 4. Tóm Tắt Kết Quả Kiểm Chứng Sau Đồng Bộ `main` (`d33916d`) & Giới Hạn Phạm Vi
+## 4. Tóm Tắt Kết Quả Kiểm Chứng Sau Đồng Bộ `main` (`b99d852`) & Giới Hạn Phạm Vi
 
-- **Backend Lint & Unit/Contract Tests (`backend/ci`):** `npm run lint` PASS; `vitest run` đạt **`159 / 159` PASS** (`16` files; trong đó Role B: **`80` tests** = `movie.test.js` `37` + `showtime.test.js` `27` + `report.test.js` `16`).
+- **Backend Lint & Unit/Contract Tests (`backend/ci`):** `npm run lint` PASS; `vitest run` đạt **`160 / 160` PASS** (`16` files; trong đó Role B: **`80` tests** = `movie.test.js` `37` + `showtime.test.js` `27` + `report.test.js` `16`).
 - **Backend V8 Coverage (`docs/evidence/B-09/backend-tests-and-coverage.txt`):**
-  - Toàn Backend (`All files`): **`60.30%` Statements | `50.25%` Branches | `60.21%` Functions | `61.99%` Lines** *(Lưu ý: `Branches` toàn Backend hiện là `50.25% < 60%`; cần phân biệt rõ các chỉ số này khi báo cáo).*
+  - Toàn Backend (`All files`): **`60.36%` Statements | `50.65%` Branches | `60.49%` Functions | `62.04%` Lines** *(Lưu ý: `Branches` toàn Backend hiện là `50.65% < 60%`; cần phân biệt rõ các chỉ số này khi báo cáo).*
   - Các module Role B: `movie` (**`84.26%` Stmts | `76.08%` Branch | `84.37%` Funcs | `85.08%` Lines**), `report` (**`81.70%` Stmts | `55.44%` Branch | `82.60%` Funcs | `83.33%` Lines**), `showtime` (**`64.85%` Stmts | `56.29%` Branch | `62.06%` Funcs | `65.68%` Lines**), `auth.middleware.js` (**`81.25%` Stmts | `75.75%` Branch | `100.00%` Funcs | `83.33%` Lines**), `vietnam-time.js` (**`91.66%` Stmts | `85.71%` Branch | `100.00%` Funcs | `100.00%` Lines**).
-- **PostgreSQL Integration Tests trên `cinema_test` (`docs/evidence/B-09/backend-integration.txt`):** `npm run test:integration` **`15 / 15` PASS** (9 files, bao gồm `showtime.concurrency-check.mjs`) + `npm run test:d06:integration` **`1 / 1` PASS** = **`16 / 16` PASS**.
-- **Frontend Lint, Unit Tests & Production Build (`docs/evidence/B-09/frontend-tests.txt`):** `npm run lint` PASS; `vitest run` đạt **`79 / 79` PASS** (`16` files); `vite build` PASS (`index-*.js` **`344.71 kB` / `107.33 kB` gzip**).
-- **Movie API Latency (`docs/evidence/B-09/movie-api-latency.txt`):** `GET /api/v1/movies?page=1&limit=10` đạt `min 2.56 ms` · `avg 3.56 ms` · `p95 5.45 ms` · `max 8.20 ms` (`< 200 ms`). *Phạm vi:* `20` mẫu tuần tự từ một client local (`127.0.0.1`) tới PostgreSQL 17 `cinema_dev` sau 1 lượt warmup; **không** suy rộng thành kết quả load testing đồng thời hay hiệu năng cloud production.
+- **PostgreSQL Integration Tests trên `cinema_test` (`docs/evidence/B-09/backend-integration.txt`):** `npm run test:integration` **`15 / 15` PASS** (9 files, bao gồm `showtime.concurrency-check.mjs`) + `npm run test:d06:integration` **`1 / 1` PASS** (gồm bản `#85` tại `b99d852`) = **`16 / 16` PASS**.
+- **Frontend Lint, Unit Tests & Production Build (`docs/evidence/B-09/frontend-tests.txt`):** `npm run lint` PASS; `vitest run` đạt **`100 / 100` PASS** (`18` files); `vite build` PASS (`index-W3b8h1UE.js` **`344.78 kB` / `107.35 kB` gzip**).
+- **Movie API Latency (`docs/evidence/B-09/movie-api-latency.txt`):** `GET /api/v1/movies?page=1&limit=10` đạt `min 2.55 ms` · `avg 3.71 ms` · `p95 6.11 ms` · `max 8.75 ms` (`< 200 ms`). *Phạm vi:* `20` mẫu tuần tự từ một client local (`127.0.0.1`) tới PostgreSQL 17 `cinema_dev` sau 1 lượt warmup; **không** suy rộng thành kết quả load testing đồng thời hay hiệu năng cloud production.

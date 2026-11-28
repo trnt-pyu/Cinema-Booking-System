@@ -2,34 +2,33 @@
  RUN  v4.1.12 D:/Cinema-Booking-System/backend
       Coverage enabled with v8
 
- ✓ tests/auth.service.test.js (5 tests) 419ms
- ✓ tests/auth.refresh.test.js (5 tests) 380ms
-     ✓ revokes the active descendant even after more than 1000 rotations  322ms
- ✓ tests/auth.security.test.js (13 tests) 166ms
- ✓ tests/auth.cookie.test.js (6 tests) 387ms
- ✓ tests/report.test.js (16 tests) 370ms
- ✓ tests/cinema.test.js (11 tests) 368ms
- ✓ tests/showtime.test.js (27 tests) 550ms
- ✓ tests/auth.routes.test.js (8 tests) 477ms
- ✓ tests/movie.test.js (37 tests) 675ms
- ✓ tests/ticket.issuance.test.js (2 tests) 21ms
- ✓ tests/ticket.contract.test.js (8 tests) 22ms
- ✓ tests/auth.controller.test.js (7 tests) 35ms
- ✓ tests/email.sender.test.js (2 tests) 16ms
- ✓ tests/health.test.js (5 tests) 205ms
- ✓ tests/user.profile.test.js (2 tests) 195ms
- ✓ tests/ticket.lookup.test.js (5 tests) 209ms
+ ✓ tests/auth.refresh.test.js (5 tests) 340ms
+ ✓ tests/auth.service.test.js (5 tests) 368ms
+ ✓ tests/cinema.test.js (11 tests) 341ms
+ ✓ tests/auth.cookie.test.js (6 tests) 377ms
+ ✓ tests/auth.routes.test.js (8 tests) 441ms
+ ✓ tests/showtime.test.js (27 tests) 500ms
+ ✓ tests/movie.test.js (37 tests) 565ms
+ ✓ tests/ticket.lookup.test.js (6 tests) 190ms
+ ✓ tests/report.test.js (16 tests) 297ms
+ ✓ tests/email.sender.test.js (2 tests) 14ms
+ ✓ tests/auth.controller.test.js (7 tests) 33ms
+ ✓ tests/ticket.issuance.test.js (2 tests) 27ms
+ ✓ tests/ticket.contract.test.js (8 tests) 18ms
+ ✓ tests/auth.security.test.js (13 tests) 138ms
+ ✓ tests/health.test.js (5 tests) 117ms
+ ✓ tests/user.profile.test.js (2 tests) 65ms
 
  Test Files  16 passed (16)
-      Tests  159 passed (159)
-   Start at  23:58:50
-   Duration  8.24s (transform 2.00s, setup 0ms, import 28.84s, tests 4.50s, environment 4ms)
+      Tests  160 passed (160)
+   Start at  20:05:51
+   Duration  9.09s (transform 2.63s, setup 0ms, import 36.02s, tests 3.83s, environment 4ms)
 
  % Coverage report from v8
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |    60.3 |    50.25 |   60.21 |   61.99 |                   
+All files          |   60.36 |    50.65 |   60.49 |   62.04 |                   
  src               |    90.9 |    85.71 |      80 |    90.9 |                   
   app.js           |    90.9 |    85.71 |      80 |    90.9 | 40,59-60          
  src/config        |     100 |    83.33 |     100 |     100 |                   
@@ -75,12 +74,12 @@ All files          |    60.3 |    50.25 |   60.21 |   61.99 |
   ...ime.routes.js |     100 |      100 |     100 |     100 |                   
   ...ime.schema.js |     100 |      100 |     100 |     100 |                   
   ...me.service.js |   80.81 |    75.86 |     100 |   80.58 | ...41-344,348-349 
- ...modules/ticket |   18.33 |     4.05 |   29.72 |   18.38 |                   
+ ...modules/ticket |   21.17 |     7.89 |   33.33 |   21.42 |                   
   ...t.contract.js |     100 |       50 |     100 |     100 | 68                
   ticket.crypto.js |     100 |      100 |     100 |     100 |                   
-  ...controller.js |   57.14 |     8.33 |      75 |   57.89 | 8-29,37,46        
+  ...controller.js |   78.26 |       50 |     100 |   80.95 | 8-9,30-31         
   ...up.schemas.js |     100 |      100 |     100 |     100 |                   
-  ...up.service.js |    3.75 |        0 |       0 |    4.16 | 12-15,22-176      
+  ...up.service.js |    7.52 |     1.85 |    6.66 |    8.23 | 22-249            
   ticket.routes.js |     100 |      100 |     100 |     100 |                   
   ...et.service.js |     0.9 |        0 |       0 |    0.94 | 12-20,37-369      
  src/modules/user  |     100 |      100 |     100 |     100 |                   

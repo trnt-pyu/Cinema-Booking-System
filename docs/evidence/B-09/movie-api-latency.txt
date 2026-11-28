@@ -1,12 +1,12 @@
 {
-  "baseMainCommit": "d33916d",
+  "baseMainCommit": "b99d852",
   "endpoint": "GET /api/v1/movies?page=1&limit=10",
   "environment": "Local PostgreSQL 17 cinema_dev on 127.0.0.1 (single client, 20 sequential samples after 1 warmup; non-load/non-cloud benchmark)",
   "samples": 20,
-  "minMs": 2.56,
-  "avgMs": 3.56,
-  "p95Ms": 5.45,
-  "maxMs": 8.2,
+  "minMs": 2.55,
+  "avgMs": 3.71,
+  "p95Ms": 6.11,
+  "maxMs": 8.75,
   "targetMs": 200,
   "pass": true
 }
