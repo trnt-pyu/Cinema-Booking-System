@@ -1,0 +1,78 @@
+import express from 'express';
+import helmet from 'helmet';
+import { fileURLToPath } from 'node:url';
+import { verifyPublicBundle } from './bundle-check.mjs';
+import { loadConfig, isApi, isInternal, previewAllowed, spaNavigation } from './config.mjs';
+
+const localFile = name => fileURLToPath(new URL(name, import.meta.url));
+async function main() {
+  const cfg = loadConfig();
+  // Set before importing application modules; cookie/Origin contract reads this.
+  process.env.FRONTEND_ORIGIN = cfg.origin;
+  const publicFiles = await verifyPublicBundle(localFile('./public'), process.env);
+  await verifyPublicBundle(localFile('./swagger'), process.env);
+  console.log(`D08: public bundle check passed (${publicFiles} SPA files; runtime secret literals and forbidden files not detected)`);
+  const { db } = await import('../src/config/db.js');
+  try {
+    await db.raw('SELECT 1');
+    await db.migrate.latest({ directory: localFile('../db/migrations'), loadExtensions: ['.cjs'] });
+    console.log('D08: database connected; migrations completed');
+    if (cfg.seed) {
+      await db.seed.run({ directory: localFile('../db/seeds'), loadExtensions: ['.cjs'] });
+      console.log('D08: demo seed completed');
+    }
+    const { createApp } = await import('../src/app.js');
+    const core = createApp({ database: db });
+    const app = express();
+    app.disable('x-powered-by');
+    // Do not trust client-provided forwarded IP headers by default; D-09 must
+    // verify the proxy topology and per-client rate limits before public integration.
+    app.use(helmet({
+      strictTransportSecurity: cfg.local ? false : undefined,
+      contentSecurityPolicy: { directives: {
+        defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", 'https:'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https:'], fontSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'"], frameSrc: ['https://www.youtube.com', 'https://www.youtube-nocookie.com'],
+        workerSrc: ["'self'", 'blob:'], mediaSrc: ["'self'", 'blob:', 'https:'],
+        upgradeInsecureRequests: cfg.local ? null : [],
+      } },
+    }));
+    app.use((req, res, next) => {
+      res.set('Cache-Control', 'no-store');
+      if (isInternal(req.path)) return res.status(404).json({ error: { code: 'NOT_FOUND' } });
+      if (isApi(req.path) && !previewAllowed(req.method, req.path)) {
+        return res.status(403).json({ error: { code: 'STAGING_PREVIEW_ONLY', message: 'Preview staging: API này chưa mở để kiểm thử tích hợp.' } });
+      }
+      return next();
+    });
+    app.use((req, res, next) => req.path === '/docs' && ['GET', 'HEAD'].includes(req.method) ? res.redirect(302, '/docs/') : next());
+    app.get('/openapi.json', (_req, res) => res.sendFile(localFile('./swagger/openapi.json')));
+    app.use('/docs', express.static(localFile('./swagger'), { index: 'index.html' }));
+    const files = express.static(localFile('./public'), { index: false, redirect: false });
+    app.use((req, res, next) => isApi(req.path) ? next() : files(req, res, next));
+    app.use((req, res, next) => {
+      if (isApi(req.path)) return next();
+      if (spaNavigation(req.method, req.path, Boolean(req.accepts('html')))) return res.sendFile(localFile('./public/index.html'));
+      return res.status(404).json({ error: { code: 'NOT_FOUND' } });
+    });
+    // Mount the existing app at the root so /api/v1 and req.app DB locals remain intact.
+    app.use(core);
+    const server = app.listen(cfg.port, '0.0.0.0', () => console.log(`D08: ${cfg.mode} staging listening on port ${cfg.port}`));
+    server.on('error', async () => { console.error('D08: server startup failed'); await db.destroy(); process.exit(1); });
+    let stopping = false;
+    const shutdown = () => {
+      if (stopping) return;
+      stopping = true;
+      const deadline = setTimeout(() => process.exit(1), 10000); deadline.unref();
+      server.close(async () => { await db.destroy(); clearTimeout(deadline); process.exit(0); });
+    };
+    process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
+  } catch (error) {
+    // Avoid dumping connection strings, SMTP secrets or SQL values.
+    console.error('D08: database migration, seed or application initialization failed');
+    if (error?.code && /^[A-Z0-9_]+$/.test(error.code)) console.error(`D08: error code ${error.code}`);
+    await db.destroy().catch(() => {});
+    process.exitCode = 1;
+  }
+}
+main().catch(() => { console.error('D08: invalid environment or startup failure; check required staging settings'); process.exitCode = 1; });

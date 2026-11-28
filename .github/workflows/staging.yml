@@ -1,0 +1,47 @@
+name: D-08 staging image
+on:
+  pull_request:
+  push:
+    branches: [main, feat/D-08-cloud-staging]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  staging-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Configuration and routing policy tests
+        run: node --test deploy/staging/config.test.mjs
+      - name: Prepare isolated environment
+        shell: bash
+        run: |
+          set -eu
+          umask 077
+          echo 'D08_PORT=5580' > .env.staging
+          for key in D08_DB_PASSWORD AUTH_JWT_SECRET AUTH_VERIFICATION_PEPPER TICKET_LOOKUP_SECRET; do
+            printf '%s=%s\n' "$key" "$(openssl rand -hex 32)" >> .env.staging
+          done
+          echo 'STAGING_SEED_DEMO=true' >> .env.staging
+      - name: Build production image and start isolated PostgreSQL
+        run: |
+          docker compose --env-file .env.staging -f docker-compose.staging.yml config --quiet
+          docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --build --wait --wait-timeout 180
+      - name: Smoke test production image
+        run: node deploy/staging/smoke.mjs http://localhost:5580
+      - name: Restart with demo seed disabled
+        run: |
+          sed -i s/STAGING_SEED_DEMO=true/STAGING_SEED_DEMO=false/ .env.staging
+          docker compose --env-file .env.staging -f docker-compose.staging.yml up -d --wait --wait-timeout 180
+          node deploy/staging/smoke.mjs http://localhost:5580
+      - name: Stop CI-only services
+        if: always()
+        run: |
+          if test -f .env.staging; then
+            docker compose --env-file .env.staging -f docker-compose.staging.yml down -v
+            rm -f .env.staging
+          fi

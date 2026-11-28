@@ -1,132 +1,86 @@
-# Docker Compose – Development & Production Environment (S-02)
+# Deployment – Development & Cloud Staging (D-02 / D-08)
 
-## 1. Mục Đích
+## Scope and status
 
-Cấu hình Docker Compose giúp cả nhóm chạy và kiểm thử toàn bộ hệ thống Cinema Ticket Booking System trên cùng một môi trường tiêu chuẩn, gồm frontend SPA, 3 dịch vụ Express độc lập (Core, Payment, Notification) và cơ sở dữ liệu PostgreSQL 17.
+D-08 provides a same-origin staging deployment for the currently implemented React SPA and Core Express API with PostgreSQL 17. This is not a completed production release. Payment and Notification are separate planned Express services in `docs/architecture.md`; do not report them as deployed until they exist and pass integration. The repository's existing email integration is SMTP inside Core; S-02's target service split remains required by `docs/requirements.md`. Booking/Payment, check-in and cross-role changes must be validated as they merge. The cloud provider and plan require team agreement.
 
-Tài liệu này chuẩn hóa cấu hình cho mốc kiến trúc S-02, bảo đảm các kết nối liên dịch vụ, biến môi trường bảo mật, migrations, seeds và khả năng lưu trữ dữ liệu an toàn.
+**Staging mode:** `preview` by default, permitting public catalog reads, health and readiness only. Auth, ticket lookup, admin writes and other APIs are blocked until reviewed for public staging. This initial D-08 implementation accepts only `preview`. Opening protected and write APIs requires a separately reviewed deployment change after Auth/OTP, proxy/IP rate-limit validation, SMTP safety and team approval. Internal `/internal/*` endpoints are always blocked from the public server. Synthetic data only, no real customer or payment data. The Swagger UI is read-only and describes the full planned API, not a guarantee all endpoints are implemented.
 
----
+## 1. Architecture
 
-## 2. Cấu Trúc Dịch Vụ Môi Trường (3 Express Services + Frontend + DB)
-
-| Service | Image/Công nghệ | Container Port | Host Port | Vai trò & Trách nhiệm chính |
-|---|---|---|---|---|
-| `db` | `postgres:17-alpine` | `5432` | `5433` | Cơ sở dữ liệu quan hệ PostgreSQL chung |
-| `core-service` | `node:22-alpine`, Express 5 | `3000` | `3000` | Lõi hệ thống: Auth, Cinema, Movie, Showtime, Booking, Ticket |
-| `payment-service` | `node:22-alpine`, Express 5 | `3001` | `3001` | Cổng thanh toán giả lập, Idempotency-Key, hoàn tiền (Role C) |
-| `notification-service` | `node:22-alpine`, Express 5 | `3002` | `3002` | Dịch vụ gửi email OTP, vé QR và thông báo hủy vé (Role D) |
-| `frontend` | `node:22-alpine`, React 19/Vite | `5173` | `5173` | Giao diện Single Page Application (Role A/B/C/D) |
-
-### Đặc điểm kiến trúc mạng & lưu trữ:
-- **Mạng Docker chung (`cinema_network`):** Các service giao tiếp qua DNS tên service (`db`, `core-service`, `payment-service`, `notification-service`).
-- **Giao tiếp nội bộ (`/internal/v1/*`):** Bảo vệ bằng HTTP Header `X-Internal-Api-Key` sử dụng biến môi trường `INTERNAL_API_KEY`.
-- **Frontend Reverse Proxy:** Vite dev server chuyển tiếp các request `/api/v1/*` đến `core-service:3000` và `payment-service:3001`.
-- **Lưu trữ bền vững:** PostgreSQL sử dụng named volume `postgres_data` để dữ liệu không bị mất sau khi dừng container.
-- **Node Modules Volumes:** Các container sử dụng named volume riêng (`core_node_modules`, `payment_node_modules`, `frontend_node_modules`) tránh xung đột môi trường hệ điều hành host.
-
----
-
-## 3. Cấu Hình Biến Môi Trường (.env)
-
-Các biến môi trường chuẩn trong `.env` (tham khảo `.env.example`):
-
-```bash
-# Database Configuration
-DATABASE_URL=postgres://cinema:cinema_local_only@db:5432/cinema_dev
-POSTGRES_DB=cinema_dev
-POSTGRES_USER=cinema
-POSTGRES_PASSWORD=cinema_local_only
-DB_PORT=5433
-
-# Service Ports
-PORT_CORE=3000
-PORT_PAYMENT=3001
-PORT_NOTIFICATION=3002
-FRONTEND_PORT=5173
-
-# Security & Inter-Service Secrets
-JWT_SECRET=super_secret_jwt_access_key_cinema_2026
-JWT_REFRESH_SECRET=super_secret_jwt_refresh_key_cinema_2026
-INTERNAL_API_KEY=cinema_internal_secure_api_key_2026
-
-# Internal Service Discovery URLs
-CORE_SERVICE_URL=http://core-service:3000
-PAYMENT_SERVICE_URL=http://payment-service:3001
-NOTIFICATION_SERVICE_URL=http://notification-service:3002
-
-# Email & Notification Settings
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=cinema.booking.system@gmail.com
-SMTP_PASS=demo_app_password
+```mermaid
+flowchart LR
+  B[Browser HTTPS] --> R[Render TLS endpoint]
+  R --> W[Single staging Docker web service]
+  W --> F[React static dist + SPA fallback]
+  W --> C[Existing Core Express API /api/v1]
+  W --> S[Read-only Swagger UI /docs/]
+  C --> P[Render PostgreSQL 17 private connection]
+  C -. SMTP when approved .-> M[Approved test SMTP provider]
 ```
 
-> **Lưu ý bảo mật:** File `.env` chứa mật khẩu và khóa bí mật đã được đưa vào `.gitignore`, tuyệt đối không commit lên GitHub.
+Render terminates HTTPS, the Docker web service binds `0.0.0.0:$PORT`. The SPA uses `/api/v1` and no development proxy or cross-origin cookie setup is needed. `deploy/staging/Dockerfile` is multi-stage and reuses both package locks; development Dockerfiles and `docker-compose.yml` are unchanged. No new dependencies are added to Role A/B/C application lockfiles. Swagger UI and YAML parser direct versions are pinned in the staging build only; their transitive npm dependencies are not separately locked. Swagger's served JSON is generated from `docs/openapi.yaml` at build time with a relative server URL; the tracked OpenAPI is not modified.
 
----
+## 2. Development (unchanged)
 
-## 4. Khởi Động & Kiểm Tra Hệ Thống
+The existing Compose actually runs `frontend`, `backend` and `db`; the old S-02 service names (`core-service`, `payment-service`, `notification-service`) describe the target architecture, not existing containers. Preserve the target architecture in `docs/architecture.md` and add separate services when their code is available. Do not run placeholder service commands.
 
-Tại thư mục gốc repository:
+From repository root: `docker compose up -d --build` (existing dev services `frontend`, `backend`, `db`). Local UI `http://localhost:5173`; health `http://localhost:3000/api/v1/health`; readiness `http://localhost:3000/api/v1/ready`. Use `docker compose down` to stop without deleting the DB. Never run dev seed against cloud. D-02 evidence and workflow remain unchanged.
+
+## 3. Isolated production-image rehearsal
+
+Windows PowerShell, repository root:
 
 ```powershell
-# Kiểm tra cú pháp Compose
-docker compose config --quiet
-
-# Khởi chạy toàn bộ hệ thống ở chế độ nền
-docker compose up --build -d
-
-# Xem danh sách container đang chạy
-docker compose ps
+# Stage the source changes first; choose a fresh path outside the repository.
+node deploy/staging/local-qa.mjs "$env:TEMP/d08-local-smoke.txt"
 ```
 
-### Kiểm tra các điểm cuối dịch vụ:
-- **Frontend:** `http://localhost:5173`
-- **Core Service Health:** `http://localhost:3000/api/v1/health`
-- **Core Service Database Readiness:** `http://localhost:3000/api/v1/ready`
-- **Payment Service Health:** `http://localhost:3001/api/v1/health`
-- **Notification Service Health:** `http://localhost:3002/api/v1/health`
-
----
-
-## 5. Migration và Dữ Liệu Seed
-
-Cơ sở dữ liệu được khởi tạo và đồng bộ bằng Knex CLI:
+The local runner creates `.env.staging` if missing, runs configuration tests, builds the image, starts the isolated services and runs 16 HTTP smoke checks. It recreates the web container with seed disabled, runs smoke again and verifies that the movie count remains unchanged. It writes a PASS report only after all checks succeed. For manual startup (without the complete report):
 
 ```powershell
-# Chạy toàn bộ migrations
-docker compose exec -T core-service npm run db:migrate
-
-# Nạp dữ liệu danh mục mẫu
-docker compose exec -T core-service npm run db:seed
+powershell -NoProfile -ExecutionPolicy Bypass -File deploy/staging/New-D08LocalEnv.ps1
+$d08 = @('--env-file','.env.staging','-f','docker-compose.staging.yml','-p','cinema-d08-local')
+docker compose @d08 up -d --build --wait --wait-timeout 180
+node deploy/staging/smoke.mjs http://localhost:5580
 ```
 
-Dữ liệu seed mẫu bao gồm: Cụm rạp mẫu, phòng chiếu, ma trận ghế (`standard`, `vip`, `couple`), danh mục phim và các suất chiếu demo có bảng giá hoàn chỉnh.
+If `.env.staging` already exists, keep it; do not generate a different DB password for an existing volume. The DB is `cinema_staging`, private to the Compose project, and only the web port 5580 binds to loopback. The app refuses other DB names, invalid origin or missing/duplicate secrets. Local seed is explicitly enabled in the ignored `.env.staging`, reuses existing catalog seeds, and may be set to false after a successful seed. No dev source mounts or Vite dev server. Stop with `docker compose @d08 down`; no `-v` except disposable CI runner. `docker compose @d08 logs --tail=60 web` for errors; inspect/redact before sharing. Do not print the full Compose config, `.env.staging` or environment.
 
----
+## 4. Render manual setup
 
-## 6. Kiểm Tra Độ Bền Dữ Liệu (Persistence Test)
+1. Obtain team approval of Render plan. Use a distinct project/environment named staging; only approved team members have dashboard access.
+2. Create Render Postgres: version 17, database **cinema_staging**, same region as web service. Use a strong generated password. Remove external IP allowlist entries (no external access). Copy Internal Database URL only into web service secret `DATABASE_URL`. Never place it in screenshots or logs. Do not reuse dev/test/prod DB.
+3. Create Web Service from private GitHub repo; grant Render access to only this repository. Select reviewed D-08 branch for first preview (switch to main after merge). Runtime Docker, root directory blank, build context `.`, Dockerfile Path `deploy/staging/Dockerfile`, Docker Command blank. Health Check Path `/api/v1/ready`; disable auto-deploy to choose CI-passing commits manually. Same region as PostgreSQL. Render assigns public HTTPS URL and `PORT`.
+4. Configure environment variables below before deployment. `FRONTEND_ORIGIN` can be omitted when Render sets `RENDER_EXTERNAL_URL`; otherwise set exact assigned HTTPS origin without trailing slash. Do not use localhost on cloud. No secrets in frontend `VITE_*` variables or Docker build arguments. Do not set `STAGING_LOCAL=true` in Render.
+5. First deploy with `STAGING_SEED_DEMO=true` for this dedicated empty demo DB. Startup connects, runs Knex migrations, then catalog seed. Check sanitized log messages. After seed success change flag to `false` and redeploy; future restarts still migrate but do not seed. Check health and catalog again. Do not add destructive seed scripts; review future migrations for backward compatibility before deploy.
+6. Run smoke command from local terminal against the real HTTPS origin. Record exact deployed commit, URL, date and output in evidence. Check Swagger in browser, public movie catalog and hard refresh `/movies`. Do not claim auth/OTP/check-in while in preview mode. On initial provisioning, Render can start a deploy immediately; ensure all required runtime variables are configured first. Render supplies environment variables as Docker build arguments automatically, but this Dockerfile does not declare or consume secret build arguments.
 
-Quy trình xác minh dữ liệu không bị mất sau khi khởi động lại:
+| Server environment | Purpose |
+|---|---|
+| `NODE_ENV=production` | Production runtime |
+| `DATABASE_URL` | Internal URL targeting `cinema_staging` (secret) |
+| `AUTH_JWT_SECRET` | Random 32+ byte secret |
+| `AUTH_VERIFICATION_PEPPER` | Different random 32+ byte secret |
+| `TICKET_LOOKUP_SECRET` | Different random 32+ byte secret |
+| `STAGING_MODE=preview` | Safe initial public preview |
+| `STAGING_SEED_DEMO` | `true` once, then `false` |
+| `FRONTEND_ORIGIN` | Exact HTTPS origin or Render-provided `RENDER_EXTERNAL_URL` |
+| `PORT` | Render-managed, fallback 3000 locally |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional approved test SMTP, backend only, not set for preview |
 
-1. Chạy lệnh đếm bản ghi hiện có:
-   ```powershell
-   docker compose exec -T db psql -U cinema -d cinema_dev -c "SELECT COUNT(*) FROM movies;"
-   ```
-2. Dừng toàn bộ containers:
-   ```powershell
-   docker compose down
-   ```
-   *(Không dùng tham số `-v` vì sẽ xóa named volume)*.
-3. Khởi động lại:
-   ```powershell
-   docker compose up -d
-   ```
-4. Truy vấn lại để đối chiếu số lượng bản ghi. Dữ liệu phải được giữ nguyên vẹn.
+Render Free is appropriate only for a limited preview: database expires after 30 days, web service may sleep, SMTP ports 25/465/587 are blocked. Confirm current plan, time window and cost before provisioning; upgrade or use approved alternative for email and stable demo. Never use Mailpit's public unauthenticated inbox or real customer addresses. External DB connectivity stays disabled. References: https://render.com/docs/docker ; https://render.com/docs/free ; https://render.com/docs/postgresql-creating-connecting ; https://render.com/docs/deploys .
 
----
+## 5. URLs and evidence
 
-## 7. Bằng Chứng Nghiệm Thu (Evidence Collection)
+Public staging origin: **PENDING – fill after actual deploy** (see README staging section). Frontend `/`, API `/api/v1/health`, readiness `/api/v1/ready`, Swagger `/docs/`, derived OpenAPI `/openapi.json`. Frontend and API deliberately share one origin. Run `node deploy/staging/smoke.mjs <https-origin>`; it checks real DB readiness and nonempty movie API, SPA refresh, Swagger assets/spec, headers, missing asset, internal-route protection, and preview write gate. The script only verifies preview mode and does not replace Auth/OTP/check-in E2E.
 
-Tất cả log kiểm tra, trạng thái container và kết quả chạy Compose được lưu tự động trong workflow CI tại `.github/workflows/compose.yml` và artifact `docs/evidence/D-02/`.
+Check browser DevTools Network that movies request is same origin `/api/v1/movies` and response JSON; startup scans SPA and Swagger static files for configured secret literals and rejects forbidden public `.env`, `.map`, `.pem`, `.key` files. Check the sanitized `D08: public bundle check passed` log and the smoke check for `/.env.staging`. This is a focused check, not a comprehensive secret/security audit. Use the generated image, not a development bundle. Evidence checklist: `docs/evidence/D-08/README.md`.
+
+## 6. Redeploy and rollback
+
+After D-08 merge, link Render to `main` (auto-deploy off or only after checks pass if the team chooses). Wait for CI and staging image workflow on the exact commit. Review migrations and seeds before manually deploying a specific commit. Check live health/readiness, movie catalog, SPA/Swagger, logs; record commit and time. For a failing deploy, keep previous healthy deploy; use Render Deploys → rollback to prior successful deploy when schema is compatible. Do not automatically run `knex migrate:rollback` or delete database; app rollback does not undo DB migrations. Back up database before potentially destructive changes, use a forward fix or separately reviewed restore when schema is incompatible. On Free, rollback retention and backup capability are limited; keep disposable synthetic data and use a plan with suitable backups for persistent data. Reference: https://render.com/docs/rollbacks .
+
+## 7. Final integration gates
+
+#85 and #89 are merged on the inspected main; #88, A-07 and further booking work remain subject to review. Role A/D verify cookie flags, same-origin CSRF, proxy/IP behavior, OTP rate limits and approved SMTP; Role B verifies production UI; Role C verifies booking/payment and cancellation consistency. Implement and review an integration access policy only after gates are signed off; this build rejects `STAGING_MODE=integration`. Run browser login, timed refresh (not F5 session restoration unless implemented), logout, guest OTP, check-in on actual HTTPS device and future full Booking → Payment → Ticket → Email flow. Add Payment and Notification services to staging as they become implemented; never expose internal APIs publicly. Update README and this document when architecture changes. This initial D-08 configuration is not proof that all five final demo flows work.

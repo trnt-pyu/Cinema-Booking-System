@@ -72,6 +72,29 @@ npm run build
 **Lưu ý về dependencies:** Repository đã có `frontend/package-lock.json` và `backend/package-lock.json`. Sử dụng `npm ci` để cài đặt đúng các phiên bản dependency được khóa trong hai file này.
 Khi thêm hoặc cập nhật dependency, cần cập nhật `package.json` và `package-lock.json` tương ứng trong cùng Pull Request. GitHub Actions sử dụng `npm ci` để cài đặt dependencies khi chạy CI.
 
+<!-- D08-STAGING-BEGIN -->
+## Cloud staging (D-08)
+
+> D-08 deploys the current React SPA and Core Express API, not a final production release. Where this README describes Foundation D1–D4, that is historical: the current main includes Auth, Cinema, Movie/Showtime and Ticket lookup implementations. Consult Issues/PRs for the current module status. Booking/Payment, separate services and cross-role E2E must be integrated before final demo.
+
+- Frontend: **PENDING — actual HTTPS origin after deploy**
+- API health: **PENDING — `<origin>/api/v1/health`**
+- Database readiness: **PENDING — `<origin>/api/v1/ready`**
+- Swagger UI: **PENDING — `<origin>/docs/`**
+
+Development uses the existing `docker-compose.yml`. Production-image rehearsal uses `docker-compose.staging.yml` and `deploy/staging/Dockerfile` (same-origin React + Core API). From the repository root:
+
+```powershell
+# Stage D-08 source before running the reproducible local QA.
+node deploy/staging/local-qa.mjs "$env:TEMP/d08-local-smoke.txt"
+```
+
+The runner builds the production image, runs the 16 HTTP smoke checks, then recreates the web container with demo seed disabled and verifies that the movie count is preserved. Use a fresh report path on subsequent runs.
+
+Keep existing `.env.staging` if already generated. Initial public staging is preview-only (read-only catalog + health/readiness), not full Auth/Booking/Payment/QR E2E. See [Deployment guide](docs/deployment.md) and [D-08 evidence](docs/evidence/D-08/README.md). Never commit environment secrets.
+<!-- D08-STAGING-END -->
+
+
 ## Module ownership
 
 | Role | Chịu trách nhiệm |
