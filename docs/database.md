@@ -202,6 +202,7 @@ erDiagram
         uuid booking_id FK
         uuid booking_seat_id FK,UK
         string qr_token_hash UK
+        string manual_code_hash UK "nullable"
         string status "valid | used | cancelled"
         timestamp issued_at
         timestamp checked_in_at
@@ -295,7 +296,8 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `products` (`id`, `name`, `price_vnd`) và `booking_items` (`id`, `booking_id`, `product_id`, `quantity`, `unit_price_vnd`).
 
 5. **`20261111000400_ticket.cjs` (Role D):**
-   - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `qr_token_hash`, `status`, `issued_at`, `checked_in_at`, `UNIQUE(booking_seat_id)`).
+   - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `qr_token_hash`, `status`, `issued_at`, `checked_in_at`).
+   - Áp dụng `UNIQUE(booking_seat_id)` và `UNIQUE(qr_token_hash)`.
    - Khởi tạo bảng `ticket_checkins` (`id`, `ticket_id`, `staff_user_id`, `result`, `created_at`).
 
 6. **`20261120000100_ticket_lookup_challenges.cjs` (Role D):**
@@ -316,6 +318,14 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Trạng thái: `refund_pending -> refunded -> completed`; nếu Payment đã `refunded`, reconciliation đồng bộ timestamp từ `payments.refunded_at` và không tạo refund mới.
    - `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund; đây là terminal, không tự động retry sau khi mở lại check-in. `completed` phải được ghi cùng transaction cập nhật Payment, Booking, Ticket và Seat.
    - D-07 phải kiểm tra intent sau khi khóa Booking/Ticket. Chỉ `refund_pending` và `refunded` chặn check-in; `failed` và `completed` không chặn.
+
+10. **`20261129000100_d07_manual_credential.cjs` (Role D):**
+   - Bổ sung `tickets.manual_code_hash` với kiểu `VARCHAR(64)`, cho phép `NULL` và có ràng buộc `UNIQUE`.
+   - Chỉ lưu SHA-256 hash của mã nhập thủ công; không lưu credential gốc.
+   - Vé legacy chưa có manual credential giữ nguyên QR hiện tại và có thể nhận mã mới sau khi tra cứu vé bằng OTP thành công.
+   - D-05 phát hành QR và manual credential cho vé mới. D-06 xoay đồng thời hai credential của vé còn hợp lệ trong transaction.
+   - D-07 không sử dụng Ticket UUID làm credential soát vé. Credential cũ đã bị thay thế không còn được chấp nhận.
+   - Migration rollback chỉ xóa cột `manual_code_hash`.
 
 ---
 
@@ -475,7 +485,10 @@ exports.down = async function (knex) {
 ### 5.5. Chống Phát Hành Vé Trùng (Single Ticket per Booking Seat)
 
 - Ràng buộc `UNIQUE(booking_seat_id)` trên bảng `tickets` đảm bảo trong mọi trường hợp (kể cả retry webhook hoặc gọi lặp endpoint), mỗi ghế trong đơn đặt chỉ có tối đa một vé điện tử được phát hành.
-- Khóa soát vé `ticket_checkins`: Nhân viên quét mã QR tại rạp sẽ ghi nhận vào bảng `ticket_checkins`. Nếu vé đã có bản ghi check-in trước đó, hệ thống từ chối với lỗi `409 TICKET_ALREADY_CHECKED_IN` kèm thời điểm và nhân viên đã soát vé.
+- D-07 xác thực QR hoặc manual credential bằng hash tương ứng (`qr_token_hash` hoặc `manual_code_hash`), không sử dụng Ticket UUID làm mã soát vé.
+- Check-in khóa Booking trước Ticket, kiểm tra lại credential và trạng thái sau khi lấy khóa.
+- Check-in thành công chuyển vé từ `valid` sang `used`, cập nhật `checked_in_at` và ghi một bản ghi `ticket_checkins` với `result = success` trong cùng transaction.
+- Vé đã sử dụng bị từ chối với lỗi `409 TICKET_ALREADY_CHECKED_IN`. Credential cũ đã bị xoay bị từ chối với lỗi `404 TICKET_NOT_FOUND`.
 
 ### 5.6. Booking State Machine
 

@@ -78,11 +78,15 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `403 Forbidden`     | `FORBIDDEN_CINEMA_SCOPE`      | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
 | `403 Forbidden`     | `FORBIDDEN_ROLE`              | Vai trò người dùng không có quyền truy cập endpoint này.                           |
 | `404 Not Found`     | `RESOURCE_NOT_FOUND`          | Tài nguyên không tồn tại (`MOVIE_NOT_FOUND`, `SHOWTIME_NOT_FOUND`, etc.).          |
+| `404 Not Found`     | `TICKET_NOT_FOUND`            | Credential vé không tồn tại hoặc đã bị thu hồi.                                    |
 | `409 Conflict`      | `CONFLICT`                    | Tài nguyên hoặc email đăng ký đã tồn tại.                                          |
 | `409 Conflict`      | `SEAT_ALREADY_HELD`           | Ghế đã có người khác giữ chỗ trong vòng 10 phút hoặc đã bán.                       |
 | `409 Conflict`      | `SHOWTIME_OVERLAP`            | Suất chiếu mới bị trùng thời gian với suất chiếu khác trong cùng phòng.            |
 | `409 Conflict`      | `ROOM_CHANGE_NOT_ALLOWED`     | Không thể đổi phòng chiếu khi suất chiếu không còn ở trạng thái `draft` hoặc đã có ghế giữ/đặt. |
 | `409 Conflict`      | `TICKET_ALREADY_CHECKED_IN`   | Vé đã được quét QR check-in trước đó.                                              |
+| `409 Conflict`      | `TICKET_NOT_VALID`            | Vé hoặc booking không ở trạng thái hợp lệ.                                         |
+| `409 Conflict`      | `SHOWTIME_NOT_ELIGIBLE`       | Suất chiếu không đủ điều kiện soát vé.                                             |
+| `409 Conflict`      | `CANCELLATION_IN_PROGRESS`    | Cancellation intent đang chặn soát vé.                                             |
 | `409 Conflict`      | `IDEMPOTENCY_CONFLICT`        | Header `Idempotency-Key` gửi lên với payload khác so với yêu cầu trước đó.         |
 | `409 Conflict`      | `RESOURCE_IN_USE`             | Không thể xóa/sửa tài nguyên đang được tham chiếu (rạp còn phòng, phòng còn lịch chiếu, ghế đã dùng). |
 | `410 Gone`          | `LOOKUP_VERIFICATION_REQUIRED` | Endpoint `GET /api/v1/tickets/lookup` đã ngừng hỗ trợ; cần xác minh OTP qua `POST`. |
@@ -95,6 +99,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `503 Unavailable`   | `AUTH_UNAVAILABLE`            | Dịch vụ xác thực không khả dụng (chưa kết nối cơ sở dữ liệu).                      |
 | `503 Unavailable`   | `LOOKUP_UNAVAILABLE`          | Dịch vụ tra cứu vé OTP chưa cấu hình secret hoặc mailer.                           |
 | `503 Unavailable`   | `NOTIFICATION_UNAVAILABLE`    | Dịch vụ gửi email xác thực chưa được cấu hình hoặc gửi thất bại.                   |
+| `503 Unavailable`   | `DATABASE_UNAVAILABLE`        | Database chưa khả dụng cho D-07.                                                   |
 | `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu của endpoint hiện chưa sẵn sàng.              |
 
 ### 1.4. Cơ Chế Xác Thực & Phân Quyền
@@ -289,9 +294,10 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 | ------ | --------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `GET` | `/api/v1/tickets/lookup` | Public | Legacy endpoint disabled; HTTP 410. |
 | `POST` | `/api/v1/tickets/lookup/request` | Public | D-06: IP limit 30/15 phút trước truy vấn (429 khi vượt); chỉ cặp booking/email đã khớp, booking confirmed có ticket mới tiêu quota email 6 và booking 8/15 phút. Không khớp hoặc hết quota email/booking: generic 202, không tạo challenge hay gửi OTP. |
-| `POST` | `/api/v1/tickets/lookup/verify` | Public | Xác minh OTP một lần, trả thông tin vé/QR sau xác minh; no-store. |
+| `POST` | `/api/v1/tickets/lookup/verify` | Public | Xác minh OTP một lần, trả thông tin vé/QR và manualCode sau xác minh; no-store. |
 | `POST` | `/api/v1/tickets/check-in`        | Staff/Manager | Soát vé qua quét mã QR tại cổng rạp. Ràng buộc theo `cinemaId` và chống check-in lặp. JWT, role cinema scope, mã QR, lỗi 409 |
 | `GET`  | `/api/v1/showtimes/:id/attendees` | Staff/Manager | Danh sách khán giả đã đặt vé và tình trạng check-in theo suất chiếu. Staff/Manager, phân trang, giới hạn theo rạp            |
+| `GET` | `/api/v1/check-in/showtimes` | Staff/Manager | Danh sách suất chiếu thuộc rạp được phân công, phân trang |
 | `GET`  | `/api/v1/health`                  | Public        | Kiểm tra liveness trạng thái hoạt động của dịch vụ Express                                                                   |
 | `GET`  | `/api/v1/ready`                   | Public        | Kiểm tra kết nối cơ sở dữ liệu PostgreSQL                                                                                    |
 
@@ -519,32 +525,14 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 ### 4.4. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
 
-- **Header:** `Authorization: Bearer <STAFF_JWT>`
-- **Request Body:**
-  ```json
-  {
-    "qrCode": "TICKET:ticket-uuid-1:HMAC_SIGNATURE",
-    "cinemaId": "7d21c4e5-4d5e-6f7a-8b9c-0d1e2f3a4b5c"
-  }
-  ```
-- **Quy tắc xử lý:**
-  - Xác thực chữ ký HMAC bảo vệ mã QR.
-  - So khớp `cinemaId` của suất chiếu với cụm rạp nhân viên được phân công. Nếu sai rạp $\rightarrow$ `403 FORBIDDEN_CINEMA_SCOPE`.
-  - D-07 khóa Booking trước rồi Ticket; sau khi lấy khóa phải đọc lại trạng thái Booking/Ticket và kiểm tra cancellation intent bền vững. Chỉ intent `refund_pending` hoặc `refunded` $\rightarrow$ `409 CANCELLATION_IN_PROGRESS`. Intent `failed` là refund bị từ chối dứt khoát, không còn chặn check-in; `completed` là hủy đã hoàn tất.
-  - Kiểm tra bảng `ticket_checkins`. Nếu đã quét trước đó $\rightarrow$ `409 TICKET_ALREADY_CHECKED_IN` kèm thời điểm quét trước đó.
-  - Guard phải được gọi từ `checkInTicket()` của D-07, không gọi trong D-06 QR rotation/lookup. Migration lưu cancellation intent và regression test cho race giữa cancellation/check-in là điều kiện bắt buộc khi tích hợp; helper-level test không thay thế integration test cho D-07 API hoặc concurrent race.
-- **Lỗi:** `403 FORBIDDEN_CINEMA_SCOPE`; `409 TICKET_ALREADY_CHECKED_IN` hoặc `CANCELLATION_IN_PROGRESS`.
-- **Response `200 OK`:**
-  ```json
-  {
-    "data": {
-      "ticketId": "ticket-uuid-1",
-      "seatLabel": "A1",
-      "movieTitle": "Mai",
-      "roomName": "Phòng Chiếu 1",
-      "startsAt": "2026-11-15T20:00:00+07:00",
-      "checkedInAt": "2026-11-15T19:45:00+07:00",
-      "staffEmail": "staff.q1@cinema.vn"
-    }
-  }
-  ```
+
+- **Header:** `Authorization: Bearer <ACCESS_TOKEN>`; Staff/Manager only.
+- **Request:** exactly one of `{"qrCode":"ctk_v1_..."}` or `{"ticketCode":"ctm_v1_<32 lowercase hex>"}`. Ticket UUID is not a credential. Legacy tickets retain QR validity until rotation; verified lookup issues a new QR and manual code together. Optional `cinemaId` must match actual ticket cinema and cannot authorize access.
+- **Authorization:** verify JWT, current user role/email verification, and live `staff_assignments`; a non-null JWT cinema claim further limits scope. Never trust client role, staff ID or cinema ID.
+- **Atomic processing:** lock Booking then Ticket; revalidate the selected credential hash after lock; confirmed Booking + valid Ticket only; lock the Showtime row for shared read and allow only `on_sale`, `started`, `completed`. Update `valid -> used`, set `checked_in_at`, insert successful `ticket_checkins` audit with authenticated staff ID in same transaction. Cancellation (Role C) must follow same lock order and reject used tickets.
+- **Cancellation guard:** Under the Booking/Ticket locks and after authorization, call `assertBookingAllowsCheckin(trx, booking.id)`. Durable intent statuses `refund_pending` and `refunded` block check-in with `409 CANCELLATION_IN_PROGRESS`; definitive `failed` does not block; `completed` is rejected through cancelled Booking/Ticket state. Do not call this guard in D-06 QR lookup/rotation. Integration tests must cover the API and concurrent intent creation versus check-in.
+- **200 response:** `{ "data": { "ticketId": "<uuid>", "status": "used", "showtimeId": "<uuid>", "cinemaId": "<uuid>", "seatLabel": "A1", "movieTitle": "Mai", "roomName": "Room 1", "startsAt": "<ISO timestamp>", "checkedInAt": "<ISO timestamp>", "staffEmail": "staff@example.test" } }`.
+- **Errors:** 400 `VALIDATION_ERROR` / `INVALID_JSON`; 413 `PAYLOAD_TOO_LARGE` (JSON body vượt giới hạn 100 KiB); 401 `UNAUTHORIZED`; 403 `FORBIDDEN_ROLE` / `FORBIDDEN_CINEMA_SCOPE`; 404 `TICKET_NOT_FOUND`; 409 `TICKET_ALREADY_CHECKED_IN` / `TICKET_NOT_VALID` / `SHOWTIME_NOT_ELIGIBLE` / `CANCELLATION_IN_PROGRESS`; 503 `AUTH_NOT_CONFIGURED` / `DATABASE_UNAVAILABLE` if Auth/database unavailable; 500 `INTERNAL_SERVER_ERROR` for unexpected check-in errors. No state changes for rejected requests. No raw QR/manual credential in logs or check-in response.
+- **Audience:** `GET /api/v1/showtimes/:id/attendees?page=1&limit=20` returns `{ data: [{seatLabel, status, checkedInAt}], pagination: {page, limit, total, totalPages} }`. Authorize the showtime's cinema first. Do not return customer PII, booking code, ticket code or QR.
+- **Showtime selector:** `GET /api/v1/check-in/showtimes?page=1&limit=20` returns `{ data: [{id, cinemaName, roomName, movieTitle, startsAt, status}], pagination }`, scoped to current assignments and statuses `on_sale | started | completed`. Draft/cancelled showtimes cannot be checked in. Direct audience lookup remains cinema-scoped for historical reporting; listing does not grant check-in permission. Limit 1–100 on both list APIs. All D-07 responses use `Cache-Control: no-store`. The cache policy is applied before JSON parsing; malformed JSON returns 400 and oversized JSON returns 413 before authentication, without logging raw credentials, headers or request bodies. Valid JSON requests still require authentication and authorization.
+- Further integration and QA: [D-07 documentation](d07-staff-checkin.md).

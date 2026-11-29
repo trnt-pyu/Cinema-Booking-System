@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { notImplemented } from '../../utils/not-implemented.js';
+import { checkinAuth, checkinHandler, attendeesHandler, checkinShowtimesHandler } from './ticket.checkin.controller.js';
 import { requestTicketLookup, verifyTicketLookup } from './ticket.lookup.controller.js';
 
 export const ticketRouter = Router();
@@ -11,5 +11,7 @@ ticketRouter.get('/tickets/lookup', (_req, res) => res.set('Cache-Control', 'no-
   error: { code: 'LOOKUP_VERIFICATION_REQUIRED', message: 'Sử dụng luồng xác minh email để tra cứu vé.', details: null },
 }));
 
-// D-07 will implement authenticated Staff/Manager check-in.
-ticketRouter.post('/tickets/check-in', notImplemented('ticket'));
+// D-07: authenticated, live cinema-scoped check-in and audience listing.
+ticketRouter.post('/tickets/check-in', ...checkinAuth, checkinHandler);
+ticketRouter.get('/showtimes/:id/attendees', ...checkinAuth, attendeesHandler);
+ticketRouter.get('/check-in/showtimes', ...checkinAuth, checkinShowtimesHandler);
