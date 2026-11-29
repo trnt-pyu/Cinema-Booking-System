@@ -6,12 +6,12 @@ const SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const NONCE_PATTERN = /^[a-f0-9]{16}$/i;
 const EXPIRY_PATTERN = /^\d{1,12}$/;
 
-function isConfiguredSecret(secret) {
+export function isGuestCheckoutTokenSecretConfigured(secret) {
   return typeof secret === 'string' && Buffer.byteLength(secret, 'utf8') >= 32;
 }
 
 export function createGuestCheckoutToken({ bookingId, expiresAt }, secret = process.env.BOOKING_ACCESS_TOKEN_SECRET) {
-  if (!isConfiguredSecret(secret)) {
+  if (!isGuestCheckoutTokenSecretConfigured(secret)) {
     throw new Error('BOOKING_ACCESS_TOKEN_SECRET must contain at least 32 bytes.');
   }
   if (!z.uuid().safeParse(bookingId).success) {
@@ -32,7 +32,7 @@ export function verifyGuestCheckoutToken(
   { secret = process.env.BOOKING_ACCESS_TOKEN_SECRET, now = Date.now() } = {},
 ) {
   if (
-    !isConfiguredSecret(secret)
+    !isGuestCheckoutTokenSecretConfigured(secret)
     || typeof token !== 'string'
     || token.length > 1024
   ) {

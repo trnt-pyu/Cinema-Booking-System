@@ -1,5 +1,9 @@
-import { createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { BookingError } from './booking.service.js';
+import {
+  createGuestCheckoutToken,
+  isGuestCheckoutTokenSecretConfigured,
+} from '../payment/guest-checkout-token.js';
 
 export class BookingRepository {
   constructor(db) {
@@ -195,12 +199,17 @@ export class BookingRepository {
       let guestCheckoutToken = null;
       if (!customer) {
         const secret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
-        if (!secret) {
-          throw new BookingError(503, 'CANCELLATION_UNAVAILABLE', 'Guest checkout chưa được cấu hình.');
+        if (!isGuestCheckoutTokenSecretConfigured(secret)) {
+          throw new BookingError(
+            503,
+            'GUEST_CHECKOUT_NOT_CONFIGURED',
+            'Guest checkout chưa được cấu hình.',
+          );
         }
-        const raw = `${booking.id}.${Math.floor(holdExpiresAt.getTime() / 1000)}`;
-        const signature = createHmac('sha256', secret).update(raw).digest('base64url');
-        guestCheckoutToken = `${raw}.${signature}.${randomBytes(8).toString('hex')}`;
+        guestCheckoutToken = createGuestCheckoutToken({
+          bookingId: booking.id,
+          expiresAt: holdExpiresAt,
+        }, secret);
       }
 
       return {

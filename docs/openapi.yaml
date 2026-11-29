@@ -1487,6 +1487,20 @@ paths:
                   ticketsIssued:
                     type: integer
                     minimum: 0
+                  confirmedBooking:
+                    description: Payload đã được chuẩn hóa theo contract Booking-to-Ticket; chỉ có khi status là confirmed.
+                    type: object
+                    required: [bookingId, referenceCode, status, showtimeId, bookingSeatIds]
+                    properties:
+                      bookingId: { type: string, format: uuid }
+                      referenceCode: { type: string, minLength: 1, maxLength: 80 }
+                      status: { type: string, enum: [confirmed] }
+                      showtimeId: { type: string, format: uuid }
+                      bookingSeatIds:
+                        type: array
+                        minItems: 1
+                        uniqueItems: true
+                        items: { type: string, format: uuid }
         "409":
           description: BOOKING_HOLD_EXPIRED hoặc SEAT_HOLD_LOST; không phát hành vé và phải reconciliation/hoàn tiền
           content:

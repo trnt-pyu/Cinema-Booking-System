@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { issueTicketsForConfirmedBooking } from '../ticket/ticket.service.js';
+import { confirmedBookingSchema } from '../ticket/ticket.contract.js';
 
 const uuidSchema = z.uuid();
 
@@ -102,6 +103,23 @@ function assertSeatsHeldByBooking(showtimeSeats, bookingId, now) {
   }
 }
 
+function createConfirmationResult(booking, issued) {
+  const confirmedBooking = confirmedBookingSchema.parse({
+    bookingId: booking.id,
+    referenceCode: booking.reference_code,
+    status: 'confirmed',
+    showtimeId: booking.showtime_id,
+    bookingSeatIds: issued.tickets.map((ticket) => ticket.bookingSeatId),
+  });
+  return {
+    bookingId: booking.id,
+    status: 'confirmed',
+    ticketsIssued: issued.tickets.length,
+    tickets: issued.tickets,
+    confirmedBooking,
+  };
+}
+
 /**
  * Apply a trusted Payment Service result within the caller's PostgreSQL
  * transaction. Successful results confirm the booking and issue tickets in
@@ -130,7 +148,7 @@ export async function applyPaymentResult(trx, result) {
   const booking = await trx('bookings')
     .where({ id: result.bookingId })
     .forUpdate()
-    .first(['id', 'status', 'showtime_id', 'total_amount_vnd']);
+    .first(['id', 'status', 'showtime_id', 'reference_code', 'total_amount_vnd']);
   if (!booking) {
     throw new PaymentConfirmationError('BOOKING_NOT_FOUND', 'Booking does not exist', 404);
   }
@@ -143,12 +161,7 @@ export async function applyPaymentResult(trx, result) {
 
   if (booking.status === 'confirmed' && result.status === 'succeeded') {
     const issued = await issueTicketsForConfirmedBooking(trx, booking.id);
-    return {
-      bookingId: booking.id,
-      status: 'confirmed',
-      ticketsIssued: issued.tickets.length,
-      tickets: issued.tickets,
-    };
+    return createConfirmationResult(booking, issued);
   }
   if (booking.status === 'cancelled' && result.status === 'failed') {
     return { bookingId: booking.id, status: 'cancelled', ticketsIssued: 0, tickets: [] };
@@ -199,10 +212,5 @@ export async function applyPaymentResult(trx, result) {
   }
 
   const issued = await issueTicketsForConfirmedBooking(trx, booking.id);
-  return {
-    bookingId: booking.id,
-    status: 'confirmed',
-    ticketsIssued: issued.tickets.length,
-    tickets: issued.tickets,
-  };
+  return createConfirmationResult(booking, issued);
 }

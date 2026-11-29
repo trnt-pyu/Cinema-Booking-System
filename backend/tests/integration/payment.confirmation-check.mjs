@@ -9,6 +9,7 @@ import knex from 'knex';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { verifyTicketQrToken } from '../../src/modules/ticket/ticket.service.js';
+import { isConfirmedBookingPayload } from '../../src/modules/ticket/ticket.contract.js';
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection) throw new Error('TEST_DATABASE_URL must be set to an isolated cinema_test database');
@@ -175,6 +176,8 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     assert.equal(result.status, 'confirmed');
     assert.equal(result.ticketsIssued, 1);
     assert.equal(result.tickets[0].bookingSeatId, successful.bookingSeatId);
+    assert.equal(isConfirmedBookingPayload(result.confirmedBooking), true);
+    assert.deepEqual(result.confirmedBooking.bookingSeatIds, [successful.bookingSeatId]);
     assert.equal((await verifyTicketQrToken(db, result.tickets[0].qrCode)).valid, true);
 
     const seat = await db('showtime_seats').where({ id: successful.showtimeSeatId }).first();
@@ -188,6 +191,7 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     const result = response.body;
     assert.equal(result.ticketsIssued, 1);
     assert.equal(result.tickets[0].qrCode, null);
+    assert.equal(isConfirmedBookingPayload(result.confirmedBooking), true);
     assert.equal((await db('tickets').where({ booking_id: successful.bookingId })).length, 1);
   });
 
