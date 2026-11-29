@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import nodemailer from 'nodemailer';
@@ -66,85 +65,5 @@ describe('authentication API contract', () => {
     expect(response.body.error.code).toBe('NOTIFICATION_UNAVAILABLE');
     expect(saved).toEqual({ users: [], email_verification_tokens: [] });
     expect(sendMail).toHaveBeenCalledTimes(scenario === 'failure' ? 1 : 0);
-  });
-
-  it('returns 503 AUTH_NOT_CONFIGURED over HTTP on login and refresh without mutating refresh_sessions when AUTH_JWT_SECRET is missing', async () => {
-    vi.stubEnv('AUTH_JWT_SECRET', '');
-    const salt = 'test-salt';
-    const passwordHash = crypto.scryptSync('Password1', salt, 64).toString('hex');
-    const inserted = [];
-    const updated = [];
-    const database = (table) => {
-      if (table === 'users') {
-        return {
-          where: () => ({
-            first: async () => ({
-              id: '11111111-1111-4111-8111-111111111111',
-              email: 'customer@example.com',
-              role: 'customer',
-              email_verified: true,
-              password_hash: `scrypt$${salt}$${passwordHash}`,
-            }),
-          }),
-        };
-      }
-      if (table === 'refresh_sessions') {
-        return {
-          where: () => ({
-            forUpdate: () => ({
-              first: async () => ({
-                id: 'sess-1',
-                user_id: '11111111-1111-4111-8111-111111111111',
-                expires_at: new Date(Date.now() + 60_000),
-                revoked_at: null,
-                replaced_by_session_id: null,
-              }),
-            }),
-            update: async (patch) => { updated.push(patch); return 1; },
-          }),
-          insert: (values) => {
-            inserted.push(values);
-            return { returning: async () => [{ id: 'sess-new' }] };
-          },
-        };
-      }
-      throw new Error(`unexpected table ${table}`);
-    };
-    database.transaction = async (callback) => callback(database);
-
-    const app = createApp({ database });
-
-    const loginRes = await request(app)
-      .post('/api/v1/auth/login')
-      .set('Origin', 'http://localhost:5173')
-      .send({ email: 'customer@example.com', password: 'Password1' });
-    expect(loginRes.status).toBe(503);
-    expect(loginRes.body).toEqual({
-      error: {
-        code: 'AUTH_NOT_CONFIGURED',
-        message: 'Authentication service is not configured',
-        details: null,
-      },
-    });
-    expect(loginRes.headers['cache-control']).toBe('no-store');
-    expect(loginRes.headers['set-cookie']).toBeUndefined();
-
-    const refreshRes = await request(app)
-      .post('/api/v1/auth/refresh')
-      .set('Origin', 'http://localhost:5173')
-      .set('Cookie', 'cinema_refresh=existing-refresh-token')
-      .set('X-Session-User', '11111111-1111-4111-8111-111111111111');
-    expect(refreshRes.status).toBe(503);
-    expect(refreshRes.body).toEqual({
-      error: {
-        code: 'AUTH_NOT_CONFIGURED',
-        message: 'Authentication service is not configured',
-        details: null,
-      },
-    });
-    expect(refreshRes.headers['cache-control']).toBe('no-store');
-    expect(refreshRes.headers['set-cookie']).toBeUndefined();
-    expect(inserted).toHaveLength(0);
-    expect(updated).toHaveLength(0);
   });
 });

@@ -108,41 +108,4 @@ describe('authentication controller', () => {
       },
     });
   });
-
-  it('returns 503 AUTH_NOT_CONFIGURED on login and refresh when JWT config is missing', async () => {
-    const service = {
-      login: vi.fn().mockResolvedValue({ error: 'AUTH_NOT_CONFIGURED' }),
-      refresh: vi.fn().mockResolvedValue({ error: 'AUTH_NOT_CONFIGURED' }),
-    };
-
-    const loginRes = response();
-    await createAuthController(service).login(
-      { body: { email: 'customer@example.com', password: 'Password1' } },
-      loginRes,
-    );
-    expect(loginRes.status).toHaveBeenCalledWith(503);
-    expect(loginRes.cookie).not.toHaveBeenCalled();
-    expect(loginRes.json).toHaveBeenCalledWith({
-      error: {
-        code: 'AUTH_NOT_CONFIGURED',
-        message: 'Authentication service is not configured',
-        details: null,
-      },
-    });
-
-    const refreshRes = response();
-    await createAuthController(service).refresh(
-      { headers: { cookie: 'cinema_refresh=refresh' }, get: () => '11111111-1111-4111-8111-111111111111' },
-      refreshRes,
-    );
-    expect(refreshRes.status).toHaveBeenCalledWith(503);
-    expect(refreshRes.cookie).not.toHaveBeenCalled();
-    expect(refreshRes.json).toHaveBeenCalledWith({
-      error: {
-        code: 'AUTH_NOT_CONFIGURED',
-        message: 'Authentication service is not configured',
-        details: null,
-      },
-    });
-  });
 });

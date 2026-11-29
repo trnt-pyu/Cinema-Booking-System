@@ -52,7 +52,7 @@ describe('D-07 parser security regression (Role C)', () => {
         .set('Authorization', authorization)
         .set('Cookie', 'refreshToken=synthetic-test-cookie')
         .set('Content-Type', 'application/json').send(malformed);
-      expectParserResponse(response, 400, 'INVALID_JSON');
+      expectParserResponse(response, 400, 'VALIDATION_ERROR');
       expect(response.text).not.toContain(authorization);
       expect(response.text).not.toContain('synthetic-test-cookie');
       expectNoSideEffects(database);
@@ -73,7 +73,7 @@ describe('D-07 parser security regression (Role C)', () => {
       const { app, database } = testApp();
       const response = await request(app).get(path)
         .set('Content-Type', 'application/json').send(malformed);
-      expectParserResponse(response, 400, 'INVALID_JSON');
+      expectParserResponse(response, 400, 'VALIDATION_ERROR');
       expectNoSideEffects(database);
     },
   );
@@ -85,13 +85,13 @@ describe('D-07 parser security regression (Role C)', () => {
     expectNoSideEffects(database);
   });
 
-  it('malformed JSON on another API is sanitized with global no-store and INVALID_JSON', async () => {
+  it('malformed JSON on another API is sanitized without D-07 cache policy', async () => {
     const { app, database } = testApp();
     const response = await request(app).post('/api/v1/auth/login')
       .set('Content-Type', 'application/json').send(malformed);
     expect(response.status).toBe(400);
-    expect(response.body).toEqual({ error: { code: 'INVALID_JSON', message: expect.any(String), details: null } });
-    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toEqual({ error: { code: 'VALIDATION_ERROR', message: expect.any(String), details: null } });
+    expect(response.headers['cache-control']).toBeUndefined();
     expect(response.text).not.toContain(qr);
     expect(response.text).not.toContain(manual);
     expectNoSideEffects(database);

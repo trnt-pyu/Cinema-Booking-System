@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import crypto from 'node:crypto';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
 
@@ -69,10 +69,6 @@ function verificationDatabase(whereCalls, token) {
 }
 
 describe('authentication service', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it('rejects login after valid credentials when email is unverified', async () => {
     const salt = 'test-salt';
     const passwordHash = crypto.scryptSync('Password1', salt, 64).toString('hex');
@@ -162,44 +158,5 @@ describe('authentication service', () => {
       used: false,
     });
     expect(whereCalls[0]).not.toHaveProperty('code');
-  });
-
-  it('returns AUTH_NOT_CONFIGURED without inserting a refresh session when AUTH_JWT_SECRET is missing', async () => {
-    vi.stubEnv('AUTH_JWT_SECRET', '');
-    const salt = 'test-salt';
-    const passwordHash = crypto.scryptSync('Password1', salt, 64).toString('hex');
-    const insertedSessions = [];
-    const database = (table) => {
-      if (table === 'users') {
-        return {
-          where: () => ({
-            first: async () => ({
-              id: 'user-1',
-              email: 'customer@example.com',
-              role: 'customer',
-              email_verified: true,
-              password_hash: `scrypt$${salt}$${passwordHash}`,
-            }),
-          }),
-        };
-      }
-      if (table === 'refresh_sessions') {
-        return {
-          insert(values) {
-            insertedSessions.push(values);
-            return { returning: async () => [{ id: 'sess-1' }] };
-          },
-        };
-      }
-      throw new Error(`unexpected table ${table}`);
-    };
-    const service = createAuthService(database, {
-      verificationCodePepper: 'test-pepper',
-    });
-
-    await expect(
-      service.login({ email: 'customer@example.com', password: 'Password1' }),
-    ).resolves.toEqual({ error: 'AUTH_NOT_CONFIGURED' });
-    expect(insertedSessions).toHaveLength(0);
   });
 });

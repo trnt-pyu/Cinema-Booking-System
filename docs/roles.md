@@ -2,18 +2,16 @@
 
 **Dự án:** Cinema Ticket Booking System  
 **Số thành viên:** 4  
-**Kế hoạch:** 28 ngày  
+**Kế hoạch:** 24 ngày  
 
 ## 1. Phân công thành viên
 
 | Role | Thành viên | Phạm vi chính | Estimate |
 |---|---|---|---|
-| A | Đan Thần (@thandan1241) | Authentication, Cinema, RBAC, Shared Design System | 28 ngày (A-01 đến A-09) |
-| B | Ngô Trung Nghĩa (@NgoTrungNghia / @ntnghia1612) | Movie, Showtime, Pricing, Reports, Layout | 28 ngày (B-01 đến B-09) |
-| C | Hoàng Anh (@ciroz217) | Booking, SeatMap, Seat Hold, Payment, Checkout | 28 ngày (C-01 đến C-09) |
-| D | Trâm (@trnt-pyu) | Ticket, Check-in, Email, Docker, CI/CD, Cloud, Logging | 28 ngày (D-01 đến D-10) |
-
-> **Ghi chú khung kế hoạch 28 ngày:** Thời gian 28 ngày là khung kế hoạch triển khai, phối hợp, tích hợp, kiểm thử và nghiệm thu của từng Role (không phải tổng effort của toàn bộ Issues hay thời gian tuần tự 4 Role); estimate chi tiết từng Issue được theo dõi riêng trên GitHub Project. Role D (`@trnt-pyu`) và Role B (`@ntnghia1612`) đã xác nhận khung 28 ngày; chờ Role A (`@thandan1241`) và Role C (`@ciroz217`) xác nhận đồng bộ tại Issue `#43` / `#100`.
+| A | Đan Thần (@thandan1241) | Authentication, Cinema, RBAC, Shared Design System | 6 ngày (A-01 đến A-09) |
+| B | Ngô Trung Nghĩa (@NgoTrungNghia) | Movie, Showtime, Pricing, Reports, Layout | 6 ngày (B-01 đến B-09) |
+| C | Hoàng Anh (@ciroz217) | Booking, SeatMap, Seat Hold, Payment, Checkout | 10 ngày (C-01 đến C-09) |
+| D | Trâm (@trnt-pyu) | Ticket, Check-in, Email, Docker, CI/CD, Cloud, Logging | 13 ngày (D-01 đến D-10) |
 
 Mỗi thành viên chịu trách nhiệm chính cho module của mình, bao gồm phần backend, frontend liên quan, cơ sở dữ liệu, API Contract, kiểm thử và tài liệu. Các phần tích hợp chung cần được review bởi những người có liên quan.
 
@@ -65,17 +63,11 @@ Phụ trách:
 
 - `backend/src/modules/movie/`
 - `backend/src/modules/showtime/`
-- `backend/src/modules/report/`
 - `backend/db/migrations/20261111000200_movie_showtime.cjs`
 - `frontend/src/features/movies/`
-- `frontend/src/features/admin/AdminMoviesPage.jsx`, `AdminShowtimesPage.jsx`, `AdminPricesPage.jsx`, `AdminReportsPage.jsx`, `AdminPlaceholder.jsx`, `admin.api.js` *(các trang Admin thuộc Movie, Showtime, Pricing và Reports; không bao gồm Cinema/User Management của Role A hay vận hành Check-in/System của Role D)*
 - `frontend/src/layouts/`
 
 **Phụ thuộc cần phối hợp:** A cung cấp Cinema/Room và RBAC; C cần Showtime, giá vé và dữ liệu suất chiếu; D cần Showtime để kiểm tra tính hợp lệ của vé.
-
-**Trạng thái & Blocker Role B:**
-- Đã hoàn tất phạm vi triển khai nội bộ của Role B (`B-01`..`B-09`: Movie, Showtime, Pricing, Reports theo UTC+7, Cinema-scoped RBAC trên `showtime`/`report`/Admin UI, Layouts, Perf & A11y, OpenAPI/coverage evidence).
-- Hạng mục liên module đang mở PR chờ review & tích hợp vào `main` (chưa đóng hoàn toàn luồng liên Role): `A-07` (PR `#91` — quản lý nhân viên `/api/v1/admin/users`, `staff_assignments` đa rạp & live RBAC `cinemaIds`), `C-03`..`C-07` (PR `#95`, `#102`..`#105` — thay thế stub `501` ở `booking.routes.js` & `payment-service` để có dữ liệu đặt vé thật cho báo cáo doanh thu/lấp đầy), `D-07` (`#88`), `D-08` (`#97`), `D-09` (`#98`), và `D-10` (`#99`).
 
 ### Role C – Booking, Seat Reservation & Payment
 
@@ -173,7 +165,7 @@ Người phụ trách chính chịu trách nhiệm chuẩn bị chức năng và
 
 **Các file cần phối hợp trước khi sửa:** `backend/src/app.js`, `frontend/src/app/router.jsx`, `frontend/src/styles/globals.css`, `docs/api-contract.md`, `docs/openapi.yaml`, các migration có quan hệ giữa module và các cấu hình hạ tầng dùng chung.
 
-## 6. Phân kỳ trong kế hoạch 28 ngày
+## 6. Phân kỳ trong kế hoạch 24 ngày
 
 | Giai đoạn | Công việc và mốc tích hợp |
 |---|---|
@@ -181,9 +173,9 @@ Người phụ trách chính chịu trách nhiệm chuẩn bị chức năng và
 | D5–D9 | Triển khai và tích hợp Authentication, Cinema, Movie, Showtime. Nghiệm thu tại S-03. |
 | D10–D16 | Triển khai và tích hợp Booking, Payment, Ticket, Guest Checkout. Nghiệm thu tại S-04. |
 | D17–D21 | Rà soát chức năng, phân quyền, bảo mật, kiểm thử, hiệu năng và responsive tại S-05. |
-| D22–D28 | Hoàn tất tích hợp liên module, kiểm thử E2E, deployment cloud, báo cáo và video demo tại S-06. |
+| D22–D24 | Tổng hợp báo cáo, kiểm tra deployment, video demo và đóng góp tại S-06. |
 
-Đây là phân kỳ để theo dõi backlog 28 ngày. Ngày lịch cụ thể và công việc song song của từng thành viên cần được đối chiếu với từng Issue và xác nhận trong GitHub Project.
+Đây là phân kỳ để theo dõi backlog 24 ngày. Ngày lịch cụ thể và công việc song song của từng thành viên cần được đối chiếu với từng Issue và xác nhận trong GitHub Project.
 
 ## 7. Tiến độ và xác nhận
 
