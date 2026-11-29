@@ -32,6 +32,30 @@ export function vietnamDayBounds(dateStr) {
   return { startIso: start.toISOString(), nextStartIso: end.toISOString() };
 }
 
+const VIETNAM_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/**
+ * Format a Date or timestamp string into YYYY-MM-DD in Asia/Ho_Chi_Minh (+07:00).
+ * Valid YYYY-MM-DD calendar strings are preserved as-is.
+ */
+export function formatVietnamDateKey(value) {
+  if (!value) return 'unknown';
+  if (typeof value === 'string' && isValidCalendarDate(value.trim())) {
+    return value.trim();
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return 'unknown';
+  const parts = Object.fromEntries(
+    VIETNAM_DATE_FORMATTER.formatToParts(date).map(({ type, value: part }) => [type, part]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 export function requireVietnamDayBounds(dateStr, field = 'date') {
   const bounds = vietnamDayBounds(dateStr);
   if (!bounds) {
