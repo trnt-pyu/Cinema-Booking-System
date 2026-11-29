@@ -44,6 +44,8 @@ export class SeatMapRepository {
         `),
       )
       .where('showtimes.id', showtimeId)
+      .where('showtimes.status', 'on_sale')
+      .where('showtimes.starts_at', '>', this.db.raw('clock_timestamp()'))
       .orderBy('seats.row_label')
       .orderBy('seats.seat_number');
 

@@ -1107,8 +1107,8 @@ paths:
       summary: Lấy sơ đồ ghế và snapshot trạng thái hiện tại của suất chiếu
       description: |
         Trả ghế của đúng phòng chiếu và giá theo seatType. Ghế held chỉ được xem là held khi hold_expires_at > CURRENT_TIMESTAMP; tại thời điểm hết hạn trả available. Thiếu showtime_seats trả lỗi 500 thay vì báo available. couplePairId chỉ được trả khi hai ghế đều có seatType=couple, cùng phòng và liên kết hai chiều; pair ngoài phòng, sai kiểu hoặc một chiều trả null. Không trả dữ liệu khách hàng và không tạo giữ chỗ.
-        Snapshot xem được ở mọi trạng thái suất chiếu; availability không xác nhận suất chiếu đủ điều kiện đặt vé. Quy tắc bookability cần được thống nhất trước khi tích hợp.
-        Frontend tải snapshot khi mở SeatMap, làm mới mỗi 30 giây khi trang đang hiển thị và khi quay lại tab; sau snapshot mới phải reconcile lựa chọn với các ghế available.
+        Chỉ trả snapshot khi suất on_sale và starts_at lớn hơn thời gian PostgreSQL; các suất khác trả 404. Availability không bảo đảm quyền đặt vé.
+        Booking UI C-07 chịu trách nhiệm tải snapshot khi mở SeatMap, làm mới mỗi 30 giây khi trang đang hiển thị và khi quay lại tab; sau snapshot mới phải reconcile lựa chọn với ghế available có giá.
       security: []
       parameters:
         - name: id
@@ -1136,7 +1136,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "404":
-          description: Suất chiếu không tồn tại
+          description: Suất chiếu không tồn tại hoặc không công khai do trạng thái/thời gian
           headers:
             Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
           content:
