@@ -158,7 +158,7 @@ function SeatStep({ seats, selectedSeatIds, onToggle, onContinue }) {
           <CardTitle className="flex items-center gap-2 text-base"><Armchair className="h-5 w-5 text-blue-600" />Chọn ghế</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto p-4 sm:p-6">
-          <div className="mx-auto mb-8 h-2 max-w-lg rounded-[100%] bg-gradient-to-b from-blue-300 to-slate-200 shadow-[0_12px_28px_rgba(59,130,246,0.25)]" aria-label="Màn hình chiếu" />
+          <div className="mx-auto mb-8 h-2 max-w-lg rounded-[100%] bg-linear-to-b from-blue-300 to-slate-200 shadow-[0_12px_28px_rgba(59,130,246,0.25)]" aria-label="Màn hình chiếu" />
           <div className="mx-auto w-max min-w-full space-y-2">
             {rows.map(([row, rowSeats]) => (
               <div key={row} className="flex items-center justify-center gap-2">
