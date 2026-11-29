@@ -7,7 +7,7 @@
 - `issueTicketsForConfirmedBooking(trx, bookingId)` – called **inside the transaction that confirms payment and Booking**. It does not accept payment confirmation directly from public clients.
 - `PATCH /internal/v1/bookings/:id/payment-result` – trusted Payment Service callback protected by `X-Internal-Api-Key`. The callback verifies the persisted payment, locks Booking and its seats, confirms/sells them and invokes ticket issuance in one transaction. A failed payment cancels the Booking and releases its still-owned holds without issuing Tickets.
 - `verifyTicketQrToken(database, qrCode)` – trusted internal verification primitive. D-07 must authenticate Staff, verify cinema scope, and atomically change `valid` to `used` in a transaction.
-- `rotateTicketQrForAuthorizedBooking(trx, { ticketId, verifiedBookingId })` – rotate QR hash for an **already authorized** booking. D-06 must verify ownership/auth and apply rate limits before invoking it.
+- `rotateTicketQrForAuthorizedBooking(trx, { ticketId, verifiedBookingId })` – rotate QR and manual hashes for an **already authorized** booking. D-06 must verify ownership/auth and apply rate limits before invoking it.
 
 ## Issuance sequence
 
@@ -25,6 +25,7 @@
 - Entropy: 256 bits. No PII, email, JWT, Booking ID or payment information embedded.
 - Stored value: SHA-256 hex hash (64 chars) in the existing `tickets.qr_token_hash` column (UNIQUE).
 - Raw `qrCode` is emitted only once on first issuance or authorized rotation. **Never log or persist raw QR code in app logs.**
+- Manual credential: `ctm_v1_` followed by 32 lowercase hex characters (128 random bits); SHA-256 hash only in unique nullable `manual_code_hash`. Returned as `manualCode` on issuance or authorized rotation. No UUID fallback. Both hashes rotate in the same transaction.
 - No new public issuance or rotation endpoint is introduced by D-05. Existing public Ticket Lookup/Check-in routes remain owned by D-06/D-07 and must not be reinterpreted as issuance routes.
 - A token is invalid when its format/hash does not match or its Ticket is not `valid`.
 

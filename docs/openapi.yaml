@@ -36,6 +36,7 @@ paths:
                 properties:
                   status: { type: string, example: ok }
                   service: { type: string, example: core-service }
+                  phase: { type: string, example: foundation }
   /api/v1/ready:
     get:
       summary: Database readiness check
@@ -147,6 +148,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/refresh:
     post:
@@ -170,6 +172,7 @@ paths:
                     $ref: "#/components/schemas/AuthTokens"
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/logout:
     post:
@@ -921,15 +924,45 @@ paths:
 
   /api/v1/showtimes/{id}/attendees:
     get:
-      summary: Danh sách khán giả theo suất chiếu dành cho Staff
+      summary: Danh sách khán giả và trạng thái soát vé theo suất chiếu
+      description: D-07. Staff/Manager chỉ truy cập suất chiếu thuộc rạp được phân công. Không trả guest PII, mã đặt vé, QR hoặc hash.
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
-        "200":
-          description: Danh sách người tham dự và tình trạng check-in
+        '200':
+          description: Danh sách vé và phân trang; Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [seatLabel, status, checkedInAt]
+                      properties:
+                        seatLabel: { type: string }
+                        status: { type: string, enum: [valid, used, cancelled] }
+                        checkedInAt: { type: [string, 'null'], format: date-time }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
 
   /api/v1/reports/revenue:
     get:
@@ -1402,8 +1435,8 @@ paths:
     post:
       summary: Verify emailed one-time code and retrieve electronic tickets
       description: |
-        Consumes a single-use 6-digit code. Rotates QR tokens for valid tickets,
-        and returns QR images only after verification. Responses use Cache-Control no-store.
+        Consumes a single-use 6-digit code. Rotates QR and manual credentials for valid tickets,
+        and returns QR images and manualCode only after verification. Responses use Cache-Control no-store.
       security: []
       requestBody:
         required: true
@@ -1418,7 +1451,7 @@ paths:
                 code: { type: string, pattern: '^[0-9]{6}$' }
       responses:
         "200":
-          description: Verified booking, tickets, new QR images and emailSent status
+          description: Verified booking, tickets, new QR images, manualCode (null for non-valid tickets) and emailSent status
         "400":
           description: Invalid or expired code
         "429":
@@ -1428,42 +1461,118 @@ paths:
 
   /api/v1/tickets/check-in:
     post:
-      summary: Soát vé qua quét mã QR (Staff/Manager/Admin)
-      description: |
-        D-03: Hợp đồng nghiệp vụ dự kiến, triển khai tại D-07.
-
-        - Yêu cầu JWT hợp lệ và vai trò được cấp quyền.
-        - Kiểm tra phạm vi cụm rạp của nhân viên.
-        - Xác minh mã QR tại backend.
-        - Khóa Booking rồi Ticket; sau khi khóa phải đọc lại trạng thái và kiểm tra cancellation intent bền vững.
-        - Từ chối với CANCELLATION_IN_PROGRESS nếu refund cancellation đang chờ; triển khai guard cùng migration lưu intent và regression test cho race check-in/cancellation.
-        - Chỉ chấp nhận ticket có trạng thái valid.
-        - Chuyển valid sang used bằng thao tác nguyên tử.
-        - Ghi nhận kết quả vào ticket_checkins.
-        - Từ chối vé đã used hoặc cancelled.
-        - Chống check-in trùng khi có request đồng thời.
-
-        Định dạng QR cuối cùng cần được Role A/C/D xác nhận.
+      summary: Soát vé bằng QR hoặc mã vé thủ công (Staff/Manager)
+      description: >-
+        D-07. JWT và phân công rạp hiện tại trong database là bắt buộc.
+        cinemaId nếu gửi chỉ là gợi ý cần đối chiếu, không cấp quyền.
+        Chỉ Booking confirmed và Ticket valid được chuyển sang used; ghi audit cùng transaction.
+        Showtime phải thuộc on_sale, started hoặc completed; draft/cancelled bị từ chối.
+        Khóa Booking rồi Ticket, kiểm tra cancellation intent sau khi xác thực phạm vi rạp.
+        Intent refund_pending hoặc refunded chặn soát vé; failed không chặn; completed bị từ chối theo trạng thái Booking/Ticket đã hủy.
+        Không trả hoặc ghi log raw QR/token. Admin/Customer không có quyền.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [qrCode, cinemaId]
+              additionalProperties: false
               properties:
-                qrCode: { type: string }
-                cinemaId: { type: string, format: uuid }
+                qrCode: { type: string, minLength: 1, maxLength: 128 }
+                ticketCode: { type: string, pattern: '^ctm_v1_[0-9a-f]{32}$', description: Mã nhập tay có thể xoay vòng; không phải Ticket UUID }
+                cinemaId: { type: string, format: uuid, description: Gợi ý tùy chọn; không cấp quyền }
+              oneOf:
+                - required: [qrCode]
+                - required: [ticketCode]
       responses:
-        "200":
-          description: Check-in thành công
-        "403":
-          description: Nhân viên không đúng phạm vi rạp
-        "409":
-          description: TICKET_ALREADY_CHECKED_IN hoặc CANCELLATION_IN_PROGRESS khi cancellation intent đang chờ refund
+        '200':
+          description: Check-in thành công; Cache-Control no-store
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [ticketId, status, showtimeId, cinemaId, seatLabel, movieTitle, roomName, startsAt, checkedInAt, staffEmail]
+                    properties:
+                      ticketId: { type: string, format: uuid }
+                      status: { type: string, enum: [used] }
+                      showtimeId: { type: string, format: uuid }
+                      cinemaId: { type: string, format: uuid }
+                      seatLabel: { type: string }
+                      movieTitle: { type: string }
+                      roomName: { type: string }
+                      startsAt: { type: string, format: date-time }
+                      checkedInAt: { type: string, format: date-time }
+                      staffEmail: { type: string, format: email }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404':
+          description: TICKET_NOT_FOUND
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: TICKET_ALREADY_CHECKED_IN, TICKET_NOT_VALID, SHOWTIME_NOT_ELIGIBLE hoặc CANCELLATION_IN_PROGRESS
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '413':
+          description: PAYLOAD_TOO_LARGE - JSON body vượt giới hạn 100 KiB
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500':
+          description: Lỗi máy chủ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
+
+  /api/v1/check-in/showtimes:
+    get:
+      summary: Danh sách suất chiếu thuộc rạp được phân công
+      description: D-07. Staff/Manager, kiểm tra quyền hiện tại trong database. Chỉ trả suất on_sale, started hoặc completed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Danh sách suất chiếu và phân trang
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, cinemaName, roomName, movieTitle, startsAt, status]
+                      properties:
+                        id: { type: string, format: uuid }
+                        cinemaName: { type: string }
+                        roomName: { type: string }
+                        movieTitle: { type: string }
+                        startsAt: { type: string, format: date-time }
+                        status: { type: string, enum: [on_sale, started, completed] }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
 
   # ==========================================
   # Internal APIs (/internal/v1/*)
@@ -1660,6 +1769,10 @@ paths:
                 cinemaName: { type: string }
                 roomName: { type: string }
                 startsAt: { type: string, format: date-time }
+                seats:
+                  type: array
+                  items: { type: string }
+                totalAmountVnd: { type: integer, minimum: 0 }
                 tickets:
                   type: array
                   items:

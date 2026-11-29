@@ -31,6 +31,9 @@ erDiagram
     BOOKINGS ||--o{ BOOKING_ITEMS : "includes"
 
     BOOKINGS ||--o{ PAYMENTS : "settled_by"
+    BOOKINGS ||--o| BOOKING_CANCELLATION_INTENTS : "cancels_with"
+    PAYMENTS ||--o{ BOOKING_CANCELLATION_INTENTS : "refunds_for"
+    BOOKINGS ||--o{ TICKET_LOOKUP_CHALLENGES : "verified_by"
     BOOKINGS ||--o{ TICKETS : "issues"
     BOOKING_SEATS ||--|| TICKETS : "generates"
     TICKETS ||--o{ TICKET_CHECKINS : "validated_by"
@@ -54,6 +57,7 @@ erDiagram
         timestamp revoked_at
         uuid replaced_by_session_id FK
         timestamp created_at
+        timestamp updated_at
     }
 
     EMAIL_VERIFICATION_TOKENS {
@@ -78,15 +82,12 @@ erDiagram
         uuid id PK
         string name
         string address
-        timestamp created_at
     }
 
     ROOMS {
         uuid id PK
         uuid cinema_id FK
         string name
-        string room_type "2D | 3D | IMAX"
-        timestamp created_at
     }
 
     SEATS {
@@ -193,6 +194,7 @@ erDiagram
         timestamp paid_at
         timestamp refunded_at
         timestamp created_at
+        timestamp updated_at
     }
 
     TICKETS {
@@ -200,6 +202,7 @@ erDiagram
         uuid booking_id FK
         uuid booking_seat_id FK,UK
         string qr_token_hash UK
+        string manual_code_hash UK "nullable"
         string status "valid | used | cancelled"
         timestamp issued_at
         timestamp checked_in_at
@@ -211,6 +214,35 @@ erDiagram
         uuid staff_user_id FK
         string result
         timestamp created_at
+    }
+
+    TICKET_LOOKUP_CHALLENGES {
+        uuid id PK
+        uuid booking_id FK
+        string delivery_email
+        string otp_hash
+        timestamp expires_at
+        timestamp used_at
+        int attempts
+        timestamp created_at
+    }
+
+    TICKET_LOOKUP_RATE_LIMITS {
+        string key_hash PK
+        timestamp window_started_at
+        int attempt_count
+    }
+
+    BOOKING_CANCELLATION_INTENTS {
+        uuid id PK
+        uuid booking_id FK,UK
+        uuid payment_id FK
+        string refund_idempotency_key UK
+        string status "refund_pending | refunded | failed | completed"
+        string refund_id
+        timestamp refunded_at
+        timestamp created_at
+        timestamp completed_at
     }
 ```
 
@@ -224,8 +256,8 @@ Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nh
 
 - **Role A (Auth & Cinema):** `users`, `refresh_sessions`, `email_verification_tokens`, `staff_assignments`, `cinemas`, `rooms`, `seats`.
 - **Role B (Movie & Showtime):** `movies`, `showtimes`, `prices`.
-- **Role C (Booking & Catalog):** `showtime_seats`, `bookings`, `booking_seats`, `products`, `booking_items`.
-- **Role D (Ticket & Check-in):** `tickets`, `ticket_checkins`.
+- **Role C (Booking & Catalog):** `showtime_seats`, `bookings`, `booking_seats`, `products`, `booking_items`, `booking_cancellation_intents`.
+- **Role D (Ticket & Check-in):** `tickets`, `ticket_checkins`, `ticket_lookup_challenges`, `ticket_lookup_rate_limits`.
 - _Quyền hạn:_ Đọc/Ghi trực tiếp các bảng trên qua connection pool của Knex.
 
 ### 2.2. Phân Vùng Thuộc `payment-service` (Port 3001)
@@ -264,21 +296,36 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `products` (`id`, `name`, `price_vnd`) và `booking_items` (`id`, `booking_id`, `product_id`, `quantity`, `unit_price_vnd`).
 
 5. **`20261111000400_ticket.cjs` (Role D):**
-   - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `reference_code`, `qr_code`, `status`, `created_at`).
-   - Khởi tạo bảng `ticket_checkins` (`id`, `ticket_id`, `staff_user_id`, `cinema_id`, `checked_in_at`).
+   - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `qr_token_hash`, `status`, `issued_at`, `checked_in_at`).
+   - Áp dụng `UNIQUE(booking_seat_id)` và `UNIQUE(qr_token_hash)`.
+   - Khởi tạo bảng `ticket_checkins` (`id`, `ticket_id`, `staff_user_id`, `result`, `created_at`).
 
-6. **`20261124000100_c01_booking_constraints.cjs` (Role C):**
+6. **`20261120000100_ticket_lookup_challenges.cjs` (Role D):**
+   - Khởi tạo `ticket_lookup_challenges` (`id`, `booking_id`, `delivery_email`, `otp_hash`, `expires_at`, `used_at`, `attempts`, `created_at`) và `ticket_lookup_rate_limits` (`key_hash`, `window_started_at`, `attempt_count`) phục vụ tra cứu vé OTP của D-06.
+
+7. **`20261123000100_seat_couple_pairs.cjs` (Role A):**
+   - Bổ sung cột `seats.couple_pair_id` (`nullable`, FK tự tham chiếu `seats.id`).
+
+8. **`20261124000100_c01_booking_constraints.cjs` (Role C):**
    - Phụ thuộc migration `20261123000100_seat_couple_pairs.cjs` của Role A-05 để tạo `seats.couple_pair_id`. C-01 không tạo/xóa cột này và thêm CHECK `couple_pair_id IS NULL OR couple_pair_id <> id` để chặn ghế tự ghép.
    - Bổ sung `showtime_seats.held_by_booking_id` (FK), index cho booking đang giữ và index tra cứu ghế theo suất/trạng thái/hạn giữ.
    - Bổ sung `bookings.guest_full_name`, `bookings.guest_phone`, `payments.idempotency_key`, `payments.paid_at`, `payments.refunded_at`, và `products.image_url`.
    - Chuẩn hóa trạng thái ghế `booked` cũ thành `sold`, sau đó áp dụng `CHECK` cho trạng thái ghế, booking và payment.
 
-7. **`20261125000100_c02_cancellation_intents.cjs` (Role C):**
+9. **`20261125000100_c02_cancellation_intents.cjs` (Role C):**
    - Tạo bảng `booking_cancellation_intents` để lưu intent hủy/refund bền vững.
    - Khóa một intent duy nhất theo `booking_id`, gắn với đúng `payment_id` và dùng `refund:<paymentId>` làm refund idempotency key; retry cùng cặp trả cùng shape, payment mismatch bị từ chối.
    - Trạng thái: `refund_pending -> refunded -> completed`; nếu Payment đã `refunded`, reconciliation đồng bộ timestamp từ `payments.refunded_at` và không tạo refund mới.
    - `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund; đây là terminal, không tự động retry sau khi mở lại check-in. `completed` phải được ghi cùng transaction cập nhật Payment, Booking, Ticket và Seat.
    - D-07 phải kiểm tra intent sau khi khóa Booking/Ticket. Chỉ `refund_pending` và `refunded` chặn check-in; `failed` và `completed` không chặn.
+
+10. **`20261129000100_d07_manual_credential.cjs` (Role D):**
+   - Bổ sung `tickets.manual_code_hash` với kiểu `VARCHAR(64)`, cho phép `NULL` và có ràng buộc `UNIQUE`.
+   - Chỉ lưu SHA-256 hash của mã nhập thủ công; không lưu credential gốc.
+   - Vé legacy chưa có manual credential giữ nguyên QR hiện tại và có thể nhận mã mới sau khi tra cứu vé bằng OTP thành công.
+   - D-05 phát hành QR và manual credential cho vé mới. D-06 xoay đồng thời hai credential của vé còn hợp lệ trong transaction.
+   - D-07 không sử dụng Ticket UUID làm credential soát vé. Credential cũ đã bị thay thế không còn được chấp nhận.
+   - Migration rollback chỉ xóa cột `manual_code_hash`.
 
 ---
 
@@ -438,7 +485,10 @@ exports.down = async function (knex) {
 ### 5.5. Chống Phát Hành Vé Trùng (Single Ticket per Booking Seat)
 
 - Ràng buộc `UNIQUE(booking_seat_id)` trên bảng `tickets` đảm bảo trong mọi trường hợp (kể cả retry webhook hoặc gọi lặp endpoint), mỗi ghế trong đơn đặt chỉ có tối đa một vé điện tử được phát hành.
-- Khóa soát vé `ticket_checkins`: Nhân viên quét mã QR tại rạp sẽ ghi nhận vào bảng `ticket_checkins`. Nếu vé đã có bản ghi check-in trước đó, hệ thống từ chối với lỗi `409 TICKET_ALREADY_CHECKED_IN` kèm thời điểm và nhân viên đã soát vé.
+- D-07 xác thực QR hoặc manual credential bằng hash tương ứng (`qr_token_hash` hoặc `manual_code_hash`), không sử dụng Ticket UUID làm mã soát vé.
+- Check-in khóa Booking trước Ticket, kiểm tra lại credential và trạng thái sau khi lấy khóa.
+- Check-in thành công chuyển vé từ `valid` sang `used`, cập nhật `checked_in_at` và ghi một bản ghi `ticket_checkins` với `result = success` trong cùng transaction.
+- Vé đã sử dụng bị từ chối với lỗi `409 TICKET_ALREADY_CHECKED_IN`. Credential cũ đã bị xoay bị từ chối với lỗi `404 TICKET_NOT_FOUND`.
 
 ### 5.6. Booking State Machine
 

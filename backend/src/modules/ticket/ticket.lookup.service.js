@@ -204,14 +204,14 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
         if (!rows.length) return { error: 'INVALID_OR_EXPIRED_CODE' };
         const tickets = [];
         for (const row of rows) {
-          const qrCode = row.status === 'valid'
+          const credential = row.status === 'valid'
             ? (await rotateTicketQrForAuthorizedBooking(trx, {
               ticketId: row.ticketId, verifiedBookingId: booking.id,
-            })).qrCode
-            : null;
+            }))
+            : { qrCode: null, manualCode: null };
           tickets.push({
             ticketId: row.ticketId, seatLabel: `${row.rowLabel}${row.seatNumber}`,
-            status: row.status, qrCode,
+            status: row.status, qrCode: credential.qrCode, manualCode: credential.manualCode,
             movieTitle: row.movieTitle, cinemaName: row.cinemaName,
             roomName: row.roomName, startsAt: row.startsAt,
           });
@@ -225,7 +225,7 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
       let emailSent = false;
       if (typeof mailer?.sendConfirmation === 'function') {
         try {
-          // SMTP is best-effort after the committed QR rotation.
+          // SMTP is best-effort after the committed credential rotation.
           await mailer.sendConfirmation({ to: result.deliveryEmail, booking: result.booking, tickets });
           emailSent = true;
         } catch {
@@ -241,6 +241,7 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
         seatLabel: ticket.seatLabel,
         status: ticket.status,
         qrDataUrl: ticket.qrDataUrl,
+        manualCode: ticket.manualCode,
         movieTitle: ticket.movieTitle,
         cinemaName: ticket.cinemaName,
         roomName: ticket.roomName,
