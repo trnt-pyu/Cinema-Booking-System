@@ -34,7 +34,9 @@ describe('internal Payment Service confirmation endpoint', () => {
       .post('/api/v1/payments/process')
       .send({ bookingId: '44444444-4444-4444-8444-444444444444' });
 
+    // Unknown Core endpoints use the shared RESOURCE_NOT_FOUND contract.
+    // Payment processing is exposed only by the separate Payment Service.
     expect(response.status).toBe(404);
-    expect(response.body.error.code).toBe('NOT_FOUND');
+    expect(response.body.error.code).toBe('RESOURCE_NOT_FOUND');
   });
 });
