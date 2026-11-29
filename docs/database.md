@@ -105,10 +105,16 @@ erDiagram
         string poster_url
         text description
         string genre
+        string director
+        text cast
+        date release_date
         string rating "P | K | T13 | T16 | T18 | C"
         string format "2D | 3D | IMAX"
+        string language
+        string trailer_url
         string status "now_showing | coming_soon | ended"
         timestamp created_at
+        timestamp updated_at
     }
 
     SHOWTIMES {
@@ -120,6 +126,7 @@ erDiagram
         int cleaning_buffer_minutes "default 15"
         string status "draft | on_sale | started | completed"
         timestamp created_at
+        timestamp updated_at
     }
 
     PRICES {
@@ -128,6 +135,7 @@ erDiagram
         string seat_type "standard | vip | couple"
         int amount_vnd
         timestamp created_at
+        timestamp updated_at
     }
 
     SHOWTIME_SEATS {
@@ -260,10 +268,17 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `ticket_checkins` (`id`, `ticket_id`, `staff_user_id`, `cinema_id`, `checked_in_at`).
 
 6. **`20261124000100_c01_booking_constraints.cjs` (Role C):**
-   - Phụ thuộc migration `20261123000100_seat_couple_pairs.cjs` của Role A-05 để tạo `seats.couple_pair_id`. C-01 không tạo/xóa cột này và hiện không thêm CHECK constraint cho quan hệ cặp ghế; API phải từ chối ghế tự ghép.
+   - Phụ thuộc migration `20261123000100_seat_couple_pairs.cjs` của Role A-05 để tạo `seats.couple_pair_id`. C-01 không tạo/xóa cột này và thêm CHECK `couple_pair_id IS NULL OR couple_pair_id <> id` để chặn ghế tự ghép.
    - Bổ sung `showtime_seats.held_by_booking_id` (FK), index cho booking đang giữ và index tra cứu ghế theo suất/trạng thái/hạn giữ.
    - Bổ sung `bookings.guest_full_name`, `bookings.guest_phone`, `payments.idempotency_key`, `payments.paid_at`, `payments.refunded_at`, và `products.image_url`.
    - Chuẩn hóa trạng thái ghế `booked` cũ thành `sold`, sau đó áp dụng `CHECK` cho trạng thái ghế, booking và payment.
+
+7. **`20261125000100_c02_cancellation_intents.cjs` (Role C):**
+   - Tạo bảng `booking_cancellation_intents` để lưu intent hủy/refund bền vững.
+   - Khóa một intent duy nhất theo `booking_id`, gắn với đúng `payment_id` và dùng `refund:<paymentId>` làm refund idempotency key; retry cùng cặp trả cùng shape, payment mismatch bị từ chối.
+   - Trạng thái: `refund_pending -> refunded -> completed`; nếu Payment đã `refunded`, reconciliation đồng bộ timestamp từ `payments.refunded_at` và không tạo refund mới.
+   - `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund; đây là terminal, không tự động retry sau khi mở lại check-in. `completed` phải được ghi cùng transaction cập nhật Payment, Booking, Ticket và Seat.
+   - D-07 phải kiểm tra intent sau khi khóa Booking/Ticket. Chỉ `refund_pending` và `refunded` chặn check-in; `failed` và `completed` không chặn.
 
 ---
 
@@ -402,14 +417,14 @@ exports.down = async function (knex) {
 ### 5.2. Quy Tắc Cặp Ghế Đôi (Couple Seat Rule)
 
 - Trong bảng `seats`, ghế đôi được cấu hình theo từng cặp: Ghế $A$ có `couple_pair_id = B.id` và ngược lại.
-- Migration A-05 chỉ sở hữu cột/FK `couple_pair_id`; hiện chưa có CHECK ở database ngăn ghế tự tham chiếu hoặc kiểm tra quan hệ hai chiều. API phải từ chối self-pair và chỉ chấp nhận cặp ghế hợp lệ, đối ứng.
+- Migration A-05 sở hữu cột/FK `couple_pair_id`; C-01 sở hữu CHECK chặn ghế tham chiếu chính nó. API vẫn phải kiểm tra quan hệ hai chiều và chỉ chấp nhận cặp ghế hợp lệ, đối ứng.
 - Khi kiểm tra danh sách `seatIds` gửi lên: Nếu tồn tại một ghế có `seat_type = 'couple'`, hệ thống kiểm tra bắt buộc phải có mặt cả `couple_pair_id` tương ứng trong payload. Nếu thiếu một trong hai ghế, backend từ chối với lỗi `400 VALIDATION_ERROR` (_"Ghế đôi phải được đặt nguyên cặp"_).
 
 ### 5.3. Cơ Chế Chống Trùng Lịch Chiếu Cùng Phòng (Overlap Conflict Validation)
 
-- Suất chiếu của phim có thời lượng `duration_minutes`. Suất chiếu chiếm dụng phòng từ `starts_at` đến `ends_at = starts_at + duration_minutes + cleaning_buffer_minutes` (mặc định buffer là **15 phút** dọn vệ sinh).
-- Điều kiện giao thoa xung đột giữa suất mới ($S_{new}$) và suất đã có ($S_{existing}$) trong cùng phòng:
-  $$S_{new}.starts\_at < S_{existing}.ends\_at + 15' \quad \text{AND} \quad S_{new}.ends\_at + 15' > S_{existing}.starts\_at$$
+- Suất chiếu của phim có thời lượng `duration_minutes` (`ends_at = starts_at + duration_minutes`). Phòng chiếu bị chiếm dụng từ `starts_at` đến `ends_at + cleaning_buffer_minutes` (mặc định buffer là **15 phút** dọn vệ sinh).
+- Điều kiện giao thoa xung đột giữa suất mới ($S_{new}$) và suất đã có ($S_{existing}$) trong cùng phòng (sau khi khóa dòng `SELECT id FROM rooms WHERE id = :roomId FOR UPDATE`):
+  $$S_{new}.starts\_at < S_{existing}.ends\_at + S_{existing}.cleaning\_buffer\_minutes \quad \text{AND} \quad S_{new}.ends\_at + S_{new}.cleaning\_buffer\_minutes > S_{existing}.starts\_at$$
 - Backend truy vấn kiểm tra trước khi insert/update. Nếu phát hiện trùng, trả về mã lỗi `409 SHOWTIME_OVERLAP`.
 
 ### 5.4. Chống Thanh Toán Lặp Bằng `Idempotency-Key`
@@ -469,6 +484,10 @@ Quy tắc chuyển trạng thái bắt buộc:
 - Booking chỉ chuyển `pending -> confirmed` sau `payments.status = succeeded` và kiểm tra số tiền cùng booking/payment.
 - Payment dùng `idempotency_key` duy nhất; retry cùng key/payload trả kết quả cũ, retry khác payload trả `409 IDEMPOTENCY_CONFLICT`.
 - Hủy Booking chỉ hợp lệ với `confirmed`, chưa check-in và `starts_at - now >= 120 minutes`; sau refund thành công chuyển Booking `cancelled`, Payment `refunded`, Ticket `cancelled`, và Seat `available`.
+- Cancellation và D-07 Check-in phải khóa theo thứ tự Booking rồi Ticket (các Ticket theo `id` tăng dần), sau đó đọc lại trạng thái. Cancellation phải ghi cancellation intent/outbox bền vững trước khi gọi Payment Service; intent đang chờ chặn check-in và retry hủy trùng.
+- Refund dùng idempotency key `refund:<paymentId>`. Gọi Payment Service ngoài transaction DB; timeout được retry/reconcile cùng key. Chỉ khi provider xác nhận refund mới hoàn tất Payment/Booking/Ticket/Seat trong transaction mới; trong thời gian chờ không giải phóng ghế. Cần migration riêng cho intent/outbox trước khi triển khai luồng hủy.
+- `refund_pending` bao gồm cả trạng thái đang xử lý và kết quả chưa xác định (timeout/lỗi mạng); không được đổi sang `failed` chỉ vì request lỗi hoặc hết thời gian chờ. Khi provider xác nhận refund, đổi intent sang `refunded`; D-07 tiếp tục chặn check-in cho đến khi transaction hoàn tất và intent thành `completed`.
+- Chỉ dùng `failed` khi provider xác nhận cuối cùng rằng không có khoản refund nào được thực hiện. Khi đó cancellation bị từ chối, Booking giữ `confirmed`, Payment giữ `succeeded`, Ticket giữ `valid`, và check-in được phép. Nếu cần can thiệp sau trạng thái này, xử lý qua quy trình support/compensation được kiểm toán; không giữ guard khóa vé vô thời hạn.
 
 ### 5.9. Thanh Toán Thành Công Sau Khi Hết Hạn Giữ Ghế
 

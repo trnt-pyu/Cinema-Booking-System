@@ -9,7 +9,7 @@
 
 ## Trạng thái phiên
 
-Access token và refresh token chỉ ở bộ nhớ của tab; refresh được xoay trước khi access token hết hạn, logout gọi API thu hồi. Tải lại trang kết thúc phiên cục bộ và người dùng phải đăng nhập lại. Đây là giải pháp tương thích API body hiện tại; refresh token chưa dùng HttpOnly cookie. Việc chuyển sang cookie và CSRF/Origin protection theo #73 cần hoàn tất trước khi coi yêu cầu phiên bảo mật dài hạn là xong.
+Access token chỉ ở bộ nhớ tab; refresh token trong cookie HttpOnly, SameSite=Strict, Path=/api/v1/auth, Secure khi frontend dùng HTTPS. Refresh/logout yêu cầu Origin hoặc Referer khớp FRONTEND_ORIGIN và X-Session-User; browser gửi credentials. Tải lại trang vẫn cần đăng nhập lại. Cookie được chia sẻ giữa các tab: Web Locks tuần tự hóa thao tác nếu trình duyệt hỗ trợ; backend từ chối refresh/logout nếu cookie thuộc tài khoản khác. Nếu Web Locks không khả dụng, hai tab refresh đồng thời có thể kích hoạt cơ chế phát hiện tái sử dụng và buộc đăng nhập lại.
 
 ## Sơ đồ ghế
 
@@ -27,3 +27,5 @@ cd ../frontend && npm test && npm run lint && npm run build
 - [Đăng nhập desktop](evidence/A-06/login-desktop.png)
 - [Quản lý cụm rạp desktop](evidence/A-06/cinemas-desktop.png)
 - [Hồ sơ mobile](evidence/A-06/profile-mobile.png)
+
+Chuyển đổi #73 thay đổi hợp đồng: triển khai frontend và backend cùng phiên bản, cấu hình `FRONTEND_ORIGIN` đúng origin HTTPS của trình duyệt và dùng frontend/API cùng site cho SameSite=Strict. Client cũ gửi refresh token trong body không còn hoạt động và cần đăng nhập lại; rollback cần triển khai đồng bộ cả hai phần.

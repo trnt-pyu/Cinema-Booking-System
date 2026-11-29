@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button.jsx";
 import { Select } from "@/components/ui/select.jsx";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { cinemaApi } from "./cinema.api.js";
-import { Dialog, DialogTitle, DialogFooter } from "@/components/ui/dialog.jsx";
+import { Dialog, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog.jsx";
 import { LoadingState } from "@/components/common/LoadingState.jsx";
 import { ErrorState } from "@/components/common/ErrorState.jsx";
 import { EmptyState } from "@/components/common/EmptyState.jsx";
@@ -95,7 +95,7 @@ function ConfirmDelete({ item, onClose, onConfirm }) {
   return (
     <Dialog open={!!item} onClose={onClose}>
       <DialogTitle>Xác nhận xóa</DialogTitle>
-      <p className="mt-4">Bạn có chắc muốn xóa {item?.name}?</p>
+      <DialogDescription className="mt-4">Bạn có chắc muốn xóa {item?.name}?</DialogDescription>
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
           Hủy
