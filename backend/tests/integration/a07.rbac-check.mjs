@@ -49,9 +49,14 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
   const managerToken = bearer({ userId: manager, role: 'manager', cinemaId: foreign });
   const customerToken = bearer({ userId: customer, role: 'customer' });
   const api = '/api/v1/admin/users';
+  const unassignedProfile = await request(app).get('/api/v1/users/me').set('Authorization', managerToken);
+  assert.equal(unassignedProfile.body.data.cinemaId, null);
+  assert.deepEqual(unassignedProfile.body.data.cinemaIds, []);
   assert.equal((await request(app).put(`${api}/${admin.toUpperCase()}`).set('Authorization', adminToken).send({ role: 'customer', cinemaIds: [] })).status, 403);
   assert.equal((await db('users').where({ id: admin }).first('role')).role, 'admin');
-  assert.equal((await request(app).get(api).set('Authorization', customerToken)).status, 403);
+  const deniedUsers = await request(app).get(api).set('Authorization', customerToken);
+  assert.equal(deniedUsers.status, 403);
+  assert.equal(deniedUsers.headers['cache-control'], 'no-store');
   app.locals.authService = createAuthService(db, { jwtSecret: TEST_JWT_SECRET });
   assert.equal((await request(app).post(api).set('Authorization', adminToken).send({ email: staffEmail, password: 'Password1', cinemaIds: [a] })).status, 503);
   assert.equal(await db('users').where({ email: staffEmail }).first(), undefined);
@@ -73,6 +78,10 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
   const scope = await request(scopeApp).get('/test-scope').set('Authorization', managerToken);
   assert.equal(scope.body.cinemaId, null);
   assert.deepEqual(new Set(scope.body.cinemaIds), new Set([a, b]));
+  const multiProfile = await request(app).get('/api/v1/users/me').set('Authorization', managerToken);
+  assert.equal(multiProfile.headers['cache-control'], 'no-store');
+  assert.equal(multiProfile.body.data.cinemaId, null);
+  assert.deepEqual(new Set(multiProfile.body.data.cinemaIds), new Set([a, b]));
   assert.equal((await request(app).get(`/api/v1/reports/revenue?cinemaId=${b}`).set('Authorization', managerToken)).status, 200);
   assert.equal(reportCinema, b);
   assert.equal((await request(app).get(`/api/v1/reports/revenue?cinemaId=${foreign}`).set('Authorization', managerToken).set('X-Cinema-Id', foreign)).status, 403);
@@ -83,6 +92,7 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
   assert.equal((await request(app).post('/api/v1/showtimes').set('Authorization', managerToken).send(showtime)).status, 201);
   assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'manager', cinemaIds: [a] })).status, 200);
   assert.equal((await request(scopeApp).get('/test-scope').set('Authorization', managerToken)).body.cinemaId, a);
+  assert.equal((await request(app).get('/api/v1/users/me').set('Authorization', managerToken)).body.data.cinemaId, a);
   assert.equal((await request(app).get(`/api/v1/reports/revenue?cinemaId=${b}`).set('Authorization', managerToken)).status, 403);
   const password = 'Password1';
   const salt = 'a07-test-salt';
@@ -100,6 +110,8 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
   const customerSession = await authService.login({ email: `${manager}@example.test`, password });
   assert.ok(customerSession.refreshToken);
   assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'manager', cinemaIds: [a] })).status, 200);
+  assert.equal((await request(app).get('/api/v1/reports/revenue').set('Authorization', managerToken)).status, 401);
+  assert.equal((await request(app).get('/api/v1/reports/revenue').set('Authorization', `Bearer ${session.accessToken}`)).status, 401);
   assert.deepEqual(await authService.refresh({ refreshToken: customerSession.refreshToken, userId: manager }), { error: 'UNAUTHORIZED' });
   const newSession = await authService.login({ email: `${manager}@example.test`, password });
   assert.ok(newSession.refreshToken);

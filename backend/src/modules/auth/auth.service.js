@@ -43,6 +43,7 @@ async function createAccessToken(user, secret) {
   return new SignJWT({
     userId: user.id,
     role: user.role,
+    authVersion: user.authorization_version ?? 0,
     cinemaId: user.cinema_id ?? null,
   })
     .setProtectedHeader({ alg: 'HS256' })

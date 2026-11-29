@@ -1,8 +1,10 @@
-// Fixture user IDs encode their database role and cinema assignment.
+import { fixtureUsers } from './auth-token.js';
+
+// Resolve signed fixture users to their database role and assignment.
 export function createAuthDatabase() {
   return (table) => ({
     where: (criteria) => {
-      const [, role, cinemaId] = (criteria.id ?? criteria.user_id).split(':');
+      const { role, cinemaId } = fixtureUsers.get(criteria.id ?? criteria.user_id) ?? {};
       if (table === 'users') return { first: async () => ({ role }) };
       return { orderBy: () => ({ select: async () => cinemaId ? [{ cinema_id: cinemaId }] : [] }) };
     },

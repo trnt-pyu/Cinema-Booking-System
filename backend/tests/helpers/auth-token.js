@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../../src/config/auth.js';
 
+export const fixtureUsers = new Map();
 export const TEST_JWT_SECRET = 'test-only-jwt-secret-for-role-b';
 
 /**
@@ -14,8 +15,10 @@ export function signTestToken(
 ) {
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const header = encode({ alg: 'HS256', typ: 'JWT' });
+  const fixtureId = userId ?? crypto.randomUUID();
+  if (!userId) fixtureUsers.set(fixtureId, { role, cinemaId });
   const payload = encode({
-    userId: userId ?? `fixture:${role}:${cinemaId ?? ''}`,
+    userId: fixtureId,
     role,
     cinemaId,
     iss: JWT_ISSUER,

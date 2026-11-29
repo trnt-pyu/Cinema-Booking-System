@@ -29,6 +29,12 @@ function appWithFailure(failAt) {
 }
 
 describe('Admin User API database failures', () => {
+  it('sets no-store even when JSON parsing rejects a private request', async () => {
+    const response = await request(appWithFailure('none')).post('/api/v1/admin/users').set('Content-Type', 'application/json').send('{');
+    expect(response.status).toBe(400);
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
   it.each(['authorization', 'list', 'assignments'])('returns 503 when %s query fails', async (failure) => {
     const res = await request(appWithFailure(failure)).get('/api/v1/admin/users').set('Authorization', bearer({ role: 'admin' }));
     expect(res.status).toBe(503);

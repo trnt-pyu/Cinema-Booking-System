@@ -306,6 +306,7 @@ paths:
   /api/v1/users/me:
     get:
       summary: Lấy hồ sơ tài khoản hiện tại
+      description: Staff/Manager nhận cinemaIds theo phân công hiện tại; cinemaId chỉ có giá trị khi đúng một phân công. Response có Cache-Control no-store.
       responses:
         "200":
           description: Thông tin người dùng
@@ -1931,6 +1932,11 @@ components:
         cinemaId:
           type: [string, "null"]
           format: uuid
+          description: Rạp duy nhất được phân công; null khi không có hoặc có nhiều rạp.
+        cinemaIds:
+          type: array
+          items: { type: string, format: uuid }
+          description: Toàn bộ rạp được phân công, có trong hồ sơ Staff/Manager.
 
     Cinema:
       type: object

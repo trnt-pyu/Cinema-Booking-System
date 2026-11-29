@@ -32,11 +32,13 @@ export async function verifyAccessToken(token, secret) {
       algorithms: ['HS256'],
       requiredClaims: ['exp'],
     });
-    if (!payload.userId || !payload.role) return null;
+    if (typeof payload.userId !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(payload.userId) || !['customer', 'staff', 'manager', 'admin'].includes(payload.role)) return null;
+    if (payload.authVersion !== undefined && (!Number.isSafeInteger(payload.authVersion) || payload.authVersion < 0)) return null;
     return {
       userId: payload.userId,
       role: payload.role,
       cinemaId: payload.cinemaId ?? null,
+      authVersion: payload.authVersion ?? 0,
     };
   } catch {
     return null;
@@ -71,8 +73,8 @@ export async function authenticate(req, res, next) {
     return sendError(res, 503, 'AUTH_DATABASE_UNAVAILABLE', 'Không thể xác minh quyền tài khoản.');
   }
   try {
-    const current = await db('users').where({ id: user.userId }).first('role');
-    if (!current || current.role !== user.role) {
+    const current = await db('users').where({ id: user.userId }).first('role', 'authorization_version');
+    if (!current || current.role !== user.role || (current.authorization_version ?? 0) !== user.authVersion) {
       return sendError(res, 401, 'UNAUTHORIZED', 'Quyền tài khoản đã thay đổi. Vui lòng đăng nhập lại.');
     }
     if (['staff', 'manager'].includes(user.role)) {
@@ -89,6 +91,11 @@ export async function authenticate(req, res, next) {
   }
   req.user = user;
   return next();
+}
+
+// Guest is allowed only when Authorization is absent; invalid credentials never downgrade to Guest.
+export function optionalAuthenticate(req, res, next) {
+  return req.headers.authorization === undefined ? next() : authenticate(req, res, next);
 }
 
 /**

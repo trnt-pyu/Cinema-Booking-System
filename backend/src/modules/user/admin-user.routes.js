@@ -80,8 +80,8 @@ async function updateUser(req, res) {
   const db = req.app.locals.db;
   let values = parsed.data;
   const result = await databaseOperation(() => db.transaction(async (trx) => {
-    const admins = await trx('users').where({ role: 'admin' }).orderBy('id').forUpdate().select('id');
-    if (!admins.some((admin) => admin.id === req.user.userId)) return 'FORBIDDEN';
+    const admins = await trx('users').where({ role: 'admin' }).orderBy('id').forUpdate().select('id', 'authorization_version');
+    if (!admins.some((admin) => admin.id === req.user.userId && admin.authorization_version === req.user.authVersion)) return 'FORBIDDEN';
     const user = await trx('users').where({ id: req.params.id }).forUpdate().first('id', 'role');
     if (!user) return 'NOT_FOUND';
     if (req.method === 'PATCH') {
@@ -97,7 +97,7 @@ async function updateUser(req, res) {
       await trx('refresh_sessions').where({ user_id: user.id }).whereNull('revoked_at').update({ revoked_at: trx.fn.now() });
     }
     await trx('staff_assignments').where({ user_id: user.id }).delete();
-    await trx('users').where({ id: user.id }).update({ role: values.role, updated_at: trx.fn.now() });
+    await trx('users').where({ id: user.id }).update({ role: values.role, updated_at: trx.fn.now(), ...(user.role !== values.role ? { authorization_version: trx.raw('authorization_version + 1') } : {}) });
     if (values.cinemaIds.length) await trx('staff_assignments').insert(values.cinemaIds.map((cinemaId) => ({ user_id: user.id, cinema_id: cinemaId, role: values.role })));
     return 'OK';
   }));
