@@ -320,7 +320,7 @@ export function MovieDetailPage() {
                       <button
                         key={showtime.id}
                         type="button"
-                        onClick={() => navigate(`/booking/demo?showtimeId=${showtime.id}&movieId=${movie.id}`)}
+                        onClick={() => navigate(`/booking/showtimes/${encodeURIComponent(showtime.id)}/seats`)}
                         className="p-3 rounded-xl border border-slate-200 hover:border-blue-600 hover:bg-blue-50/50 transition text-left group"
                         data-testid={`showtime-slot-${showtime.id}`}
                       >

@@ -56,3 +56,37 @@ it('keeps a verified ticket and QR data between lazy routes and discards it on r
   expect(screen.queryByRole('heading', { name: 'Vé điện tử' })).toBeNull();
   expect(screen.queryByAltText('Mã QR cho ghế A4')).toBeNull();
 });
+
+it('opens the real seat snapshot for the showtime selected on the movie page', async () => {
+  const movieId = '11111111-1111-4111-8111-111111111111';
+  const showtimeId = '22222222-2222-4222-8222-222222222222';
+  const fetchMock = vi.fn(async (url) => {
+    const path = String(url);
+    if (path.includes(`/showtimes/${showtimeId}/seats`)) {
+      return { ok: true, json: async () => ({ data: [
+        { seatId: 'seat-a1', rowLabel: 'A', seatNumber: 1, seatType: 'standard', status: 'available', amountVnd: 85000, couplePairId: null },
+      ] }) };
+    }
+    if (path.includes('/showtimes?')) {
+      return { ok: true, json: async () => ({ data: [{
+        id: showtimeId, cinemaId: 'cinema', cinemaName: 'Rạp thử', roomName: 'Phòng 1',
+        startsAt: '2027-01-01T10:00:00Z', endsAt: '2027-01-01T12:00:00Z', prices: [],
+      }] }) };
+    }
+    if (path.includes(`/movies/${movieId}`)) {
+      return { ok: true, json: async () => ({ data: { id: movieId, title: 'Phim thử', status: 'now_showing' } }) };
+    }
+    return { ok: true, json: async () => ({ data: [] }) };
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  setup(`/movies/${movieId}`);
+
+  await user.click(await screen.findByTestId(`showtime-slot-${showtimeId}`));
+  expect(await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ })).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledWith(
+    `/api/v1/showtimes/${showtimeId}/seats`,
+    expect.objectContaining({ cache: 'no-store' }),
+  );
+  expect(screen.getByText(/chưa giữ ghế hoặc tạo đơn đặt vé/)).toBeTruthy();
+});

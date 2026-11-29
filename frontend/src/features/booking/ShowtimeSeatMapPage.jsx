@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadingState } from '@/components/common/LoadingState';
+import { SeatMap, SeatMapLegend, SelectedSeatsSummary } from './SeatMap.jsx';
+import { getShowtimeSeats } from './seat-map.api.js';
+
+function ShowtimeSeatMap({ showtimeId }) {
+  const [selectedSeatIds, setSelectedSeatIds] = useState([]);
+  const { data: seats, error, isPending, isError, isFetching, refetch } = useQuery({
+    queryKey: ['showtime-seats', showtimeId],
+    queryFn: ({ signal }) => getShowtimeSeats(showtimeId, signal),
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });
+
+  return (
+    <section className="mx-auto max-w-5xl space-y-6">
+      <header className="space-y-2">
+        <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Chọn ghế</h1>
+        <p className="max-w-3xl text-sm leading-6 text-slate-600">
+          Trạng thái ghế được cập nhật tự động. Lựa chọn tại đây chưa giữ ghế hoặc tạo đơn đặt vé.
+        </p>
+        <Link to="/movies" className="text-sm font-semibold text-blue-700 hover:underline">
+          Quay lại danh sách phim
+        </Link>
+      </header>
+
+      {isError ? (
+        <ErrorState
+          title="Không thể tải sơ đồ ghế"
+          message={error.status === 404
+            ? 'Suất chiếu không tồn tại hoặc không còn mở bán.'
+            : 'Không thể cập nhật trạng thái ghế. Vui lòng thử lại.'}
+          onRetry={() => refetch()}
+        />
+      ) : isPending || (isFetching && !seats) ? (
+        <LoadingState message="Đang tải sơ đồ ghế..." />
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-sm text-slate-600" role="status">
+              {isFetching ? 'Đang cập nhật trạng thái ghế...' : 'Sơ đồ ghế đã được cập nhật.'}
+            </p>
+            <button type="button" onClick={() => refetch()} disabled={isFetching} className="text-sm font-semibold text-blue-700 hover:underline disabled:opacity-50">
+              Làm mới
+            </button>
+          </div>
+          <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+            <div className="min-w-0 space-y-5">
+              <SeatMap seats={seats} selectedSeatIds={selectedSeatIds} onSelectionChange={setSelectedSeatIds} />
+              <SeatMapLegend />
+            </div>
+            <SelectedSeatsSummary seats={seats} selectedSeatIds={selectedSeatIds} />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function ShowtimeSeatMapPage() {
+  const { showtimeId } = useParams();
+  return <ShowtimeSeatMap key={showtimeId} showtimeId={showtimeId} />;
+}
