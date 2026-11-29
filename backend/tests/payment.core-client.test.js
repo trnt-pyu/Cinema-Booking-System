@@ -36,6 +36,24 @@ describe('Core payment-result client', () => {
     expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual(payment);
   });
 
+  it('bounds Core confirmation requests with a timeout signal', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ bookingId: payment.bookingId, status: 'confirmed', ticketsIssued: 1 }),
+    });
+    const client = createCorePaymentClient({
+      baseUrl: 'http://core.test',
+      internalApiKey: 'internal-test-key',
+      timeoutMs: 250,
+      fetchImpl,
+    });
+
+    await client.confirmPayment(payment);
+    const options = fetchImpl.mock.calls[0][1];
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+    expect(options.signal.aborted).toBe(false);
+  });
+
   it('maps connection failures and Core rejection into explicit errors', async () => {
     const connectionClient = createCorePaymentClient({
       baseUrl: 'http://core.test',
