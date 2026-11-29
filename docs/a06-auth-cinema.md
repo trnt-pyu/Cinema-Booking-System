@@ -37,3 +37,5 @@ cd ../frontend && npm test && npm run lint && npm run build
 - [Hồ sơ mobile](evidence/A-06/profile-mobile.png)
 
 Chuyển đổi #73 thay đổi hợp đồng: triển khai frontend và backend cùng phiên bản, cấu hình `FRONTEND_ORIGIN` đúng origin HTTPS của trình duyệt và dùng frontend/API cùng site cho SameSite=Strict. Client cũ gửi refresh token trong body không còn hoạt động và cần đăng nhập lại; rollback cần triển khai đồng bộ cả hai phần.
+
+- [Ảnh responsive và danh sách PR Role A (A-09)](evidence/A-09/README.md)
