@@ -1107,7 +1107,11 @@ paths:
   # ==========================================
   /api/v1/showtimes/{id}/seats:
     get:
-      summary: Lấy sơ đồ ghế và trạng thái thời gian thực (10m TTL hold)
+      summary: Lấy sơ đồ ghế và snapshot trạng thái hiện tại của suất chiếu
+      description: |
+        Trả ghế của đúng phòng chiếu và giá theo seatType. Ghế held chỉ được xem là held khi hold_expires_at > clock_timestamp(); tại thời điểm hết hạn trả available. Thiếu showtime_seats trả lỗi 500 thay vì báo available. couplePairId chỉ được trả khi hai ghế đều có seatType=couple, cùng phòng và liên kết hai chiều; pair ngoài phòng, sai kiểu hoặc một chiều trả null. Không trả dữ liệu khách hàng và không tạo giữ chỗ.
+        Chỉ trả snapshot khi suất on_sale và starts_at lớn hơn thời gian PostgreSQL; các suất khác trả 404. Availability không bảo đảm quyền đặt vé.
+        Booking UI C-07 chịu trách nhiệm tải snapshot khi mở SeatMap, làm mới mỗi 30 giây khi trang đang hiển thị và khi quay lại tab; sau snapshot mới phải reconcile lựa chọn với ghế available có giá.
       security: []
       parameters:
         - name: id
@@ -1117,6 +1121,8 @@ paths:
       responses:
         "200":
           description: Danh sách trạng thái ghế của suất chiếu
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
           content:
             application/json:
               schema:
@@ -1125,6 +1131,27 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/SeatAvailability" }
+        "400":
+          description: Dữ liệu gửi lên không hợp lệ
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Suất chiếu không tồn tại hoặc không công khai do trạng thái/thời gian
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "500":
+          description: Lỗi máy chủ hoặc dữ liệu ghế suất chiếu chưa hoàn chỉnh
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/products:
     get:
@@ -1133,16 +1160,47 @@ paths:
       responses:
         "200":
           description: Danh mục bắp nước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Product" }
+        "503":
+          description: Database chưa sẵn sàng
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "500":
+          description: Không thể tải danh mục sản phẩm
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/bookings:
     post:
       summary: Tạo đơn đặt vé, khóa ghế nguyên tử trong 10 phút
       description: |
         Customer gửi Bearer JWT để gắn booking với tài khoản; Guest không gửi JWT và phải cung cấp guestInfo.
-        Response guestCheckoutToken chỉ dùng cho Guest thanh toán booking vừa tạo. JWT lỗi không được hạ cấp thành Guest.
+        JWT Customer phải khớp tài khoản hiện còn tồn tại, đã xác minh email và vẫn có role customer trong database; access token mới còn phải trỏ tới refresh session chưa revoked/hết hạn.
+        Guest checkout token dùng để thanh toán hoặc hủy hold của booking vừa tạo. JWT lỗi không được hạ cấp thành Guest.
+        Chỉ tạo hold khi showtime on_sale và starts_at lớn hơn thời gian PostgreSQL; nếu không trả 409 SHOWTIME_NOT_OPEN.
+        Mỗi productId chỉ xuất hiện một lần trong combos (không phân biệt chữ hoa/thường), quantity từ 1 đến 10.
+        Giá không hợp lệ hoặc tổng vượt giới hạn integer của database trả 409.
+        Mọi response dùng Cache-Control: no-store.
+        Idempotency-Key là bắt buộc. Gửi lại cùng key và cùng payload trả lại booking hiện tại;
+        dùng lại key cho payload khác trả 409 IDEMPOTENCY_CONFLICT.
       security:
         - bearerAuth: []
         - {}
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
       requestBody:
         description: Guest phải cung cấp guestInfo; Customer được xác định từ JWT.
         required: true
@@ -1163,11 +1221,62 @@ paths:
                   data: { $ref: "#/components/schemas/BookingCreateResult" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "409":
-          description: Ghế đã có người giữ hoặc đã bán
+          description: Suất chiếu không mở bán, ghế không khả dụng, hold hết hạn, xung đột Idempotency-Key, PRICE_INVALID hoặc BOOKING_AMOUNT_OUT_OF_RANGE
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
+        "503":
+          description: Database/Guest capability chưa cấu hình hoặc không thể kiểm tra tài khoản Customer hiện tại (AUTHORIZATION_UNAVAILABLE)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /api/v1/bookings/{id}/hold:
+    delete:
+      summary: Giải phóng toàn bộ ghế đang giữ của booking
+      description: |
+        Chỉ Customer sở hữu booking hoặc Guest có guestCheckoutToken của đúng booking mới được gọi.
+        Nếu hold đã hết hạn hoặc booking không còn pending, trả 409. Mọi response dùng Cache-Control: no-store.
+      security:
+        - bearerAuth: []
+        - guestCheckoutToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Đã hủy hold và giải phóng ghế nguyên tử
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [bookingId, status, releasedSeatCount]
+                    properties:
+                      bookingId: { type: string, format: uuid }
+                      status: { type: string, enum: [cancelled] }
+                      releasedSeatCount: { type: integer, minimum: 1 }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
+        "409":
+          description: BOOKING_NOT_PENDING hoặc BOOKING_HOLD_EXPIRED
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503":
+          description: Database chưa sẵn sàng hoặc không thể kiểm tra tài khoản Customer hiện tại
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/bookings/me:
     get:
@@ -1808,6 +1917,12 @@ paths:
           description: Đã tiếp nhận yêu cầu gửi thông báo hủy vé
 
 components:
+  headers:
+    SeatMapNoStore:
+      description: Không lưu snapshot ghế hoặc phản hồi lỗi vào cache.
+      schema:
+        type: string
+        const: no-store
   securitySchemes:
     bearerAuth:
       type: http
@@ -1818,7 +1933,7 @@ components:
       type: apiKey
       in: header
       name: X-Guest-Checkout-Token
-      description: Guest-only signed, booking-scoped capability with payment:process scope and hold-expiry.
+      description: Guest-only signed, booking-scoped payment:process capability; also authorizes releasing that booking's hold until expiry.
     internalApiKey:
       type: apiKey
       in: header
@@ -1876,7 +1991,6 @@ components:
         seatId: { type: string, format: uuid }
         rowLabel: { type: string }
         seatNumber: { type: integer }
-        seatLabel: { type: string }
         seatType: { type: string, enum: [standard, vip, couple] }
         status: { type: string, enum: [available, held, sold] }
         amountVnd:
@@ -1885,6 +1999,7 @@ components:
         couplePairId:
           type: [string, "null"]
           format: uuid
+          description: Ghế couple đối ứng hợp lệ; null khi liên kết thiếu, lệch kiểu, khác phòng hoặc không đối ứng hai chiều.
 
     Movie:
       type: object
@@ -2043,19 +2158,25 @@ components:
 
     BookingCreateInput:
       type: object
+      additionalProperties: false
       required: [showtimeId, seatIds]
       properties:
         showtimeId: { type: string, format: uuid }
         seatIds:
           type: array
+          minItems: 1
+          maxItems: 20
           items: { type: string, format: uuid }
         combos:
           type: array
+          maxItems: 20
+          description: Mỗi productId phải khác nhau, không phân biệt chữ hoa/thường.
           items:
             type: object
+            required: [productId, quantity]
             properties:
               productId: { type: string, format: uuid }
-              quantity: { type: integer, minimum: 1 }
+              quantity: { type: integer, minimum: 1, maximum: 10 }
         guestInfo:
           type: object
           required: [fullName, email, phone]
@@ -2063,6 +2184,17 @@ components:
             fullName: { type: string }
             email: { type: string, format: email }
             phone: { type: string }
+
+    Product:
+      type: object
+      required: [productId, name, priceVnd, imageUrl]
+      properties:
+        productId: { type: string, format: uuid }
+        name: { type: string, example: Combo bắp nước đơn }
+        priceVnd: { type: integer, minimum: 0, example: 79000 }
+        imageUrl:
+          type: [string, "null"]
+          format: uri
 
     CustomerBookingCreateInput:
       allOf:
@@ -2089,6 +2221,7 @@ components:
         totalAmountVnd: { type: integer }
         holdExpiresAt: { type: string, format: date-time }
         holdRemainingSeconds: { type: integer, example: 600 }
+        seatCount: { type: integer, minimum: 1, maximum: 20 }
 
     BookingCreateResult:
       allOf:
@@ -2098,7 +2231,7 @@ components:
           properties:
             guestCheckoutToken:
               type: [string, "null"]
-              description: Guest-only short-lived token scoped to payment:process; null for authenticated Customer.
+              description: Guest-only payment:process token also usable to release this booking's hold; null for authenticated Customer.
 
     BookingDetail:
       allOf:

@@ -15,7 +15,7 @@
     "test": "vitest run",
     "test:ci": "vitest run",
     "test:coverage": "vitest run --coverage --coverage.provider=v8 --coverage.include=\"src/**/*.js\" --coverage.exclude=\"src/server.js\"",
-    "test:integration": "node --test tests/integration/booking.constraints-check.mjs tests/integration/cancellation.intent-check.mjs tests/integration/ticket.db-check.mjs tests/integration/ticket.issuance-check.mjs tests/integration/showtime.concurrency-check.mjs tests/integration/auth.db-check.mjs tests/integration/auth.rollback-check.mjs tests/integration/auth.security-check.mjs tests/integration/cinema.db-check.mjs tests/integration/ticket.checkin-check.mjs tests/integration/payment.confirmation-check.mjs tests/integration/payment.process-check.mjs tests/integration/booking.seats-check.mjs",
+    "test:integration": "node --test tests/integration/booking.constraints-check.mjs tests/integration/booking.hold-check.mjs tests/integration/booking.seats-check.mjs tests/integration/booking.creation-check.mjs tests/integration/cancellation.intent-check.mjs tests/integration/ticket.db-check.mjs tests/integration/ticket.issuance-check.mjs tests/integration/showtime.concurrency-check.mjs tests/integration/seat-map.api-check.mjs tests/integration/auth.db-check.mjs tests/integration/auth.rollback-check.mjs tests/integration/auth.security-check.mjs tests/integration/cinema.db-check.mjs tests/integration/ticket.checkin-check.mjs",
     "test:d06:integration": "node --test tests/integration/ticket.lookup-check.mjs",
     "db:migrate": "knex migrate:latest --knexfile knexfile.cjs",
     "db:rollback": "knex migrate:rollback --knexfile knexfile.cjs",

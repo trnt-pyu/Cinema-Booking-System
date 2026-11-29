@@ -31,14 +31,22 @@ describe('C-04 seat hold', () => {
     expect(createBookingSchema.safeParse(base).success).toBe(true);
   });
 
-  it('rejects duplicate combo products', () => {
-    expect(createBookingSchema.safeParse({
+  it('rejects guest details on authenticated customer bookings', async () => {
+    const service = new BookingService({ createSeatHold: () => { throw new Error('unexpected'); } });
+    await expect(service.createBooking({ guestInfo: {} }, { userId: 'customer' }))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR', status: 400 });
+  });
+
+  it('rejects duplicate combo IDs irrespective of UUID casing', () => {
+    const productId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const result = createBookingSchema.safeParse({
       showtimeId: '11111111-1111-4111-8111-111111111111',
       seatIds: ['22222222-2222-4222-8222-222222222222'],
       combos: [
-        { productId: '33333333-3333-4333-8333-333333333333', quantity: 1 },
-        { productId: '33333333-3333-4333-8333-333333333333', quantity: 2 },
+        { productId, quantity: 1 },
+        { productId: productId.toUpperCase(), quantity: 1 },
       ],
-    }).success).toBe(false);
+    });
+    expect(result.success).toBe(false);
   });
 });
