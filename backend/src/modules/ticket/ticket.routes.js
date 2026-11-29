@@ -8,7 +8,7 @@ export const ticketRouter = Router();
 ticketRouter.post('/tickets/lookup/request', requestTicketLookup);
 ticketRouter.post('/tickets/lookup/verify', verifyTicketLookup);
 ticketRouter.get('/tickets/lookup', (_req, res) => res.set('Cache-Control', 'no-store').status(410).json({
-  error: { code: 'LOOKUP_VERIFICATION_REQUIRED', message: 'Sử dụng luồng xác minh email để tra cứu vé.' },
+  error: { code: 'LOOKUP_VERIFICATION_REQUIRED', message: 'Sử dụng luồng xác minh email để tra cứu vé.', details: null },
 }));
 
 // D-07: authenticated, live cinema-scoped check-in and audience listing.

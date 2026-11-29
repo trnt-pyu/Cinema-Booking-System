@@ -1,3 +1,5 @@
+import { formatVietnamDateKey } from '../../utils/vietnam-time.js';
+
 export class ReportService {
   constructor(repository) {
     this.repo = repository;
@@ -78,15 +80,8 @@ export class ReportService {
       cinemaMap[r.cinema_id].ticketsSold += r.tickets_sold;
       cinemaMap[r.cinema_id].confirmedBookings += 1;
 
-      // Group by date
-      let dateStr = 'unknown';
-      if (r.booking_created_at) {
-        if (r.booking_created_at instanceof Date) {
-          dateStr = r.booking_created_at.toISOString().split('T')[0];
-        } else if (typeof r.booking_created_at === 'string') {
-          dateStr = r.booking_created_at.split('T')[0];
-        }
-      }
+      // Group by date in Asia/Ho_Chi_Minh (+07:00) per ADR-014
+      const dateStr = formatVietnamDateKey(r.booking_created_at);
 
       if (!dateMap[dateStr]) {
         dateMap[dateStr] = {

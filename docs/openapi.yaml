@@ -144,6 +144,7 @@ paths:
                 properties:
                   status: { type: string, example: ok }
                   service: { type: string, example: core-service }
+                  phase: { type: string, example: foundation }
   /api/v1/ready:
     get:
       summary: Database readiness check
@@ -255,6 +256,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/refresh:
     post:
@@ -278,6 +280,7 @@ paths:
                     $ref: "#/components/schemas/AuthTokens"
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/logout:
     post:
@@ -1861,6 +1864,10 @@ paths:
                 cinemaName: { type: string }
                 roomName: { type: string }
                 startsAt: { type: string, format: date-time }
+                seats:
+                  type: array
+                  items: { type: string }
+                totalAmountVnd: { type: integer, minimum: 0 }
                 tickets:
                   type: array
                   items:

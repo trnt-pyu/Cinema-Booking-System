@@ -10,6 +10,7 @@ authRouter.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next
 export function getAuthService(req) {
   if (!req.app.locals.authService) {
     req.app.locals.authService = createAuthService(req.app.locals.db, {
+      ...(req.app.locals.jwtSecret !== undefined ? { jwtSecret: req.app.locals.jwtSecret } : {}),
       sendVerificationCode: createVerificationCodeSender(),
     });
   }

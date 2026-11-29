@@ -130,6 +130,60 @@ describe('ReportService Domain Logic & RBAC', () => {
     expect(res.data.byDate[0].date).toBe('2026-11-20');
   });
 
+  it('groups revenue byDate in Asia/Ho_Chi_Minh (UTC+7) around midnight boundaries', async () => {
+    mockRepo.revenueData = [
+      {
+        booking_id: 'b-before-vn-midnight',
+        total_amount_vnd: 100000,
+        tickets_sold: 1,
+        booking_created_at: new Date('2026-11-20T16:59:59.999Z'), // 2026-11-20 23:59:59.999+07:00
+        showtime_id: 'st-01',
+        movie_id: movieMai,
+        movie_title: 'Mai',
+        cinema_id: cinema1,
+        cinema_name: 'CGV Vincom',
+      },
+      {
+        booking_id: 'b-at-vn-midnight',
+        total_amount_vnd: 150000,
+        tickets_sold: 1,
+        booking_created_at: new Date('2026-11-20T17:00:00.000Z'), // 2026-11-21 00:00:00.000+07:00
+        showtime_id: 'st-01',
+        movie_id: movieMai,
+        movie_title: 'Mai',
+        cinema_id: cinema1,
+        cinema_name: 'CGV Vincom',
+      },
+      {
+        booking_id: 'b-after-vn-midnight-str',
+        total_amount_vnd: 200000,
+        tickets_sold: 2,
+        booking_created_at: '2026-11-20T18:30:00.000Z', // 2026-11-21 01:30:00.000+07:00
+        showtime_id: 'st-02',
+        movie_id: movieMai,
+        movie_title: 'Mai',
+        cinema_id: cinema1,
+        cinema_name: 'CGV Vincom',
+      },
+    ];
+
+    const res = await service.getRevenueReport({}, { role: 'admin' });
+    expect(res.data.byDate).toEqual([
+      {
+        date: '2026-11-20',
+        totalRevenueVnd: 100000,
+        ticketsSold: 1,
+        confirmedBookings: 1,
+      },
+      {
+        date: '2026-11-21',
+        totalRevenueVnd: 350000,
+        ticketsSold: 3,
+        confirmedBookings: 2,
+      },
+    ]);
+  });
+
   it('calculates occupancy percentage correctly across showtimes, cinema and movie', async () => {
     const res = await service.getOccupancyReport({}, { role: 'admin' });
     expect(res.data.summary.totalSeats).toBe(150);

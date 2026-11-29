@@ -36,17 +36,19 @@ export function createApp({ database } = {}) {
   // The parser may attach the raw body and credential-bearing messages to errors.
   // Return a fixed response without logging any part of the parser error/request.
   app.use((error, _req, res, next) => {
-    if (error.type === 'entity.parse.failed') {
-      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu JSON không hợp lệ.', details: null } });
+    if (error?.type === 'entity.parse.failed') {
+      res.set('Cache-Control', 'no-store');
+      return res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Dữ liệu JSON không hợp lệ.', details: null } });
     }
-    if (error.type === 'entity.too.large') {
-      return res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.', details: null } });
+    if (error?.type === 'entity.too.large') {
+      res.set('Cache-Control', 'no-store');
+      return res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Dữ liệu gửi lên quá lớn.', details: null } });
     }
     return next(error);
   });
 
   app.get('/api/v1/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'cinema-backend', phase: 'foundation' });
+    res.json({ status: 'ok', service: 'core-service', phase: 'foundation' });
   });
 
   app.get('/api/v1/ready', async (_req, res) => {
@@ -74,13 +76,21 @@ export function createApp({ database } = {}) {
   app.use('/api/v1', api);
 
   app.use((_req, res) => {
-    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy endpoint.' } });
+    res.status(404).json({ error: { code: 'RESOURCE_NOT_FOUND', message: 'Không tìm thấy endpoint.', details: null } });
   });
-  app.use((_error, _req, res, next) => {
-    // Never pass the original error, body, headers or URL to the logger.
-    console.error('Request failed: INTERNAL_ERROR');
-    if (res.headersSent) return next(new Error('Request failed'));
-    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Lỗi máy chủ.' } });
+  app.use((error, req, res, _next) => {
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
+    res.set('Cache-Control', 'no-store');
+    // Never serialize raw errors, SQL, request bodies, OTP, QR, JWT or secrets.
+    if (req.log?.error) {
+      req.log.error({ event: 'request_failed' }, 'unexpected request failure');
+    } else {
+      console.error('Request failed:', error?.name || 'INTERNAL_SERVER_ERROR');
+    }
+    res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null } });
   });
   return app;
 }

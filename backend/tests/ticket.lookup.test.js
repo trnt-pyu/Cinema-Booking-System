@@ -24,6 +24,7 @@ describe('D-06 – Ticket Lookup public API contract', () => {
     const result = await request(app).get('/api/v1/tickets/lookup');
     expect(result.status).toBe(410);
     expect(result.body.error.code).toBe('LOOKUP_VERIFICATION_REQUIRED');
+    expect(result.body.error.details).toBeNull();
     expect(result.headers['cache-control']).toBe('no-store');
   });
   it('mounts POST request and verification endpoints', async () => {
@@ -47,9 +48,19 @@ describe('D-06 – Ticket Lookup public API contract', () => {
     ]) {
       const response = await request(failApp).post(route).send({});
       expect(response.status).toBe(status);
+      expect(response.body.error.details).toBeNull();
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers['referrer-policy']).toBe('no-referrer');
     }
+    const unexpectedApp = createApp();
+    unexpectedApp.set('ticketLookupService', {
+      request: async () => { throw new Error('boom'); },
+      verify: async () => { throw new Error('boom'); },
+    });
+    const serverError = await request(unexpectedApp).post('/api/v1/tickets/lookup/request').send({});
+    expect(serverError.status).toBe(500);
+    expect(serverError.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+    expect(serverError.body.error.details).toBeNull();
   });
   // D-07 check-in authorization is covered by ticket.checkin.test.js.
 });

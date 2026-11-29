@@ -77,11 +77,11 @@ Hệ thống chính thức chốt phân chia 3 dịch vụ Express độc lập:
     }
   }
   ```
-- **Khắc phục lệch route Auth:** Thống nhất endpoint đăng ký/đăng nhập chuẩn là `POST /api/v1/auth/register` và `POST /api/v1/auth/login`. Role A sẽ cập nhật mã nguồn `backend/src/modules/auth/auth.routes.js` đồng bộ với tài liệu.
+- **Khắc phục lệch route Auth:** Thống nhất endpoint đăng ký/đăng nhập chuẩn là `POST /api/v1/auth/register` và `POST /api/v1/auth/login`. Mã nguồn `backend/src/modules/auth/auth.routes.js` đã đồng bộ với tài liệu.
 - **Thông số JWT & Session:**
   - **Access Token TTL:** 15 phút (chứa `userId`, `role`, `authVersion`; claim `cinemaId` là tương thích cũ, không cấp phạm vi rạp). Phân công rạp được lấy từ database ở mỗi protected request.
   - **Refresh Token TTL:** 7 ngày (lưu trong DB với cơ chế Refresh Token Rotation; thu hồi token cũ ngay khi sinh token mới).
-- **Logout:** Xác thực bằng `refreshToken` trong body, không yêu cầu Bearer Access Token; đây là endpoint thu hồi token nên được khai báo public kèm Refresh Token trong contract và OpenAPI.
+- **Logout:** Xác thực bằng cookie `HttpOnly` (`cinema_refresh`), header `X-Session-User` và `Origin`/`Referer` khớp `FRONTEND_ORIGIN`, không yêu cầu Bearer Access Token; được khai báo public trong contract và OpenAPI.
 - **Email verification code:** Chỉ lưu HMAC-SHA256 của mã (`code_hash`) với pepper cấu hình qua `AUTH_VERIFICATION_PEPPER`; mã gốc chỉ gửi cho người dùng. Nếu chưa cấu hình bộ gửi email (`sendVerificationCode`), đăng ký trả `503 NOTIFICATION_UNAVAILABLE` thay vì tạo tài khoản mà không gửi mã.
 
 ---
@@ -92,7 +92,7 @@ Hệ thống chính thức chốt phân chia 3 dịch vụ Express độc lập:
   2. `002_movie_showtime`: `movies`, `showtimes`, `prices` (Role B đã hoàn thiện schema chi tiết).
   3. `003_booking`: `showtime_seats`, `bookings`, `booking_seats`, `products`, `booking_items`, `payments`.
   4. `004_ticket`: `tickets`, `ticket_checkins`.
-- **Nguyên tắc:** Tuyệt đối không xóa hay sửa các migration cũ đã merge trên `main`. Mọi bổ sung mới (bảng `refresh_tokens`, `email_verifications`, ràng buộc phân quyền cụm rạp) sẽ được tạo qua migration timestamp tiếp theo, chạy sau bốn migration Foundation.
+- **Nguyên tắc:** Tuyệt đối không xóa hay sửa các migration cũ đã merge trên `main`. Mọi bổ sung mới (bảng `refresh_sessions`, `email_verification_tokens`, `staff_assignments`, các ràng buộc và bảng nghiệp vụ tiếp theo) được tạo qua migration timestamp tiếp theo, chạy sau bốn migration Foundation.
 
 ---
 
@@ -146,12 +146,12 @@ Một Issue phát triển chỉ được chuyển sang **Done** khi đáp ứng 
 | Mã | Vấn đề | Trạng thái hiện tại | Hướng xử lý | Phụ trách |
 |---|---|---|---|---|
 | R-01 | Kiến trúc 3 dịch vụ Express | **Đã giải quyết** | Đã chốt kiến trúc Core (3000), Payment (3001), Notification (3002) tại `architecture.md` | Cả nhóm |
-| R-02 | Auth routes thực tế lệch Contract | Đang xử lý | Thống nhất prefix `/api/v1/auth/*`; Role A cập nhật `auth.routes.js` | A |
+| R-02 | Auth routes thực tế lệch Contract | **Đã đồng bộ** | Đã thống nhất prefix `/api/v1/auth/*`; `auth.routes.js` đã dùng `/register` và `/login` | A |
 | R-03 | Quan hệ FK giữa các module | Đã kiểm soát | Giữ module Ticket tại Core Service để đảm bảo toàn vẹn dữ liệu FK | C/D |
 | R-04 | Cơ chế giữ ghế và chống trùng | **Đã thống nhất** | TTL 10 phút, kiểm tra nguyên tử tại DB, ghế đôi theo cặp | C |
 | R-05 | Tích hợp Booking → Payment → Ticket | **Đã thống nhất** | Đã chốt luồng 4 bước và header `X-Internal-Api-Key` | C/D |
-| R-06 | Phân quyền RBAC và Cinema scope | Đang triển khai | JWT 15m kèm authVersion; Staff/Manager bị ràng buộc phân công rạp hiện tại trong database | A/B/D |
-| R-07 | Kiểm thử, Cloud và Bằng chứng | Theo kế hoạch | Thiết lập test suite và lưu evidence theo từng Sprint | A/B/C/D |
-| R-08 | Phân công và Estimate | **Đã cập nhật** | Nghĩa (Role B) đã cập nhật đầy đủ trong `roles.md` | Cả nhóm |
+| R-06 | Phân quyền RBAC và Cinema scope | Đang triển khai | JWT 15m kèm authVersion; Staff/Manager bị ràng buộc phân công rạp hiện tại trong database. D-07 (`#88`) đã merge vào main | A/B/D |
+| R-07 | Kiểm thử, Cloud và Bằng chứng | **Đang triển khai & tích hợp** | Đã có staging Render & smoke evidence tại PR `#97` (`D-08`) và logging/security hardening tại PR `#98` (`D-09`), chờ hợp nhất và nghiệm thu E2E (`D-10` `#99`) | A/B/C/D |
+| R-08 | Phân công và Estimate | **Đang chốt kế hoạch 28 ngày** | `docs/roles.md` đã ghi nhận đủ 4 thành viên; Role D & Role B đã xác nhận khung kế hoạch **28 ngày**, chờ Role A & Role C xác nhận đồng bộ tại `#43`/`#100` | Cả nhóm |
 | R-09 | Sửa chung file gây conflict | Đã kiểm soát | Chia nhánh theo Issue, review kỹ trước khi merge | Cả nhóm |
 | R-10 | Hướng dẫn cài đặt và lockfile | Đã rà soát | Thống nhất dùng `npm ci` do lockfile đã có sẵn trong repo | A/D |

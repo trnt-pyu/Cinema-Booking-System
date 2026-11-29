@@ -22,5 +22,7 @@ describe('current user profile', () => {
     app.locals.jwtSecret = TEST_JWT_SECRET;
     const res = await request(app).get('/api/v1/users/me').set('Authorization', bearer({ userId: '11111111-1111-4111-8111-111111111111', role: 'customer' }));
     expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(res.body.error.details).toBeNull();
   });
 });
