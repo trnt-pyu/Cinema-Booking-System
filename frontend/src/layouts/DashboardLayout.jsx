@@ -13,7 +13,7 @@ export function DashboardLayout() {
   const [selectedCinemaId, setSelectedCinemaId] = useState('');
   const assignedCinemas = authUser?.cinemaIds || (authUser?.cinemaId ? [authUser.cinemaId] : []);
   const assignedCinemaId = assignedCinemas.includes(selectedCinemaId) ? selectedCinemaId : assignedCinemas[0] || null;
-  const { data: cinemas = [] } = useQuery({ queryKey: ['admin-users-cinemas'], queryFn: allCinemas, enabled: currentRole === 'manager' });
+  const { data: cinemas = [] } = useQuery({ queryKey: ['cinemas-all'], queryFn: allCinemas, enabled: currentRole === 'manager' });
   const location = useLocation();
 
   // Danh mục navigation phân nhóm theo module và vai trò
@@ -202,7 +202,7 @@ export function DashboardLayout() {
 
         {/* Dynamic Page Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet key={`${currentRole}:${assignedCinemaId || ''}`} context={{ currentRole, assignedCinemaId }} />
+          <Outlet key={`${currentRole}:${assignedCinemaId || ''}`} context={{ currentRole, assignedCinemaId, assignedCinemaIds: assignedCinemas }} />
         </main>
       </div>
     </div>

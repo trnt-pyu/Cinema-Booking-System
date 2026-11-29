@@ -53,6 +53,16 @@ test('A-07 scopes reports, showtime updates and prices to live assignments', asy
       assert.equal(created.status, 201);
       assert.equal((await patch(`/api/v1/prices/${outsidePrice.id}`, { amountVnd: 200 })).status, 403);
       assert.equal((await patch(`/api/v1/prices/${created.body.data.id}`, { amountVnd: 200 })).status, 200);
+      await trx('staff_assignments').insert({ user_id: manager, cinema_id: outside, role: 'manager' });
+      const allRevenue = await get('/api/v1/reports/revenue');
+      assert.equal(allRevenue.status, 200);
+      assert.equal(allRevenue.body.data.summary.totalRevenueVnd, 1000000);
+      const allOccupancy = await get('/api/v1/reports/occupancy');
+      assert.equal(allOccupancy.status, 200);
+      assert.deepEqual(new Set(allOccupancy.body.data.byShowtime.map((row) => row.showtimeId)), new Set([allowedShow, outsideShow]));
+      await trx('staff_assignments').where({ user_id: manager, cinema_id: outside }).del();
+      assert.equal((await get('/api/v1/reports/revenue')).body.data.summary.totalRevenueVnd, 100000);
+      assert.deepEqual((await get('/api/v1/reports/occupancy')).body.data.byShowtime.map((row) => row.showtimeId), [allowedShow]);
       await trx('staff_assignments').where({ user_id: manager, cinema_id: allowed }).del();
       assert.equal((await get(`/api/v1/reports/revenue?cinemaId=${allowed}`)).status, 403);
       assert.equal((await patch(`/api/v1/prices/${created.body.data.id}`, { amountVnd: 300 })).status, 403);

@@ -18,7 +18,7 @@ function getService(req) {
 function getUserScope(req) {
   return {
     role: req.user?.role ?? null,
-    cinemaId: req.user?.cinemaIds?.[0] ?? req.user?.cinemaId ?? null,
+    cinemaId: req.user?.cinemaId ?? null,
     cinemaIds: req.user?.cinemaIds,
   };
 }
