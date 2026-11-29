@@ -47,13 +47,40 @@ paths:
                         role: { type: string, enum: [customer, staff, manager, admin] }
                         emailVerified: { type: boolean }
                         cinemaIds: { type: array, items: { type: string, format: uuid } }
-                  page: { type: integer }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      totalPages: { type: integer }
         "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
         "403": { description: Không có quyền quản trị }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+    post:
+      summary: Admin tạo tài khoản Staff và gửi mã xác thực email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password, cinemaIds]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, format: password }
+                cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        "201": { description: Tài khoản Staff chưa xác thực đã được tạo và mã OTP đã được gửi }
+        "400": { description: Dữ liệu hoặc rạp không hợp lệ }
+        "401": { description: Token không hợp lệ }
+        "403": { description: Không có quyền quản trị }
+        "409": { description: Email đã tồn tại }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
   /api/v1/admin/users/{id}:
     put:
-      summary: Cập nhật vai trò và thay thế danh sách phân công rạp (Admin)
+      summary: Cập nhật vai trò và phân công; đổi role thu hồi refresh sessions (Admin)
       parameters:
         - in: path
           name: id
@@ -74,6 +101,31 @@ paths:
         "200": { description: Đã cập nhật vai trò và phân công }
         "400": { description: Dữ liệu hoặc rạp không hợp lệ }
         "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
+        "403": { description: Không có quyền hoặc tự thay đổi tài khoản }
+        "404": { description: Không tìm thấy người dùng }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+    patch:
+      summary: Cập nhật một phần vai trò hoặc phân công rạp
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                role: { type: string, enum: [customer, staff, manager, admin] }
+                cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        "200": { description: Đã cập nhật quyền hoặc phân công }
+        "400": { description: Dữ liệu không hợp lệ }
+        "401": { description: Token không hợp lệ }
         "403": { description: Không có quyền hoặc tự thay đổi tài khoản }
         "404": { description: Không tìm thấy người dùng }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }

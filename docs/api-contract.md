@@ -91,10 +91,12 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 1. **Khách hàng & Quản trị viên (Client $\rightarrow$ Server):**
    - Header: `Authorization: Bearer <ACCESS_TOKEN>`
    - Access Token có thời hạn **15 phút**, Refresh Token có thời hạn **7 ngày** (kèm cơ chế rotation).
-   - Với A-07, khi role thay đổi, access token mang role cũ bị từ chối. Refresh token còn hợp lệ không bị thu hồi chỉ vì đổi role: khi refresh, access token mới dùng role hiện tại trong database; phân công rạp cũng được đọc lại từ database ở request tiếp theo. Client xóa cache dữ liệu khi nhận thấy role hoặc danh sách rạp thay đổi.
+   - Với A-07, khi role thay đổi, access token mang role cũ bị từ chối. Khi Admin đổi role, các refresh session của tài khoản bị thu hồi và người dùng phải đăng nhập lại. Phân công rạp được đọc lại từ database ở request tiếp theo. Client xóa cache dữ liệu khi nhận thấy role hoặc danh sách rạp thay đổi.
 2. **Giao tiếp nội bộ (Service $\rightarrow$ Service):**
    - Header: `X-Internal-Api-Key: <INTERNAL_API_SECRET>`
    - Chỉ cho phép các dịch vụ Express nội bộ trong cụm Docker trao đổi với nhau.
+
+A-07: `AUTH_DATABASE_UNAVAILABLE` (503) báo lỗi xác minh quyền; `ADMIN_USER_DATABASE_UNAVAILABLE` (503) báo lỗi truy cập dữ liệu quản lý tài khoản.
 
 ---
 
@@ -113,8 +115,8 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `PATCH`  | `/api/v1/users/me`                | Authenticated          | Cập nhật hồ sơ cá nhân (tên, số điện thoại)                   |
 | `GET`    | `/api/v1/admin/users`             | Admin                  | A-07 draft: danh sách người dùng và các rạp được phân công (50 người/trang) |
 | `PUT`    | `/api/v1/admin/users/:id`         | Admin                  | A-07 draft: thay thế vai trò và danh sách rạp của tài khoản hiện có |
-| `POST`   | `/api/v1/admin/users`             | Admin                  | Đề xuất S-02, chưa triển khai trong A-07: tạo tài khoản Staff/Manager |
-| `PATCH`  | `/api/v1/admin/users/:id`         | Admin                  | Đề xuất S-02, chưa triển khai trong A-07 |
+| `POST`   | `/api/v1/admin/users`             | Admin                  | Tạo tài khoản Staff, phân công rạp và gửi OTP xác thực email |
+| `PATCH`  | `/api/v1/admin/users/:id`         | Admin                  | Cập nhật một phần vai trò hoặc danh sách rạp |
 | `GET`    | `/api/v1/cinemas`                 | Public                 | Lấy danh sách cụm rạp (phân trang `page`, `limit`, tìm kiếm `q`) |
 | `POST`   | `/api/v1/cinemas`                 | Admin                  | Thêm mới cụm rạp                                              |
 | `GET`    | `/api/v1/cinemas/:id`             | Public                 | Chi tiết cụm rạp                                              |
@@ -127,6 +129,8 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `DELETE` | `/api/v1/rooms/:id`               | Admin                  | Xóa phòng chiếu (chặn khi đã có lịch chiếu)                   |
 | `GET`    | `/api/v1/rooms/:roomId/seats`     | Public                 | Lấy sơ đồ cấu hình ghế của phòng                              |
 | `PUT`/`POST` | `/api/v1/rooms/:roomId/seats` | Admin                  | Thay thế ma trận ghế (`standard`, `vip`, `couple`); chặn khi phòng đã có lịch chiếu |
+
+`POST /api/v1/admin/users` nhận `{ "email", "password", "cinemaIds" }` để tạo Staff. Admin đặt mật khẩu ban đầu và phải chuyển riêng cho nhân viên qua kênh an toàn; hệ thống gửi mã OTP đến email nhân viên, tài khoản chỉ đăng nhập được sau khi xác thực. Email trùng trả `409`; email không gửi được trả `503` và không lưu tài khoản. Danh sách `cinemaIds` có thể rỗng và chỉ chứa rạp hợp lệ.
 
 Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đối ứng trong cùng payload; hai ghế phải liên kết hai chiều trong cùng phòng. Contract không yêu cầu hai ghế cùng hàng hoặc liền kề. Ghế thường/VIP không có `couplePairId`. Các ghế cũ chưa được ghép cần cấu hình lại trước khi hỗ trợ đặt ghế đôi.
 

@@ -81,7 +81,10 @@ export async function authenticate(req, res, next) {
       // A single cinema is a safe default; null lets consumers handle multiple assignments.
       user.cinemaId = user.cinemaIds.length === 1 ? user.cinemaIds[0] : null;
     }
-  } catch {
+  } catch (error) {
+    if (error?.code === '22P02' && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(user.userId))) {
+      return sendError(res, 401, 'UNAUTHORIZED', 'Access token không hợp lệ.');
+    }
     return sendError(res, 503, 'AUTH_DATABASE_UNAVAILABLE', 'Không thể xác minh quyền tài khoản.');
   }
   req.user = user;

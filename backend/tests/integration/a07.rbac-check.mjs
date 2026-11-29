@@ -21,13 +21,16 @@ scopeApp.locals.db = db;
 scopeApp.locals.jwtSecret = TEST_JWT_SECRET;
 scopeApp.get('/test-scope', authenticate, (req, res) => res.json(req.user));
 let reportCinema;
-app.set('reportService', new ReportService({ getRevenueData: async ({ cinemaId }) => { reportCinema = cinemaId; return []; } }));
+app.set('reportService', new ReportService({ getRevenueData: async ({ cinemaIds }) => { reportCinema = cinemaIds?.[0]; return []; } }));
 
 test('A-07 assignments, forged scopes and revoked roles', async (t) => {
   const admin = 'abcdefab-cdef-4abc-8def-abcdefabcdef', manager = randomUUID(), customer = randomUUID(), secondAdmin = randomUUID();
   const a = randomUUID(), b = randomUUID(), foreign = randomUUID();
   const room = randomUUID(), movie = randomUUID();
+  const staffEmail = `${randomUUID()}@example.test`;
+  let verificationCode;
   t.after(async () => {
+    await db('users').where({ email: staffEmail }).delete();
     await db('users').whereIn('id', [admin, manager, customer, secondAdmin]).delete();
     const showtimes = await db('showtimes').where({ room_id: room }).select('id');
     await db('prices').whereIn('showtime_id', showtimes.map((item) => item.id)).delete();
@@ -49,6 +52,21 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
   assert.equal((await request(app).put(`${api}/${admin.toUpperCase()}`).set('Authorization', adminToken).send({ role: 'customer', cinemaIds: [] })).status, 403);
   assert.equal((await db('users').where({ id: admin }).first('role')).role, 'admin');
   assert.equal((await request(app).get(api).set('Authorization', customerToken)).status, 403);
+  app.locals.authService = createAuthService(db, { jwtSecret: TEST_JWT_SECRET });
+  assert.equal((await request(app).post(api).set('Authorization', adminToken).send({ email: staffEmail, password: 'Password1', cinemaIds: [a] })).status, 503);
+  assert.equal(await db('users').where({ email: staffEmail }).first(), undefined);
+  app.locals.authService = createAuthService(db, { jwtSecret: TEST_JWT_SECRET, sendVerificationCode: async ({ code }) => { verificationCode = code; } });
+  const staffInput = { email: staffEmail, password: 'Password1', cinemaIds: [a, b] };
+  assert.equal((await request(app).post(api).set('Authorization', customerToken).send(staffInput)).status, 403);
+  const createdStaff = await request(app).post(api).set('Authorization', adminToken).send(staffInput);
+  assert.equal(createdStaff.status, 201);
+  assert.equal(createdStaff.body.data.emailVerified, false);
+  assert.equal((await app.locals.authService.login(staffInput)).error, 'EMAIL_NOT_VERIFIED');
+  assert.deepEqual(new Set((await db('staff_assignments').where({ user_id: createdStaff.body.data.userId }).pluck('cinema_id'))), new Set([a, b]));
+  assert.equal((await request(app).post(api).set('Authorization', adminToken).send(staffInput)).status, 409);
+  assert.equal((await app.locals.authService.verifyEmail({ email: staffEmail, code: verificationCode })).emailVerified, true);
+  assert.ok((await app.locals.authService.login(staffInput)).refreshToken);
+
   assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'manager', cinemaIds: [a, b] })).status, 200);
   const list = await request(app).get(api).set('Authorization', adminToken);
   assert.deepEqual(new Set(list.body.data.find((row) => row.id === manager).cinemaIds), new Set([a, b]));
@@ -72,13 +90,31 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
   const authService = createAuthService(db, { jwtSecret: TEST_JWT_SECRET });
   const session = await authService.login({ email: `${manager}@example.test`, password });
   assert.ok(session.refreshToken);
-  assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'customer', cinemaIds: [] })).status, 200);
+  assert.equal((await request(app).patch(`${api}/${manager}`).set('Authorization', adminToken).send({ cinemaIds: [a, b] })).status, 200);
+  const unchangedRole = await authService.refresh({ refreshToken: session.refreshToken, userId: manager });
+  assert.ok(unchangedRole.refreshToken);
+  assert.equal((await request(app).patch(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'customer' })).status, 200);
   assert.equal((await request(app).get('/api/v1/reports/revenue').set('Authorization', managerToken)).status, 401);
-  const refreshed = await authService.refresh({ refreshToken: session.refreshToken, userId: manager });
-  const profile = await request(app).get('/api/v1/users/me').set('Authorization', `Bearer ${refreshed.accessToken}`);
-  assert.equal(profile.status, 200);
-  assert.equal(profile.body.data.role, 'customer');
-  assert.equal((await request(app).get('/api/v1/reports/revenue').set('Authorization', `Bearer ${refreshed.accessToken}`)).status, 403);
+  const refreshed = await authService.refresh({ refreshToken: unchangedRole.refreshToken, userId: manager });
+  assert.deepEqual(refreshed, { error: 'UNAUTHORIZED' });
+  const customerSession = await authService.login({ email: `${manager}@example.test`, password });
+  assert.ok(customerSession.refreshToken);
+  assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'manager', cinemaIds: [a] })).status, 200);
+  assert.deepEqual(await authService.refresh({ refreshToken: customerSession.refreshToken, userId: manager }), { error: 'UNAUTHORIZED' });
+  const newSession = await authService.login({ email: `${manager}@example.test`, password });
+  assert.ok(newSession.refreshToken);
+  assert.equal((await request(app).get('/api/v1/users/me').set('Authorization', `Bearer ${newSession.accessToken}`)).body.data.role, 'manager');
+  const [roleChange, racingRefresh] = await Promise.all([
+    request(app).patch(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'staff' }),
+    authService.refresh({ refreshToken: newSession.refreshToken, userId: manager }),
+  ]);
+  assert.equal(roleChange.status, 200);
+  if (racingRefresh.refreshToken) {
+    assert.deepEqual(await authService.refresh({ refreshToken: racingRefresh.refreshToken, userId: manager }), { error: 'UNAUTHORIZED' });
+  } else {
+    assert.equal(racingRefresh.error, 'UNAUTHORIZED');
+  }
+
   assert.equal((await request(app).put(`${api}/${admin}`).set('Authorization', adminToken).send({ role: 'customer', cinemaIds: [] })).status, 403);
   assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'staff', cinemaIds: [randomUUID()] })).status, 400);
   await db('users').insert({ id: secondAdmin, email: `${secondAdmin}@example.test`, password_hash: 'test', email_verified: true, role: 'admin' });
