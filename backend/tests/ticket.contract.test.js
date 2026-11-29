@@ -6,6 +6,8 @@ import {
   sampleConfirmedBooking,
   isConfirmedBookingPayload,
   canTransitionTicket,
+  CANCELLATION_INTENT_STATUS,
+  CANCELLATION_INTENT_CHECKIN_BLOCKING_STATUSES,
 } from '../src/modules/ticket/ticket.contract.js';
 
 describe('D-03 Ticket contract', () => {
@@ -75,5 +77,16 @@ describe('D-03 Ticket contract', () => {
     expect(
       canTransitionTicket(TICKET_STATUS.VALID, TICKET_STATUS.VALID),
     ).toBe(false);
+  });
+
+  it('defines durable cancellation intent states', () => {
+    expect(CANCELLATION_INTENT_STATUS.REFUND_PENDING).toBe('refund_pending');
+    expect(CANCELLATION_INTENT_STATUS.REFUNDED).toBe('refunded');
+    expect(CANCELLATION_INTENT_STATUS.FAILED).toBe('failed');
+    expect(CANCELLATION_INTENT_STATUS.COMPLETED).toBe('completed');
+    expect(CANCELLATION_INTENT_CHECKIN_BLOCKING_STATUSES).toEqual([
+      CANCELLATION_INTENT_STATUS.REFUND_PENDING,
+      CANCELLATION_INTENT_STATUS.REFUNDED,
+    ]);
   });
 });

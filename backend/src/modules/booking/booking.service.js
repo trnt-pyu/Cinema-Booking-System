@@ -31,11 +31,15 @@ export class BookingService {
     };
   }
 
-  async createBooking(payload, customer = null) {
+  async createBooking(payload, customer = null, idempotencyKey = null) {
     if (!customer && !payload.guestInfo) {
       throw new BookingError(401, 'UNAUTHORIZED', 'Customer cần đăng nhập hoặc cung cấp guestInfo.');
     }
 
-    return this.repository.createSeatHold(payload, customer);
+    return this.repository.createSeatHold({ ...payload, idempotencyKey }, customer);
+  }
+
+  async releaseBookingHold(bookingId, actor = {}) {
+    return this.repository.releaseSeatHold(bookingId, actor);
   }
 }

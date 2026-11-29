@@ -12,6 +12,8 @@ if (!connection || new URL(connection).pathname !== '/cinema_test') {
 }
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 4 } });
 const delivered = [];
+const origin = 'http://localhost:5173';
+const cookieOf = (res) => res.headers['set-cookie'][0].split(';')[0];
 const app = createApp({ database: db });
 app.locals.authService = createAuthService(db, {
   jwtSecret: 'a03-ci-secret-not-real',
@@ -37,7 +39,7 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   const duplicate = await request(app).post('/api/v1/auth/register').send({ email, password });
   assert.equal(duplicate.status, 409);
 
-  const earlyLogin = await request(app).post('/api/v1/auth/login').send({ email, password });
+  const earlyLogin = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password });
   assert.equal(earlyLogin.status, 403);
   assert.equal(earlyLogin.body.error.code, 'EMAIL_NOT_VERIFIED');
 
@@ -57,24 +59,26 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   assert.equal(reusedCode.status, 400);
   assert.equal(reusedCode.body.error.code, 'INVALID_CODE');
 
-  const login = await request(app).post('/api/v1/auth/login').send({ email, password });
+  const login = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password });
   assert.equal(login.status, 200);
   assert.ok(login.body.data.accessToken);
-  assert.ok(login.body.data.refreshToken);
+  assert.ok(cookieOf(login));
+  assert.equal(login.body.data.refreshToken, undefined);
   assert.ok(!('password_hash' in login.body.data));
   assert.ok(!('sessionId' in login.body.data));
 
-  const wrongPassword = await request(app).post('/api/v1/auth/login').send({ email, password: 'WrongPassword1' });
+  const wrongPassword = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password: 'WrongPassword1' });
   assert.equal(wrongPassword.status, 401);
 
-  const refresh = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: login.body.data.refreshToken });
+  const refresh = await request(app).post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', cookieOf(login)).set('X-Session-User', login.body.data.userId);
   assert.equal(refresh.status, 200);
-  assert.ok(refresh.body.data.refreshToken);
+  assert.ok(cookieOf(refresh));
+  assert.equal(refresh.body.data.refreshToken, undefined);
 
-  const logout = await request(app).post('/api/v1/auth/logout').send({ refreshToken: refresh.body.data.refreshToken });
+  const logout = await request(app).post('/api/v1/auth/logout').set('Origin', origin).set('Cookie', cookieOf(refresh)).set('X-Session-User', login.body.data.userId);
   assert.equal(logout.status, 200);
   assert.equal(logout.body.data.loggedOut, true);
 
-  const reuse = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: login.body.data.refreshToken });
+  const reuse = await request(app).post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', cookieOf(login)).set('X-Session-User', login.body.data.userId);
   assert.equal(reuse.status, 401);
 });

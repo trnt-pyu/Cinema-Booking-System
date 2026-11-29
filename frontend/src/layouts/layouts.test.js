@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { describe, it, expect } from 'vitest';
 import { PublicLayout } from './PublicLayout.jsx';
 import { DashboardLayout } from './DashboardLayout.jsx';
@@ -44,5 +45,15 @@ describe('Shared Layouts (Role B)', () => {
     // Role D subroutes
     expect(childPaths).toContain('checkin');
     expect(childPaths).toContain('system');
+  });
+
+  it('preserves lazy-loaded public routes for Auth/Cinema, Booking, and Ticket flows', () => {
+    const publicRoute = routes[0];
+    for (const routePath of ['/cinemas', '/booking/demo', '/tickets', '/tickets/detail', '/ui-showcase']) {
+      const match = publicRoute.children.find((c) => c.path === routePath);
+      expect(match).toBeDefined();
+      expect(match.element.type).toBe(Suspense);
+      expect(match.element.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));
+    }
   });
 });

@@ -1,0 +1,90 @@
+
+> cinema-frontend@0.1.0 test:ci
+> vitest run
+
+
+ RUN  v4.1.12 D:/Cinema-Booking-System/frontend
+
+ ✓ src/components/dialog.test.jsx (6 tests) 1110ms
+     ✓ names and describes the dialog, traps focus and restores it on Escape  593ms
+ ✓ src/features/booking/SeatMap.test.jsx (18 tests) 1408ms
+     ✓ renders the supplied availability contract and disables held and sold seats  323ms
+ ✓ src/features/movies/search.keyboard.test.jsx (3 tests) 2147ms
+   ✓ keeps the active option visible and reopens on ArrowDown after Escape  1003ms
+   ✓ shows an error alert instead of empty state when autocomplete search fails  447ms
+   ✓ omits aria-controls when autocomplete dropdown has no listbox options  693ms
+ ✓ src/app/router.integration.test.jsx (1 test) 1777ms
+   ✓ keeps a verified ticket and QR data between lazy routes and discards it on reload  1774ms
+ ✓ src/features/auth/auth.ui.test.jsx (5 tests) 2082ms
+     ✓ clears login password when navigating to registration  417ms
+     ✓ revokes the new refresh session if loading the profile fails  643ms
+     ✓ logs in using the API and rejects a customer from the admin page  612ms
+ ✓ src/lib/format.test.js (3 tests) 79ms
+ ✓ src/components/design-system.test.jsx (4 tests) 50ms
+ ✓ src/features/cinema/cinema.ui.test.jsx (3 tests) 3309ms
+     ✓ creates a cinema through the API with the logged in bearer token  1323ms
+     ✓ confirms cinema deletion through the shared dialog  858ms
+     ✓ creates a reciprocal couple pair in the seat layout  1125ms
+ ✓ src/features/admin/admin.test.jsx (25 tests) 3952ms
+       ✓ renders accessible DialogDescription and dvh sizing on all 4 Role B admin modals without Radix warnings  1569ms
+       ✓ renders inline validation errors on AdminMoviesPage releaseDate and AdminShowtimesPage invalid inputs without crashing  1043ms
+       ✓ submits showtime startsAt as Asia/Ho_Chi_Minh (UTC+7) ISO even when browser timezone is UTC  701ms
+ ✓ src/features/cinema/cinema.api.test.js (2 tests) 18ms
+ ✓ src/features/auth/auth.api.test.js (2 tests) 30ms
+ ✓ src/features/tickets/ticket.api.test.js (3 tests) 17ms
+ ✓ src/app/AppProviders.test.jsx (2 tests) 354ms
+   ✓ renders ticket lookup and redirects direct unverified ticket detail  335ms
+ ✓ src/features/tickets/ticket.routes.test.jsx (3 tests) 241ms
+ ✓ src/layouts/layouts.test.js (4 tests) 10ms
+ ✓ src/features/auth/auth.cookie-session.test.jsx (2 tests) 52ms
+ ✓ src/features/movies/movies.test.jsx (18 tests) 559ms
+       ✓ preserves close button right padding and accessible description on Trailer dialog with long title  462ms
+ ✓ src/features/auth/auth.session.test.jsx (2 tests) 33ms
+
+ Test Files  18 passed (18)
+      Tests  106 passed (106)
+   Start at  00:36:39
+   Duration  14.62s (transform 3.53s, setup 0ms, import 31.79s, tests 17.23s, environment 32.49s)
+
+
+> cinema-frontend@0.1.0 build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 2417 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                               1.48 kB │ gzip:   0.78 kB
+dist/assets/index-DZySxHoX.css               58.95 kB │ gzip:  10.71 kB
+dist/assets/jsx-runtime-BZi9cxqW.js           0.43 kB │ gzip:   0.30 kB
+dist/assets/CinemaPlaceholder-LVTAv7k0.js     0.46 kB │ gzip:   0.35 kB
+dist/assets/rolldown-runtime-WkwZ5CU-.js      0.59 kB │ gzip:   0.36 kB
+dist/assets/EmptyState-DcIhd-sw.js            0.97 kB │ gzip:   0.59 kB
+dist/assets/select-BHwiXJYa.js                0.97 kB │ gzip:   0.56 kB
+dist/assets/input-Cs98fNlQ.js                 0.97 kB │ gzip:   0.57 kB
+dist/assets/card-BevBUpZR.js                  1.13 kB │ gzip:   0.45 kB
+dist/assets/format-Db7CbIeE.js                1.46 kB │ gzip:   0.70 kB
+dist/assets/useMutation-BLtQ1fve.js           2.40 kB │ gzip:   1.01 kB
+dist/assets/TicketDetailPage-Cu3SMYb7.js      2.81 kB │ gzip:   1.33 kB
+dist/assets/AdminPlaceholder-BNRl4KQ0.js      3.73 kB │ gzip:   1.21 kB
+dist/assets/TicketLookupPage-CTAQYoQf.js      4.25 kB │ gzip:   1.80 kB
+dist/assets/AuthPages-DuY2-2F2.js             4.89 kB │ gzip:   2.09 kB
+dist/assets/DashboardLayout-CcMVJtVL.js       7.11 kB │ gzip:   2.40 kB
+dist/assets/react-BbggMMhK.js                 7.87 kB │ gzip:   3.01 kB
+dist/assets/SeatMapPreview-DBVIi5Yx.js        8.02 kB │ gzip:   3.07 kB
+dist/assets/movie.api-DyK6WVp_.js             9.09 kB │ gzip:   3.15 kB
+dist/assets/AdminPricesPage-6vud5fIF.js      11.17 kB │ gzip:   3.06 kB
+dist/assets/AdminCinemaPages-CGSqhDCJ.js     11.37 kB │ gzip:   3.86 kB
+dist/assets/MovieListPage-BHtvK9AP.js        11.42 kB │ gzip:   3.56 kB
+dist/assets/MovieDetailPage-BmvzM_Vs.js      11.71 kB │ gzip:   3.97 kB
+dist/assets/AdminReportsPage-D8GFBh6X.js     15.05 kB │ gzip:   3.75 kB
+dist/assets/UiShowcase-Bnd9SgRe.js           16.13 kB │ gzip:   4.75 kB
+dist/assets/AdminMoviesPage-CkMCB1Wl.js      17.23 kB │ gzip:   4.49 kB
+dist/assets/AdminShowtimesPage-C2TSYm1r.js   18.11 kB │ gzip:   4.81 kB
+dist/assets/dialog-BUCjJCMX.js               41.02 kB │ gzip:  13.90 kB
+dist/assets/hooks-C8UCDd19.js                74.22 kB │ gzip:  24.46 kB
+dist/assets/schemas-AacwmihZ.js             116.89 kB │ gzip:  35.65 kB
+dist/assets/index-Co8hNuUu.js               344.79 kB │ gzip: 107.36 kB
+
+✓ built in 1.60s
