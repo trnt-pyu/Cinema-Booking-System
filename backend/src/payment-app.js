@@ -24,6 +24,21 @@ export function createPaymentApp({
     credentials: true,
   }));
   app.use(express.json({ limit: '100kb' }));
+  app.use((error, _req, res, next) => {
+    if (error?.type === 'entity.parse.failed') {
+      res.set('Cache-Control', 'no-store');
+      return res.status(400).json({
+        error: { code: 'INVALID_JSON', message: 'Invalid JSON body.', details: null },
+      });
+    }
+    if (error?.type === 'entity.too.large') {
+      res.set('Cache-Control', 'no-store');
+      return res.status(413).json({
+        error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large.', details: null },
+      });
+    }
+    return next(error);
+  });
 
   app.get('/api/v1/health', (_req, res) => {
     res.json({ status: 'ok', service: 'cinema-payment', phase: 'foundation' });
