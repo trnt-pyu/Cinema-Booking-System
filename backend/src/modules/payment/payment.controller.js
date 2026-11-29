@@ -24,11 +24,11 @@ function sendError(res, status, code, message, details = null) {
   return res.status(status).json({ error: { code, message, details } });
 }
 
-function handleError(req, res, error) {
+function handleError(_req, res, error) {
   if (error instanceof PaymentServiceError) {
     return sendError(res, error.status, error.code, error.message);
   }
-  console.error('Payment request failed:', error);
+  console.error('Payment request failed:', error?.name || 'INTERNAL_SERVER_ERROR');
   return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Payment request could not be processed.');
 }
 
