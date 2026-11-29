@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { randomUUID } from 'node:crypto';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import request from 'supertest';
 import knex from 'knex';
 import { createApp } from '../../src/app.js';
@@ -23,12 +23,15 @@ app.locals.authService = createAuthService(db, {
   sendVerificationCode: async (message) => delivered.push(message),
 });
 
+after(async () => {
+  await db.destroy();
+});
+
 test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', async (t) => {
   const email = `a03-${randomUUID()}@example.test`;
   const password = 'Password1';
   t.after(async () => {
     await db('users').where({ email }).del();
-    await db.destroy();
   });
 
   const register = await request(app).post('/api/v1/auth/register').send({ email, password });
