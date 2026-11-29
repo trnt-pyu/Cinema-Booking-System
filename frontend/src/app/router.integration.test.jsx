@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AppProviders } from './AppProviders.jsx';
 import { routes } from './router.jsx';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup(path) {
   return render(<AppProviders queryClient={new QueryClient()}><RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} /></AppProviders>);
 }
@@ -70,7 +70,8 @@ it('opens the real seat snapshot for the showtime selected on the movie page', a
     if (path.includes('/showtimes?')) {
       return { ok: true, json: async () => ({ data: [{
         id: showtimeId, cinemaId: 'cinema', cinemaName: 'Rạp thử', roomName: 'Phòng 1',
-        startsAt: '2027-01-01T10:00:00Z', endsAt: '2027-01-01T12:00:00Z', prices: [],
+        startsAt: new Date(Date.now() + 3_600_000).toISOString(),
+        endsAt: new Date(Date.now() + 7_200_000).toISOString(), prices: [],
       }] }) };
     }
     if (path.includes(`/movies/${movieId}`)) {
@@ -78,6 +79,7 @@ it('opens the real seat snapshot for the showtime selected on the movie page', a
     }
     return { ok: true, json: async () => ({ data: [] }) };
   });
+
   vi.stubGlobal('fetch', fetchMock);
   const user = userEvent.setup();
   setup(`/movies/${movieId}`);
@@ -89,4 +91,38 @@ it('opens the real seat snapshot for the showtime selected on the movie page', a
     expect.objectContaining({ cache: 'no-store' }),
   );
   expect(screen.getByText(/chưa giữ ghế hoặc tạo đơn đặt vé/)).toBeTruthy();
+});
+
+it('blocks started showtimes at render and click time and does not invent a price', async () => {
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  const movieId = '11111111-1111-4111-8111-111111111111';
+  const fetchMock = vi.fn(async (url) => {
+    const path = String(url);
+    if (path.includes('/showtimes?')) {
+      return { ok: true, json: async () => ({ data: [
+        { id: 'past', startsAt: new Date(now - 1).toISOString(), endsAt: new Date(now + 60000).toISOString(), prices: [] },
+        { id: 'boundary', startsAt: new Date(now).toISOString(), endsAt: new Date(now + 60000).toISOString(), prices: [] },
+        { id: 'future', startsAt: new Date(now + 10000).toISOString(), endsAt: new Date(now + 60000).toISOString(), prices: [] },
+        { id: 'zero', startsAt: new Date(now + 60000).toISOString(), endsAt: new Date(now + 120000).toISOString(), prices: [{ amountVnd: 0 }] },
+      ] }) };
+    }
+    if (path.includes(`/movies/${movieId}`)) {
+      return { ok: true, json: async () => ({ data: { id: movieId, title: 'Phim thử', status: 'now_showing' } }) };
+    }
+    return { ok: true, json: async () => ({ data: [] }) };
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  setup(`/movies/${movieId}`);
+
+  expect((await screen.findByTestId('showtime-slot-past')).disabled).toBe(true);
+  expect(screen.getByTestId('showtime-slot-boundary').disabled).toBe(true);
+  const future = screen.getByTestId('showtime-slot-future');
+  expect(future.disabled).toBe(false);
+  expect(within(future).getByText('Chưa có giá')).toBeTruthy();
+  expect(within(screen.getByTestId('showtime-slot-zero')).getByText(/Từ 0/)).toBeTruthy();
+  clock.mockReturnValue(now + 10000);
+  fireEvent.click(future);
+  expect(future.disabled).toBe(true);
+  expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/seats'))).toBe(false);
 });

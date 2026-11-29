@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { ErrorState } from '@/components/common/ErrorState';
+import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingState } from '@/components/common/LoadingState';
 import { SeatMap, SeatMapLegend, SelectedSeatsSummary } from './SeatMap.jsx';
 import { getShowtimeSeats } from './seat-map.api.js';
@@ -19,6 +20,10 @@ function ShowtimeSeatMap({ showtimeId }) {
     refetchIntervalInBackground: false,
   });
 
+  useEffect(() => {
+    if (seats?.length === 0) setSelectedSeatIds([]);
+  }, [seats]);
+
   return (
     <section className="mx-auto max-w-5xl space-y-6">
       <header className="space-y-2">
@@ -31,16 +36,20 @@ function ShowtimeSeatMap({ showtimeId }) {
         </Link>
       </header>
 
-      {isError ? (
+      {isPending || (isFetching && !seats) ? (
+        <LoadingState message="Đang tải sơ đồ ghế..." />
+      ) : isError ? (
         <ErrorState
           title="Không thể tải sơ đồ ghế"
-          message={error.status === 404
+          message={error.status === 400
+            ? 'Mã suất chiếu không hợp lệ.'
+            : error.status === 404
             ? 'Suất chiếu không tồn tại hoặc không còn mở bán.'
             : 'Không thể cập nhật trạng thái ghế. Vui lòng thử lại.'}
-          onRetry={() => refetch()}
+          onRetry={error.status === 400 ? undefined : () => refetch()}
         />
-      ) : isPending || (isFetching && !seats) ? (
-        <LoadingState message="Đang tải sơ đồ ghế..." />
+      ) : seats.length === 0 ? (
+        <EmptyState title="Chưa có sơ đồ ghế" description="Hiện chưa có ghế nào để hiển thị." />
       ) : (
         <>
           <div className="flex items-center justify-between gap-4">

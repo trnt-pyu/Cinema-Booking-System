@@ -1,4 +1,5 @@
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './auth.cookie.js';
+import { validationDetails } from '../../utils/validation.js';
 import {
   loginSchema,
   logoutSchema,
@@ -7,13 +8,6 @@ import {
   sessionUserSchema,
   verifyEmailSchema,
 } from './auth.validation.js';
-
-function validationDetails(error) {
-  return error.issues.map((issue) => ({
-    field: issue.path.join('.'),
-    message: issue.message,
-  }));
-}
 
 function sendValidationError(res, error) {
   return res.status(400).json({

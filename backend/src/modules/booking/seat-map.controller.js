@@ -1,4 +1,5 @@
-import { showtimeIdParamSchema } from '../showtime/showtime.schema.js';
+import { validationDetails } from '../../utils/validation.js';
+import { showtimeIdParamSchema } from './seat-map.schema.js';
 import { SeatMapRepository } from './seat-map.repository.js';
 import { SeatMapService } from './seat-map.service.js';
 
@@ -18,10 +19,7 @@ export async function getShowtimeSeatsHandler(req, res) {
       error: {
         code: 'VALIDATION_ERROR',
         message: 'Dữ liệu gửi lên không hợp lệ.',
-        details: parsed.error.issues.map((issue) => ({
-          field: issue.path.join('.'),
-          message: issue.message,
-        })),
+        details: validationDetails(parsed.error),
       },
     });
   }

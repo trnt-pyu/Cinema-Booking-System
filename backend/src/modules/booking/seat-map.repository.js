@@ -24,7 +24,6 @@ export class SeatMapRepository {
           .andOn('prices.seat_type', '=', 'seats.seat_type');
       })
       .select(
-        'showtimes.id as showtime_id',
         'seats.id as seat_id',
         'seats.row_label',
         'seats.seat_number',
@@ -38,7 +37,7 @@ export class SeatMapRepository {
           CASE
             WHEN showtime_seats.status = 'sold' THEN 'sold'
             WHEN showtime_seats.status = 'held'
-              AND showtime_seats.hold_expires_at > CURRENT_TIMESTAMP THEN 'held'
+              AND showtime_seats.hold_expires_at > clock_timestamp() THEN 'held'
             ELSE 'available'
           END AS seat_status
         `),
@@ -55,7 +54,6 @@ export class SeatMapRepository {
     }
 
     return {
-      showtimeId: rows[0].showtime_id,
       seats: rows
         .filter((row) => row.seat_id)
         .map((row) => ({

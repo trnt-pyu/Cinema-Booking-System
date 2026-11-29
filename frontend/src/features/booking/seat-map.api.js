@@ -16,7 +16,19 @@ export async function getShowtimeSeats(showtimeId, signal) {
     cache: 'no-store',
   });
   if (!response.ok) {
-    const error = new Error(`HTTP ${response.status}`);
+    let body;
+    try {
+      body = await response.json();
+    } catch (cause) {
+      if (!(cause instanceof SyntaxError)) throw cause;
+      const error = new Error(`Invalid error response (HTTP ${response.status})`, { cause });
+      error.status = response.status;
+      throw error;
+    }
+    const validError = typeof body?.error?.code === 'string'
+      && typeof body.error.message === 'string';
+    const error = new Error(validError ? body.error.message : `Invalid error response (HTTP ${response.status})`);
+    if (validError) error.code = body.error.code;
     error.status = response.status;
     throw error;
   }
