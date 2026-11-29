@@ -24,12 +24,12 @@ test('C-03: seat availability is read-only and hides expired hold ownership', as
   };
   t.after(async () => {
     try {
+      if (fixture.bookingId) await db('bookings').where({ id: fixture.bookingId }).del();
       if (fixture.showtimeId) {
         await db('showtime_seats').where({ showtime_id: fixture.showtimeId }).del();
         await db('prices').where({ showtime_id: fixture.showtimeId }).del();
         await db('showtimes').where({ id: fixture.showtimeId }).del();
       }
-      if (fixture.bookingId) await db('bookings').where({ id: fixture.bookingId }).del();
       if (fixture.seatIds.length) await db('seats').whereIn('id', fixture.seatIds).del();
       if (fixture.movieId) await db('movies').where({ id: fixture.movieId }).del();
       if (fixture.roomId) await db('rooms').where({ id: fixture.roomId }).del();
