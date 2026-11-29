@@ -187,7 +187,7 @@ export async function applyPaymentResult(trx, result) {
     return { bookingId: booking.id, status: 'cancelled', ticketsIssued: 0, tickets: [] };
   }
 
-  const databaseTime = await trx.raw('SELECT NOW() AS now');
+  const databaseTime = await trx.raw('SELECT clock_timestamp() AS now');
   const now = new Date(databaseTime.rows[0].now).getTime();
   assertSeatsHeldByBooking(showtimeSeats, booking.id, now);
 
