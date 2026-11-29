@@ -1,0 +1,2 @@
+# Preserve raw QA reports, including original terminal formatting.
+*.txt -text -whitespace

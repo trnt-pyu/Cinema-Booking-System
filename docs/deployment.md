@@ -19,13 +19,58 @@ flowchart LR
   C -. SMTP when approved .-> M[Approved test SMTP provider]
 ```
 
-Render terminates HTTPS, the Docker web service binds `0.0.0.0:$PORT`. The SPA uses `/api/v1` and no development proxy or cross-origin cookie setup is needed. `deploy/staging/Dockerfile` is multi-stage and reuses both package locks; development Dockerfiles and `docker-compose.yml` are unchanged. No new dependencies are added to Role A/B/C application lockfiles. Swagger UI and YAML parser direct versions are pinned in the staging build only; their transitive npm dependencies are not separately locked. Swagger's served JSON is generated from `docs/openapi.yaml` at build time with a relative server URL; the tracked OpenAPI is not modified.
+Render terminates HTTPS, the Docker web service binds `0.0.0.0:$PORT`. The SPA uses `/api/v1` and no development proxy or cross-origin cookie setup is needed. `deploy/staging/Dockerfile` is multi-stage and reuses both package locks; development Dockerfiles and `docker-compose.yml` are unchanged. No new dependencies are added to Role A/B/C application lockfiles. Swagger UI and YAML parser have a dedicated package.json and package-lock.json under deploy/staging/swagger-deps; the Docker build uses npm ci. All three Node stages use node:22.22.0-alpine. Swagger's served JSON is generated from `docs/openapi.yaml` at build time with a relative server URL; the tracked OpenAPI is not modified.
 
-## 2. Development (unchanged)
+## 2. Development (S-02)
 
 The existing Compose actually runs `frontend`, `backend` and `db`; the old S-02 service names (`core-service`, `payment-service`, `notification-service`) describe the target architecture, not existing containers. Preserve the target architecture in `docs/architecture.md` and add separate services when their code is available. Do not run placeholder service commands.
 
-From repository root: `docker compose up -d --build` (existing dev services `frontend`, `backend`, `db`). Local UI `http://localhost:5173`; health `http://localhost:3000/api/v1/health`; readiness `http://localhost:3000/api/v1/ready`. Use `docker compose down` to stop without deleting the DB. Never run dev seed against cloud. D-02 evidence and workflow remain unchanged.
+The actual development Compose project is **cinema-foundation**. These are the defaults in docker-compose.yml and .env.example; they bind to loopback on the host.
+
+| Service | Container port | Host port | Persistent storage |
+|---|---:|---:|---|
+| db (PostgreSQL 17) | 5432 | 5433 | postgres_data -> /var/lib/postgresql/data |
+| backend (Core Express) | 3000 | 3000 | backend_node_modules -> /app/node_modules; source bind mount |
+| frontend (Vite SPA) | 5173 | 5173 | frontend_node_modules -> /app/node_modules; source bind mount |
+
+| Root .env key | Local default / purpose |
+|---|---|
+| POSTGRES_DB | cinema_dev |
+| POSTGRES_USER | cinema |
+| POSTGRES_PASSWORD | development-only password from .env.example; never reuse on cloud |
+| DB_PORT | 5433 |
+| BACKEND_PORT | 3000 |
+| FRONTEND_PORT | 5173 |
+
+The Compose backend constructs DATABASE_URL from the DB settings and host db:5432; FRONTEND_ORIGIN follows FRONTEND_PORT. The frontend uses API_PROXY_TARGET=http://backend:3000 and VITE_API_BASE_URL=/api/v1 on the Compose default network. For standalone backend use backend/.env.example, DATABASE_URL pointing to localhost:5433, exact FRONTEND_ORIGIN, separate AUTH_JWT_SECRET and AUTH_VERIFICATION_PEPPER, optional JWT issuer/audience, approved SMTP settings and any module-required runtime secrets. Never commit actual env files. Compose does not automatically forward arbitrary host secrets; review service environment before Auth testing.
+
+S-02 target architecture retains Core (3000), Payment (3001), Notification (3002), frontend (5173) and PostgreSQL (5432). Future independent services use private networking and reviewed service-discovery/internal authentication configuration; they are not running services in the current Compose file. Do not use fictional service names for current commands or hardcode internal API keys.
+
+From repository root (PowerShell, only in an approved development worktree):
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose config --quiet
+docker compose up -d --build
+docker compose ps
+docker compose exec -T backend npm run db:migrate
+docker compose exec -T backend npm run db:seed
+Invoke-RestMethod http://localhost:3000/api/v1/health
+Invoke-RestMethod http://localhost:3000/api/v1/ready
+Invoke-RestMethod http://localhost:3000/api/v1/movies
+```
+
+The backend startup already runs migrations and seed; the explicit commands above verify repeatability. Run only against the approved dev database. To check persistence, record a query before restart and compare after restart, using the configured POSTGRES_USER/POSTGRES_DB (defaults shown):
+
+```powershell
+$before = docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM movies'
+docker compose restart db backend
+# Wait until /api/v1/ready is healthy, then:
+$after = docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM movies'
+if ($before -ne $after) { throw 'Movie count changed after restart' }
+```
+
+Local UI: http://localhost:5173. Use docker compose logs --tail=60 backend for troubleshooting (redact secrets). Stop with docker compose down, never down -v on a shared dev database. Movie count is a basic dev smoke check, not the full D-08 snapshot test. D-02 evidence and workflow remain unchanged; never run dev seed against cloud.
 
 ## 3. Isolated production-image rehearsal
 
@@ -36,7 +81,7 @@ Windows PowerShell, repository root:
 node deploy/staging/local-qa.mjs "$env:TEMP/d08-local-smoke.txt"
 ```
 
-The review QA runner creates a fresh random Compose project, a temporary environment file outside the repository, a loopback-only free port and a fresh PostgreSQL volume. It never reads or overwrites the existing `.env.staging`. It verifies configuration, builds the production image, tests migration/seed and PostgreSQL operations, runs 16 HTTP checks at each of three phases, and verifies the full tracked row snapshot after web-only and web+database container recreation with seed disabled and verify-only migration mode. It removes only its own disposable Compose resources and temporary environment. A PASS report is written outside the repository only after all checks and cleanup succeed. On failure use a fresh report path; inspect the exact project named in output before any manual cleanup. For manual startup (without the complete report):
+The review QA runner creates a fresh random Compose project, a temporary environment file outside the repository, a loopback-only free port and a fresh PostgreSQL volume. It never reads or overwrites the existing `.env.staging`. It verifies configuration, builds the production image, tests migration/seed and PostgreSQL operations, runs expanded HTTP checks at each of three phases, and verifies the full tracked row snapshot after web-only and web+database container recreation with seed disabled and verify-only migration mode. It removes only its own disposable Compose resources and temporary environment. A PASS report is written outside the repository only after all checks and cleanup succeed. On failure use a fresh report path; inspect the exact project named in output before any manual cleanup. For manual startup (without the complete report):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File deploy/staging/New-D08LocalEnv.ps1
@@ -45,7 +90,7 @@ docker compose @d08 up -d --build --wait --wait-timeout 180
 node deploy/staging/smoke.mjs http://localhost:5580
 ```
 
-If `.env.staging` already exists, keep it; do not generate a different DB password for an existing volume. The DB is `cinema_staging`, private to the Compose project, and only the web port 5580 binds to loopback. The app refuses other DB names, invalid origin or missing/duplicate secrets. Local seed is explicitly enabled in the ignored `.env.staging`, reuses existing catalog seeds, and may be set to false after a successful seed. No dev source mounts or Vite dev server. Stop with `docker compose @d08 down`; no `-v` except disposable CI runner. `docker compose @d08 logs --tail=60 web` for errors; inspect/redact before sharing. Do not print the full Compose config, `.env.staging` or environment.
+If `.env.staging` already exists, keep it; do not generate a different DB password for an existing volume. The DB is `cinema_staging`, private to the Compose project, and only the web port 5580 binds to loopback. Local QA refuses other DB names; cloud requires an explicit matching dedicated STAGING_DB_NAME (default cinema_staging), a valid origin and distinct secrets. Local seed is explicitly enabled in the ignored `.env.staging`, reuses existing catalog seeds, and may be set to false after a successful seed. No dev source mounts or Vite dev server. Stop with `docker compose @d08 down`; no `-v` except disposable CI runner. `docker compose @d08 logs --tail=60 web` for errors; inspect/redact before sharing. Do not print the full Compose config, `.env.staging` or environment.
 
 ## 4. Render manual setup
 
@@ -59,7 +104,8 @@ If `.env.staging` already exists, keep it; do not generate a different DB passwo
 | Server environment | Purpose |
 |---|---|
 | `NODE_ENV=production` | Production runtime |
-| `DATABASE_URL` | Internal URL targeting `cinema_staging` (secret) |
+| `DATABASE_URL` | Internal URL targeting the dedicated staging database (secret) |
+| `STAGING_DB_NAME` | Exact managed staging database name; defaults to cinema_staging; local stays cinema_staging |
 | `AUTH_JWT_SECRET` | Random 32+ byte secret |
 | `AUTH_VERIFICATION_PEPPER` | Different random 32+ byte secret |
 | `TICKET_LOOKUP_SECRET` | Different random 32+ byte secret |
@@ -74,7 +120,7 @@ Render Free is appropriate only for a limited preview: database expires after 30
 
 ## 5. URLs and evidence
 
-Initial preview origin reported in PR #97: `https://cinema-booking-staging.onrender.com` (source `a7990c4`; see README). The review fix has not yet been deployed to cloud. Frontend `/`, API `/api/v1/health`, readiness `/api/v1/ready`, Swagger `/docs/`, derived OpenAPI `/openapi.json`. Frontend and API deliberately share one origin. Run `node deploy/staging/smoke.mjs <https-origin>`; it checks real DB readiness and nonempty movie API, SPA refresh, Swagger assets/spec, headers, missing asset, internal-route protection, and preview write gate. The script only verifies preview mode and does not replace Auth/OTP/check-in E2E.
+Initial preview origin reported in PR #97: `https://cinema-booking-staging.onrender.com` (source `a7990c4`; see README). The review candidate must be deployed and verified at its exact commit; do not treat initial preview checks as evidence for the candidate. Frontend `/`, API `/api/v1/health`, readiness `/api/v1/ready`, Swagger `/docs/`, derived OpenAPI `/openapi.json`. Frontend and API deliberately share one origin. Run `node deploy/staging/smoke.mjs <https-origin>`; it checks real DB readiness and nonempty movie API, SPA refresh, Swagger assets/spec, headers, missing asset, internal-route protection, and preview write gate. The script only verifies preview mode and does not replace Auth/OTP/check-in E2E.
 
 Check browser DevTools Network that movies request is same origin `/api/v1/movies` and response JSON; startup scans SPA and Swagger static files for configured secret literals and rejects forbidden public `.env`, `.map`, `.pem`, `.key` files. Check the sanitized `D08: public bundle check passed` log and the smoke check for `/.env.staging`. This is a focused check, not a comprehensive secret/security audit. Use the generated image, not a development bundle. Evidence checklist: `docs/evidence/D-08/README.md`.
 
@@ -114,4 +160,8 @@ The disposable QA additionally runs the one-off migration against a fresh databa
 
 ## 7. Final integration gates
 
-#85 and #89 are merged on the inspected main; #88, A-07 and further booking work remain subject to review. Role A/D verify cookie flags, same-origin CSRF, proxy/IP behavior, OTP rate limits and approved SMTP; Role B verifies production UI; Role C verifies booking/payment and cancellation consistency. Implement and review an integration access policy only after gates are signed off; this build rejects `STAGING_MODE=integration`. Run browser login, timed refresh (not F5 session restoration unless implemented), logout, guest OTP, check-in on actual HTTPS device and future full Booking → Payment → Ticket → Email flow. Add Payment and Notification services to staging as they become implemented; never expose internal APIs publicly. Update README and this document when architecture changes. This initial D-08 configuration is not proof that all five final demo flows work.
+#85, #89 and #88 (D-07) are merged on the inspected main at 8a71c8e. A-07 and further Booking/Payment integration remain subject to review. Role A/D verify cookie flags, same-origin CSRF, proxy/IP behavior, OTP rate limits and approved SMTP; Role B verifies production UI; Role C verifies booking/payment and cancellation consistency. Implement and review an integration access policy only after gates are signed off; this build rejects `STAGING_MODE=integration`. Run browser login, timed refresh (not F5 session restoration unless implemented), logout, guest OTP, check-in on actual HTTPS device and future full Booking → Payment → Ticket → Email flow. Add Payment and Notification services to staging as they become implemented; never expose internal APIs publicly. Update README and this document when architecture changes. This initial D-08 configuration is not proof that all five final demo flows work.
+
+## 8. Role B preview policy
+
+Only the reviewed GET/HEAD catalog allowlist reaches Core. Known locked namespaces and catalog mutations return 403 STAGING_PREVIEW_ONLY; unknown API and internal routes return 404 NOT_FOUND without dispatch to Core. Core Helmet defaults remain enabled for normal development; staging applies its policy once. API responses, HTML, OpenAPI and errors remain no-store; fingerprinted SPA assets are immutable for one year and unversioned Swagger JS/CSS have a one-hour cache. Integration mode and Swagger mutation controls remain disabled until Role A/B/C/D integration acceptance. Record local/CI and cloud evidence against exact source identifiers.

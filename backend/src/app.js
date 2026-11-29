@@ -9,9 +9,10 @@ import { movieRouter } from './modules/movie/movie.routes.js';
 import { showtimeRouter } from './modules/showtime/showtime.routes.js';
 import { bookingRouter } from './modules/booking/booking.routes.js';
 import { ticketRouter } from './modules/ticket/ticket.routes.js';
+import { checkinNoStore } from './modules/ticket/ticket.checkin.controller.js';
 import { reportRouter } from './modules/report/report.routes.js';
 
-export function createApp({ database } = {}) {
+export function createApp({ database, helmetOptions } = {}) {
   const app = express();
 
   app.locals.db = database;
@@ -19,11 +20,29 @@ export function createApp({ database } = {}) {
   if (database) {
     app.set('database', database);
   }
-  
+
   app.disable('x-powered-by');
-  app.use(helmet());
+  // Staging supplies its own outer Helmet policy; all other callers retain defaults.
+  if (helmetOptions !== false) app.use(helmet(helmetOptions));
+  // D-07 cache policy must also cover requests rejected before route authentication.
+  app.use([
+    '/api/v1/tickets/check-in',
+    '/api/v1/check-in/showtimes',
+    '/api/v1/showtimes/:id/attendees',
+  ], checkinNoStore);
   app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173', credentials: true }));
   app.use(express.json({ limit: '100kb' }));
+  // The parser may attach the raw body and credential-bearing messages to errors.
+  // Return a fixed response without logging any part of the parser error/request.
+  app.use((error, _req, res, next) => {
+    if (error.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu JSON không hợp lệ.', details: null } });
+    }
+    if (error.type === 'entity.too.large') {
+      return res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Dữ liệu gửi lên vượt quá giới hạn cho phép.', details: null } });
+    }
+    return next(error);
+  });
 
   app.get('/api/v1/health', (_req, res) => {
     res.json({ status: 'ok', service: 'cinema-backend', phase: 'foundation' });
@@ -55,8 +74,10 @@ export function createApp({ database } = {}) {
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy endpoint.' } });
   });
-  app.use((error, _req, res, _next) => {
-    console.error('Request failed:', error);
+  app.use((_error, _req, res, next) => {
+    // Never pass the original error, body, headers or URL to the logger.
+    console.error('Request failed: INTERNAL_ERROR');
+    if (res.headersSent) return next(new Error('Request failed'));
     res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Lỗi máy chủ.' } });
   });
   return app;

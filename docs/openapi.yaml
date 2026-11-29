@@ -605,6 +605,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/movies/search:
     get:
@@ -638,6 +639,7 @@ paths:
                           type: [string, "null"]
                         rating: { type: string }
                         format: { type: string }
+                        genre: { type: [string, "null"] }
                         status: { type: string }
         "400": { $ref: "#/components/responses/ValidationError" }
 
@@ -686,6 +688,7 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
     delete:
       summary: Xóa phim khỏi hệ thống (Admin)
       parameters:
@@ -706,6 +709,7 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes:
     get:
@@ -723,7 +727,10 @@ paths:
           schema: { type: string, format: date }
         - name: status
           in: query
-          schema: { type: string, default: on_sale }
+          schema:
+            type: string
+            enum: [draft, on_sale, started, completed]
+            default: on_sale
       responses:
         "200":
           description: Danh sách suất chiếu
@@ -735,6 +742,7 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/Showtime" }
+        "400": { $ref: "#/components/responses/ValidationError" }
     post:
       summary: Tạo suất chiếu kèm bảng giá (Admin/Manager)
       requestBody:
@@ -745,11 +753,18 @@ paths:
       responses:
         "201":
           description: Tạo suất chiếu thành công
-        "409":
-          description: Xung đột lịch chiếu trong phòng
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Showtime" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
+        "409": { $ref: "#/components/responses/ConflictError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes/{id}:
     get:
@@ -793,12 +808,12 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/Showtime" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
-        "409":
-          description: Xung đột lịch chiếu trong phòng
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409": { $ref: "#/components/responses/ConflictError" }
+        "422": { $ref: "#/components/responses/UnprocessableEntityError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes/{id}/status:
     patch:
@@ -821,8 +836,18 @@ paths:
       responses:
         "200":
           description: Đổi trạng thái thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Showtime" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "422": { $ref: "#/components/responses/UnprocessableEntityError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/prices:
     get:
@@ -843,6 +868,7 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/Price" }
+        "400": { $ref: "#/components/responses/ValidationError" }
     post:
       summary: Thiết lập giá vé theo loại ghế (Admin/Manager)
       requestBody:
@@ -860,7 +886,10 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/Price" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/prices/{id}:
     patch:
@@ -885,19 +914,52 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/Price" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes/{id}/attendees:
     get:
-      summary: Danh sách khán giả theo suất chiếu dành cho Staff
+      summary: Danh sách khán giả và trạng thái soát vé theo suất chiếu
+      description: D-07. Staff/Manager chỉ truy cập suất chiếu thuộc rạp được phân công. Không trả guest PII, mã đặt vé, QR hoặc hash.
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
-        "200":
-          description: Danh sách người tham dự và tình trạng check-in
+        '200':
+          description: Danh sách vé và phân trang; Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [seatLabel, status, checkedInAt]
+                      properties:
+                        seatLabel: { type: string }
+                        status: { type: string, enum: [valid, used, cancelled] }
+                        checkedInAt: { type: [string, 'null'], format: date-time }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404': { $ref: '#/components/responses/NotFoundError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
 
   /api/v1/reports/revenue:
     get:
@@ -964,6 +1026,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/reports/occupancy:
     get:
@@ -1034,6 +1097,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   # ==========================================
   # Role C - Bookings, Seat Map & Products (Core:3000)
@@ -1368,8 +1432,8 @@ paths:
     post:
       summary: Verify emailed one-time code and retrieve electronic tickets
       description: |
-        Consumes a single-use 6-digit code. Rotates QR tokens for valid tickets,
-        and returns QR images only after verification. Responses use Cache-Control no-store.
+        Consumes a single-use 6-digit code. Rotates QR and manual credentials for valid tickets,
+        and returns QR images and manualCode only after verification. Responses use Cache-Control no-store.
       security: []
       requestBody:
         required: true
@@ -1384,7 +1448,7 @@ paths:
                 code: { type: string, pattern: '^[0-9]{6}$' }
       responses:
         "200":
-          description: Verified booking, tickets, new QR images and emailSent status
+          description: Verified booking, tickets, new QR images, manualCode (null for non-valid tickets) and emailSent status
         "400":
           description: Invalid or expired code
         "429":
@@ -1394,42 +1458,118 @@ paths:
 
   /api/v1/tickets/check-in:
     post:
-      summary: Soát vé qua quét mã QR (Staff/Manager/Admin)
-      description: |
-        D-03: Hợp đồng nghiệp vụ dự kiến, triển khai tại D-07.
-
-        - Yêu cầu JWT hợp lệ và vai trò được cấp quyền.
-        - Kiểm tra phạm vi cụm rạp của nhân viên.
-        - Xác minh mã QR tại backend.
-        - Khóa Booking rồi Ticket; sau khi khóa phải đọc lại trạng thái và kiểm tra cancellation intent bền vững.
-        - Từ chối với CANCELLATION_IN_PROGRESS nếu refund cancellation đang chờ; triển khai guard cùng migration lưu intent và regression test cho race check-in/cancellation.
-        - Chỉ chấp nhận ticket có trạng thái valid.
-        - Chuyển valid sang used bằng thao tác nguyên tử.
-        - Ghi nhận kết quả vào ticket_checkins.
-        - Từ chối vé đã used hoặc cancelled.
-        - Chống check-in trùng khi có request đồng thời.
-
-        Định dạng QR cuối cùng cần được Role A/C/D xác nhận.
+      summary: Soát vé bằng QR hoặc mã vé thủ công (Staff/Manager)
+      description: >-
+        D-07. JWT và phân công rạp hiện tại trong database là bắt buộc.
+        cinemaId nếu gửi chỉ là gợi ý cần đối chiếu, không cấp quyền.
+        Chỉ Booking confirmed và Ticket valid được chuyển sang used; ghi audit cùng transaction.
+        Showtime phải thuộc on_sale, started hoặc completed; draft/cancelled bị từ chối.
+        Khóa Booking rồi Ticket, kiểm tra cancellation intent sau khi xác thực phạm vi rạp.
+        Intent refund_pending hoặc refunded chặn soát vé; failed không chặn; completed bị từ chối theo trạng thái Booking/Ticket đã hủy.
+        Không trả hoặc ghi log raw QR/token. Admin/Customer không có quyền.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [qrCode, cinemaId]
+              additionalProperties: false
               properties:
-                qrCode: { type: string }
-                cinemaId: { type: string, format: uuid }
+                qrCode: { type: string, minLength: 1, maxLength: 128 }
+                ticketCode: { type: string, pattern: '^ctm_v1_[0-9a-f]{32}$', description: Mã nhập tay có thể xoay vòng; không phải Ticket UUID }
+                cinemaId: { type: string, format: uuid, description: Gợi ý tùy chọn; không cấp quyền }
+              oneOf:
+                - required: [qrCode]
+                - required: [ticketCode]
       responses:
-        "200":
-          description: Check-in thành công
-        "403":
-          description: Nhân viên không đúng phạm vi rạp
-        "409":
-          description: TICKET_ALREADY_CHECKED_IN hoặc CANCELLATION_IN_PROGRESS khi cancellation intent đang chờ refund
+        '200':
+          description: Check-in thành công; Cache-Control no-store
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [ticketId, status, showtimeId, cinemaId, seatLabel, movieTitle, roomName, startsAt, checkedInAt, staffEmail]
+                    properties:
+                      ticketId: { type: string, format: uuid }
+                      status: { type: string, enum: [used] }
+                      showtimeId: { type: string, format: uuid }
+                      cinemaId: { type: string, format: uuid }
+                      seatLabel: { type: string }
+                      movieTitle: { type: string }
+                      roomName: { type: string }
+                      startsAt: { type: string, format: date-time }
+                      checkedInAt: { type: string, format: date-time }
+                      staffEmail: { type: string, format: email }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '404':
+          description: TICKET_NOT_FOUND
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '409':
+          description: TICKET_ALREADY_CHECKED_IN, TICKET_NOT_VALID, SHOWTIME_NOT_ELIGIBLE hoặc CANCELLATION_IN_PROGRESS
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '413':
+          description: PAYLOAD_TOO_LARGE - JSON body vượt giới hạn 100 KiB
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '500':
+          description: Lỗi máy chủ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
+
+  /api/v1/check-in/showtimes:
+    get:
+      summary: Danh sách suất chiếu thuộc rạp được phân công
+      description: D-07. Staff/Manager, kiểm tra quyền hiện tại trong database. Chỉ trả suất on_sale, started hoặc completed.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Danh sách suất chiếu và phân trang
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, cinemaName, roomName, movieTitle, startsAt, status]
+                      properties:
+                        id: { type: string, format: uuid }
+                        cinemaName: { type: string }
+                        roomName: { type: string }
+                        movieTitle: { type: string }
+                        startsAt: { type: string, format: date-time }
+                        status: { type: string, enum: [on_sale, started, completed] }
+                  pagination: { $ref: '#/components/schemas/Pagination' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/UnauthorizedError' }
+        '403': { $ref: '#/components/responses/ForbiddenError' }
+        '503': { $ref: '#/components/responses/ServiceUnavailableError' }
 
   # ==========================================
   # Internal APIs (/internal/v1/*)
@@ -1730,17 +1870,19 @@ components:
         id: { type: string, format: uuid }
         title: { type: string }
         durationMinutes: { type: integer }
-        posterUrl: { type: string }
-        description: { type: string }
-        genre: { type: string }
-        director: { type: string }
-        cast: { type: string }
-        releaseDate: { type: string, format: date }
+        posterUrl: { type: [string, "null"] }
+        description: { type: [string, "null"] }
+        genre: { type: [string, "null"] }
+        director: { type: [string, "null"] }
+        cast: { type: [string, "null"] }
+        releaseDate: { type: [string, "null"], format: date }
         rating: { type: string, enum: [P, K, T13, T16, T18, C] }
         format: { type: string, enum: [2D, 3D, IMAX] }
         language: { type: string }
-        trailerUrl: { type: string }
+        trailerUrl: { type: [string, "null"] }
         status: { type: string, enum: [now_showing, coming_soon, ended] }
+        createdAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: [string, "null"], format: date-time }
 
     MovieInput:
       type: object
@@ -1801,40 +1943,46 @@ components:
       properties:
         id: { type: string, format: uuid }
         movieId: { type: string, format: uuid }
-        movieTitle: { type: string }
-        cinemaId: { type: string, format: uuid }
-        cinemaName: { type: string }
+        movieTitle: { type: [string, "null"] }
+        cinemaId: { type: [string, "null"], format: uuid }
+        cinemaName: { type: [string, "null"] }
         roomId: { type: string, format: uuid }
-        roomName: { type: string }
+        roomName: { type: [string, "null"] }
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
         cleaningBufferMinutes: { type: integer, default: 15 }
         status: { type: string, enum: [draft, on_sale, started, completed] }
         prices:
           type: array
-          items:
-            type: object
-            properties:
-              seatType: { type: string }
-              amountVnd: { type: integer }
+          items: { $ref: "#/components/schemas/Price" }
+        createdAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: [string, "null"], format: date-time }
 
     ShowtimeCreateInput:
       type: object
-      required: [movieId, roomId, startsAt, prices]
+      required: [movieId, roomId, startsAt]
       properties:
         movieId: { type: string, format: uuid }
         roomId: { type: string, format: uuid }
         startsAt: { type: string, format: date-time }
-        cleaningBufferMinutes: { type: integer, default: 15 }
-        status: { type: string, default: draft }
+        cleaningBufferMinutes:
+          type: integer
+          minimum: 0
+          maximum: 120
+          default: 15
+        status:
+          type: string
+          enum: [draft, on_sale]
+          default: draft
         prices:
           type: array
+          default: []
           items:
             type: object
             required: [seatType, amountVnd]
             properties:
               seatType: { type: string, enum: [standard, vip, couple] }
-              amountVnd: { type: integer }
+              amountVnd: { type: integer, minimum: 0 }
 
     ShowtimeUpdateInput:
       type: object
@@ -1842,7 +1990,10 @@ components:
         movieId: { type: string, format: uuid }
         roomId: { type: string, format: uuid }
         startsAt: { type: string, format: date-time }
-        cleaningBufferMinutes: { type: integer }
+        cleaningBufferMinutes:
+          type: integer
+          minimum: 0
+          maximum: 120
 
     Price:
       type: object
@@ -1851,8 +2002,8 @@ components:
         showtimeId: { type: string, format: uuid }
         seatType: { type: string, enum: [standard, vip, couple] }
         amountVnd: { type: integer }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+        createdAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: [string, "null"], format: date-time }
 
     PriceCreateInput:
       type: object
@@ -1994,12 +2145,17 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ConflictError:
-      description: Xung đột dữ liệu hoặc trùng lịch/trùng ghế
+      description: Xung đột dữ liệu hoặc trùng lịch/trùng ghế (ví dụ `SHOWTIME_OVERLAP`, `ROOM_CHANGE_NOT_ALLOWED`, `SEAT_ALREADY_HELD` và các mã xung đột riêng của từng module)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    UnprocessableEntityError:
+      description: Vi phạm quy tắc nghiệp vụ hoặc chuyển trạng thái không hợp lệ (ví dụ `INVALID_STATUS_TRANSITION`, `CANCELLATION_WINDOW_EXPIRED` và các mã lỗi nghiệp vụ riêng của từng module)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
-      description: Dịch vụ phụ thuộc (ví dụ gửi email xác thực) không sẵn sàng
+      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống (ví dụ gửi email xác thực, `AUTH_JWT_SECRET`, dịch vụ ngoài) chưa sẵn sàng (ví dụ `AUTH_NOT_CONFIGURED`, `NOTIFICATION_UNAVAILABLE` và các mã `503` khác của các module liên quan như A-07/D-07)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

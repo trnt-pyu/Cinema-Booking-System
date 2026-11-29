@@ -29,6 +29,9 @@
 !deploy/staging/server.mjs
 !deploy/staging/db-maintenance.mjs
 !deploy/staging/prepare-docs.mjs
+!deploy/staging/swagger-deps/
+!deploy/staging/swagger-deps/package.json
+!deploy/staging/swagger-deps/package-lock.json
 !deploy/staging/swagger-index.html
 !deploy/staging/swagger-init.js
 # Exclude any secret/config accidentally added inside allowed source folders.

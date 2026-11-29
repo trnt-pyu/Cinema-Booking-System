@@ -1,5 +1,5 @@
 # Single same-origin staging image; existing development Dockerfiles are unchanged.
-FROM node:22-alpine AS frontend-build
+FROM node:22.22.0-alpine AS frontend-build
 WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -7,15 +7,16 @@ COPY frontend/ ./
 ENV VITE_API_BASE_URL=/api/v1 VITE_DEMO_FALLBACK=false
 RUN npm run build
 
-FROM node:22-alpine AS swagger-build
+FROM node:22.22.0-alpine AS swagger-build
 WORKDIR /build/docs
-# Pin documentation-only dependencies, independent of both application lockfiles.
-RUN npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund swagger-ui-dist@5.34.1 yaml@2.8.1
+# Documentation-only dependencies have their own committed lockfile.
+COPY deploy/staging/swagger-deps/package.json deploy/staging/swagger-deps/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY docs/openapi.yaml ./openapi.yaml
 COPY deploy/staging/prepare-docs.mjs ./prepare-docs.mjs
 RUN node prepare-docs.mjs
 
-FROM node:22-alpine AS runtime
+FROM node:22.22.0-alpine AS runtime
 WORKDIR /app/backend
 ENV NODE_ENV=production
 COPY backend/package.json backend/package-lock.json ./

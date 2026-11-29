@@ -44,6 +44,7 @@ test('D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and
       const issued = await trx.transaction(tx => issueTicketsForConfirmedBooking(tx, bookingId));
       assert.equal(issued.createdCount, 1);
       const originalQR = issued.tickets[0].qrCode;
+      const originalManual = issued.tickets[0].manualCode;
 
       const sentOtp = [];
       const delivered = [];
@@ -147,6 +148,9 @@ test('D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and
       assert.equal((await verifyTicketQrToken(trx, originalQR)).valid, false);
       // Email transport receives the raw token; the public response never does.
       assert.equal((await verifyTicketQrToken(trx, delivered[0].tickets[0].qrCode)).valid, true);
+      assert.match(verified.tickets[0].manualCode, /^ctm_v1_[0-9a-f]{32}$/);
+      assert.notEqual(verified.tickets[0].manualCode, originalManual);
+      assert.equal(verified.tickets[0].manualCode, delivered[0].tickets[0].manualCode);
       assert.equal(verified.emailSent, true);
       assert.equal(delivered.length, 1);
       assert.equal(delivered[0].to, 'guest@example.invalid');
@@ -164,6 +168,7 @@ test('D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and
       });
       const offlineVerified = await offlineSvc.verify({ lookupId: offlineStart.lookupId, code: offlineCode }, 'ip-offline-verify');
       assert.equal(offlineVerified.emailSent, false);
+      assert.notEqual(offlineVerified.tickets[0].manualCode, verified.tickets[0].manualCode);
       assert.ok(offlineVerified.tickets[0].qrDataUrl.startsWith('data:image/png;base64,'));
       assert.equal(Object.hasOwn(offlineVerified.tickets[0], 'qrCode'), false);
 

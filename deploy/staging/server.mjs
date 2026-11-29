@@ -1,9 +1,10 @@
 import express from 'express';
 import helmet from 'helmet';
 import { fileURLToPath } from 'node:url';
+import { basename } from 'node:path';
 import { verifyPublicBundle } from './bundle-check.mjs';
 import { migrateDatabase, seedCatalog } from './db-maintenance.mjs';
-import { loadConfig, isApi, isInternal, previewAllowed, spaNavigation } from './config.mjs';
+import { loadConfig, isApi, previewDisposition, spaNavigation } from './config.mjs';
 
 const localFile = name => fileURLToPath(new URL(name, import.meta.url));
 async function main() {
@@ -23,7 +24,7 @@ async function main() {
       console.log('D08: demo seed completed');
     }
     const { createApp } = await import('../src/app.js');
-    const core = createApp({ database: db });
+    const core = createApp({ database: db, helmetOptions: false });
     const app = express();
     app.disable('x-powered-by');
     // Do not trust client-provided forwarded IP headers by default; D-09 must
@@ -40,16 +41,27 @@ async function main() {
     }));
     app.use((req, res, next) => {
       res.set('Cache-Control', 'no-store');
-      if (isInternal(req.path)) return res.status(404).json({ error: { code: 'NOT_FOUND' } });
-      if (isApi(req.path) && !previewAllowed(req.method, req.path)) {
+      const disposition = previewDisposition(req.method, req.path);
+      if (disposition === 'not-found') return res.status(404).json({ error: { code: 'NOT_FOUND' } });
+      if (disposition === 'blocked') {
         return res.status(403).json({ error: { code: 'STAGING_PREVIEW_ONLY', message: 'Preview staging: API này chưa mở để kiểm thử tích hợp.' } });
       }
       return next();
     });
     app.use((req, res, next) => req.path === '/docs' && ['GET', 'HEAD'].includes(req.method) ? res.redirect(302, '/docs/') : next());
     app.get('/openapi.json', (_req, res) => res.sendFile(localFile('./swagger/openapi.json')));
-    app.use('/docs', express.static(localFile('./swagger'), { index: 'index.html' }));
-    const files = express.static(localFile('./public'), { index: false, redirect: false });
+    app.use('/docs', express.static(localFile('./swagger'), {
+      index: 'index.html', cacheControl: false,
+      setHeaders: (res, file) => res.setHeader('Cache-Control', /\.(?:js|css)$/i.test(file) ? 'public, max-age=3600' : 'no-store'),
+    }));
+    const files = express.static(localFile('./public'), {
+      index: false, redirect: false, cacheControl: false,
+      setHeaders: (res, file) => {
+        // Cache only Vite fingerprinted assets; HTML and unversioned files remain no-store.
+        const hashed = /[\\/]assets[\\/]/.test(file) && /-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$/.test(basename(file));
+        res.setHeader('Cache-Control', hashed ? 'public, max-age=31536000, immutable' : 'no-store');
+      },
+    });
     app.use((req, res, next) => isApi(req.path) ? next() : files(req, res, next));
     app.use((req, res, next) => {
       if (isApi(req.path)) return next();

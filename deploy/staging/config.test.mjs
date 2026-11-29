@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig, previewAllowed, spaNavigation, isApi, isInternal } from './config.mjs';
+import { loadConfig, previewAllowed, previewDisposition, spaNavigation, isApi, isInternal } from './config.mjs';
 const env = { NODE_ENV:'production', DATABASE_URL:'postgresql://test:qa-only@db:5432/cinema_staging', AUTH_JWT_SECRET:'a'.repeat(64), AUTH_VERIFICATION_PEPPER:'b'.repeat(64), TICKET_LOOKUP_SECRET:'c'.repeat(64), STAGING_LOCAL:'true', FRONTEND_ORIGIN:'http://localhost:5580' };
 test('isolated local config and cloud HTTPS', () => {
   assert.equal(loadConfig(env).mode,'preview');
@@ -46,7 +46,7 @@ test('SPA fallback never masks APIs, internal routes, docs or missing assets', (
   assert.equal(spaNavigation('GET','/movies',false),false);
 });
 
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { verifyPublicBundle } from './bundle-check.mjs';
@@ -61,4 +61,50 @@ test('public bundle check rejects exact runtime secrets and forbidden files', as
     await writeFile(join(dir,'.env.staging'), 'ignored');
     await assert.rejects(verifyPublicBundle(dir, env), /Disallowed public file/);
   } finally { await rm(dir, { recursive:true, force:true }); }
+});
+
+
+test('Role B: public catalog case-insensitive allowlist and fail-closed dispatch', () => {
+  const id = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+  for (const path of ['/api/v1/CINEMAS','/API/V1/HEALTH','/api/v1/rooms','/api/v1/showtimes','/api/v1/prices','/api/v1/movies/search', '/api/v1/cinemas/'+id+'/rooms','/api/v1/rooms/'+id+'/seats']) {
+    for (const method of ['GET','HEAD']) assert.equal(previewDisposition(method,path),'allow');
+    for (const method of ['POST','PUT','PATCH','DELETE','OPTIONS']) assert.equal(previewDisposition(method,path),'blocked');
+  }
+  for (const path of ['/api/v1/d08-missing','/api/v2/auth','/api/v1/future-private','/api/v1/movies/../../users/me','/internal/v1/payments/refund']) assert.equal(previewDisposition('GET',path),'not-found');
+  for (const path of ['/api/v1/auth/login','/api/v1/users/me','/api/v1/admin/users','/api/v1/check-in/showtimes','/api/v1/showtimes/'+id+'/attendees','/api/v1/showtimes/'+id+'/seats','/api/v1/bookings','/api/v1/payments','/api/v1/tickets/lookup','/api/v1/reports/revenue']) for (const method of ['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS']) assert.equal(previewDisposition(method,path),'blocked');
+  assert.equal(previewDisposition('POST','/api/v1/d08-missing'),'not-found');
+  assert.equal(previewDisposition('POST','/api/v1/movies/d08-missing'),'not-found');
+  assert.equal(previewDisposition('PATCH','/api/v1/showtimes/'+id+'/status'),'blocked');
+  assert.equal(previewDisposition('GET','/movies'),'non-api');
+});
+
+test('Role B: cloud DB name must match explicit dedicated name; local guard preserved', () => {
+  const cloud = {...env, STAGING_LOCAL:'false', FRONTEND_ORIGIN:'', RENDER_EXTERNAL_URL:'https://staging.example.test'};
+  assert.equal(loadConfig(cloud).origin,cloud.RENDER_EXTERNAL_URL);
+  assert.equal(loadConfig({...cloud, STAGING_DB_NAME:'cinema_staging_abc', DATABASE_URL:'postgresql://test:qa-only@managed:5432/cinema_staging_abc'}).databaseName,'cinema_staging_abc');
+  for(const name of ['cinema_dev','cinema_test','postgres','template0','template1','cinema_prod','cinema_production']) assert.throws(()=>loadConfig({...cloud, STAGING_DB_NAME:name,DATABASE_URL:'postgresql://test:qa-only@db:5432/'+name}));
+  assert.throws(()=>loadConfig({...cloud, DATABASE_URL:'postgresql://test:qa-only@db:5432/other'}));
+  assert.throws(()=>loadConfig({...env, STAGING_DB_NAME:'other', DATABASE_URL:'postgresql://test:qa-only@db:5432/other'}));
+  assert.throws(()=>loadConfig({...env, DATABASE_URL:'postgresql://test:qa-only@remote:5432/cinema_staging'}));
+  assert.throws(()=>loadConfig({...cloud, NODE_ENV:'development'}));
+  assert.throws(()=>loadConfig({...cloud, RENDER_EXTERNAL_URL:''}));
+  assert.throws(()=>loadConfig({...cloud, RENDER_EXTERNAL_URL:'http://staging.example.test'}));
+});
+
+test('Role B: bundle rejects source maps, database password and symlink/junction', async () => {
+  const dir = await mkdtemp(join(tmpdir(),'d08-role-b-'));
+  const outside = await mkdtemp(join(tmpdir(),'d08-role-b-target-'));
+  try {
+    await writeFile(join(dir,'index.html'),'safe');
+    await writeFile(join(dir,'asset.js.map'),'{}');
+    await assert.rejects(verifyPublicBundle(dir,env),/Disallowed public file/);
+    await rm(join(dir,'asset.js.map'));
+    const dbEnv = {...env,DATABASE_URL:'postgresql://demo:unique-test-password@db:5432/cinema_staging'};
+    await writeFile(join(dir,'asset.js'),'unique-test-password');
+    await assert.rejects(verifyPublicBundle(dir,dbEnv),/Runtime secret/);
+    await rm(join(dir,'asset.js'));
+    await symlink(outside,join(dir,'link'),process.platform==='win32'?'junction':'dir');
+    await assert.rejects(verifyPublicBundle(dir,env),/Unexpected public symlink/);
+    await rm(join(dir,'link'),{recursive:true,force:true});
+  } finally { await rm(dir,{recursive:true,force:true}); await rm(outside,{recursive:true,force:true}); }
 });

@@ -23,6 +23,7 @@ const AdminMoviesPage = lazyNamed(() => import('../features/admin/AdminMoviesPag
 const AdminShowtimesPage = lazyNamed(() => import('../features/admin/AdminShowtimesPage.jsx'), 'AdminShowtimesPage');
 const AdminPricesPage = lazyNamed(() => import('../features/admin/AdminPricesPage.jsx'), 'AdminPricesPage');
 const AdminReportsPage = lazyNamed(() => import('../features/admin/AdminReportsPage.jsx'), 'AdminReportsPage');
+const CheckinPage = lazyNamed(() => import('../features/checkin/CheckinPage.jsx'), 'CheckinPage');
 function withSuspense(element) { return <Suspense fallback={<LoadingState message="Đang tải trang..." />}>{element}</Suspense>; }
 
 export const routes = [
@@ -69,7 +70,7 @@ export const routes = [
       { path: 'reports', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminReportsPage />)}</ProtectedRoute> },
       { path: 'bookings', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminPlaceholder title="Quản Lý Đơn Đặt Chỗ" moduleOwner="Role C (Booking)" />)}</ProtectedRoute> },
       { path: 'payments', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminPlaceholder title="Quản Lý Giao Dịch Thanh Toán" moduleOwner="Role C (Payment)" />)}</ProtectedRoute> },
-      { path: 'checkin', element: <ProtectedRoute roles={['admin', 'manager', 'staff']}>{withSuspense(<AdminPlaceholder title="Quản Lý Soát Vé & Khách Khán Giả" moduleOwner="Role D (Ticket & Check-in)" />)}</ProtectedRoute> },
+      { path: 'checkin', element: <ProtectedRoute roles={['manager', 'staff']}>{withSuspense(<CheckinPage />)}</ProtectedRoute> },
       { path: 'system', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminPlaceholder title="Giám Sát Hệ Thống & Nhật Ký Log" moduleOwner="Role D (DevOps)" />)}</ProtectedRoute> },
     ],
   },

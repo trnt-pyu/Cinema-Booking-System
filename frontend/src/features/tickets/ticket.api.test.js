@@ -35,7 +35,7 @@ describe('D-06 Ticket Lookup API client', () => {
   });
 
   it('returns QR credentials only from an authorized API response', async () => {
-    const tickets = [{ ticketId: 'ticket-1', seatLabel: 'A1', qrDataUrl: 'data:image/png;base64,abcd' }];
+    const tickets = [{ ticketId: 'ticket-1', seatLabel: 'A1', qrDataUrl: 'data:image/png;base64,abcd', manualCode: 'ctm_v1_' + 'a'.repeat(32) }];
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: { tickets } }) }));
     const data = await verifyTicketLookup({ lookupId: 'fake-id', code: '123456' });
     expect(data.tickets).toEqual(tickets);

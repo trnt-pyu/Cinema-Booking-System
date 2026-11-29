@@ -358,5 +358,44 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       await waitFor(() => expect(postedBody).toBeTruthy());
       expect(postedBody.startsAt).toBe('2026-11-26T13:00:00.000Z');
     });
+
+    it('renders clean seat-type labels without markdown backticks on AdminPricesPage', () => {
+      const pricesHtml = renderWithProviders(<AdminPricesPage />);
+      expect(pricesHtml).toContain('Ghế Thường (standard)');
+      expect(pricesHtml).toContain('Ghế VIP (vip)');
+      expect(pricesHtml).toContain('Ghế Đôi (couple)');
+      expect(pricesHtml).not.toContain('`standard`');
+      expect(pricesHtml).not.toContain('`vip`');
+      expect(pricesHtml).not.toContain('`couple`');
+    });
+
+    it('uses WCAG AA emerald-700 contrast for high occupancy rate on AdminReportsPage', async () => {
+      const user = userEvent.setup();
+      renderDomWithProviders(<AdminReportsPage />);
+      await user.click(screen.getByRole('tab', { name: /Tỷ Lệ Lấp Đầy Theo Suất Chiếu/i }));
+      const highRate = await screen.findByText('90.63%');
+      expect(highRate.className).toContain('text-emerald-700');
+      expect(highRate.className).not.toContain('text-emerald-600');
+    });
+
+    it('uses WCAG AA rose-600 contrast for required indicators in AdminMoviesPage dialog', async () => {
+      const user = userEvent.setup();
+      renderDomWithProviders(<AdminMoviesPage />);
+      await user.click(await screen.findByRole('button', { name: '+ Thêm Phim Mới' }));
+      const movieDialog = screen.getByRole('dialog');
+      const requiredMarks = movieDialog.querySelectorAll('label span.text-rose-600');
+      expect(requiredMarks.length).toBe(3);
+      expect(movieDialog.querySelectorAll('.text-rose-500').length).toBe(0);
+    });
+
+    it('uses WCAG AA rose-600 contrast for required indicators in AdminShowtimesPage dialog', async () => {
+      const user = userEvent.setup();
+      renderDomWithProviders(<AdminShowtimesPage />);
+      await user.click(await screen.findByRole('button', { name: '+ Tạo Suất Chiếu Mới' }));
+      const showtimeDialog = screen.getByRole('dialog');
+      const requiredMarks = showtimeDialog.querySelectorAll('label span.text-rose-600');
+      expect(requiredMarks.length).toBe(4);
+      expect(showtimeDialog.querySelectorAll('.text-rose-500').length).toBe(0);
+    });
   });
 });

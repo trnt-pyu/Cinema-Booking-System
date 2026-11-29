@@ -7,8 +7,14 @@ export function loadConfig(env = process.env) {
   if (env.NODE_ENV !== 'production') throw new Error('NODE_ENV must be production');
   let db;
   try { db = new URL(env.DATABASE_URL); } catch { throw new Error('DATABASE_URL missing or invalid'); }
-  if (!['postgres:', 'postgresql:'].includes(db.protocol) || !db.hostname || !db.username || !db.password || db.pathname !== '/cinema_staging') {
-    throw new Error('DATABASE_URL must target the dedicated cinema_staging database');
+  const databaseName = env.STAGING_DB_NAME || 'cinema_staging';
+  if (!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}$/.test(databaseName) || /^(postgres|template0|template1|cinema_dev|cinema_test|cinema_prod|cinema_production)$/i.test(databaseName)) {
+    throw new Error('STAGING_DB_NAME must identify a dedicated staging database');
+  }
+  let actualName;
+  try { actualName = decodeURIComponent(db.pathname.slice(1)); } catch { throw new Error('Invalid database name'); }
+  if (!['postgres:', 'postgresql:'].includes(db.protocol) || !db.hostname || !db.username || !db.password || actualName !== databaseName || (local && databaseName !== 'cinema_staging')) {
+    throw new Error('DATABASE_URL must match the dedicated STAGING_DB_NAME');
   }
   if (local && db.hostname !== 'db') throw new Error('Local staging DB must use Compose host db');
   const keys = ['AUTH_JWT_SECRET', 'AUTH_VERIFICATION_PEPPER', 'TICKET_LOOKUP_SECRET'];
@@ -29,20 +35,32 @@ export function loadConfig(env = process.env) {
   if (!['auto', 'verify'].includes(migrationMode)) throw new Error('STAGING_MIGRATION_MODE must be auto or verify');
   const port = Number(env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
-  return { local, mode, migrationMode, origin: origin.origin, port, seed: env.STAGING_SEED_DEMO === 'true' };
+  return { local, mode, migrationMode, databaseName, origin: origin.origin, port, seed: env.STAGING_SEED_DEMO === 'true' };
 }
 
 export const isApi = path => /^\/api(?:\/|$)/i.test(path);
 export const isInternal = path => /^\/internal(?:\/|$)/i.test(path);
 // Allow only reviewed public reads until pending auth/ticket/security fixes are integrated.
 const publicPaths = [
-  /^\/api\/v1\/(health|ready|movies|movies\/search|cinemas|rooms|showtimes|prices)\/?$/,
+  /^\/api\/v1\/(health|ready|movies|movies\/search|cinemas|rooms|showtimes|prices)\/?$/i,
   /^\/api\/v1\/(movies|cinemas|showtimes)\/[0-9a-f-]{36}\/?$/i,
   /^\/api\/v1\/cinemas\/[0-9a-f-]{36}\/rooms\/?$/i,
   /^\/api\/v1\/rooms\/[0-9a-f-]{36}\/seats\/?$/i,
 ];
 export function previewAllowed(method, path) {
   return ['GET', 'HEAD'].includes(method) && publicPaths.some(pattern => pattern.test(path));
+}
+// Never dispatch a denied path into Core just to discover whether a route exists.
+const privatePrefix = /^\/api\/v1\/(auth|users|admin|bookings|payments|tickets|reports|check-in|notifications)(?:\/|$)/i;
+const privateShowtime = /^\/api\/v1\/showtimes\/[0-9a-f-]{36}\/(seats|attendees)(?:\/|$)/i;
+const catalogWritePath = /^\/api\/v1\/(rooms\/[0-9a-f-]{36}|showtimes\/[0-9a-f-]{36}\/status|prices\/[0-9a-f-]{36})\/?$/i;
+export function previewDisposition(method, path) {
+  if (isInternal(path)) return 'not-found';
+  if (!isApi(path)) return 'non-api';
+  if (previewAllowed(method, path)) return 'allow';
+  if (privatePrefix.test(path) || privateShowtime.test(path) ||
+      (!['GET', 'HEAD'].includes(method) && (catalogWritePath.test(path) || publicPaths.some(pattern => pattern.test(path))))) return 'blocked';
+  return 'not-found';
 }
 export function spaNavigation(method, path, acceptsHtml) {
   return ['GET', 'HEAD'].includes(method) && acceptsHtml && !isApi(path) && !isInternal(path) &&

@@ -1,8 +1,8 @@
-# Cinema Booking System – Foundation D1–D4
+# Cinema Booking System
 
 HCMUS · Web Application Development · React SPA + Express REST API + PostgreSQL.
 
-> **Trạng thái:** chỉ là nền tảng ngày 1–4. Chưa có xác thực, giữ ghế, thanh toán, phát hành vé hoặc check-in thật. Các route nghiệp vụ backend trả `501 NOT_IMPLEMENTED` có chủ đích. Giao diện dữ liệu mẫu không kết nối database. Không triển khai bản này như sản phẩm thật.
+> **Trạng thái phát triển:** Backend Auth/JWT, Cinema, Movie/Showtime/Report và Ticket issuance/lookup đã có implementation. D-07 bổ sung Staff Check-in và danh sách khán giả trên branch này. Auth UI và HttpOnly refresh cookie đã được tích hợp từ #89. Booking/Payment, quản lý phân công Staff/Manager (A-07) và end-to-end vẫn đang được phát triển; chưa phải release production. Xem GitHub Issues/PRs để biết trạng thái nghiệm thu.
 
 ## Yêu cầu môi trường
 
@@ -20,11 +20,11 @@ docker compose up --build
 
 | Địa chỉ | Ý nghĩa |
 |---|---|
-| http://localhost:5173 | React SPA dùng dữ liệu minh họa |
+| http://localhost:5173 | React SPA (một số module vẫn đang phát triển) |
 | http://localhost:5173/ui-showcase | Demo theme và UI elements |
 | http://localhost:3000/api/v1/health | Kiểm tra Express đang chạy |
 | http://localhost:3000/api/v1/ready | Kiểm tra kết nối PostgreSQL |
-| http://localhost:3000/api/v1/movies | API chưa viết – trả 501 |
+| http://localhost:3000/api/v1/movies | API danh sách phim |
 
 Kiểm tra bằng PowerShell:
 
@@ -39,7 +39,7 @@ Dừng: `docker compose down`. Không dùng `docker compose down -v` nếu muố
 
 ```bash
 cd backend
-npm install
+npm ci
 cp .env.example .env  # Trên Windows PowerShell: Copy-Item .env.example .env
 npm run db:migrate
 npm run db:seed
@@ -50,7 +50,7 @@ Trong terminal khác:
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -75,9 +75,9 @@ Khi thêm hoặc cập nhật dependency, cần cập nhật `package.json` và 
 <!-- D08-STAGING-BEGIN -->
 ## Cloud staging (D-08)
 
-> D-08 deploys the current React SPA and Core Express API, not a final production release. Where this README describes Foundation D1–D4, that is historical: the current main includes Auth, Cinema, Movie/Showtime and Ticket lookup implementations. Consult Issues/PRs for the current module status. Booking/Payment, separate services and cross-role E2E must be integrated before final demo.
+> D-08 deploys the current React SPA and Core Express API, not a final production release. The integration baseline includes D-07 Staff Check-in (#88, merged into main at 8a71c8e), Auth, Cinema, Movie/Showtime and Ticket lookup. Consult Issues/PRs for the current module status. Booking/Payment, separate services and cross-role E2E must be integrated before final demo.
 
-The initial preview URLs were reported in PR #97 (deployed source `a7990c4`); the review fix does not itself redeploy cloud:
+The initial preview URLs were reported in PR #97 (deployed source `a7990c4`); the updated review candidate must be deployed and verified separately:
 
 - Frontend: https://cinema-booking-staging.onrender.com/
 - API health: https://cinema-booking-staging.onrender.com/api/v1/health
@@ -91,11 +91,10 @@ Development uses the existing `docker-compose.yml`. Production-image rehearsal u
 node deploy/staging/local-qa.mjs "$env:TEMP/d08-local-smoke.txt"
 ```
 
-The runner builds the production image in a disposable Compose project, validates PostgreSQL migration/seed safety and representative writes, transactions and constraints, runs 16 HTTP checks at each of three phases, and verifies complete tracked row snapshots after web and database container recreation. It cleans up only the disposable project. Use a fresh report path on subsequent runs.
+The runner builds the production image in a disposable Compose project, validates PostgreSQL migration/seed safety and representative writes, transactions and constraints, runs expanded HTTP checks at each of three phases, and verifies complete tracked row snapshots after web and database container recreation. It cleans up only the disposable project. Use a fresh report path on subsequent runs.
 
 Existing `.env.staging` is not used by the disposable QA runner; preserve it for manual local rehearsal. Initial public staging is preview-only (read-only catalog + health/readiness), not full Auth/Booking/Payment/QR E2E. See [Deployment guide](docs/deployment.md) and [D-08 evidence](docs/evidence/D-08/README.md). Never commit environment secrets.
 <!-- D08-STAGING-END -->
-
 
 ## Module ownership
 
@@ -106,7 +105,7 @@ Existing `.env.staging` is not used by the disposable QA runner; preserve it for
 | C | `backend/src/modules/booking` và `frontend/src/features/booking`; SeatMap preview |
 | D | `backend/src/modules/ticket`, `docker-compose.yml`, Dockerfile, `.github/workflows`, môi trường |
 
-Chỉ có Role D infrastructure + ticket contract ở Foundation; API thật được phát triển ở những giai đoạn sau.
+Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng định hoàn tất.
 
 ## Tài liệu
 
@@ -123,6 +122,20 @@ Chỉ có Role D infrastructure + ticket contract ở Foundation; API thật đ�
 - [`docs/deployment.md`](docs/deployment.md): Docker và môi trường.
 - [`docs/testing.md`](docs/testing.md): Cách kiểm thử.
 
-## Không nằm trong Foundation
+## Các hạng mục đang tích hợp
 
-`Login/Register` thật; CRUD phim/rạp; auth/RBAC; ghế realtime; transaction giữ ghế; thanh toán; QR và check-in thật; gửi mail; triển khai cloud; coverage 60%; test E2E đầy đủ. Đây là các Issues trong các giai đoạn tiếp theo.
+Booking/Payment, phân công Staff/Manager, E2E và triển khai production cần nghiệm thu theo issue tương ứng.
+
+## Staff Check-in (D-07)
+
+- `/admin/checkin`: Staff/Manager có phân công rạp; Auth UI A-06 đã tích hợp; E2E quản lý phân công A-07 còn chờ.
+- `POST /api/v1/tickets/check-in`: QR hoặc mã nhập tay có thể xoay vòng (`ctm_v1_…`), JWT và live cinema scope.
+- Check-in kiểm tra cancellation intent từ #90 sau khi khóa Booking/Ticket và xác thực quyền rạp; `refund_pending` / `refunded` trả `409 CANCELLATION_IN_PROGRESS`. Không thay đổi D-06 QR lookup/rotation.
+- `GET /api/v1/check-in/showtimes` và `GET /api/v1/showtimes/:id/attendees`: dữ liệu phân trang thuộc rạp được phân công.
+- `backend`: `npm run test:integration` bao gồm bộ D-07; dùng PostgreSQL cô lập `cinema_test` qua `TEST_DATABASE_URL` và chạy migration trước. `npm run test:d06:integration` vẫn được giữ riêng.
+- Camera cần localhost/HTTPS và quyền camera. Có nhập mã thủ công. Cấu hình JWT secret thực tế qua biến môi trường; không commit `.env`.
+- [D-07 technical documentation](docs/d07-staff-checkin.md).
+
+## Project Documentation
+
+- [Google Docs – Cinema Booking Project Website](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing)
