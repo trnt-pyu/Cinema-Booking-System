@@ -46,6 +46,9 @@ export async function verifyAccessToken(token, secret) {
       role: payload.role,
       cinemaId: payload.cinemaId ?? null,
     };
+    if (Object.hasOwn(payload, 'authorizationVersion')) {
+      user.authorizationVersion = Number(payload.authorizationVersion);
+    }
     if (payload.sessionId) {
       user.sessionId = payload.sessionId;
     }
@@ -89,7 +92,7 @@ export async function authenticateOptionalBearer(req, allowedRoles) {
   try {
     currentUser = await db('users')
       .where({ id: claims.userId })
-      .first(['id', 'role', 'email_verified']);
+      .first(['id', 'role', 'email_verified', 'authorization_version']);
     if (claims.sessionId) {
       currentSession = await db('refresh_sessions')
         .where({ id: claims.sessionId, user_id: claims.userId })
@@ -108,6 +111,8 @@ export async function authenticateOptionalBearer(req, allowedRoles) {
     || !currentUser.email_verified
     || !allowedRoles.includes(currentUser.role)
     || currentUser.role !== claims.role
+    || Number(currentUser.authorization_version || 0)
+      !== Number(claims.authorizationVersion ?? 0)
   ) {
     throw new AuthError(401, 'UNAUTHORIZED', 'Access token không còn được cấp quyền truy cập.');
   }

@@ -1,4 +1,8 @@
-import { verifyAccessToken } from '../../middleware/auth.middleware.js';
+import {
+  AuthError,
+  authenticateOptionalBearer,
+  verifyAccessToken,
+} from '../../middleware/auth.middleware.js';
 import { verifyGuestCheckoutToken } from './guest-checkout-token.js';
 
 function sendError(res, status, code, message) {
@@ -61,4 +65,20 @@ export async function requirePaymentCustomer(req, res, next) {
   }
   req.paymentActor = { type: 'customer', userId: user.userId };
   return next();
+}
+
+export async function ensureLivePaymentAuthorization(req) {
+  if (req.paymentActor?.type !== 'customer') return req.paymentActor;
+  try {
+    const liveUser = await authenticateOptionalBearer(req, ['customer']);
+    req.paymentActor = { type: 'customer', userId: liveUser.userId };
+    return req.paymentActor;
+  } catch (error) {
+    if (error instanceof AuthError) throw error;
+    throw new AuthError(
+      503,
+      'AUTHORIZATION_UNAVAILABLE',
+      'Authorization could not be verified.',
+    );
+  }
 }

@@ -2,6 +2,11 @@ import { Buffer } from 'node:buffer';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { applyPaymentResult, PaymentConfirmationError } from './payment-confirmation.service.js';
+import {
+  hashInternalPayload,
+  isInternalSigningSecretConfigured,
+  verifyInternalRequest,
+} from '../payment/internal-signing.js';
 
 const paymentResultSchema = z.object({
   paymentId: z.uuid(),
@@ -34,6 +39,25 @@ export function requireInternalApiKey(req, res, next) {
   return next();
 }
 
+export function requireInternalSignature(req, res, next) {
+  res.set('Cache-Control', 'no-store');
+  const secret = req.app.locals.internalHmacSecret || process.env.INTERNAL_HMAC_SECRET;
+  if (!isInternalSigningSecretConfigured(secret)) {
+    return sendError(res, 503, 'INTERNAL_AUTH_NOT_CONFIGURED', 'Internal signing is not configured.');
+  }
+  const valid = verifyInternalRequest({
+    body: req.rawBody || Buffer.alloc(0),
+    eventId: req.get('X-Internal-Event-Id'),
+    timestamp: req.get('X-Internal-Timestamp'),
+    signature: req.get('X-Internal-Signature'),
+  }, { secret });
+  if (!valid) {
+    return sendError(res, 401, 'INVALID_INTERNAL_SIGNATURE', 'Internal request signature is invalid.');
+  }
+  req.internalEventId = req.get('X-Internal-Event-Id').toLowerCase();
+  return next();
+}
+
 export async function paymentResultHandler(req, res) {
   const bookingId = z.uuid().safeParse(req.params.id);
   const parsed = paymentResultSchema.safeParse(req.body);
@@ -54,10 +78,50 @@ export async function paymentResultHandler(req, res) {
   }
 
   try {
-    const data = await database.transaction((trx) => applyPaymentResult(trx, {
-      bookingId: bookingId.data,
-      ...parsed.data,
-    }));
+    const payloadHash = hashInternalPayload(req.rawBody || Buffer.from(JSON.stringify(req.body)));
+    const data = await database.transaction(async (trx) => {
+      await trx.raw(
+        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+        [req.internalEventId],
+      );
+      const existing = await trx('payment_callback_receipts')
+        .where({ event_id: req.internalEventId, source: 'payment-service' })
+        .forUpdate()
+        .first(['payment_id', 'payload_hash', 'response']);
+      if (existing) {
+        if (
+          existing.payment_id !== parsed.data.paymentId
+          || existing.payload_hash !== payloadHash
+        ) {
+          throw new PaymentConfirmationError(
+            'PAYMENT_CALLBACK_CONFLICT',
+            'Event ID was already used for a different payload',
+            409,
+          );
+        }
+        return existing.response;
+      }
+
+      const response = await applyPaymentResult(trx, {
+        bookingId: bookingId.data,
+        ...parsed.data,
+      });
+      const publicResponse = {
+        bookingId: response.bookingId,
+        status: response.status,
+        ticketsIssued: response.ticketsIssued,
+        ...(response.confirmedBooking ? { confirmedBooking: response.confirmedBooking } : {}),
+      };
+      await trx('payment_callback_receipts').insert({
+        event_id: req.internalEventId,
+        payment_id: parsed.data.paymentId,
+        source: 'payment-service',
+        payload_hash: payloadHash,
+        response: publicResponse,
+      });
+      return publicResponse;
+    });
+    res.set('Cache-Control', 'no-store');
     return res.status(200).json(data);
   } catch (error) {
     if (error instanceof PaymentConfirmationError) {

@@ -31,7 +31,12 @@ export function createApp({ database } = {}) {
     '/api/v1/showtimes/:id/attendees',
   ], checkinNoStore);
   app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173', credentials: true }));
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json({
+    limit: '100kb',
+    verify: (req, _res, buffer) => {
+      req.rawBody = buffer;
+    },
+  }));
   // The parser may attach the raw body and credential-bearing messages to errors.
   // Return a fixed response without logging any part of the parser error/request.
   app.use((error, _req, res, next) => {

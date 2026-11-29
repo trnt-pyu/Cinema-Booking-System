@@ -59,7 +59,7 @@ $env:TEST_DATABASE_URL = "<connection-to-isolated-cinema_test>"
 node --test backend/tests/integration/payment.process-check.mjs backend/tests/integration/payment.confirmation-check.mjs
 ```
 
-Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, quyền sở hữu Customer/Guest, retry cùng key, xung đột key, hai request đồng thời và phát hành đúng một Ticket.
+Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, quyền sở hữu Customer/Guest, stale role, retry cùng key, xung đột key, hai request đồng thời, HMAC/replay conflict, Core outage, callback response bị mất, durable reconciliation và phát hành đúng một Ticket.
 
 ### 2.4. Kiểm Thử Chính Sách Hủy Vé & Khung Thời Gian (Cancellation Window)
 

@@ -11,6 +11,10 @@ import { createApp } from '../../src/app.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { createCorePaymentClient } from '../../src/modules/payment/core-client.js';
 import {
+  reconcilePaymentConfirmation,
+  PaymentServiceError,
+} from '../../src/modules/payment/payment.service.js';
+import {
   createGuestCheckoutToken,
 } from '../../src/modules/payment/guest-checkout-token.js';
 import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
@@ -23,6 +27,7 @@ if (decodeURIComponent(new URL(connection).pathname.substring(1)) !== 'cinema_te
 
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 8 } });
 const guestSecret = 'c06-integration-guest-checkout-secret-at-least-32-bytes';
+const signingSecret = 'c06-integration-internal-signing-secret-at-least-32-bytes';
 
 async function insertId(trx, table, row) {
   const [result] = await trx(table).insert(row).returning('id');
@@ -33,6 +38,8 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   let coreServer;
   let app;
   let expireBeforeCoreBookingId = null;
+  let unavailableCoreBookingId = null;
+  let lostCoreResponseBookingId = null;
   const fixtures = {
     cinemaId: null,
     roomId: null,
@@ -53,6 +60,11 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       if (fixtures.bookings.length) {
         await db('tickets').whereIn('booking_id', fixtures.bookings).del();
         await db('booking_seats').whereIn('booking_id', fixtures.bookings).del();
+        await db('payment_refunds')
+          .whereIn('payment_id', db('payments')
+            .whereIn('booking_id', fixtures.bookings)
+            .select('id'))
+          .del();
         await db('payments').whereIn('booking_id', fixtures.bookings).del();
         await db('bookings').whereIn('id', fixtures.bookings).del();
       }
@@ -104,6 +116,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
 
   const coreApp = createApp({ database: db });
   coreApp.locals.internalApiKey = 'c06-integration-internal-key';
+  coreApp.locals.internalHmacSecret = signingSecret;
   coreServer = coreApp.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {
     coreServer.once('listening', resolve);
@@ -112,6 +125,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   const coreClient = createCorePaymentClient({
     baseUrl: `http://127.0.0.1:${coreServer.address().port}`,
     internalApiKey: 'c06-integration-internal-key',
+    internalSigningSecret: signingSecret,
   });
   app = createPaymentApp({
     database: db,
@@ -122,7 +136,22 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
             .where({ held_by_booking_id: paymentResult.bookingId })
             .update({ hold_expires_at: new Date(Date.now() - 60_000) });
         }
-        return coreClient.confirmPayment(paymentResult);
+        if (paymentResult.bookingId === unavailableCoreBookingId) {
+          throw new PaymentServiceError(
+            'CORE_CONFIRMATION_UNAVAILABLE',
+            'Synthetic Core outage',
+            503,
+          );
+        }
+        const result = await coreClient.confirmPayment(paymentResult);
+        if (paymentResult.bookingId === lostCoreResponseBookingId) {
+          throw new PaymentServiceError(
+            'CORE_CONFIRMATION_UNAVAILABLE',
+            'Synthetic lost Core response',
+            503,
+          );
+        }
+        return result;
       },
     },
     jwtSecret: TEST_JWT_SECRET,
@@ -175,6 +204,8 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   const guestBooking = await createBooking({ userId: null });
   const keySourceBooking = await createBooking();
   const conflictingKeyBooking = await createBooking();
+  const unavailableBooking = await createBooking();
+  const lostResponseBooking = await createBooking();
   const customerAuth = bearer({ userId: customerId, role: 'customer' });
 
   function processPayment(bookingId, {
@@ -261,6 +292,50 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     assert.equal(replay.body.data.status, 'refunded');
   });
 
+  await t.test('durable reconciliation confirms a payment after a Core outage without client retry', async () => {
+    unavailableCoreBookingId = unavailableBooking;
+    let response;
+    try {
+      response = await processPayment(unavailableBooking);
+    } finally {
+      unavailableCoreBookingId = null;
+    }
+    assert.equal(response.status, 503);
+    assert.equal((await db('bookings').where({ id: unavailableBooking }).first()).status, 'pending');
+    assert.equal(
+      (await db('payment_confirmation_outbox').where({
+        payment_id: (await db('payments').where({ booking_id: unavailableBooking }).first()).id,
+      }).first()).status,
+      'pending',
+    );
+
+    const payment = await db('payments').where({ booking_id: unavailableBooking }).first();
+    await db('payment_confirmation_outbox').where({ payment_id: payment.id })
+      .update({ next_attempt_at: db.fn.now() });
+    await reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id);
+    assert.equal((await db('bookings').where({ id: unavailableBooking }).first()).status, 'confirmed');
+    assert.equal((await db('tickets').where({ booking_id: unavailableBooking })).length, 1);
+  });
+
+  await t.test('lost callback response replays the event without another Payment or Ticket', async () => {
+    lostCoreResponseBookingId = lostResponseBooking;
+    let response;
+    try {
+      response = await processPayment(lostResponseBooking);
+    } finally {
+      lostCoreResponseBookingId = null;
+    }
+    assert.equal(response.status, 503);
+    assert.equal((await db('bookings').where({ id: lostResponseBooking }).first()).status, 'confirmed');
+    const payment = await db('payments').where({ booking_id: lostResponseBooking }).first();
+    await db('payment_confirmation_outbox').where({ payment_id: payment.id })
+      .update({ next_attempt_at: db.fn.now() });
+    const reconciled = await reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id);
+    assert.equal(reconciled.data.confirmationStatus, 'completed');
+    assert.equal((await db('payments').where({ booking_id: lostResponseBooking })).length, 1);
+    assert.equal((await db('tickets').where({ booking_id: lostResponseBooking })).length, 1);
+  });
+
   await t.test('same idempotency key sent concurrently creates one Payment and one Ticket', async () => {
     const key = randomUUID();
     const [first, second] = await Promise.all([
@@ -290,6 +365,32 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     });
     assert.equal(response.status, 403);
     assert.equal(response.body.error.code, 'BOOKING_FORBIDDEN');
+  });
+
+  await t.test('a stale customer token is rejected after the live account role changes', async () => {
+    await db('users').where({ id: customerId }).update({ role: 'admin' });
+    let response;
+    try {
+      response = await processPayment(conflictingKeyBooking);
+    } finally {
+      await db('users').where({ id: customerId }).update({ role: 'customer' });
+    }
+    assert.equal(response.status, 401);
+    assert.equal(response.body.error.code, 'UNAUTHORIZED');
+    assert.equal((await db('payments').where({ booking_id: conflictingKeyBooking })).length, 0);
+  });
+
+  await t.test('a stale customer token is rejected after authorization version changes', async () => {
+    await db('users').where({ id: customerId }).increment('authorization_version', 1);
+    let response;
+    try {
+      response = await processPayment(conflictingKeyBooking);
+      assert.equal(response.status, 401);
+      assert.equal(response.body.error.code, 'UNAUTHORIZED');
+      assert.equal((await db('payments').where({ booking_id: conflictingKeyBooking })).length, 0);
+    } finally {
+      await db('users').where({ id: customerId }).decrement('authorization_version', 1);
+    }
   });
 
   await t.test('guest capability is booking-scoped and can process a guest booking', async () => {

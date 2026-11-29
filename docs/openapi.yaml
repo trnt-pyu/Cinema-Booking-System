@@ -1692,7 +1692,8 @@ paths:
       description: |
         D-03: Quy tắc tích hợp giữa Role C và Role D.
 
-        - Chỉ chấp nhận kết quả từ Payment Service đã xác thực.
+        - Chỉ chấp nhận request có API key và HMAC-SHA256 trên đúng raw body.
+        - Timestamp tối đa 300 giây; Event ID ổn định để lưu replay receipt.
         - Kiểm tra booking, payment và số tiền từ dữ liệu tin cậy.
         - Khi thanh toán hợp lệ, booking chuyển sang confirmed.
         - Ticket được phát hành theo từng booking_seat_id.
@@ -1701,8 +1702,8 @@ paths:
         - Request lặp không được tạo thêm Ticket.
         - Nếu thanh toán thất bại, không phát hành Ticket.
 
-        Chi tiết transaction và contract C-D cần được Role C
-        review trước khi triển khai D-05.
+        Receipt và các thay đổi Booking/Seat/Ticket được commit trong cùng transaction.
+        Response allowlist không trả raw QR/manual credential.
       security:
         - internalApiKey: []
       parameters:
@@ -1710,6 +1711,18 @@ paths:
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - name: X-Internal-Event-Id
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+        - name: X-Internal-Timestamp
+          in: header
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: X-Internal-Signature
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[a-f0-9]{64}$' }
       requestBody:
         required: true
         content:
@@ -1733,7 +1746,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [bookingId, status, ticketsIssued, tickets]
+                required: [bookingId, status, ticketsIssued]
                 properties:
                   bookingId:
                     type: string
@@ -2244,7 +2257,7 @@ components:
 
     PaymentResult:
       type: object
-      required: [paymentId, bookingId, amountVnd, status]
+      required: [paymentId, bookingId, amountVnd, status, confirmationStatus]
       properties:
         paymentId: { type: string, format: uuid }
         bookingId: { type: string, format: uuid }
@@ -2255,6 +2268,10 @@ components:
         providerReference: { type: [string, "null"] }
         paidAt: { type: [string, "null"], format: date-time }
         refundedAt: { type: [string, "null"], format: date-time }
+        confirmationStatus:
+          type: string
+          enum: [not_required, pending, processing, completed, refund_pending, refunded]
+          description: Trạng thái xác nhận Booking độc lập với terminal payment state.
 
     Pagination:
       type: object

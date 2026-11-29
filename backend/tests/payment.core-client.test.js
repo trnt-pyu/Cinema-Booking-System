@@ -9,6 +9,7 @@ const payment = {
   providerReference: 'SIM_PAY_test',
   paidAt: '2026-11-26T00:00:00.000Z',
 };
+const signingSecret = 'test-only-internal-signing-secret-at-least-32-bytes';
 
 describe('Core payment-result client', () => {
   it('sends the trusted payment result to the internal Core endpoint', async () => {
@@ -19,6 +20,7 @@ describe('Core payment-result client', () => {
     const client = createCorePaymentClient({
       baseUrl: 'http://core.test/',
       internalApiKey: 'internal-test-key',
+      internalSigningSecret: signingSecret,
       fetchImpl,
     });
 
@@ -30,6 +32,9 @@ describe('Core payment-result client', () => {
         headers: {
           'Content-Type': 'application/json',
           'X-Internal-Api-Key': 'internal-test-key',
+          'X-Internal-Event-Id': payment.paymentId,
+          'X-Internal-Timestamp': expect.any(String),
+          'X-Internal-Signature': expect.stringMatching(/^[a-f0-9]{64}$/),
         },
       }),
     );
@@ -44,6 +49,7 @@ describe('Core payment-result client', () => {
     const client = createCorePaymentClient({
       baseUrl: 'http://core.test',
       internalApiKey: 'internal-test-key',
+      internalSigningSecret: signingSecret,
       timeoutMs: 250,
       fetchImpl,
     });
@@ -58,6 +64,7 @@ describe('Core payment-result client', () => {
     const connectionClient = createCorePaymentClient({
       baseUrl: 'http://core.test',
       internalApiKey: 'internal-test-key',
+      internalSigningSecret: signingSecret,
       fetchImpl: vi.fn().mockRejectedValue(new Error('offline')),
     });
     await expect(connectionClient.confirmPayment(payment)).rejects.toMatchObject({
@@ -68,6 +75,7 @@ describe('Core payment-result client', () => {
     const rejectedClient = createCorePaymentClient({
       baseUrl: 'http://core.test',
       internalApiKey: 'internal-test-key',
+      internalSigningSecret: signingSecret,
       fetchImpl: vi.fn().mockResolvedValue({
         ok: false,
         status: 409,

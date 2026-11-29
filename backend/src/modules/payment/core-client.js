@@ -1,14 +1,16 @@
 import { PaymentServiceError } from './payment.service.js';
+import { signInternalRequest } from './internal-signing.js';
 
 export function createCorePaymentClient({
   baseUrl = process.env.CORE_SERVICE_URL,
   internalApiKey = process.env.INTERNAL_API_KEY,
+  internalSigningSecret = process.env.INTERNAL_HMAC_SECRET,
   fetchImpl = globalThis.fetch,
   timeoutMs = 5000,
 } = {}) {
   return {
     async confirmPayment(paymentResult) {
-      if (!baseUrl || !internalApiKey) {
+      if (!baseUrl || !internalApiKey || !internalSigningSecret) {
         throw new PaymentServiceError(
           'CORE_CONFIRMATION_UNAVAILABLE',
           'Core Service confirmation is not configured',
@@ -16,6 +18,14 @@ export function createCorePaymentClient({
         );
       }
 
+      const body = JSON.stringify(paymentResult);
+      const timestamp = Date.now().toString();
+      const eventId = paymentResult.paymentId.toLowerCase();
+      const signature = signInternalRequest({
+        body,
+        timestamp,
+        eventId,
+      }, internalSigningSecret);
       let response;
       try {
         response = await fetchImpl(
@@ -26,8 +36,11 @@ export function createCorePaymentClient({
             headers: {
               'Content-Type': 'application/json',
               'X-Internal-Api-Key': internalApiKey,
+              'X-Internal-Event-Id': eventId,
+              'X-Internal-Timestamp': timestamp,
+              'X-Internal-Signature': signature,
             },
-            body: JSON.stringify(paymentResult),
+            body,
           },
         );
       } catch {

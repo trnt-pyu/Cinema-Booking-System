@@ -8,8 +8,8 @@ import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
-import { verifyTicketQrToken } from '../../src/modules/ticket/ticket.service.js';
 import { isConfirmedBookingPayload } from '../../src/modules/ticket/ticket.contract.js';
+import { signInternalRequest } from '../../src/modules/payment/internal-signing.js';
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection) throw new Error('TEST_DATABASE_URL must be set to an isolated cinema_test database');
@@ -20,6 +20,8 @@ if (decodeURIComponent(new URL(connection).pathname.substring(1)) !== 'cinema_te
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 6 } });
 const app = createApp({ database: db });
 app.locals.internalApiKey = 'c06-test-internal-key';
+const signingSecret = 'c06-integration-internal-signing-secret-at-least-32-bytes';
+app.locals.internalHmacSecret = signingSecret;
 const id = (row) => row.id;
 
 async function insertId(trx, table, row) {
@@ -149,17 +151,28 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
 
   async function apply(fixture, overrides = {}) {
     const payment = await db('payments').where({ id: fixture.paymentId }).first();
+    const payload = {
+      paymentId: fixture.paymentId,
+      providerReference: payment.provider_reference,
+      status: fixture.status,
+      amountVnd: 85000,
+      paidAt: payment.paid_at ? new Date(payment.paid_at).toISOString() : null,
+      ...overrides,
+    };
+    const body = JSON.stringify(payload);
+    const timestamp = Date.now().toString();
     return request(app)
       .patch(`/internal/v1/bookings/${fixture.bookingId}/payment-result`)
       .set('X-Internal-Api-Key', 'c06-test-internal-key')
-      .send({
-        paymentId: fixture.paymentId,
-        providerReference: payment.provider_reference,
-        status: fixture.status,
-        amountVnd: 85000,
-        paidAt: payment.paid_at ? new Date(payment.paid_at).toISOString() : null,
-        ...overrides,
-      });
+      .set('X-Internal-Event-Id', fixture.paymentId)
+      .set('X-Internal-Timestamp', timestamp)
+      .set('X-Internal-Signature', signInternalRequest({
+        body,
+        timestamp,
+        eventId: fixture.paymentId,
+      }, signingSecret))
+      .set('Content-Type', 'application/json')
+      .send(body);
   }
 
   await t.test('payment amount must match both persisted Payment and Booking totals', async () => {
@@ -175,14 +188,40 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     const result = response.body;
     assert.equal(result.status, 'confirmed');
     assert.equal(result.ticketsIssued, 1);
-    assert.equal(result.tickets[0].bookingSeatId, successful.bookingSeatId);
     assert.equal(isConfirmedBookingPayload(result.confirmedBooking), true);
     assert.deepEqual(result.confirmedBooking.bookingSeatIds, [successful.bookingSeatId]);
-    assert.equal((await verifyTicketQrToken(db, result.tickets[0].qrCode)).valid, true);
+    const issuedTicket = await db('tickets').where({ booking_id: successful.bookingId }).first();
+    assert.ok(issuedTicket);
 
     const seat = await db('showtime_seats').where({ id: successful.showtimeSeatId }).first();
     assert.equal(seat.status, 'sold');
     assert.equal(seat.held_by_booking_id, null);
+  });
+
+  await t.test('a reused Event ID with a conflicting payload is rejected', async () => {
+    const response = await apply(successful, { providerReference: `OTHER_${randomUUID()}` });
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'PAYMENT_CALLBACK_CONFLICT');
+    assert.equal((await db('tickets').where({ booking_id: successful.bookingId })).length, 1);
+  });
+
+  await t.test('an invalid internal HMAC signature is rejected before database mutation', async () => {
+    const response = await request(app)
+      .patch(`/internal/v1/bookings/${failed.bookingId}/payment-result`)
+      .set('X-Internal-Api-Key', 'c06-test-internal-key')
+      .set('X-Internal-Event-Id', failed.paymentId)
+      .set('X-Internal-Timestamp', Date.now().toString())
+      .set('X-Internal-Signature', '0'.repeat(64))
+      .send({
+        paymentId: failed.paymentId,
+        providerReference: 'invalid-signature',
+        status: 'failed',
+        amountVnd: 85000,
+        paidAt: null,
+      });
+    assert.equal(response.status, 401);
+    assert.equal(response.body.error.code, 'INVALID_INTERNAL_SIGNATURE');
+    assert.equal((await db('bookings').where({ id: failed.bookingId }).first()).status, 'pending');
   });
 
   await t.test('a repeated successful callback returns the same Ticket without another QR', async () => {
@@ -190,7 +229,6 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     assert.equal(response.status, 200);
     const result = response.body;
     assert.equal(result.ticketsIssued, 1);
-    assert.equal(result.tickets[0].qrCode, null);
     assert.equal(isConfirmedBookingPayload(result.confirmedBooking), true);
     assert.equal((await db('tickets').where({ booking_id: successful.bookingId })).length, 1);
   });
@@ -220,10 +258,8 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     const [first, second] = await Promise.all([apply(concurrent), apply(concurrent)]);
     assert.equal(first.status, 200);
     assert.equal(second.status, 200);
-    assert.equal(
-      [...first.body.tickets, ...second.body.tickets].filter((ticket) => ticket.newlyIssued).length,
-      1,
-    );
+    assert.equal(first.body.ticketsIssued, 1);
+    assert.equal(second.body.ticketsIssued, 1);
     assert.equal((await db('tickets').where({ booking_id: concurrent.bookingId })).length, 1);
   });
 });

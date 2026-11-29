@@ -15,17 +15,17 @@ describe('guest checkout capability', () => {
       expiresAt: Date.now() + 60_000,
     }, SECRET);
 
-    const [bookingId, expiresAt, signature, nonce] = token.split('.');
+    const [bookingId, expiresAt, purpose, signature] = token.split('.');
     expect(token).not.toContain('@');
     expect(bookingId).toBe(BOOKING_ID);
     expect(Number(expiresAt)).toBeGreaterThan(0);
+    expect(purpose).toBe('payment:process');
     expect(signature).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(signature).toBe(
       createHmac('sha256', SECRET)
-        .update(`${bookingId}.${expiresAt}`)
+        .update(`${bookingId}.${expiresAt}.${purpose}`)
         .digest('base64url'),
     );
-    expect(nonce).toMatch(/^[a-f0-9]{16}$/);
     expect(verifyGuestCheckoutToken(token, { secret: SECRET })).toMatchObject({
       bookingId: BOOKING_ID,
       expiresAt: Number(expiresAt) * 1000,
@@ -35,9 +35,9 @@ describe('guest checkout capability', () => {
   it.each([
     ['tampered token', (token) => {
       const parts = token.split('.');
-      const signature = parts[2];
+      const signature = parts[3];
       const replacement = signature.endsWith('A') ? 'B' : 'A';
-      parts[2] = `${signature.slice(0, -1)}${replacement}`;
+      parts[3] = `${signature.slice(0, -1)}${replacement}`;
       return parts.join('.');
     }, SECRET],
     ['wrong secret', (token) => token, 'a-different-secret-with-32-bytes-minimum'],

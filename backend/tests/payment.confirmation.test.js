@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { signInternalRequest } from '../src/modules/payment/internal-signing.js';
 
 describe('internal Payment Service confirmation endpoint', () => {
   let app;
+  const signingSecret = 'test-only-internal-signing-secret-at-least-32-bytes';
 
   beforeEach(() => {
     app = createApp();
     app.locals.internalApiKey = 'test-internal-api-key';
+    app.locals.internalHmacSecret = signingSecret;
   });
 
   it('rejects requests without the internal API key', async () => {
@@ -20,10 +23,21 @@ describe('internal Payment Service confirmation endpoint', () => {
   });
 
   it('validates callback input before accessing the database', async () => {
+    const body = JSON.stringify({ status: 'succeeded' });
+    const eventId = '55555555-5555-4555-8555-555555555555';
+    const timestamp = Date.now().toString();
     const response = await request(app)
       .patch('/internal/v1/bookings/44444444-4444-4444-8444-444444444444/payment-result')
       .set('X-Internal-Api-Key', 'test-internal-api-key')
-      .send({ status: 'succeeded' });
+      .set('X-Internal-Event-Id', eventId)
+      .set('X-Internal-Timestamp', timestamp)
+      .set('X-Internal-Signature', signInternalRequest({
+        body,
+        eventId,
+        timestamp,
+      }, signingSecret))
+      .set('Content-Type', 'application/json')
+      .send(body);
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');

@@ -19,7 +19,7 @@ Tài liệu này chuẩn hóa cấu hình cho mốc kiến trúc S-02, bảo đ�
 
 ### Đặc điểm kiến trúc mạng & lưu trữ:
 - **Mạng Docker chung:** Các service giao tiếp qua DNS tên service (`db`, `backend`, `payment-service`).
-- **Giao tiếp nội bộ (`/internal/v1/*`):** Bảo vệ bằng HTTP Header `X-Internal-Api-Key` sử dụng biến môi trường `INTERNAL_API_KEY`.
+- **Giao tiếp nội bộ (`/internal/v1/*`):** Bảo vệ bằng `X-Internal-Api-Key`, HMAC-SHA256 trên đúng raw request body, timestamp tối đa 300 giây, Event ID ổn định và replay receipt lưu PostgreSQL. Các secret riêng là `INTERNAL_API_KEY` và `INTERNAL_HMAC_SECRET` (tối thiểu 32 bytes).
 - **Payment Simulator:** `PAYMENT_SIMULATOR_ENABLED` chỉ bật cho môi trường demo/phát triển; đặt `false` trong production. Guest checkout cần `BOOKING_ACCESS_TOKEN_SECRET` riêng, tối thiểu 32 bytes, dùng chung giữa Core và Payment.
 - **Frontend Reverse Proxy:** Vite dev server chuyển tiếp request `/api/v1/payments/*` đến `payment-service:3001` và các API còn lại đến `backend:3000`.
 - **Lưu trữ bền vững:** PostgreSQL sử dụng named volume `postgres_data` để dữ liệu không bị mất sau khi dừng container.
@@ -48,6 +48,7 @@ FRONTEND_PORT=5173
 AUTH_JWT_SECRET=<generated-long-random-secret-shared-with-core>
 BOOKING_ACCESS_TOKEN_SECRET=<different-generated-secret-of-at-least-32-bytes>
 INTERNAL_API_KEY=<generated-long-random-secret-shared-between-core-and-payment>
+INTERNAL_HMAC_SECRET=<different-generated-secret-of-at-least-32-bytes>
 PAYMENT_SIMULATOR_ENABLED=true # local/demo only; set false in production
 
 # Internal Service Discovery URLs

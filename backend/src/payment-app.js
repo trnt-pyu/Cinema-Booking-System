@@ -59,7 +59,13 @@ export function createPaymentApp({
   api.use(paymentRouter);
   app.use('/api/v1', api);
   app.use((_req, res) => {
-    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Endpoint not found.' } });
+    res.status(404).json({
+      error: {
+        code: 'RESOURCE_NOT_FOUND',
+        message: 'Endpoint not found.',
+        details: null,
+      },
+    });
   });
   return app;
 }

@@ -44,6 +44,7 @@ async function createAccessToken(user, secret, sessionId) {
     userId: user.id,
     role: user.role,
     cinemaId: user.cinema_id ?? null,
+    authorizationVersion: Number(user.authorization_version || 0),
     sessionId,
   })
     .setProtectedHeader({ alg: 'HS256' })

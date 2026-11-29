@@ -1,10 +1,10 @@
 import { Buffer } from 'node:buffer';
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 
 const SIGNATURE_PATTERN = /^[A-Za-z0-9_-]{43}$/;
-const NONCE_PATTERN = /^[a-f0-9]{16}$/i;
 const EXPIRY_PATTERN = /^\d{1,12}$/;
+const PAYMENT_PURPOSE = 'payment:process';
 
 export function isGuestCheckoutTokenSecretConfigured(secret) {
   return typeof secret === 'string' && Buffer.byteLength(secret, 'utf8') >= 32;
@@ -22,9 +22,9 @@ export function createGuestCheckoutToken({ bookingId, expiresAt }, secret = proc
     throw new TypeError('expiresAt must be a future timestamp.');
   }
 
-  const raw = `${bookingId.toLowerCase()}.${Math.floor(expiresAtMs / 1000)}`;
+  const raw = `${bookingId.toLowerCase()}.${Math.floor(expiresAtMs / 1000)}.${PAYMENT_PURPOSE}`;
   const signature = createHmac('sha256', secret).update(raw).digest('base64url');
-  return `${raw}.${signature}.${randomBytes(8).toString('hex')}`;
+  return `${raw}.${signature}`;
 }
 
 export function verifyGuestCheckoutToken(
@@ -39,21 +39,25 @@ export function verifyGuestCheckoutToken(
     return null;
   }
 
-  const [bookingId, expiresAt, signature, nonce, ...extra] = token.split('.');
+  const [bookingId, expiresAt, purpose, signature, ...extra] = token.split('.');
   if (
     extra.length > 0
     || !z.uuid().safeParse(bookingId).success
     || !EXPIRY_PATTERN.test(expiresAt || '')
+    || purpose !== PAYMENT_PURPOSE
     || !SIGNATURE_PATTERN.test(signature || '')
-    || !NONCE_PATTERN.test(nonce || '')
     || Number(expiresAt) * 1000 <= now
   ) return null;
 
-  const raw = `${bookingId}.${expiresAt}`;
+  const raw = `${bookingId}.${expiresAt}.${PAYMENT_PURPOSE}`;
   const expected = Buffer.from(
     createHmac('sha256', secret).update(raw).digest('base64url'),
   );
   const supplied = Buffer.from(signature);
   if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) return null;
-  return { bookingId: bookingId.toLowerCase(), expiresAt: Number(expiresAt) * 1000 };
+  return {
+    bookingId: bookingId.toLowerCase(),
+    expiresAt: Number(expiresAt) * 1000,
+    purpose: PAYMENT_PURPOSE,
+  };
 }
