@@ -218,7 +218,9 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       expect(cardHtml).toContain('height="450"');
       expect(cardHtml).toContain('loading="lazy"');
     });
+  });
 
+  describe('MovieDetailPage Component', () => {
     it('preserves close button right padding and accessible description on Trailer dialog with long title', async () => {
       const longTitle = 'Bộ Phim Điện Ảnh Có Tiêu Đề Rất Dài Để Kiểm Tra Xuống Dòng Không Đè Nút Đóng Trên Màn Hình Hẹp 360px';
       vi.stubGlobal('fetch', vi.fn(async (url) => {
@@ -262,6 +264,67 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       expect(dialog.className).toContain('pr-12');
       const heading = screen.getByRole('heading', { name: `Trailer: ${longTitle}` });
       expect(heading.className).toContain('break-words');
+    });
+
+    it('uses WCAG AA emerald-700 contrast for showtime starting price on MovieDetailPage', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url) => {
+        const target = String(url);
+        if (target.includes('/movies/')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: {
+                ...FALLBACK_MOVIES[0],
+                id: '11111111-1111-4111-8111-111111111111',
+              },
+            }),
+          };
+        }
+        if (target.includes('/cinemas')) {
+          return { ok: true, json: async () => ({ data: FALLBACK_CINEMAS }) };
+        }
+        if (target.includes('/showtimes')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: [
+                {
+                  id: 'st-contrast-1',
+                  movieId: '11111111-1111-4111-8111-111111111111',
+                  cinemaId: FALLBACK_CINEMAS[0].id,
+                  cinemaName: FALLBACK_CINEMAS[0].name,
+                  roomId: 'room-1',
+                  roomName: 'Phòng Cinema 01',
+                  startsAt: '2026-11-29T12:00:00.000Z',
+                  endsAt: '2026-11-29T14:11:00.000Z',
+                  status: 'on_sale',
+                  prices: [
+                    { seatType: 'standard', amountVnd: 95000 },
+                    { seatType: 'vip', amountVnd: 125000 },
+                  ],
+                },
+              ],
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ data: [] }) };
+      }));
+
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={queryClient}>
+          <MemoryRouter initialEntries={['/movies/11111111-1111-4111-8111-111111111111']}>
+            <Routes>
+              <Route path="/movies/:id" element={<MovieDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      const priceLabels = await screen.findAllByText(/Từ /i);
+      expect(priceLabels.length).toBeGreaterThan(0);
+      expect(priceLabels[0].className).toContain('text-emerald-700');
+      expect(priceLabels[0].className).not.toContain('text-emerald-600');
     });
   });
 });

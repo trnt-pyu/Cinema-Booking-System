@@ -296,7 +296,9 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 
 | Method | Endpoint                          | Quyền hạn     | Mô tả                                                                                                                        |
 | ------ | --------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/tickets/lookup`          | Public        | Tra cứu vé điện tử cho Guest/Customer qua referenceCode, email, giới hạn dữ liệu, rate limit                                 |
+| `GET` | `/api/v1/tickets/lookup` | Public | Legacy endpoint disabled; HTTP 410. |
+| `POST` | `/api/v1/tickets/lookup/request` | Public | D-06: IP limit 30/15 phút trước truy vấn (429 khi vượt); chỉ cặp booking/email đã khớp, booking confirmed có ticket mới tiêu quota email 6 và booking 8/15 phút. Không khớp hoặc hết quota email/booking: generic 202, không tạo challenge hay gửi OTP. |
+| `POST` | `/api/v1/tickets/lookup/verify` | Public | Xác minh OTP một lần, trả thông tin vé/QR sau xác minh; no-store. |
 | `POST` | `/api/v1/tickets/check-in`        | Staff/Manager | Soát vé qua quét mã QR tại cổng rạp. Ràng buộc theo `cinemaId` và chống check-in lặp. JWT, role cinema scope, mã QR, lỗi 409 |
 | `GET`  | `/api/v1/showtimes/:id/attendees` | Staff/Manager | Danh sách khán giả đã đặt vé và tình trạng check-in theo suất chiếu. Staff/Manager, phân trang, giới hạn theo rạp            |
 | `GET`  | `/api/v1/health`                  | Public        | Kiểm tra liveness trạng thái hoạt động của dịch vụ Express                                                                   |
