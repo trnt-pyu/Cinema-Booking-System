@@ -1,7 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import crypto from 'node:crypto';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
-import { verifyAccessToken } from '../src/middleware/auth.middleware.js';
 
 function databaseReturning(user) {
   return () => ({
@@ -70,6 +69,10 @@ function verificationDatabase(whereCalls, token) {
 }
 
 describe('authentication service', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('rejects login after valid credentials when email is unverified', async () => {
     const salt = 'test-salt';
     const passwordHash = crypto.scryptSync('Password1', salt, 64).toString('hex');
@@ -161,139 +164,42 @@ describe('authentication service', () => {
     expect(whereCalls[0]).not.toHaveProperty('code');
   });
 
-  it('includes cinemaId from staff_assignments in JWT for manager login', async () => {
+  it('returns AUTH_NOT_CONFIGURED without inserting a refresh session when AUTH_JWT_SECRET is missing', async () => {
+    vi.stubEnv('AUTH_JWT_SECRET', '');
     const salt = 'test-salt';
     const passwordHash = crypto.scryptSync('Password1', salt, 64).toString('hex');
-    const queries = [];
-    const orderCalls = [];
+    const insertedSessions = [];
     const database = (table) => {
       if (table === 'users') {
         return {
           where: () => ({
             first: async () => ({
-              id: 'mgr-1',
-              email: 'manager@example.com',
-              role: 'manager',
+              id: 'user-1',
+              email: 'customer@example.com',
+              role: 'customer',
               email_verified: true,
-              cinema_id: null,
               password_hash: `scrypt$${salt}$${passwordHash}`,
             }),
           }),
         };
       }
-      if (table === 'staff_assignments') {
-        const chain = {
-          where(criteria) {
-            queries.push(criteria);
-            return chain;
-          },
-          orderBy(column, direction = 'asc') {
-            orderCalls.push([column, direction]);
-            return chain;
-          },
-          first: async () => (queries[0]?.user_id === 'mgr-1' ? { cinema_id: 'cinema-99' } : undefined),
-        };
-        return chain;
-      }
       if (table === 'refresh_sessions') {
-        return { insert: () => ({ returning: async () => [{ id: 'sess-1' }] }) };
+        return {
+          insert(values) {
+            insertedSessions.push(values);
+            return { returning: async () => [{ id: 'sess-1' }] };
+          },
+        };
       }
       throw new Error(`unexpected table ${table}`);
     };
     const service = createAuthService(database, {
-      jwtSecret: 'test-secret',
       verificationCodePepper: 'test-pepper',
     });
 
-    const out = await service.login({ email: 'manager@example.com', password: 'Password1' });
-    const claims = await verifyAccessToken(out.accessToken, 'test-secret');
-
-    expect(queries[0]).toEqual({ user_id: 'mgr-1', role: 'manager' });
-    expect(orderCalls).toEqual([['created_at', 'desc'], ['id', 'asc']]);
-    expect(claims).toEqual({ userId: 'mgr-1', role: 'manager', cinemaId: 'cinema-99' });
-  });
-
-  it('includes cinemaId for staff login and returns null when unassigned or non-staff', async () => {
-    const salt = 'test-salt';
-    const passwordHash = crypto.scryptSync('Password1', salt, 64).toString('hex');
-    const makeDb = (user, assignments) => (table) => {
-      if (table === 'users') {
-        return {
-          where: () => ({
-            first: async () => ({ ...user, email_verified: true, password_hash: `scrypt$${salt}$${passwordHash}` }),
-          }),
-        };
-      }
-      if (table === 'staff_assignments') {
-        let filtered = [...assignments];
-        const orders = [];
-        const chain = {
-          where(criteria) {
-            filtered = filtered.filter((row) => Object.entries(criteria).every(([k, v]) => row[k] === v));
-            return chain;
-          },
-          orderBy(column, direction = 'asc') {
-            orders.push([column, direction]);
-            return chain;
-          },
-          first: async () => {
-            if (orders.length) {
-              filtered.sort((a, b) => {
-                for (const [col, dir] of orders) {
-                  if (a[col] === b[col]) continue;
-                  const cmp = a[col] > b[col] ? 1 : -1;
-                  return dir === 'desc' ? -cmp : cmp;
-                }
-                return 0;
-              });
-            }
-            return filtered[0];
-          },
-        };
-        return chain;
-      }
-      if (table === 'refresh_sessions') {
-        return { insert: () => ({ returning: async () => [{ id: 'sess-1' }] }) };
-      }
-      throw new Error(`unexpected table ${table}`);
-    };
-
-    const staffSvc = createAuthService(
-      makeDb({ id: 'staff-1', email: 'staff@example.com', role: 'staff' }, [
-        { id: 1, user_id: 'staff-1', role: 'staff', cinema_id: 'cinema-1', created_at: 10 },
-        { id: 2, user_id: 'staff-1', role: 'staff', cinema_id: 'cinema-2', created_at: 20 },
-      ]),
-      { jwtSecret: 'test-secret', verificationCodePepper: 'test-pepper' },
-    );
-    const staffOut = await staffSvc.login({ email: 'staff@example.com', password: 'Password1' });
-    expect(await verifyAccessToken(staffOut.accessToken, 'test-secret')).toEqual({
-      userId: 'staff-1',
-      role: 'staff',
-      cinemaId: 'cinema-2',
-    });
-
-    const unassignedMgrSvc = createAuthService(
-      makeDb({ id: 'mgr-2', email: 'mgr2@example.com', role: 'manager' }, []),
-      { jwtSecret: 'test-secret', verificationCodePepper: 'test-pepper' },
-    );
-    const mgrOut = await unassignedMgrSvc.login({ email: 'mgr2@example.com', password: 'Password1' });
-    expect(await verifyAccessToken(mgrOut.accessToken, 'test-secret')).toEqual({
-      userId: 'mgr-2',
-      role: 'manager',
-      cinemaId: null,
-    });
-
-    const adminSvc = createAuthService(
-      makeDb({ id: 'adm-1', email: 'admin@example.com', role: 'admin' }, [
-        { id: 1, user_id: 'adm-1', role: 'manager', cinema_id: 'cinema-1', created_at: 10 },
-      ]),
-      { jwtSecret: 'test-secret', verificationCodePepper: 'test-pepper' },
-    );
-    const adminOut = await adminSvc.login({ email: 'admin@example.com', password: 'Password1' });
-    expect(await verifyAccessToken(adminOut.accessToken, 'test-secret')).toEqual({
-      userId: 'adm-1',
-      role: 'admin',
-      cinemaId: null,
-    });
+    await expect(
+      service.login({ email: 'customer@example.com', password: 'Password1' }),
+    ).resolves.toEqual({ error: 'AUTH_NOT_CONFIGURED' });
+    expect(insertedSessions).toHaveLength(0);
   });
 });

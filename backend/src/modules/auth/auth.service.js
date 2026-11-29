@@ -38,12 +38,12 @@ async function verifyPassword(password, storedHash) {
   return expected.length === derivedKey.length && crypto.timingSafeEqual(expected, derivedKey);
 }
 
-async function createAccessToken(user, secret, cinemaId = null) {
+async function createAccessToken(user, secret) {
   if (!secret) throw new Error('AUTH_JWT_SECRET is not configured');
   return new SignJWT({
     userId: user.id,
     role: user.role,
-    cinemaId,
+    cinemaId: user.cinema_id ?? null,
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
@@ -51,16 +51,6 @@ async function createAccessToken(user, secret, cinemaId = null) {
     .setAudience(JWT_AUDIENCE)
     .setExpirationTime(`${ACCESS_TOKEN_TTL_SECONDS}s`)
     .sign(new TextEncoder().encode(secret));
-}
-
-async function resolveCinemaId(user, queryRunner) {
-  if (user.role !== 'staff' && user.role !== 'manager') return null;
-  const assignment = await queryRunner('staff_assignments')
-    .where({ user_id: user.id, role: user.role })
-    .orderBy('created_at', 'desc')
-    .orderBy('id', 'asc')
-    .first(['cinema_id']);
-  return assignment?.cinema_id ?? null;
 }
 
 function createRefreshToken() {
@@ -78,9 +68,9 @@ function withoutSessionId(tokens) {
 }
 
 export function createAuthService(database, options = {}) {
-  const secret = options.jwtSecret || process.env.AUTH_JWT_SECRET;
-  const verificationPepper =
-    options.verificationCodePepper || process.env.AUTH_VERIFICATION_PEPPER || secret;
+  const getSecret = () => (options.jwtSecret !== undefined ? options.jwtSecret : process.env.AUTH_JWT_SECRET);
+  const getVerificationPepper = () =>
+    options.verificationCodePepper || process.env.AUTH_VERIFICATION_PEPPER || getSecret();
   const sendVerificationCode = options.sendVerificationCode;
 
   if (!database) {
@@ -94,16 +84,18 @@ export function createAuthService(database, options = {}) {
   }
 
   async function issueSession(user, trx = database) {
+    const activeSecret = getSecret();
+    if (!activeSecret) return { error: 'AUTH_NOT_CONFIGURED' };
     const refreshToken = createRefreshToken();
     const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
-    const cinemaId = await resolveCinemaId(user, trx);
+    const accessToken = await createAccessToken(user, activeSecret);
     const [session] = await trx('refresh_sessions').insert({
       user_id: user.id,
       token_hash: hashToken(refreshToken),
       expires_at: expiresAt,
     }).returning(['id']);
     return {
-      accessToken: await createAccessToken(user, secret, cinemaId),
+      accessToken,
       refreshToken,
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
       sessionId: session.id,
@@ -115,7 +107,7 @@ export function createAuthService(database, options = {}) {
       if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
       const passwordHash = await hashPassword(password);
       const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-      const codeHash = hashVerificationCode(code, verificationPepper);
+      const codeHash = hashVerificationCode(code, getVerificationPepper());
       try {
         return await database.transaction(async (trx) => {
           const [user] = await trx('users').insert({
@@ -146,12 +138,15 @@ export function createAuthService(database, options = {}) {
     },
 
     async login({ email, password }) {
+      if (!getSecret()) return { error: 'AUTH_NOT_CONFIGURED' };
       const user = await database('users').where({ email }).first();
       if (!user || !(await verifyPassword(password, user.password_hash))) {
         return { error: 'UNAUTHORIZED' };
       }
       if (!user.email_verified) return { error: 'EMAIL_NOT_VERIFIED' };
-      return { ...withoutSessionId(await issueSession(user)), userId: user.id };
+      const tokens = await issueSession(user);
+      if (tokens.error) return tokens;
+      return { ...withoutSessionId(tokens), userId: user.id };
     },
 
     async verifyEmail({ email, code }) {
@@ -160,7 +155,7 @@ export function createAuthService(database, options = {}) {
       const token = await database('email_verification_tokens')
         .where({
           user_id: user.id,
-          code_hash: hashVerificationCode(code, verificationPepper),
+          code_hash: hashVerificationCode(code, getVerificationPepper()),
           used: false,
         })
         .where('expires_at', '>', new Date())
@@ -182,6 +177,7 @@ export function createAuthService(database, options = {}) {
     },
 
     async refresh({ refreshToken, userId }) {
+      if (!getSecret()) return { error: 'AUTH_NOT_CONFIGURED' };
       const tokenHash = hashToken(refreshToken);
       return database.transaction(async (trx) => {
         const session = await trx('refresh_sessions').where({ token_hash: tokenHash }).forUpdate().first();
@@ -207,6 +203,7 @@ export function createAuthService(database, options = {}) {
         if (!user) return { error: 'UNAUTHORIZED' };
         await trx('refresh_sessions').where({ id: session.id }).update({ revoked_at: new Date() });
         const tokens = await issueSession(user, trx);
+        if (tokens.error) return tokens;
         await trx('refresh_sessions')
           .where({ id: session.id })
           .update({ replaced_by_session_id: tokens.sessionId });

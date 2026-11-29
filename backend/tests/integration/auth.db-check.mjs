@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import { randomUUID } from 'node:crypto';
-import test, { after } from 'node:test';
+import test from 'node:test';
 import request from 'supertest';
 import knex from 'knex';
 import { createApp } from '../../src/app.js';
-import { verifyAccessToken } from '../../src/middleware/auth.middleware.js';
 import { createAuthService } from '../../src/modules/auth/auth.service.js';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -23,15 +21,12 @@ app.locals.authService = createAuthService(db, {
   sendVerificationCode: async (message) => delivered.push(message),
 });
 
-after(async () => {
-  await db.destroy();
-});
-
 test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', async (t) => {
   const email = `a03-${randomUUID()}@example.test`;
   const password = 'Password1';
   t.after(async () => {
     await db('users').where({ email }).del();
+    await db.destroy();
   });
 
   const register = await request(app).post('/api/v1/auth/register').send({ email, password });
@@ -86,49 +81,4 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
 
   const reuse = await request(app).post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', cookieOf(login)).set('X-Session-User', login.body.data.userId);
   assert.equal(reuse.status, 401);
-});
-
-test('S-01 manager and staff login/refresh resolve cinemaId from staff_assignments on PostgreSQL', async (t) => {
-  const suffix = randomUUID();
-  const managerEmail = `s01-mgr-${suffix}@example.test`;
-  const staffEmail = `s01-staff-${suffix}@example.test`;
-  const password = 'Password1';
-  const salt = 's01-ci-salt';
-  const passwordHash = `scrypt$${salt}$${crypto.scryptSync(password, salt, 64).toString('hex')}`;
-  let cinemaId;
-  t.after(async () => {
-    await db('users').whereIn('email', [managerEmail, staffEmail]).del();
-    if (cinemaId) await db('cinemas').where({ id: cinemaId }).del();
-  });
-
-  const [cinema] = await db('cinemas').insert({ name: `S01 Scope ${suffix}`, address: 'CI Sandbox' }).returning(['id']);
-  cinemaId = cinema.id;
-  const [manager] = await db('users').insert({ email: managerEmail, password_hash: passwordHash, role: 'manager', email_verified: true }).returning(['id']);
-  const [staff] = await db('users').insert({ email: staffEmail, password_hash: passwordHash, role: 'staff', email_verified: true }).returning(['id']);
-  await db('staff_assignments').insert([
-    { user_id: manager.id, cinema_id: cinemaId, role: 'manager' },
-    { user_id: staff.id, cinema_id: cinemaId, role: 'staff' },
-  ]);
-
-  app.locals.jwtSecret = 'a03-ci-secret-not-real';
-
-  for (const [email, role, id] of [
-    [managerEmail, 'manager', manager.id],
-    [staffEmail, 'staff', staff.id],
-  ]) {
-    const login = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password });
-    assert.equal(login.status, 200);
-    const loginClaims = await verifyAccessToken(login.body.data.accessToken, 'a03-ci-secret-not-real');
-    assert.deepEqual(loginClaims, { userId: id, role, cinemaId });
-
-    const me = await request(app).get('/api/v1/users/me').set('Authorization', `Bearer ${login.body.data.accessToken}`);
-    assert.equal(me.status, 200);
-    assert.equal(me.body.data.cinemaId, cinemaId);
-
-    const refresh = await request(app).post('/api/v1/auth/refresh')
-      .set('Origin', origin).set('Cookie', cookieOf(login)).set('X-Session-User', id);
-    assert.equal(refresh.status, 200);
-    const refreshClaims = await verifyAccessToken(refresh.body.data.accessToken, 'a03-ci-secret-not-real');
-    assert.deepEqual(refreshClaims, { userId: id, role, cinemaId });
-  }
 });

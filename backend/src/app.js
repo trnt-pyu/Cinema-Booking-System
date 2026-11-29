@@ -55,8 +55,26 @@ export function createApp({ database } = {}) {
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'RESOURCE_NOT_FOUND', message: 'Không tìm thấy endpoint.', details: null } });
   });
-  app.use((error, _req, res, _next) => {
-    console.error('Request failed:', error);
+  app.use((error, req, res, _next) => {
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
+    res.set('Cache-Control', 'no-store');
+    if (error?.type === 'entity.parse.failed') {
+      res.status(400).json({ error: { code: 'INVALID_JSON', message: 'Dữ liệu JSON không hợp lệ.', details: null } });
+      return;
+    }
+    if (error?.type === 'entity.too.large') {
+      res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Dữ liệu gửi lên quá lớn.', details: null } });
+      return;
+    }
+    // Never serialize raw errors, SQL, request bodies, OTP, QR, JWT or secrets.
+    if (req.log?.error) {
+      req.log.error({ event: 'request_failed' }, 'unexpected request failure');
+    } else {
+      console.error('Request failed:', error?.name || 'INTERNAL_SERVER_ERROR');
+    }
     res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null } });
   });
   return app;
