@@ -106,7 +106,7 @@ async function assertActiveSeatHolds(trx, bookingId) {
     throw new PaymentServiceError('SEAT_HOLD_LOST', 'One or more booking seats are no longer held');
   }
 
-  const databaseTime = await trx.raw('SELECT NOW() AS now');
+  const databaseTime = await trx.raw('SELECT clock_timestamp() AS now');
   const now = new Date(databaseTime.rows[0].now).getTime();
   if (showtimeSeats.some((seat) => (
     !seat.hold_expires_at || new Date(seat.hold_expires_at).getTime() <= now
@@ -165,6 +165,7 @@ export async function processSimulatedPayment(
   { bookingId, idempotencyKey, paymentMethod, simulateOutcome, actor, coreClient },
 ) {
   assertUuid(bookingId, 'INVALID_BOOKING_ID');
+  bookingId = bookingId.toLowerCase();
   assertUuid(idempotencyKey, 'INVALID_IDEMPOTENCY_KEY');
   idempotencyKey = idempotencyKey.toLowerCase();
   if (paymentMethod !== 'simulator_card') {
