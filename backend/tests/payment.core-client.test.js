@@ -50,7 +50,7 @@ describe('Core payment-result client', () => {
 
     await client.confirmPayment(payment);
     const options = fetchImpl.mock.calls[0][1];
-    expect(options.signal).toBeInstanceOf(NodeAbortSignal);
+    expect(options.signal).toBeInstanceOf(globalThis.AbortSignal);
     expect(options.signal.aborted).toBe(false);
   });
 
