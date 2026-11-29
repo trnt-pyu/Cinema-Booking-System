@@ -4,6 +4,7 @@ import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
+import { SHOWTIME_STATUS_FLOW } from '../../src/modules/showtime/showtime.service.js';
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection || decodeURIComponent(new URL(connection).pathname.slice(1)) !== 'cinema_test') {
@@ -29,8 +30,8 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
       const showtimeId = await insertId(trx, 'showtimes', {
         movie_id: movieId,
         room_id: roomId,
-        starts_at: '2030-07-20T10:00:00Z',
-        ends_at: '2030-07-20T11:40:00Z',
+        starts_at: trx.raw("CURRENT_TIMESTAMP + INTERVAL '1 day'"),
+        ends_at: trx.raw("CURRENT_TIMESTAMP + INTERVAL '1 day 100 minutes'"),
         status: 'on_sale',
       });
       const customer = await insertId(trx, 'users', {
@@ -176,12 +177,54 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
       );
       assert.equal(JSON.stringify(response.body).includes('Private Customer'), false);
 
-      for (const status of ['draft', 'on_sale', 'started', 'completed']) {
+      await trx('showtime_seats').where({ showtime_id: showtimeId, seat_id: boundarySeatId }).update({
+        hold_expires_at: trx.raw("clock_timestamp() + INTERVAL '200 milliseconds'"),
+      });
+      await trx.raw('SELECT pg_sleep(0.3)');
+      const timing = await trx('showtime_seats')
+        .where({ showtime_id: showtimeId, seat_id: boundarySeatId })
+        .select(trx.raw('hold_expires_at > CURRENT_TIMESTAMP AS after_transaction_start'))
+        .first();
+      assert.equal(timing.after_transaction_start, true);
+      const expiredInTransaction = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
+      assert.equal(expiredInTransaction.status, 200);
+      assert.equal(expiredInTransaction.body.data.find((seat) => seat.seatId === boundarySeatId).status, 'available');
+
+      const emptyRoomId = await insertId(trx, 'rooms', { cinema_id: cinemaId, name: 'C03 Empty Room' });
+      const emptyShowtimeId = await insertId(trx, 'showtimes', {
+        movie_id: movieId,
+        room_id: emptyRoomId,
+        starts_at: trx.raw("CURRENT_TIMESTAMP + INTERVAL '1 day'"),
+        ends_at: trx.raw("CURRENT_TIMESTAMP + INTERVAL '1 day 100 minutes'"),
+        status: 'on_sale',
+      });
+      const empty = await request(app).get(`/api/v1/showtimes/${emptyShowtimeId}/seats`);
+      assert.equal(empty.status, 200);
+      assert.deepEqual(empty.body, { data: [] });
+      assert.equal(empty.headers['cache-control'], 'no-store');
+
+      for (const status of SHOWTIME_STATUS_FLOW.filter((value) => value !== 'on_sale')) {
         await trx('showtimes').where({ id: showtimeId }).update({ status });
         const snapshot = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
-        assert.equal(snapshot.status, 200, `Seat availability snapshot for ${status} showtime`);
-        assert.equal(snapshot.body.data.length, 10);
+        assert.equal(snapshot.status, 404, `Seat availability must not expose ${status} showtimes`);
+        assert.equal(snapshot.body.error.code, 'RESOURCE_NOT_FOUND');
+        assert.equal(snapshot.headers['cache-control'], 'no-store');
       }
+
+      await trx('showtimes').where({ id: showtimeId }).update({
+        status: 'on_sale', starts_at: trx.fn.now(),
+      });
+      const started = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
+      assert.equal(started.status, 404);
+      assert.equal(started.body.error.code, 'RESOURCE_NOT_FOUND');
+      assert.equal(started.headers['cache-control'], 'no-store');
+      await trx('showtimes').where({ id: showtimeId })
+        .update({ starts_at: trx.raw("CURRENT_TIMESTAMP - INTERVAL '1 minute'") });
+      const past = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
+      assert.equal(past.status, 404);
+      assert.equal(past.body.error.code, 'RESOURCE_NOT_FOUND');
+      await trx('showtimes').where({ id: showtimeId })
+        .update({ starts_at: trx.raw("CURRENT_TIMESTAMP + INTERVAL '1 day'") });
 
       await trx('showtime_seats').where({ showtime_id: showtimeId, seat_id: availableSeatId }).del();
       const incomplete = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);

@@ -42,12 +42,12 @@ export function createTicketMailer(env = process.env) {
             contentType: 'image/png', cid,
           });
         }
-        rows.push(`<li><strong>${escapeHtml(t.movieTitle)}</strong> – ${escapeHtml(t.cinemaName)} / ${escapeHtml(t.roomName)} – ${escapeHtml(startsAt)} – Ghế ${escapeHtml(t.seatLabel)} – ${escapeHtml(t.status)} ${t.qrCode ? `<p><img src="cid:${cid}" alt="QR vé" width="190"/></p>` : '<p>Vé đã sử dụng hoặc bị hủy, không có QR mới.</p>'}</li>`);
+        rows.push(`<li><strong>${escapeHtml(t.movieTitle)}</strong> – ${escapeHtml(t.cinemaName)} / ${escapeHtml(t.roomName)} – ${escapeHtml(startsAt)} – Ghế ${escapeHtml(t.seatLabel)} – ${escapeHtml(t.status)} ${t.qrCode ? `<p><img src="cid:${cid}" alt="QR vé" width="190"/></p>` : '<p>Vé đã sử dụng hoặc bị hủy, không có QR mới.</p>'}${t.manualCode ? `<p>Mã vé nhập thủ công: <code>${escapeHtml(t.manualCode)}</code></p>` : ''}</li>`);
       }
       await transport.sendMail({
         from: env.SMTP_FROM, to,
         subject: `Vé điện tử – ${booking.referenceCode}`,
-        text: `Đơn đặt chỗ ${booking.referenceCode}. Chi tiết vé và QR đính kèm (nếu còn hiệu lực).`,
+        text: `Đơn đặt chỗ ${booking.referenceCode}. Chi tiết vé và QR đính kèm (nếu còn hiệu lực).\n${tickets.filter(t => t.manualCode).map(t => `Ghế ${t.seatLabel}: ${t.manualCode}`).join('\n')}`,
         html: `<h2>Vé điện tử</h2><p>Mã đặt chỗ: <strong>${escapeHtml(booking.referenceCode)}</strong></p><ul>${rows.join('')}</ul>`,
         attachments,
       });

@@ -5,19 +5,19 @@ import {
   createBookingSchema,
   idempotencyKeySchema,
 } from './booking.schema.js';
-import { verifyAccessToken } from '../../middleware/auth.middleware.js';
-
-function getSecret(req) {
-  return req.app?.locals?.jwtSecret || process.env.AUTH_JWT_SECRET || null;
-}
+import { AuthError, authenticateOptionalBearer } from '../../middleware/auth.middleware.js';
 
 async function optionalCustomer(req) {
-  const [scheme, token] = String(req.headers.authorization || '').split(' ');
-  if (scheme !== 'Bearer' || !token) return null;
-  const secret = getSecret(req);
-  if (!secret) return null;
-  const user = await verifyAccessToken(token, secret);
-  return user?.role === 'customer' ? user : null;
+  return authenticateOptionalBearer(req, ['customer']);
+}
+
+function sendBookingError(res, error) {
+  if (error instanceof AuthError || error instanceof BookingError) {
+    return res.status(error.status).json({
+      error: { code: error.code, message: error.message, details: null },
+    });
+  }
+  return null;
 }
 
 export async function createBookingHandler(req, res) {
@@ -45,11 +45,6 @@ export async function createBookingHandler(req, res) {
 
   try {
     const customer = await optionalCustomer(req);
-    if (req.headers.authorization && !customer) {
-      return res.status(401).json({
-        error: { code: 'UNAUTHORIZED', message: 'Access token không hợp lệ.', details: null },
-      });
-    }
     const idempotency = idempotencyKeySchema.safeParse(req.get('Idempotency-Key'));
     if (!idempotency.success) {
       return res.status(400).json({
@@ -64,11 +59,8 @@ export async function createBookingHandler(req, res) {
     const body = await service.createBooking(parsed.data, customer, idempotency.data);
     return res.status(201).json(body);
   } catch (error) {
-    if (error instanceof BookingError) {
-      return res.status(error.status).json({
-        error: { code: error.code, message: error.message, details: null },
-      });
-    }
+    const handled = sendBookingError(res, error);
+    if (handled) return handled;
     console.error('BOOKING_CREATE_ERROR');
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
@@ -93,11 +85,6 @@ export async function releaseBookingHoldHandler(req, res) {
 
   try {
     const customer = await optionalCustomer(req);
-    if (req.headers.authorization && !customer) {
-      return res.status(401).json({
-        error: { code: 'UNAUTHORIZED', message: 'Access token không hợp lệ.', details: null },
-      });
-    }
     const service = new BookingService(new BookingRepository(db));
     const body = await service.releaseBookingHold(parsed.data.id, {
       customer,
@@ -105,11 +92,8 @@ export async function releaseBookingHoldHandler(req, res) {
     });
     return res.json(body);
   } catch (error) {
-    if (error instanceof BookingError) {
-      return res.status(error.status).json({
-        error: { code: error.code, message: error.message, details: null },
-      });
-    }
+    const handled = sendBookingError(res, error);
+    if (handled) return handled;
     console.error('BOOKING_HOLD_RELEASE_ERROR');
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },

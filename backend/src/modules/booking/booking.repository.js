@@ -8,6 +8,7 @@ import { Buffer } from 'node:buffer';
 import { BookingError } from './booking.service.js';
 
 const HOLD_TTL_SECONDS = 10 * 60;
+const MAX_AMOUNT_VND = 2147483647;
 
 function fingerprintPayload(payload, customer) {
   const seatIds = [...new Set(payload.seatIds.map((id) => id.toLowerCase()))].sort();
@@ -170,7 +171,7 @@ export class BookingRepository {
           const heldSeats = await trx('showtime_seats')
             .where({ held_by_booking_id: existing.id, status: 'held' })
             .forUpdate()
-            .orderBy('hold_expires_at', 'asc')
+            .orderBy('id', 'asc')
             .select(['seat_id', 'showtime_id', 'hold_expires_at']);
           const { now: checkedAt } = await trx.select(trx.raw('clock_timestamp() as now')).first();
           if (
@@ -184,11 +185,14 @@ export class BookingRepository {
           ) {
             throw new BookingError(409, 'BOOKING_HOLD_EXPIRED', 'Thời gian giữ ghế đã hết hạn.');
           }
+          const firstExpiry = heldSeats.reduce((earliest, seat) => (
+            new Date(seat.hold_expires_at) < new Date(earliest) ? seat.hold_expires_at : earliest
+          ), heldSeats[0].hold_expires_at);
           return bookingResult(
             existing,
-            heldSeats[0].hold_expires_at,
+            firstExpiry,
             heldSeats.length,
-            customer ? null : requestToken(existing.id, heldSeats[0].hold_expires_at),
+            customer ? null : requestToken(existing.id, firstExpiry),
             checkedAt,
           );
         }
@@ -212,7 +216,7 @@ export class BookingRepository {
           's.row_label',
           's.seat_number',
         )
-        .orderBy('s.id', 'asc');
+        .orderBy('ss.id', 'asc');
 
       if (rows.length !== uniqueSeatIds.length) {
         throw new BookingError(404, 'SEAT_NOT_FOUND', 'Một hoặc nhiều ghế không thuộc suất chiếu.');
@@ -239,38 +243,29 @@ export class BookingRepository {
         }
       }
 
-      const seatTypes = [...new Set(rows.map((row) => row.seat_type))];
       const prices = await trx('prices')
         .where({ showtime_id: payload.showtimeId })
-        .whereIn('seat_type', seatTypes)
+        .whereIn('seat_type', [...new Set(rows.map((row) => row.seat_type))])
+        .orderBy('id', 'asc')
         .forUpdate()
         .select(['seat_type', 'amount_vnd']);
-      const priceBySeatType = new Map(
-        prices.map((price) => [price.seat_type, price.amount_vnd == null ? null : Number(price.amount_vnd)]),
-      );
-      if (seatTypes.some((seatType) => (
-        !priceBySeatType.has(seatType)
-        || !Number.isInteger(priceBySeatType.get(seatType))
-        || priceBySeatType.get(seatType) < 0
-      ))) {
-        throw new BookingError(
-          409,
-          'SEAT_PRICE_NOT_CONFIGURED',
-          'Một hoặc nhiều ghế chưa có giá.',
-        );
+      const pricesByType = new Map(prices.map((price) => [price.seat_type, price.amount_vnd]));
+      if (rows.some((row) => !pricesByType.has(row.seat_type))) {
+        throw new BookingError(409, 'SEAT_PRICE_NOT_CONFIGURED', 'Một hoặc nhiều ghế chưa có giá.');
+      }
+      for (const row of rows) {
+        row.amount_vnd = pricesByType.get(row.seat_type);
       }
 
       const combos = [];
       const requestedCombos = payload.combos || [];
       if (requestedCombos.length > 0) {
-        const quantities = new Map();
-        for (const combo of requestedCombos) {
-          const productId = combo.productId.toLowerCase();
-          quantities.set(productId, (quantities.get(productId) || 0) + combo.quantity);
-        }
+        const quantities = new Map(requestedCombos.map((combo) => [
+          combo.productId.toLowerCase(), combo.quantity,
+        ]));
         const products = await trx('products')
           .whereIn('id', [...quantities.keys()])
-          .orderBy('id')
+          .orderBy('id', 'asc')
           .forUpdate()
           .select(['id', 'price_vnd']);
         if (products.length !== quantities.size) {
@@ -287,13 +282,16 @@ export class BookingRepository {
           });
         }
       }
-      const totalAmountVnd = rows.reduce(
-        (sum, row) => sum + priceBySeatType.get(row.seat_type),
-        0,
-      )
+      if (
+        rows.some((row) => !Number.isInteger(row.amount_vnd) || row.amount_vnd < 0)
+        || combos.some((combo) => !Number.isInteger(combo.unit_price_vnd) || combo.unit_price_vnd < 0)
+      ) {
+        throw new BookingError(409, 'PRICE_INVALID', 'Giá ghế hoặc sản phẩm không hợp lệ.');
+      }
+      const totalAmountVnd = rows.reduce((sum, row) => sum + Number(row.amount_vnd), 0)
         + combos.reduce((sum, combo) => sum + combo.quantity * Number(combo.unit_price_vnd), 0);
-      if (!Number.isSafeInteger(totalAmountVnd) || totalAmountVnd > 2147483647) {
-        throw new BookingError(409, 'BOOKING_TOTAL_OUT_OF_RANGE', 'Tổng tiền vượt giới hạn cho phép.');
+      if (!Number.isSafeInteger(totalAmountVnd) || totalAmountVnd > MAX_AMOUNT_VND) {
+        throw new BookingError(409, 'BOOKING_AMOUNT_OUT_OF_RANGE', 'Tổng tiền đặt vé vượt giới hạn cho phép.');
       }
 
       const { now: createdAt } = await trx.select(trx.raw('clock_timestamp() as now')).first();
