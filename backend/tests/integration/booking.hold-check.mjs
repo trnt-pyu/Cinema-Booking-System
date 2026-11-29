@@ -4,6 +4,8 @@ import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
+import { issueTicketsForConfirmedBooking } from '../../src/modules/ticket/ticket.service.js';
+import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection) throw new Error('TEST_DATABASE_URL must point to dedicated cinema_test');
