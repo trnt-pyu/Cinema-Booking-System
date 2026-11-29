@@ -113,6 +113,13 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     email_verified: true,
   });
   fixtures.userIds.push(customerId);
+  const otherCustomerId = await insertId(db, 'users', {
+    email: `c06-other-${randomUUID()}@example.invalid`,
+    password_hash: 'integration-only-unused-hash',
+    role: 'customer',
+    email_verified: true,
+  });
+  fixtures.userIds.push(otherCustomerId);
 
   const coreApp = createApp({ database: db });
   coreApp.locals.internalApiKey = 'c06-integration-internal-key';
@@ -361,7 +368,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   await t.test('customer cannot pay a booking owned by another account', async () => {
     const response = await processPayment(successfulBooking, {
       key: randomUUID(),
-      auth: bearer({ userId: randomUUID(), role: 'customer' }),
+      auth: bearer({ userId: otherCustomerId, role: 'customer' }),
     });
     assert.equal(response.status, 403);
     assert.equal(response.body.error.code, 'BOOKING_FORBIDDEN');
@@ -420,7 +427,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
 
     const foreign = await request(app)
       .get(`/api/v1/payments/${successfulBooking}`)
-      .set('Authorization', bearer({ userId: randomUUID(), role: 'customer' }));
+      .set('Authorization', bearer({ userId: otherCustomerId, role: 'customer' }));
     assert.equal(foreign.status, 403);
   });
 });
