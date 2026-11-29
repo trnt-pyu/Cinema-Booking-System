@@ -1,5 +1,22 @@
 # C-04 — Seat hold: evidence và bàn giao
 
+## CI pass mới nhất — PR head `8173735`
+
+[CI run 46300492993](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46300492993) và [Compose run 46300493006](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46300493006) đều PASS.
+
+| Check | Kết quả |
+| --- | --- |
+| Backend lint/unit | PASS — 188/188 |
+| Frontend lint/unit | PASS — 143/143 |
+| Frontend production build | PASS |
+| PostgreSQL integration | PASS — 45/45 |
+| D-06 integration | PASS — 1/1 |
+| OpenAPI syntax | PASS |
+| Docker Compose config | PASS |
+| Docker Compose smoke | PASS |
+
+Head này đã khắc phục các lỗi CI merge import và class Tailwind. Regression mới bổ sung trong working tree hiện kiểm tra live account/role, session revocation, Guest token không được dùng cho Customer booking, duplicate combo, invalid/overflow amount và concurrent price snapshot. Backend lint và focused unit pass; các regression PostgreSQL mới cần CI rerun sau khi thay đổi được commit/push.
+
 ## Review follow-up local — 29/11/2026
 
 Đã kiểm thử worktree chưa commit trên nền `c95d237f521288ca239d290f0cb254ae4b800e06`, không phải PR head `63cef5d`. Windows, Node.js `v24.12.0`; PostgreSQL `17-alpine` trên container tạm riêng, database mới `cinema_test`, đã dừng và xóa container sau test.
@@ -26,7 +43,7 @@ Dấu vân tay SHA-256 của code/test được chạy:
 
 Các kết quả này là local, không phải artifact CI. [CI run 46273811081](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46273811081) PASS trên PR head `63cef5d`, bao gồm PostgreSQL 33/33 và D-06 1/1; không chứng nhận worktree local.
 
-**Review follow-up bổ sung:** Booking dùng shared `authenticateOptionalBearer` để đối chiếu JWT với `users` hiện tại và `refresh_sessions` khi access token có `sessionId`; tài khoản bị xóa, đổi role, chưa verified hoặc session revoked/hết hạn trả `401`, lỗi lookup trả `503`. Regression local bổ sung role/session revocation sau khi booking được tạo. C-03 #95 và C-06/C-05/C-07 liên module vẫn cần nghiệm thu/merge theo thứ tự; PR cần push head mới và chạy lại CI trước khi dùng các số local làm evidence của PR.
+**Review follow-up bổ sung:** Booking dùng shared `authenticateOptionalBearer` để đối chiếu JWT với `users` hiện tại và `refresh_sessions` khi access token có `sessionId`; tài khoản bị xóa, đổi role, chưa verified hoặc session revoked/hết hạn trả `401`, lỗi lookup trả `503`. Regression bao phủ guest capability sai, expiration, lazy cleanup và D-05 không phát hành ticket cho expired Booking. C-03 #95 vẫn cần được merge theo thứ tự; concurrency trực tiếp với Payment confirmation thuộc C-06 và phải tiếp tục nghiệm thu trên PR tích hợp sau khi C-04 được review.
 
 ## Candidate trước review follow-up — 29/11/2026
 
@@ -76,4 +93,4 @@ Hai request cho cùng ghế phải chờ khóa cùng showtime; sau khi transacti
 
 C-04, ngày 29/11/2026 — worktree chưa commit trên `c95d237`: Windows, Node.js v24.12.0, PostgreSQL 17-alpine trong container tạm với database `cinema_test` riêng. Migration: 11 PASS; `node --test tests/integration/booking.hold-check.mjs`: 21/21 PASS (20 subtest + test cha); `npm run test:integration`: 55/55 PASS; `npm run test:d06:integration`: 1/1 PASS. Test request đồng thời cho cùng ghế nhận một 201 và một 409. Test C-04 riêng nằm trong full suite, không cộng hai kết quả. Đây là integration tests, không phải tỷ lệ unit coverage.
 
-CI: https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46273811081 — PASS trên PR head `63cef5d`, không bao gồm các thay đổi local chưa commit. CI trên commit sau push và re-review PR #102 vẫn đang chờ.
+CI hiện tại: https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46300492993 — PASS trên PR head `8173735`. CI sau khi push các regression mới được bổ sung sẽ là artifact cần dùng cho re-review PR #102.

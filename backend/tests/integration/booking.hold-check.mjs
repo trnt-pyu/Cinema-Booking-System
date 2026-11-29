@@ -311,6 +311,247 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
     }
   });
 
+  await t.test('enforces live customer role, verification, session and lookup state', async () => {
+    const data = await fixture(1);
+    const userIds = [randomUUID(), randomUUID(), randomUUID()];
+    const sessionId = randomUUID();
+    try {
+      await db('users').insert([
+        {
+          id: userIds[0],
+          email: `${userIds[0]}@example.invalid`,
+          password_hash: 'test-only',
+          role: 'staff',
+          email_verified: true,
+        },
+        {
+          id: userIds[1],
+          email: `${userIds[1]}@example.invalid`,
+          password_hash: 'test-only',
+          role: 'customer',
+          email_verified: false,
+        },
+        {
+          id: userIds[2],
+          email: `${userIds[2]}@example.invalid`,
+          password_hash: 'test-only',
+          role: 'customer',
+          email_verified: true,
+        },
+      ]);
+      await db('refresh_sessions').insert({
+        id: sessionId,
+        user_id: userIds[2],
+        token_hash: `c04-${sessionId}`,
+        expires_at: new Date(Date.now() + 3600000),
+        revoked_at: new Date(),
+      });
+
+      const cases = [
+        bearer({ userId: userIds[0], role: 'customer' }),
+        bearer({ userId: userIds[1], role: 'customer' }),
+        bearer({ userId: randomUUID(), role: 'customer' }),
+        bearer({ userId: userIds[2], role: 'customer', sessionId }),
+      ];
+      for (const authorization of cases) {
+        const response = await request(app)
+          .post('/api/v1/bookings')
+          .set('Authorization', authorization)
+          .set('Idempotency-Key', randomUUID())
+          .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+        assert.equal(response.status, 401);
+        assert.equal(response.body.error.code, 'UNAUTHORIZED');
+        assert.equal(response.headers['cache-control'], 'no-store');
+      }
+
+      const brokenDb = (table) => {
+        if (table !== 'users') throw new Error(`unexpected table ${table}`);
+        return {
+          where() { return this; },
+          async first() { throw new Error('authorization database unavailable'); },
+        };
+      };
+      const brokenApp = createApp({ database: brokenDb });
+      brokenApp.locals.jwtSecret = TEST_JWT_SECRET;
+      const unavailable = await request(brokenApp)
+        .post('/api/v1/bookings')
+        .set('Authorization', bearer({
+          userId: '99999999-9999-4999-8999-999999999999',
+          role: 'customer',
+        }))
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(unavailable.status, 503);
+      assert.equal(unavailable.body.error.code, 'AUTHORIZATION_UNAVAILABLE');
+      assert.equal(unavailable.headers['cache-control'], 'no-store');
+      assert.equal(Number((
+        await db('bookings').where({ showtime_id: data.showtime.id }).count('* as n').first()
+      ).n), 0);
+    } finally {
+      await cleanup(data);
+      await db('refresh_sessions').where({ id: sessionId }).del();
+      await db('users').whereIn('id', userIds).del();
+    }
+  });
+
+  await t.test('revokes an old customer token after role or session revocation', async () => {
+    const data = await fixture(1);
+    const userId = randomUUID();
+    const sessionIds = [randomUUID(), randomUUID()];
+    try {
+      await db('users').insert({
+        id: userId,
+        email: `${userId}@example.invalid`,
+        password_hash: 'test-only',
+        role: 'customer',
+        email_verified: true,
+      });
+      await db('refresh_sessions').insert(sessionIds.map((id) => ({
+        id,
+        user_id: userId,
+        token_hash: `c04-${id}`,
+        expires_at: new Date(Date.now() + 3600000),
+      })));
+      const roleToken = bearer({ userId, role: 'customer', sessionId: sessionIds[0] });
+      await db('users').where({ id: userId }).update({ role: 'staff' });
+      const staleRole = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', roleToken)
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(staleRole.status, 401);
+
+      await db('users').where({ id: userId }).update({ role: 'customer' });
+      await db('refresh_sessions').where({ id: sessionIds[1] }).update({ revoked_at: new Date() });
+      const revokedSession = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', bearer({ userId, role: 'customer', sessionId: sessionIds[1] }))
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(revokedSession.status, 401);
+      assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'available');
+    } finally {
+      await cleanup(data);
+      await db('refresh_sessions').whereIn('id', sessionIds).del();
+      await db('users').where({ id: userId }).del();
+    }
+  });
+
+  await t.test('guest capability cannot release a customer booking', async () => {
+    const data = await fixture(1);
+    const userId = randomUUID();
+    try {
+      await db('users').insert({
+        id: userId,
+        email: `${userId}@example.invalid`,
+        password_hash: 'test-only',
+        role: 'customer',
+        email_verified: true,
+      });
+      const created = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', bearer({ userId, role: 'customer' }))
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(created.status, 201);
+      const expiresAt = Math.floor(Date.now() / 1000) + 600;
+      const response = await request(app)
+        .delete(`/api/v1/bookings/${created.body.data.bookingId}/hold`)
+        .set('X-Guest-Checkout-Token', guestToken(created.body.data.bookingId, expiresAt));
+      assert.equal(response.status, 403);
+      assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'held');
+    } finally {
+      await cleanup(data);
+      await db('users').where({ id: userId }).del();
+    }
+  });
+
+  await t.test('rejects duplicate combos and invalid booking amounts', async () => {
+    const data = await fixture(1);
+    const productIds = [randomUUID(), randomUUID()];
+    try {
+      await db('products').insert([
+        { id: productIds[0], name: `C04 product A ${randomUUID()}`, price_vnd: 10000 },
+        { id: productIds[1], name: `C04 product B ${randomUUID()}`, price_vnd: 2147483647 },
+      ]);
+      const send = (combos) => request(app)
+        .post('/api/v1/bookings')
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          showtimeId: data.showtime.id,
+          seatIds: data.seats,
+          combos,
+          guestInfo: {
+            fullName: 'C04 Guest',
+            email: 'amount@example.invalid',
+            phone: '0901234567',
+          },
+        });
+      const duplicate = await send([
+        { productId: productIds[0], quantity: 1 },
+        { productId: productIds[0].toUpperCase(), quantity: 1 },
+      ]);
+      assert.equal(duplicate.status, 400);
+      assert.equal(duplicate.body.error.code, 'VALIDATION_ERROR');
+
+      await db('prices').where({ showtime_id: data.showtime.id }).update({ amount_vnd: -1 });
+      const negativeSeat = await send([]);
+      assert.equal(negativeSeat.status, 409);
+      assert.equal(negativeSeat.body.error.code, 'PRICE_INVALID');
+      await db('prices').where({ showtime_id: data.showtime.id }).update({ amount_vnd: 85000 });
+
+      await db('products').where({ id: productIds[0] }).update({ price_vnd: -1 });
+      const negative = await send([{ productId: productIds[0], quantity: 1 }]);
+      assert.equal(negative.status, 409);
+      assert.equal(negative.body.error.code, 'PRICE_INVALID');
+
+      const overflow = await send([{ productId: productIds[1], quantity: 1 }]);
+      assert.equal(overflow.status, 409);
+      assert.equal(overflow.body.error.code, 'BOOKING_AMOUNT_OUT_OF_RANGE');
+      assert.equal(Number((await db('bookings').where({ showtime_id: data.showtime.id }).count('* as n').first()).n), 0);
+    } finally {
+      await cleanup(data);
+      await db('products').whereIn('id', productIds).del();
+    }
+  });
+
+  await t.test('uses the committed seat price while a concurrent update waits', async () => {
+    const data = await fixture(1);
+    const price = await db('prices').where({ showtime_id: data.showtime.id }).first();
+    let trx;
+    let pendingBooking;
+    try {
+      trx = await db.transaction();
+      await trx('prices').where({ id: price.id }).forUpdate().first();
+      pendingBooking = hold(data.showtime, data.seats).then((response) => response);
+      let blocked = false;
+      for (let attempt = 0; attempt < 30 && !blocked; attempt += 1) {
+        const result = await db.raw(
+          "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() "
+          + "AND pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query ILIKE '%prices%'",
+        );
+        blocked = result.rows.length > 0;
+        if (!blocked) await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      assert.equal(blocked, true);
+      await trx('prices').where({ id: price.id }).update({ amount_vnd: 99000 });
+      await trx.commit();
+      trx = null;
+
+      const created = await pendingBooking;
+      assert.equal(created.status, 201);
+      assert.equal(created.body.data.totalAmountVnd, 99000);
+      const bookingSeat = await db('booking_seats')
+        .where({ booking_id: created.body.data.bookingId })
+        .first();
+      assert.equal(bookingSeat.unit_price_vnd, 99000);
+    } finally {
+      if (trx) await trx.rollback();
+      if (pendingBooking) await pendingBooking;
+      await cleanup(data);
+    }
+  });
+
   await t.test('validation failure rolls back the entire transaction', async () => {
     const data = await fixture(2);
     try {
