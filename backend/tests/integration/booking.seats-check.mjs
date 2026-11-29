@@ -36,6 +36,11 @@ test('C-03: seat availability API exposes real states and releases expired holds
         ends_at: new Date(Date.now() + 90000000),
         status: 'on_sale',
       }).returning(['id']);
+      const [booking] = await trx('bookings').insert({
+        showtime_id: showtime.id,
+        reference_code: `C03-${tag}`,
+        status: 'pending',
+      }).returning(['id']);
 
       const seats = [];
       for (const [number, seatType, status] of [
@@ -62,11 +67,12 @@ test('C-03: seat availability API exposes real states and releases expired holds
           seat_id: seat.id,
           status,
           hold_expires_at: holdExpiresAt,
+          held_by_booking_id: status === 'held' ? booking.id : null,
         }).returning(['id']);
         seats.push({ seat, showtimeSeat });
       }
 
-      const app = createApp({ database: db });
+      const app = createApp({ database: trx });
       const response = await request(app)
         .get(`/api/v1/showtimes/${showtime.id}/seats`);
 
@@ -79,12 +85,13 @@ test('C-03: seat availability API exposes real states and releases expired holds
       assert.equal(Object.hasOwn(response.body.data[0], 'heldByBookingId'), false);
       assert.equal(Object.hasOwn(response.body.data[0], 'guestEmail'), false);
 
-      const unavailable = await db('showtime_seats')
+      const unavailable = await trx('showtime_seats')
         .where({ id: seats[1].showtimeSeat.id })
         .first(['status', 'hold_expires_at', 'held_by_booking_id']);
       assert.equal(unavailable.status, 'available');
       assert.equal(unavailable.hold_expires_at, null);
       assert.equal(unavailable.held_by_booking_id, null);
+      assert.equal((await trx('bookings').where({ id: booking.id }).first('status')).status, 'expired');
 
       const missing = await request(app)
         .get(`/api/v1/showtimes/${randomUUID()}/seats`);
