@@ -3,7 +3,9 @@ import { useParams, Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getMovieById, getShowtimes, getCinemas } from './movie.api.js';
 import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx';
-import { formatVnd } from '../../lib/format.js';
+import { MoviePoster } from './MoviePoster.jsx';
+import { formatVnd, formatVietnamTime } from '../../lib/format.js';
+import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 export function MovieDetailPage() {
   const { id } = useParams();
@@ -117,16 +119,6 @@ export function MovieDetailPage() {
 
   const isComingSoon = movie.status === 'coming_soon';
 
-  const formatTime = (isoString) => {
-    if (!isoString) return '--:--';
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false });
-    } catch (_e) {
-      return isoString;
-    }
-  };
-
   const getMinPrice = (prices = []) => {
     if (!prices || prices.length === 0) return 90000;
     const amounts = prices.map((p) => Number(p.amountVnd || p.amount_vnd || 0)).filter(Boolean);
@@ -154,16 +146,7 @@ export function MovieDetailPage() {
           {/* Poster Column */}
           <div className="md:col-span-4 lg:col-span-3">
             <div className="relative aspect-2/3 rounded-xl overflow-hidden shadow-md bg-slate-100 border border-slate-200">
-              {movie.posterUrl ? (
-                <img
-                  src={movie.posterUrl}
-                  alt={`Poster phim ${movie.title}`}
-                  loading="lazy"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-4xl">🎬</div>
-              )}
+              <MoviePoster src={movie.posterUrl} title={movie.title} priority />
               <div className="absolute top-3 left-3">
                 <AgeRatingBadge rating={movie.rating} size="md" />
               </div>
@@ -239,7 +222,7 @@ export function MovieDetailPage() {
               <div className="pt-4 border-t border-slate-100 flex items-center gap-4">
                 <a
                   href="#showtimes"
-                  className="px-6 py-3 rounded-xl bg-blue-600 text-white text-sm font-bold shadow-md hover:bg-blue-700 transition"
+                  className="px-6 py-3 rounded-xl bg-blue-700 text-white text-sm font-bold shadow-md hover:bg-blue-800 transition"
                 >
                   🎟️ Xem Lịch Chiếu & Đặt Vé
                 </a>
@@ -342,15 +325,15 @@ export function MovieDetailPage() {
                         data-testid={`showtime-slot-${showtime.id}`}
                       >
                         <div className="font-extrabold text-sm text-slate-900 group-hover:text-blue-600 transition">
-                          {formatTime(showtime.startsAt)}
+                          {formatVietnamTime(showtime.startsAt)}
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
-                          ~ {formatTime(showtime.endsAt)}
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          ~ {formatVietnamTime(showtime.endsAt)}
                         </div>
                         <div className="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 truncate">
                           {showtime.roomName || 'Phòng chiếu'}
                         </div>
-                        <div className="text-xs font-semibold text-emerald-600 mt-1">
+                        <div className="text-xs font-semibold text-emerald-700 mt-1">
                           Từ {formatVnd(minPrice)}
                         </div>
                       </button>
@@ -372,29 +355,24 @@ export function MovieDetailPage() {
       </section>
 
       {/* Trailer Modal */}
-      {showTrailer && (
-        <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
-          <div className="bg-slate-900 rounded-2xl max-w-3xl w-full p-4 relative text-white border border-slate-800 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-              <h3 className="font-bold text-sm">Trailer: {movie.title}</h3>
-              <button
-                type="button"
-                onClick={() => setShowTrailer(false)}
-                className="text-slate-400 hover:text-white p-1 rounded-lg"
-                aria-label="Đóng trailer"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="aspect-video w-full mt-3 bg-black rounded-lg overflow-hidden flex items-center justify-center">
-              <p className="text-xs text-slate-400 text-center p-6">
-                🎬 Trình phát trailer mẫu cho <strong>{movie.title}</strong>.<br />
-                Đường dẫn liên kết: <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">{movie.trailerUrl}</a>
-              </p>
-            </div>
-          </div>
+      <Dialog
+        open={showTrailer}
+        onClose={() => setShowTrailer(false)}
+        className="max-w-3xl bg-slate-900 border-slate-800 text-white p-4 pr-12"
+      >
+        <DialogHeader className="pb-3 border-b border-slate-800 mb-3">
+          <DialogTitle className="text-sm font-bold text-white break-words leading-snug">Trailer: {movie.title}</DialogTitle>
+          <DialogDescription className="text-xs text-slate-300">
+            Xem liên kết trailer chính thức của bộ phim.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="aspect-video w-full bg-black rounded-lg overflow-hidden flex items-center justify-center">
+          <p className="text-xs text-slate-400 text-center p-6">
+            🎬 Trình phát trailer mẫu cho <strong>{movie.title}</strong>.<br />
+            Đường dẫn liên kết: <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">{movie.trailerUrl}</a>
+          </p>
         </div>
-      )}
+      </Dialog>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { db as defaultDb } from '../../config/db.js';
+import { requireVietnamDayBounds } from '../../utils/vietnam-time.js';
 
 export class ReportRepository {
   constructor(database = defaultDb) {
@@ -31,10 +32,12 @@ export class ReportRepository {
       query.where('showtimes.movie_id', movieId);
     }
     if (fromDate) {
-      query.whereRaw('bookings.created_at::date >= ?', [fromDate]);
+      const fromBounds = requireVietnamDayBounds(fromDate, 'fromDate');
+      query.where('bookings.created_at', '>=', fromBounds.startIso);
     }
     if (toDate) {
-      query.whereRaw('bookings.created_at::date <= ?', [toDate]);
+      const toBounds = requireVietnamDayBounds(toDate, 'toDate');
+      query.where('bookings.created_at', '<', toBounds.nextStartIso);
     }
 
     const bookingRows = await query;
@@ -86,10 +89,12 @@ export class ReportRepository {
       query.where('showtimes.movie_id', movieId);
     }
     if (fromDate) {
-      query.whereRaw('showtimes.starts_at::date >= ?', [fromDate]);
+      const fromBounds = requireVietnamDayBounds(fromDate, 'fromDate');
+      query.where('showtimes.starts_at', '>=', fromBounds.startIso);
     }
     if (toDate) {
-      query.whereRaw('showtimes.starts_at::date <= ?', [toDate]);
+      const toBounds = requireVietnamDayBounds(toDate, 'toDate');
+      query.where('showtimes.starts_at', '<', toBounds.nextStartIso);
     }
 
     query.orderBy('showtimes.starts_at', 'asc');

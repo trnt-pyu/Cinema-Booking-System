@@ -4,11 +4,11 @@ export function AgeRatingBadge({ rating = 'P', size = 'md' }) {
   const code = (rating || 'P').toUpperCase();
 
   const colorMap = {
-    P: 'bg-emerald-600 text-white border-emerald-700',
-    K: 'bg-teal-600 text-white border-teal-700',
-    T13: 'bg-amber-500 text-white border-amber-600',
-    T16: 'bg-orange-600 text-white border-orange-700',
-    T18: 'bg-rose-600 text-white border-rose-700',
+    P: 'bg-emerald-700 text-white border-emerald-800',
+    K: 'bg-teal-700 text-white border-teal-800',
+    T13: 'bg-amber-700 text-white border-amber-800',
+    T16: 'bg-orange-700 text-white border-orange-800',
+    T18: 'bg-rose-700 text-white border-rose-800',
   };
 
   const labelMap = {

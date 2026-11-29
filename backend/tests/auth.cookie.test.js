@@ -1,0 +1,73 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
+
+const origin = 'http://localhost:5173';
+function setup() {
+  const app = createApp();
+  const service = {
+    login: vi.fn().mockResolvedValue({ accessToken: 'access', refreshToken: 'secret-refresh', expiresIn: 900, userId: '11111111-1111-4111-8111-111111111111' }),
+    refresh: vi.fn().mockResolvedValue({ accessToken: 'next-access', refreshToken: 'next-refresh', expiresIn: 900, userId: '11111111-1111-4111-8111-111111111111' }),
+    logout: vi.fn().mockResolvedValue({ loggedOut: true }),
+  };
+  app.locals.authService = service;
+  return { app, service };
+}
+afterEach(() => vi.unstubAllEnvs());
+describe('refresh cookie and CSRF protection', () => {
+  it('sets an HttpOnly strict cookie, rotates it and clears it on logout', async () => {
+    const { app, service } = setup();
+    const login = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email: 'user@example.com', password: 'Password1' });
+    expect(login.status).toBe(200);
+    expect(login.body.data).toEqual({ accessToken: 'access', expiresIn: 900, userId: '11111111-1111-4111-8111-111111111111' });
+    expect(login.headers['cache-control']).toBe('no-store');
+    const cookie = login.headers['set-cookie'][0];
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Strict');
+    expect(cookie).toContain('Path=/api/v1/auth');
+    expect(cookie).not.toContain('Secure');
+    const refresh = await request(app).post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', cookie.split(';')[0]).set('X-Session-User', '11111111-1111-4111-8111-111111111111');
+    expect(refresh.status).toBe(200);
+    expect(service.refresh).toHaveBeenCalledWith({ refreshToken: 'secret-refresh', userId: '11111111-1111-4111-8111-111111111111' });
+    expect(refresh.body.data).toEqual({ accessToken: 'next-access', expiresIn: 900, userId: '11111111-1111-4111-8111-111111111111' });
+    const rotated = refresh.headers['set-cookie'][0];
+    expect(rotated).toContain('next-refresh');
+    const logout = await request(app).post('/api/v1/auth/logout').set('Referer', `${origin}/profile`).set('Cookie', rotated.split(';')[0]).set('X-Session-User', '11111111-1111-4111-8111-111111111111');
+    expect(logout.status).toBe(200);
+    expect(service.logout).toHaveBeenCalledWith({ refreshToken: 'next-refresh', userId: '11111111-1111-4111-8111-111111111111' });
+    expect(logout.headers['set-cookie'][0]).toContain('Expires=Thu, 01 Jan 1970');
+  });
+  it.each(['/login', '/refresh', '/logout'])('rejects untrusted or absent origin for %s', async (path) => {
+    const { app, service } = setup();
+    for (const value of [undefined, 'https://attacker.example', 'null', `${origin}.attacker.example`]) {
+      let req = request(app).post(`/api/v1/auth${path}`).set('Cookie', 'cinema_refresh=secret-refresh');
+      if (value) req = req.set('Origin', value);
+      const res = await req.send({ email: 'user@example.com', password: 'Password1' });
+      expect(res.status).toBe(403);
+    }
+    expect(service.login).not.toHaveBeenCalled();
+    expect(service.refresh).not.toHaveBeenCalled();
+    expect(service.logout).not.toHaveBeenCalled();
+  });
+  it('clears an invalid session cookie but does not clear another account cookie', async () => {
+    const { app, service } = setup();
+    service.logout.mockResolvedValueOnce({ error: 'UNAUTHORIZED' }).mockResolvedValueOnce({ error: 'SESSION_MISMATCH' });
+    const call = () => request(app).post('/api/v1/auth/logout').set('Origin', origin)
+      .set('Cookie', 'cinema_refresh=secret-refresh').set('X-Session-User', '11111111-1111-4111-8111-111111111111');
+    const invalid = await call();
+    expect(invalid.status).toBe(401);
+    expect(invalid.headers['set-cookie'][0]).toContain('Expires=Thu, 01 Jan 1970');
+    const mismatch = await call();
+    expect(mismatch.status).toBe(401);
+    expect(mismatch.headers['set-cookie']).toBeUndefined();
+  });
+  it('sets Secure for an HTTPS frontend and rejects body-only refresh tokens', async () => {
+    vi.stubEnv('FRONTEND_ORIGIN', 'https://cinema.example');
+    const { app, service } = setup();
+    const login = await request(app).post('/api/v1/auth/login').set('Origin', 'https://cinema.example').send({ email: 'user@example.com', password: 'Password1' });
+    expect(login.headers['set-cookie'][0]).toContain('Secure');
+    const refresh = await request(app).post('/api/v1/auth/refresh').set('Origin', 'https://cinema.example').send({ refreshToken: 'secret-refresh', userId: '11111111-1111-4111-8111-111111111111' });
+    expect(refresh.status).toBe(400);
+    expect(service.refresh).not.toHaveBeenCalled();
+  });
+});
