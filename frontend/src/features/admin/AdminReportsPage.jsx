@@ -4,6 +4,7 @@ import { useOutletContext } from 'react-router';
 import { getCinemas, getMovies } from '../movies/movie.api.js';
 import { getRevenueReport, getOccupancyReport } from './admin.api.js';
 import { formatVnd, formatVietnamTime, formatVietnamDate } from '../../lib/format.js';
+import { EmptyState } from '@/components/common/EmptyState.jsx';
 
 function vietnamDate(date) {
   const parts = Object.fromEntries(
@@ -81,7 +82,7 @@ export function AdminReportsPage() {
 
   const maxMovieRevenue = Math.max(...byMovie.map((m) => m.totalRevenueVnd || 0), 1);
 
-  if (managerMissingScope) return <p>Chưa được phân công rạp để xem báo cáo.</p>;
+  if (managerMissingScope) return <EmptyState title="Chưa được phân công rạp" description="Chưa được phân công rạp để xem báo cáo." />;
 
   return (
     <div className="space-y-6" data-testid="admin-reports-page">

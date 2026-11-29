@@ -26,7 +26,7 @@ const updateSchema = z.object({
 
 adminUserRouter.use('/admin/users', authenticate, async (req, res, next) => {
   const db = req.app.locals.db;
-  if (!db) return res.status(503).json({ error: { code: 'UNAVAILABLE', message: 'Dịch vụ chưa sẵn sàng.', details: null } });
+  if (!db) return res.status(503).json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Dịch vụ chưa sẵn sàng.', details: null } });
   const actor = await databaseOperation(() => db('users').where({ id: req.user.userId }).first('role'));
   if (!actor || actor.role !== 'admin' || req.user.role !== 'admin') {
     return res.status(403).json({ error: { code: 'FORBIDDEN_ROLE', message: 'Chỉ quản trị viên được quản lý người dùng.', details: null } });

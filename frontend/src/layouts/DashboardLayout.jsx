@@ -3,6 +3,7 @@ import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../features/auth/AuthProvider.jsx';
 import { useQuery } from '@tanstack/react-query';
 import { allCinemas } from '../features/cinema/cinema.api.js';
+import { Select } from '@/components/ui/select.jsx';
 
 export function DashboardLayout() {
   const { user: authUser, logout } = useAuth();
@@ -187,12 +188,12 @@ export function DashboardLayout() {
           </div>
           <div className="flex items-center gap-3">
             {currentRole === 'manager' && (
-              <label className="text-xs text-amber-800">Rạp đang quản lý{' '}
-                <select value={assignedCinemaId || ''} onChange={(event) => setSelectedCinemaId(event.target.value)} className="rounded border p-1">
+              <div className="w-48">
+                <Select label="Rạp đang quản lý" value={assignedCinemaId || ''} onChange={(event) => setSelectedCinemaId(event.target.value)}>
                   {!assignedCinemaId && <option value="">Chưa được phân công</option>}
                   {assignedCinemas.map((id) => <option key={id} value={id}>{cinemas.find((cinema) => cinema.id === id)?.name || id}</option>)}
-                </select>
-              </label>
+                </Select>
+              </div>
             )}
             <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full font-medium border border-slate-200">
               Quyền: <strong className="uppercase">{currentRole}</strong>

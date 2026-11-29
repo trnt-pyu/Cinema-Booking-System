@@ -5,6 +5,8 @@ import { request } from '../auth/auth.api.js';
 import { allCinemas } from '../cinema/cinema.api.js';
 import { Dialog, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog.jsx';
 import { Button } from '@/components/ui/button.jsx';
+import { Input } from '@/components/ui/input.jsx';
+import { Select } from '@/components/ui/select.jsx';
 
 function UserEditor({ user, cinemas, currentUserId, onSave, busy }) {
   const [confirm, setConfirm] = useState(false);
@@ -13,13 +15,13 @@ function UserEditor({ user, cinemas, currentUserId, onSave, busy }) {
   const scoped = role === 'staff' || role === 'manager';
   return <form className="space-y-3 rounded-lg border p-4" onSubmit={(event) => { event.preventDefault(); setConfirm(true); }}>
     <h2 className="font-semibold">{user.email}</h2>
-    <label className="block">Vai trò{' '}<select value={role} onChange={(event) => setRole(event.target.value)} className="rounded border p-1">
+    <Select label="Vai trò" value={role} onChange={(event) => setRole(event.target.value)}>
       <option value="customer">Customer</option><option value="staff">Staff</option><option value="manager">Manager</option><option value="admin">Admin</option>
-    </select></label>
+    </Select>
     {scoped && <fieldset><legend>Rạp được phân công</legend>{cinemas.map((cinema) => <label className="block" key={cinema.id}>
       <input type="checkbox" checked={cinemaIds.includes(cinema.id)} onChange={(event) => setCinemaIds(event.target.checked ? [...cinemaIds, cinema.id] : cinemaIds.filter((id) => id !== cinema.id))} /> {cinema.name}
     </label>)}</fieldset>}
-    <button className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50" disabled={busy || currentUserId === user.id}>Lưu quyền</button>
+    <Button disabled={busy || currentUserId === user.id}>Lưu quyền</Button>
     {currentUserId === user.id && <p>Không thể tự thay đổi quyền của mình.</p>}
     <Dialog open={confirm} onClose={() => setConfirm(false)}>
       <DialogTitle>Xác nhận cập nhật quyền</DialogTitle>
@@ -45,8 +47,8 @@ export function AdminUsersPage() {
   return <section className="space-y-4"><h1 className="text-2xl font-bold">Quản lý người dùng và phân quyền</h1>
     <form className="space-y-3 rounded-lg border p-4" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
       <h2 className="font-semibold">Tạo tài khoản Staff</h2>
-      <label className="block">Email <input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="rounded border p-1" /></label>
-      <label className="block">Mật khẩu ban đầu <input type="password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} className="rounded border p-1" /></label>
+      <Input label="Email" type="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
+      <Input label="Mật khẩu ban đầu" type="password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} />
       <fieldset><legend>Rạp được phân công</legend>{cinemas.data.map((cinema) => <label className="block" key={cinema.id}><input type="checkbox" checked={cinemaIds.includes(cinema.id)} onChange={(event) => setCinemaIds(event.target.checked ? [...cinemaIds, cinema.id] : cinemaIds.filter((id) => id !== cinema.id))} /> {cinema.name}</label>)}</fieldset>
       <Button disabled={create.isPending}>Tạo Staff</Button><p>Email sẽ nhận mã xác thực trước khi đăng nhập.</p>
       {create.isError && <p role="alert">{create.error.message}</p>}{create.isSuccess && <p role="status">Đã tạo Staff và gửi mã xác thực.</p>}
@@ -54,6 +56,6 @@ export function AdminUsersPage() {
     {save.isError && <p role="alert">{save.error.message}</p>}{save.isSuccess && <p role="status">Đã lưu quyền.</p>}
     {users.data.data.length === 0 && <p>Không có người dùng trên trang này.</p>}
     {users.data.data.map((item) => <UserEditor key={`${item.id}:${item.role}:${item.cinemaIds.join(',')}`} user={item} cinemas={cinemas.data} currentUserId={user?.id} busy={save.isPending} onSave={(id, values) => save.mutate({ id, values })} />)}
-    <div className="flex gap-3"><button disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</button><span>Trang {page}</span><button disabled={page >= (users.data.pagination?.totalPages ?? 0)} onClick={() => setPage(page + 1)}>Trang sau</button></div>
+    <div className="flex gap-3"><Button variant="secondary" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</Button><span>Trang {page}</span><Button variant="secondary" size="sm" disabled={page >= (users.data.pagination?.totalPages ?? 0)} onClick={() => setPage(page + 1)}>Trang sau</Button></div>
   </section>;
 }
