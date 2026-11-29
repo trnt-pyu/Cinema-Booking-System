@@ -77,7 +77,7 @@ Khi thêm hoặc cập nhật dependency, cần cập nhật `package.json` và 
 
 > D-08 deploys the current React SPA and Core Express API, not a final production release. The integration baseline includes D-07 Staff Check-in (#88, merged into main at 8a71c8e), Auth, Cinema, Movie/Showtime and Ticket lookup. Consult Issues/PRs for the current module status. Booking/Payment, separate services and cross-role E2E must be integrated before final demo.
 
-The initial preview URLs were reported in PR #97 (deployed source `a7990c4`); the updated review candidate must be deployed and verified separately:
+The initial preview used `a7990c4`. On 2026-11-29, Render redeployed the D-08 review runtime `ff75ebe` successfully; cloud smoke 28/28, header checks 8/8 and the six-movie catalog comparison passed. See [final cloud evidence](docs/evidence/D-08/role-b-review/cloud-final/README.md). Reviewer re-approval and final integrated business acceptance remain separate:
 
 - Frontend: https://cinema-booking-staging.onrender.com/
 - API health: https://cinema-booking-staging.onrender.com/api/v1/health

@@ -120,7 +120,7 @@ Render Free is appropriate only for a limited preview: database expires after 30
 
 ## 5. URLs and evidence
 
-Initial preview origin reported in PR #97: `https://cinema-booking-staging.onrender.com` (source `a7990c4`; see README). The review candidate must be deployed and verified at its exact commit; do not treat initial preview checks as evidence for the candidate. Frontend `/`, API `/api/v1/health`, readiness `/api/v1/ready`, Swagger `/docs/`, derived OpenAPI `/openapi.json`. Frontend and API deliberately share one origin. Run `node deploy/staging/smoke.mjs <https-origin>`; it checks real DB readiness and nonempty movie API, SPA refresh, Swagger assets/spec, headers, missing asset, internal-route protection, and preview write gate. The script only verifies preview mode and does not replace Auth/OTP/check-in E2E.
+Initial preview origin reported in PR #97: `https://cinema-booking-staging.onrender.com` (source `a7990c4`; see README). The review runtime `ff75ebe473e8410bf21e0e550989cc02cb194bd0` was redeployed and observed Live on 2026-11-29. Cloud smoke 28/28 and header checks 8/8 passed, the six-movie catalog was unchanged, and PostgreSQL external access was blocked. See [final cloud evidence](evidence/D-08/role-b-review/cloud-final/README.md). The PR merge candidate was tested separately by CI; neither result establishes full business E2E acceptance. Frontend `/`, API `/api/v1/health`, readiness `/api/v1/ready`, Swagger `/docs/`, derived OpenAPI `/openapi.json`. Frontend and API deliberately share one origin. Run `node deploy/staging/smoke.mjs <https-origin>`; it checks real DB readiness and nonempty movie API, SPA refresh, Swagger assets/spec, headers, missing asset, internal-route protection, and preview write gate. The script only verifies preview mode and does not replace Auth/OTP/check-in E2E.
 
 Check browser DevTools Network that movies request is same origin `/api/v1/movies` and response JSON; startup scans SPA and Swagger static files for configured secret literals and rejects forbidden public `.env`, `.map`, `.pem`, `.key` files. Check the sanitized `D08: public bundle check passed` log and the smoke check for `/.env.staging`. This is a focused check, not a comprehensive secret/security audit. Use the generated image, not a development bundle. Evidence checklist: `docs/evidence/D-08/README.md`.
 
@@ -156,7 +156,7 @@ Before enabling integration mode, jointly verify on the reviewed integrated HTTP
 - A-07 cinema-scoped RBAC and IDOR checks; Admin-created Staff accounts; both role elevation and demotion revoke existing refresh sessions and require re-login, per Issue #12.
 - Record exact deployed source SHA, actual browser/HTTPS test outcomes and Role A/D sign-off. Do not expose private or write endpoints just to demonstrate Auth in preview.
 
-The disposable QA additionally runs the one-off migration against a fresh database before web startup, verifies it, and tests the no-op path and verify-only restarts. The Render deployment remains unchanged until a separately approved redeploy.
+The disposable QA additionally runs the one-off migration against a fresh database before web startup, verifies it, and tests the no-op path and verify-only restarts. The preceding QA describes the historical local review; the later Render redeployment is recorded in section 5 and final cloud evidence.
 
 ## 7. Final integration gates
 

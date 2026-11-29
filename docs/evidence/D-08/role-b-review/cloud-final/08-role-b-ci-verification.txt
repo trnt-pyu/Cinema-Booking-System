@@ -1,0 +1,14 @@
+D-08 CI verification summary (GitHub Actions, independently inspected via connector)
+PR HEAD: ff75ebe473e8410bf21e0e550989cc02cb194bd0
+Main: 6b820aeae569f4bead49c3a02ee20e29a4e4fa9f
+Checked-out staging workflow merge SHA: 9ac7b645d03fcb3a150417698d1f91f6fd64fa74
+Staging workflow Git index tree: 1a57e94cde94e7bdafc48c0352d0b8fc96eeda04
+D-08 staging image: SUCCESS; staging-smoke SUCCESS
+https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46272483704
+CI: SUCCESS; OpenAPI, PostgreSQL integration, frontend lint/unit/build, Compose validation, backend lint/unit SUCCESS
+https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46272483783
+Docker Compose Smoke Test: SUCCESS; compose-smoke SUCCESS
+https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46272483662
+Staging log: configuration 10/10; 10 unique applied migrations, no pending migrations; smoke 28/28 in each of three phases; D08 DATABASE REVIEW QA PASS.
+All three logged snapshots: ac37695179974ed2554d6c4be0c97ae6b3c6794ae3c6a2203e5ff218827cd901
+This is a verification summary with original workflow links, not an exported raw GitHub Actions artifact. The cloud deploy SHA differs from the synthetic CI merge commit.
