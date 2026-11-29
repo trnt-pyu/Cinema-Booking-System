@@ -50,6 +50,30 @@ describe('Payment API authorization and validation', () => {
     expect(response.body.error.code).toBe('UNAUTHORIZED');
   });
 
+  it('disables the simulator by default in production', async () => {
+    const previous = process.env.NODE_ENV;
+    const previousFlag = process.env.PAYMENT_SIMULATOR_ENABLED;
+    process.env.NODE_ENV = 'production';
+    delete process.env.PAYMENT_SIMULATOR_ENABLED;
+    try {
+      const productionApp = createPaymentApp();
+      productionApp.locals.jwtSecret = TEST_JWT_SECRET;
+      const response = await request(productionApp)
+        .post('/api/v1/payments/process')
+        .set('Authorization', bearer({ role: 'customer' }))
+        .set('Idempotency-Key', '55555555-5555-4555-8555-555555555556')
+        .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+
+      expect(response.status).toBe(404);
+      expect(response.body.error.code).toBe('SIMULATOR_DISABLED');
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+      if (previousFlag === undefined) delete process.env.PAYMENT_SIMULATOR_ENABLED;
+      else process.env.PAYMENT_SIMULATOR_ENABLED = previousFlag;
+    }
+  });
+
   it('disables the demo simulator when explicitly configured off', async () => {
     app.locals.paymentSimulatorEnabled = false;
     const response = await request(app)
