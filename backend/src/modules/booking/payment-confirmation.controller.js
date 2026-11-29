@@ -63,7 +63,7 @@ export async function paymentResultHandler(req, res) {
     if (error instanceof PaymentConfirmationError) {
       return sendError(res, error.status, error.code, error.message);
     }
-    console.error('Payment result processing failed:', error);
+    console.error('Payment result processing failed:', error?.name || 'INTERNAL_SERVER_ERROR');
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Payment result could not be processed.');
   }
 }
