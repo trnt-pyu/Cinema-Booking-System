@@ -8,7 +8,7 @@ import {
 
 export const bookingRouter = Router();
 
-bookingRouter.get('/showtimes/:id/seats', listShowtimeSeatsHandler);
+bookingRouter.get('/showtimes/:id/seats', getShowtimeSeatsHandler);
 bookingRouter.post('/bookings', createBookingHandler);
 bookingRouter.delete('/bookings/:id/hold', releaseBookingHoldHandler);
 bookingRouter.get('/products', listProductsHandler);

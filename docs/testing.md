@@ -265,8 +265,11 @@ node --test tests/integration/booking.hold-check.mjs
 Test dùng nhiều kết nối PostgreSQL và HTTP request để kiểm tra:
 
 - hai request đồng thời giữ cùng ghế chỉ có một request `201`, request còn lại `409`;
-- multi-seat rollback toàn bộ khi một ghế đã `sold`;
-- hold hết hạn được chuyển về `available` và Booking sang `expired`;
-- chỉ đúng guest capability mới được giải phóng hold;
-- replay cùng `Idempotency-Key` và xung đột payload;
-- lỗi combo/product làm rollback Booking và thay đổi seat.
+- multi-seat rollback toàn bộ khi một ghế đã `held` hoặc `sold`;
+- GET SeatMap chỉ đọc; hold hết hạn được dọn khi tạo hold mới và Booking cũ sang `expired` khi không còn hold;
+- chỉ đúng Customer hoặc guest capability sở hữu booking mới được giải phóng hold;
+- replay đồng thời cùng `Idempotency-Key`, xung đột payload và hold hết hạn một phần;
+- cleanup khóa Booking trước ghế để tương thích với hủy/confirm;
+- chỉ giữ ghế đúng phòng khi suất `on_sale` và chưa đến giờ chiếu, kể cả khi chờ khóa;
+- lỗi combo/product hoặc lỗi phát hành guest token sau khi ghi đều rollback Booking và thay đổi seat.
+

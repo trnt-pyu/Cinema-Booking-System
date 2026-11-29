@@ -409,18 +409,17 @@ exports.down = async function (knex) {
   WHERE showtime_id = :showtimeId AND seat_id IN (:seatIds)
   FOR UPDATE;
   ```
-- Transaction khóa dòng `showtimes` trước rồi khóa các `showtime_seats` theo thứ tự ID. Hai request giữ cùng suất/ghế được tuần tự hóa; transaction thắng giữ ghế, transaction sau quan sát trạng thái `held` và trả `409 SEAT_ALREADY_HELD`.
+- Transaction khóa dòng `showtimes` trước, xác nhận `on_sale` và `starts_at > clock_timestamp()`, sau đó khóa Booking hết hạn và các `showtime_seats` theo thứ tự ID. Hai request giữ cùng suất/ghế được tuần tự hóa; transaction thắng giữ ghế, transaction sau quan sát trạng thái `held` và trả `409 SEAT_ALREADY_HELD`.
 - Tổng số ghế, giá và combo được kiểm tra trước khi ghi Booking. Bất kỳ lỗi nào cũng rollback Booking, `booking_seats`, `booking_items` và trạng thái ghế.
 - `Idempotency-Key` được lưu duy nhất cùng SHA-256 fingerprint của payload/owner. Retry cùng key và payload trả lại booking; key tái sử dụng cho payload khác trả `409 IDEMPOTENCY_CONFLICT`.
 - **Điều kiện hợp lệ để giữ ghế:**
   Mỗi ghế phải thỏa mãn:
-  `status = 'available'` HOẶC (`status = 'held'` VÀ `hold_expires_at < NOW()`).
-  Nếu bất kỳ ghế nào đang có `status = 'sold'` hoặc đang bị khách khác giữ (`status = 'held'` và `hold_expires_at >= NOW()`), transaction rollback ngay lập tức và ném lỗi `409 SEAT_ALREADY_HELD`.
+  `status = 'available'` sau bước cleanup hold hết hạn. Nếu bất kỳ ghế nào vẫn `held` hoặc đã `sold`, transaction rollback và trả `409 SEAT_ALREADY_HELD`; client có thể thử lại nếu hold vừa hết hạn trong lúc transaction đang chờ khóa. Tại đúng thời điểm hết hạn, hold không còn hiệu lực.
 
 ### 5.1.1. Giải phóng hold hết hạn và hủy chủ động
 
 - C-04 bổ sung `bookings.hold_idempotency_key` (UNIQUE) và `bookings.hold_request_fingerprint`.
-- Khi đọc sơ đồ ghế hoặc tạo hold, transaction khóa các seat có `status = 'held'` và `hold_expires_at <= NOW()`, chuyển chúng về `available`, xóa `held_by_booking_id` và `hold_expires_at`, rồi chuyển Booking `pending` không còn hold sang `expired`.
+- GET SeatMap chỉ tính trạng thái hiển thị và không ghi database. Khi tạo hold mới cho suất chiếu, transaction tìm hold có `hold_expires_at <= clock_timestamp()`, khóa Booking trước rồi khóa ghế theo ID, chuyển các ghế hết hạn về `available` và Booking `pending` không còn hold sang `expired`. Cleanup chỉ commit khi transaction tạo hold thành công; không có worker dọn nền.
 - `DELETE /api/v1/bookings/{id}/hold` khóa Booking và mọi seat do booking giữ. Customer phải khớp `user_id`; Guest phải ký đúng `guestCheckoutToken` HMAC theo booking. Chỉ chủ sở hữu được chuyển Booking sang `cancelled` và giải phóng toàn bộ seat.
 - Cleanup và release không xóa lịch sử `booking_seats`; các dòng này vẫn phục vụ kiểm toán nhưng seat khả dụng không còn tham chiếu tới hold.
 
@@ -433,7 +432,7 @@ sequenceDiagram
     A->>API: POST booking + Idempotency-Key
     B->>API: POST cùng ghế + key khác
     API->>DB: BEGIN; lock showtime
-    API->>DB: lock seats FOR UPDATE
+    API->>DB: lock expired bookings, then seats FOR UPDATE
     DB-->>API: A thấy seat available
     API->>DB: insert booking; set seat held với TTL
     API-->>A: 201 pending
