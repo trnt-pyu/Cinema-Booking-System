@@ -4,7 +4,6 @@ import {
   bookingIdParamSchema,
   createBookingSchema,
   idempotencyKeySchema,
-  showtimeSeatParamSchema,
 } from './booking.schema.js';
 import { verifyAccessToken } from '../../middleware/auth.middleware.js';
 
@@ -21,48 +20,8 @@ async function optionalCustomer(req) {
   return user?.role === 'customer' ? user : null;
 }
 
-export function listShowtimeSeatsHandler(req, res) {
-  const result = showtimeSeatParamSchema.safeParse(req.params);
-  if (!result.success) {
-    return res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Mã suất chiếu không hợp lệ.',
-        details: result.error.issues.map((issue) => ({
-          field: issue.path.join('.'),
-          message: issue.message,
-        })),
-      },
-    });
-  }
-  const db = req.app.locals.db;
-  if (!db) {
-    return res.status(503).json({
-      error: {
-        code: 'DATABASE_UNAVAILABLE',
-        message: 'Dịch vụ đặt vé tạm không khả dụng.',
-        details: null,
-      },
-    });
-  }
-
-  const service = new BookingService(new BookingRepository(db));
-  return service.listShowtimeSeats(result.data.id)
-    .then((body) => res.json(body))
-    .catch((error) => {
-      if (error instanceof BookingError) {
-        return res.status(error.status).json({
-          error: { code: error.code, message: error.message, details: null },
-        });
-      }
-      console.error('BOOKING_SEAT_AVAILABILITY_ERROR');
-      return res.status(500).json({
-        error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
-      });
-    });
-}
-
 export async function createBookingHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
   const parsed = createBookingSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({
@@ -118,6 +77,7 @@ export async function createBookingHandler(req, res) {
 }
 
 export async function releaseBookingHoldHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
   const parsed = bookingIdParamSchema.safeParse(req.params);
   if (!parsed.success) {
     return res.status(400).json({

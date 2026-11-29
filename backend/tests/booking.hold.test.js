@@ -30,4 +30,10 @@ describe('C-04 seat hold', () => {
     }).success).toBe(true);
     expect(createBookingSchema.safeParse(base).success).toBe(true);
   });
+
+  it('rejects guest details on authenticated customer bookings', async () => {
+    const service = new BookingService({ createSeatHold: () => { throw new Error('unexpected'); } });
+    await expect(service.createBooking({ guestInfo: {} }, { userId: 'customer' }))
+      .rejects.toMatchObject({ code: 'VALIDATION_ERROR', status: 400 });
+  });
 });

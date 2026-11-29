@@ -1133,7 +1133,9 @@ paths:
       summary: Tạo đơn đặt vé, khóa ghế nguyên tử trong 10 phút
       description: |
         Customer gửi Bearer JWT để gắn booking với tài khoản; Guest không gửi JWT và phải cung cấp guestInfo.
-        Response guestCheckoutToken chỉ dùng cho Guest thanh toán booking vừa tạo. JWT lỗi không được hạ cấp thành Guest.
+        Guest checkout token dùng để thanh toán hoặc hủy hold của booking vừa tạo. JWT lỗi không được hạ cấp thành Guest.
+        Chỉ tạo hold khi showtime on_sale và starts_at lớn hơn thời gian PostgreSQL; nếu không trả 409 SHOWTIME_NOT_OPEN.
+        Mọi response dùng Cache-Control: no-store.
         Idempotency-Key là bắt buộc. Gửi lại cùng key và cùng payload trả lại booking hiện tại;
         dùng lại key cho payload khác trả 409 IDEMPOTENCY_CONFLICT.
       security:
@@ -1164,7 +1166,7 @@ paths:
                   data: { $ref: "#/components/schemas/BookingCreateResult" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "409":
-          description: Ghế đã có người giữ/đã bán, hold hết hạn, hoặc xung đột Idempotency-Key
+          description: Suất chiếu không mở bán, ghế đã có người giữ/đã bán, hold hết hạn, hoặc xung đột Idempotency-Key
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -1181,7 +1183,7 @@ paths:
       summary: Giải phóng toàn bộ ghế đang giữ của booking
       description: |
         Chỉ Customer sở hữu booking hoặc Guest có guestCheckoutToken của đúng booking mới được gọi.
-        Nếu hold đã hết hạn hoặc booking không còn pending, trả 409.
+        Nếu hold đã hết hạn hoặc booking không còn pending, trả 409. Mọi response dùng Cache-Control: no-store.
       security:
         - bearerAuth: []
         - guestCheckoutToken: []
@@ -1777,7 +1779,7 @@ components:
       type: apiKey
       in: header
       name: X-Guest-Checkout-Token
-      description: Guest-only signed, booking-scoped capability with payment:process scope and hold-expiry.
+      description: Guest-only signed, booking-scoped payment:process capability; also authorizes releasing that booking's hold until expiry.
     internalApiKey:
       type: apiKey
       in: header
@@ -1835,7 +1837,6 @@ components:
         seatId: { type: string, format: uuid }
         rowLabel: { type: string }
         seatNumber: { type: integer }
-        seatLabel: { type: string }
         seatType: { type: string, enum: [standard, vip, couple] }
         status: { type: string, enum: [available, held, sold] }
         amountVnd:
@@ -2059,7 +2060,7 @@ components:
           properties:
             guestCheckoutToken:
               type: [string, "null"]
-              description: Guest-only short-lived token scoped to payment:process; null for authenticated Customer.
+              description: Guest-only payment:process token also usable to release this booking's hold; null for authenticated Customer.
 
     BookingDetail:
       allOf:
