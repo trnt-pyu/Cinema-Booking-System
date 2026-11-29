@@ -23,6 +23,7 @@ services:
       PORT: '3000'
       STAGING_LOCAL: 'true'
       STAGING_MODE: preview
+      STAGING_MIGRATION_MODE: ${STAGING_MIGRATION_MODE:-auto}
       STAGING_SEED_DEMO: ${STAGING_SEED_DEMO:-false}
       FRONTEND_ORIGIN: http://localhost:${D08_PORT:-5580}
       DATABASE_URL: postgresql://cinema_staging:${D08_DB_PASSWORD:?set D08_DB_PASSWORD}@db:5432/cinema_staging

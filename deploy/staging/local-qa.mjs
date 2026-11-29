@@ -1,63 +1,111 @@
-// Run from repository root. No secret values are written into the QA report.
+// Disposable D-08 local/CI production-image rehearsal. No existing .env is used.
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve, relative, isAbsolute } from 'node:path';
-const keys=['D08_DB_PASSWORD','AUTH_JWT_SECRET','AUTH_VERIFICATION_PEPPER','TICKET_LOOKUP_SECRET'];
-const root=process.cwd();
-const report=process.argv[2] ? resolve(process.argv[2]) : null;
-const rel=report?relative(root,report):null;
-const env={...process.env};
-for(const k of [...keys,'D08_PORT','STAGING_SEED_DEMO','COMPOSE_PROJECT_NAME','COMPOSE_FILE','COMPOSE_ENV_FILES'])delete env[k];
-const compose=['compose','--env-file','.env.staging','-f','docker-compose.staging.yml','-p','cinema-d08-local'];
-const lines=[];
-function run(exe,args,capture=false){
-  const p=spawnSync(exe,args,{env,encoding:'utf8',stdio:capture?['ignore','pipe','pipe']:'inherit'});
-  if(p.error)throw new Error(`${exe} unavailable: ${p.error.message}`);
-  if(capture){process.stdout.write(p.stdout||'');process.stderr.write(p.stderr||'');}
-  if(p.status!==0)throw new Error(`${exe} ${args[0]} failed (${p.status}); no PASS report generated`);
-  return p.stdout||'';
+import { existsSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { resolve, relative, isAbsolute, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { createServer } from 'node:net';
+const root = process.cwd();
+const report = process.argv[2] ? resolve(process.argv[2]) : null;
+const rel = report ? relative(root, report) : null;
+const project = `cinema-d08-qa-${randomBytes(6).toString('hex')}`;
+const keys = ['D08_DB_PASSWORD', 'AUTH_JWT_SECRET', 'AUTH_VERIFICATION_PEPPER', 'TICKET_LOOKUP_SECRET'];
+const env = { ...process.env };
+for (const k of Object.keys(env)) if (k.startsWith('COMPOSE_') || [...keys,'D08_PORT','STAGING_SEED_DEMO','STAGING_MIGRATION_MODE'].includes(k)) delete env[k];
+const lines = [];
+let temp, compose, ownsProject = false;
+function note(s) { lines.push(s); console.log(s); }
+function run(exe, args, { input, expect = 0, quiet = false } = {}) {
+  const p = spawnSync(exe, args, { env, input, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+  if (p.error) throw new Error(`${exe} unavailable (${p.error.code || 'error'})`);
+  const out = p.stdout || '', err = p.stderr || '';
+  if (!quiet) { process.stdout.write(out); process.stderr.write(err); lines.push(out, err); }
+  if (p.status !== expect) throw new Error(`${exe} ${args[0]} exit ${p.status}; expected ${expect}`);
+  return out + err;
 }
-function docker(args,capture=false){return run('docker',[...compose,...args],capture);}
-function note(s){lines.push(s);console.log(s);}
-try{
-  if(!existsSync('docker-compose.staging.yml')||!existsSync('deploy/staging/config.test.mjs'))throw new Error('Run from repository root.');
-  if(!report||!rel||(rel!=='..'&&!rel.startsWith('..'+(process.platform==='win32'?'\\':'/'))&&!isAbsolute(rel)))throw new Error('Supply report path outside repository.');
-  if(existsSync(report))throw new Error('Report already exists; choose a fresh report path.');
-  if(!existsSync('.env.staging')){
-    writeFileSync('.env.staging',['D08_PORT=5580',...keys.map(k=>`${k}=${randomBytes(32).toString('hex')}`),'STAGING_SEED_DEMO=true',''].join('\n'),{flag:'wx',mode:0o600});
-    console.log('Created ignored .env.staging (values not printed).');
+function docker(args, opts) { return run('docker', [...compose, ...args], opts); }
+async function freePort() {
+  const server = createServer();
+  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
+  const port = server.address().port;
+  await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  return port;
+}
+try {
+  if (!existsSync('docker-compose.staging.yml') || !existsSync('deploy/staging/db-qa.mjs')) throw new Error('Run from repository root');
+  if (!report || !rel || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + (process.platform === 'win32' ? '\\' : '/')))) throw new Error('Supply a fresh report path outside repository');
+  if (existsSync(report)) throw new Error('Report already exists');
+  if (run('git', ['diff', '--name-only'], { quiet: true }).trim() || run('git', ['ls-files', '--others', '--exclude-standard'], { quiet: true }).trim()) throw new Error('Stage intended source; no unstaged/untracked changes');
+  note(`D08 isolated QA ${new Date().toISOString()}`);
+  note(`Git HEAD: ${run('git', ['rev-parse','HEAD'], { quiet: true }).trim()}`);
+  note(`Git index tree: ${run('git', ['write-tree'], { quiet: true }).trim()}`);
+  note(`Compose project: ${project}`);
+  const label = `label=com.docker.compose.project=${project}`;
+  for (const args of [['ps','-aq','--filter',label],['volume','ls','-q','--filter',label],['network','ls','-q','--filter',label]]) {
+    if (run('docker', args, { quiet: true }).trim()) throw new Error('Unexpected existing disposable project resource');
   }
-  run('git',['check-ignore','.env.staging']);
-  let raw=readFileSync('.env.staging','utf8');
-  const values=new Map();
-  for(const line of raw.split(/\r?\n/)){
-    if(!line.trim()||line.trimStart().startsWith('#'))continue;
-    const m=line.match(/^([A-Z_0-9]+)=(.*)$/);if(!m||values.has(m[1]))throw new Error('Invalid or duplicate .env.staging key');values.set(m[1],m[2]);
-  }
-  if(keys.some(k=>!/^[a-f0-9]{64}$/.test(values.get(k)||''))||new Set(keys.map(k=>values.get(k))).size!==keys.length)throw new Error('Invalid staging secrets; preserve original DB credentials.');
-  if(values.get('D08_PORT')!=='5580'||!['true','false'].includes(values.get('STAGING_SEED_DEMO')))throw new Error('Unexpected staging port or seed configuration.');
-  if([...values.keys()].some(k=>![...keys,'D08_PORT','STAGING_SEED_DEMO'].includes(k)))throw new Error('Unexpected .env.staging key.');
-  const origin='http://localhost:5580';
-  note(`D08 local rehearsal ${new Date().toISOString()}`);
-  note(`Git HEAD: ${run('git',['rev-parse','HEAD'],true).trim()}`);
-  // Capture the staged tree when source is staged before the local rehearsal.
-  note(`Git index tree: ${run('git',['write-tree'],true).trim()}`);
-  if(run('git',['diff','--name-only'],true).trim()||run('git',['ls-files','--others','--exclude-standard'],true).trim())throw new Error('Stage the intended D-08 source before local QA; avoid unstaged or untracked source.');
-  lines.push(run(process.execPath,['--test','deploy/staging/config.test.mjs'],true));
+  const port = await freePort();
+  const origin = `http://localhost:${port}`;
+  temp = mkdtempSync(join(tmpdir(), 'd08-qa-'));
+  const envFile = join(temp, '.env.staging');
+  let raw = [`D08_PORT=${port}`, ...keys.map(k => `${k}=${randomBytes(32).toString('hex')}`), 'STAGING_SEED_DEMO=true', 'STAGING_MIGRATION_MODE=auto', ''].join('\n');
+  writeFileSync(envFile, raw, { flag: 'wx', mode: 0o600 });
+  compose = ['compose','--env-file',envFile,'-f','docker-compose.staging.yml','-p',project];
+  const qa = readFileSync('deploy/staging/db-qa.mjs','utf8');
+  const dbQa = (phase, expected = '') => docker(['exec','-T','-e','D08_DB_QA=true','-e',`D08_QA_PROJECT=${project}`,'-e',`D08_DB_QA_PHASE=${phase}`,'-e',`D08_DB_QA_EXPECTED=${expected}`,'web','node','--input-type=module','-'], { input: qa });
+  const smoke = () => run(process.execPath, ['deploy/staging/smoke.mjs', origin]);
+  run(process.execPath, ['--test','deploy/staging/config.test.mjs']);
   docker(['config','--quiet']);
-  docker(['up','-d','--build','--wait','--wait-timeout','180']);
-  lines.push(docker(['ps'],true));
-  lines.push(run(process.execPath,['deploy/staging/smoke.mjs',origin],true));
-  const count=()=>docker(['exec','-T','db','psql','-U','cinema_staging','-d','cinema_staging','-tAc','SELECT COUNT(*) FROM movies'],true).trim();
-  const before=count();if(!/^\d+$/.test(before)||Number(before)<1)throw new Error('Movie catalog must be nonempty');
-  raw=raw.replace(/^STAGING_SEED_DEMO=true\s*$/m,'STAGING_SEED_DEMO=false\n');
-  writeFileSync('.env.staging',raw,{mode:0o600});
-  docker(['up','-d','--force-recreate','--wait','--wait-timeout','180','web']);
-  lines.push(run(process.execPath,['deploy/staging/smoke.mjs',origin],true));
-  const after=count();if(before!==after)throw new Error('Movie count changed on restart with seed disabled');
-  note(`PASS seed-off restart and movie count persistence: ${before} -> ${after}`);
-  note('D08 local rehearsal PASS.');
-  writeFileSync(report,lines.join('\n')+'\n',{flag:'wx'});
+  ownsProject = true;
+  docker(['build','web']);
+  docker(['up','-d','--wait','--wait-timeout','180','db']);
+  const negative = docker(['run','--rm','--no-deps','web','node','staging/db-maintenance.mjs','verify'], { expect: 1 });
+  if (!negative.includes('D08_MIGRATION_METADATA_MISSING')) throw new Error('Verify-only negative check failed unexpectedly');
+  note('PASS verify-only maintenance rejects an unmigrated database (expected failure)');
+  const initialMigration = docker(['run','--rm','--no-deps','web','node','staging/db-maintenance.mjs','migrate']);
+  if (!/maintenance migrate completed; applied=[1-9]\d*/.test(initialMigration)) throw new Error('Explicit initial migration did not apply migrations');
+  const initialVerify = docker(['run','--rm','--no-deps','web','node','staging/db-maintenance.mjs','verify']);
+  if (!initialVerify.includes('maintenance verify completed; applied=0')) throw new Error('Explicit migration verification failed');
+  note('PASS controlled one-off migration applied on fresh database before web startup');
+  docker(['up','-d','--wait','--wait-timeout','180']);
+  docker(['ps']);
+  smoke();
+  const manual = docker(['exec','-T','web','node','staging/db-maintenance.mjs','migrate']);
+  if (!manual.includes('maintenance migrate completed; applied=0')) throw new Error('Explicit migration command was not a no-op');
+  note('PASS explicit migration command after initial startup');
+  const first = dbQa('before');
+  const match = first.match(/^D08_SNAPSHOT=([a-f0-9]{64})\r?$/m);
+  if (!match) throw new Error('Database snapshot missing');
+  raw = raw.replace('STAGING_SEED_DEMO=true','STAGING_SEED_DEMO=false').replace('STAGING_MIGRATION_MODE=auto','STAGING_MIGRATION_MODE=verify');
+  writeFileSync(envFile, raw, { mode: 0o600 });
+  const id = service => docker(['ps','-q',service], { quiet: true }).trim();
+  const firstWeb = id('web'), firstDb = id('db');
+  if (!firstWeb || !firstDb) throw new Error('Initial container IDs missing');
+  docker(['up','-d','--no-deps','--force-recreate','--wait','--wait-timeout','180','web']);
+  const secondWeb = id('web');
+  if (!secondWeb || secondWeb === firstWeb || id('db') !== firstDb) throw new Error('Expected web-only recreation');
+  dbQa('after-web', match[1]);
+  smoke();
+  docker(['stop','web','db']);
+  docker(['up','-d','--force-recreate','--wait','--wait-timeout','180']);
+  const finalDb = id('db'), finalWeb = id('web');
+  if (!finalDb || !finalWeb || finalDb === firstDb || finalWeb === secondWeb) throw new Error('Expected both containers recreated');
+  dbQa('after-db', match[1]);
+  smoke();
+  docker(['ps']);
+  note('PASS web and database container recreation with same named volume');
+} catch (error) {
+  console.error(`D08 local QA stopped: ${error.message}`);
+  process.exitCode = 1;
+} finally {
+  if (ownsProject) {
+    try { docker(['down','--volumes','--remove-orphans']); note('PASS disposable QA project cleanup'); }
+    catch { console.error(`Cleanup failed for ${project}; do not remove other projects`); process.exitCode = 1; }
+  }
+  if (temp) rmSync(temp, { recursive: true, force: true });
+}
+if (!process.exitCode) {
+  note('D08 DATABASE REVIEW QA PASS');
+  writeFileSync(report, lines.join('\n') + '\n', { flag: 'wx' });
   console.log(`Report saved: ${report}`);
-}catch(e){console.error('D08 local QA stopped: '+e.message);process.exitCode=1;}
+}

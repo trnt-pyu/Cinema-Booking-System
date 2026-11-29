@@ -22,3 +22,13 @@ Status: **PENDING**. Do not mark PASS before actual execution. No screenshots ar
 | `09-ci-link.md` | CI workflow URL and exact commit SHA | Pending |
 
 Record backup/rollback plan and limitations in `docs/deployment.md`. Do not capture env values, database URL/password, tokens, SMTP credentials, live QR or real user PII. Actual rollback is not automatically required; verify prior deploy is available and schema compatibility before using it. No mock screenshots or invented PASS claims. Browser E2E on cookie integration, SMTP and camera remain separate from this preview smoke.
+
+## Role A cross-review follow-up
+
+Status: **Local configuration/policy tests PASS (7/7); CI and integrated Auth acceptance pending**. Role A review at a7990c4 reported no new preview blocker. Auth browser HTTPS, cookies, rotation/logout, CSRF/Origin, proxy/IP/rate limit, SMTP/OTP and A-07 role-change session revocation remain integration gates; no PASS claimed for these flows. See deployment guide and Issues #9/#12.
+
+## Role C database review follow-up
+
+Status: **Local QA and regression PASS; CI and reviewer re-approval pending.** Existing cloud preview read-only checks passed (13/13) on the deployment observed as `a7990c4` in Render; the review patch has not been redeployed.
+
+See [Role C cross-review evidence](role-c-review/README.md) for the tested source tree, actual reports, screenshots and remaining integration gates. Merge simulation is not integrated runtime testing. The historical checklist above is retained; this follow-up does not manufacture or replace original deployment evidence.

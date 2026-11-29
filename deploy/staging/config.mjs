@@ -25,9 +25,11 @@ export function loadConfig(env = process.env) {
     throw new Error('Use an exact origin without trailing slash (HTTPS on cloud)');
   }
   if (env.STAGING_SEED_DEMO && !['true', 'false'].includes(env.STAGING_SEED_DEMO)) throw new Error('STAGING_SEED_DEMO must be true or false');
+  const migrationMode = env.STAGING_MIGRATION_MODE || 'auto';
+  if (!['auto', 'verify'].includes(migrationMode)) throw new Error('STAGING_MIGRATION_MODE must be auto or verify');
   const port = Number(env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
-  return { local, mode, origin: origin.origin, port, seed: env.STAGING_SEED_DEMO === 'true' };
+  return { local, mode, migrationMode, origin: origin.origin, port, seed: env.STAGING_SEED_DEMO === 'true' };
 }
 
 export const isApi = path => /^\/api(?:\/|$)/i.test(path);

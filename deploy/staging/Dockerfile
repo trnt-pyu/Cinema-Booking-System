@@ -23,7 +23,7 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY backend/knexfile.cjs ./
 COPY backend/src ./src
 COPY backend/db ./db
-COPY deploy/staging/config.mjs deploy/staging/server.mjs deploy/staging/bundle-check.mjs ./staging/
+COPY deploy/staging/config.mjs deploy/staging/server.mjs deploy/staging/bundle-check.mjs deploy/staging/db-maintenance.mjs ./staging/
 COPY --from=frontend-build /build/frontend/dist ./staging/public
 COPY --from=swagger-build /build/docs/openapi.json ./staging/swagger/openapi.json
 COPY --from=swagger-build /build/docs/node_modules/swagger-ui-dist/swagger-ui-bundle.js /build/docs/node_modules/swagger-ui-dist/swagger-ui.css ./staging/swagger/

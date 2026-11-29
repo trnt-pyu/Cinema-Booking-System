@@ -36,7 +36,7 @@ Windows PowerShell, repository root:
 node deploy/staging/local-qa.mjs "$env:TEMP/d08-local-smoke.txt"
 ```
 
-The local runner creates `.env.staging` if missing, runs configuration tests, builds the image, starts the isolated services and runs 16 HTTP smoke checks. It recreates the web container with seed disabled, runs smoke again and verifies that the movie count remains unchanged. It writes a PASS report only after all checks succeed. For manual startup (without the complete report):
+The review QA runner creates a fresh random Compose project, a temporary environment file outside the repository, a loopback-only free port and a fresh PostgreSQL volume. It never reads or overwrites the existing `.env.staging`. It verifies configuration, builds the production image, tests migration/seed and PostgreSQL operations, runs 16 HTTP checks at each of three phases, and verifies the full tracked row snapshot after web-only and web+database container recreation with seed disabled and verify-only migration mode. It removes only its own disposable Compose resources and temporary environment. A PASS report is written outside the repository only after all checks and cleanup succeed. On failure use a fresh report path; inspect the exact project named in output before any manual cleanup. For manual startup (without the complete report):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File deploy/staging/New-D08LocalEnv.ps1
@@ -53,7 +53,7 @@ If `.env.staging` already exists, keep it; do not generate a different DB passwo
 2. Create Render Postgres: version 17, database **cinema_staging**, same region as web service. Use a strong generated password. Remove external IP allowlist entries (no external access). Copy Internal Database URL only into web service secret `DATABASE_URL`. Never place it in screenshots or logs. Do not reuse dev/test/prod DB.
 3. Create Web Service from private GitHub repo; grant Render access to only this repository. Select reviewed D-08 branch for first preview (switch to main after merge). Runtime Docker, root directory blank, build context `.`, Dockerfile Path `deploy/staging/Dockerfile`, Docker Command blank. Health Check Path `/api/v1/ready`; disable auto-deploy to choose CI-passing commits manually. Same region as PostgreSQL. Render assigns public HTTPS URL and `PORT`.
 4. Configure environment variables below before deployment. `FRONTEND_ORIGIN` can be omitted when Render sets `RENDER_EXTERNAL_URL`; otherwise set exact assigned HTTPS origin without trailing slash. Do not use localhost on cloud. No secrets in frontend `VITE_*` variables or Docker build arguments. Do not set `STAGING_LOCAL=true` in Render.
-5. First deploy with `STAGING_SEED_DEMO=true` for this dedicated empty demo DB. Startup connects, runs Knex migrations, then catalog seed. Check sanitized log messages. After seed success change flag to `false` and redeploy; future restarts still migrate but do not seed. Check health and catalog again. Do not add destructive seed scripts; review future migrations for backward compatibility before deploy.
+5. First deploy with `STAGING_SEED_DEMO=true` for this dedicated empty demo DB. Startup connects, runs Knex migrations, then catalog seed. Check sanitized log messages. After seed success change flag to `false` and redeploy; future restarts default to migration auto mode but do not seed. Only the two reviewed catalog scripts are allowlisted; both execute in one transaction. Check health and catalog again. Do not add destructive seed scripts; review future migrations for backward compatibility before deploy.
 6. Run smoke command from local terminal against the real HTTPS origin. Record exact deployed commit, URL, date and output in evidence. Check Swagger in browser, public movie catalog and hard refresh `/movies`. Do not claim auth/OTP/check-in while in preview mode. On initial provisioning, Render can start a deploy immediately; ensure all required runtime variables are configured first. Render supplies environment variables as Docker build arguments automatically, but this Dockerfile does not declare or consume secret build arguments.
 
 | Server environment | Purpose |
@@ -65,6 +65,7 @@ If `.env.staging` already exists, keep it; do not generate a different DB passwo
 | `TICKET_LOOKUP_SECRET` | Different random 32+ byte secret |
 | `STAGING_MODE=preview` | Safe initial public preview |
 | `STAGING_SEED_DEMO` | `true` once, then `false` |
+| `STAGING_MIGRATION_MODE` | `auto` (existing preview default) or `verify` (fail closed if metadata is absent or migrations are pending; use after an explicit migration job) |
 | `FRONTEND_ORIGIN` | Exact HTTPS origin or Render-provided `RENDER_EXTERNAL_URL` |
 | `PORT` | Render-managed, fallback 3000 locally |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional approved test SMTP, backend only, not set for preview |
@@ -73,13 +74,43 @@ Render Free is appropriate only for a limited preview: database expires after 30
 
 ## 5. URLs and evidence
 
-Public staging origin: **PENDING – fill after actual deploy** (see README staging section). Frontend `/`, API `/api/v1/health`, readiness `/api/v1/ready`, Swagger `/docs/`, derived OpenAPI `/openapi.json`. Frontend and API deliberately share one origin. Run `node deploy/staging/smoke.mjs <https-origin>`; it checks real DB readiness and nonempty movie API, SPA refresh, Swagger assets/spec, headers, missing asset, internal-route protection, and preview write gate. The script only verifies preview mode and does not replace Auth/OTP/check-in E2E.
+Initial preview origin reported in PR #97: `https://cinema-booking-staging.onrender.com` (source `a7990c4`; see README). The review fix has not yet been deployed to cloud. Frontend `/`, API `/api/v1/health`, readiness `/api/v1/ready`, Swagger `/docs/`, derived OpenAPI `/openapi.json`. Frontend and API deliberately share one origin. Run `node deploy/staging/smoke.mjs <https-origin>`; it checks real DB readiness and nonempty movie API, SPA refresh, Swagger assets/spec, headers, missing asset, internal-route protection, and preview write gate. The script only verifies preview mode and does not replace Auth/OTP/check-in E2E.
 
 Check browser DevTools Network that movies request is same origin `/api/v1/movies` and response JSON; startup scans SPA and Swagger static files for configured secret literals and rejects forbidden public `.env`, `.map`, `.pem`, `.key` files. Check the sanitized `D08: public bundle check passed` log and the smoke check for `/.env.staging`. This is a focused check, not a comprehensive secret/security audit. Use the generated image, not a development bundle. Evidence checklist: `docs/evidence/D-08/README.md`.
 
 ## 6. Redeploy and rollback
 
 After D-08 merge, link Render to `main` (auto-deploy off or only after checks pass if the team chooses). Wait for CI and staging image workflow on the exact commit. Review migrations and seeds before manually deploying a specific commit. Check live health/readiness, movie catalog, SPA/Swagger, logs; record commit and time. For a failing deploy, keep previous healthy deploy; use Render Deploys → rollback to prior successful deploy when schema is compatible. Do not automatically run `knex migrate:rollback` or delete database; app rollback does not undo DB migrations. Back up database before potentially destructive changes, use a forward fix or separately reviewed restore when schema is incompatible. On Free, rollback retention and backup capability are limited; keep disposable synthetic data and use a plan with suitable backups for persistent data. Reference: https://render.com/docs/rollbacks .
+
+### Controlled database maintenance (Role C review)
+
+The default single-instance preview keeps `auto` startup migration for compatibility with the existing deployment. Knex records migration history and uses a migration lock; this does not guarantee compatibility with a previous running application or make every migration transactional. Do not scale or run parallel releases using `auto`. A separately controlled migration job is supported by the same production image:
+
+```text
+node staging/db-maintenance.mjs migrate
+node staging/db-maintenance.mjs verify
+```
+
+Execute from `/app/backend` with the dedicated staging environment and the exact reviewed image, via an authorized one-off job or shell on a provider/plan that supports it. Local Compose equivalents are `docker compose ... run --rm --no-deps web node staging/db-maintenance.mjs migrate` and the same command with `verify`. Do not run an old image against a newer schema; use a single approved migration operator, a reviewed backup/restore strategy and a deployment lock/process. The migrate action does not seed or roll back. Use `STAGING_MIGRATION_MODE=verify` on the web service after the explicit job succeeds; missing metadata or pending migrations stop startup. On the current preview plan keep auto mode until a supported one-off job is available and reviewed. Do not change cloud settings solely to run QA.
+
+Before deploy, inspect every pending migration for additive/backward-compatible changes, constraints and data conversion; use expand/contract for incompatible changes, or a planned maintenance window with the previous app stopped. The database tests verify migration replay/no-op and rollback of an intentionally failing transactional scratch migration, not compatibility of arbitrary future migrations or a real cloud rollback. If migration fails, stop rollout, inspect sanitized migration history/lock and logs, preserve data, and review with schema owner. Never unlock while a migration is active, edit applied migrations or automatically invoke migrate:rollback. Roll back the application only when its schema remains compatible; otherwise use a reviewed forward fix or approved restore. Keep seed off on populated cloud databases; review any new seed file before allowlisting it.
+
+### Review QA acceptance
+
+Local/CI only: synthetic booking/payment records verify PostgreSQL writes, transaction rollback, foreign keys, uniqueness of the existing idempotency-key constraint, preservation of a modified seed record and booking/payment data through two catalog seed reruns, and SHA-256 snapshots of all rows in cinemas, rooms, movies, showtimes, seats, bookings, payments and knex_migrations across container recreation. The database-level uniqueness test is not payment callback idempotency or Booking/Payment E2E. No QA script is copied into the production image. The runner supplies it via stdin only to its disposable local web container. Booking/payment concurrency, hold expiry, callbacks, cancellation, ticket issuance and cloud integration remain Role C/D integration gates.
+
+### Role A cross-review acceptance gates (Issues #9, #12)
+
+Role A reported no new blocker within the read-only preview scope at source commit a7990c4. This is not Auth acceptance or an independent cloud test. The local policy tests exercise rejection of Auth/private routes and mutations, exact HTTPS origins and separate secrets; they do not establish production authentication security.
+
+Before enabling integration mode, jointly verify on the reviewed integrated HTTPS deployment:
+
+- Login, Secure/HttpOnly/SameSite refresh cookie attributes, refresh rotation and reuse rejection, logout/session revocation, and CSRF/Origin checks.
+- Trusted proxy topology, actual client IP and rate-limit behavior; approved SMTP/OTP delivery, expiration and abuse controls.
+- A-07 cinema-scoped RBAC and IDOR checks; Admin-created Staff accounts; both role elevation and demotion revoke existing refresh sessions and require re-login, per Issue #12.
+- Record exact deployed source SHA, actual browser/HTTPS test outcomes and Role A/D sign-off. Do not expose private or write endpoints just to demonstrate Auth in preview.
+
+The disposable QA additionally runs the one-off migration against a fresh database before web startup, verifies it, and tests the no-op path and verify-only restarts. The Render deployment remains unchanged until a separately approved redeploy.
 
 ## 7. Final integration gates
 

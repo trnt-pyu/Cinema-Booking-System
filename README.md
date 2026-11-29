@@ -77,10 +77,12 @@ Khi thêm hoặc cập nhật dependency, cần cập nhật `package.json` và 
 
 > D-08 deploys the current React SPA and Core Express API, not a final production release. Where this README describes Foundation D1–D4, that is historical: the current main includes Auth, Cinema, Movie/Showtime and Ticket lookup implementations. Consult Issues/PRs for the current module status. Booking/Payment, separate services and cross-role E2E must be integrated before final demo.
 
-- Frontend: **PENDING — actual HTTPS origin after deploy**
-- API health: **PENDING — `<origin>/api/v1/health`**
-- Database readiness: **PENDING — `<origin>/api/v1/ready`**
-- Swagger UI: **PENDING — `<origin>/docs/`**
+The initial preview URLs were reported in PR #97 (deployed source `a7990c4`); the review fix does not itself redeploy cloud:
+
+- Frontend: https://cinema-booking-staging.onrender.com/
+- API health: https://cinema-booking-staging.onrender.com/api/v1/health
+- Database readiness: https://cinema-booking-staging.onrender.com/api/v1/ready
+- Swagger UI: https://cinema-booking-staging.onrender.com/docs/
 
 Development uses the existing `docker-compose.yml`. Production-image rehearsal uses `docker-compose.staging.yml` and `deploy/staging/Dockerfile` (same-origin React + Core API). From the repository root:
 
@@ -89,9 +91,9 @@ Development uses the existing `docker-compose.yml`. Production-image rehearsal u
 node deploy/staging/local-qa.mjs "$env:TEMP/d08-local-smoke.txt"
 ```
 
-The runner builds the production image, runs the 16 HTTP smoke checks, then recreates the web container with demo seed disabled and verifies that the movie count is preserved. Use a fresh report path on subsequent runs.
+The runner builds the production image in a disposable Compose project, validates PostgreSQL migration/seed safety and representative writes, transactions and constraints, runs 16 HTTP checks at each of three phases, and verifies complete tracked row snapshots after web and database container recreation. It cleans up only the disposable project. Use a fresh report path on subsequent runs.
 
-Keep existing `.env.staging` if already generated. Initial public staging is preview-only (read-only catalog + health/readiness), not full Auth/Booking/Payment/QR E2E. See [Deployment guide](docs/deployment.md) and [D-08 evidence](docs/evidence/D-08/README.md). Never commit environment secrets.
+Existing `.env.staging` is not used by the disposable QA runner; preserve it for manual local rehearsal. Initial public staging is preview-only (read-only catalog + health/readiness), not full Auth/Booking/Payment/QR E2E. See [Deployment guide](docs/deployment.md) and [D-08 evidence](docs/evidence/D-08/README.md). Never commit environment secrets.
 <!-- D08-STAGING-END -->
 
 

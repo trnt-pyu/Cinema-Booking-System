@@ -1,0 +1,40 @@
+UTC: 2026-11-29T12:40:20.925Z
+HEAD: a7990c439e70173aa34868ebea44b966519266b4
+PASS syntax: deploy/staging/config.mjs
+PASS syntax: deploy/staging/config.test.mjs
+PASS syntax: deploy/staging/db-maintenance.mjs
+PASS syntax: deploy/staging/db-qa.mjs
+PASS syntax: deploy/staging/local-qa.mjs
+PASS syntax: deploy/staging/server.mjs
+✔ isolated local config and cloud HTTPS (67.3351ms)
+✔ migration policy defaults to auto and supports explicit verify-only startup (0.3379ms)
+✔ preview does not allow auth, ticket lookup, private routes or mutations (0.5209ms)
+✔ Role A preview rejects Auth and private APIs for all common HTTP methods (0.2003ms)
+✔ Role A cloud origin and separate secrets validation fail closed (26.7394ms)
+✔ SPA fallback never masks APIs, internal routes, docs or missing assets (0.3271ms)
+✔ public bundle check rejects exact runtime secrets and forbidden files (105.6342ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1454.5889
+Git index tree: 729a2c8eb46a3b40b0259793435814e14f89dda4
+.dockerignore                     |   1 +
+ .github/workflows/staging.yml     |  44 +++--------
+ README.md                         |  14 ++--
+ deploy/staging/.env.example       |   1 +
+ deploy/staging/Dockerfile         |   2 +-
+ deploy/staging/config.mjs         |   4 +-
+ deploy/staging/config.test.mjs    |  19 +++++
+ deploy/staging/db-maintenance.mjs |  54 +++++++++++++
+ deploy/staging/db-qa.mjs          | 125 +++++++++++++++++++++++++++++
+ deploy/staging/local-qa.mjs       | 162 ++++++++++++++++++++++++--------------
+ deploy/staging/server.mjs         |   7 +-
+ docker-compose.staging.yml        |   1 +
+ docs/deployment.md                |  37 ++++++++-
+ docs/evidence/D-08/README.md      |  19 +++++
+ 14 files changed, 388 insertions(+), 102 deletions(-)
+PASS STATIC VALIDATION AND STAGED SCOPE

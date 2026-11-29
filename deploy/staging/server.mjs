@@ -2,6 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import { fileURLToPath } from 'node:url';
 import { verifyPublicBundle } from './bundle-check.mjs';
+import { migrateDatabase, seedCatalog } from './db-maintenance.mjs';
 import { loadConfig, isApi, isInternal, previewAllowed, spaNavigation } from './config.mjs';
 
 const localFile = name => fileURLToPath(new URL(name, import.meta.url));
@@ -15,10 +16,10 @@ async function main() {
   const { db } = await import('../src/config/db.js');
   try {
     await db.raw('SELECT 1');
-    await db.migrate.latest({ directory: localFile('../db/migrations'), loadExtensions: ['.cjs'] });
-    console.log('D08: database connected; migrations completed');
+    const applied = await migrateDatabase(db, cfg.migrationMode);
+    console.log(`D08: database connected; migrations checked (${cfg.migrationMode}; applied=${applied})`);
     if (cfg.seed) {
-      await db.seed.run({ directory: localFile('../db/seeds'), loadExtensions: ['.cjs'] });
+      await seedCatalog(db);
       console.log('D08: demo seed completed');
     }
     const { createApp } = await import('../src/app.js');

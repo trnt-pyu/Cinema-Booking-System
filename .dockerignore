@@ -27,6 +27,7 @@
 !deploy/staging/config.mjs
 !deploy/staging/bundle-check.mjs
 !deploy/staging/server.mjs
+!deploy/staging/db-maintenance.mjs
 !deploy/staging/prepare-docs.mjs
 !deploy/staging/swagger-index.html
 !deploy/staging/swagger-init.js
