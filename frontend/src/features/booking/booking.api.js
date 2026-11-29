@@ -1,0 +1,44 @@
+const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+
+async function bookingRequest(path, { method = 'GET', body, token, headers = {} } = {}) {
+  const response = await fetch(`${baseURL}${path}`, {
+    method,
+    cache: method === 'GET' ? 'no-store' : undefined,
+    headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(result.error?.message || `HTTP ${response.status}`);
+    error.code = result.error?.code;
+    error.status = response.status;
+    throw error;
+  }
+  return result.data;
+}
+
+export const getShowtimeSeats = (showtimeId) =>
+  bookingRequest(`/showtimes/${encodeURIComponent(showtimeId)}/seats`);
+
+export const getProducts = () => bookingRequest('/products');
+
+export const createBooking = (payload, token) =>
+  bookingRequest('/bookings', { method: 'POST', body: payload, token });
+
+export const processPayment = ({ bookingId, result, token, guestCheckoutToken, idempotencyKey }) =>
+  bookingRequest('/payments/process', {
+    method: 'POST',
+    token,
+    headers: {
+      'Idempotency-Key': idempotencyKey,
+      ...(guestCheckoutToken ? { 'X-Guest-Checkout-Token': guestCheckoutToken } : {}),
+    },
+    body: { bookingId, result },
+  });
+
+export const getCustomerBookings = (token) =>
+  bookingRequest('/bookings/me', { token });

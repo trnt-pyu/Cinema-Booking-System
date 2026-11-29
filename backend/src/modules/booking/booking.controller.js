@@ -142,6 +142,23 @@ export async function listProductsHandler(req, res) {
   }
 }
 
+export async function listCustomerBookingsHandler(req, res) {
+  const db = req.app.locals.db;
+  if (!db) {
+    return res.status(503).json({
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ đặt vé tạm không khả dụng.', details: null },
+    });
+  }
+  try {
+    const service = new BookingService(new BookingRepository(db));
+    return res.json(await service.listCustomerBookings(req.user.userId));
+  } catch {
+    return res.status(500).json({
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể tải lịch sử đặt vé.', details: null },
+    });
+  }
+}
+
 export async function processPaymentHandler(req, res) {
   const parsed = processPaymentSchema.safeParse(req.body);
   if (!parsed.success) {

@@ -88,7 +88,7 @@ export function PublicLayout() {
                 </svg>
               </form>
 
-              {user ? <><Link to="/profile" className="max-w-48 truncate text-sm text-blue-700">{user.email}</Link><button type="button" onClick={signOut} className="text-sm text-slate-700 underline">Đăng xuất</button></> : <Link to="/login" className="text-sm text-blue-700 underline">Đăng nhập</Link>}
+              {user ? <>{user.role === 'customer' && <Link to="/bookings" className="text-sm text-blue-700">Đơn vé</Link>}<Link to="/profile" className="max-w-48 truncate text-sm text-blue-700">{user.email}</Link><button type="button" onClick={signOut} className="text-sm text-slate-700 underline">Đăng xuất</button></> : <Link to="/login" className="text-sm text-blue-700 underline">Đăng nhập</Link>}
               {/* Admin Portal Link */}
               <Link
                 to="/admin"
@@ -152,7 +152,7 @@ export function PublicLayout() {
               </NavLink>
             ))}
             <div className="pt-2 border-t border-slate-100 mt-2">
-              {user ? <><Link to="/profile" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2">Hồ sơ</Link><button type="button" onClick={() => { setMobileMenuOpen(false); void signOut(); }} className="px-3 py-2">Đăng xuất</button></> : <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2">Đăng nhập</Link>}
+              {user ? <>{user.role === 'customer' && <Link to="/bookings" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2">Đơn vé đã đặt</Link>}<Link to="/profile" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2">Hồ sơ</Link><button type="button" onClick={() => { setMobileMenuOpen(false); void signOut(); }} className="px-3 py-2">Đăng xuất</button></> : <Link to="/login" onClick={() => setMobileMenuOpen(false)} className="block px-3 py-2">Đăng nhập</Link>}
               <Link
                 to="/admin"
                 onClick={() => setMobileMenuOpen(false)}

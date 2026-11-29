@@ -9,6 +9,7 @@ import { AdminCinemasPage, AdminRoomsPage } from '../features/cinema/AdminCinema
 import { MovieListPage } from '../features/movies/MovieListPage.jsx';
 import { MovieDetailPage } from '../features/movies/MovieDetailPage.jsx';
 import { SeatMapPreview } from '../features/booking/SeatMapPreview.jsx';
+import { BookingHistoryPage } from '../features/booking/BookingFlowPage.jsx';
 import { TicketLookupPage } from '../features/tickets/TicketLookupPage.jsx';
 import { TicketDetailPage } from '../features/tickets/TicketDetailPage.jsx';
 import { UiShowcase } from '../features/showcase/UiShowcase.jsx';
@@ -33,6 +34,7 @@ export const routes = [
       { path: '/movies', element: <MovieListPage /> },
       { path: '/movies/:id', element: <MovieDetailPage /> },
       { path: '/booking/demo', element: <SeatMapPreview /> },
+      { path: '/bookings', element: <BookingHistoryPage /> },
       { path: '/tickets', element: <TicketLookupPage /> },
       { path: '/tickets/detail', element: <TicketDetailPage /> },
       { path: '/ui-showcase', element: <UiShowcase /> },

@@ -38,4 +38,8 @@ export class BookingService {
 
     return this.repository.createSeatHold(payload, customer);
   }
+
+  async listCustomerBookings(userId) {
+    return { data: await this.repository.listCustomerBookings(userId) };
+  }
 }

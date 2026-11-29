@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
+import { BookingFlowPage } from './BookingFlowPage.jsx';
+import { createBooking, getProducts, getShowtimeSeats, processPayment } from './booking.api.js';
+
+vi.mock('../auth/AuthProvider.jsx', () => ({
+  useAuth: () => ({ user: null, token: null }),
+}));
+vi.mock('./booking.api.js', () => ({
+  createBooking: vi.fn(),
+  getProducts: vi.fn(),
+  getShowtimeSeats: vi.fn(),
+  processPayment: vi.fn(),
+  getCustomerBookings: vi.fn(),
+}));
+
+const seats = [
+  { seatId: 'seat-a1', seatLabel: 'A1', rowLabel: 'A', seatNumber: 1, seatType: 'couple', couplePairId: 'seat-a2', status: 'available', amountVnd: 220000 },
+  { seatId: 'seat-a2', seatLabel: 'A2', rowLabel: 'A', seatNumber: 2, seatType: 'couple', couplePairId: 'seat-a1', status: 'available', amountVnd: 220000 },
+  { seatId: 'seat-b1', seatLabel: 'B1', rowLabel: 'B', seatNumber: 1, seatType: 'standard', couplePairId: null, status: 'held', amountVnd: 95000 },
+];
+
+function renderFlow() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/booking/demo?showtimeId=showtime-1']}>
+        <BookingFlowPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  getShowtimeSeats.mockResolvedValue(seats);
+  getProducts.mockResolvedValue([{ id: 'combo-1', name: 'Combo bắp nước', priceVnd: 85000 }]);
+  createBooking.mockResolvedValue({
+    bookingId: 'booking-1',
+    referenceCode: 'BK-0001',
+    status: 'pending',
+    totalAmountVnd: 525000,
+    holdExpiresAt: new Date(Date.now() + 600000).toISOString(),
+    holdRemainingSeconds: 600,
+    guestCheckoutToken: 'guest-token',
+  });
+  processPayment.mockResolvedValue({
+    bookingId: 'booking-1',
+    status: 'confirmed',
+    paymentStatus: 'succeeded',
+    ticketsIssued: 2,
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe('Booking and payment UI', () => {
+  it('loads server seat states and selects a couple pair together', async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    const firstSeat = await screen.findByRole('button', { name: 'Ghế A1, available' });
+    const partner = screen.getByRole('button', { name: 'Ghế A2, available' });
+    expect(screen.getByRole('button', { name: 'Ghế B1, held' }).disabled).toBe(true);
+    await user.click(firstSeat);
+    expect(firstSeat.getAttribute('aria-pressed')).toBe('true');
+    expect(partner.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText(/440\.000/)).toBeTruthy();
+  });
+
+  it('completes guest checkout and only shows success after confirmation', async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    await user.click(await screen.findByRole('button', { name: 'Ghế A1, available' }));
+    await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
+    await user.click(await screen.findByRole('button', { name: 'Tăng Combo bắp nước' }));
+    await user.type(screen.getByLabelText('Họ và tên'), 'Nguyễn Khách');
+    await user.type(screen.getByLabelText('Email'), 'guest@example.com');
+    await user.type(screen.getByLabelText('Số điện thoại'), '0901234567');
+    await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
+
+    await waitFor(() => expect(createBooking).toHaveBeenCalledWith(expect.objectContaining({
+      seatIds: ['seat-a1', 'seat-a2'],
+      guestInfo: { fullName: 'Nguyễn Khách', email: 'guest@example.com', phone: '0901234567' },
+      combos: [{ productId: 'combo-1', quantity: 1 }],
+    }), null));
+    await user.click(await screen.findByRole('button', { name: 'Thanh toán thành công' }));
+
+    expect(await screen.findByRole('heading', { name: 'Thanh toán thành công' })).toBeTruthy();
+    expect(screen.getByText('BK-0001')).toBeTruthy();
+    expect(processPayment).toHaveBeenCalledWith(expect.objectContaining({
+      bookingId: 'booking-1',
+      guestCheckoutToken: 'guest-token',
+      result: 'success',
+    }));
+  });
+
+  it('surfaces seat conflicts and refreshes availability', async () => {
+    const user = userEvent.setup();
+    createBooking.mockRejectedValueOnce(Object.assign(new Error('Ghế đã được giữ hoặc đã bán.'), { status: 409 }));
+    renderFlow();
+
+    await user.click(await screen.findByRole('button', { name: 'Ghế A1, available' }));
+    await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
+    await user.type(await screen.findByLabelText('Họ và tên'), 'Nguyễn Khách');
+    await user.type(screen.getByLabelText('Email'), 'guest@example.com');
+    await user.type(screen.getByLabelText('Số điện thoại'), '0901234567');
+    await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('vừa được người khác giữ');
+  });
+});

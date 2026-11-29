@@ -216,4 +216,58 @@ export class BookingRepository {
       };
     });
   }
+
+  async listCustomerBookings(userId) {
+    const bookings = await this.db('bookings as b')
+      .join('showtimes as sh', 'sh.id', 'b.showtime_id')
+      .join('movies as m', 'm.id', 'sh.movie_id')
+      .join('rooms as r', 'r.id', 'sh.room_id')
+      .join('cinemas as c', 'c.id', 'r.cinema_id')
+      .leftJoin('payments as p', 'p.booking_id', 'b.id')
+      .where('b.user_id', userId)
+      .orderBy('b.created_at', 'desc')
+      .select(
+        'b.id',
+        'b.reference_code',
+        'b.status',
+        'b.total_amount_vnd',
+        'b.created_at',
+        'sh.starts_at',
+        'm.title as movie_title',
+        'r.name as room_name',
+        'c.name as cinema_name',
+        'p.status as payment_status',
+      );
+
+    if (bookings.length === 0) return [];
+
+    const seats = await this.db('booking_seats as bs')
+      .join('showtime_seats as ss', 'ss.id', 'bs.showtime_seat_id')
+      .join('seats as s', 's.id', 'ss.seat_id')
+      .whereIn('bs.booking_id', bookings.map((booking) => booking.id))
+      .select('bs.booking_id', 's.row_label', 's.seat_number')
+      .orderBy('s.row_label', 'asc')
+      .orderBy('s.seat_number', 'asc');
+
+    const seatsByBooking = new Map();
+    for (const seat of seats) {
+      const labels = seatsByBooking.get(seat.booking_id) || [];
+      labels.push(`${seat.row_label}${seat.seat_number}`);
+      seatsByBooking.set(seat.booking_id, labels);
+    }
+
+    return bookings.map((booking) => ({
+      bookingId: booking.id,
+      referenceCode: booking.reference_code,
+      status: booking.status,
+      paymentStatus: booking.payment_status || null,
+      totalAmountVnd: Number(booking.total_amount_vnd),
+      createdAt: booking.created_at,
+      startsAt: booking.starts_at,
+      movieTitle: booking.movie_title,
+      roomName: booking.room_name,
+      cinemaName: booking.cinema_name,
+      seats: seatsByBooking.get(booking.id) || [],
+    }));
+  }
 }
