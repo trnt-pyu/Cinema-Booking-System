@@ -1,4 +1,5 @@
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './auth.cookie.js';
+import { validationDetails } from '../../utils/validation.js';
 import {
   loginSchema,
   logoutSchema,
@@ -7,13 +8,6 @@ import {
   sessionUserSchema,
   verifyEmailSchema,
 } from './auth.validation.js';
-
-function validationDetails(error) {
-  return error.issues.map((issue) => ({
-    field: issue.path.join('.'),
-    message: issue.message,
-  }));
-}
 
 function sendValidationError(res, error) {
   return res.status(400).json({
@@ -28,6 +22,7 @@ function sendServiceError(res, error) {
     UNAUTHORIZED: [401, 'UNAUTHORIZED', 'Invalid credentials or refresh token'],
     SESSION_MISMATCH: [401, 'UNAUTHORIZED', 'Invalid credentials or refresh token'],
     EMAIL_NOT_VERIFIED: [403, 'EMAIL_NOT_VERIFIED', 'Email verification is required'],
+    AUTH_NOT_CONFIGURED: [503, 'AUTH_NOT_CONFIGURED', 'Authentication service is not configured'],
     NOTIFICATION_UNAVAILABLE: [503, 'NOTIFICATION_UNAVAILABLE', 'Verification email could not be sent'],
     UNAVAILABLE: [503, 'AUTH_UNAVAILABLE', 'Authentication service is unavailable'],
   };

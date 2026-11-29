@@ -34,6 +34,17 @@ describe('verifyAccessToken (jose: signature, alg, iss, aud, exp)', () => {
     });
   });
 
+  it('returns the session identifier when the access token is session-bound', async () => {
+    const sessionId = '22222222-2222-4222-8222-222222222222';
+    const token = await makeToken({ sessionId });
+    await expect(verifyAccessToken(token, TEST_JWT_SECRET)).resolves.toEqual({
+      userId: 'user-1',
+      role: 'admin',
+      cinemaId: null,
+      sessionId,
+    });
+  });
+
   it('rejects an expired token', async () => {
     const token = await makeToken({}, { exp: Math.floor(Date.now() / 1000) - 10 });
     await expect(verifyAccessToken(token, TEST_JWT_SECRET)).resolves.toBeNull();

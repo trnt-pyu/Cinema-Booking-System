@@ -1,0 +1,53 @@
+{
+  "schema": "D07-regression-v1",
+  "tree": "a08210f0e3eb381a5af023ef95603fcb126dd938",
+  "main": "b99d852d8dce434fab8f7eebef0a60c1ec8a14ad",
+  "d06ReviewedTreeIncluded": true,
+  "timestamp": "2026-11-28T03:24:02.8141213Z",
+  "checks": [
+    {
+      "name": "Compose config",
+      "status": "PASS"
+    },
+    {
+      "name": "Backend lint",
+      "status": "PASS"
+    },
+    {
+      "name": "Backend unit tests",
+      "status": "PASS"
+    },
+    {
+      "name": "Frontend lint",
+      "status": "PASS"
+    },
+    {
+      "name": "Frontend unit tests",
+      "status": "PASS"
+    },
+    {
+      "name": "Frontend build",
+      "status": "PASS"
+    },
+    {
+      "name": "PostgreSQL migrations",
+      "status": "PASS"
+    },
+    {
+      "name": "Cancellation intent helper",
+      "status": "PASS"
+    },
+    {
+      "name": "D-07 PostgreSQL integration",
+      "status": "PASS"
+    },
+    {
+      "name": "Full PostgreSQL integration",
+      "status": "PASS"
+    },
+    {
+      "name": "D-06 PostgreSQL regression",
+      "status": "PASS"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import crypto from 'node:crypto';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
 
@@ -52,6 +52,10 @@ function seedSession(sessions, token, overrides = {}) {
 const service = (db) => createAuthService(db, { jwtSecret: 'test-secret', verificationCodePepper: 'pepper' });
 
 describe('refresh rotation and reuse detection', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('rotates a valid refresh token and revokes the old session', async () => {
     const { db, sessions } = makeDb();
     seedSession(sessions, 'refresh-A');
@@ -105,5 +109,19 @@ describe('refresh rotation and reuse detection', () => {
   it('rejects an unknown refresh token', async () => {
     const { db } = makeDb();
     await expect(service(db).refresh({ refreshToken: 'does-not-exist' })).resolves.toEqual({ error: 'UNAUTHORIZED' });
+  });
+
+  it('returns AUTH_NOT_CONFIGURED without revoking or inserting refresh sessions when AUTH_JWT_SECRET is missing', async () => {
+    vi.stubEnv('AUTH_JWT_SECRET', '');
+    const { db, sessions } = makeDb();
+    seedSession(sessions, 'refresh-valid');
+    const unconfiguredService = createAuthService(db, { verificationCodePepper: 'pepper' });
+
+    await expect(
+      unconfiguredService.refresh({ refreshToken: 'refresh-valid', userId: 'user-1' }),
+    ).resolves.toEqual({ error: 'AUTH_NOT_CONFIGURED' });
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].revoked_at).toBeNull();
+    expect(sessions[0].replaced_by_session_id).toBeNull();
   });
 });
