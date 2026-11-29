@@ -380,7 +380,7 @@ export function MovieDetailPage() {
         className="max-w-3xl bg-slate-900 border-slate-800 text-white p-4 pr-12"
       >
         <DialogHeader className="pb-3 border-b border-slate-800 mb-3">
-          <DialogTitle className="text-sm font-bold text-white wrap-break-word leading-snug">Trailer: {movie.title}</DialogTitle>
+          <DialogTitle className="text-sm font-bold text-white break-words leading-snug">Trailer: {movie.title}</DialogTitle>
           <DialogDescription className="text-xs text-slate-300">
             Xem liên kết trailer chính thức của bộ phim.
           </DialogDescription>
