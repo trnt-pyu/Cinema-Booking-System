@@ -179,7 +179,7 @@ export function DashboardLayout() {
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header Bar */}
-        <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-30">
+        <header className="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
           <div>
             <div className="text-xs text-slate-500 font-medium">Bảng Điều Khiển Quản Trị</div>
             <h1 className="text-lg font-bold text-slate-900">
