@@ -38,12 +38,12 @@ async function verifyPassword(password, storedHash) {
   return expected.length === derivedKey.length && crypto.timingSafeEqual(expected, derivedKey);
 }
 
-async function createAccessToken(user, secret) {
+async function createAccessToken(user, secret, cinemaId = user.cinema_id ?? null) {
   if (!secret) throw new Error('AUTH_JWT_SECRET is not configured');
   return new SignJWT({
     userId: user.id,
     role: user.role,
-    cinemaId: user.cinema_id ?? null,
+    cinemaId,
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
@@ -51,6 +51,15 @@ async function createAccessToken(user, secret) {
     .setAudience(JWT_AUDIENCE)
     .setExpirationTime(`${ACCESS_TOKEN_TTL_SECONDS}s`)
     .sign(new TextEncoder().encode(secret));
+}
+
+async function resolveCinemaId(user, queryRunner) {
+  if (user.cinema_id !== undefined) return user.cinema_id ?? null;
+  if (user.role !== 'staff' && user.role !== 'manager') return null;
+  const assignment = await queryRunner('staff_assignments')
+    .where({ user_id: user.id })
+    .first(['cinema_id']);
+  return assignment?.cinema_id ?? null;
 }
 
 function createRefreshToken() {
@@ -86,13 +95,14 @@ export function createAuthService(database, options = {}) {
   async function issueSession(user, trx = database) {
     const refreshToken = createRefreshToken();
     const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+    const cinemaId = await resolveCinemaId(user, trx);
     const [session] = await trx('refresh_sessions').insert({
       user_id: user.id,
       token_hash: hashToken(refreshToken),
       expires_at: expiresAt,
     }).returning(['id']);
     return {
-      accessToken: await createAccessToken(user, secret),
+      accessToken: await createAccessToken(user, secret, cinemaId),
       refreshToken,
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
       sessionId: session.id,

@@ -8,7 +8,7 @@ describe('Foundation API', () => {
   it('GET /api/v1/health returns 200', async () => {
     const res = await request(app).get('/api/v1/health');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ status: 'ok', phase: 'foundation' });
+    expect(res.body).toMatchObject({ status: 'ok', service: 'core-service' });
   });
 
   it('GET /api/v1/ready returns 200 when database replies', async () => {
@@ -35,6 +35,7 @@ describe('Foundation API', () => {
 
     const unprefixed = await request(app).post('/api/v1/register');
     expect(unprefixed.status).toBe(404);
-    expect(unprefixed.body.error.code).toBe('NOT_FOUND');
+    expect(unprefixed.body.error.code).toBe('RESOURCE_NOT_FOUND');
+    expect(unprefixed.body.error.details).toBeNull();
   });
 });

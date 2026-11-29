@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'node:crypto';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
+import { verifyAccessToken } from '../src/middleware/auth.middleware.js';
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
 // Minimal in-memory stand-in for the knex tables refresh() touches.
-function makeDb() {
+function makeDb({ user = { id: 'user-1', role: 'customer', cinema_id: null }, assignments = [] } = {}) {
   const sessions = [];
-  const users = [{ id: 'user-1', role: 'customer', cinema_id: null }];
+  const users = [user];
   let seq = 0;
   const matches = (row, crit) => Object.entries(crit).every(([k, v]) => row[k] === v);
   const selected = (row, crit, nullCol) => matches(row, crit) && (nullCol ? row[nullCol] == null : true);
@@ -32,7 +33,8 @@ function makeDb() {
     };
     return api;
   }
-  const db = (table) => query(table === 'refresh_sessions' ? sessions : users);
+  const tables = { refresh_sessions: sessions, users, staff_assignments: assignments };
+  const db = (table) => query(tables[table] || users);
   db.transaction = async (cb) => cb(db);
   return { db, sessions };
 }
@@ -105,5 +107,16 @@ describe('refresh rotation and reuse detection', () => {
   it('rejects an unknown refresh token', async () => {
     const { db } = makeDb();
     await expect(service(db).refresh({ refreshToken: 'does-not-exist' })).resolves.toEqual({ error: 'UNAUTHORIZED' });
+  });
+
+  it('preserves cinemaId from staff_assignments when rotating a manager refresh token', async () => {
+    const { db, sessions } = makeDb({
+      user: { id: 'mgr-1', role: 'manager' },
+      assignments: [{ user_id: 'mgr-1', cinema_id: 'cinema-42', role: 'manager' }],
+    });
+    seedSession(sessions, 'mgr-refresh', { user_id: 'mgr-1' });
+    const out = await service(db).refresh({ refreshToken: 'mgr-refresh', userId: 'mgr-1' });
+    const claims = await verifyAccessToken(out.accessToken, 'test-secret');
+    expect(claims).toEqual({ userId: 'mgr-1', role: 'manager', cinemaId: 'cinema-42' });
   });
 });

@@ -26,7 +26,7 @@ export function createApp({ database } = {}) {
   app.use(express.json({ limit: '100kb' }));
 
   app.get('/api/v1/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'cinema-backend', phase: 'foundation' });
+    res.json({ status: 'ok', service: 'core-service', phase: 'foundation' });
   });
 
   app.get('/api/v1/ready', async (_req, res) => {
@@ -53,11 +53,11 @@ export function createApp({ database } = {}) {
   app.use('/api/v1', api);
 
   app.use((_req, res) => {
-    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy endpoint.' } });
+    res.status(404).json({ error: { code: 'RESOURCE_NOT_FOUND', message: 'Không tìm thấy endpoint.', details: null } });
   });
   app.use((error, _req, res, _next) => {
     console.error('Request failed:', error);
-    res.status(500).json({ error: { code: 'INTERNAL_ERROR', message: 'Lỗi máy chủ.' } });
+    res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null } });
   });
   return app;
 }

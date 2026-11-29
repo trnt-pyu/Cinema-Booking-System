@@ -48,7 +48,7 @@ Tài liệu đặc tả toàn bộ giao diện lập trình ứng dụng (API) c
 
 ### 1.2. Cấu Trúc JSON Báo Lỗi (Error Response)
 
-Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ schema:
+Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ schema (`error.code` là mã máy chuẩn; `error.message` dùng tiếng Việt ở các module nghiệp vụ và có thể dùng tiếng Anh ở các endpoint Auth như ví dụ mục 2.1):
 
 ```json
 {
@@ -85,6 +85,9 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `422 Unprocessable` | `INVALID_STATUS_TRANSITION`   | Chuyển trạng thái suất chiếu không đúng luồng (`draft → on_sale → started → completed`) hoặc sửa suất đã chiếu. |
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
 | `503 Unavailable`   | `AUTH_NOT_CONFIGURED`         | Dịch vụ xác thực chưa được cấu hình `AUTH_JWT_SECRET` phía máy chủ.                |
+| `503 Unavailable`   | `AUTH_UNAVAILABLE`            | Dịch vụ xác thực không khả dụng (chưa kết nối cơ sở dữ liệu).                      |
+| `503 Unavailable`   | `NOTIFICATION_UNAVAILABLE`    | Dịch vụ gửi email xác thực chưa được cấu hình hoặc gửi thất bại.                   |
+| `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu của endpoint hiện chưa sẵn sàng.              |
 
 ### 1.4. Cơ Chế Xác Thực & Phân Quyền
 

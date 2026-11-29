@@ -24,6 +24,7 @@ describe('D-06 – Ticket Lookup public API contract', () => {
     const result = await request(app).get('/api/v1/tickets/lookup');
     expect(result.status).toBe(410);
     expect(result.body.error.code).toBe('LOOKUP_VERIFICATION_REQUIRED');
+    expect(result.body.error.details).toBeNull();
     expect(result.headers['cache-control']).toBe('no-store');
   });
   it('mounts POST request and verification endpoints', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'node:crypto';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
+import { verifyAccessToken } from '../src/middleware/auth.middleware.js';
 
 function databaseReturning(user) {
   return () => ({
@@ -158,5 +159,45 @@ describe('authentication service', () => {
       used: false,
     });
     expect(whereCalls[0]).not.toHaveProperty('code');
+  });
+
+  it('includes cinemaId from staff_assignments in JWT for manager login', async () => {
+    const salt = 'test-salt';
+    const passwordHash = crypto.scryptSync('Password1', salt, 64).toString('hex');
+    const database = (table) => {
+      if (table === 'users') {
+        return {
+          where: () => ({
+            first: async () => ({
+              id: 'mgr-1',
+              email: 'manager@example.com',
+              role: 'manager',
+              email_verified: true,
+              password_hash: `scrypt$${salt}$${passwordHash}`,
+            }),
+          }),
+        };
+      }
+      if (table === 'staff_assignments') {
+        return {
+          where: ({ user_id }) => ({
+            first: async () => (user_id === 'mgr-1' ? { cinema_id: 'cinema-99' } : undefined),
+          }),
+        };
+      }
+      if (table === 'refresh_sessions') {
+        return { insert: () => ({ returning: async () => [{ id: 'sess-1' }] }) };
+      }
+      throw new Error(`unexpected table ${table}`);
+    };
+    const service = createAuthService(database, {
+      jwtSecret: 'test-secret',
+      verificationCodePepper: 'test-pepper',
+    });
+
+    const out = await service.login({ email: 'manager@example.com', password: 'Password1' });
+    const claims = await verifyAccessToken(out.accessToken, 'test-secret');
+
+    expect(claims).toEqual({ userId: 'mgr-1', role: 'manager', cinemaId: 'cinema-99' });
   });
 });

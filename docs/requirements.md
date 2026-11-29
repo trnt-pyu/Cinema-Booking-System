@@ -207,27 +207,19 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
 
 Đóng góp cá nhân được xác minh qua commit, Pull Request và khả năng giải thích phần việc phụ trách.
 
-## 9. Trạng thái hiện tại
+## 9. Trạng thái hiện tại (cập nhật sau S-02 & các PR đã hợp nhất trên `main`)
 
-Repository được cung cấp hiện là bản **Foundation D1–D4**:
+- Các quyết định kiến trúc 3 dịch vụ Express, chuẩn JWT/cookie refresh, quy tắc giữ ghế, hủy vé, API Contract và OpenAPI 3.1 đã được chốt tại [`docs/decisions.md`](decisions.md), [`docs/api-contract.md`](api-contract.md), [`docs/openapi.yaml`](openapi.yaml) và [`docs/database.md`](database.md).
+- Các module Auth, Cinema/Rooms/Seats (`A-01`..`A-06`), Movie/Showtime/Pricing/Reports & Layouts (`B-01`..`B-08`), Schema/Constraints Booking (`C-01`), SeatMap Foundation (`C-02`), Ticket Lookup OTP (`D-06`), CI/Docker (`D-01`..`D-04`) đã triển khai và tích hợp trên `main`.
+- Các hạng mục liên module vẫn đang chờ triển khai/nghiệm thu tại Issue tương ứng: `A-07` (quản lý nhân viên & `GET/POST/PATCH /api/v1/admin/users`, `PATCH /api/v1/users/me`), `C-03`..`C-07` (`booking.routes.js` & `payment-service`), `D-07` (`POST /api/v1/tickets/check-in` & `GET /api/v1/showtimes/:id/attendees`), cùng triển khai cloud và E2E.
 
-- Đã có cấu trúc frontend/backend, migration nền, seed demo, Docker Compose, CI và một số kiểm thử cơ bản.
-- Các API nghiệp vụ chưa triển khai, chủ yếu trả HTTP `501 NOT_IMPLEMENTED`.
-- Giao diện SeatMap hiện dùng dữ liệu mẫu, chưa giữ ghế hoặc tạo booking thực tế.
-- Chưa có đủ ba dịch vụ Express theo yêu cầu kiến trúc.
-- Chưa có bằng chứng đầy đủ về các luồng nghiệp vụ, cloud deployment, security testing, performance và E2E.
+## 10. Nội dung đã chốt & các mục còn chờ xác nhận
 
-Các hạng mục chưa triển khai sẽ được thực hiện và nghiệm thu ở những Issues tương ứng; không đánh dấu hoàn thành chỉ vì đã có module hoặc giao diện mẫu.
-
-## 10. Nội dung cần thống nhất trước khi triển khai tiếp
-
-- Cách phân tách ba dịch vụ Express và quyền sở hữu dữ liệu của từng dịch vụ.
-- Hợp đồng API chung, format response/error, phân trang và lọc.
-- Cơ chế refresh token, phiên đăng nhập và phân quyền theo rạp.
-- Thời gian giữ ghế, xử lý hết hạn và giao dịch đồng thời.
-- Mô hình ghế đôi và cách tính giá.
-- Quy tắc hủy vé và xử lý tiền khi hủy; đề bài chưa quy định chi tiết.
-- Hợp đồng xác nhận booking, phát hành vé và gửi thông báo.
-- Phân công thành viên thực tế và ước lượng công việc trong kế hoạch 24 ngày.
-
-Những quyết định được xác nhận sẽ được ghi vào `docs/decisions.md`, cập nhật vào API Contract/ERD và được các owner liên quan review.
+- **Đã chốt tại mốc S-02 (`docs/decisions.md`):**
+  - Ranh giới 3 dịch vụ Express (`core-service`, `payment-service`, `notification-service`) và quyền sở hữu dữ liệu.
+  - Hợp đồng API chung, định dạng JSON thành công/lỗi, phân trang, lọc và OpenAPI 3.1.
+  - Cơ chế access token JWT 15 phút, refresh session cookie `HttpOnly` 7 ngày có rotation và phát hiện reuse.
+  - Thời gian giữ ghế 10 phút, khóa nguyên tử DB, ghép cặp ghế đôi và chính sách hủy vé/hoàn tiền trước $\ge 120$ phút.
+  - Hợp đồng chuyển trạng thái thanh toán, phát hành vé và gửi thông báo nội bộ (`/internal/v1/*`).
+- **Còn chờ hoàn tất ở [`docs/roles.md`](roles.md):**
+  - Cập nhật GitHub username, estimate 24 ngày thực tế cho Role A, C, D và xác nhận sign-off S-01 của cả 4 thành viên.
