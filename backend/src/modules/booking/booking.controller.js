@@ -5,6 +5,7 @@ import {
   createBookingSchema,
   idempotencyKeySchema,
 } from './booking.schema.js';
+import { validationDetails } from '../../utils/validation.js';
 
 function getCustomer(req) {
   if (!req.user) return null;
@@ -53,10 +54,7 @@ export async function createBookingHandler(req, res) {
         error: {
           code: 'VALIDATION_ERROR',
           message: 'Dữ liệu đặt vé không hợp lệ.',
-          details: parsed.error.issues.map((issue) => ({
-            field: issue.path.join('.'),
-            message: issue.message,
-          })),
+          details: validationDetails(parsed.error),
         },
       });
     }
@@ -112,6 +110,24 @@ export async function releaseBookingHoldHandler(req, res) {
     logUnexpectedBookingError('BOOKING_HOLD_RELEASE_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
+    });
+  }
+}
+
+export async function listProductsHandler(req, res) {
+  const db = req.app.locals.db;
+  if (!db) {
+    return res.status(503).json({
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ đặt vé tạm không khả dụng.', details: null },
+    });
+  }
+  try {
+    const service = new BookingService(new BookingRepository(db));
+    return res.json(await service.listProducts());
+  } catch (error) {
+    logUnexpectedBookingError('PRODUCT_LIST_ERROR', error, req);
+    return res.status(500).json({
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể tải danh mục sản phẩm.', details: null },
     });
   }
 }

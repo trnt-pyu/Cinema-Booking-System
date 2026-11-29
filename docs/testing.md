@@ -236,6 +236,25 @@ The PostgreSQL job starts a **separate database named `cinema_test`**. The D-04 
 Check results and artifacts in GitHub Actions. **Do not mark PASS without a link to a successful workflow run**. The CI failure-propagation test uses a separate temporary PR that must **never be merged**; record its red workflow URL as negative-case evidence.
 
 Debug instructions: `docs/ci-debugging.md`. GitHub PR and CI links: add after D-04 PR has run.
+
+## C-05: Booking creation and server-side total calculation
+
+Chạy integration test với `TEST_DATABASE_URL` trỏ tới database PostgreSQL riêng tên `cinema_test`:
+
+```bash
+node --test tests/integration/booking.creation-check.mjs
+```
+
+Test kiểm chứng:
+
+- Guest và Customer đều tạo booking đúng owner/contact;
+- `GET /api/v1/products` trả catalog theo contract;
+- request gửi `totalAmountVnd` bị từ chối;
+- đơn giá client, giá âm, tổng vượt phạm vi số nguyên và giá/sản phẩm không tồn tại bị từ chối;
+- tổng tiền được tính từ `prices` và `products`;
+- `booking_seats.unit_price_vnd` và `booking_items.unit_price_vnd` lưu snapshot không đổi khi giá thay đổi;
+- reference code của hai booking không trùng.
+
 ## C-04: PostgreSQL seat-hold concurrency
 
 Chạy với `TEST_DATABASE_URL` trỏ tới database riêng tên chính xác `cinema_test`:
