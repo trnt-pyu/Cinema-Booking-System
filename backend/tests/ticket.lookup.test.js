@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { lookupRequestSchema, lookupVerifySchema } from '../src/modules/ticket/ticket.lookup.schemas.js';
+import { TicketLookupError } from '../src/modules/ticket/ticket.lookup.service.js';
 
 const app = createApp();
 app.set('ticketLookupService', {
@@ -23,6 +24,7 @@ describe('D-06 – Ticket Lookup public API contract', () => {
     const result = await request(app).get('/api/v1/tickets/lookup');
     expect(result.status).toBe(410);
     expect(result.body.error.code).toBe('LOOKUP_VERIFICATION_REQUIRED');
+    expect(result.headers['cache-control']).toBe('no-store');
   });
   it('mounts POST request and verification endpoints', async () => {
     const start = await request(app).post('/api/v1/tickets/lookup/request').send({});
@@ -32,6 +34,22 @@ describe('D-06 – Ticket Lookup public API contract', () => {
     expect(finish.status).toBe(200);
     expect(finish.body.data.tickets).toEqual([]);
     expect(finish.headers['cache-control']).toBe('no-store');
+  });
+  it('sets no-store and no-referrer for lookup error responses', async () => {
+    const failApp = createApp();
+    failApp.set('ticketLookupService', {
+      request: async () => { throw new TicketLookupError('RATE_LIMITED', 429); },
+      verify: async () => { throw new TicketLookupError('INVALID_OR_EXPIRED_CODE', 400); },
+    });
+    for (const [route, status] of [
+      ['/api/v1/tickets/lookup/request', 429],
+      ['/api/v1/tickets/lookup/verify', 400],
+    ]) {
+      const response = await request(failApp).post(route).send({});
+      expect(response.status).toBe(status);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['referrer-policy']).toBe('no-referrer');
+    }
   });
   it('does not expose unfinished check-in implementation', async () => {
     const result = await request(app).post('/api/v1/tickets/check-in').send({});

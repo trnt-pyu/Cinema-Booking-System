@@ -113,7 +113,7 @@ export function MovieSearchBar({ placeholder = 'Tìm kiếm phim theo tên, di�
           aria-label="Tìm kiếm phim"
           aria-expanded={isOpen}
           aria-autocomplete="list"
-          aria-controls={isOpen ? 'movie-search-listbox' : undefined}
+          aria-controls={isOpen && results.length > 0 ? 'movie-search-listbox' : undefined}
           aria-activedescendant={isOpen && activeIndex >= 0 && results[activeIndex] ? `movie-option-${results[activeIndex].id}` : undefined}
           className="w-full pl-11 pr-10 py-3 bg-white text-slate-900 placeholder-slate-400 text-sm rounded-xl border border-slate-300 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-600 transition"
         />

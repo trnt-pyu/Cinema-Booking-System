@@ -105,10 +105,16 @@ erDiagram
         string poster_url
         text description
         string genre
+        string director
+        text cast
+        date release_date
         string rating "P | K | T13 | T16 | T18 | C"
         string format "2D | 3D | IMAX"
+        string language
+        string trailer_url
         string status "now_showing | coming_soon | ended"
         timestamp created_at
+        timestamp updated_at
     }
 
     SHOWTIMES {
@@ -120,6 +126,7 @@ erDiagram
         int cleaning_buffer_minutes "default 15"
         string status "draft | on_sale | started | completed"
         timestamp created_at
+        timestamp updated_at
     }
 
     PRICES {
@@ -128,6 +135,7 @@ erDiagram
         string seat_type "standard | vip | couple"
         int amount_vnd
         timestamp created_at
+        timestamp updated_at
     }
 
     SHOWTIME_SEATS {
@@ -414,9 +422,9 @@ exports.down = async function (knex) {
 
 ### 5.3. Cơ Chế Chống Trùng Lịch Chiếu Cùng Phòng (Overlap Conflict Validation)
 
-- Suất chiếu của phim có thời lượng `duration_minutes`. Suất chiếu chiếm dụng phòng từ `starts_at` đến `ends_at = starts_at + duration_minutes + cleaning_buffer_minutes` (mặc định buffer là **15 phút** dọn vệ sinh).
-- Điều kiện giao thoa xung đột giữa suất mới ($S_{new}$) và suất đã có ($S_{existing}$) trong cùng phòng:
-  $$S_{new}.starts\_at < S_{existing}.ends\_at + 15' \quad \text{AND} \quad S_{new}.ends\_at + 15' > S_{existing}.starts\_at$$
+- Suất chiếu của phim có thời lượng `duration_minutes` (`ends_at = starts_at + duration_minutes`). Phòng chiếu bị chiếm dụng từ `starts_at` đến `ends_at + cleaning_buffer_minutes` (mặc định buffer là **15 phút** dọn vệ sinh).
+- Điều kiện giao thoa xung đột giữa suất mới ($S_{new}$) và suất đã có ($S_{existing}$) trong cùng phòng (sau khi khóa dòng `SELECT id FROM rooms WHERE id = :roomId FOR UPDATE`):
+  $$S_{new}.starts\_at < S_{existing}.ends\_at + S_{existing}.cleaning\_buffer\_minutes \quad \text{AND} \quad S_{new}.ends\_at + S_{new}.cleaning\_buffer\_minutes > S_{existing}.starts\_at$$
 - Backend truy vấn kiểm tra trước khi insert/update. Nếu phát hiện trùng, trả về mã lỗi `409 SHOWTIME_OVERLAP`.
 
 ### 5.4. Chống Thanh Toán Lặp Bằng `Idempotency-Key`

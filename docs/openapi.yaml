@@ -494,7 +494,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFoundError' }
     put: &replaceSeatsOperation
       summary: Thay thế sơ đồ ghế của phòng (Admin)
-      description: Chỉ cho phép khi phòng chưa có lịch chiếu. Ghế đôi phải khai báo id và couplePairId liên kết hai chiều trong cùng payload; không được trùng hàng/số ghế hoặc ID.
+      description: Chỉ cho phép khi phòng chưa có lịch chiếu. Ghế đôi phải khai báo id và couplePairId liên kết hai chiều trong cùng phòng/payload; không bắt buộc cùng hàng hoặc liền kề. Không được trùng hàng/số ghế hoặc ID.
       parameters:
         - name: roomId
           in: path
@@ -605,6 +605,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/movies/search:
     get:
@@ -638,6 +639,7 @@ paths:
                           type: [string, "null"]
                         rating: { type: string }
                         format: { type: string }
+                        genre: { type: [string, "null"] }
                         status: { type: string }
         "400": { $ref: "#/components/responses/ValidationError" }
 
@@ -686,6 +688,7 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
     delete:
       summary: Xóa phim khỏi hệ thống (Admin)
       parameters:
@@ -706,6 +709,7 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes:
     get:
@@ -723,7 +727,10 @@ paths:
           schema: { type: string, format: date }
         - name: status
           in: query
-          schema: { type: string, default: on_sale }
+          schema:
+            type: string
+            enum: [draft, on_sale, started, completed]
+            default: on_sale
       responses:
         "200":
           description: Danh sách suất chiếu
@@ -735,6 +742,7 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/Showtime" }
+        "400": { $ref: "#/components/responses/ValidationError" }
     post:
       summary: Tạo suất chiếu kèm bảng giá (Admin/Manager)
       requestBody:
@@ -745,11 +753,18 @@ paths:
       responses:
         "201":
           description: Tạo suất chiếu thành công
-        "409":
-          description: Xung đột lịch chiếu trong phòng
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Showtime" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
+        "409": { $ref: "#/components/responses/ConflictError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes/{id}:
     get:
@@ -793,12 +808,12 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/Showtime" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
-        "409":
-          description: Xung đột lịch chiếu trong phòng
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "409": { $ref: "#/components/responses/ConflictError" }
+        "422": { $ref: "#/components/responses/UnprocessableEntityError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes/{id}/status:
     patch:
@@ -821,8 +836,18 @@ paths:
       responses:
         "200":
           description: Đổi trạng thái thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/Showtime" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "422": { $ref: "#/components/responses/UnprocessableEntityError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/prices:
     get:
@@ -843,6 +868,7 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/Price" }
+        "400": { $ref: "#/components/responses/ValidationError" }
     post:
       summary: Thiết lập giá vé theo loại ghế (Admin/Manager)
       requestBody:
@@ -860,7 +886,10 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/Price" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/prices/{id}:
     patch:
@@ -885,7 +914,10 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/Price" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes/{id}/attendees:
     get:
@@ -964,6 +996,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/reports/occupancy:
     get:
@@ -1034,6 +1067,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   # ==========================================
   # Role C - Bookings, Seat Map & Products (Core:3000)
@@ -1336,6 +1370,12 @@ paths:
   /api/v1/tickets/lookup/request:
     post:
       summary: Request a one-time email code for guest ticket lookup
+      description: >-
+        IP limit 30 per 15 minutes applies before querying bookings.
+        Only confirmed bookings matching the email and containing a ticket consume
+        the email (6) and booking (8) quotas per 15 minutes. Unmatched requests
+        and matched email/booking throttling return the same generic 202 response;
+        no challenge or OTP is created for those requests.
       security: []
       requestBody:
         required: true
@@ -1350,11 +1390,11 @@ paths:
                 email: { type: string, format: email, maxLength: 255 }
       responses:
         "202":
-          description: Generic response regardless of booking existence; returns lookupId
+          description: Generic response with lookupId; does not confirm booking existence or OTP delivery
         "400":
           description: Invalid input
         "429":
-          description: Rate limited
+          description: Request IP rate limit exceeded
         "503":
           description: SMTP or verification service unavailable
 
@@ -1718,7 +1758,7 @@ components:
 
     SeatAvailability:
       type: object
-      required: [seatId, rowLabel, seatNumber, seatLabel, seatType, status]
+      required: [seatId, rowLabel, seatNumber, seatType, status, amountVnd, couplePairId]
       properties:
         seatId: { type: string, format: uuid }
         rowLabel: { type: string }
@@ -1726,7 +1766,9 @@ components:
         seatLabel: { type: string }
         seatType: { type: string, enum: [standard, vip, couple] }
         status: { type: string, enum: [available, held, sold] }
-        amountVnd: { type: [integer, "null"] }
+        amountVnd:
+          type: [integer, "null"]
+          description: Đơn giá của một ghế theo seatType; mỗi ghế couple có amountVnd riêng và tổng cặp bằng tổng hai ghế. Null nếu chưa cấu hình giá cho loại ghế này.
         couplePairId:
           type: [string, "null"]
           format: uuid
@@ -1737,17 +1779,19 @@ components:
         id: { type: string, format: uuid }
         title: { type: string }
         durationMinutes: { type: integer }
-        posterUrl: { type: string }
-        description: { type: string }
-        genre: { type: string }
-        director: { type: string }
-        cast: { type: string }
-        releaseDate: { type: string, format: date }
+        posterUrl: { type: [string, "null"] }
+        description: { type: [string, "null"] }
+        genre: { type: [string, "null"] }
+        director: { type: [string, "null"] }
+        cast: { type: [string, "null"] }
+        releaseDate: { type: [string, "null"], format: date }
         rating: { type: string, enum: [P, K, T13, T16, T18, C] }
         format: { type: string, enum: [2D, 3D, IMAX] }
         language: { type: string }
-        trailerUrl: { type: string }
+        trailerUrl: { type: [string, "null"] }
         status: { type: string, enum: [now_showing, coming_soon, ended] }
+        createdAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: [string, "null"], format: date-time }
 
     MovieInput:
       type: object
@@ -1808,40 +1852,46 @@ components:
       properties:
         id: { type: string, format: uuid }
         movieId: { type: string, format: uuid }
-        movieTitle: { type: string }
-        cinemaId: { type: string, format: uuid }
-        cinemaName: { type: string }
+        movieTitle: { type: [string, "null"] }
+        cinemaId: { type: [string, "null"], format: uuid }
+        cinemaName: { type: [string, "null"] }
         roomId: { type: string, format: uuid }
-        roomName: { type: string }
+        roomName: { type: [string, "null"] }
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
         cleaningBufferMinutes: { type: integer, default: 15 }
         status: { type: string, enum: [draft, on_sale, started, completed] }
         prices:
           type: array
-          items:
-            type: object
-            properties:
-              seatType: { type: string }
-              amountVnd: { type: integer }
+          items: { $ref: "#/components/schemas/Price" }
+        createdAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: [string, "null"], format: date-time }
 
     ShowtimeCreateInput:
       type: object
-      required: [movieId, roomId, startsAt, prices]
+      required: [movieId, roomId, startsAt]
       properties:
         movieId: { type: string, format: uuid }
         roomId: { type: string, format: uuid }
         startsAt: { type: string, format: date-time }
-        cleaningBufferMinutes: { type: integer, default: 15 }
-        status: { type: string, default: draft }
+        cleaningBufferMinutes:
+          type: integer
+          minimum: 0
+          maximum: 120
+          default: 15
+        status:
+          type: string
+          enum: [draft, on_sale]
+          default: draft
         prices:
           type: array
+          default: []
           items:
             type: object
             required: [seatType, amountVnd]
             properties:
               seatType: { type: string, enum: [standard, vip, couple] }
-              amountVnd: { type: integer }
+              amountVnd: { type: integer, minimum: 0 }
 
     ShowtimeUpdateInput:
       type: object
@@ -1849,7 +1899,10 @@ components:
         movieId: { type: string, format: uuid }
         roomId: { type: string, format: uuid }
         startsAt: { type: string, format: date-time }
-        cleaningBufferMinutes: { type: integer }
+        cleaningBufferMinutes:
+          type: integer
+          minimum: 0
+          maximum: 120
 
     Price:
       type: object
@@ -1858,8 +1911,8 @@ components:
         showtimeId: { type: string, format: uuid }
         seatType: { type: string, enum: [standard, vip, couple] }
         amountVnd: { type: integer }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+        createdAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: [string, "null"], format: date-time }
 
     PriceCreateInput:
       type: object
@@ -2001,12 +2054,17 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ConflictError:
-      description: Xung đột dữ liệu hoặc trùng lịch/trùng ghế
+      description: Xung đột dữ liệu hoặc trùng lịch/trùng ghế (ví dụ `SHOWTIME_OVERLAP`, `ROOM_CHANGE_NOT_ALLOWED`, `SEAT_ALREADY_HELD` và các mã xung đột riêng của từng module)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    UnprocessableEntityError:
+      description: Vi phạm quy tắc nghiệp vụ hoặc chuyển trạng thái không hợp lệ (ví dụ `INVALID_STATUS_TRANSITION`, `CANCELLATION_WINDOW_EXPIRED` và các mã lỗi nghiệp vụ riêng của từng module)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
-      description: Dịch vụ phụ thuộc (ví dụ gửi email xác thực) không sẵn sàng
+      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống (ví dụ gửi email xác thực, `AUTH_JWT_SECRET`, dịch vụ ngoài) chưa sẵn sàng (ví dụ `AUTH_NOT_CONFIGURED`, `NOTIFICATION_UNAVAILABLE` và các mã `503` khác của các module liên quan như A-07/D-07)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

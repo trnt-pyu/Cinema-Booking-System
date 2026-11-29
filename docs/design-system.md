@@ -25,7 +25,8 @@ Nhóm thống nhất công nghệ: **Tailwind CSS 4**, **shadcn/ui** (dạng Jav
 |---|---|---|---|
 | **Ghế Thường (`standard`)** | `#94A3B8` | `bg-slate-300 hover:bg-slate-400 border-slate-400 text-slate-800` | Ghế đơn tiêu chuẩn, trạng thái khả dụng để đặt. |
 | **Ghế VIP (`vip`)** | `#F59E0B` | `bg-amber-100 hover:bg-amber-200 border-amber-500 text-amber-900` | Ghế nằm ở khu vực trung tâm, góc nhìn đẹp nhất phòng chiếu. |
-| **Ghế Đôi (`couple`)** | `#EC4899` | `bg-pink-100 hover:bg-pink-200 border-pink-500 text-pink-900` | Ghế đôi sofa ở hàng cuối, chiều rộng gấp đôi (`w-20`), bắt buộc chọn theo cặp. |
+| **Ghế Đôi (`couple`)** | `#EC4899` | `bg-pink-100 hover:bg-pink-200 border-pink-500 text-pink-900` | Mỗi ghế dùng ô `w-10`, giữ đúng cột số ghế; hai ghế đối ứng chọn theo cặp. |
+| **Chưa có giá** | `#94A3B8` | `bg-slate-100 border-dashed border-slate-400 text-slate-500 cursor-not-allowed` | Không thể chọn khi ghế hoặc ghế đối ứng chưa có giá; giá 0 được cấu hình vẫn hợp lệ. |
 | **Ghế Đang Chọn (`selected`)**| `#2563EB` | `bg-blue-600 border-blue-700 text-white font-bold shadow-md` | Ghế khách hàng đang nhấn chọn trong phiên hiện tại. |
 | **Ghế Đang Giữ Chỗ (`held`)** | `#CBD5E1` | `bg-slate-200 border-dashed border-slate-400 text-slate-400 cursor-not-allowed` | Ghế đang có người khác giữ chỗ trong 10 phút. Con trỏ cấm, hiển thị tooltip "Đang có người giữ". |
 | **Ghế Đã Bán (`sold`)** | `#475569` | `bg-slate-700 border-slate-800 text-slate-400 opacity-60 cursor-not-allowed` | Ghế đã thanh toán và phát hành vé thành công. Vô hiệu hóa click. |
