@@ -439,7 +439,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 ### 4.1. Tạo Booking Khóa Ghế (`POST /api/v1/bookings`)
 
-- **Xác thực:** Customer gửi Bearer JWT; Core xác thực chữ ký JWT rồi đọc lại `users` để kiểm tra tài khoản còn tồn tại, đã xác minh email và vẫn có role `customer`. Access token mới chứa `sessionId`; nếu session đã bị logout/revoked/hết hạn thì token trả `401`. Token legacy không có `sessionId` vẫn được đối chiếu live với user hiện tại. JWT stale khi tài khoản bị xóa, đổi role hoặc chưa verified trả `401`; lỗi truy vấn authorization trả `503 AUTHORIZATION_UNAVAILABLE`. Guest không gửi JWT và phải cung cấp đủ `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone`. JWT có mặt nhưng không hợp lệ không được hạ cấp thành Guest.
+- **Xác thực:** Customer gửi Bearer JWT; Core xác thực chữ ký JWT rồi đọc lại `users` để kiểm tra tài khoản còn tồn tại, đã xác minh email và vẫn có role `customer`. JWT stale khi tài khoản bị xóa, đổi role hoặc chưa verified trả `401`; lỗi truy vấn authorization trả `503 AUTHORIZATION_UNAVAILABLE`. Guest không gửi JWT và phải cung cấp đủ `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone`. JWT có mặt nhưng không hợp lệ không được hạ cấp thành Guest.
 - **Headers:** `Idempotency-Key` bắt buộc là UUID. Retry cùng key và payload/owner trả lại đúng booking; cùng key nhưng payload khác trả `409 IDEMPOTENCY_CONFLICT`.
 - **Request Body:**
   ```json
