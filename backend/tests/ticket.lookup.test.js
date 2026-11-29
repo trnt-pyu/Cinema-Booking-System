@@ -51,8 +51,5 @@ describe('D-06 – Ticket Lookup public API contract', () => {
       expect(response.headers['referrer-policy']).toBe('no-referrer');
     }
   });
-  it('does not expose unfinished check-in implementation', async () => {
-    const result = await request(app).post('/api/v1/tickets/check-in').send({});
-    expect(result.status).toBe(501);
-  });
+  // D-07 check-in authorization is covered by ticket.checkin.test.js.
 });

@@ -51,7 +51,7 @@ export function DashboardLayout() {
     {
       title: 'Vận Hành & Soát Vé (Role D)',
       items: [
-        { to: '/admin/checkin', label: 'Soát Vé Check-in', icon: '🔍', roles: ['admin', 'manager', 'staff'] },
+        { to: '/admin/checkin', label: 'Soát Vé Check-in', icon: '🔍', roles: ['manager', 'staff'] },
         { to: '/admin/system', label: 'Giám Sát Hệ Thống', icon: '🛡️', roles: ['admin'] },
       ],
     },

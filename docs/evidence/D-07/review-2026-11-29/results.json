@@ -1,0 +1,369 @@
+{
+  "schema": "D07-review-evidence-v1",
+  "provenance": "Transcribed from supplied terminal and browser screenshots; not a raw test runner output.",
+  "date": "2026-11-29",
+  "originalPrHead": "d09a717708f046c8dd85f3a2147f16bd1a61b20a",
+  "integratedMain": "d5d6a6c3496ededb7aafde01a6cc9765f5145f3b",
+  "testedTree": "dca20892f1d23a7a4ee7052379368cf4f441288b",
+  "checks": [
+    {
+      "name": "Docker Compose configuration",
+      "status": "PASS"
+    },
+    {
+      "name": "Backend lint",
+      "status": "PASS"
+    },
+    {
+      "name": "Backend unit and contract tests",
+      "status": "PASS",
+      "passed": 170,
+      "total": 170
+    },
+    {
+      "name": "B-09 Backend coverage",
+      "status": "PASS"
+    },
+    {
+      "name": "PostgreSQL migrations",
+      "status": "PASS"
+    },
+    {
+      "name": "Role C parser security",
+      "status": "PASS",
+      "passed": 7,
+      "total": 7
+    },
+    {
+      "name": "D-05 ticket issuance",
+      "status": "PASS",
+      "passed": 7,
+      "total": 7
+    },
+    {
+      "name": "D-06 ticket lookup",
+      "status": "PASS",
+      "passed": 1,
+      "total": 1
+    },
+    {
+      "name": "D-07 check-in security",
+      "status": "PASS",
+      "passed": 17,
+      "total": 17
+    },
+    {
+      "name": "Full PostgreSQL integration",
+      "status": "PASS",
+      "passed": 32,
+      "total": 32
+    },
+    {
+      "name": "Frontend lint",
+      "status": "PASS"
+    },
+    {
+      "name": "Role B targeted regression",
+      "status": "PASS",
+      "passed": 25,
+      "total": 25
+    },
+    {
+      "name": "Full frontend unit tests",
+      "status": "PASS",
+      "passed": 131,
+      "total": 131
+    },
+    {
+      "name": "Frontend production build",
+      "status": "PASS"
+    },
+    {
+      "name": "PR88 staged whitespace verification",
+      "status": "PASS"
+    }
+  ],
+  "checksPassed": 15,
+  "checksTotal": 15,
+  "cameraAutomated": {
+    "passed": 6,
+    "total": 6,
+    "subsetOf": "Role B targeted regression"
+  },
+  "openapiTargetedValidation": "PASS",
+  "composeSmoke": {
+    "http200Endpoints": 5,
+    "freshMigrations": 10,
+    "seedCountsBefore": "1:6",
+    "seedCountsAfter": "1:6"
+  },
+  "browserAudit": [
+    {
+      "seat": "A1",
+      "status": "used",
+      "auditCount": 1
+    },
+    {
+      "seat": "A2",
+      "status": "used",
+      "auditCount": 1
+    },
+    {
+      "seat": "A3",
+      "status": "cancelled",
+      "auditCount": 0
+    },
+    {
+      "seat": "A4",
+      "status": "valid",
+      "auditCount": 0
+    },
+    {
+      "seat": "A5",
+      "status": "valid",
+      "auditCount": 0
+    }
+  ],
+  "limitations": [
+    "Physical camera on current candidate not run; Role B re-review requested in future, not yet sent.",
+    "Combined browser post-refresh check-in not run on current candidate; integration test passed.",
+    "Offline table rows and all responsive interactions not fully visible.",
+    "Denied route screenshot does not independently distinguish Admin and Customer; automated RBAC coverage available.",
+    "Coverage excerpt lacks aggregate row; no overall coverage claim.",
+    "A-07 assignment-management E2E, full Cancellation/Payment endpoint and refund-provider E2E pending.",
+    "New commit CI and reviewer approval pending."
+  ],
+  "screenshots": [
+    {
+      "file": "01-backend-unit.png",
+      "original": "image(20261129-050756).png",
+      "description": "Backend 170/170, 18 test files",
+      "redacted": false,
+      "sha256": "f75c6f608936b076c98e2b5dd1ac9501d122e53919d198c067bcb535b130ac6f"
+    },
+    {
+      "file": "02-coverage-excerpt.png",
+      "original": "image(20261129-050807).png",
+      "description": "Coverage command completed; excerpt only, aggregate row not captured",
+      "redacted": false,
+      "sha256": "7a570a9f09e17adf141b14ba16bcc880d64a9af20a91cda14b8ad8db618e1e29"
+    },
+    {
+      "file": "03-parser-security.png",
+      "original": "image(20261129-050815).png",
+      "description": "Migration up-to-date and Role C parser security 7/7",
+      "redacted": false,
+      "sha256": "325456418ec76b096445ab10b1d9979d6e99cf7a84ace72f2350decc7c943df6"
+    },
+    {
+      "file": "04-d05-d06-integration.png",
+      "original": "image(20261129-050824).png",
+      "description": "D-05 7/7 and D-06 1/1",
+      "redacted": false,
+      "sha256": "7fb23b32a99e116ddd79b6317a35cd1557b14e461e74177ddc1a7fb69ef95a17"
+    },
+    {
+      "file": "05-d07-integration.png",
+      "original": "image(20261129-050836).png",
+      "description": "D-07 PostgreSQL 17/17: RBAC, credential rotation, cancellation and races",
+      "redacted": false,
+      "sha256": "42979f1884df61126447478818a5ac6a9ccfbce97ff627c5f12f1c4ab04d90ea"
+    },
+    {
+      "file": "06-full-postgres-integration.png",
+      "original": "image(20261129-050844).png",
+      "description": "Full PostgreSQL suite 32/32",
+      "redacted": false,
+      "sha256": "2e8d809792a3924ed27c4ac8db7368fa46c6fa3930b4998c75c12ef9f71888d0"
+    },
+    {
+      "file": "07-role-b-targeted.png",
+      "original": "image(20261129-050850).png",
+      "description": "Role B 25/25, including QrScanner 6/6 and retention tests",
+      "redacted": false,
+      "sha256": "2eab49da75d5c2637c3dd6c33f2160d7fb83f8a8e4d2f9123459d0511edf5a88"
+    },
+    {
+      "file": "08-frontend-unit.png",
+      "original": "image(20261129-050911).png",
+      "description": "Frontend 131/131, 22 test files",
+      "redacted": false,
+      "sha256": "fa22a2cecfc79789eb068a61dfbbef03ca5c4115085d08017c14286c0d8e0fa8"
+    },
+    {
+      "file": "09-final-build-regression.png",
+      "original": "image(20261129-050931).png",
+      "description": "Production build and 15/15 groups, tested tree",
+      "redacted": false,
+      "sha256": "fab29fbb2d059dbe41044a77fd2132f33492bf7a3bc7d8f5696a228b9802a55e"
+    },
+    {
+      "file": "10-openapi-contract.png",
+      "original": "image(20261129-045317).png",
+      "description": "Targeted OpenAPI and API contract checks, exit 0",
+      "redacted": false,
+      "sha256": "b2691d6aa4cd46920f19393e58fe18873fff47d3d70fc8010a04a867ed356c1c"
+    },
+    {
+      "file": "11-compose-endpoints.png",
+      "original": "image(20261129-051118).png",
+      "description": "Five HTTP 200 endpoints after retry; database connected",
+      "redacted": false,
+      "sha256": "307e0569e692f6f6daca289e771f8652eba46bb5a008436fcb56bdec4df9e391"
+    },
+    {
+      "file": "12-compose-migrations-seed.png",
+      "original": "image(20261129-051111).png",
+      "description": "Fresh 10 migrations and seed counts unchanged (1 cinema, 6 seats)",
+      "redacted": false,
+      "sha256": "2bf5e635688f4aab0e740a732c2e2695dc8629d6fd24a8fef6e60d303527ae04"
+    },
+    {
+      "file": "13-staff-audience.png",
+      "original": "image(20261129-051649).png",
+      "description": "Staff access, login/profile/showtime/attendee 200; five seats",
+      "redacted": false,
+      "sha256": "8a7c98b8862bfc02fea0550e8657e19338bfd39e7a38cc14ea12391e6b8b616e"
+    },
+    {
+      "file": "14-manual-success.png",
+      "original": "image(20261129-051726).png",
+      "description": "A1 manual check-in 200 and used status",
+      "redacted": false,
+      "sha256": "323708bdbbc64eeb1ee7477f4a6c9361450d5233e5bc069ab801357ac593e851"
+    },
+    {
+      "file": "15-duplicate-rejected.png",
+      "original": "image(20261129-051750).png",
+      "description": "Duplicate A1 HTTP 409; UI rejection",
+      "redacted": true,
+      "sha256": "1289937630f4a05a0a3aed99e33fa2148d404f327a981342e918eaddd78a3be8"
+    },
+    {
+      "file": "16-cancelled-rejected.png",
+      "original": "image(20261129-051823).png",
+      "description": "Cancelled ticket HTTP 409; UI rejection",
+      "redacted": true,
+      "sha256": "02c6981cb0e1e14b567d34045189bb8ce570b8eb9038751be3ac1b45d8b01388"
+    },
+    {
+      "file": "17-cinema-scope-denied.png",
+      "original": "image(20261129-051846).png",
+      "description": "Foreign cinema HTTP 403; UI rejection",
+      "redacted": true,
+      "sha256": "98332846941328b0e89abaaf10cb0e484c7606d72de7a145385a59ba5dcececf"
+    },
+    {
+      "file": "18-uuid-rejected.png",
+      "original": "image(20261129-051905).png",
+      "description": "UUID rejected in UI; no additional check-in POST visible",
+      "redacted": true,
+      "sha256": "36ada3314a3ff79bc1e6198e0a2e4e7a96b0a95245d80396cd8752c5bd61b75d"
+    },
+    {
+      "file": "19-offline-retention.png",
+      "original": "image(20261129-051936).png",
+      "description": "Offline refresh fails; selected showtime retained; full table off-screen",
+      "redacted": true,
+      "sha256": "9fd182a6df43233d29f99fd6b8102684b0bd3af478c94bbf09774516a7484cdd"
+    },
+    {
+      "file": "20-refresh-recovery.png",
+      "original": "image(20261129-051950).png",
+      "description": "Online retry returns 200 and five rows visible",
+      "redacted": true,
+      "sha256": "ecf51a877d1a3de5b831c54fd1bd7d77041359770429ddf47b8016b885e088d3"
+    },
+    {
+      "file": "21-otp-ticket-detail.png",
+      "original": "image(20261129-052220).png",
+      "description": "OTP request 202, verify 200; A2 valid credential present; A1 used and A3 cancelled",
+      "redacted": true,
+      "sha256": "ec805c8b426252f26f311caac96ca2e6f5b4c4435d58a0f3129696eb43b9e971"
+    },
+    {
+      "file": "22-old-manual-rejected.png",
+      "original": "image(20261129-052344).png",
+      "description": "Old manual credential rejected with 404; A2 remains unused",
+      "redacted": true,
+      "sha256": "118c3ce737df67f6bc47bf1713dd86ad509c8448b688a4f8bcb80eee49205589"
+    },
+    {
+      "file": "23-old-qr-rejected.png",
+      "original": "image(20261129-052405).png",
+      "description": "Old QR credential entered as text rejected with 404; not camera QA",
+      "redacted": true,
+      "sha256": "f5b94bd14788d72798aacc5d476e8b2696b45da8a5ea16c8eeea419f2b586ca6"
+    },
+    {
+      "file": "24-rotated-ticket-email.png",
+      "original": "image(20261129-052637).png",
+      "description": "Mailpit shows rotated manual code and QR for A2, no new QR for A1/A3",
+      "redacted": true,
+      "sha256": "1536c58b8c39acabbd93fe09bebf1a333a273e5b4c609ed44eec356998a90f58"
+    },
+    {
+      "file": "25-new-manual-success.png",
+      "original": "image(20261129-052812).png",
+      "description": "New A2 manual credential accepted 200; used timestamp",
+      "redacted": false,
+      "sha256": "07fae3faedeb3fdad55db3c87db06464d536c4429b31b3f88c7cc458844ca9d7"
+    },
+    {
+      "file": "26-mobile.png",
+      "original": "image(20261129-052855).png",
+      "description": "Mobile layout visible; lower table not captured",
+      "redacted": false,
+      "sha256": "a889d40333da6b3e2301e4dbe3db5df4e469406aed462a34bfc6bf779b0ebebd"
+    },
+    {
+      "file": "27-tablet.png",
+      "original": "image(20261129-052913).png",
+      "description": "Tablet layout visible; table partly captured",
+      "redacted": false,
+      "sha256": "c31b09219be7142f2ee7b5bd6bc8cc074569e125ece7310479c2db06e4b957da"
+    },
+    {
+      "file": "28-desktop.png",
+      "original": "image(20261129-052932).png",
+      "description": "Desktop layout visible; table partly captured",
+      "redacted": false,
+      "sha256": "ab46d1bdc9958c9ec376439640e14cd03ed84f335d4995c72c2b5dd30ee1abd6"
+    },
+    {
+      "file": "29-automatic-refresh.png",
+      "original": "image(20261129-070956).png",
+      "description": "Seven refresh responses 200 in Staff session; no subsequent check-in observed",
+      "redacted": false,
+      "sha256": "605d6c4fa4e723e59abf2edc30ebccc0e16a4181d13bba68365d37d4a3833445"
+    },
+    {
+      "file": "30-logout.png",
+      "original": "image(20261129-071035).png",
+      "description": "Logout 200 and /login screen",
+      "redacted": false,
+      "sha256": "d46d0405f6edb575ef7b1e024223b438e46d3b4e6061065621f8e682e8c8d8c2"
+    },
+    {
+      "file": "31-manager.png",
+      "original": "image(20261129-071118).png",
+      "description": "Manager role, check-in page and scoped API 200",
+      "redacted": false,
+      "sha256": "8025bc661dd5e4c70a509b7e1b515e8a61cc198764e03ccbc0e7e80a2c289a26"
+    },
+    {
+      "file": "32-route-denied.png",
+      "original": "image(20261129-071227).png",
+      "description": "Unauthorized route rejection; image does not independently identify the role",
+      "redacted": false,
+      "sha256": "d566ab69a3459f63fbaf56a408e8f27f6ae322b533fe31942f072765b82a5724"
+    },
+    {
+      "file": "33-final-audit.png",
+      "original": "image(20261129-071527).png",
+      "description": "A1/A2 used with one audit each; A3 cancelled, A4/A5 valid with zero audits",
+      "redacted": false,
+      "sha256": "46cd27b2ce1874c1161595cd99a71edffbd5a4a52d67cf8b7624bfb6d8108310"
+    }
+  ]
+}
