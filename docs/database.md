@@ -105,10 +105,16 @@ erDiagram
         string poster_url
         text description
         string genre
+        string director
+        text cast
+        date release_date
         string rating "P | K | T13 | T16 | T18 | C"
         string format "2D | 3D | IMAX"
+        string language
+        string trailer_url
         string status "now_showing | coming_soon | ended"
         timestamp created_at
+        timestamp updated_at
     }
 
     SHOWTIMES {
@@ -120,6 +126,7 @@ erDiagram
         int cleaning_buffer_minutes "default 15"
         string status "draft | on_sale | started | completed"
         timestamp created_at
+        timestamp updated_at
     }
 
     PRICES {
@@ -128,6 +135,7 @@ erDiagram
         string seat_type "standard | vip | couple"
         int amount_vnd
         timestamp created_at
+        timestamp updated_at
     }
 
     SHOWTIME_SEATS {
@@ -192,6 +200,7 @@ erDiagram
         uuid booking_id FK
         uuid booking_seat_id FK,UK
         string qr_token_hash UK
+        string manual_code_hash UK "nullable"
         string status "valid | used | cancelled"
         timestamp issued_at
         timestamp checked_in_at
@@ -256,8 +265,9 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `products` (`id`, `name`, `price_vnd`) và `booking_items` (`id`, `booking_id`, `product_id`, `quantity`, `unit_price_vnd`).
 
 5. **`20261111000400_ticket.cjs` (Role D):**
-   - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `reference_code`, `qr_code`, `status`, `created_at`).
-   - Khởi tạo bảng `ticket_checkins` (`id`, `ticket_id`, `staff_user_id`, `cinema_id`, `checked_in_at`).
+   - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `qr_token_hash`, `status`, `issued_at`, `checked_in_at`).
+   - Áp dụng `UNIQUE(booking_seat_id)` và `UNIQUE(qr_token_hash)`.
+   - Khởi tạo bảng `ticket_checkins` (`id`, `ticket_id`, `staff_user_id`, `result`, `created_at`).
 
 6. **`20261124000100_c01_booking_constraints.cjs` (Role C):**
    - Phụ thuộc migration `20261123000100_seat_couple_pairs.cjs` của Role A-05 để tạo `seats.couple_pair_id`. C-01 không tạo/xóa cột này và thêm CHECK `couple_pair_id IS NULL OR couple_pair_id <> id` để chặn ghế tự ghép.
@@ -271,6 +281,14 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Trạng thái: `refund_pending -> refunded -> completed`; nếu Payment đã `refunded`, reconciliation đồng bộ timestamp từ `payments.refunded_at` và không tạo refund mới.
    - `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund; đây là terminal, không tự động retry sau khi mở lại check-in. `completed` phải được ghi cùng transaction cập nhật Payment, Booking, Ticket và Seat.
    - D-07 phải kiểm tra intent sau khi khóa Booking/Ticket. Chỉ `refund_pending` và `refunded` chặn check-in; `failed` và `completed` không chặn.
+
+8. **`20261129000100_d07_manual_credential.cjs` (Role D):**
+   - Bổ sung `tickets.manual_code_hash` với kiểu `VARCHAR(64)`, cho phép `NULL` và có ràng buộc `UNIQUE`.
+   - Chỉ lưu SHA-256 hash của mã nhập thủ công; không lưu credential gốc.
+   - Vé legacy chưa có manual credential giữ nguyên QR hiện tại và có thể nhận mã mới sau khi tra cứu vé bằng OTP thành công.
+   - D-05 phát hành QR và manual credential cho vé mới. D-06 xoay đồng thời hai credential của vé còn hợp lệ trong transaction.
+   - D-07 không sử dụng Ticket UUID làm credential soát vé. Credential cũ đã bị thay thế không còn được chấp nhận.
+   - Migration rollback chỉ xóa cột `manual_code_hash`.
 
 ---
 
@@ -414,9 +432,9 @@ exports.down = async function (knex) {
 
 ### 5.3. Cơ Chế Chống Trùng Lịch Chiếu Cùng Phòng (Overlap Conflict Validation)
 
-- Suất chiếu của phim có thời lượng `duration_minutes`. Suất chiếu chiếm dụng phòng từ `starts_at` đến `ends_at = starts_at + duration_minutes + cleaning_buffer_minutes` (mặc định buffer là **15 phút** dọn vệ sinh).
-- Điều kiện giao thoa xung đột giữa suất mới ($S_{new}$) và suất đã có ($S_{existing}$) trong cùng phòng:
-  $$S_{new}.starts\_at < S_{existing}.ends\_at + 15' \quad \text{AND} \quad S_{new}.ends\_at + 15' > S_{existing}.starts\_at$$
+- Suất chiếu của phim có thời lượng `duration_minutes` (`ends_at = starts_at + duration_minutes`). Phòng chiếu bị chiếm dụng từ `starts_at` đến `ends_at + cleaning_buffer_minutes` (mặc định buffer là **15 phút** dọn vệ sinh).
+- Điều kiện giao thoa xung đột giữa suất mới ($S_{new}$) và suất đã có ($S_{existing}$) trong cùng phòng (sau khi khóa dòng `SELECT id FROM rooms WHERE id = :roomId FOR UPDATE`):
+  $$S_{new}.starts\_at < S_{existing}.ends\_at + S_{existing}.cleaning\_buffer\_minutes \quad \text{AND} \quad S_{new}.ends\_at + S_{new}.cleaning\_buffer\_minutes > S_{existing}.starts\_at$$
 - Backend truy vấn kiểm tra trước khi insert/update. Nếu phát hiện trùng, trả về mã lỗi `409 SHOWTIME_OVERLAP`.
 
 ### 5.4. Chống Thanh Toán Lặp Bằng `Idempotency-Key`
@@ -430,7 +448,10 @@ exports.down = async function (knex) {
 ### 5.5. Chống Phát Hành Vé Trùng (Single Ticket per Booking Seat)
 
 - Ràng buộc `UNIQUE(booking_seat_id)` trên bảng `tickets` đảm bảo trong mọi trường hợp (kể cả retry webhook hoặc gọi lặp endpoint), mỗi ghế trong đơn đặt chỉ có tối đa một vé điện tử được phát hành.
-- Khóa soát vé `ticket_checkins`: Nhân viên quét mã QR tại rạp sẽ ghi nhận vào bảng `ticket_checkins`. Nếu vé đã có bản ghi check-in trước đó, hệ thống từ chối với lỗi `409 TICKET_ALREADY_CHECKED_IN` kèm thời điểm và nhân viên đã soát vé.
+- D-07 xác thực QR hoặc manual credential bằng hash tương ứng (`qr_token_hash` hoặc `manual_code_hash`), không sử dụng Ticket UUID làm mã soát vé.
+- Check-in khóa Booking trước Ticket, kiểm tra lại credential và trạng thái sau khi lấy khóa.
+- Check-in thành công chuyển vé từ `valid` sang `used`, cập nhật `checked_in_at` và ghi một bản ghi `ticket_checkins` với `result = success` trong cùng transaction.
+- Vé đã sử dụng bị từ chối với lỗi `409 TICKET_ALREADY_CHECKED_IN`. Credential cũ đã bị xoay bị từ chối với lỗi `404 TICKET_NOT_FOUND`.
 
 ### 5.6. Booking State Machine
 

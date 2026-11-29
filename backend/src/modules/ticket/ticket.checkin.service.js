@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { hashTicketQr } from './ticket.crypto.js';
+import { hashTicketQr, hashTicketManualCode } from './ticket.crypto.js';
 import { assertBookingAllowsCheckin, TicketServiceError } from './ticket.service.js';
 
 export class CheckinError extends Error {
@@ -12,7 +12,7 @@ const uuid = z.uuid();
 const CHECKIN_SHOWTIME_STATUSES = ['on_sale', 'started', 'completed'];
 export const checkinInput = z.strictObject({
   qrCode: z.string().trim().min(1).max(128).optional(),
-  ticketCode: uuid.optional(),
+  ticketCode: z.string().trim().regex(/^ctm_v1_[0-9a-f]{32}$/).optional(),
   cinemaId: uuid.optional(), // optional legacy hint; never grants access
 }).refine(v => Boolean(v.qrCode) !== Boolean(v.ticketCode));
 export const pageInput = z.strictObject({
@@ -52,20 +52,20 @@ function pagination(page, limit, total) { return { page, limit, total, totalPage
 
 export async function checkInTicket(db, actor, raw) {
   const parsed = checkinInput.safeParse(raw);
-  if (!parsed.success) fail(400, 'VALIDATION_ERROR', 'Nhập đúng một mã QR hoặc mã vé UUID.');
+  if (!parsed.success) fail(400, 'VALIDATION_ERROR', 'Nhập đúng một mã QR hoặc mã vé nhập tay hợp lệ.');
   const input = parsed.data;
-  const hash = input.qrCode ? hashTicketQr(input.qrCode) : null;
+  const hash = input.qrCode ? hashTicketQr(input.qrCode) : hashTicketManualCode(input.ticketCode);
   return db.transaction(async trx => {
     const { user, cinemas } = await scope(trx, actor);
-    if (input.qrCode && !hash) invalid();
-    const match = hash ? { qr_token_hash: hash } : { id: input.ticketCode };
+    if (!hash) invalid();
+    const match = input.qrCode ? { qr_token_hash: hash } : { manual_code_hash: hash };
     const candidate = await trx('tickets').where(match).first('id', 'booking_id');
     if (!candidate) invalid();
     // Same lock order as D-05 issuance/QR rotation and Role C cancellation.
     const booking = await trx('bookings').where({ id: candidate.booking_id }).forUpdate().first('id', 'status');
     if (!booking) invalid();
     const ticket = await trx('tickets').where({ id: candidate.id, ...match }).forUpdate().first('id', 'status', 'checked_in_at');
-    if (!ticket) invalid(); // QR may have rotated while waiting on the booking lock.
+    if (!ticket) invalid(); // Either credential may have rotated while waiting on the booking lock.
     // Lock only the showtime row so a concurrent status update cannot invalidate this check.
     const row = await ticketRows(trx).where('t.id', ticket.id).forShare('sh').first({
       cinemaId: 'r.cinema_id', showtimeId: 'sh.id', movieTitle: 'm.title', roomName: 'r.name',

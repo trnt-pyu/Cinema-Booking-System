@@ -104,8 +104,8 @@ Booking/Payment, phân công Staff/Manager, E2E và triển khai production cầ
 
 ## Staff Check-in (D-07)
 
-- `/admin/checkin`: Staff/Manager có phân công rạp; Auth UI đầy đủ phụ thuộc A-06/A-07.
-- `POST /api/v1/tickets/check-in`: QR hoặc mã Ticket UUID, JWT và live cinema scope.
+- `/admin/checkin`: Staff/Manager có phân công rạp; Auth UI A-06 đã tích hợp; E2E quản lý phân công A-07 còn chờ.
+- `POST /api/v1/tickets/check-in`: QR hoặc mã nhập tay có thể xoay vòng (`ctm_v1_…`), JWT và live cinema scope.
 - Check-in kiểm tra cancellation intent từ #90 sau khi khóa Booking/Ticket và xác thực quyền rạp; `refund_pending` / `refunded` trả `409 CANCELLATION_IN_PROGRESS`. Không thay đổi D-06 QR lookup/rotation.
 - `GET /api/v1/check-in/showtimes` và `GET /api/v1/showtimes/:id/attendees`: dữ liệu phân trang thuộc rạp được phân công.
 - `backend`: `npm run test:integration` bao gồm bộ D-07; dùng PostgreSQL cô lập `cinema_test` qua `TEST_DATABASE_URL` và chạy migration trước. `npm run test:d06:integration` vẫn được giữ riêng.

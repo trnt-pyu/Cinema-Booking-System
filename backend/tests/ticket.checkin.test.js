@@ -7,12 +7,14 @@ import { checkinInput, pageInput } from '../src/modules/ticket/ticket.checkin.se
 describe('D-07 check-in contract and authentication', () => {
   const app = createApp(); app.locals.jwtSecret = TEST_JWT_SECRET;
   const id = '11111111-1111-4111-8111-111111111111';
+  const manual = 'ctm_v1_' + 'a'.repeat(32);
   it('accepts one credential only and rejects injected fields', () => {
-    expect(checkinInput.safeParse({ ticketCode: id }).success).toBe(true);
+    expect(checkinInput.safeParse({ ticketCode: manual }).success).toBe(true);
+    expect(checkinInput.safeParse({ ticketCode: id }).success).toBe(false);
     expect(checkinInput.safeParse({ qrCode: 'ctk_v1_example' }).success).toBe(true);
     expect(checkinInput.safeParse({}).success).toBe(false);
-    expect(checkinInput.safeParse({ ticketCode: id, qrCode: 'x' }).success).toBe(false);
-    expect(checkinInput.safeParse({ ticketCode: id, role: 'staff' }).success).toBe(false);
+    expect(checkinInput.safeParse({ ticketCode: manual, qrCode: 'x' }).success).toBe(false);
+    expect(checkinInput.safeParse({ ticketCode: manual, role: 'staff' }).success).toBe(false);
     expect(pageInput.safeParse({ limit: '101' }).success).toBe(false);
     expect(pageInput.parse({})).toEqual({ page: 1, limit: 20 });
   });

@@ -20,7 +20,7 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
   const auth = (req,user,extra={}) => req.set('Authorization',bearer({...user,...extra}));
   const check = (user,body,extra={}) => auth(request(app).post('/api/v1/tickets/check-in'),user,extra).send(body);
   const attendees = (user,showtime,suffix='') => auth(request(app).get(`/api/v1/showtimes/${showtime}/attendees${suffix}`),user);
-  const code = i => ({ticketCode:f.ticketsA[i].ticketId});
+  const code = i => ({ticketCode:f.ticketsA[i].manualCode});
   const audit = id => db('ticket_checkins').where({ticket_id:id}).select('*');
   await t.test('actual Staff cookie login, refresh, check-in and logout preserve authorization', async () => {
     const authFixture=await makeFixtures(db);
@@ -52,10 +52,10 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
       assert.equal(after.status,200);
       assert.deepEqual(after.body.data.map(s=>s.id),[authFixture.showtimes[0]]);
       const submit=ticketId=>request(app).post('/api/v1/tickets/check-in').set('Authorization',`Bearer ${token}`).send({ticketCode:ticketId});
-      const foreign=await submit(authFixture.ticketsB[0].ticketId);
+      const foreign=await submit(authFixture.ticketsB[0].manualCode);
       assert.equal(foreign.status,403); assert.equal(foreign.body.error.code,'FORBIDDEN_CINEMA_SCOPE');
       const own=authFixture.ticketsA[0].ticketId;
-      const ok=await submit(own);
+      const ok=await submit(authFixture.ticketsA[0].manualCode);
       assert.equal(ok.status,200); assert.equal(ok.body.data.status,'used');
       assert.equal((await audit(own)).length,1);
       const logout=await request(app).post('/api/v1/auth/logout').set('Origin',origin).set('Cookie',rotated).set('X-Session-User',sessionUser);
@@ -114,18 +114,24 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
   });
   await t.test('cancelled, unknown, malformed, and non-confirmed booking rejected', async () => {
     assert.equal((await check(f.staffA,code(2))).status,409);
-    assert.equal((await check(f.staffA,{ticketCode:randomUUID()})).status,404);
+    assert.equal((await check(f.staffA,{ticketCode:randomUUID()})).status,400);
+    assert.equal((await check(f.staffA,{ticketCode: f.ticketsA[4].ticketId})).status,400);
+    assert.equal((await check(f.staffA,{ticketCode: 'ctm_v1_'+randomUUID().replaceAll('-','')})).status,404);
     assert.equal((await check(f.staffA,{qrCode:'bad'})).status,404);
     await db('bookings').where({id:f.bookings[0]}).update({status:'cancelled'});
     assert.equal((await check(f.staffA,code(4))).status,409);
     await db('bookings').where({id:f.bookings[0]}).update({status:'confirmed'});
     assert.equal((await audit(f.ticketsA[2].ticketId)).length,0); assert.equal((await audit(f.ticketsA[4].ticketId)).length,0);
   });
-  await t.test('rotated QR is rejected; current QR is accepted by assigned Manager', async () => {
+  await t.test('rotated QR and manual code are rejected; current QR is accepted by assigned Manager', async () => {
     await db('showtimes').where({id:f.showtimes[0]}).update({status:'completed'});
     const newQr=await db.transaction(trx=>rotateTicketQrForAuthorizedBooking(trx,{ticketId:f.ticketsA[3].ticketId,verifiedBookingId:f.bookings[0]}));
     assert.equal((await check(f.manager,{qrCode:f.ticketsA[3].qrCode})).status,404);
+    assert.equal((await check(f.manager,code(3))).status,404);
+    assert.equal((await audit(f.ticketsA[3].ticketId)).length,0);
     assert.equal((await check(f.manager,{qrCode:newQr.qrCode})).status,200);
+    assert.equal((await check(f.manager,{ticketCode:newQr.manualCode})).status,409);
+    assert.equal((await audit(f.ticketsA[3].ticketId)).length,1);
   });
   await t.test('audience is paginated, scoped and contains no PII or QR', async () => {
     const res=await attendees(f.staffA,f.showtimes[0],'?page=1&limit=2'); assert.equal(res.status,200);
@@ -148,7 +154,7 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
       const [payment] = await db('payments').insert({ booking_id: bookingId, amount_vnd: 85000, status: 'succeeded' }).returning('id');
       const ticket = fresh.ticketsB[0];
       const createIntent = () => db.transaction(trx=>createCancellationIntent(trx,{bookingId,paymentId:payment.id}));
-      const checkManual = () => check(fresh.staffB,{ticketCode:ticket.ticketId});
+      const checkManual = () => check(fresh.staffB,{ticketCode:ticket.manualCode});
       const checkQr = () => check(fresh.staffB,{qrCode:ticket.qrCode});
       const assertUntouched = async () => {
         const stored = await db('tickets').where({id:ticket.ticketId}).first();
@@ -162,10 +168,41 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
       await cleanupFixtures(db,fresh);
     }
   }
+  await t.test('legacy ticket without manual hash rejects UUID and can obtain a new manual code', async () => {
+    await withCancellationFixture(async ({fresh,bookingId,ticket,assertUntouched})=>{
+      await db('tickets').where({id:ticket.ticketId}).update({manual_code_hash:null});
+      assert.equal((await check(fresh.staffB,{ticketCode:ticket.ticketId})).status,400);
+      assert.equal((await check(fresh.staffB,{ticketCode:ticket.manualCode})).status,404);
+      await assertUntouched();
+      const rotated=await db.transaction(trx=>rotateTicketQrForAuthorizedBooking(trx,{ticketId:ticket.ticketId,verifiedBookingId:bookingId}));
+      assert.equal((await check(fresh.staffB,{qrCode:ticket.qrCode})).status,404);
+      assert.equal((await check(fresh.staffB,{ticketCode:rotated.manualCode})).status,200);
+      assert.equal((await check(fresh.staffB,{qrCode:rotated.qrCode})).status,409);
+      assert.equal((await audit(ticket.ticketId)).length,1);
+    });
+  });
+  await t.test('concurrent rotation and old manual check-in serialize on Booking lock', async () => {
+    await withCancellationFixture(async ({fresh,bookingId,ticket,checkManual,assertUntouched})=>{
+      const [rotation,attempt]=await Promise.allSettled([
+        db.transaction(trx=>rotateTicketQrForAuthorizedBooking(trx,{ticketId:ticket.ticketId,verifiedBookingId:bookingId})),
+        checkManual(),
+      ]);
+      assert.equal(attempt.status,'fulfilled');
+      if(rotation.status==='fulfilled') {
+        assert.equal(attempt.value.status,404);
+        await assertUntouched();
+        assert.equal((await check(fresh.staffB,{ticketCode:rotation.value.manualCode})).status,200);
+      } else {
+        assert.equal(rotation.reason.code,'TICKET_NOT_VALID');
+        assert.equal(attempt.value.status,200);
+      }
+      assert.equal((await audit(ticket.ticketId)).length,1);
+    });
+  });
   await t.test('pending and refunded intents reject manual/QR, without leaking state to foreign staff', async () => {
     await withCancellationFixture(async ({fresh,bookingId,payment,ticket,createIntent,checkManual,checkQr,assertUntouched})=>{
       assert.equal((await createIntent()).status,'refund_pending');
-      const foreign = await check(fresh.staffA,{ticketCode:ticket.ticketId});
+      const foreign = await check(fresh.staffA,{ticketCode:ticket.manualCode});
       assert.equal(foreign.status,403); assert.equal(foreign.body.error.code,'FORBIDDEN_CINEMA_SCOPE');
       for(const status of ['refund_pending','refunded']) {
         if(status==='refunded') {
@@ -229,7 +266,7 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
       }
     });
   });
-  await t.test('D-06 OTP lookup can rotate QR while refund pending; D-07 blocks the fresh QR until definitive refund failure', async () => {
+  await t.test('D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure', async () => {
     await withCancellationFixture(async ({fresh,bookingId,ticket,createIntent,checkQr,assertUntouched})=>{
       await createIntent();
       const email=`d07-lookup-${randomUUID()}@example.invalid`;
@@ -254,12 +291,18 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
         const currentQr=delivered[0].tickets[0].qrCode;
         assert.ok(currentQr && currentQr!==ticket.qrCode);
         const oldQr=await checkQr(); assert.equal(oldQr.status,404);
+        const currentManual=verified.tickets[0].manualCode;
+        assert.ok(currentManual && currentManual!==ticket.manualCode);
+        assert.equal(currentManual,delivered[0].tickets[0].manualCode);
+        assert.equal((await check(fresh.staffB,{ticketCode:ticket.manualCode})).status,404);
+        assert.equal((await check(fresh.staffB,{ticketCode:currentManual})).status,409);
         const submit=()=>check(fresh.staffB,{qrCode:currentQr});
         const blocked=await submit();
         assert.equal(blocked.status,409); assert.equal(blocked.body.error.code,'CANCELLATION_IN_PROGRESS');
         await assertUntouched();
         await db('booking_cancellation_intents').where({booking_id:bookingId}).update({status:'failed'});
-        const accepted=await submit(); assert.equal(accepted.status,200);
+        const accepted=await check(fresh.staffB,{ticketCode:currentManual}); assert.equal(accepted.status,200);
+        assert.equal((await submit()).status,409);
         assert.equal((await audit(ticket.ticketId)).length,1);
       } finally {
         const hashes=keys.map(key=>createHmac('sha256',secret).update(key).digest('hex'));

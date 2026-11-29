@@ -52,7 +52,7 @@ export function QrScanner({ onCode }) {
     } catch (err) {
       if(active.current!==session) return;
       stop(); setRunning(false);
-      setError(err.name==='NotAllowedError'?'Quyền camera bị từ chối. Có thể nhập mã thủ công.': 'Không thể mở camera. Kiểm tra quyền, thiết bị hoặc nhập mã thủ công.');
+      setError(err?.name==='NotAllowedError'?'Quyền camera bị từ chối. Có thể nhập mã thủ công.': 'Không thể mở camera. Kiểm tra quyền, thiết bị hoặc nhập mã thủ công.');
     }
   }
   return <div className="space-y-3">

@@ -1,4 +1,81 @@
-# D-07 QA evidence
+# D-07 QA evidence — latest review follow-up
+
+## Current candidate — 29/11/2026
+
+- PR #88 / Issue #39; local pre-merge HEAD `d09a717708f046c8dd85f3a2147f16bd1a61b20a`.
+- Integrated main `d5d6a6c3496ededb7aafde01a6cc9765f5145f3b`.
+- Tested Git tree (before evidence-only documentation changes): `dca20892f1d23a7a4ee7052379368cf4f441288b`.
+- Local QA: Windows, Chrome, isolated `cinema_test` and `cinema_d07_qa`; browser `127.0.0.1:5578`, Mailpit `127.0.0.1:5587`.
+- Final integrated regression **15/15 command groups PASS**; Backend **170/170**, Frontend **131/131**, full PostgreSQL **32/32**, D-07 **17/17**, D-05 **7/7**, D-06 **1/1**, Role B targeted **25/25** (includes QrScanner **6/6**), Role C parser **7/7**. Targeted suites overlap full suites; counts must not be summed.
+- OpenAPI targeted validation PASS; fresh Compose migrations 10/10 and five HTTP 200 endpoints after retry. Seed retry preserved cinema/seat counts only.
+- Candidate is local; CI and reviewer approval on the next pushed commit are pending. Historical CI and browser records below do not certify this candidate.
+
+[Structured summary and screenshot provenance](review-2026-11-29/results.json) (manually transcribed from supplied screenshots, not raw test runner output).
+
+### Review finding traceability
+
+| Reviewer | Finding / verification | Current evidence |
+| --- | --- | --- |
+| Role A / B | Fixed Ticket UUID manual credential and credential lifecycle: old manual and QR rejected, new manual accepted; OTP/email and used/cancelled behavior | [D-07 integration](review-2026-11-29/05-d07-integration.png), [OTP](review-2026-11-29/21-otp-ticket-detail.png), [old manual](review-2026-11-29/22-old-manual-rejected.png), [old QR](review-2026-11-29/23-old-qr-rejected.png), [email](review-2026-11-29/24-rotated-ticket-email.png), [new manual](review-2026-11-29/25-new-manual-success.png), [audit](review-2026-11-29/33-final-audit.png) |
+| Role B | Selection / rows / pagination retention on transient refresh errors; retry recovery; authorization failure clears stale data | [Targeted tests](review-2026-11-29/07-role-b-targeted.png), [offline](review-2026-11-29/19-offline-retention.png), [recovery](review-2026-11-29/20-refresh-recovery.png). Browser offline screenshot does not show all rows. |
+| Role B | Shared AuthProvider, 401 handling without POST replay, Sidebar RBAC, camera lifecycle and inversion logic | [Targeted tests](review-2026-11-29/07-role-b-targeted.png), [refresh](review-2026-11-29/29-automatic-refresh.png), [manager](review-2026-11-29/31-manager.png), [route denied](review-2026-11-29/32-route-denied.png). Physical camera re-verification pending. |
+| Role B | OpenAPI 500 ErrorResponse, required showtime fields, standard D-07 error codes | [Contract validation](review-2026-11-29/10-openapi-contract.png). Documentation wording / shared primitive changes also require source review. |
+| Role C | Malformed/oversized JSON, safe error logging, pre-parser no-store | [Parser security regression](review-2026-11-29/03-parser-security.png), 7/7. |
+| Role C | Cancellation intent guard, refund states and concurrent check-in | [D-07 integration](review-2026-11-29/05-d07-integration.png), [full PostgreSQL](review-2026-11-29/06-full-postgres-integration.png). Not a full refund-provider E2E. |
+
+### Current screenshot index
+
+Opaque masks cover ticket credentials, QR images, booking references and selected email identifiers; no test result or HTTP status is altered. Synthetic QA account labels and fixture tags may remain. Original filenames and checksums of included evidence are recorded in `results.json`.
+
+| Evidence | Observed result |
+| --- | --- |
+| [01-backend-unit.png](review-2026-11-29/01-backend-unit.png) | Backend 170/170, 18 test files |
+| [02-coverage-excerpt.png](review-2026-11-29/02-coverage-excerpt.png) | Coverage command completed; excerpt only, aggregate row not captured |
+| [03-parser-security.png](review-2026-11-29/03-parser-security.png) | Migration up-to-date and Role C parser security 7/7 |
+| [04-d05-d06-integration.png](review-2026-11-29/04-d05-d06-integration.png) | D-05 7/7 and D-06 1/1 |
+| [05-d07-integration.png](review-2026-11-29/05-d07-integration.png) | D-07 PostgreSQL 17/17: RBAC, credential rotation, cancellation and races |
+| [06-full-postgres-integration.png](review-2026-11-29/06-full-postgres-integration.png) | Full PostgreSQL suite 32/32 |
+| [07-role-b-targeted.png](review-2026-11-29/07-role-b-targeted.png) | Role B 25/25, including QrScanner 6/6 and retention tests |
+| [08-frontend-unit.png](review-2026-11-29/08-frontend-unit.png) | Frontend 131/131, 22 test files |
+| [09-final-build-regression.png](review-2026-11-29/09-final-build-regression.png) | Production build and 15/15 groups, tested tree |
+| [10-openapi-contract.png](review-2026-11-29/10-openapi-contract.png) | Targeted OpenAPI and API contract checks, exit 0 |
+| [11-compose-endpoints.png](review-2026-11-29/11-compose-endpoints.png) | Five HTTP 200 endpoints after retry; database connected |
+| [12-compose-migrations-seed.png](review-2026-11-29/12-compose-migrations-seed.png) | Fresh 10 migrations and seed counts unchanged (1 cinema, 6 seats) |
+| [13-staff-audience.png](review-2026-11-29/13-staff-audience.png) | Staff access, login/profile/showtime/attendee 200; five seats |
+| [14-manual-success.png](review-2026-11-29/14-manual-success.png) | A1 manual check-in 200 and used status |
+| [15-duplicate-rejected.png](review-2026-11-29/15-duplicate-rejected.png) | Duplicate A1 HTTP 409; UI rejection |
+| [16-cancelled-rejected.png](review-2026-11-29/16-cancelled-rejected.png) | Cancelled ticket HTTP 409; UI rejection |
+| [17-cinema-scope-denied.png](review-2026-11-29/17-cinema-scope-denied.png) | Foreign cinema HTTP 403; UI rejection |
+| [18-uuid-rejected.png](review-2026-11-29/18-uuid-rejected.png) | UUID rejected in UI; no additional check-in POST visible |
+| [19-offline-retention.png](review-2026-11-29/19-offline-retention.png) | Offline refresh fails; selected showtime retained; full table off-screen |
+| [20-refresh-recovery.png](review-2026-11-29/20-refresh-recovery.png) | Online retry returns 200 and five rows visible |
+| [21-otp-ticket-detail.png](review-2026-11-29/21-otp-ticket-detail.png) | OTP request 202, verify 200; A2 valid credential present; A1 used and A3 cancelled |
+| [22-old-manual-rejected.png](review-2026-11-29/22-old-manual-rejected.png) | Old manual credential rejected with 404; A2 remains unused |
+| [23-old-qr-rejected.png](review-2026-11-29/23-old-qr-rejected.png) | Old QR credential entered as text rejected with 404; not camera QA |
+| [24-rotated-ticket-email.png](review-2026-11-29/24-rotated-ticket-email.png) | Mailpit shows rotated manual code and QR for A2, no new QR for A1/A3 |
+| [25-new-manual-success.png](review-2026-11-29/25-new-manual-success.png) | New A2 manual credential accepted 200; used timestamp |
+| [26-mobile.png](review-2026-11-29/26-mobile.png) | Mobile layout visible; lower table not captured |
+| [27-tablet.png](review-2026-11-29/27-tablet.png) | Tablet layout visible; table partly captured |
+| [28-desktop.png](review-2026-11-29/28-desktop.png) | Desktop layout visible; table partly captured |
+| [29-automatic-refresh.png](review-2026-11-29/29-automatic-refresh.png) | Seven refresh responses 200 in Staff session; no subsequent check-in observed |
+| [30-logout.png](review-2026-11-29/30-logout.png) | Logout 200 and /login screen |
+| [31-manager.png](review-2026-11-29/31-manager.png) | Manager role, check-in page and scoped API 200 |
+| [32-route-denied.png](review-2026-11-29/32-route-denied.png) | Unauthorized route rejection; image does not independently identify the role |
+| [33-final-audit.png](review-2026-11-29/33-final-audit.png) | A1/A2 used with one audit each; A3 cancelled, A4/A5 valid with zero audits |
+
+### Verification boundaries / reviewer handoff
+
+- Physical camera: QrScanner automated tests 6/6 pass. No physical camera or permission-denial run on this candidate because the device is unavailable. Ask Role B to re-check normal/inverted QR, permission denial/manual fallback and camera stop/cleanup. [Historical independent Role B camera report](https://github.com/trnt-pyu/Cinema-Booking-System/pull/88#issuecomment-7131813391) reported 6/6; exact commit and inverted QR coverage unconfirmed.
+- Browser: automatic refresh HTTP 200 and independent check-in success observed. Combined browser check-in after refresh not separately run on this candidate; PostgreSQL integration covers login → refresh → check-in → logout. Prior browser flow retained below as historical. Logout screenshot shows `/login`, not an independent direct navigation after logout.
+- Browser denial screenshot does not independently establish both Admin and Customer identities; targeted tests cover Admin sidebar/route rejection and integration covers Customer denial. Responsive screenshots show visible layouts, not all dropdown/table interactions. Keyboard checks reported successful by tester. Offline full-table retention and page preservation covered by targeted tests rather than complete browser screenshots.
+- Coverage command passed; the screenshot is a partial table and cannot establish overall coverage percentage. Several ticket services have low unit coverage; integration results are separate.
+- A-07 assignment-management E2E, full Cancellation/Payment endpoint E2E and refund-provider E2E remain pending. New GitHub Actions checks and final reviewer sign-off remain pending.
+
+## Historical records (superseded for current test counts)
+
+The following original index is preserved for traceability. All statements, links and checkboxes below concern earlier runs, not the 29/11 candidate. No historical CI or physical camera claim is carried forward as a current PASS.
+
+### Original evidence index
 
 Historical evidence (before Role B follow-up):
 

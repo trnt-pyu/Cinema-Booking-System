@@ -19,3 +19,14 @@ export function createTicketQrCredential() {
   const qrTokenHash = hashTicketQr(qrCode);
   return { qrCode, qrTokenHash };
 }
+
+// Separate, rotatable manual bearer credential (128 random bits).
+const MANUAL_PATTERN = /^ctm_v1_[0-9a-f]{32}$/;
+export function hashTicketManualCode(value) {
+  if (typeof value !== 'string' || !MANUAL_PATTERN.test(value)) return null;
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+export function createTicketManualCredential() {
+  const manualCode = 'ctm_v1_' + randomBytes(16).toString('hex');
+  return { manualCode, manualCodeHash: hashTicketManualCode(manualCode) };
+}

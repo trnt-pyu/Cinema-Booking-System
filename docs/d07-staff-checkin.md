@@ -2,15 +2,15 @@
 
 ## Scope and coordination
 
-- Uses existing D-05 opaque QR (`ctk_v1_…`, SHA-256 hash in DB) and the existing Ticket UUID as the manual ticket code. A booking reference is NOT a ticket code. Do not expose the manual code in audience listings or public URLs/logs.
+- Uses existing D-05 opaque QR (`ctk_v1_…`, SHA-256 hash in DB) and an independent rotatable manual credential (`ctm_v1_` + 32 lowercase hex characters, SHA-256 hash in DB). Ticket UUID is not accepted. A booking reference is NOT a ticket code. Do not expose the manual code in audience listings or public URLs/logs.
 - Staff/Manager only. Admin/Customer denied; Role B confirmed matching sidebar visibility to the route and backend in PR #88.
 - Authenticate JWT using Role A middleware. Current DB `users.role`, `email_verified` and `staff_assignments` are authoritative; non-null JWT `cinemaId` narrows the allowed cinemas. A-07 owns creating/updating assignments. No changes to Auth or Cinema module.
 - Use `bookings.status === confirmed` and `tickets.status === valid`; allow only showtime status `on_sale`, `started`, `completed`. Draft/cancelled return 409 SHOWTIME_NOT_ELIGIBLE without mutation or audit. No new time window is introduced. No change to Booking/Payment/Seat state or schema; C-01 status migration is independent. A future check-in time window requires a separate business decision.
-- Lock order: assignment/user authorization, Booking, Ticket, shared Showtime row for status validation. Recheck QR hash after locking. Update Ticket and insert one successful audit in the same transaction. Role C cancellation locks Booking before Ticket. After authorization and eligibility validation, D-07 checks the durable cancellation intent in the same transaction. `refund_pending` and `refunded` return 409 CANCELLATION_IN_PROGRESS without mutation; definitive `failed` allows otherwise valid tickets; completed cancellation is rejected by Booking/Ticket status. Full Cancellation/Payment endpoint E2E remains pending.
-- D-07 reuses the merged Role C migration `20261125000100_c02_cancellation_intents.cjs` and shared `assertBookingAllowsCheckin` helper. No additional D-07 schema migration is required. `ticket_checkins` existing fields: ticket_id, staff_user_id, result, created_at. Failed requests do not write success audit or mutate Ticket.
-- Audience lists all issued tickets for the selected showtime (including cancelled), only seat label, status, checkedInAt. No guest PII or raw QR. Showtime selector is scoped to assigned cinemas and eligible statuses only; direct audience lookup retains cinema-scoped historical access. Check-in refreshes attendees only and preserves selected showtime and attendee page; manual refresh updates both lists without removing existing data during same-page loading. Page defaults 1 / 20, max limit 100.
+- Lock order: assignment/user authorization, Booking, Ticket, shared Showtime row for status validation. Recheck the selected QR or manual hash after locking. Update Ticket and insert one successful audit in the same transaction. Role C cancellation locks Booking before Ticket. After authorization and eligibility validation, D-07 checks the durable cancellation intent in the same transaction. `refund_pending` and `refunded` return 409 CANCELLATION_IN_PROGRESS without mutation; definitive `failed` allows otherwise valid tickets; completed cancellation is rejected by Booking/Ticket status. Full Cancellation/Payment endpoint E2E remains pending.
+- D-07 reuses the merged Role C migration `20261125000100_c02_cancellation_intents.cjs` and shared `assertBookingAllowsCheckin` helper. Migration `20261129000100_d07_manual_credential.cjs` adds a nullable unique `manual_code_hash`. Legacy QR stays valid until authorized rotation; legacy UUID is rejected and verified D-06 lookup issues both new credentials. Deploy migration before new application code. `ticket_checkins` existing fields: ticket_id, staff_user_id, result, created_at. Failed requests do not write success audit or mutate Ticket.
+- Audience lists all issued tickets for the selected showtime (including cancelled), only seat label, status, checkedInAt. No guest PII or raw QR. Showtime selector is scoped to assigned cinemas and eligible statuses only; direct audience lookup retains cinema-scoped historical access. Check-in refreshes attendees only and preserves selected showtime and attendee page; manual refresh updates both lists without removing existing data during same-page loading or transient errors. The UI labels retained data as stale and offers retry; authorization failures do not retain the denied list. Page defaults 1 / 20, max limit 100.
 - Camera uses jsQR (lazy import); browser secure context (localhost or HTTPS) and permission required. Camera stops on decode, close, unmount. Confirm before sending. Manual code works without camera.
-- UI reuses Role A/B token helper, no second AuthProvider. A-06 (#80) is merged. Use the official Login UI with isolated seed accounts. #89 cookie sessions are merged; browser login, scheduled refresh, continued check-in and logout were verified on the integrated branch. A-07 assignment management verification remains pending.
+- UI uses the shared AuthProvider (`useAuth`) and Role B error parser, no second AuthProvider. A 401 for the current access token triggers shared logout; a late 401 for a superseded token does not log out the newer session. No automatic replay of check-in POST. A-06 (#80) is merged. Use the official Login UI with isolated seed accounts. #89 cookie sessions are merged; browser login, scheduled refresh, continued check-in and logout were verified on the integrated branch. A-07 assignment management verification remains pending.
 
 ## Sequence
 
@@ -24,7 +24,7 @@ sequenceDiagram
     UI->>API: POST /tickets/check-in + JWT
     API->>DB: Verify user and staff assignments
     API->>DB: Lock Booking then Ticket
-    API->>DB: Recheck QR, status, cinema and active cancellation intent
+    API->>DB: Recheck credential hash, status, cinema and active cancellation intent
     alt authorized and valid
         API->>DB: valid to used + audit (atomic)
         API-->>UI: 200 used
@@ -46,7 +46,7 @@ No result is claimed by this document until executed in the actual repository. R
 | Staff from B; forged cinemaId; revoked assignment | HTTP 403; no mutation                         |
 | Missing/forged JWT                                | HTTP 401                                      |
 | Customer/admin                                    | HTTP 403 (staff/manager scope only)           |
-| Invalid/old QR, unknown ticket                    | HTTP 404                                      |
+| Invalid/old QR, old manual code, unknown ticket                    | HTTP 404                                      |
 | Cancelled ticket/non-confirmed Booking            | HTTP 409                                      |
 | Audience pagination                               | correct totals, seat/status/time only         |
 | Camera allowed, denied, stopped                   | QR populated, manual fallback, tracks stopped |

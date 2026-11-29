@@ -1,21 +1,27 @@
-import { getAdminAccessToken } from '../admin/admin.api.js';
+import { getAdminAccessToken, parseErrorResponse } from '../admin/admin.api.js';
 const base = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 export function credentialPayload(value) {
   const code = value.trim();
   if (/^ctk_v1_[A-Za-z0-9_-]{43}$/.test(code)) return { qrCode: code };
-  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(code)) return { ticketCode: code };
+  if (/^ctm_v1_[0-9a-f]{32}$/.test(code)) return { ticketCode: code };
   throw new Error('Mã vé hoặc QR không đúng định dạng.');
 }
 async function request(path, options = {}) {
   const token = getAdminAccessToken();
-  if (!token) throw new Error('Phiên đăng nhập không hợp lệ.');
-  const response = await fetch(`${base}${path}`, { ...options, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(options.body ? { 'Content-Type': 'application/json' } : {}) } });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const error = new Error(body.error?.message || 'Không thể kết nối dịch vụ.');
-    error.code = body.error?.code; error.status = response.status; throw error;
+  if (!token) {
+    const error = new Error('Phiên đăng nhập không hợp lệ.');
+    error.status = 401; error.code = 'UNAUTHORIZED';
+    error.isCurrentSession = () => !getAdminAccessToken();
+    throw error;
   }
-  return body;
+  const response = await fetch(`${base}${path}`, { ...options, cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(options.body ? { 'Content-Type': 'application/json' } : {}) } });
+  if (!response.ok) {
+    const error = await parseErrorResponse(response);
+    if (error.status === 401) error.isCurrentSession = () => getAdminAccessToken() === token;
+    // Never retry a check-in POST automatically.
+    throw error;
+  }
+  return response.json();
 }
 export async function submitCheckin(value) {
   return (await request('/tickets/check-in', {method:'POST', body:JSON.stringify(credentialPayload(value))})).data;
