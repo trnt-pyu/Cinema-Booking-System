@@ -302,7 +302,7 @@ export function AdminMoviesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="admin-movie-title" className="block font-semibold text-slate-700 mb-1">
-                Tên phim <span className="text-rose-500">*</span>
+                Tên phim <span className="text-rose-600">*</span>
               </label>
               <input
                 id="admin-movie-title"
@@ -318,7 +318,7 @@ export function AdminMoviesPage() {
 
             <div>
               <label htmlFor="admin-movie-duration" className="block font-semibold text-slate-700 mb-1">
-                Thời lượng (phút) <span className="text-rose-500">*</span>
+                Thời lượng (phút) <span className="text-rose-600">*</span>
               </label>
               <input
                 id="admin-movie-duration"
@@ -357,7 +357,7 @@ export function AdminMoviesPage() {
 
             <div>
               <label htmlFor="admin-movie-release-date" className="block font-semibold text-slate-700 mb-1">
-                Ngày khởi chiếu <span className="text-rose-500">*</span>
+                Ngày khởi chiếu <span className="text-rose-600">*</span>
               </label>
               <input
                 id="admin-movie-release-date"

@@ -221,5 +221,5 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
   - Cơ chế access token JWT 15 phút, refresh session cookie `HttpOnly` 7 ngày có rotation và phát hiện reuse.
   - Thời gian giữ ghế 10 phút, khóa nguyên tử DB, ghép cặp ghế đôi và chính sách hủy vé/hoàn tiền trước $\ge 120$ phút.
   - Hợp đồng chuyển trạng thái thanh toán, phát hành vé và gửi thông báo nội bộ (`/internal/v1/*`).
-- **Còn chờ hoàn tất ở [`docs/roles.md`](roles.md):**
-  - Cập nhật GitHub username, estimate 24 ngày thực tế cho Role A, C, D và xác nhận sign-off S-01 của cả 4 thành viên.
+- **Đã cập nhật tại [`docs/roles.md`](roles.md):**
+  - Đã cập nhật GitHub username và estimate cho cả 4 thành viên (`A`, `B`, `C`, `D`); chờ xác nhận sign-off S-01 của cả 4 thành viên.

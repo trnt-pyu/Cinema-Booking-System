@@ -387,7 +387,7 @@ export function AdminReportsPage() {
                           </div>
                         </td>
                         <td className="py-3 px-4 text-right font-extrabold whitespace-nowrap">
-                          <span className={rate >= 75 ? 'text-emerald-600' : rate >= 40 ? 'text-blue-600' : 'text-amber-600'}>
+                          <span className={rate >= 75 ? 'text-emerald-700' : rate >= 40 ? 'text-blue-700' : 'text-amber-700'}>
                             {rate}%
                           </span>
                         </td>

@@ -333,7 +333,7 @@ export function MovieDetailPage() {
                         <div className="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 truncate">
                           {showtime.roomName || 'Phòng chiếu'}
                         </div>
-                        <div className="text-xs font-semibold text-emerald-600 mt-1">
+                        <div className="text-xs font-semibold text-emerald-700 mt-1">
                           Từ {formatVnd(minPrice)}
                         </div>
                       </button>
