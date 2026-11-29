@@ -4,6 +4,7 @@ export function createCorePaymentClient({
   baseUrl = process.env.CORE_SERVICE_URL,
   internalApiKey = process.env.INTERNAL_API_KEY,
   fetchImpl = globalThis.fetch,
+  timeoutMs = 5000,
 } = {}) {
   return {
     async confirmPayment(paymentResult) {
@@ -21,6 +22,7 @@ export function createCorePaymentClient({
           `${baseUrl.replace(/\/$/, '')}/internal/v1/bookings/${paymentResult.bookingId}/payment-result`,
           {
             method: 'PATCH',
+            signal: AbortSignal.timeout(timeoutMs),
             headers: {
               'Content-Type': 'application/json',
               'X-Internal-Api-Key': internalApiKey,
