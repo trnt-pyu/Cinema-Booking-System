@@ -1074,7 +1074,11 @@ paths:
   # ==========================================
   /api/v1/showtimes/{id}/seats:
     get:
-      summary: Lấy sơ đồ ghế và trạng thái thời gian thực (10m TTL hold)
+      summary: Lấy sơ đồ ghế và snapshot trạng thái hiện tại của suất chiếu
+      description: |
+        Trả ghế của đúng phòng chiếu và giá theo seatType. Ghế held chỉ được xem là held khi hold_expires_at > CURRENT_TIMESTAMP; tại thời điểm hết hạn trả available. Thiếu showtime_seats trả lỗi 500 thay vì báo available. couplePairId chỉ được trả khi hai ghế đều có seatType=couple, cùng phòng và liên kết hai chiều; pair ngoài phòng, sai kiểu hoặc một chiều trả null. Không trả dữ liệu khách hàng và không tạo giữ chỗ.
+        Snapshot xem được ở mọi trạng thái suất chiếu; availability không xác nhận suất chiếu đủ điều kiện đặt vé. Quy tắc bookability cần được thống nhất trước khi tích hợp.
+        Frontend tải snapshot khi mở SeatMap, làm mới mỗi 30 giây khi trang đang hiển thị và khi quay lại tab; sau snapshot mới phải reconcile lựa chọn với các ghế available.
       security: []
       parameters:
         - name: id
@@ -1084,6 +1088,8 @@ paths:
       responses:
         "200":
           description: Danh sách trạng thái ghế của suất chiếu
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
           content:
             application/json:
               schema:
@@ -1092,6 +1098,27 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/SeatAvailability" }
+        "400":
+          description: Dữ liệu gửi lên không hợp lệ
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Suất chiếu không tồn tại
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "500":
+          description: Lỗi máy chủ hoặc dữ liệu ghế suất chiếu chưa hoàn chỉnh
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/products:
     get:
@@ -1734,6 +1761,12 @@ paths:
           description: Đã tiếp nhận yêu cầu gửi thông báo hủy vé
 
 components:
+  headers:
+    SeatMapNoStore:
+      description: Không lưu snapshot ghế hoặc phản hồi lỗi vào cache.
+      schema:
+        type: string
+        const: no-store
   securitySchemes:
     bearerAuth:
       type: http
@@ -1811,6 +1844,7 @@ components:
         couplePairId:
           type: [string, "null"]
           format: uuid
+          description: Ghế couple đối ứng hợp lệ; null khi liên kết thiếu, lệch kiểu, khác phòng hoặc không đối ứng hai chiều.
 
     Movie:
       type: object

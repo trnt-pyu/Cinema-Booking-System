@@ -414,8 +414,8 @@ exports.down = async function (knex) {
 - `Idempotency-Key` được lưu duy nhất cùng SHA-256 fingerprint của payload/owner. Retry cùng key và payload trả lại booking; key tái sử dụng cho payload khác trả `409 IDEMPOTENCY_CONFLICT`.
 - **Điều kiện hợp lệ để giữ ghế:**
   Mỗi ghế phải thỏa mãn:
-  `status = 'available'` HOẶC (`status = 'held'` VÀ `hold_expires_at < NOW()`).
-  Nếu bất kỳ ghế nào đang có `status = 'sold'` hoặc đang bị khách khác giữ (`status = 'held'` và `hold_expires_at >= NOW()`), transaction rollback ngay lập tức và ném lỗi `409 SEAT_ALREADY_HELD`.
+  `status = 'available'` HOẶC (`status = 'held'` VÀ `hold_expires_at <= NOW()`).
+  Nếu bất kỳ ghế nào đang có `status = 'sold'` hoặc đang bị khách khác giữ (`status = 'held'` và `hold_expires_at > NOW()`), transaction rollback ngay lập tức và ném lỗi `409 SEAT_ALREADY_HELD`. Tại đúng thời điểm hết hạn, hold không còn hiệu lực.
 
 ### 5.1.1. Giải phóng hold hết hạn và hủy chủ động
 
