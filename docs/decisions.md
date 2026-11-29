@@ -150,7 +150,7 @@ Một Issue phát triển chỉ được chuyển sang **Done** khi đáp ứng 
 | R-03 | Quan hệ FK giữa các module | Đã kiểm soát | Giữ module Ticket tại Core Service để đảm bảo toàn vẹn dữ liệu FK | C/D |
 | R-04 | Cơ chế giữ ghế và chống trùng | **Đã thống nhất** | TTL 10 phút, kiểm tra nguyên tử tại DB, ghế đôi theo cặp | C |
 | R-05 | Tích hợp Booking → Payment → Ticket | **Đã thống nhất** | Đã chốt luồng 4 bước và header `X-Internal-Api-Key` | C/D |
-| R-06 | Phân quyền RBAC và Cinema scope | Đang triển khai | JWT 15m kèm cinemaId; Staff/Manager bị ràng buộc phạm vi rạp | A/B/D |
+| R-06 | Phân quyền RBAC và Cinema scope | **Role B đã xong; chờ A-07 & D-07** | Role B (`showtime`, `report`, Admin UI) & `auth.service.js` (`login`/`refresh` lấy `cinemaId` từ `staff_assignments`) đã đồng bộ; còn chờ `A-07` (`/admin/users`) và `D-07` (`/tickets/check-in`) | A/B/D |
 | R-07 | Kiểm thử, Cloud và Bằng chứng | Theo kế hoạch | Thiết lập test suite và lưu evidence theo từng Sprint | A/B/C/D |
 | R-08 | Phân công và Estimate | **Đã cập nhật** | Nghĩa (Role B) đã cập nhật đầy đủ trong `roles.md` | Cả nhóm |
 | R-09 | Sửa chung file gây conflict | Đã kiểm soát | Chia nhánh theo Issue, review kỹ trước khi merge | Cả nhóm |

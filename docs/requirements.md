@@ -210,8 +210,8 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
 ## 9. Trạng thái hiện tại (cập nhật sau S-02 & các PR đã hợp nhất trên `main`)
 
 - Các quyết định kiến trúc 3 dịch vụ Express, chuẩn JWT/cookie refresh, quy tắc giữ ghế, hủy vé, API Contract và OpenAPI 3.1 đã được chốt tại [`docs/decisions.md`](decisions.md), [`docs/api-contract.md`](api-contract.md), [`docs/openapi.yaml`](openapi.yaml) và [`docs/database.md`](database.md).
-- Các module Auth, Cinema/Rooms/Seats (`A-01`..`A-06`), Movie/Showtime/Pricing/Reports & Layouts (`B-01`..`B-08`), Schema/Constraints Booking (`C-01`), SeatMap Foundation (`C-02`), Ticket Lookup OTP (`D-06`), CI/Docker (`D-01`..`D-04`) đã triển khai và tích hợp trên `main`.
-- Các hạng mục liên module vẫn đang chờ triển khai/nghiệm thu tại Issue tương ứng: `A-07` (quản lý nhân viên & `GET/POST/PATCH /api/v1/admin/users`, `PATCH /api/v1/users/me`), `C-03`..`C-07` (`booking.routes.js` & `payment-service`), `D-07` (`POST /api/v1/tickets/check-in` & `GET /api/v1/showtimes/:id/attendees`), cùng triển khai cloud và E2E.
+- Các module Auth, Cinema/Rooms/Seats (`A-01`..`A-06`), Movie/Showtime/Pricing/Reports & Layouts (`B-01`..`B-08`), Schema/Constraints Booking (`C-01`), SeatMap Foundation (`C-02`), Ticket Lookup OTP (`D-06`), CI/Docker (`D-01`..`D-04`) và đồng bộ JWT `cinemaId` từ `staff_assignments` cho `manager`/`staff` đã triển khai/kiểm chứng unit test.
+- Các blocker/hạng mục liên module còn chờ triển khai & nghiệm thu ở Issue tương ứng (ảnh hưởng nghiệm thu liên module của Role B cho `B-09`): `A-07` (quản lý nhân viên & `GET/POST/PATCH /api/v1/admin/users`, `PATCH /api/v1/users/me` để phân công rạp qua UI/API), `C-03`..`C-07` (`booking.routes.js` hiện trả `501` & `payment-service`, chặn nghiệm thu luồng đặt vé thật cho báo cáo doanh thu/lấp đầy Role B), `D-07` (`POST /api/v1/tickets/check-in` & `GET /api/v1/showtimes/:id/attendees`), cùng triển khai cloud và E2E.
 
 ## 10. Nội dung đã chốt & các mục còn chờ xác nhận
 

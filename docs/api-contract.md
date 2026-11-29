@@ -70,22 +70,28 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | HTTP Status         | Error Code                    | Ý nghĩa / Ngữ cảnh phát sinh                                                       |
 | ------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
 | `400 Bad Request`   | `VALIDATION_ERROR`            | Dữ liệu đầu vào sai định dạng (Zod validate thất bại).                             |
+| `400 Bad Request`   | `INVALID_CODE`                | Mã xác thực email không đúng, hết hạn hoặc đã sử dụng.                             |
 | `401 Unauthorized`  | `UNAUTHORIZED`                | Thiếu hoặc JWT token hết hạn / không hợp lệ.                                       |
 | `403 Forbidden`     | `EMAIL_NOT_VERIFIED`          | Tài khoản phải xác thực email trước khi đăng nhập.                                 |
+| `403 Forbidden`     | `FORBIDDEN_ORIGIN`            | Header `Origin`/`Referer` không khớp `FRONTEND_ORIGIN` trên endpoint Auth cookie.  |
 | `403 Forbidden`     | `FORBIDDEN_CINEMA_SCOPE`      | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
 | `403 Forbidden`     | `FORBIDDEN_ROLE`              | Vai trò người dùng không có quyền truy cập endpoint này.                           |
 | `404 Not Found`     | `RESOURCE_NOT_FOUND`          | Tài nguyên không tồn tại (`MOVIE_NOT_FOUND`, `SHOWTIME_NOT_FOUND`, etc.).          |
+| `409 Conflict`      | `CONFLICT`                    | Tài nguyên hoặc email đăng ký đã tồn tại.                                          |
 | `409 Conflict`      | `SEAT_ALREADY_HELD`           | Ghế đã có người khác giữ chỗ trong vòng 10 phút hoặc đã bán.                       |
 | `409 Conflict`      | `SHOWTIME_OVERLAP`            | Suất chiếu mới bị trùng thời gian với suất chiếu khác trong cùng phòng.            |
 | `409 Conflict`      | `ROOM_CHANGE_NOT_ALLOWED`     | Không thể đổi phòng chiếu khi suất chiếu không còn ở trạng thái `draft` hoặc đã có ghế giữ/đặt. |
 | `409 Conflict`      | `TICKET_ALREADY_CHECKED_IN`   | Vé đã được quét QR check-in trước đó.                                              |
 | `409 Conflict`      | `IDEMPOTENCY_CONFLICT`        | Header `Idempotency-Key` gửi lên với payload khác so với yêu cầu trước đó.         |
 | `409 Conflict`      | `RESOURCE_IN_USE`             | Không thể xóa/sửa tài nguyên đang được tham chiếu (rạp còn phòng, phòng còn lịch chiếu, ghế đã dùng). |
+| `410 Gone`          | `LOOKUP_VERIFICATION_REQUIRED` | Endpoint `GET /api/v1/tickets/lookup` đã ngừng hỗ trợ; cần xác minh OTP qua `POST`. |
 | `422 Unprocessable` | `CANCELLATION_WINDOW_EXPIRED` | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
 | `422 Unprocessable` | `INVALID_STATUS_TRANSITION`   | Chuyển trạng thái suất chiếu không đúng luồng (`draft → on_sale → started → completed`) hoặc sửa suất đã chiếu. |
+| `429 Too Many Req.` | `RATE_LIMITED`                | Vượt quá giới hạn tần suất yêu cầu tra cứu vé hoặc xác minh OTP.                   |
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
 | `503 Unavailable`   | `AUTH_NOT_CONFIGURED`         | Dịch vụ xác thực chưa được cấu hình `AUTH_JWT_SECRET` phía máy chủ.                |
 | `503 Unavailable`   | `AUTH_UNAVAILABLE`            | Dịch vụ xác thực không khả dụng (chưa kết nối cơ sở dữ liệu).                      |
+| `503 Unavailable`   | `LOOKUP_UNAVAILABLE`          | Dịch vụ tra cứu vé OTP chưa cấu hình secret hoặc mailer.                           |
 | `503 Unavailable`   | `NOTIFICATION_UNAVAILABLE`    | Dịch vụ gửi email xác thực chưa được cấu hình hoặc gửi thất bại.                   |
 | `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu của endpoint hiện chưa sẵn sàng.              |
 

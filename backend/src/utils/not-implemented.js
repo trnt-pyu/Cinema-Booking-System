@@ -6,6 +6,7 @@ export function notImplemented(moduleName) {
       error: {
         code: 'NOT_IMPLEMENTED',
         message: `Module ${moduleName} chưa được triển khai (Foundation D1–D4).`,
+        details: null,
       },
     });
   };

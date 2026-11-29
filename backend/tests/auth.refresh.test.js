@@ -6,7 +6,7 @@ import { verifyAccessToken } from '../src/middleware/auth.middleware.js';
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
 // Minimal in-memory stand-in for the knex tables refresh() touches.
-function makeDb({ user = { id: 'user-1', role: 'customer', cinema_id: null }, assignments = [] } = {}) {
+function makeDb({ user = { id: 'user-1', role: 'customer' }, assignments = [] } = {}) {
   const sessions = [];
   const users = [user];
   let seq = 0;
@@ -15,11 +15,26 @@ function makeDb({ user = { id: 'user-1', role: 'customer', cinema_id: null }, as
   function query(rows) {
     const crit = {};
     let nullCol = null;
+    const orders = [];
     const api = {
       where(c) { Object.assign(crit, c); return api; },
       whereNull(col) { nullCol = col; return api; },
+      orderBy(col, dir = 'asc') { orders.push([col, dir]); return api; },
       forUpdate() { return api; },
-      async first() { return rows.find((r) => selected(r, crit, nullCol)); },
+      async first() {
+        const list = rows.filter((r) => selected(r, crit, nullCol));
+        if (orders.length) {
+          list.sort((a, b) => {
+            for (const [col, dir] of orders) {
+              if (a[col] === b[col]) continue;
+              const cmp = a[col] > b[col] ? 1 : -1;
+              return dir === 'desc' ? -cmp : cmp;
+            }
+            return 0;
+          });
+        }
+        return list[0];
+      },
       async update(patch) {
         let n = 0;
         for (const r of rows) if (selected(r, crit, nullCol)) { Object.assign(r, patch); n += 1; }
@@ -34,7 +49,10 @@ function makeDb({ user = { id: 'user-1', role: 'customer', cinema_id: null }, as
     return api;
   }
   const tables = { refresh_sessions: sessions, users, staff_assignments: assignments };
-  const db = (table) => query(tables[table] || users);
+  const db = (table) => {
+    if (!tables[table]) throw new Error(`unexpected table ${table}`);
+    return query(tables[table]);
+  };
   db.transaction = async (cb) => cb(db);
   return { db, sessions };
 }
@@ -112,11 +130,37 @@ describe('refresh rotation and reuse detection', () => {
   it('preserves cinemaId from staff_assignments when rotating a manager refresh token', async () => {
     const { db, sessions } = makeDb({
       user: { id: 'mgr-1', role: 'manager' },
-      assignments: [{ user_id: 'mgr-1', cinema_id: 'cinema-42', role: 'manager' }],
+      assignments: [
+        { id: 1, user_id: 'mgr-1', cinema_id: 'cinema-10', role: 'manager', created_at: 10 },
+        { id: 2, user_id: 'mgr-1', cinema_id: 'cinema-42', role: 'manager', created_at: 20 },
+      ],
     });
     seedSession(sessions, 'mgr-refresh', { user_id: 'mgr-1' });
     const out = await service(db).refresh({ refreshToken: 'mgr-refresh', userId: 'mgr-1' });
     const claims = await verifyAccessToken(out.accessToken, 'test-secret');
     expect(claims).toEqual({ userId: 'mgr-1', role: 'manager', cinemaId: 'cinema-42' });
+  });
+
+  it('preserves cinemaId for staff and returns null when manager has no assignment', async () => {
+    const staffDb = makeDb({
+      user: { id: 'staff-1', role: 'staff' },
+      assignments: [{ id: 1, user_id: 'staff-1', cinema_id: 'cinema-7', role: 'staff', created_at: 10 }],
+    });
+    seedSession(staffDb.sessions, 'staff-refresh', { user_id: 'staff-1' });
+    const staffOut = await service(staffDb.db).refresh({ refreshToken: 'staff-refresh', userId: 'staff-1' });
+    expect(await verifyAccessToken(staffOut.accessToken, 'test-secret')).toEqual({
+      userId: 'staff-1',
+      role: 'staff',
+      cinemaId: 'cinema-7',
+    });
+
+    const unassignedDb = makeDb({ user: { id: 'mgr-2', role: 'manager' }, assignments: [] });
+    seedSession(unassignedDb.sessions, 'mgr-none', { user_id: 'mgr-2' });
+    const noneOut = await service(unassignedDb.db).refresh({ refreshToken: 'mgr-none', userId: 'mgr-2' });
+    expect(await verifyAccessToken(noneOut.accessToken, 'test-secret')).toEqual({
+      userId: 'mgr-2',
+      role: 'manager',
+      cinemaId: null,
+    });
   });
 });

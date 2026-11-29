@@ -26,6 +26,7 @@ describe('Foundation API', () => {
     const res = await request(app).post('/api/v1/bookings').send({});
     expect(res.status).toBe(501);
     expect(res.body.error.code).toBe('NOT_IMPLEMENTED');
+    expect(res.body.error.details).toBeNull();
   });
 
   it('mounts auth endpoints under the public auth prefix', async () => {

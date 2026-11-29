@@ -48,9 +48,19 @@ describe('D-06 – Ticket Lookup public API contract', () => {
     ]) {
       const response = await request(failApp).post(route).send({});
       expect(response.status).toBe(status);
+      expect(response.body.error.details).toBeNull();
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers['referrer-policy']).toBe('no-referrer');
     }
+    const unexpectedApp = createApp();
+    unexpectedApp.set('ticketLookupService', {
+      request: async () => { throw new Error('boom'); },
+      verify: async () => { throw new Error('boom'); },
+    });
+    const serverError = await request(unexpectedApp).post('/api/v1/tickets/lookup/request').send({});
+    expect(serverError.status).toBe(500);
+    expect(serverError.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+    expect(serverError.body.error.details).toBeNull();
   });
   it('does not expose unfinished check-in implementation', async () => {
     const result = await request(app).post('/api/v1/tickets/check-in').send({});

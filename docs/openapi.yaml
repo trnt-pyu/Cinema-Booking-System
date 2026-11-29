@@ -36,6 +36,7 @@ paths:
                 properties:
                   status: { type: string, example: ok }
                   service: { type: string, example: core-service }
+                  phase: { type: string, example: foundation }
   /api/v1/ready:
     get:
       summary: Database readiness check
@@ -1612,6 +1613,10 @@ paths:
                 cinemaName: { type: string }
                 roomName: { type: string }
                 startsAt: { type: string, format: date-time }
+                seats:
+                  type: array
+                  items: { type: string }
+                totalAmountVnd: { type: integer, minimum: 0 }
                 tickets:
                   type: array
                   items:

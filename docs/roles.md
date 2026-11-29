@@ -9,7 +9,7 @@
 | Role | Thành viên | Phạm vi chính | Estimate |
 |---|---|---|---|
 | A | Đan Thần | Authentication, Cinema, RBAC, Shared Design System | Chưa cập nhật |
-| B | Ngô Trung Nghĩa (@NgoTrungNghia) | Movie, Showtime, Pricing, Reports, Layout | 6 ngày (B-01 đến B-09) |
+| B | Ngô Trung Nghĩa (@NgoTrungNghia / @ntnghia1612) | Movie, Showtime, Pricing, Reports, Layout | 6 ngày (B-01 đến B-09) |
 | C | Hoàng Anh | Booking, SeatMap, Seat Hold, Payment, Checkout | Chưa cập nhật |
 | D | Trâm | Ticket, Check-in, Email, Docker, CI/CD, Cloud, Logging | Chưa cập nhật |
 
@@ -63,11 +63,17 @@ Phụ trách:
 
 - `backend/src/modules/movie/`
 - `backend/src/modules/showtime/`
+- `backend/src/modules/report/`
 - `backend/db/migrations/20261111000200_movie_showtime.cjs`
 - `frontend/src/features/movies/`
+- `frontend/src/features/admin/`
 - `frontend/src/layouts/`
 
 **Phụ thuộc cần phối hợp:** A cung cấp Cinema/Room và RBAC; C cần Showtime, giá vé và dữ liệu suất chiếu; D cần Showtime để kiểm tra tính hợp lệ của vé.
+
+**Trạng thái & Blocker Role B:**
+- Đã hoàn tất phạm vi triển khai nội bộ (`B-01`..`B-08`: Movie, Showtime, Pricing, Reports, Cinema-scoped RBAC trên `showtime`/`report`/Admin UI, Layouts, Perf & A11y); JWT `cinemaId` trong `auth.service.js` (`login`/`refresh`) cũng đã đồng bộ trên nhánh S-01.
+- Blocker liên module còn chờ để chốt nghiệm thu cuối (`B-09`): `A-07` (API/UI phân công `staff_assignments` cho nhân viên/quản lý qua `/api/v1/admin/users`), `C-03`..`C-07` (luồng đặt vé & thanh toán thật thay cho stub `501` để nghiệm thu báo cáo doanh thu/lấp đầy từ đơn thật), và tích hợp PostgreSQL CI + đối chiếu review nhánh `B-09`.
 
 ### Role C – Booking, Seat Reservation & Payment
 

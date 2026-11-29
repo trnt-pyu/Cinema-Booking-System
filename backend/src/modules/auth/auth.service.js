@@ -38,7 +38,7 @@ async function verifyPassword(password, storedHash) {
   return expected.length === derivedKey.length && crypto.timingSafeEqual(expected, derivedKey);
 }
 
-async function createAccessToken(user, secret, cinemaId = user.cinema_id ?? null) {
+async function createAccessToken(user, secret, cinemaId = null) {
   if (!secret) throw new Error('AUTH_JWT_SECRET is not configured');
   return new SignJWT({
     userId: user.id,
@@ -54,10 +54,11 @@ async function createAccessToken(user, secret, cinemaId = user.cinema_id ?? null
 }
 
 async function resolveCinemaId(user, queryRunner) {
-  if (user.cinema_id !== undefined) return user.cinema_id ?? null;
   if (user.role !== 'staff' && user.role !== 'manager') return null;
   const assignment = await queryRunner('staff_assignments')
-    .where({ user_id: user.id })
+    .where({ user_id: user.id, role: user.role })
+    .orderBy('created_at', 'desc')
+    .orderBy('id', 'asc')
     .first(['cinema_id']);
   return assignment?.cinema_id ?? null;
 }
