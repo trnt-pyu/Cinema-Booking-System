@@ -322,7 +322,7 @@ export class BookingRepository {
         await trx('booking_seats').insert({
           booking_id: booking.id,
           showtime_seat_id: row.id,
-          unit_price_vnd: priceBySeatType.get(row.seat_type),
+          unit_price_vnd: row.amount_vnd,
         });
       }
 

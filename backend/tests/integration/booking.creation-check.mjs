@@ -163,11 +163,11 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   await db('prices').where({ showtime_id: showtime.id }).update({ amount_vnd: -1 });
   const invalidSeatPrice = await attempt(guestPayload);
   assert.equal(invalidSeatPrice.status, 409);
-  assert.equal(invalidSeatPrice.body.error.code, 'SEAT_PRICE_NOT_CONFIGURED');
+  assert.equal(invalidSeatPrice.body.error.code, 'PRICE_INVALID');
   await db('prices').where({ showtime_id: showtime.id }).update({ amount_vnd: 2147483647 });
   const excessiveTotal = await attempt(guestPayload);
   assert.equal(excessiveTotal.status, 409);
-  assert.equal(excessiveTotal.body.error.code, 'BOOKING_TOTAL_OUT_OF_RANGE');
+  assert.equal(excessiveTotal.body.error.code, 'BOOKING_AMOUNT_OUT_OF_RANGE');
   await db('prices').where({ showtime_id: showtime.id }).del();
   const missingPrice = await attempt(guestPayload);
   assert.equal(missingPrice.status, 409);

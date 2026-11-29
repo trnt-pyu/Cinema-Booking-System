@@ -49,6 +49,14 @@ describe('C-05 booking creation', () => {
       ...basePayload,
       combos: [{ ...combo, quantity: 0 }],
     }).success).toBe(false);
+    expect(createBookingSchema.safeParse({
+      ...basePayload,
+      combos: [combo, { ...combo, productId: combo.productId.toUpperCase() }],
+    }).success).toBe(false);
+    expect(createBookingSchema.safeParse({
+      ...basePayload,
+      combos: [{ ...combo, quantity: 11 }],
+    }).success).toBe(false);
   });
 
   it('rejects guestInfo on authenticated customer checkout', async () => {
