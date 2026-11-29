@@ -1,5 +1,3 @@
-import { setTimeout as delay } from 'node:timers/promises';
-import { AbortSignal as NodeAbortSignal } from 'node:events';
 import { PaymentServiceError } from './payment.service.js';
 
 export function createCorePaymentClient({
@@ -24,7 +22,7 @@ export function createCorePaymentClient({
           `${baseUrl.replace(/\/$/, '')}/internal/v1/bookings/${paymentResult.bookingId}/payment-result`,
           {
             method: 'PATCH',
-            signal: NodeAbortSignal.timeout(timeoutMs),
+            signal: globalThis.AbortSignal.timeout(timeoutMs),
             headers: {
               'Content-Type': 'application/json',
               'X-Internal-Api-Key': internalApiKey,
