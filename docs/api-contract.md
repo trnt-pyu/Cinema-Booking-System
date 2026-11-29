@@ -283,6 +283,8 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 
 **Đồng bộ lựa chọn và refresh SeatMap:** Client tải snapshot khi mở SeatMap, làm mới mỗi 30 giây khi trang đang hiển thị và ngay khi người dùng quay lại tab. Mỗi snapshot mới phải reconcile `selectedSeatIds`: chỉ giữ ghế available có giá, và loại cả cặp couple nếu một ghế không khả dụng hoặc thiếu giá. Danh sách ghế và tổng tiền phải tính lại từ lựa chọn đã reconcile. Không dùng snapshot cache làm căn cứ giữ ghế; server xác thực lại trạng thái và giá trong transaction. API hiện cho xem snapshot mọi trạng thái suất chiếu; trạng thái ghế không xác nhận suất chiếu đủ điều kiện đặt vé. Quy tắc bookability cần Role B/C thống nhất trước khi tích hợp.
 
+**Tích hợp liên PR:** C-03 là implementation dùng chung cho endpoint này; các PR đặt vé phải giữ route C-03 và các regression tests (room isolation, missing record, couple pair, expiry và `Cache-Control: no-store`), không thay bằng một GET có ghi database. Nếu cần dọn hold hết hạn, thực hiện riêng khỏi GET. Booking phải kiểm tra lại eligibility, trạng thái ghế và giá trong transaction; chính sách trạng thái/thời gian mở bán và việc công khai suất `draft` còn chờ Role B/C xác nhận. Relationship Cinema/Room/Seat và Showtime/Pricing cũng cần Role A và Role B xác nhận tương ứng.
+
 #### b) Thực thi tại `payment-service:3001` (Cổng Thanh Toán Giả Lập):
 
 | Method | Endpoint                      | Quyền hạn   | Mô tả                                                                                                          |

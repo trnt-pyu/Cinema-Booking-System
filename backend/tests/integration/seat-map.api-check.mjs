@@ -82,6 +82,7 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
         room_id: roomId, row_label: 'E', seat_number: 1, seat_type: 'couple',
         couple_pair_id: activeHeldSeatId,
       });
+      await trx('seats').where({ id: activeHeldSeatId }).update({ couple_pair_id: wrongTypePairId });
 
       await trx('prices').insert([
         { showtime_id: showtimeId, seat_type: 'standard', amount_vnd: 85000 },
@@ -165,6 +166,7 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
       assert.equal(response.body.data.find((seat) => seat.seatId === oneWayPairId).couplePairId, null);
       assert.equal(response.body.data.find((seat) => seat.seatId === oneWayPartnerId).couplePairId, null);
       assert.equal(response.body.data.find((seat) => seat.seatId === wrongTypePairId).couplePairId, null);
+      assert.equal(response.body.data.find((seat) => seat.seatId === activeHeldSeatId).couplePairId, null);
       assert.equal(response.body.data.some((seat) => seat.seatId === otherRoomSeatId), false);
       assert.equal(new Set(response.body.data.map((seat) => seat.seatId)).size, response.body.data.length);
       assert.equal(

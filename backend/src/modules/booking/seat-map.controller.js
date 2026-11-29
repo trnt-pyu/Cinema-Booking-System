@@ -40,7 +40,7 @@ export async function getShowtimeSeatsHandler(req, res) {
       });
     }
 
-    console.error('Seat map module error:', error);
+    console.error('seat_map_unexpected_error');
     return res.status(500).json({
       error: {
         code: 'INTERNAL_SERVER_ERROR',

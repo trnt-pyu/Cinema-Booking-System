@@ -62,13 +62,17 @@ describe('Showtime seat map API', () => {
   it('returns a generic server error when the service fails', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      const error = new Error('database connection failed');
+      const error = new Error('SELECT * FROM bookings; password=secret');
+      error.code = 'secret-connection-detail';
       const response = await request(appWith({ getByShowtimeId: vi.fn().mockRejectedValue(error) }))
         .get('/api/v1/showtimes/22222222-2222-4222-8222-222222222222/seats');
       expect(response.status).toBe(500);
       expect(response.body.error.code).toBe('INTERNAL_SERVER_ERROR');
       expect(JSON.stringify(response.body)).not.toContain(error.message);
-      expect(log).toHaveBeenCalledWith('Seat map module error:', error);
+      expect(log).toHaveBeenCalledOnce();
+      expect(log).toHaveBeenCalledWith('seat_map_unexpected_error');
+      expect(JSON.stringify(log.mock.calls)).not.toContain('secret');
+      expect(JSON.stringify(log.mock.calls)).not.toContain('SELECT');
     } finally {
       log.mockRestore();
     }

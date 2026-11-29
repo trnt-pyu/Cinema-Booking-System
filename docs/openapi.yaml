@@ -1087,7 +1087,9 @@ paths:
           schema: { type: string, format: uuid }
       responses:
         "200":
-          description: Danh sách trạng thái ghế của suất chiếu; Cache-Control no-store
+          description: Danh sách trạng thái ghế của suất chiếu
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
           content:
             application/json:
               schema:
@@ -1096,10 +1098,24 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/SeatAvailability" }
-        "400": { $ref: "#/components/responses/ValidationError" }
-        "404": { $ref: "#/components/responses/NotFoundError" }
+        "400":
+          description: Dữ liệu gửi lên không hợp lệ
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Suất chiếu không tồn tại
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "500":
           description: Lỗi máy chủ hoặc dữ liệu ghế suất chiếu chưa hoàn chỉnh
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -1692,6 +1708,12 @@ paths:
           description: Đã tiếp nhận yêu cầu gửi thông báo hủy vé
 
 components:
+  headers:
+    SeatMapNoStore:
+      description: Không lưu snapshot ghế hoặc phản hồi lỗi vào cache.
+      schema:
+        type: string
+        const: no-store
   securitySchemes:
     bearerAuth:
       type: http
