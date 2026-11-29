@@ -75,7 +75,7 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   }).returning(['id']);
 
   const seats = [];
-  for (let seatNumber = 1; seatNumber <= 2; seatNumber += 1) {
+  for (let seatNumber = 1; seatNumber <= 3; seatNumber += 1) {
     const [seat] = await db('seats').insert({
       room_id: room.id,
       row_label: 'A',
@@ -127,6 +127,55 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   assert.equal(forged.status, 400);
   assert.equal(forged.body.error.code, 'VALIDATION_ERROR');
 
+  const guestPayload = {
+    showtimeId: showtime.id,
+    seatIds: [seats[0]],
+    combos: [{ productId: product.id, quantity: 2 }],
+    guestInfo: {
+      fullName: 'C05 Guest',
+      email: 'c05-guest@example.invalid',
+      phone: '0901234567',
+    },
+  };
+  const attempt = (payload) => request(app).post('/api/v1/bookings')
+    .set('Idempotency-Key', randomUUID())
+    .send(payload);
+
+  const forgedPrice = await attempt({
+    ...guestPayload,
+    combos: [{ productId: product.id, quantity: 2, unitPriceVnd: 1 }],
+  });
+  assert.equal(forgedPrice.status, 400);
+  const missingProduct = await attempt({
+    ...guestPayload,
+    combos: [{ productId: randomUUID(), quantity: 1 }],
+  });
+  assert.equal(missingProduct.status, 404);
+  assert.equal(missingProduct.body.error.code, 'PRODUCT_NOT_FOUND');
+  await db('products').where({ id: product.id }).update({ price_vnd: -1 });
+  const invalidCatalog = await request(app).get('/api/v1/products');
+  assert.equal(invalidCatalog.status, 500);
+  assert.equal(invalidCatalog.body.error.code, 'INTERNAL_SERVER_ERROR');
+  const invalidProductPrice = await attempt(guestPayload);
+  assert.equal(invalidProductPrice.status, 409);
+  assert.equal(invalidProductPrice.body.error.code, 'PRODUCT_PRICE_INVALID');
+  await db('products').where({ id: product.id }).update({ price_vnd: 49000 });
+  await db('prices').where({ showtime_id: showtime.id }).update({ amount_vnd: -1 });
+  const invalidSeatPrice = await attempt(guestPayload);
+  assert.equal(invalidSeatPrice.status, 409);
+  assert.equal(invalidSeatPrice.body.error.code, 'SEAT_PRICE_NOT_CONFIGURED');
+  await db('prices').where({ showtime_id: showtime.id }).update({ amount_vnd: 2147483647 });
+  const excessiveTotal = await attempt(guestPayload);
+  assert.equal(excessiveTotal.status, 409);
+  assert.equal(excessiveTotal.body.error.code, 'BOOKING_TOTAL_OUT_OF_RANGE');
+  await db('prices').where({ showtime_id: showtime.id }).del();
+  const missingPrice = await attempt(guestPayload);
+  assert.equal(missingPrice.status, 409);
+  assert.equal(missingPrice.body.error.code, 'SEAT_PRICE_NOT_CONFIGURED');
+  assert.equal(Number((await db('bookings').where({ showtime_id: showtime.id }).count('* as n').first()).n), 0);
+  assert.equal((await db('showtime_seats').where({ seat_id: seats[0] }).first()).status, 'available');
+  await db('prices').insert({ showtime_id: showtime.id, seat_type: 'standard', amount_vnd: 85000 });
+
   const guest = await request(app)
     .post('/api/v1/bookings')
     .set('Idempotency-Key', randomUUID())
@@ -150,12 +199,16 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
     .first();
   assert.equal(guestBooking.user_id, null);
   assert.equal(guestBooking.guest_email, 'c05-guest@example.invalid');
+  assert.equal(guestBooking.guest_full_name, 'C05 Guest');
+  assert.equal(guestBooking.guest_phone, '0901234567');
   assert.equal(guestBooking.total_amount_vnd, 183000);
   assert.match(guestBooking.reference_code, /^BK-[0-9A-F-]{36}$/);
 
   const guestSeat = await db('booking_seats')
     .where({ booking_id: guestBooking.id })
     .first();
+  assert.equal(guestSeat.showtime_seat_id,
+    (await db('showtime_seats').where({ showtime_id: showtime.id, seat_id: seats[0] }).first()).id);
   assert.equal(guestSeat.unit_price_vnd, 85000);
   const guestItem = await db('booking_items')
     .where({ booking_id: guestBooking.id })
@@ -163,6 +216,12 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   assert.equal(guestItem.product_id, product.id);
   assert.equal(guestItem.quantity, 2);
   assert.equal(guestItem.unit_price_vnd, 49000);
+
+  await db('prices').where({ showtime_id: showtime.id }).update({ amount_vnd: 105000 });
+  await db('products').where({ id: product.id }).update({ price_vnd: 59000 });
+  assert.equal((await db('booking_seats').where({ id: guestSeat.id }).first()).unit_price_vnd, 85000);
+  assert.equal((await db('booking_items').where({ id: guestItem.id }).first()).unit_price_vnd, 49000);
+  assert.equal((await db('bookings').where({ id: guestBooking.id }).first()).total_amount_vnd, 183000);
 
   const customerBookingResponse = await request(app)
     .post('/api/v1/bookings')
@@ -174,9 +233,10 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
     .send({
       showtimeId: showtime.id,
       seatIds: [seats[1]],
+      combos: [{ productId: product.id.toUpperCase(), quantity: 2 }],
     });
   assert.equal(customerBookingResponse.status, 201);
-  assert.equal(customerBookingResponse.body.data.totalAmountVnd, 85000);
+  assert.equal(customerBookingResponse.body.data.totalAmountVnd, 223000);
   assert.equal(customerBookingResponse.body.data.guestCheckoutToken, null);
   assert.notEqual(
     customerBookingResponse.body.data.referenceCode,
@@ -190,4 +250,22 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   assert.equal(storedCustomerBooking.guest_email, null);
   assert.equal(storedCustomerBooking.guest_full_name, null);
   assert.equal(storedCustomerBooking.guest_phone, null);
+  const customerItem = await db('booking_items')
+    .where({ booking_id: storedCustomerBooking.id }).first();
+  const customerSeat = await db('booking_seats')
+    .where({ booking_id: storedCustomerBooking.id }).first();
+  assert.equal(customerSeat.showtime_seat_id,
+    (await db('showtime_seats').where({ showtime_id: showtime.id, seat_id: seats[1] }).first()).id);
+  assert.equal(customerSeat.unit_price_vnd, 105000);
+  assert.equal(customerItem.product_id, product.id);
+  assert.equal(customerItem.quantity, 2);
+  assert.equal(customerItem.unit_price_vnd, 59000);
+
+  await db('prices').where({ showtime_id: showtime.id }).update({ amount_vnd: 2147483647 });
+  await db('products').where({ id: product.id }).update({ price_vnd: 0 });
+  const maxTotal = await attempt({ ...guestPayload, seatIds: [seats[2]] });
+  assert.equal(maxTotal.status, 201);
+  assert.equal(maxTotal.body.data.totalAmountVnd, 2147483647);
+  const freeItem = await db('booking_items').where({ booking_id: maxTotal.body.data.bookingId }).first();
+  assert.equal(freeItem.unit_price_vnd, 0);
 });

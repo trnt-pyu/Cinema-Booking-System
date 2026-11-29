@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import { createApp } from '../src/app.js';
 import { createBookingSchema } from '../src/modules/booking/booking.schema.js';
 import { BookingService } from '../src/modules/booking/booking.service.js';
 
@@ -90,5 +92,19 @@ describe('C-05 booking creation', () => {
         imageUrl: null,
       }],
     });
+  });
+
+  it('does not log database details when the product catalog fails', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const database = () => { throw new Error('SELECT products; password=secret'); };
+      const response = await request(createApp({ database })).get('/api/v1/products');
+      expect(response.status).toBe(500);
+      expect(response.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+      expect(log).toHaveBeenCalledOnce();
+      expect(log).toHaveBeenCalledWith('PRODUCT_LIST_ERROR');
+    } finally {
+      log.mockRestore();
+    }
   });
 });

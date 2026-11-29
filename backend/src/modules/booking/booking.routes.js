@@ -2,9 +2,9 @@ import { Router } from 'express';
 import {
   createBookingHandler,
   listProductsHandler,
-  listShowtimeSeatsHandler,
   releaseBookingHoldHandler,
 } from './booking.controller.js';
+import { getShowtimeSeatsHandler } from './seat-map.controller.js';
 
 export const bookingRouter = Router();
 

@@ -127,8 +127,8 @@ export async function listProductsHandler(req, res) {
   try {
     const service = new BookingService(new BookingRepository(db));
     return res.json(await service.listProducts());
-  } catch (error) {
-    console.error('PRODUCT_LIST_ERROR', error);
+  } catch {
+    console.error('PRODUCT_LIST_ERROR');
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể tải danh mục sản phẩm.', details: null },
     });

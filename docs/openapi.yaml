@@ -1141,6 +1141,11 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "500":
+          description: Không thể tải danh mục sản phẩm
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/bookings:
     post:
@@ -1180,7 +1185,7 @@ paths:
                   data: { $ref: "#/components/schemas/BookingCreateResult" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "409":
-          description: Suất chiếu không mở bán, ghế đã có người giữ/đã bán, hold hết hạn, hoặc xung đột Idempotency-Key
+          description: Suất chiếu không mở bán, ghế không khả dụng, hold hết hạn, giá không hợp lệ, tổng vượt phạm vi, hoặc xung đột Idempotency-Key
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }

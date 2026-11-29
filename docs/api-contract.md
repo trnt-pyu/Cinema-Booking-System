@@ -459,6 +459,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Ghế đôi:** Khi payload chọn một ghế `seatType = couple`, client phải gửi cả hai ghế trong cặp thông qua `couplePairId`; server đối chiếu trong transaction và từ chối nếu thiếu.
 - **Giá:** `prices.amountVnd` là đơn giá của một ghế theo `seatType` trong suất chiếu; tổng tiền ghế bằng tổng đơn giá từng `seatId` đã chọn (do đó cặp `couple` tính cả hai ghế), cộng `booking_items.unitPriceVnd * quantity`. Client không gửi số tiền.
 - **Snapshot:** Trong một transaction, server khóa giá ghế/combo, ghi `booking_seats.unit_price_vnd`, `booking_items.unit_price_vnd` và `bookings.total_amount_vnd`. Tổng tiền chỉ được tính lại từ database tại lần tạo, không theo giá hoặc tổng tiền request.
+- Giá âm hoặc tổng tiền vượt 2.147.483.647 VND bị từ chối với HTTP 409; thay đổi giá sau khi tạo không làm thay đổi snapshot.
 - **Danh mục combo:** `GET /api/v1/products` trả `productId`, `name`, `priceVnd`, `imageUrl`; Checkout chỉ chọn `productId` và `quantity`.
 - **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.
 - **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` yêu cầu JWT Customer; server chỉ trả dữ liệu khi `bookings.user_id` bằng `userId` trong JWT. Guest dùng luồng OTP D-06, không truy cập API này và không nhận PII qua mã tham chiếu.

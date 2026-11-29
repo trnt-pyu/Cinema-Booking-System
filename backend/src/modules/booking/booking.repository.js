@@ -246,9 +246,13 @@ export class BookingRepository {
         .forUpdate()
         .select(['seat_type', 'amount_vnd']);
       const priceBySeatType = new Map(
-        prices.map((price) => [price.seat_type, Number(price.amount_vnd)]),
+        prices.map((price) => [price.seat_type, price.amount_vnd == null ? null : Number(price.amount_vnd)]),
       );
-      if (seatTypes.some((seatType) => !priceBySeatType.has(seatType))) {
+      if (seatTypes.some((seatType) => (
+        !priceBySeatType.has(seatType)
+        || !Number.isInteger(priceBySeatType.get(seatType))
+        || priceBySeatType.get(seatType) < 0
+      ))) {
         throw new BookingError(
           409,
           'SEAT_PRICE_NOT_CONFIGURED',
@@ -266,12 +270,16 @@ export class BookingRepository {
         }
         const products = await trx('products')
           .whereIn('id', [...quantities.keys()])
+          .orderBy('id')
           .forUpdate()
           .select(['id', 'price_vnd']);
         if (products.length !== quantities.size) {
           throw new BookingError(404, 'PRODUCT_NOT_FOUND', 'Một hoặc nhiều combo không tồn tại.');
         }
         for (const product of products) {
+          if (product.price_vnd == null || !Number.isInteger(Number(product.price_vnd)) || Number(product.price_vnd) < 0) {
+            throw new BookingError(409, 'PRODUCT_PRICE_INVALID', 'Giá combo không hợp lệ.');
+          }
           combos.push({
             product_id: product.id,
             quantity: quantities.get(product.id),
@@ -284,6 +292,9 @@ export class BookingRepository {
         0,
       )
         + combos.reduce((sum, combo) => sum + combo.quantity * Number(combo.unit_price_vnd), 0);
+      if (!Number.isSafeInteger(totalAmountVnd) || totalAmountVnd > 2147483647) {
+        throw new BookingError(409, 'BOOKING_TOTAL_OUT_OF_RANGE', 'Tổng tiền vượt giới hạn cho phép.');
+      }
 
       const { now: createdAt } = await trx.select(trx.raw('clock_timestamp() as now')).first();
       if (new Date(showtime.starts_at) <= createdAt) {

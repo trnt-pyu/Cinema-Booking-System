@@ -444,6 +444,7 @@ sequenceDiagram
 
 - Booking tạo từ các ghế đã kiểm tra trạng thái khả dụng trong cùng transaction giữ ghế. Customer lưu `user_id`; Guest lưu `guest_email`, `guest_full_name`, `guest_phone`.
 - Server khóa các dòng `prices` và `products` đang dùng, tính tổng từ `prices.amount_vnd` và `products.price_vnd`. Giá hoặc `totalAmountVnd` trong request bị từ chối bởi schema.
+- Giá âm bị từ chối; tổng tiền phải nằm trong phạm vi số nguyên PostgreSQL của `bookings.total_amount_vnd` (tối đa 2.147.483.647 VND). Các product được khóa theo ID để tránh đảo thứ tự khóa giữa các suất chiếu.
 - `booking_seats.unit_price_vnd` và `booking_items.unit_price_vnd` là snapshot bất biến tại thời điểm tạo. `bookings.total_amount_vnd` bằng tổng hai nhóm snapshot này.
 - `booking_seats` và `booking_items` chỉ được ghi sau khi mọi seat, product, quantity và price đã được xác thực. Nếu bước sau lỗi, toàn bộ transaction rollback.
 
