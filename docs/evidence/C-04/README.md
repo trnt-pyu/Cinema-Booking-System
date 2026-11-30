@@ -1,13 +1,16 @@
 # C-04 — Seat hold: evidence và bàn giao
 
-## Current PR follow-up — 30/11/2026 — HEAD `dab268a2a0b93571052a80134a0e3fe13e81c07e`
+## Current PR follow-up — 30/11/2026 — code HEAD `e456dbd6f90129f8889609e7ae23fa49f75e14da`
 
 - Booking routes now invoke `optionalAuthenticate` before the controller. Guest fallback is allowed only when the Authorization header is absent; empty/malformed/invalid credentials are rejected.
+- `Cache-Control: no-store` is set in the router before authentication so that early 401/403 responses carry the same cache protection as controller responses.
 - The controller accepts only Customer for customer-owned booking actions and preserves repository/service ownership checks.
-- The C-04 change that bound Access JWTs to `sessionId` has been removed. Auth Service token issuance and refresh behavior have been restored to the current `main` baseline; C-04 does not own a separate refresh-session lifecycle.
-- **A-07 (#91) remains a hard merge dependency.** The current C-04 branch has a compatibility `optionalAuthenticate` export for the pre-A-07 baseline. When A-07 is integrated, retain A-07's database-backed implementation (including `authorization_version`, current role checks and role-restoration protection), then run create/release Booking authorization regressions against it. Do not merge C-04 first or keep duplicate authentication logic.
-- Current CI: [run 46372126575](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46372126575). Current Compose smoke: [run 46372126723](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46372126723). At the time this evidence was updated, both were still running; their results must be checked before acceptance.
-- Added unit/integration coverage for absent versus empty/malformed Authorization and wrong-role Booking requests. No PASS is claimed for the current HEAD until these workflows finish.
+- The C-04 change that bound Access JWTs to `sessionId` has been removed. Auth Service token issuance and refresh behavior are restored to the `main` baseline; C-04 does not own a separate refresh-session lifecycle.
+- **A-07 (#91) remains a hard merge dependency.** The current C-04 branch has a compatibility `optionalAuthenticate` export for the pre-A-07 baseline. When A-07 is integrated, retain A-07's database-backed implementation (including `authorization_version`, current role checks and role-restoration protection), then run create/release Booking regressions against it. Do not merge C-04 first or keep duplicate authentication logic.
+- CI [run 46372430972](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46372430972): **PASS** — backend lint/unit (21 test files), frontend lint/unit/build (23 test files), PostgreSQL integration (49/49), D-06 PostgreSQL integration (1/1), OpenAPI and Compose config validation all passed.
+- Docker Compose Smoke Test [run 46372430955](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46372430955) was still running at the time of this update. Do not claim smoke acceptance until its conclusion is success.
+- The earlier CI failure on code HEAD `dab268a2` was caused by missing `Cache-Control: no-store` on responses returned early by optional auth. The router-level no-store middleware fixed it; this is covered by the passing PostgreSQL regression run above.
+
 
 ## CI pass mới nhất — PR head `8173735`
 
