@@ -26,19 +26,33 @@ export const getShowtimeSeats = (showtimeId) =>
 
 export const getProducts = () => bookingRequest('/products');
 
-export const createBooking = (payload, token) =>
-  bookingRequest('/bookings', { method: 'POST', body: payload, token });
-
-export const processPayment = ({ bookingId, result, token, guestCheckoutToken, idempotencyKey }) =>
-  bookingRequest('/payments/process', {
+export const createBooking = (payload, token, idempotencyKey) =>
+  bookingRequest('/bookings', {
     method: 'POST',
+    body: payload,
     token,
-    headers: {
-      'Idempotency-Key': idempotencyKey,
-      ...(guestCheckoutToken ? { 'X-Guest-Checkout-Token': guestCheckoutToken } : {}),
-    },
-    body: { bookingId, result },
+    headers: { 'Idempotency-Key': idempotencyKey },
   });
+
+export const processPayment = ({
+  bookingId,
+  simulateOutcome,
+  token,
+  guestCheckoutToken,
+  idempotencyKey,
+}) => bookingRequest('/payments/process', {
+  method: 'POST',
+  token,
+  headers: {
+    'Idempotency-Key': idempotencyKey,
+    ...(guestCheckoutToken ? { 'X-Guest-Checkout-Token': guestCheckoutToken } : {}),
+  },
+  body: {
+    bookingId,
+    paymentMethod: 'simulator_card',
+    simulateOutcome,
+  },
+});
 
 export const getCustomerBookings = (token) =>
   bookingRequest('/bookings/me', { token });
