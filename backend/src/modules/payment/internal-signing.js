@@ -1,51 +1,42 @@
 import { Buffer } from 'node:buffer';
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import { z } from 'zod';
+import { createHash, createHmac } from 'node:crypto';
 
-const SIGNATURE_PATTERN = /^[a-f0-9]{64}$/i;
-const uuidSchema = z.uuid();
+const digest = (value) => createHash('sha256').update(value).digest();
 
-export function isInternalSigningSecretConfigured(secret) {
-  return typeof secret === 'string' && Buffer.byteLength(secret, 'utf8') >= 32;
-}
-
-export function signInternalRequest({ body, eventId, timestamp }, secret) {
-  if (!isInternalSigningSecretConfigured(secret)) {
+export function signInternalRequest({
+  body,
+  eventId,
+  timestamp,
+  method,
+  path,
+  source = 'payment-service',
+}, secret) {
+  if (typeof secret !== 'string' || Buffer.byteLength(secret) < 32) {
     throw new Error('INTERNAL_HMAC_SECRET must contain at least 32 bytes.');
   }
-  if (!uuidSchema.safeParse(eventId).success) throw new TypeError('eventId must be a UUID.');
-  const rawBody = Buffer.isBuffer(body) ? body : Buffer.from(String(body), 'utf8');
-  const message = Buffer.concat([
-    Buffer.from(`${timestamp}\n${eventId.toLowerCase()}\n`, 'utf8'),
-    rawBody,
-  ]);
-  return createHmac('sha256', secret).update(message).digest('hex');
-}
-
-export function verifyInternalRequest({ body, eventId, timestamp, signature }, {
-  secret,
-  toleranceSeconds = 300,
-  now = Date.now(),
-} = {}) {
   if (
-    !isInternalSigningSecretConfigured(secret)
-    || !uuidSchema.safeParse(eventId).success
-    || !/^\d{10,13}$/.test(timestamp || '')
-    || !SIGNATURE_PATTERN.test(signature || '')
-  ) return false;
-
-  const timestampMs = Number(timestamp);
-  if (!Number.isSafeInteger(timestampMs) || Math.abs(now - timestampMs) > toleranceSeconds * 1000) {
-    return false;
+    typeof source !== 'string'
+    || !/^[a-z][a-z0-9_-]{0,63}$/.test(source)
+    || typeof eventId !== 'string'
+    || !/^[A-Za-z0-9._:-]{1,128}$/.test(eventId)
+    || typeof timestamp !== 'string'
+    || !/^\d{10}$/.test(timestamp)
+    || !['POST', 'PATCH', 'PUT', 'DELETE'].includes(method)
+    || typeof path !== 'string'
+    || !/^\/internal\/v1\/[A-Za-z0-9/_-]+$/.test(path)
+  ) {
+    throw new TypeError('Invalid D-09 internal event envelope.');
   }
-  const expected = signInternalRequest({ body, eventId, timestamp }, secret);
-  const expectedBuffer = Buffer.from(expected, 'hex');
-  const suppliedBuffer = Buffer.from(signature, 'hex');
-  return expectedBuffer.length === suppliedBuffer.length
-    && timingSafeEqual(expectedBuffer, suppliedBuffer);
-}
-
-export function hashInternalPayload(body) {
   const rawBody = Buffer.isBuffer(body) ? body : Buffer.from(String(body), 'utf8');
-  return createHash('sha256').update(rawBody).digest('hex');
+  const bodyHash = digest(rawBody).toString('hex');
+  const canonical = JSON.stringify([
+    'cinema-internal-v1',
+    source,
+    eventId,
+    timestamp,
+    method,
+    path,
+    bodyHash,
+  ]);
+  return createHmac('sha256', secret).update(canonical).digest('hex');
 }
