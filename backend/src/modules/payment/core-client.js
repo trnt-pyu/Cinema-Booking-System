@@ -9,7 +9,7 @@ export function createCorePaymentClient({
   timeoutMs = 5000,
 } = {}) {
   return {
-    async confirmPayment(paymentResult, { eventId } = {}) {
+    async confirmPayment(paymentResult) {
       if (!baseUrl || !internalApiKey || !internalSigningSecret) {
         throw new PaymentServiceError(
           'CORE_CONFIRMATION_UNAVAILABLE',
@@ -17,20 +17,22 @@ export function createCorePaymentClient({
           503,
         );
       }
-      if (!eventId) {
+
+      const body = JSON.stringify(paymentResult);
+      const source = 'payment-service';
+      const eventId = paymentResult.eventId;
+      if (!eventId || eventId !== paymentResult.paymentId) {
         throw new PaymentServiceError(
-          'CORE_CONFIRMATION_INVALID',
-          'Persisted payment event ID is required',
+          'CORE_EVENT_ID_INVALID',
+          'Persisted Payment event identity is invalid',
           500,
         );
       }
-
-      const path = `/internal/v1/bookings/${paymentResult.bookingId}/payment-result`;
-      const body = JSON.stringify(paymentResult);
+      const path = '/internal/v1/bookings/' + paymentResult.bookingId + '/payment-result';
       const timestamp = Math.floor(Date.now() / 1000).toString();
       const signature = signInternalRequest({
-        body: Buffer.from(body, 'utf8'),
-        source: 'payment-service',
+        body,
+        source,
         eventId,
         timestamp,
         method: 'PATCH',
@@ -39,13 +41,13 @@ export function createCorePaymentClient({
 
       let response;
       try {
-        response = await fetchImpl(`${baseUrl.replace(/\/$/, '')}${path}`, {
+        response = await fetchImpl(baseUrl.replace(/\/$/, '') + path, {
           method: 'PATCH',
           signal: globalThis.AbortSignal.timeout(timeoutMs),
           headers: {
             'Content-Type': 'application/json',
             'X-Internal-Api-Key': internalApiKey,
-            'X-Internal-Source': 'payment-service',
+            'X-Internal-Source': source,
             'X-Internal-Event-Id': eventId,
             'X-Internal-Timestamp': timestamp,
             'X-Internal-Signature': signature,
