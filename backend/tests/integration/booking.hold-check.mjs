@@ -365,6 +365,18 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
         .delete(`/api/v1/bookings/${bookingId}/hold`);
       assert.equal(forbidden.status, 403);
 
+      const configuredSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
+      try {
+        delete process.env.BOOKING_ACCESS_TOKEN_SECRET;
+        const unavailable = await request(app)
+          .delete(`/api/v1/bookings/${bookingId}/hold`)
+          .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
+        assert.equal(unavailable.status, 503);
+        assert.equal(unavailable.body.error.code, 'BOOKING_ACCESS_UNAVAILABLE');
+      } finally {
+        process.env.BOOKING_ACCESS_TOKEN_SECRET = configuredSecret;
+      }
+
       const released = await request(app)
         .delete(`/api/v1/bookings/${bookingId}/hold`)
         .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
@@ -806,10 +818,10 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
       assert.equal(negativeSeat.body.error.code, 'PRICE_INVALID');
       await db('prices').where({ showtime_id: data.showtime.id }).update({ amount_vnd: 85000 });
 
-      await db('products').where({ id: productIds[0] }).update({ price_vnd: -1 });
-      const negative = await send([{ productId: productIds[0], quantity: 1 }]);
-      assert.equal(negative.status, 409);
-      assert.equal(negative.body.error.code, 'PRODUCT_PRICE_INVALID');
+      await assert.rejects(
+        () => db('products').where({ id: productIds[0] }).update({ price_vnd: -1 }),
+        (error) => error.code === '23514',
+      );
 
       const overflow = await send([{ productId: productIds[1], quantity: 1 }]);
       assert.equal(overflow.status, 409);
