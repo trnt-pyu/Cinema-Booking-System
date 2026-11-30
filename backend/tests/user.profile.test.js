@@ -23,9 +23,9 @@ describe('current user profile', () => {
   it('returns 503 when the database is not configured', async () => {
     const app = createApp();
     app.locals.jwtSecret = TEST_JWT_SECRET;
-    const res = await request(app).get('/api/v1/users/me').set('Authorization', bearer({ userId, role: 'customer' }));
+    const res = await request(app).get('/api/v1/users/me').set('Authorization', bearer({ userId: '33333333-3333-4333-8333-333333333333', role: 'customer' }));
     expect(res.status).toBe(503);
-    expect(res.body.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(res.body.error.code).toBe('AUTH_DATABASE_UNAVAILABLE');
     expect(res.body.error.details).toBeNull();
   });
 });
