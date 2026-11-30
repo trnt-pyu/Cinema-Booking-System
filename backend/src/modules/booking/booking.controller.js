@@ -121,3 +121,34 @@ export async function listProductsHandler(req, res) {
     });
   }
 }
+
+
+export async function getCustomerBookingsHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
+  if (!req.user || req.user.role !== 'customer') {
+    return res.status(req.user ? 403 : 401).json({
+      error: {
+        code: req.user ? 'FORBIDDEN_ROLE' : 'UNAUTHORIZED',
+        message: 'Only authenticated Customers can view their booking history.',
+        details: null,
+      },
+    });
+  }
+
+  const db = req.app.locals.db;
+  if (!db) {
+    return res.status(503).json({
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'Booking service is unavailable.', details: null },
+    });
+  }
+
+  try {
+    const service = new BookingService(new BookingRepository(db));
+    return res.status(200).json(await service.listCustomerBookings(req.user.userId));
+  } catch {
+    console.error('CUSTOMER_BOOKING_HISTORY_ERROR');
+    return res.status(500).json({
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Booking history could not be loaded.', details: null },
+    });
+  }
+}
