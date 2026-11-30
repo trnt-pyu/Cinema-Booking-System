@@ -32,11 +32,13 @@ export async function verifyAccessToken(token, secret) {
       algorithms: ['HS256'],
       requiredClaims: ['exp'],
     });
-    if (!payload.userId || !payload.role) return null;
+    if (typeof payload.userId !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(payload.userId) || !['customer', 'staff', 'manager', 'admin'].includes(payload.role)) return null;
+    if (payload.authVersion !== undefined && (!Number.isSafeInteger(payload.authVersion) || payload.authVersion < 0)) return null;
     return {
       userId: payload.userId,
       role: payload.role,
       cinemaId: payload.cinemaId ?? null,
+      authVersion: payload.authVersion ?? 0,
     };
   } catch {
     return null;
@@ -56,18 +58,44 @@ export async function authenticate(req, res, next) {
   }
 
   const authHeader = req.headers.authorization || '';
-  const [scheme, token] = authHeader.split(' ');
-  if (scheme !== 'Bearer' || !token) {
+  const match = /^Bearer (\S+)$/.exec(authHeader);
+  if (!match) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Thiếu access token hoặc token không hợp lệ.');
   }
 
-  const user = await verifyAccessToken(token, secret);
+  const user = await verifyAccessToken(match[1], secret);
   if (!user) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Access token không hợp lệ hoặc đã hết hạn.');
   }
 
+  const db = req.app?.locals?.db;
+  if (!db) {
+    return sendError(res, 503, 'AUTH_DATABASE_UNAVAILABLE', 'Không thể xác minh quyền tài khoản.');
+  }
+  try {
+    const current = await db('users').where({ id: user.userId }).first('role', 'authorization_version');
+    if (!current || current.role !== user.role || (current.authorization_version ?? 0) !== user.authVersion) {
+      return sendError(res, 401, 'UNAUTHORIZED', 'Quyền tài khoản đã thay đổi. Vui lòng đăng nhập lại.');
+    }
+    if (['staff', 'manager'].includes(user.role)) {
+      const assignments = await db('staff_assignments').where({ user_id: user.userId, role: user.role }).orderBy('cinema_id').select('cinema_id');
+      user.cinemaIds = assignments.map((assignment) => assignment.cinema_id);
+      // A single cinema is a safe default; null lets consumers handle multiple assignments.
+      user.cinemaId = user.cinemaIds.length === 1 ? user.cinemaIds[0] : null;
+    }
+  } catch (error) {
+    if (error?.code === '22P02' && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(user.userId))) {
+      return sendError(res, 401, 'UNAUTHORIZED', 'Access token không hợp lệ.');
+    }
+    return sendError(res, 503, 'AUTH_DATABASE_UNAVAILABLE', 'Không thể xác minh quyền tài khoản.');
+  }
   req.user = user;
   return next();
+}
+
+// Guest is allowed only when Authorization is absent; invalid credentials never downgrade to Guest.
+export function optionalAuthenticate(req, res, next) {
+  return req.headers.authorization === undefined ? next() : authenticate(req, res, next);
 }
 
 /**
@@ -81,7 +109,7 @@ export function requireRole(...allowedRoles) {
     if (!allowedRoles.includes(req.user.role)) {
       return sendError(res, 403, 'FORBIDDEN_ROLE', 'Vai trò của bạn không có quyền thực hiện thao tác này.');
     }
-    if (req.user.role === 'manager' && !req.user.cinemaId) {
+    if (req.user.role === 'manager' && !(req.user.cinemaIds?.length || req.user.cinemaId)) {
       return sendError(
         res,
         403,
