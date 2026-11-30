@@ -321,8 +321,7 @@ function CheckoutStep({ products, selected, combos, user, holdMutation, onBack, 
 }
 
 function PaymentStep({ holdSeconds, booking, mutation, onPay }) {
-  const canCheckPendingPayment = holdSeconds === 0
-    && booking.paymentAttempted
+  const canCheckPendingPayment = booking.paymentAttempted
     && ['succeeded', 'failed'].includes(booking.paymentOutcome);
 
   return (
@@ -344,7 +343,7 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay }) {
         <p className="text-sm text-slate-600">Trang này mô phỏng hai kết quả từ cổng thanh toán. Chỉ kết quả thành công được backend xác nhận mới hiển thị vé đã phát hành.</p>
         {canCheckPendingPayment ? (
           <div className="space-y-2">
-            <p className="text-sm text-amber-800">Thời gian giữ ghế đã hết nhưng Payment đã được gửi. Kiểm tra lại bằng cùng Idempotency-Key; không tạo giao dịch mới.</p>
+            <p className="text-sm text-amber-800">Payment đã được gửi. Kiểm tra lại bằng cùng Idempotency-Key; không chọn một kết quả mới hoặc tạo giao dịch khác.</p>
             <Button type="button" block disabled={mutation.isPending} onClick={() => onPay(booking.paymentOutcome)}>
               {mutation.isPending ? 'Đang kiểm tra...' : 'Kiểm tra trạng thái thanh toán'}
             </Button>
