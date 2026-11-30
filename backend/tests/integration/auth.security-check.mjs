@@ -112,12 +112,21 @@ test('A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL', async (t) => {
   const blocker = await db.transaction();
   let attempts;
   try {
-    await blocker('refresh_sessions').where({ token_hash: tokenHash }).forUpdate().first();
+    // refresh() locks the live user row before it locks refresh_sessions.
+    // Block the first serialization point so both refresh requests queue together.
+    await blocker('users').where({ id: concurrentLogin.body.data.userId }).forUpdate().first();
     attempts = [1, 2].map(() => request(app).post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', concurrentCookie).set('X-Session-User', concurrentLogin.body.data.userId).then((res) => res));
     const deadline = Date.now() + 5000;
     let waiting = 0;
     while (Date.now() < deadline) {
-      const result = await db.raw("select count(*)::int as count from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike '%refresh_sessions%'");
+      const result = await db.raw(
+        `select count(*)::int as count
+         from pg_stat_activity
+         where datname = current_database()
+           and wait_event_type = 'Lock'
+           and query ilike '%"users"%'
+           and query ilike '%for update%'`,
+      );
       waiting = result.rows[0].count;
       if (waiting >= 2) break;
       await new Promise((resolve) => setTimeout(resolve, 20));
