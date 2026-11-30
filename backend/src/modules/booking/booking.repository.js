@@ -398,6 +398,35 @@ export class BookingRepository {
     });
   }
 
+  async listCustomerBookings(userId) {
+    return this.db('bookings as b')
+      .join('showtimes as st', 'st.id', 'b.showtime_id')
+      .join('movies as m', 'm.id', 'st.movie_id')
+      .join('rooms as r', 'r.id', 'st.room_id')
+      .join('cinemas as c', 'c.id', 'r.cinema_id')
+      .leftJoin('booking_seats as bs', 'bs.booking_id', 'b.id')
+      .leftJoin('showtime_seats as ss', 'ss.id', 'bs.showtime_seat_id')
+      .leftJoin('seats as s', 's.id', 'ss.seat_id')
+      .where('b.user_id', userId)
+      .orderBy([
+        { column: 'b.created_at', order: 'desc' },
+        { column: 's.row_label', order: 'asc' },
+        { column: 's.seat_number', order: 'asc' },
+      ])
+      .select([
+        'b.id as booking_id',
+        'b.reference_code',
+        'b.status',
+        'b.total_amount_vnd',
+        'st.starts_at',
+        'm.title as movie_title',
+        'c.name as cinema_name',
+        'r.name as room_name',
+        's.row_label',
+        's.seat_number',
+      ]);
+  }
+
   async listProducts() {
     return this.db('products')
       .orderBy('name', 'asc')
