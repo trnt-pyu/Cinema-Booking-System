@@ -5,7 +5,8 @@ exports.up = async function (knex) {
     t.uuid('event_id').notNullable().unique();
     t.jsonb('payload').notNullable();
     t.string('status', 24).notNullable().defaultTo('pending');
-    t.integer('attempts').notNullable().defaultTo(0);\n    t.uuid('lease_token').nullable();
+    t.integer('attempts').notNullable().defaultTo(0);
+    t.uuid('lease_token').nullable();
     t.timestamp('next_attempt_at', { useTz: true }).notNullable().defaultTo(knex.fn.now());
     t.string('last_error', 100).nullable();
     t.timestamp('created_at', { useTz: true }).notNullable().defaultTo(knex.fn.now());
