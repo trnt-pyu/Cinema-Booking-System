@@ -5,6 +5,7 @@ import { bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
 import { createGuestCheckoutToken } from '../src/modules/payment/guest-checkout-token.js';
 
 const BOOKING_ID = '44444444-4444-4444-8444-444444444444';
+const STAFF_ID = '66666666-6666-4666-8666-666666666666';
 
 describe('Payment API authorization and validation', () => {
   let app;
@@ -13,6 +14,15 @@ describe('Payment API authorization and validation', () => {
     app = createPaymentApp();
     app.locals.jwtSecret = TEST_JWT_SECRET;
     app.locals.paymentSimulatorEnabled = true;
+    app.locals.db = () => ({
+      where: ({ id }) => ({
+        first: async () => ({
+          id,
+          role: id === STAFF_ID ? 'staff' : 'customer',
+          authorization_version: 0,
+        }),
+      }),
+    });
   });
 
   it('rejects a payment request without customer or guest credentials', async () => {
@@ -47,7 +57,7 @@ describe('Payment API authorization and validation', () => {
   it('rejects non-customer access tokens', async () => {
     const response = await request(app)
       .post('/api/v1/payments/process')
-      .set('Authorization', bearer({ role: 'admin' }))
+      .set('Authorization', bearer({ userId: STAFF_ID, role: 'staff' }))
       .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
 
     expect(response.status).toBe(403);
