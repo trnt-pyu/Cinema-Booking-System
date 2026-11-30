@@ -269,3 +269,33 @@ describe('strict Bearer header parsing', () => {
     }
   });
 });
+
+
+describe('optionalAuthenticate (Guest fallback rules)', () => {
+  function optionalApp() {
+    const app = express();
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    app.post('/booking', optionalAuthenticate, (req, res) => {
+      res.json({ role: req.user?.role ?? 'guest' });
+    });
+    return app;
+  }
+
+  it('allows Guest only when Authorization is absent', async () => {
+    const response = await request(optionalApp()).post('/booking');
+    expect(response.status).toBe(200);
+    expect(response.body.role).toBe('guest');
+  });
+
+  it('rejects an empty Authorization header instead of downgrading to Guest', async () => {
+    const response = await request(optionalApp()).post('/booking').set('Authorization', '');
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects malformed and invalid Bearer credentials instead of downgrading to Guest', async () => {
+    for (const authorization of ['Basic abc', 'Bearer', 'Bearer invalid']) {
+      const response = await request(optionalApp()).post('/booking').set('Authorization', authorization);
+      expect(response.status).toBe(401);
+    }
+  });
+});
