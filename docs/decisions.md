@@ -79,7 +79,7 @@ Hệ thống chính thức chốt phân chia 3 dịch vụ Express độc lập:
   ```
 - **Khắc phục lệch route Auth:** Thống nhất endpoint đăng ký/đăng nhập chuẩn là `POST /api/v1/auth/register` và `POST /api/v1/auth/login`. Mã nguồn `backend/src/modules/auth/auth.routes.js` đã đồng bộ với tài liệu.
 - **Thông số JWT & Session:**
-  - **Access Token TTL:** 15 phút (chứa `userId`, `role`, `cinemaId`; phân quyền thực tế của Staff/Manager đa rạp đối chiếu live `staff_assignments` / `cinemaIds` theo thiết kế tích hợp A-07/D-07).
+  - **Access Token TTL:** 15 phút (chứa `userId`, `role`, `authVersion`; claim `cinemaId` là tương thích cũ, không cấp phạm vi rạp). Phân công rạp được lấy từ database ở mỗi protected request.
   - **Refresh Token TTL:** 7 ngày (lưu trong DB với cơ chế Refresh Token Rotation; thu hồi token cũ ngay khi sinh token mới).
 - **Logout:** Xác thực bằng cookie `HttpOnly` (`cinema_refresh`), header `X-Session-User` và `Origin`/`Referer` khớp `FRONTEND_ORIGIN`, không yêu cầu Bearer Access Token; được khai báo public trong contract và OpenAPI.
 - **Email verification code:** Chỉ lưu HMAC-SHA256 của mã (`code_hash`) với pepper cấu hình qua `AUTH_VERIFICATION_PEPPER`; mã gốc chỉ gửi cho người dùng. Nếu chưa cấu hình bộ gửi email (`sendVerificationCode`), đăng ký trả `503 NOTIFICATION_UNAVAILABLE` thay vì tạo tài khoản mà không gửi mã.
@@ -150,7 +150,7 @@ Một Issue phát triển chỉ được chuyển sang **Done** khi đáp ứng 
 | R-03 | Quan hệ FK giữa các module | Đã kiểm soát | Giữ module Ticket tại Core Service để đảm bảo toàn vẹn dữ liệu FK | C/D |
 | R-04 | Cơ chế giữ ghế và chống trùng | **Đã thống nhất** | TTL 10 phút, kiểm tra nguyên tử tại DB, ghế đôi theo cặp | C |
 | R-05 | Tích hợp Booking → Payment → Ticket | **Đã thống nhất** | Đã chốt luồng 4 bước và header `X-Internal-Api-Key` | C/D |
-| R-06 | Phân quyền RBAC và Cinema scope | **Đang tích hợp (A-07 & D-07)** | Role B (`showtime`, `report`, Admin UI) đã kiểm tra scope trên server; cơ chế live RBAC đa rạp từ `staff_assignments` (`cinemaIds`) đang hoàn thiện tại PR `#91` (`A-07`) và PR `#88` (`D-07`, chờ review/merge) | A/B/D |
+| R-06 | Phân quyền RBAC và Cinema scope | Đang triển khai | JWT 15m kèm authVersion; Staff/Manager bị ràng buộc phân công rạp hiện tại trong database. D-07 (`#88`) đã merge vào main | A/B/D |
 | R-07 | Kiểm thử, Cloud và Bằng chứng | **Đang triển khai & tích hợp** | Đã có staging Render & smoke evidence tại PR `#97` (`D-08`) và logging/security hardening tại PR `#98` (`D-09`), chờ hợp nhất và nghiệm thu E2E (`D-10` `#99`) | A/B/C/D |
 | R-08 | Phân công và Estimate | **Đang chốt kế hoạch 28 ngày** | `docs/roles.md` đã ghi nhận đủ 4 thành viên; Role D & Role B đã xác nhận khung kế hoạch **28 ngày**, chờ Role A & Role C xác nhận đồng bộ tại `#43`/`#100` | Cả nhóm |
 | R-09 | Sửa chung file gây conflict | Đã kiểm soát | Chia nhánh theo Issue, review kỹ trước khi merge | Cả nhóm |

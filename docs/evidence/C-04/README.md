@@ -1,6 +1,16 @@
 # C-04 — Seat hold: evidence và bàn giao
 
-## Current PR follow-up — 30/11/2026 — code HEAD `e456dbd6f90129f8889609e7ae23fa49f75e14da`
+## Cập nhật PR sau khi đồng bộ A-07 — 30/11/2026
+
+- Đã merge A-07 head `48d7fac` vào nhánh C-04 và giữ nguyên shared database-backed `authenticate`/`optionalAuthenticate`, gồm live role và `authorization_version`; không còn compatibility auth riêng của C-04.
+- Đã bổ sung giới hạn nguyên tử 20 ghế hold đang hoạt động theo Customer hoặc guest email (case-insensitive) để một owner không thể chia request và giữ cả suất.
+- PostgreSQL advisory lock theo owner bảo toàn quota khi có request đồng thời; idempotent replay không tiêu thêm quota.
+- `docker-compose.yml` truyền `BOOKING_ACCESS_TOKEN_SECRET`, nên Guest checkout có cùng cấu hình ở môi trường Compose.
+- Lỗi 500 chỉ log event, `error.name` và `error.code`; không log payload, JWT, guest PII hoặc token.
+- Validation local: backend lint PASS (chỉ cảnh báo có sẵn trong `coverage/`), backend unit 201/201 PASS; frontend lint, 153/153 test và build PASS; OpenAPI syntax và `docker compose config --quiet` PASS.
+- PostgreSQL integration chưa chạy lại trong phiên local này vì Docker daemon không khả dụng. Cần CI rerun trên head được push để xác nhận full suite sau merge A-07 và quota mới.
+
+## Earlier PR follow-up — 30/11/2026 — code HEAD `e456dbd6f90129f8889609e7ae23fa49f75e14da`
 
 - Booking routes now invoke `optionalAuthenticate` before the controller. Guest fallback is allowed only when the Authorization header is absent; empty/malformed/invalid credentials are rejected.
 - `Cache-Control: no-store` is set in the router before authentication so that early 401/403 responses carry the same cache protection as controller responses.

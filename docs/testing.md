@@ -254,7 +254,8 @@ Test dùng nhiều kết nối PostgreSQL và HTTP request để kiểm tra:
 - cleanup khóa Booking trước ghế để tương thích với hủy/confirm;
 - chỉ giữ ghế đúng phòng khi suất `on_sale` và chưa đến giờ chiếu, kể cả khi chờ khóa;
 - lỗi combo/product hoặc lỗi phát hành guest token sau khi ghi đều rollback Booking và thay đổi seat.
-- JWT Customer được đối chiếu live với user và refresh session; account/role/session stale bị từ chối;
+- JWT Customer được đối chiếu live với user và authorization version theo A-07; token stale bị từ chối;
+- Cùng guest email không được vượt 20 ghế đang giữ; check không phân biệt chữ hoa/thường và các hold hết hạn không tiêu quota;
 - Guest capability không thể hủy Customer booking và token sai booking/signature/scope/hết hạn bị từ chối;
 - duplicate product, giá âm và tổng tiền overflow trả lỗi nghiệp vụ thay vì `500`;
 - snapshot booking thấy đúng giá đã commit khi chờ price lock, và rollback nếu tổng tiền không hợp lệ.

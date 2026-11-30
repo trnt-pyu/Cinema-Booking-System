@@ -23,6 +23,15 @@ function sendBookingError(res, error) {
   return null;
 }
 
+function logUnexpectedBookingError(event, error, req) {
+  const details = { event, errorName: error?.name, errorCode: error?.code };
+  if (req.log?.error) {
+    req.log.error(details, 'Unexpected booking failure');
+  } else {
+    console.error(event, details);
+  }
+}
+
 export async function createBookingHandler(req, res) {
   res.set('Cache-Control', 'no-store');
   const parsed = createBookingSchema.safeParse(req.body);
@@ -64,7 +73,7 @@ export async function createBookingHandler(req, res) {
   } catch (error) {
     const handled = sendBookingError(res, error);
     if (handled) return handled;
-    console.error('BOOKING_CREATE_ERROR');
+    logUnexpectedBookingError('BOOKING_CREATE_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
     });
@@ -97,7 +106,7 @@ export async function releaseBookingHoldHandler(req, res) {
   } catch (error) {
     const handled = sendBookingError(res, error);
     if (handled) return handled;
-    console.error('BOOKING_HOLD_RELEASE_ERROR');
+    logUnexpectedBookingError('BOOKING_HOLD_RELEASE_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
     });

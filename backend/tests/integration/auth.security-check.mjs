@@ -25,7 +25,6 @@ app.locals.authService = createAuthService(db, {
 const password = 'Password1';
 const origin = 'http://localhost:5173';
 const cookieOf = (res) => res.headers['set-cookie'][0].split(';')[0];
-const cookieValue = (cookie) => decodeURIComponent(cookie.split('=')[1]);
 function passwordHash() {
   const salt = 'a04-salt';
   return `scrypt$${salt}$${crypto.scryptSync(password, salt, 64).toString('hex')}`;
@@ -103,26 +102,24 @@ test('A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL', async (t) => {
     .set('Origin', origin).set('Cookie', cookieOf(otherLogin)).set('X-Session-User', otherLogin.body.data.userId);
   assert.equal(otherSurvives.status, 200);
 
-  // Queue two uses of the same token behind a row lock to force concurrent replay.
+  // Queue two uses of the same token behind the user lock to force concurrent replay.
   const concurrentLogin = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email: customerEmail, password });
   assert.equal(concurrentLogin.status, 200);
   const concurrentCookie = cookieOf(concurrentLogin);
-  const concurrentToken = cookieValue(concurrentCookie);
-  const tokenHash = crypto.createHash('sha256').update(concurrentToken).digest('hex');
   const blocker = await db.transaction();
   let attempts;
   try {
-    await blocker('refresh_sessions').where({ token_hash: tokenHash }).forUpdate().first();
+    await blocker('users').where({ id: concurrentLogin.body.data.userId }).forUpdate().first();
     attempts = [1, 2].map(() => request(app).post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', concurrentCookie).set('X-Session-User', concurrentLogin.body.data.userId).then((res) => res));
     const deadline = Date.now() + 5000;
     let waiting = 0;
     while (Date.now() < deadline) {
-      const result = await db.raw("select count(*)::int as count from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike '%refresh_sessions%'");
+      const result = await db.raw("select count(*)::int as count from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and query ilike '%users%'");
       waiting = result.rows[0].count;
       if (waiting >= 2) break;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    assert.ok(waiting >= 2, 'both refresh requests should wait for the session lock');
+    assert.ok(waiting >= 2, 'both refresh requests should wait for the user lock');
   } finally {
     await blocker.commit();
   }
