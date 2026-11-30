@@ -127,7 +127,7 @@ describe('Booking and payment UI', () => {
     await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
 
     await user.click(await screen.findByRole('button', { name: 'Thanh toán thành công' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('đang chờ Core xác nhận');
+    expect((await screen.findByRole('alert')).textContent).toContain('đang chờ Core xác nhận');
     expect(screen.queryByRole('heading', { name: 'Booking đã được xác nhận' })).toBeNull();
     const retry = await screen.findByRole('button', { name: 'Kiểm tra trạng thái thanh toán' });
     await user.click(retry);
