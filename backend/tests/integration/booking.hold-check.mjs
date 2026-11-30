@@ -409,6 +409,31 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
       assert.equal(created.headers['cache-control'], 'no-store');
       const bookingId = created.body.data.bookingId;
       const url = `/api/v1/bookings/${bookingId}/hold`;
+
+      const emptyBearerOnRelease = await request(app).delete(url)
+        .set('Authorization', '')
+        .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
+      assert.equal(emptyBearerOnRelease.status, 401);
+      assert.equal(emptyBearerOnRelease.headers['cache-control'], 'no-store');
+
+      const emptyBearerOnCreate = await request(app).post('/api/v1/bookings')
+        .set('Authorization', '')
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          showtimeId: data.showtime.id,
+          seatIds: data.seats,
+          guestInfo: { fullName: 'C05 Guest', email: 'empty-auth@example.invalid', phone: '0901234567' },
+        });
+      assert.equal(emptyBearerOnCreate.status, 401);
+      assert.equal(emptyBearerOnCreate.headers['cache-control'], 'no-store');
+
+      const malformedBearer = await request(app).post('/api/v1/bookings')
+        .set('Authorization', 'Basic not-a-bearer')
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(malformedBearer.status, 401);
+      assert.equal(malformedBearer.headers['cache-control'], 'no-store');
+
       const future = Math.floor(Date.now() / 1000) + 600;
       const tokens = [
         guestToken(randomUUID(), future),
