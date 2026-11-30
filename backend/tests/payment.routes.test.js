@@ -14,15 +14,26 @@ describe('Payment API authorization and validation', () => {
     app = createPaymentApp();
     app.locals.jwtSecret = TEST_JWT_SECRET;
     app.locals.paymentSimulatorEnabled = true;
-    app.locals.db = () => ({
-      where: ({ id }) => ({
-        first: async () => ({
-          id,
-          role: id === STAFF_ID ? 'staff' : 'customer',
-          authorization_version: 0,
+    app.locals.db = (table) => {
+      if (table === 'staff_assignments') {
+        return {
+          where: () => ({
+            orderBy: () => ({
+              select: async () => [],
+            }),
+          }),
+        };
+      }
+      return {
+        where: ({ id }) => ({
+          first: async () => ({
+            id,
+            role: id === STAFF_ID ? 'staff' : 'customer',
+            authorization_version: 0,
+          }),
         }),
-      }),
-    });
+      };
+    };
   });
 
   it('rejects a payment request without customer or guest credentials', async () => {
