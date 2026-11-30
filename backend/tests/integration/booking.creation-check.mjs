@@ -16,7 +16,7 @@ const db = knex({ client: 'pg', connection, pool: { min: 0, max: 6 } });
 const app = createApp({ database: db });
 app.locals.jwtSecret = TEST_JWT_SECRET;
 const originalBookingSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
-process.env.BOOKING_ACCESS_TOKEN_SECRET = 'c05-integration-secret-at-least-32-bytes';
+process.env.BOOKING_ACCESS_TOKEN_SECRET = 'c05-integration-secret';
 
 test('C-05: product catalog, guest/customer booking and server-calculated snapshots', async (t) => {
   const tag = randomUUID();
