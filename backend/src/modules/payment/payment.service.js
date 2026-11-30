@@ -122,6 +122,7 @@ function toConfirmationPayload(payment) {
   return {
     bookingId: payment.booking_id,
     paymentId: payment.id,
+    eventId: payment.event_id || payment.id,
     providerReference: payment.provider_reference,
     status: payment.status,
     amountVnd: Number(payment.amount_vnd),
