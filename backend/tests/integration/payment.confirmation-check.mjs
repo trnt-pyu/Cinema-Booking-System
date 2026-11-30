@@ -226,7 +226,7 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
         paidAt: null,
       });
     assert.equal(response.status, 401);
-    assert.equal(response.body.error.code, 'INVALID_INTERNAL_SIGNATURE');
+    assert.equal(response.body.error.code, 'INVALID_SIGNATURE');
     assert.equal((await db('bookings').where({ id: failed.bookingId }).first()).status, 'pending');
   });
 
