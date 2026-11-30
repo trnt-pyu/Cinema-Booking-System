@@ -4,6 +4,7 @@ import { createCorePaymentClient } from '../src/modules/payment/core-client.js';
 const payment = {
   bookingId: '44444444-4444-4444-8444-444444444444',
   paymentId: '55555555-5555-4555-8555-555555555555',
+  eventId: '55555555-5555-4555-8555-555555555555',
   status: 'succeeded',
   amountVnd: 85000,
   providerReference: 'SIM_PAY_test',
@@ -32,8 +33,9 @@ describe('Core payment-result client', () => {
         headers: {
           'Content-Type': 'application/json',
           'X-Internal-Api-Key': 'internal-test-key',
+          'X-Internal-Source': 'payment-service',
           'X-Internal-Event-Id': payment.paymentId,
-          'X-Internal-Timestamp': expect.any(String),
+          'X-Internal-Timestamp': expect.stringMatching(/^\d{10}$/),
           'X-Internal-Signature': expect.stringMatching(/^[a-f0-9]{64}$/),
         },
       }),
