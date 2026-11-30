@@ -11,8 +11,8 @@ function getSecret(req) {
 }
 
 /**
- * Verify token integrity and claims only. Authorization is performed by
- * authenticate()/optionalAuthenticate() against the current database state.
+ * Verify token integrity and claims only. The shared live authorization policy
+ * (including authorization_version) is supplied by A-07 when integrated.
  */
 export async function verifyAccessToken(token, secret) {
   if (!token || !secret) return null;
