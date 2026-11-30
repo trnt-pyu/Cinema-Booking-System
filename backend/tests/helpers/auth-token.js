@@ -24,6 +24,7 @@ export function signTestToken(
     role,
     cinemaId,
     sessionId,
+    authVersion = 0,
     iss: JWT_ISSUER,
     aud: JWT_AUDIENCE,
     exp: Math.floor(Date.now() / 1000) + expiresInSeconds,
