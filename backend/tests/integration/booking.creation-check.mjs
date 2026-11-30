@@ -243,6 +243,33 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
     guest.body.data.referenceCode,
   );
 
+  const historyResponse = await request(app)
+    .get('/api/v1/bookings/me')
+    .set('Authorization', `Bearer ${signTestToken({ userId: customer.id, role: 'customer' })}`);
+  assert.equal(historyResponse.status, 200);
+  assert.equal(historyResponse.body.data.length, 1);
+  assert.deepEqual(historyResponse.body.data[0], {
+    bookingId: customerBookingResponse.body.data.bookingId,
+    referenceCode: customerBookingResponse.body.data.referenceCode,
+    status: 'pending',
+    totalAmountVnd: 223000,
+    startsAt: new Date((await db('showtimes').where({ id: showtime.id }).first()).starts_at).toISOString(),
+    movieTitle: `C05 movie ${tag}`,
+    cinemaName: `C05 ${tag}`,
+    roomName: `C05 room ${tag}`,
+    seats: ['A2'],
+  });
+
+  const staffHistory = await request(app)
+    .get('/api/v1/bookings/me')
+    .set('Authorization', `Bearer ${signTestToken({ userId: customer.id, role: 'staff' })}`);
+  assert.equal(staffHistory.status, 401);
+  assert.equal(staffHistory.body.error.code, 'UNAUTHORIZED');
+
+  const guestHistory = await request(app).get('/api/v1/bookings/me');
+  assert.equal(guestHistory.status, 401);
+
+
   const storedCustomerBooking = await db('bookings')
     .where({ id: customerBookingResponse.body.data.bookingId })
     .first();
