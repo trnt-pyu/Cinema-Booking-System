@@ -21,8 +21,7 @@ async function bookingRequest(path, { method = 'GET', body, token, headers = {} 
   return result.data;
 }
 
-export const getShowtimeSeats = (showtimeId) =>
-  bookingRequest(`/showtimes/${encodeURIComponent(showtimeId)}/seats`);
+export { getShowtimeSeats } from './seat-map.api.js';
 
 export const getProducts = () => bookingRequest('/products');
 
