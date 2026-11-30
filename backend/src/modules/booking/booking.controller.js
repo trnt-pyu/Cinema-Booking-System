@@ -5,14 +5,26 @@ import {
   createBookingSchema,
   idempotencyKeySchema,
 } from './booking.schema.js';
-import { AuthError, authenticateOptionalBearer } from '../../middleware/auth.middleware.js';
+import { optionalAuthenticate } from '../../middleware/auth.middleware.js';
 
-async function optionalCustomer(req) {
-  return authenticateOptionalBearer(req, ['customer']);
+async function optionalCustomer(req, res) {
+  const outcome = await new Promise((resolve, reject) => {
+    optionalAuthenticate(req, res, (error) => {
+      if (error) reject(error);
+      else resolve('next');
+    });
+    if (res.headersSent) resolve('responded');
+  });
+  if (outcome !== 'next') return { responded: true };
+  if (!req.user) return { customer: null };
+  if (req.user.role !== 'customer') {
+    return { error: new BookingError(401, 'UNAUTHORIZED', 'Tài khoản không có quyền đặt vé với vai trò Customer.') };
+  }
+  return { customer: { userId: req.user.userId, role: req.user.role } };
 }
 
 function sendBookingError(res, error) {
-  if (error instanceof AuthError || error instanceof BookingError) {
+  if (error instanceof BookingError) {
     return res.status(error.status).json({
       error: { code: error.code, message: error.message, details: null },
     });
@@ -44,7 +56,9 @@ export async function createBookingHandler(req, res) {
   }
 
   try {
-    const customer = await optionalCustomer(req);
+    const auth = await optionalCustomer(req, res);
+    if (auth.responded) return undefined;
+    if (auth.error) return sendBookingError(res, auth.error);
     const idempotency = idempotencyKeySchema.safeParse(req.get('Idempotency-Key'));
     if (!idempotency.success) {
       return res.status(400).json({
@@ -56,7 +70,7 @@ export async function createBookingHandler(req, res) {
       });
     }
     const service = new BookingService(new BookingRepository(db));
-    const body = await service.createBooking(parsed.data, customer, idempotency.data);
+    const body = await service.createBooking(parsed.data, auth.customer, idempotency.data);
     return res.status(201).json(body);
   } catch (error) {
     const handled = sendBookingError(res, error);
@@ -84,10 +98,12 @@ export async function releaseBookingHoldHandler(req, res) {
   }
 
   try {
-    const customer = await optionalCustomer(req);
+    const auth = await optionalCustomer(req, res);
+    if (auth.responded) return undefined;
+    if (auth.error) return sendBookingError(res, auth.error);
     const service = new BookingService(new BookingRepository(db));
     const body = await service.releaseBookingHold(parsed.data.id, {
-      customer,
+      customer: auth.customer,
       guestCheckoutToken: req.get('X-Guest-Checkout-Token'),
     });
     return res.json(body);
