@@ -9,7 +9,7 @@ export function createCorePaymentClient({
   timeoutMs = 5000,
 } = {}) {
   return {
-    async confirmPayment(paymentResult) {
+    async confirmPayment(paymentResult, { eventId } = {}) {
       if (!baseUrl || !internalApiKey || !internalSigningSecret) {
         throw new PaymentServiceError(
           'CORE_CONFIRMATION_UNAVAILABLE',
@@ -17,32 +17,41 @@ export function createCorePaymentClient({
           503,
         );
       }
+      if (!eventId) {
+        throw new PaymentServiceError(
+          'CORE_CONFIRMATION_INVALID',
+          'Persisted payment event ID is required',
+          500,
+        );
+      }
 
+      const path = `/internal/v1/bookings/${paymentResult.bookingId}/payment-result`;
       const body = JSON.stringify(paymentResult);
-      const timestamp = Date.now().toString();
-      const eventId = paymentResult.paymentId.toLowerCase();
+      const timestamp = Math.floor(Date.now() / 1000).toString();
       const signature = signInternalRequest({
-        body,
-        timestamp,
+        body: Buffer.from(body, 'utf8'),
+        source: 'payment-service',
         eventId,
+        timestamp,
+        method: 'PATCH',
+        path,
       }, internalSigningSecret);
+
       let response;
       try {
-        response = await fetchImpl(
-          `${baseUrl.replace(/\/$/, '')}/internal/v1/bookings/${paymentResult.bookingId}/payment-result`,
-          {
-            method: 'PATCH',
-            signal: globalThis.AbortSignal.timeout(timeoutMs),
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Internal-Api-Key': internalApiKey,
-              'X-Internal-Event-Id': eventId,
-              'X-Internal-Timestamp': timestamp,
-              'X-Internal-Signature': signature,
-            },
-            body,
+        response = await fetchImpl(`${baseUrl.replace(/\/$/, '')}${path}`, {
+          method: 'PATCH',
+          signal: globalThis.AbortSignal.timeout(timeoutMs),
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Internal-Api-Key': internalApiKey,
+            'X-Internal-Source': 'payment-service',
+            'X-Internal-Event-Id': eventId,
+            'X-Internal-Timestamp': timestamp,
+            'X-Internal-Signature': signature,
           },
-        );
+          body,
+        });
       } catch {
         throw new PaymentServiceError(
           'CORE_CONFIRMATION_UNAVAILABLE',
