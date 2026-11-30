@@ -129,7 +129,7 @@ function toConfirmationPayload(payment) {
   };
 }
 
-async function confirmWithCore(coreClient, payload) {
+async function confirmWithCore(coreClient, payload, eventId) {
   if (!coreClient || typeof coreClient.confirmPayment !== 'function') {
     throw new PaymentServiceError(
       'CORE_CONFIRMATION_UNAVAILABLE',
@@ -138,7 +138,7 @@ async function confirmWithCore(coreClient, payload) {
     );
   }
   try {
-    const confirmation = await coreClient.confirmPayment(payload);
+    const confirmation = await coreClient.confirmPayment(payload, { eventId });
     const expectedStatus = payload.status === 'succeeded' ? 'confirmed' : 'cancelled';
     if (
       confirmation?.bookingId !== payload.bookingId
@@ -230,6 +230,7 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
     return {
       payment,
       payload: outbox.payload || toConfirmationPayload(payment),
+      eventId: outbox.event_id,
       leaseToken,
     };
   });
@@ -243,7 +244,7 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
   }
 
   try {
-    await confirmWithCore(coreClient, lease.payload);
+    await confirmWithCore(coreClient, lease.payload, lease.eventId);
     await database('payment_confirmation_outbox')
       .where({
         payment_id: paymentId,
