@@ -10,8 +10,9 @@ function sendError(res, status, code, message) {
 }
 
 export async function requirePaymentActor(req, res, next) {
-  const authorization = req.get('Authorization');
-  if (authorization) {
+  const hasAuthorization = Object.prototype.hasOwnProperty.call(req.headers, 'authorization');
+  if (hasAuthorization) {
+    const authorization = req.headers.authorization ?? '';
     const match = /^Bearer ([^\s]+)$/.exec(authorization);
     if (!match) return sendError(res, 401, 'UNAUTHORIZED', 'Invalid access token.');
 
