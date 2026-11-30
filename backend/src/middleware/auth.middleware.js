@@ -73,8 +73,15 @@ export async function authenticate(req, res, next) {
     return sendError(res, 503, 'AUTH_DATABASE_UNAVAILABLE', 'Không thể xác minh quyền tài khoản.');
   }
   try {
-    const current = await db('users').where({ id: user.userId }).first('role', 'authorization_version');
-    if (!current || current.role !== user.role || (current.authorization_version ?? 0) !== user.authVersion) {
+    const current = await db('users')
+      .where({ id: user.userId })
+      .first('role', 'authorization_version', 'email_verified');
+    if (
+      !current
+      || current.role !== user.role
+      || current.email_verified === false
+      || (current.authorization_version ?? 0) !== user.authVersion
+    ) {
       return sendError(res, 401, 'UNAUTHORIZED', 'Quyền tài khoản đã thay đổi. Vui lòng đăng nhập lại.');
     }
     if (['staff', 'manager'].includes(user.role)) {
