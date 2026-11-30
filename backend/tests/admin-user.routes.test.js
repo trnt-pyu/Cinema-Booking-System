@@ -10,7 +10,7 @@ function appWithFailure(failAt) {
       first: async () => {
         userReads += 1;
         if (failAt === 'authorization' && userReads === 2) throw new Error('database offline');
-        return { role: 'admin' };
+        return { role: 'admin', email_verified: true, authorization_version: 0 };
       },
     }),
     select: () => ({ orderBy: () => ({ limit: () => ({ offset: async () => {

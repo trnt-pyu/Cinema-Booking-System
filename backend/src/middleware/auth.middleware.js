@@ -45,10 +45,11 @@ export async function authenticate(req, res, next) {
   }
 
   const authHeader = req.headers.authorization || '';
-  const [scheme, token] = authHeader.split(' ');
-  if (scheme !== 'Bearer' || !token) {
+  const bearer = /^Bearer ([^\s]+)$/.exec(authHeader);
+  if (!bearer) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Thiếu access token hoặc token không hợp lệ.');
   }
+  const token = bearer[1];
 
   const user = await verifyAccessToken(token, secret);
   if (!user) {
@@ -60,8 +61,15 @@ export async function authenticate(req, res, next) {
     return sendError(res, 503, 'AUTH_DATABASE_UNAVAILABLE', 'Không thể xác minh quyền tài khoản.');
   }
   try {
-    const current = await db('users').where({ id: user.userId }).first('role', 'authorization_version');
-    if (!current || current.role !== user.role || (current.authorization_version ?? 0) !== user.authVersion) {
+    const current = await db('users')
+      .where({ id: user.userId })
+      .first('role', 'email_verified', 'authorization_version');
+    if (
+      !current
+      || !current.email_verified
+      || current.role !== user.role
+      || (current.authorization_version ?? 0) !== user.authVersion
+    ) {
       return sendError(res, 401, 'UNAUTHORIZED', 'Quyền tài khoản đã thay đổi. Vui lòng đăng nhập lại.');
     }
     if (['staff', 'manager'].includes(user.role)) {
