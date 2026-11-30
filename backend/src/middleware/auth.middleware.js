@@ -51,7 +51,7 @@ export async function verifyAccessToken(token, secret) {
 export async function authenticateOptionalBearer(req, allowedRoles) {
   if (req.headers.authorization === undefined) return null;
   const authHeader = String(req.headers.authorization);
-  const match = /^Bearer ([^\\s]+)$/.exec(authHeader);
+  const match = /^Bearer (\S+)$/.exec(authHeader);
   if (!match) {
     throw new AuthError(401, 'UNAUTHORIZED', 'Thiếu access token hoặc token không hợp lệ.');
   }
@@ -109,7 +109,7 @@ export async function authenticateOptionalBearer(req, allowedRoles) {
 
 export async function optionalAuthenticate(req, res, next) {
   try {
-    const user = await authenticateOptionalBearer(req, ['customer']);
+    const user = await authenticateOptionalBearer(req, ['customer', 'staff', 'manager', 'admin']);
     if (user) req.user = user;
     return next();
   } catch (error) {
