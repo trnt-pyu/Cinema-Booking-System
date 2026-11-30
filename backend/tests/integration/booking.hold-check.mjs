@@ -261,7 +261,7 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
         .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
       assert.equal(invalidBearer.status, 401);
       assert.equal(invalidBearer.headers['cache-control'], 'no-store');
-      for (const [authorization, expectedStatus] of [['Bearer invalid', 401], [bearer({ userId: randomUUID(), role: 'staff' }), 403]]) {
+      for (const [authorization, expectedStatus] of [['Bearer invalid', 401], [bearer({ userId: randomUUID(), role: 'staff' }), 401]]) {
         const rejected = await request(app).post('/api/v1/bookings')
           .set('Authorization', authorization)
           .set('Idempotency-Key', randomUUID())
@@ -378,6 +378,15 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
         assert.equal(response.body.error.code, 'UNAUTHORIZED');
         assert.equal(response.headers['cache-control'], 'no-store');
       }
+
+      const authenticatedStaff = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', bearer({ userId: userIds[0], role: 'staff' }))
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(authenticatedStaff.status, 403);
+      assert.equal(authenticatedStaff.body.error.code, 'FORBIDDEN_ROLE');
+      assert.equal(authenticatedStaff.headers['cache-control'], 'no-store');
 
       const versioned = await request(app)
         .post('/api/v1/bookings')
