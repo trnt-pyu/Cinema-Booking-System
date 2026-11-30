@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createPaymentApp } from '../src/payment-app.js';
 import { bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
+import { createGuestCheckoutToken } from '../src/modules/payment/guest-checkout-token.js';
 
 const BOOKING_ID = '44444444-4444-4444-8444-444444444444';
 
@@ -17,6 +18,26 @@ describe('Payment API authorization and validation', () => {
   it('rejects a payment request without customer or guest credentials', async () => {
     const response = await request(app)
       .post('/api/v1/payments/process')
+      .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+
+  it('rejects an explicitly empty Authorization header instead of downgrading to Guest', async () => {
+    const tokenSecret = 'payment-route-test-guest-checkout-secret-at-least-32-bytes';
+    app.locals.bookingAccessTokenSecret = tokenSecret;
+    const guestToken = createGuestCheckoutToken({
+      bookingId: BOOKING_ID,
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    }, tokenSecret);
+
+    const response = await request(app)
+      .post('/api/v1/payments/process')
+      .set('Authorization', '')
+      .set('X-Guest-Checkout-Token', guestToken)
+      .set('Idempotency-Key', '55555555-5555-4555-8555-555555555557')
       .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
 
     expect(response.status).toBe(401);
