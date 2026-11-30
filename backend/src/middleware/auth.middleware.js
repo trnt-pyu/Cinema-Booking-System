@@ -58,7 +58,7 @@ export async function authenticate(req, res, next) {
   }
 
   const authHeader = req.headers.authorization || '';
-  const match = /^Bearer (\\S+)$/.exec(authHeader);
+  const match = /^Bearer (\S+)$/.exec(authHeader);
   if (!match) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Thiếu access token hoặc token không hợp lệ.');
   }
