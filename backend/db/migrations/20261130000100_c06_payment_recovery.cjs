@@ -17,17 +17,6 @@ exports.up = async function (knex) {
     + "CHECK (status IN ('pending', 'processing', 'completed', 'refund_pending', 'refunded'))",
   );
 
-  await knex.schema.createTable('payment_callback_receipts', (t) => {
-    t.uuid('event_id').primary();
-    t.uuid('payment_id').notNullable()
-      .references('id').inTable('payments').onDelete('CASCADE');
-    t.string('source', 32).notNullable();
-    t.string('payload_hash', 64).notNullable();
-    t.jsonb('response').notNullable();
-    t.timestamp('processed_at', { useTz: true }).notNullable().defaultTo(knex.fn.now());
-    t.unique(['source', 'event_id']);
-  });
-
   await knex.schema.createTable('payment_refunds', (t) => {
     t.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
     t.uuid('payment_id').notNullable().unique()
@@ -46,6 +35,5 @@ exports.up = async function (knex) {
 
 exports.down = async function (knex) {
   await knex.schema.dropTableIfExists('payment_refunds');
-  await knex.schema.dropTableIfExists('payment_callback_receipts');
   await knex.schema.dropTableIfExists('payment_confirmation_outbox');
 };
