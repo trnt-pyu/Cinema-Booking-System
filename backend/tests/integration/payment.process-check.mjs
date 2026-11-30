@@ -337,10 +337,19 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     assert.equal(response.status, 503);
     assert.equal((await db('bookings').where({ id: lostResponseBooking }).first()).status, 'confirmed');
     const payment = await db('payments').where({ booking_id: lostResponseBooking }).first();
-    await db('payment_confirmation_outbox').where({ payment_id: payment.id })
-      .update({ next_attempt_at: db.fn.now() });
+    const outbox = await db('payment_confirmation_outbox')
+      .where({ payment_id: payment.id })
+      .first(['status', 'next_attempt_at', 'lease_token']);
+    assert.equal(outbox.status, 'pending', 'lost response must release the worker lease for retry');
+    await db('payment_confirmation_outbox')
+      .where({ payment_id: payment.id, status: 'pending' })
+      .update({ next_attempt_at: db.raw("clock_timestamp() - interval '1 second'") });
     const reconciled = await reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id);
-    assert.equal(reconciled.data.confirmationStatus, 'completed');
+    assert.equal(
+      reconciled.data.confirmationStatus,
+      'completed',
+      `expected replayed Core callback to complete outbox; response=${JSON.stringify(reconciled.data)}`,
+    );
     assert.equal((await db('payments').where({ booking_id: lostResponseBooking })).length, 1);
     assert.equal((await db('tickets').where({ booking_id: lostResponseBooking })).length, 1);
   });
