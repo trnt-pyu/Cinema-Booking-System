@@ -1,8 +1,4 @@
 exports.up = async function (knex) {
-  await knex.schema.alterTable('users', (t) => {
-    t.integer('authorization_version').notNullable().defaultTo(0);
-  });
-
   await knex.schema.createTable('payment_confirmation_outbox', (t) => {
     t.uuid('payment_id').primary()
       .references('id').inTable('payments').onDelete('CASCADE');
@@ -52,7 +48,4 @@ exports.down = async function (knex) {
   await knex.schema.dropTableIfExists('payment_refunds');
   await knex.schema.dropTableIfExists('payment_callback_receipts');
   await knex.schema.dropTableIfExists('payment_confirmation_outbox');
-  await knex.schema.alterTable('users', (t) => {
-    t.dropColumn('authorization_version');
-  });
 };
