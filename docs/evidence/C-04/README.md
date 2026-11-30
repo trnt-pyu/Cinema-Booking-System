@@ -8,7 +8,7 @@
 - The C-04 change that bound Access JWTs to `sessionId` has been removed. Auth Service token issuance and refresh behavior are restored to the `main` baseline; C-04 does not own a separate refresh-session lifecycle.
 - **A-07 (#91) remains a hard merge dependency.** The current C-04 branch has a compatibility `optionalAuthenticate` export for the pre-A-07 baseline. When A-07 is integrated, retain A-07's database-backed implementation (including `authorization_version`, current role checks and role-restoration protection), then run create/release Booking regressions against it. Do not merge C-04 first or keep duplicate authentication logic.
 - CI [run 46372430972](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46372430972): **PASS** — backend lint/unit (21 test files), frontend lint/unit/build (23 test files), PostgreSQL integration (49/49), D-06 PostgreSQL integration (1/1), OpenAPI and Compose config validation all passed.
-- Docker Compose Smoke Test [run 46372430955](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46372430955) was still running at the time of this update. Do not claim smoke acceptance until its conclusion is success.
+- Docker Compose Smoke Test [run 46372430955](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46372430955): **PASS** — build/start services, health endpoints and required migrations/seed idempotency passed.
 - The earlier CI failure on code HEAD `dab268a2` was caused by missing `Cache-Control: no-store` on responses returned early by optional auth. The router-level no-store middleware fixed it; this is covered by the passing PostgreSQL regression run above.
 
 
