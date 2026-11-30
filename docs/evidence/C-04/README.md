@@ -1,5 +1,14 @@
 # C-04 — Seat hold: evidence và bàn giao
 
+## Current PR follow-up — 30/11/2026 — HEAD `dab268a2a0b93571052a80134a0e3fe13e81c07e`
+
+- Booking routes now invoke `optionalAuthenticate` before the controller. Guest fallback is allowed only when the Authorization header is absent; empty/malformed/invalid credentials are rejected.
+- The controller accepts only Customer for customer-owned booking actions and preserves repository/service ownership checks.
+- The C-04 change that bound Access JWTs to `sessionId` has been removed. Auth Service token issuance and refresh behavior have been restored to the current `main` baseline; C-04 does not own a separate refresh-session lifecycle.
+- **A-07 (#91) remains a hard merge dependency.** The current C-04 branch has a compatibility `optionalAuthenticate` export for the pre-A-07 baseline. When A-07 is integrated, retain A-07's database-backed implementation (including `authorization_version`, current role checks and role-restoration protection), then run create/release Booking authorization regressions against it. Do not merge C-04 first or keep duplicate authentication logic.
+- Current CI: [run 46372126575](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46372126575). Current Compose smoke: [run 46372126723](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46372126723). At the time this evidence was updated, both were still running; their results must be checked before acceptance.
+- Added unit/integration coverage for absent versus empty/malformed Authorization and wrong-role Booking requests. No PASS is claimed for the current HEAD until these workflows finish.
+
 ## CI pass mới nhất — PR head `8173735`
 
 [CI run 46300492993](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46300492993) và [Compose run 46300493006](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46300493006) đều PASS.
@@ -43,7 +52,7 @@ Dấu vân tay SHA-256 của code/test được chạy:
 
 Các kết quả này là local, không phải artifact CI. [CI run 46273811081](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46273811081) PASS trên PR head `63cef5d`, bao gồm PostgreSQL 33/33 và D-06 1/1; không chứng nhận worktree local.
 
-**Review follow-up bổ sung:** Booking dùng shared `authenticateOptionalBearer` để đối chiếu JWT với `users` hiện tại và `refresh_sessions` khi access token có `sessionId`; tài khoản bị xóa, đổi role, chưa verified hoặc session revoked/hết hạn trả `401`, lỗi lookup trả `503`. Regression bao phủ guest capability sai, expiration, lazy cleanup và D-05 không phát hành ticket cho expired Booking. C-03 #95 vẫn cần được merge theo thứ tự; concurrency trực tiếp với Payment confirmation thuộc C-06 và phải tiếp tục nghiệm thu trên PR tích hợp sau khi C-04 được review.
+**Ghi chú lịch sử về Auth:** một follow-up trước đó mô tả `authenticateOptionalBearer` với kiểm tra `sessionId`/RefreshSession riêng. Cơ chế tự triển khai đó đã được loại bỏ khỏi HEAD hiện tại để tránh tạo JWT/session lifecycle thứ hai và lệch A-07. Không dùng đoạn mô tả hay các regression session-bound cũ làm bằng chứng cho implementation hiện tại. Thiết kế hiện tại cần A-07 (#91) cung cấp live authorization dùng chung sau khi tích hợp. C-03 #95 đã được tích hợp vào main; concurrency trực tiếp với Payment confirmation vẫn thuộc C-06 và phải được nghiệm thu trên nhánh tích hợp.
 
 ## Candidate trước review follow-up — 29/11/2026
 
