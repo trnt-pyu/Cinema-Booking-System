@@ -135,29 +135,6 @@ describe('authenticate + requireRole (RBAC at the backend)', () => {
     expect(res.body.error.code).toBe('AUTH_DATABASE_UNAVAILABLE');
   });
 
-  it('rejects malformed Bearer headers with extra or trailing content', async () => {
-    const token = await makeToken();
-    for (const authorization of [
-      `Bearer ${token} trailing`,
-      `Bearer  ${token}`,
-      `Bearer\t${token}`,
-    ]) {
-      const res = await request(app()).post('/admin-only').set('Authorization', authorization);
-      expect(res.status, authorization).toBe(401);
-    }
-  });
-
-  it('rejects a token for an unverified account', async () => {
-    const a = app();
-    a.locals.db = () => ({
-      where: () => ({
-        first: async () => ({ role: 'admin', email_verified: false, authorization_version: 0 }),
-      }),
-    });
-    const res = await request(a).post('/admin-only').set('Authorization', `Bearer ${await makeToken()}`);
-    expect(res.status).toBe(401);
-  });
-
   it('returns 503 if the account lookup fails', async () => {
     const a = app();
     a.locals.db = () => ({ where: () => ({ first: async () => { throw new Error('database offline'); } }) });

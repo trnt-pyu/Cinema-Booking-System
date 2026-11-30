@@ -1281,6 +1281,7 @@ paths:
         Mỗi productId chỉ xuất hiện một lần trong combos (không phân biệt chữ hoa/thường), quantity từ 1 đến 10.
         Giá không hợp lệ hoặc tổng vượt giới hạn integer của database trả 409.
         Một Customer hoặc guest email chỉ được giữ tối đa 20 ghế còn hiệu lực trên tất cả suất chiếu; vượt giới hạn trả 429.
+        Đây là quota theo identity nghiệp vụ; Guest có thể đổi email nên production cần rate limit theo IP/proxy trong #98.
         Mọi response dùng Cache-Control: no-store.
         Idempotency-Key là bắt buộc. Gửi lại cùng key và cùng payload trả lại booking hiện tại;
         dùng lại key cho payload khác trả 409 IDEMPOTENCY_CONFLICT.

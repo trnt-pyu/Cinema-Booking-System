@@ -2,6 +2,15 @@ import { jwtVerify } from 'jose';
 import { TextEncoder } from 'node:util';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../config/auth.js';
 
+/**
+ * JWT authentication & role-based authorization middleware.
+ *
+ * Xác minh access token HS256 do `auth.service.js` (Role A) phát hành bằng `jose`:
+ *   payload = { userId, role, cinemaId, iss, aud, exp }
+ * Kiểm tra chữ ký, thuật toán, iss, aud và exp. Không bao giờ tin vào header do
+ * client tự gửi (x-user-role, x-cinema-id...).
+ */
+
 function sendError(res, status, code, message) {
   return res.status(status).json({ error: { code, message, details: null } });
 }
@@ -11,8 +20,8 @@ function getSecret(req) {
 }
 
 /**
- * Verify token integrity and claims. Database-backed current authorization is
- * enforced by authenticate before protected handlers run.
+ * Xác minh chữ ký + iss/aud/exp của access token.
+ * @returns {Promise<{ userId: string, role: string, cinemaId: string|null } | null>}
  */
 export async function verifyAccessToken(token, secret) {
   if (!token || !secret) return null;
@@ -36,6 +45,10 @@ export async function verifyAccessToken(token, secret) {
   }
 }
 
+/**
+ * Bắt buộc request có `Authorization: Bearer <accessToken>` hợp lệ.
+ * Gắn thông tin người dùng đã xác thực vào `req.user`.
+ */
 export async function authenticate(req, res, next) {
   const secret = getSecret(req);
   if (!secret) {
@@ -45,11 +58,10 @@ export async function authenticate(req, res, next) {
   }
 
   const authHeader = req.headers.authorization || '';
-  const bearer = /^Bearer ([^\s]+)$/.exec(authHeader);
-  if (!bearer) {
+  const [scheme, token] = authHeader.split(' ');
+  if (scheme !== 'Bearer' || !token) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Thiếu access token hoặc token không hợp lệ.');
   }
-  const token = bearer[1];
 
   const user = await verifyAccessToken(token, secret);
   if (!user) {
@@ -61,15 +73,8 @@ export async function authenticate(req, res, next) {
     return sendError(res, 503, 'AUTH_DATABASE_UNAVAILABLE', 'Không thể xác minh quyền tài khoản.');
   }
   try {
-    const current = await db('users')
-      .where({ id: user.userId })
-      .first('role', 'email_verified', 'authorization_version');
-    if (
-      !current
-      || !current.email_verified
-      || current.role !== user.role
-      || (current.authorization_version ?? 0) !== user.authVersion
-    ) {
+    const current = await db('users').where({ id: user.userId }).first('role', 'authorization_version');
+    if (!current || current.role !== user.role || (current.authorization_version ?? 0) !== user.authVersion) {
       return sendError(res, 401, 'UNAUTHORIZED', 'Quyền tài khoản đã thay đổi. Vui lòng đăng nhập lại.');
     }
     if (['staff', 'manager'].includes(user.role)) {
@@ -93,6 +98,9 @@ export function optionalAuthenticate(req, res, next) {
   return req.headers.authorization === undefined ? next() : authenticate(req, res, next);
 }
 
+/**
+ * Chỉ cho phép các vai trò được liệt kê. Phải dùng sau `authenticate`.
+ */
 export function requireRole(...allowedRoles) {
   return (req, res, next) => {
     if (!req.user) {

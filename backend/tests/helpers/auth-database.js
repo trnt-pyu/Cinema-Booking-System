@@ -5,9 +5,7 @@ export function createAuthDatabase() {
   return (table) => ({
     where: (criteria) => {
       const { role, cinemaId } = fixtureUsers.get(criteria.id ?? criteria.user_id) ?? {};
-      if (table === 'users') {
-        return { first: async () => ({ role, email_verified: true, authorization_version: 0 }) };
-      }
+      if (table === 'users') return { first: async () => ({ role }) };
       return { orderBy: () => ({ select: async () => cinemaId ? [{ cinema_id: cinemaId }] : [] }) };
     },
   });

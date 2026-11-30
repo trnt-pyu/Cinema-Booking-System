@@ -3,7 +3,8 @@
 ## Cập nhật PR sau khi đồng bộ A-07 — 30/11/2026
 
 - Đã merge A-07 head `48d7fac` vào nhánh C-04 và giữ nguyên shared database-backed `authenticate`/`optionalAuthenticate`, gồm live role và `authorization_version`; không còn compatibility auth riêng của C-04.
-- Đã bổ sung giới hạn nguyên tử 20 ghế hold đang hoạt động theo Customer hoặc guest email (case-insensitive) để một owner không thể chia request và giữ cả suất.
+- Đã bổ sung giới hạn nguyên tử 20 ghế hold đang hoạt động theo Customer hoặc guest email (case-insensitive), serialize bằng owner advisory lock để một identity không vượt quota khi chia nhiều request.
+- Giới hạn Guest theo email không phải anti-abuse hoàn chỉnh vì client có thể đổi email. C-04 ghi rõ giới hạn này; rate limit theo IP/proxy cho `POST /bookings` phải được nghiệm thu trong #98 và không được suy diễn quota email thành khả năng chống giữ hết phòng.
 - PostgreSQL advisory lock theo owner bảo toàn quota khi có request đồng thời; idempotent replay không tiêu thêm quota.
 - `docker-compose.yml` truyền `BOOKING_ACCESS_TOKEN_SECRET`, nên Guest checkout có cùng cấu hình ở môi trường Compose.
 - Lỗi 500 chỉ log event, `error.name` và `error.code`; không log payload, JWT, guest PII hoặc token.

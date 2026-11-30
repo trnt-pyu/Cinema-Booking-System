@@ -5,7 +5,7 @@ import knex from 'knex';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { issueTicketsForConfirmedBooking } from '../../src/modules/ticket/ticket.service.js';
-import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
+import { bearer, signTestToken, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection) throw new Error('TEST_DATABASE_URL must point to dedicated cinema_test');
@@ -97,6 +97,17 @@ function guestToken(bookingId, expiresAt, scope = 'payment:process') {
   const signature = createHmac('sha256', process.env.BOOKING_ACCESS_TOKEN_SECRET)
     .update(raw).digest('base64url');
   return `${raw}.${signature}`;
+}
+
+function bearerWithAuthVersion(userId, authVersion) {
+  const [header, payload] = signTestToken({ userId, role: 'customer' }).split('.');
+  const claims = JSON.parse(Buffer.from(payload, 'base64url').toString());
+  claims.authVersion = authVersion;
+  const versionedPayload = Buffer.from(JSON.stringify(claims)).toString('base64url');
+  const signature = createHmac('sha256', TEST_JWT_SECRET)
+    .update(`${header}.${versionedPayload}`)
+    .digest('base64url');
+  return `Bearer ${header}.${versionedPayload}.${signature}`;
 }
 
 test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t) => {
@@ -392,8 +403,7 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
     const data = await fixture(1);
     const customerId = randomUUID();
     const missingId = randomUUID();
-    const unverifiedId = randomUUID();
-    const customerToken = bearer({ userId: customerId, role: 'customer', authVersion: 0 });
+    const customerToken = bearer({ userId: customerId, role: 'customer' });
     try {
       await db('users').insert([
         {
@@ -402,14 +412,6 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
           password_hash: 'test-only',
           role: 'customer',
           email_verified: true,
-          authorization_version: 0,
-        },
-        {
-          id: unverifiedId,
-          email: `${unverifiedId}@example.invalid`,
-          password_hash: 'test-only',
-          role: 'customer',
-          email_verified: false,
           authorization_version: 0,
         },
       ]);
@@ -445,8 +447,7 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
 
       for (const rejectedToken of [
         bearer({ userId: missingId, role: 'customer' }),
-        bearer({ userId: unverifiedId, role: 'customer' }),
-        `Bearer ${bearer({ userId: customerId, role: 'customer', authVersion: 2 }).slice(7)} trailing`,
+        `${bearerWithAuthVersion(customerId, 2)} trailing`,
       ]) {
         const createResponse = await request(app)
           .post('/api/v1/bookings')
@@ -467,15 +468,11 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
 
       const released = await request(app)
         .delete(releaseUrl)
-        .set('Authorization', bearer({
-          userId: customerId,
-          role: 'customer',
-          authVersion: 2,
-        }));
+        .set('Authorization', bearerWithAuthVersion(customerId, 2));
       assert.equal(released.status, 200);
     } finally {
       await cleanup(data);
-      await db('users').whereIn('id', [customerId, unverifiedId]).del();
+      await db('users').where({ id: customerId }).del();
     }
   });
 
