@@ -30,6 +30,34 @@ export class BookingService {
     return this.repository.releaseSeatHold(bookingId, actor);
   }
 
+  async listCustomerBookings(userId) {
+    const rows = await this.repository.listCustomerBookings(userId);
+    const bookings = new Map();
+
+    for (const row of rows) {
+      let booking = bookings.get(row.booking_id);
+      if (!booking) {
+        booking = {
+          bookingId: row.booking_id,
+          referenceCode: row.reference_code,
+          status: row.status,
+          totalAmountVnd: Number(row.total_amount_vnd),
+          startsAt: new Date(row.starts_at).toISOString(),
+          movieTitle: row.movie_title,
+          cinemaName: row.cinema_name,
+          roomName: row.room_name,
+          seats: [],
+        };
+        bookings.set(row.booking_id, booking);
+      }
+      if (row.row_label !== null && row.seat_number !== null) {
+        booking.seats.push(`${row.row_label}${row.seat_number}`);
+      }
+    }
+
+    return { data: [...bookings.values()] };
+  }
+
   async listProducts() {
     const products = await this.repository.listProducts();
     if (products.some((product) => (
