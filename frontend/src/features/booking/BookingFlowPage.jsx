@@ -116,7 +116,9 @@ function getInitialState(showtimeId, preselectedSeatIds = []) {
     }
     return {
       ...initialState,
-      selectedSeatIds: Array.isArray(saved.selectedSeatIds) ? saved.selectedSeatIds : [],
+      selectedSeatIds: preselectedSeatIds.length
+        ? preselectedSeatIds
+        : (Array.isArray(saved.selectedSeatIds) ? saved.selectedSeatIds : []),
       combos: saved.combos && typeof saved.combos === 'object' ? saved.combos : {},
     };
   } catch {
