@@ -229,6 +229,6 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
   - Cơ chế access token JWT 15 phút, refresh session cookie `HttpOnly` 7 ngày có rotation và phát hiện reuse; hướng live cinema-scoped RBAC nhiều rạp theo `staff_assignments` (đã thống nhất giữa Role A/B/D, tích hợp tại `A-07`/`D-07`).
   - Thời gian giữ ghế 10 phút, khóa nguyên tử DB, ghép cặp ghế đôi và chính sách hủy vé/hoàn tiền trước $\ge 120$ phút.
   - Hợp đồng chuyển trạng thái thanh toán, phát hành vé và gửi thông báo nội bộ (`/internal/v1/*`).
-- **Tình trạng S-01 (`docs/roles.md`, Issue `#43`, `#100`):**
-  - `docs/roles.md` đã ghi nhận thông tin thành viên và chuyển sang khung kế hoạch **28 ngày** theo thống nhất của Role D (`@trnt-pyu`) và Role B (`@ntnghia1612`); chờ xác nhận đồng bộ từ Role A (`@thandan1241`) và Role C (`@ciroz217`) tại `#43` / `#100`.
-  - Việc kiểm chứng nội dung, quyền truy cập và mức độ hoàn thiện hiện tại của 13 tabs Google Docs dùng chung vẫn cần xác nhận trước khi đóng `#43`.
+- **Tình trạng S-01 (`docs/roles.md`, Issue `#43`, PR `#106`):**
+  - `docs/roles.md` đã ghi nhận thông tin 4 thành viên và chuyển sang khung kế hoạch **28 ngày**; cả 4 thành viên (`@trnt-pyu`, `@ntnghia1612`, `@thandan1241`, `@ciroz217`) đã comment xác nhận phạm vi, khung 28 ngày và Definition of Done tại `#43` (theo dõi hoàn tất qua PR `#106`, thay thế `#100` đã đóng).
+  - Việc kiểm chứng nội dung, quyền truy cập hiện tại của 13 tabs Google Docs dùng chung, xác nhận post-merge conflict PR `#101` từ Role A (`@thandan1241`) và đồng bộ Target Date / Estimate trên GitHub Project vẫn cần hoàn tất trước khi đóng `#43`.
