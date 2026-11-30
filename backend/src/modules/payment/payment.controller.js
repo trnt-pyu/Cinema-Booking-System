@@ -4,8 +4,6 @@ import {
   PaymentServiceError,
   processSimulatedPayment,
 } from './payment.service.js';
-import { AuthError } from '../../middleware/auth.middleware.js';
-import { ensureLivePaymentAuthorization } from './payment.auth.js';
 
 const processPaymentSchema = z.object({
   bookingId: z.uuid(),
@@ -62,7 +60,6 @@ export async function processPaymentHandler(req, res) {
     return sendError(res, 503, 'PAYMENT_UNAVAILABLE', 'Payment service is unavailable.');
   }
   try {
-    await ensureLivePaymentAuthorization(req);
     const result = await processSimulatedPayment(database, {
       ...parsed.data,
       idempotencyKey: idempotencyKey.data,
