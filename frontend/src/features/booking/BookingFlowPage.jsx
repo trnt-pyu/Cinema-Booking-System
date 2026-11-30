@@ -71,7 +71,20 @@ function reducer(state, action) {
     case 'tick':
       return { ...state, holdSeconds: Math.max(0, action.seconds) };
     case 'expired':
+      if (state.booking?.paymentAttempted && !action.force) {
+        return {
+          ...state,
+          holdSeconds: 0,
+          message: 'Thời gian giữ ghế đã hết. Payment đã được gửi; hãy kiểm tra lại trạng thái bằng cùng khóa idempotency.',
+        };
+      }
       return { ...state, step: 'seats', selectedSeatIds: [], combos: {}, booking: null, payment: null, holdSeconds: 0, message: 'Lượt giữ ghế đã hết hạn. Vui lòng chọn lại.' };
+    case 'payment-attempt':
+      return {
+        ...state,
+        booking: { ...state.booking, paymentAttempted: true, paymentOutcome: action.outcome },
+        message: '',
+      };
     case 'payment':
       return { ...state, step: 'result', payment: action.payment, message: '' };
     case 'message':
@@ -115,13 +128,18 @@ function getInitialState(showtimeId) {
 function useBookingTimer(booking, active, dispatch) {
   useEffect(() => {
     if (!active || !booking?.holdExpiresAt) return undefined;
+    let timer;
     const update = () => {
       const seconds = Math.ceil((new Date(booking.holdExpiresAt).getTime() - Date.now()) / 1000);
-      if (seconds <= 0) dispatch({ type: 'expired' });
-      else dispatch({ type: 'tick', seconds });
+      if (seconds <= 0) {
+        dispatch({ type: 'expired', force: true });
+        if (timer) window.clearInterval(timer);
+      } else {
+        dispatch({ type: 'tick', seconds });
+      }
     };
+    timer = window.setInterval(update, 1000);
     update();
-    const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
   }, [active, booking?.holdExpiresAt, dispatch]);
 }
@@ -303,6 +321,10 @@ function CheckoutStep({ products, selected, combos, user, holdMutation, onBack, 
 }
 
 function PaymentStep({ holdSeconds, booking, mutation, onPay }) {
+  const canCheckPendingPayment = holdSeconds === 0
+    && booking.paymentAttempted
+    && ['succeeded', 'failed'].includes(booking.paymentOutcome);
+
   return (
     <Card className="max-w-2xl">
       <CardHeader>
@@ -320,10 +342,19 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay }) {
           <p className="text-xl font-bold text-blue-700">{formatVnd(booking.totalAmountVnd)}</p>
         </div>
         <p className="text-sm text-slate-600">Trang này mô phỏng hai kết quả từ cổng thanh toán. Chỉ kết quả thành công được backend xác nhận mới hiển thị vé đã phát hành.</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Button type="button" variant="secondary" disabled={mutation.isPending || holdSeconds === 0} onClick={() => onPay('failed')}>Mô phỏng thất bại</Button>
-          <Button type="button" disabled={mutation.isPending || holdSeconds === 0} onClick={() => onPay('success')}>{mutation.isPending ? 'Đang xác nhận...' : 'Thanh toán thành công'}</Button>
-        </div>
+        {canCheckPendingPayment ? (
+          <div className="space-y-2">
+            <p className="text-sm text-amber-800">Thời gian giữ ghế đã hết nhưng Payment đã được gửi. Kiểm tra lại bằng cùng Idempotency-Key; không tạo giao dịch mới.</p>
+            <Button type="button" block disabled={mutation.isPending} onClick={() => onPay(booking.paymentOutcome)}>
+              {mutation.isPending ? 'Đang kiểm tra...' : 'Kiểm tra trạng thái thanh toán'}
+            </Button>
+          </div>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Button type="button" variant="secondary" disabled={mutation.isPending || holdSeconds === 0} onClick={() => onPay('failed')}>Mô phỏng thất bại</Button>
+            <Button type="button" disabled={mutation.isPending || holdSeconds === 0} onClick={() => onPay('succeeded')}>{mutation.isPending ? 'Đang xác nhận...' : 'Thanh toán thành công'}</Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -496,7 +527,10 @@ export function BookingFlowPage() {
               onQuantityChange={changeCombo}
             />
       )}
-      {state.step === 'payment' && <PaymentStep holdSeconds={state.holdSeconds} booking={state.booking} mutation={paymentMutation} onPay={(result) => paymentMutation.mutate(result)} />}
+      {state.step === 'payment' && <PaymentStep holdSeconds={state.holdSeconds} booking={state.booking} mutation={paymentMutation} onPay={(outcome) => {
+        dispatch({ type: 'payment-attempt', outcome });
+        paymentMutation.mutate(outcome);
+      }} />}
     </section>
   );
 }
