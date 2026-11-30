@@ -31,12 +31,9 @@ export function createApp({ database } = {}) {
     '/api/v1/showtimes/:id/attendees',
   ], checkinNoStore);
   app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173', credentials: true }));
-  app.use(express.json({
-    limit: '100kb',
-    verify: (req, _res, buffer) => {
-      req.rawBody = buffer;
-    },
-  }));
+  // Internal callbacks must capture exact raw bytes before any JSON parser runs.
+  app.use(paymentConfirmationRouter);
+  app.use(express.json({ limit: '100kb' }));
   // The parser may attach the raw body and credential-bearing messages to errors.
   // Return a fixed response without logging any part of the parser error/request.
   app.use((error, _req, res, next) => {
@@ -77,7 +74,6 @@ export function createApp({ database } = {}) {
   api.use(ticketRouter);
   api.use(reportRouter);
   app.use('/api/v1', api);
-  app.use(paymentConfirmationRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'RESOURCE_NOT_FOUND', message: 'Không tìm thấy endpoint.', details: null } });
