@@ -132,7 +132,7 @@ function useBookingTimer(booking, active, dispatch) {
     const update = () => {
       const seconds = Math.ceil((new Date(booking.holdExpiresAt).getTime() - Date.now()) / 1000);
       if (seconds <= 0) {
-        dispatch({ type: 'expired', force: true });
+        dispatch({ type: 'expired' });
         if (timer) window.clearInterval(timer);
       } else {
         dispatch({ type: 'tick', seconds });
@@ -446,7 +446,7 @@ export function BookingFlowPage() {
     onError: (error) => {
       if (['BOOKING_HOLD_EXPIRED', 'SEAT_HOLD_LOST'].includes(error.code)) {
         window.sessionStorage.removeItem(`${STORAGE_PREFIX}${showtimeId}`);
-        dispatch({ type: 'expired' });
+        dispatch({ type: 'expired', force: true });
         return;
       }
       dispatch({ type: 'message', message: error.message });
