@@ -28,5 +28,5 @@ exports.seed = async function (knex) {
       name: 'Combo bắp nước đôi',
       price_vnd: 129000,
     },
-  ]).onConflict('id').merge(['name', 'price_vnd']);
+  ]).onConflict('id').ignore();
 };
