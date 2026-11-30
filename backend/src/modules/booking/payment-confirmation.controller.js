@@ -4,9 +4,9 @@ import { applyPaymentResult, PaymentConfirmationError } from './payment-confirma
 import {
   consumeSignedEvent,
   InternalSecurityError,
-  requireInternalApiKey as sharedRequireInternalApiKey,
+  requireInternalApiKey,
   verifySignedEvent,
-} from '../security/internal-security.js';
+} from '../../security/internal-security.js';
 
 const paymentResultSchema = z.object({
   paymentId: z.uuid(),
@@ -21,72 +21,58 @@ function sendError(res, status, code, message, details = null) {
   return res.status(status).json({ error: { code, message, details } });
 }
 
-export function requireInternalApiKey(req, res, next) {
-  const secret = req.app.locals.internalApiKey || process.env.INTERNAL_API_KEY;
-  return sharedRequireInternalApiKey(secret)(req, res, next);
+export function requirePaymentInternalApiKey(req, res, next) {
+  return requireInternalApiKey(
+    req.app.locals.internalApiKey || process.env.INTERNAL_API_KEY,
+  )(req, res, next);
 }
 
 export function requireInternalSignature(req, res, next) {
   res.set('Cache-Control', 'no-store');
+  const secret = req.app.locals.internalHmacSecret || process.env.INTERNAL_HMAC_SECRET;
   try {
     const event = verifySignedEvent({
-      secret: req.app.locals.internalHmacSecret || process.env.INTERNAL_HMAC_SECRET,
+      secret,
       source: req.get('X-Internal-Source'),
       eventId: req.get('X-Internal-Event-Id'),
       timestamp: req.get('X-Internal-Timestamp'),
       signature: req.get('X-Internal-Signature'),
       method: req.method,
       path: req.path,
-      rawBody: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
+      rawBody: req.rawBody || Buffer.alloc(0),
     });
     if (event.source !== 'payment-service') {
       return sendError(res, 401, 'INVALID_INTERNAL_SOURCE', 'Internal event source is invalid.');
     }
-    req.internalEvent = event;
+    req.verifiedInternalEvent = event;
     return next();
   } catch (error) {
     if (error instanceof InternalSecurityError) {
-      return sendError(res, error.status, error.code, 'Internal request verification failed.');
+      return sendError(res, error.status, error.code, 'Internal event verification failed.');
     }
-    return sendError(res, 503, 'INTERNAL_AUTH_UNAVAILABLE', 'Internal request verification is unavailable.');
+    return sendError(res, 503, 'INTERNAL_AUTH_UNAVAILABLE', 'Internal event verification is unavailable.');
   }
 }
 
 export async function paymentResultHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
   const bookingId = z.uuid().safeParse(req.params.id);
-  const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-  if (!bookingId.success || rawBody.length === 0) {
-    return sendError(res, 400, 'VALIDATION_ERROR', 'Invalid payment result.', [
+  const parsed = paymentResultSchema.safeParse(req.body);
+  if (!bookingId.success || !parsed.success) {
+    const details = [
       ...(!bookingId.success ? [{ field: 'id', message: 'Must be a UUID.' }] : []),
-      ...(rawBody.length === 0 ? [{ field: 'body', message: 'A JSON request body is required.' }] : []),
-    ]);
+      ...(parsed.error?.issues.map((issue) => ({
+        field: issue.path.join('.'),
+        message: issue.message,
+      })) || []),
+    ];
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Invalid payment result.', details);
   }
-
-  let body;
-  try {
-    body = JSON.parse(rawBody.toString('utf8'));
-  } catch {
-    return sendError(res, 400, 'INVALID_JSON', 'Payment result body is invalid JSON.');
-  }
-
-  const parsed = paymentResultSchema.safeParse(body);
-  if (!parsed.success) {
-    return sendError(res, 400, 'VALIDATION_ERROR', 'Invalid payment result.', parsed.error.issues.map((issue) => ({
-      field: issue.path.join('.'),
-      message: issue.message,
-    })));
-  }
-
-  const pathBookingId = bookingId.data.toLowerCase();
-  const payloadBookingId = parsed.data.bookingId?.toLowerCase?.();
   if (
-    payloadBookingId !== undefined
-    || parsed.data.paymentId.toLowerCase() !== req.internalEvent.eventId.toLowerCase()
+    !req.verifiedInternalEvent
+    || req.verifiedInternalEvent.eventId.toLowerCase() !== parsed.data.paymentId.toLowerCase()
   ) {
-    // The callback schema has no caller-controlled bookingId; the signed path is authoritative.
-    if (payloadBookingId !== undefined) {
-      return sendError(res, 409, 'PAYMENT_CALLBACK_CONFLICT', 'Signed Booking path does not match the callback contract.');
-    }
+    return sendError(res, 409, 'PAYMENT_EVENT_ID_MISMATCH', 'Event ID must match the persisted Payment ID.');
   }
 
   const database = req.app.locals.db;
@@ -95,37 +81,41 @@ export async function paymentResultHandler(req, res) {
   }
 
   try {
-    const consumed = await consumeSignedEvent(database, req.internalEvent, (trx) =>
-      applyPaymentResult(trx, {
-        bookingId: pathBookingId,
+    const result = await consumeSignedEvent(database, req.verifiedInternalEvent, async (trx) => {
+      const response = await applyPaymentResult(trx, {
+        bookingId: bookingId.data,
         ...parsed.data,
-      }));
-    let acknowledgement;
-    if (!consumed.duplicate) {
-      const response = consumed.result;
-      acknowledgement = {
+      });
+      return {
         bookingId: response.bookingId,
         status: response.status,
         ticketsIssued: response.ticketsIssued,
         ...(response.confirmedBooking ? { confirmedBooking: response.confirmedBooking } : {}),
       };
-    } else {
-      // Duplicate delivery returns a stable acknowledgement without re-running
-      // Ticket issuance; the original database effects committed with the receipt.
-      const booking = await database('bookings').where({ id: pathBookingId }).first(['id', 'status']);
-      if (!booking) return sendError(res, 404, 'BOOKING_NOT_FOUND', 'Booking does not exist.');
-      const ticketsIssued = await database('tickets').where({ booking_id: pathBookingId }).count('* as count').first();
-      acknowledgement = {
-        bookingId: booking.id,
-        status: booking.status,
-        ticketsIssued: Number(ticketsIssued?.count || 0),
-      };
+    });
+
+    if (result.duplicate) {
+      const booking = await database('bookings')
+        .where({ id: bookingId.data })
+        .first(['status']);
+      const expectedStatus = parsed.data.status === 'succeeded' ? 'confirmed' : 'cancelled';
+      if (!booking || booking.status !== expectedStatus) {
+        return sendError(res, 409, 'PAYMENT_CALLBACK_STATE_CONFLICT', 'Booking no longer matches the acknowledged Payment event.');
+      }
+      return res.status(200).json({
+        bookingId: bookingId.data,
+        status: expectedStatus,
+        duplicate: true,
+      });
     }
-    res.set('Cache-Control', 'no-store');
-    return res.status(200).json(acknowledgement);
+
+    return res.status(200).json(result.result);
   } catch (error) {
     if (error instanceof InternalSecurityError) {
-      return sendError(res, error.status, error.code, 'Internal event replay verification failed.');
+      const code = error.code === 'IDEMPOTENCY_CONFLICT'
+        ? 'PAYMENT_CALLBACK_CONFLICT'
+        : error.code;
+      return sendError(res, error.status, code, 'Internal Payment event was rejected.');
     }
     if (error instanceof PaymentConfirmationError) {
       return sendError(res, error.status, error.code, error.message);
