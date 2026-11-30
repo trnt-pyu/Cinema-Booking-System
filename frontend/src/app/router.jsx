@@ -15,6 +15,7 @@ const AdminRoomsPage = lazyNamed(() => import('../features/cinema/AdminCinemaPag
 const MovieListPage = lazyNamed(() => import('../features/movies/MovieListPage.jsx'), 'MovieListPage');
 const MovieDetailPage = lazyNamed(() => import('../features/movies/MovieDetailPage.jsx'), 'MovieDetailPage');
 const SeatMapPreview = lazyNamed(() => import('../features/booking/SeatMapPreview.jsx'), 'SeatMapPreview');
+const BookingHistoryPage = lazyNamed(() => import('../features/booking/BookingFlowPage.jsx'), 'BookingHistoryPage');
 const ShowtimeSeatMapPage = lazyNamed(() => import('../features/booking/ShowtimeSeatMapPage.jsx'), 'ShowtimeSeatMapPage');
 const TicketLookupPage = lazyNamed(() => import('../features/tickets/TicketLookupPage.jsx'), 'TicketLookupPage');
 const TicketDetailPage = lazyNamed(() => import('../features/tickets/TicketDetailPage.jsx'), 'TicketDetailPage');
@@ -41,6 +42,7 @@ export const routes = [
       { path: '/movies/:id', element: withSuspense(<MovieDetailPage />) },
       { path: '/booking/demo', element: withSuspense(<SeatMapPreview />) },
       { path: '/booking/showtimes/:showtimeId/seats', element: withSuspense(<ShowtimeSeatMapPage />) },
+      { path: '/bookings', element: withSuspense(<BookingHistoryPage />) },
       { path: '/tickets', element: withSuspense(<TicketLookupPage />) },
       { path: '/tickets/detail', element: withSuspense(<TicketDetailPage />) },
       { path: '/ui-showcase', element: withSuspense(<UiShowcase />) },
