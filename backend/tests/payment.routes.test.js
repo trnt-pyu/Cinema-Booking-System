@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createPaymentApp } from '../src/payment-app.js';
-import { bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
+import { authTestDatabase, bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
 import { createGuestCheckoutToken } from '../src/modules/payment/guest-checkout-token.js';
 
 const BOOKING_ID = '44444444-4444-4444-8444-444444444444';
@@ -100,6 +100,7 @@ describe('Payment API authorization and validation', () => {
     try {
       const productionApp = createPaymentApp();
       productionApp.locals.jwtSecret = TEST_JWT_SECRET;
+      productionApp.locals.db = authTestDatabase();
       const response = await request(productionApp)
         .post('/api/v1/payments/process')
         .set('Authorization', bearer({ role: 'customer' }))
