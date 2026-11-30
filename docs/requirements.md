@@ -231,4 +231,4 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
   - Hợp đồng chuyển trạng thái thanh toán, phát hành vé và gửi thông báo nội bộ (`/internal/v1/*`).
 - **Tình trạng S-01 (`docs/roles.md`, Issue `#43`, PR `#106`):**
   - `docs/roles.md` đã ghi nhận thông tin 4 thành viên và chuyển sang khung kế hoạch **28 ngày**; cả 4 thành viên (`@trnt-pyu`, `@ntnghia1612`, `@thandan1241`, `@ciroz217`) đã comment xác nhận phạm vi, khung 28 ngày và Definition of Done tại `#43` (theo dõi hoàn tất qua PR `#106`, thay thế `#100` đã đóng).
-  - Việc kiểm chứng nội dung, quyền truy cập hiện tại của 13 tabs Google Docs dùng chung, xác nhận post-merge conflict PR `#101` từ Role A (`@thandan1241`) và đồng bộ Target Date / Estimate trên GitHub Project vẫn cần hoàn tất trước khi đóng `#43`.
+  - Việc kiểm chứng nội dung, quyền truy cập hiện tại của 13 tabs Google Docs dùng chung và đồng bộ Target Date / Estimate trên GitHub Project vẫn cần hoàn tất trước khi đóng `#43`.
