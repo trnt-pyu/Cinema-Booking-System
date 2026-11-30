@@ -25,12 +25,13 @@ function errorReply(res, err) {
           : err.status === 503 ? 'Dịch vụ tra cứu đang tạm không khả dụng.'
             : err.code === 'VALIDATION_ERROR' ? 'Thông tin nhập không hợp lệ.'
               : 'Mã xác minh không đúng hoặc đã hết hạn.',
+        details: null,
       },
     });
   }
   // Do not log raw request payload, OTP or QR credential.
   (res.req?.log || logger).error({ event: 'ticket_lookup_failure' }, 'unexpected ticket lookup failure');
-  return res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.' } });
+  return res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null } });
 }
 
 export async function requestTicketLookup(req, res) {

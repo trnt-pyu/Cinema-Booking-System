@@ -7,9 +7,9 @@ const safeEqual = (a, b) => timingSafeEqual(digest(a), digest(b));
 export function requireInternalApiKey(secret = process.env.INTERNAL_API_KEY) {
   return (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (!usableKey(secret)) return res.status(503).json({ error: { code: 'INTERNAL_AUTH_UNAVAILABLE', message: 'Internal authentication unavailable' } });
+    if (!usableKey(secret)) return res.status(503).json({ error: { code: 'INTERNAL_AUTH_UNAVAILABLE', message: 'Internal authentication unavailable', details: null } });
     const supplied = req.get('X-Internal-Api-Key');
-    if (typeof supplied !== 'string' || !safeEqual(supplied, secret)) return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Invalid internal credentials' } });
+    if (typeof supplied !== 'string' || !safeEqual(supplied, secret)) return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Invalid internal credentials', details: null } });
     return next();
   };
 }

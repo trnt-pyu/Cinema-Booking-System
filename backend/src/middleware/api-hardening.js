@@ -34,7 +34,7 @@ export function createRateLimiter({ limit, windowMs, maxKeys = 10000, now = Date
     if (!bucket || bucket.count >= limit) {
       res.set('Retry-After', String(Math.max(1, Math.ceil(((bucket?.until ?? time + windowMs) - time) / 1000))));
       res.set('Cache-Control', 'no-store');
-      return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.' } });
+      return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.', details: null } });
     }
     bucket.count += 1;
     return next();

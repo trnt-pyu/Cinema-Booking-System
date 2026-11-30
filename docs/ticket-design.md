@@ -32,6 +32,7 @@ erDiagram
 | booking_id      | UUID, FK              | Reference to bookings      |
 | booking_seat_id | UUID, FK, UNIQUE      | Reference to booking_seats |
 | qr_token_hash   | VARCHAR(128), UNIQUE  | QR token hash              |
+| manual_code_hash | VARCHAR(64), UNIQUE, nullable | Rotatable manual credential hash |
 | status          | VARCHAR(20)           | valid, used, cancelled     |
 | issued_at       | TIMESTAMPTZ           | Issuance timestamp         |
 | checked_in_at   | TIMESTAMPTZ, nullable | Check-in timestamp         |
@@ -46,8 +47,10 @@ erDiagram
 | result        | VARCHAR(30)        | Recorded check-in result   |
 | created_at    | TIMESTAMPTZ        | Record timestamp           |
 
-The structures above reflect migration
-`20261111000400_ticket.cjs`.
+The structures above reflect the following migrations:
+
+- `20261111000400_ticket.cjs`
+- `20261129000100_d07_manual_credential.cjs`
 
 ## 3. Ticket State Machine
 
@@ -123,7 +126,7 @@ Required properties:
 
 - QR cannot be feasibly guessed or forged.
 - QR must not expose customer email, password or JWT.
-- The database stores qr_token_hash instead of raw QR token.
+- The database stores qr_token_hash and manual_code_hash instead of raw credentials.
 - Token verification occurs on the backend.
 - Used and cancelled tickets are rejected.
 - QR token material must not appear in application logs.

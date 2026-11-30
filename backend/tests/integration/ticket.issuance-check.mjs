@@ -12,7 +12,7 @@ import {
   rotateTicketQrForAuthorizedBooking,
   verifyTicketQrToken,
 } from '../../src/modules/ticket/ticket.service.js';
-import { hashTicketQr } from '../../src/modules/ticket/ticket.crypto.js';
+import { hashTicketQr, hashTicketManualCode } from '../../src/modules/ticket/ticket.crypto.js';
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection) throw new Error('TEST_DATABASE_URL must be set to an isolated cinema_test database');
@@ -126,6 +126,8 @@ test('D-05: confirmed booking, idempotent retry, concurrency, QR, rollback', asy
       assert.equal(stored.booking_seat_id, ticket.bookingSeatId);
       assert.equal(stored.qr_token_hash, hashTicketQr(ticket.qrCode));
       assert.notEqual(stored.qr_token_hash, ticket.qrCode);
+      assert.equal(stored.manual_code_hash, hashTicketManualCode(ticket.manualCode));
+      assert.notEqual(stored.manual_code_hash, ticket.manualCode);
       assert.equal(stored.status, 'valid');
       assert.equal((await verifyTicketQrToken(db, ticket.qrCode)).valid, true);
     }
@@ -136,7 +138,7 @@ test('D-05: confirmed booking, idempotent retry, concurrency, QR, rollback', asy
     assert.equal(repeated.createdCount, 0);
     assert.equal(repeated.alreadyIssuedCount, 2);
     assert.deepEqual(repeated.tickets.map((x) => x.ticketId), created.tickets.map((x) => x.ticketId));
-    assert.ok(repeated.tickets.every((x) => x.qrCode === null && !x.newlyIssued));
+    assert.ok(repeated.tickets.every((x) => x.qrCode === null && x.manualCode === null && !x.newlyIssued));
   });
 
   await t.test('pending Booking and missing Booking cannot issue Tickets', async () => {
@@ -178,6 +180,9 @@ test('D-05: confirmed booking, idempotent retry, concurrency, QR, rollback', asy
       verifiedBookingId: booking,
     }));
     assert.notEqual(next.qrCode, original.qrCode);
+    assert.notEqual(next.manualCode, original.manualCode);
+    const stored = await db('tickets').where({id: original.ticketId}).first();
+    assert.equal(stored.manual_code_hash, hashTicketManualCode(next.manualCode));
     assert.equal((await verifyTicketQrToken(db, original.qrCode)).valid, false);
     assert.equal((await verifyTicketQrToken(db, next.qrCode)).valid, true);
     await db('tickets').where({ id: original.ticketId }).update({ status: 'used' });
