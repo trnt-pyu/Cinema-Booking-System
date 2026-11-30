@@ -1180,6 +1180,42 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
 
+  /api/v1/bookings/me:
+    get:
+      summary: Lịch sử Booking của Customer hiện tại
+      description: Trả về các Booking thuộc user_id của Customer đã xác thực, không bao gồm Guest Booking.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Danh sách Booking của Customer, sắp xếp mới nhất trước
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [bookingId, referenceCode, status, totalAmountVnd, startsAt, movieTitle, cinemaName, roomName, seats]
+                      properties:
+                        bookingId: { type: string, format: uuid }
+                        referenceCode: { type: string }
+                        status: { type: string }
+                        totalAmountVnd: { type: integer, minimum: 0 }
+                        startsAt: { type: string, format: date-time }
+                        movieTitle: { type: string }
+                        cinemaName: { type: string }
+                        roomName: { type: string }
+                        seats:
+                          type: array
+                          items: { type: string }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+
   /api/v1/bookings:
     post:
       summary: Tạo đơn đặt vé, khóa ghế nguyên tử trong 10 phút
