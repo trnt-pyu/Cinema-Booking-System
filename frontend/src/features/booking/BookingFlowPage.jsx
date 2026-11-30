@@ -98,11 +98,11 @@ function reducer(state, action) {
   }
 }
 
-function getInitialState(showtimeId) {
+function getInitialState(showtimeId, preselectedSeatIds = []) {
   if (!showtimeId || typeof window === 'undefined') return initialState;
   try {
     const saved = JSON.parse(window.sessionStorage.getItem(`${STORAGE_PREFIX}${showtimeId}`) || 'null');
-    if (!saved) return initialState;
+    if (!saved) return { ...initialState, selectedSeatIds: preselectedSeatIds };
     if (saved.holdExpiresAt) {
       const stillHeld = new Date(saved.holdExpiresAt).getTime() > Date.now();
       if (!stillHeld) {
@@ -366,7 +366,10 @@ export function BookingFlowPage() {
   const { user, token } = useAuth();
   const queryClient = useQueryClient();
   const bookingIdempotencyKey = useRef(null);
-  const restored = useRef(getInitialState(showtimeId));
+  const preselectedSeatIds = (params.get('seatIds') || '')
+    .split(',')
+    .filter((id) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id));
+  const restored = useRef(getInitialState(showtimeId, preselectedSeatIds));
   const [state, dispatch] = useReducer(reducer, restored.current);
   useBookingTimer(state.booking, state.step === 'payment', dispatch);
 
