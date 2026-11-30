@@ -104,13 +104,19 @@ describe('Booking and payment UI', () => {
   });
 
 
-  it('does not show success while Core confirmation is still pending', async () => {
+  it('keeps the original payment outcome and idempotency key while Core confirmation is pending', async () => {
     const user = userEvent.setup();
-    processPayment.mockResolvedValueOnce({
-      bookingId: 'booking-1',
-      status: 'succeeded',
-      confirmationStatus: 'pending',
-    });
+    processPayment
+      .mockResolvedValueOnce({
+        bookingId: 'booking-1',
+        status: 'succeeded',
+        confirmationStatus: 'pending',
+      })
+      .mockResolvedValueOnce({
+        bookingId: 'booking-1',
+        status: 'succeeded',
+        confirmationStatus: 'completed',
+      });
     renderFlow();
 
     await user.click(await screen.findByRole('button', { name: 'Ghế A1, available' }));
@@ -123,7 +129,14 @@ describe('Booking and payment UI', () => {
     await user.click(await screen.findByRole('button', { name: 'Thanh toán thành công' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('đang chờ Core xác nhận');
     expect(screen.queryByRole('heading', { name: 'Booking đã được xác nhận' })).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Thanh toán giả lập' })).toBeTruthy();
+    const retry = await screen.findByRole('button', { name: 'Kiểm tra trạng thái thanh toán' });
+    await user.click(retry);
+
+    expect(await screen.findByRole('heading', { name: 'Booking đã được xác nhận' })).toBeTruthy();
+    expect(processPayment).toHaveBeenCalledTimes(2);
+    expect(processPayment.mock.calls[0][0].simulateOutcome).toBe('succeeded');
+    expect(processPayment.mock.calls[1][0].simulateOutcome).toBe('succeeded');
+    expect(processPayment.mock.calls[1][0].idempotencyKey).toBe(processPayment.mock.calls[0][0].idempotencyKey);
   });
 
   it('surfaces seat conflicts and refreshes availability', async () => {
