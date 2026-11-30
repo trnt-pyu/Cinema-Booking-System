@@ -2,6 +2,15 @@ import { jwtVerify } from 'jose';
 import { TextEncoder } from 'node:util';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../config/auth.js';
 
+/**
+ * JWT authentication & role-based authorization middleware.
+ *
+ * Xác minh access token HS256 do `auth.service.js` (Role A) phát hành bằng `jose`:
+ *   payload = { userId, role, cinemaId, iss, aud, exp }
+ * Kiểm tra chữ ký, thuật toán, iss, aud và exp. Không bao giờ tin vào header do
+ * client tự gửi (x-user-role, x-cinema-id...).
+ */
+
 function sendError(res, status, code, message) {
   return res.status(status).json({ error: { code, message, details: null } });
 }
@@ -10,18 +19,9 @@ function getSecret(req) {
   return req.app?.locals?.jwtSecret || process.env.AUTH_JWT_SECRET || null;
 }
 
-export class AuthError extends Error {
-  constructor(status, code, message) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
-
 /**
- * Verify the signed access-token claims. A-07 owns the canonical issuer and
- * live authorization policy. This compatibility verifier understands the
- * A-07 authVersion claim; it does not issue tokens or manage refresh sessions.
+ * Xác minh chữ ký + iss/aud/exp của access token.
+ * @returns {Promise<{ userId: string, role: string, cinemaId: string|null } | null>}
  */
 export async function verifyAccessToken(token, secret) {
   if (!token || !secret) return null;
@@ -32,16 +32,13 @@ export async function verifyAccessToken(token, secret) {
       algorithms: ['HS256'],
       requiredClaims: ['exp'],
     });
-    if (!payload.userId || !payload.role) return null;
-    if (
-      Object.hasOwn(payload, 'authVersion')
-      && (!Number.isSafeInteger(payload.authVersion) || payload.authVersion < 0)
-    ) return null;
+    if (typeof payload.userId !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(payload.userId) || !['customer', 'staff', 'manager', 'admin'].includes(payload.role)) return null;
+    if (payload.authVersion !== undefined && (!Number.isSafeInteger(payload.authVersion) || payload.authVersion < 0)) return null;
     return {
       userId: payload.userId,
       role: payload.role,
       cinemaId: payload.cinemaId ?? null,
-      ...(Object.hasOwn(payload, 'authVersion') ? { authVersion: payload.authVersion } : {}),
+      authVersion: payload.authVersion ?? 0,
     };
   } catch {
     return null;
@@ -49,80 +46,9 @@ export async function verifyAccessToken(token, secret) {
 }
 
 /**
- * Temporary bridge for Payment routes on the pre-A-07 main baseline.
- * Once A-07 is merged, replace this call path with its shared optionalAuthenticate.
- * Empty/malformed Authorization is never treated as Guest.
+ * Bắt buộc request có `Authorization: Bearer <accessToken>` hợp lệ.
+ * Gắn thông tin người dùng đã xác thực vào `req.user`.
  */
-export async function authenticateOptionalBearer(req, allowedRoles) {
-  if (req.headers.authorization === undefined) return null;
-  const authHeader = String(req.headers.authorization);
-  const match = /^Bearer ([^\s]+)$/.exec(authHeader);
-  if (!match) {
-    throw new AuthError(401, 'UNAUTHORIZED', 'Thiếu access token hoặc token không hợp lệ.');
-  }
-
-  const secret = getSecret(req);
-  if (!secret) {
-    throw new AuthError(503, 'AUTH_NOT_CONFIGURED', 'Dịch vụ xác thực chưa được cấu hình.');
-  }
-  const claims = await verifyAccessToken(match[1], secret);
-  if (!claims || !allowedRoles.includes(claims.role)) {
-    throw new AuthError(401, 'UNAUTHORIZED', 'Access token không hợp lệ hoặc đã hết hạn.');
-  }
-
-  const db = req.app?.locals?.db;
-  if (!db) {
-    throw new AuthError(503, 'AUTHORIZATION_UNAVAILABLE', 'Dịch vụ xác thực chưa sẵn sàng.');
-  }
-
-  try {
-    let hasAuthorizationVersion = false;
-    if (claims.authVersion !== undefined) {
-      hasAuthorizationVersion = await db.schema.hasColumn('users', 'authorization_version');
-      if (!hasAuthorizationVersion) {
-        throw new AuthError(
-          503,
-          'AUTHORIZATION_UNAVAILABLE',
-          'A-07 authorization schema is not integrated.',
-        );
-      }
-    }
-
-    const columns = ['id', 'role', 'email_verified'];
-    if (hasAuthorizationVersion) columns.push('authorization_version');
-    const currentUser = await db('users')
-      .where({ id: claims.userId })
-      .first(columns);
-
-    if (
-      !currentUser
-      || !currentUser.email_verified
-      || !allowedRoles.includes(currentUser.role)
-      || currentUser.role !== claims.role
-      || (
-        claims.authVersion !== undefined
-        && Number(currentUser.authorization_version) !== claims.authVersion
-      )
-    ) {
-      throw new AuthError(401, 'UNAUTHORIZED', 'Access token không còn được cấp quyền truy cập.');
-    }
-
-    return {
-      userId: currentUser.id,
-      role: currentUser.role,
-      cinemaId: claims.cinemaId ?? null,
-    };
-  } catch (error) {
-    if (error instanceof AuthError) throw error;
-    console.error('AUTHORIZATION_LOOKUP_ERROR');
-    throw new AuthError(
-      503,
-      'AUTHORIZATION_UNAVAILABLE',
-      'Không thể xác minh quyền truy cập hiện tại.',
-    );
-  }
-}
-
 export async function authenticate(req, res, next) {
   const secret = getSecret(req);
   if (!secret) {
@@ -131,22 +57,65 @@ export async function authenticate(req, res, next) {
     return sendError(res, 503, 'AUTH_NOT_CONFIGURED', 'Dịch vụ xác thực chưa được cấu hình.');
   }
 
-  const user = await verifyAccessToken(req.headers.authorization?.split(' ')[1], secret);
+  const authHeader = req.headers.authorization || '';
+  const match = /^Bearer (\\S+)$/.exec(authHeader);
+  if (!match) {
+    return sendError(res, 401, 'UNAUTHORIZED', 'Thiếu access token hoặc token không hợp lệ.');
+  }
+
+  const user = await verifyAccessToken(match[1], secret);
   if (!user) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Access token không hợp lệ hoặc đã hết hạn.');
+  }
+
+  const db = req.app?.locals?.db;
+  if (!db) {
+    return sendError(res, 503, 'AUTH_DATABASE_UNAVAILABLE', 'Không thể xác minh quyền tài khoản.');
+  }
+  try {
+    const current = await db('users').where({ id: user.userId }).first('role', 'authorization_version');
+    if (!current || current.role !== user.role || (current.authorization_version ?? 0) !== user.authVersion) {
+      return sendError(res, 401, 'UNAUTHORIZED', 'Quyền tài khoản đã thay đổi. Vui lòng đăng nhập lại.');
+    }
+    if (['staff', 'manager'].includes(user.role)) {
+      const assignments = await db('staff_assignments').where({ user_id: user.userId, role: user.role }).orderBy('cinema_id').select('cinema_id');
+      user.cinemaIds = assignments.map((assignment) => assignment.cinema_id);
+      // A single cinema is a safe default; null lets consumers handle multiple assignments.
+      user.cinemaId = user.cinemaIds.length === 1 ? user.cinemaIds[0] : null;
+    }
+  } catch (error) {
+    if (error?.code === '22P02' && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(String(user.userId))) {
+      return sendError(res, 401, 'UNAUTHORIZED', 'Access token không hợp lệ.');
+    }
+    return sendError(res, 503, 'AUTH_DATABASE_UNAVAILABLE', 'Không thể xác minh quyền tài khoản.');
   }
   req.user = user;
   return next();
 }
 
+// Guest is allowed only when Authorization is absent; invalid credentials never downgrade to Guest.
+export function optionalAuthenticate(req, res, next) {
+  return req.headers.authorization === undefined ? next() : authenticate(req, res, next);
+}
+
+/**
+ * Chỉ cho phép các vai trò được liệt kê. Phải dùng sau `authenticate`.
+ */
 export function requireRole(...allowedRoles) {
   return (req, res, next) => {
-    if (!req.user) return sendError(res, 401, 'UNAUTHORIZED', 'Yêu cầu đăng nhập.');
+    if (!req.user) {
+      return sendError(res, 401, 'UNAUTHORIZED', 'Yêu cầu đăng nhập.');
+    }
     if (!allowedRoles.includes(req.user.role)) {
       return sendError(res, 403, 'FORBIDDEN_ROLE', 'Vai trò của bạn không có quyền thực hiện thao tác này.');
     }
-    if (req.user.role === 'manager' && !req.user.cinemaId) {
-      return sendError(res, 403, 'FORBIDDEN_CINEMA_SCOPE', 'Tài khoản quản lý chưa được phân công cụm rạp.');
+    if (req.user.role === 'manager' && !(req.user.cinemaIds?.length || req.user.cinemaId)) {
+      return sendError(
+        res,
+        403,
+        'FORBIDDEN_CINEMA_SCOPE',
+        'Tài khoản quản lý chưa được phân công cụm rạp.',
+      );
     }
     return next();
   };
