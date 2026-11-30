@@ -19,7 +19,7 @@ if (decodeURIComponent(new URL(connection).pathname.substring(1)) !== 'cinema_te
 
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 6 } });
 const app = createApp({ database: db });
-app.locals.internalApiKey = 'c06-test-internal-key';
+app.locals.internalApiKey = 'c06-test-internal-api-key-at-least-32-bytes';
 const signingSecret = 'c06-integration-internal-signing-secret-at-least-32-bytes';
 app.locals.internalHmacSecret = signingSecret;
 const id = (row) => row.id;
@@ -160,16 +160,21 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
       ...overrides,
     };
     const body = JSON.stringify(payload);
-    const timestamp = Date.now().toString();
+    const path = `/internal/v1/bookings/${fixture.bookingId}/payment-result`;
+    const timestamp = Math.floor(Date.now() / 1000).toString();
     return request(app)
-      .patch(`/internal/v1/bookings/${fixture.bookingId}/payment-result`)
-      .set('X-Internal-Api-Key', 'c06-test-internal-key')
+      .patch(path)
+      .set('X-Internal-Api-Key', 'c06-test-internal-api-key-at-least-32-bytes')
+      .set('X-Internal-Source', 'payment-service')
       .set('X-Internal-Event-Id', fixture.paymentId)
       .set('X-Internal-Timestamp', timestamp)
       .set('X-Internal-Signature', signInternalRequest({
         body,
-        timestamp,
+        source: 'payment-service',
         eventId: fixture.paymentId,
+        timestamp,
+        method: 'PATCH',
+        path,
       }, signingSecret))
       .set('Content-Type', 'application/json')
       .send(body);
@@ -208,9 +213,10 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
   await t.test('an invalid internal HMAC signature is rejected before database mutation', async () => {
     const response = await request(app)
       .patch(`/internal/v1/bookings/${failed.bookingId}/payment-result`)
-      .set('X-Internal-Api-Key', 'c06-test-internal-key')
+      .set('X-Internal-Api-Key', 'c06-test-internal-api-key-at-least-32-bytes')
+      .set('X-Internal-Source', 'payment-service')
       .set('X-Internal-Event-Id', failed.paymentId)
-      .set('X-Internal-Timestamp', Date.now().toString())
+      .set('X-Internal-Timestamp', Math.floor(Date.now() / 1000).toString())
       .set('X-Internal-Signature', '0'.repeat(64))
       .send({
         paymentId: failed.paymentId,
@@ -224,12 +230,11 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     assert.equal((await db('bookings').where({ id: failed.bookingId }).first()).status, 'pending');
   });
 
-  await t.test('a repeated successful callback returns the same Ticket without another QR', async () => {
+  await t.test('a repeated successful callback is acknowledged by the D-09 replay receipt', async () => {
     const response = await apply(successful);
     assert.equal(response.status, 200);
-    const result = response.body;
-    assert.equal(result.ticketsIssued, 1);
-    assert.equal(isConfirmedBookingPayload(result.confirmedBooking), true);
+    assert.equal(response.body.duplicate, true);
+    assert.equal(response.body.status, 'confirmed');
     assert.equal((await db('tickets').where({ booking_id: successful.bookingId })).length, 1);
   });
 
@@ -254,12 +259,11 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     assert.equal((await db('tickets').where({ booking_id: expired.bookingId })).length, 0);
   });
 
-  await t.test('concurrent callbacks serialize and issue one Ticket', async () => {
+  await t.test('concurrent callbacks consume one D-09 receipt and issue one Ticket', async () => {
     const [first, second] = await Promise.all([apply(concurrent), apply(concurrent)]);
     assert.equal(first.status, 200);
     assert.equal(second.status, 200);
-    assert.equal(first.body.ticketsIssued, 1);
-    assert.equal(second.body.ticketsIssued, 1);
+    assert.deepEqual([first.body.duplicate === true, second.body.duplicate === true].sort(), [false, true]);
     assert.equal((await db('tickets').where({ booking_id: concurrent.bookingId })).length, 1);
   });
 });
