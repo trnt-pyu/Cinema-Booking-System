@@ -2,11 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { replaceSeatsSchema } from '../src/modules/cinema/cinema.schema.js';
-import { bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
+import { authTestDatabase, bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
 
 function appWith(service) {
   const app = createApp();
   app.locals.jwtSecret = TEST_JWT_SECRET;
+  app.locals.db = authTestDatabase();
   app.set('cinemaService', service);
   return app;
 }
