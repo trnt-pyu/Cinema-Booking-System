@@ -1,13 +1,11 @@
 import {
   createHash,
+  createHmac,
   randomUUID,
+  timingSafeEqual,
 } from 'node:crypto';
+import { Buffer } from 'node:buffer';
 import { BookingError } from './booking.service.js';
-import {
-  createGuestCheckoutToken,
-  isGuestCheckoutTokenSecretConfigured,
-  verifyGuestCheckoutToken,
-} from '../payment/guest-checkout-token.js';
 
 const HOLD_TTL_SECONDS = 10 * 60;
 const MAX_AMOUNT_VND = 2147483647;
@@ -35,24 +33,37 @@ function fingerprintPayload(payload, customer) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
-function requestToken(bookingId, expiresAt, secret = process.env.BOOKING_ACCESS_TOKEN_SECRET) {
-  if (!isGuestCheckoutTokenSecretConfigured(secret)) {
+function requestToken(bookingId, expiresAt) {
+  const secret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
+  if (!secret) {
     throw new BookingError(503, 'BOOKING_ACCESS_UNAVAILABLE', 'Guest checkout chưa được cấu hình.');
   }
-  return createGuestCheckoutToken({ bookingId, expiresAt }, secret);
+  const raw = `${bookingId.toLowerCase()}.${Math.floor(new Date(expiresAt).getTime() / 1000)}.payment:process`;
+  return `${raw}.${createHmac('sha256', secret).update(raw).digest('base64url')}`;
 }
 
-function verifyGuestToken(
-  token,
-  bookingId,
-  now,
-  secret = process.env.BOOKING_ACCESS_TOKEN_SECRET,
-) {
-  const claims = verifyGuestCheckoutToken(token, {
-    secret,
-    now: now.getTime(),
-  });
-  return claims?.bookingId === bookingId.toLowerCase();
+function verifyGuestToken(token, bookingId, now) {
+  const secret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
+  if (!secret || typeof token !== 'string') return false;
+  const parts = token.split('.');
+  if (parts.length !== 4) return false;
+  const [tokenBookingId, expiresAtRaw, scope, signature] = parts;
+  if (
+    tokenBookingId.toLowerCase() !== bookingId.toLowerCase()
+    || scope !== 'payment:process'
+    || !/^\d+$/.test(expiresAtRaw)
+    || Number(expiresAtRaw) <= Math.floor(now.getTime() / 1000)
+  ) return false;
+
+  const raw = `${tokenBookingId}.${expiresAtRaw}.${scope}`;
+  const expected = createHmac('sha256', secret).update(raw).digest();
+  let actual;
+  try {
+    actual = Buffer.from(signature, 'base64url');
+  } catch {
+    return false;
+  }
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
 function bookingResult(booking, holdExpiresAt, seatCount, guestCheckoutToken, now) {
@@ -75,11 +86,8 @@ function bookingResult(booking, holdExpiresAt, seatCount, guestCheckoutToken, no
 }
 
 export class BookingRepository {
-  constructor(db, {
-    bookingAccessTokenSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET,
-  } = {}) {
+  constructor(db) {
     this.db = db;
-    this.bookingAccessTokenSecret = bookingAccessTokenSecret;
   }
 
   async releaseExpiredHolds(trx, showtimeId = null) {
@@ -184,11 +192,7 @@ export class BookingRepository {
             existing,
             firstExpiry,
             heldSeats.length,
-            customer ? null : requestToken(
-              existing.id,
-              firstExpiry,
-              this.bookingAccessTokenSecret,
-            ),
+            customer ? null : requestToken(existing.id, firstExpiry),
             checkedAt,
           );
         }
@@ -332,11 +336,7 @@ export class BookingRepository {
         booking,
         holdExpiresAt,
         rows.length,
-        customer ? null : requestToken(
-          booking.id,
-          holdExpiresAt,
-          this.bookingAccessTokenSecret,
-        ),
+        customer ? null : requestToken(booking.id, holdExpiresAt),
         createdAt,
       );
     });
@@ -358,12 +358,7 @@ export class BookingRepository {
         }
       } else if (
         booking.user_id
-        || !verifyGuestToken(
-          guestCheckoutToken,
-          booking.id,
-          authorizationTime,
-          this.bookingAccessTokenSecret,
-        )
+        || !verifyGuestToken(guestCheckoutToken, booking.id, authorizationTime)
       ) {
         throw new BookingError(403, 'BOOKING_FORBIDDEN', 'Không có quyền hủy lượt giữ ghế này.');
       }
