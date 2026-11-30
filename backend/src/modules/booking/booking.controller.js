@@ -5,26 +5,22 @@ import {
   createBookingSchema,
   idempotencyKeySchema,
 } from './booking.schema.js';
-import { AuthError, authenticateOptionalBearer } from '../../middleware/auth.middleware.js';
 
-async function optionalCustomer(req) {
-  return authenticateOptionalBearer(req, ['customer']);
+function getCustomer(req) {
+  if (!req.user) return null;
+  if (req.user.role !== 'customer') {
+    throw new BookingError(403, 'FORBIDDEN_ROLE', 'Chỉ Customer mới được phép thao tác Booking bằng tài khoản.');
+  }
+  return { userId: req.user.userId, role: req.user.role };
 }
 
 function sendBookingError(res, error) {
-  if (error instanceof AuthError || error instanceof BookingError) {
+  if (error instanceof BookingError) {
     return res.status(error.status).json({
       error: { code: error.code, message: error.message, details: null },
     });
   }
   return null;
-}
-
-function bookingRepository(req) {
-  return new BookingRepository(req.app.locals.db, {
-    bookingAccessTokenSecret: req.app.locals.bookingAccessTokenSecret
-      || process.env.BOOKING_ACCESS_TOKEN_SECRET,
-  });
 }
 
 export async function createBookingHandler(req, res) {
@@ -51,7 +47,7 @@ export async function createBookingHandler(req, res) {
   }
 
   try {
-    const customer = await optionalCustomer(req);
+    const customer = getCustomer(req);
     const idempotency = idempotencyKeySchema.safeParse(req.get('Idempotency-Key'));
     if (!idempotency.success) {
       return res.status(400).json({
@@ -62,7 +58,7 @@ export async function createBookingHandler(req, res) {
         },
       });
     }
-    const service = new BookingService(bookingRepository(req));
+    const service = new BookingService(new BookingRepository(db));
     const body = await service.createBooking(parsed.data, customer, idempotency.data);
     return res.status(201).json(body);
   } catch (error) {
@@ -91,8 +87,8 @@ export async function releaseBookingHoldHandler(req, res) {
   }
 
   try {
-    const customer = await optionalCustomer(req);
-    const service = new BookingService(bookingRepository(req));
+    const customer = getCustomer(req);
+    const service = new BookingService(new BookingRepository(db));
     const body = await service.releaseBookingHold(parsed.data.id, {
       customer,
       guestCheckoutToken: req.get('X-Guest-Checkout-Token'),
@@ -116,7 +112,7 @@ export async function listProductsHandler(req, res) {
     });
   }
   try {
-    const service = new BookingService(bookingRepository(req));
+    const service = new BookingService(new BookingRepository(db));
     return res.json(await service.listProducts());
   } catch {
     console.error('PRODUCT_LIST_ERROR');
