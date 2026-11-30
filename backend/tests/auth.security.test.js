@@ -4,7 +4,7 @@ import request from 'supertest';
 import { SignJWT } from 'jose';
 import { TextEncoder } from 'node:util';
 import { Buffer } from 'node:buffer';
-import { authenticate, requireRole, verifyAccessToken } from '../src/middleware/auth.middleware.js';
+import { authenticate, optionalAuthenticate, requireRole, verifyAccessToken } from '../src/middleware/auth.middleware.js';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../src/config/auth.js';
 import { TEST_JWT_SECRET } from './helpers/auth-token.js';
 
@@ -125,5 +125,35 @@ describe('authenticate + requireRole (RBAC at the backend)', () => {
     const token = await makeToken({ role: 'admin' }, { exp: Math.floor(Date.now() / 1000) - 10 });
     const res = await request(app()).post('/admin-only').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(401);
+  });
+});
+
+
+describe('optionalAuthenticate (Guest fallback rules)', () => {
+  function optionalApp() {
+    const a = express();
+    a.locals.jwtSecret = TEST_JWT_SECRET;
+    a.get('/optional', optionalAuthenticate, (req, res) => {
+      res.json({ role: req.user?.role ?? 'guest' });
+    });
+    return a;
+  }
+
+  it('allows Guest only when Authorization is absent', async () => {
+    const response = await request(optionalApp()).get('/optional');
+    expect(response.status).toBe(200);
+    expect(response.body.role).toBe('guest');
+  });
+
+  it('rejects an empty Authorization header instead of downgrading to Guest', async () => {
+    const response = await request(optionalApp()).get('/optional').set('Authorization', '');
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects malformed and invalid Bearer credentials instead of downgrading to Guest', async () => {
+    for (const authorization of ['Basic abc', 'Bearer', 'Bearer invalid']) {
+      const response = await request(optionalApp()).get('/optional').set('Authorization', authorization);
+      expect(response.status).toBe(401);
+    }
   });
 });
