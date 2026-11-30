@@ -1,22 +1,22 @@
-import { authenticate } from '../../middleware/auth.middleware.js';
 import { verifyGuestCheckoutToken } from './guest-checkout-token.js';
 
 function sendError(res, status, code, message) {
   return res.status(status).json({ error: { code, message, details: null } });
 }
 
+/**
+ * This middleware runs after A-07 optionalAuthenticate. Authenticated requests
+ * therefore use the shared live role/authVersion policy; Guest checkout is
+ * possible only when Authorization was completely absent.
+ */
 export function requirePaymentActor(req, res, next) {
-  // An explicitly present but empty/malformed Authorization header is never Guest.
-  if (Object.hasOwn(req.headers, 'authorization')) {
-    const match = /^Bearer (\\S+)$/.exec(String(req.headers.authorization || ''));
-    if (!match) return sendError(res, 401, 'UNAUTHORIZED', 'Invalid access token.');
-    return authenticate(req, res, () => {
-      if (req.user.role !== 'customer') {
-        return sendError(res, 403, 'FORBIDDEN_ROLE', 'Only customers may process payments.');
-      }
-      req.paymentActor = { type: 'customer', userId: req.user.userId };
-      return next();
-    });
+  if (req.headers.authorization !== undefined) {
+    if (!req.user) return sendError(res, 401, 'UNAUTHORIZED', 'Customer authentication is required.');
+    if (req.user.role !== 'customer') {
+      return sendError(res, 403, 'FORBIDDEN_ROLE', 'Only customers may process payments.');
+    }
+    req.paymentActor = { type: 'customer', userId: req.user.userId };
+    return next();
   }
 
   const guestCheckoutToken = req.get('X-Guest-Checkout-Token');
@@ -37,16 +37,10 @@ export function requirePaymentActor(req, res, next) {
 }
 
 export function requirePaymentCustomer(req, res, next) {
-  if (!Object.hasOwn(req.headers, 'authorization')) {
-    return sendError(res, 401, 'UNAUTHORIZED', 'Customer authentication is required.');
+  if (!req.user) return sendError(res, 401, 'UNAUTHORIZED', 'Customer authentication is required.');
+  if (req.user.role !== 'customer') {
+    return sendError(res, 403, 'FORBIDDEN_ROLE', 'Only customers may view payment results.');
   }
-  const match = /^Bearer (\\S+)$/.exec(String(req.headers.authorization || ''));
-  if (!match) return sendError(res, 401, 'UNAUTHORIZED', 'Invalid access token.');
-  return authenticate(req, res, () => {
-    if (req.user.role !== 'customer') {
-      return sendError(res, 403, 'FORBIDDEN_ROLE', 'Only customers may view payment results.');
-    }
-    req.paymentActor = { type: 'customer', userId: req.user.userId };
-    return next();
-  });
+  req.paymentActor = { type: 'customer', userId: req.user.userId };
+  return next();
 }
