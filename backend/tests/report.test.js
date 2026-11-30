@@ -7,7 +7,7 @@ import {
 } from '../src/modules/report/report.schema.js';
 import { ReportService } from '../src/modules/report/report.service.js';
 import { ReportRepository } from '../src/modules/report/report.repository.js';
-import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
+import { authTestDatabase, TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
 
 const adminAuth = bearer({ role: 'admin' });
 
@@ -280,6 +280,7 @@ describe('Report HTTP API (Integration via Supertest)', () => {
     const reportService = new ReportService(mockRepo);
     app = createApp();
     app.locals.jwtSecret = TEST_JWT_SECRET;
+    app.locals.db = authTestDatabase();
     app.set('reportService', reportService);
   });
 
