@@ -38,7 +38,7 @@ function renderFlow() {
 beforeEach(() => {
   window.sessionStorage.clear();
   getShowtimeSeats.mockResolvedValue(seats);
-  getProducts.mockResolvedValue([{ id: 'combo-1', name: 'Combo bắp nước', priceVnd: 85000 }]);
+  getProducts.mockResolvedValue([{ productId: 'combo-1', name: 'Combo bắp nước', priceVnd: 85000 }]);
   createBooking.mockResolvedValue({
     bookingId: 'booking-1',
     referenceCode: 'BK-0001',
@@ -50,9 +50,8 @@ beforeEach(() => {
   });
   processPayment.mockResolvedValue({
     bookingId: 'booking-1',
-    status: 'confirmed',
-    paymentStatus: 'succeeded',
-    ticketsIssued: 2,
+    status: 'succeeded',
+    confirmationStatus: 'completed',
   });
 });
 
@@ -91,16 +90,40 @@ describe('Booking and payment UI', () => {
       seatIds: ['seat-a1', 'seat-a2'],
       guestInfo: { fullName: 'Nguyễn Khách', email: 'guest@example.com', phone: '0901234567' },
       combos: [{ productId: 'combo-1', quantity: 1 }],
-    }), null));
+    }), null, expect.stringMatching(/^[0-9a-f-]{36}$/i)));
     await user.click(await screen.findByRole('button', { name: 'Thanh toán thành công' }));
 
-    expect(await screen.findByRole('heading', { name: 'Thanh toán thành công' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Booking đã được xác nhận' })).toBeTruthy();
     expect(screen.getByText('BK-0001')).toBeTruthy();
     expect(processPayment).toHaveBeenCalledWith(expect.objectContaining({
       bookingId: 'booking-1',
       guestCheckoutToken: 'guest-token',
-      result: 'success',
+      simulateOutcome: 'succeeded',
+      idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/i),
     }));
+  });
+
+
+  it('does not show success while Core confirmation is still pending', async () => {
+    const user = userEvent.setup();
+    processPayment.mockResolvedValueOnce({
+      bookingId: 'booking-1',
+      status: 'succeeded',
+      confirmationStatus: 'pending',
+    });
+    renderFlow();
+
+    await user.click(await screen.findByRole('button', { name: 'Ghế A1, available' }));
+    await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
+    await user.type(await screen.findByLabelText('Họ và tên'), 'Nguyễn Khách');
+    await user.type(screen.getByLabelText('Email'), 'guest@example.com');
+    await user.type(screen.getByLabelText('Số điện thoại'), '0901234567');
+    await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Thanh toán thành công' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('đang chờ Core xác nhận');
+    expect(screen.queryByRole('heading', { name: 'Booking đã được xác nhận' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Thanh toán giả lập' })).toBeTruthy();
   });
 
   it('surfaces seat conflicts and refreshes availability', async () => {
