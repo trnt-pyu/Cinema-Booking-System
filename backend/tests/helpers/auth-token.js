@@ -14,6 +14,7 @@ export function signTestToken(
     role = 'admin',
     cinemaId = null,
     sessionId,
+    authVersion = 0,
   } = {},
   { secret = TEST_JWT_SECRET, expiresInSeconds = 900 } = {},
 ) {
@@ -24,7 +25,7 @@ export function signTestToken(
     role,
     cinemaId,
     sessionId,
-    authVersion = 0,
+    authVersion,
     iss: JWT_ISSUER,
     aud: JWT_AUDIENCE,
     exp: Math.floor(Date.now() / 1000) + expiresInSeconds,
