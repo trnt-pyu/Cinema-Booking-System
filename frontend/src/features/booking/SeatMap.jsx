@@ -268,7 +268,7 @@ export function SelectedSeatsSummary({ seats, selectedSeatIds = [] }) {
             {formatVnd(total)}
           </output>
         </div>
-        <p className="text-xs leading-5 text-slate-500">Tạm tính theo giá ghế mẫu. Giá cuối cùng được xác nhận ở bước đặt vé.</p>
+        <p className="text-xs leading-5 text-slate-500">Tạm tính theo giá ghế hiện tại. Giá cuối cùng được xác nhận ở bước đặt vé.</p>
       </CardContent>
     </Card>
   );

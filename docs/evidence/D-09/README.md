@@ -42,3 +42,10 @@ These are eleven command groups, not eleven individual test cases. The JSON reco
 - Final PR CI and reviewer sign-off remain pending. No new manual cloud or production verification is claimed.
 
 Only synthetic QA data is used. Do not publish database URLs, passwords, bearer/refresh tokens, OTP/QR credentials, internal API keys, HMAC secrets/signatures or raw exceptions. See [security design](../../d09-security.md).
+
+## Independent PR98 cross-review evidence
+
+- [Historical local candidates](cross-review/README.md) — original reports, checksums, pinned dependency scope and limitations.
+- [Final independent PR QA](final-pr98/README.md) — generated after QA of PR #98 plus reviewed main.
+
+A successful independent PR run is not approval of pending dependency integration. Review decisions remain with reviewers.

@@ -458,8 +458,39 @@ exports.down = async function (knex) {
   ```
 - **Điều kiện hợp lệ để giữ ghế:**
   Mỗi ghế phải thỏa mãn:
-  `status = 'available'` HOẶC (`status = 'held'` VÀ `hold_expires_at < NOW()`).
-  Nếu bất kỳ ghế nào đang có `status = 'sold'` hoặc đang bị khách khác giữ (`status = 'held'` và `hold_expires_at >= NOW()`), transaction rollback ngay lập tức và ném lỗi `409 SEAT_ALREADY_HELD`.
+  `status = 'available'` HOẶC (`status = 'held'` VÀ `hold_expires_at <= NOW()`).
+  Nếu bất kỳ ghế nào đang có `status = 'sold'` hoặc đang bị khách khác giữ (`status = 'held'` và `hold_expires_at > NOW()`), transaction rollback ngay lập tức và ném lỗi `409 SEAT_ALREADY_HELD`. Tại đúng thời điểm hết hạn, hold không còn hiệu lực.
+
+### 5.1.1. Xử lý thiếu `showtime_seats`
+
+SeatMap trả HTTP 500 và ghi sự kiện `seat_map_unexpected_error`, không tự tạo ghế. Nhân viên vận hành lấy UUID suất chiếu từ báo cáo sự cố, kiểm tra log/giám sát và sao lưu trước khi sửa; không ghi thông tin khách hoặc token vào log. Trong `psql`, đặt biến `showtime_id` là UUID đã xác minh rồi dùng truy vấn chỉ đọc:
+
+```sql
+\set showtime_id '00000000-0000-4000-8000-000000000000'
+SELECT s.id, s.row_label, s.seat_number
+FROM showtimes sh
+JOIN seats s ON s.room_id = sh.room_id
+LEFT JOIN showtime_seats ss ON ss.showtime_id = sh.id AND ss.seat_id = s.id
+WHERE sh.id = :'showtime_id'::uuid AND ss.id IS NULL;
+```
+
+Chỉ với suất `draft` chắc chắn chưa từng có booking hoặc hold, sau khi ngừng các tác vụ ghi liên quan và đối chiếu lịch sử/backup, có thể khởi tạo các dòng thiếu trong transaction sau. Thay UUID mẫu trước khi chạy; xác nhận số dòng và dữ liệu trước `COMMIT`, nếu không khớp dùng `ROLLBACK`.
+
+```sql
+BEGIN;
+SELECT id, status FROM showtimes WHERE id = :'showtime_id'::uuid FOR UPDATE;
+INSERT INTO showtime_seats (showtime_id, seat_id, status)
+SELECT sh.id, s.id, 'available'
+FROM showtimes sh
+JOIN seats s ON s.room_id = sh.room_id
+WHERE sh.id = :'showtime_id'::uuid
+  AND sh.status = 'draft'
+  AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.showtime_id = sh.id)
+ON CONFLICT (showtime_id, seat_id) DO NOTHING;
+-- Kiểm tra dữ liệu, sau đó COMMIT hoặc ROLLBACK.
+```
+
+Với suất đã mở bán hoặc có lịch sử booking/hold, không tự đánh dấu `available`: cô lập suất và phối hợp owner khôi phục từ backup/audit đáng tin cậy, bảo toàn trạng thái và liên kết booking; chỉ mở lại sau khi đối soát đầy đủ. Nếu không xác minh được trạng thái, giữ sự cố mở. Sau khôi phục, kiểm tra lại SeatMap, bao gồm cả các dòng thiếu; suất draft chỉ kiểm tra bằng truy vấn quản trị, không qua API công khai.
 
 ### 5.2. Quy Tắc Cặp Ghế Đôi (Couple Seat Rule)
 

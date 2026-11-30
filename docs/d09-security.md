@@ -40,3 +40,9 @@ All 11 QA command groups passed, including D-09 HTTP/HMAC suites, PostgreSQL rep
 ## Cross-review foundation (pending verification)
 
 Reviewed main `6b820ae`: retain D-07 pre-parser no-store/referrer policy and S-01 error envelope, preserve D-07 and D-09 integration suites. Local proxy tests use a controlled HTTP proxy and separate loopback clients. Actual Payment callback, A-07 revocation, D-08 cloud integration and production proxy evidence remain pending; do not treat this patch as final acceptance.
+
+## Independent PR closure scope
+
+This PR integrates reviewed main `494ee4e` and retains D-09's structured logging, exact-origin CORS, pre-parser D-07 protections, trusted-proxy policy, production public-Auth gate, HMAC primitives and PostgreSQL replay protection. Public Auth must not be enabled without verified ingress and capacity/store.
+
+Historical isolated C-06/A-07/D-08 compatibility runs are linked in [cross-review evidence](evidence/D-09/cross-review/README.md). They do not establish acceptance of the latest unmerged PRs #91, #97 or #104. Payment recovery, shared sender/receiver signing contract and migration ownership are cross-PR integration gates; the actual latest callback and cloud HTTPS/ingress remain unverified. No external provider or distributed rate-limit acceptance is claimed. See #98 review discussion and #104 for owner coordination.
