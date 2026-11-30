@@ -236,7 +236,7 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
         .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
       assert.equal(invalidBearer.status, 401);
       assert.equal(invalidBearer.headers['cache-control'], 'no-store');
-      for (const authorization of ['Bearer invalid', bearer({ userId: randomUUID(), role: 'staff' })]) {
+      for (const [authorization, expectedStatus] of [['Bearer invalid', 401], [bearer({ userId: randomUUID(), role: 'staff' }), 403]]) {
         const rejected = await request(app).post('/api/v1/bookings')
           .set('Authorization', authorization)
           .set('Idempotency-Key', randomUUID())
@@ -245,7 +245,7 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
             seatIds: data.seats,
             guestInfo: { fullName: 'C04 Guest', email: 'c04@example.invalid', phone: '0901234567' },
           });
-        assert.equal(rejected.status, 401);
+        assert.equal(rejected.status, expectedStatus);
         assert.equal(rejected.headers['cache-control'], 'no-store');
       }
       assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'held');
