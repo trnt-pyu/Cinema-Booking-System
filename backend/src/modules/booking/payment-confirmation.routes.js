@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import express, { Router } from 'express';
 import {
   paymentResultHandler,
   requireInternalApiKey,
@@ -9,6 +9,7 @@ export const paymentConfirmationRouter = Router();
 
 paymentConfirmationRouter.patch(
   '/internal/v1/bookings/:id/payment-result',
+  express.raw({ type: 'application/json', limit: '100kb' }),
   requireInternalApiKey,
   requireInternalSignature,
   paymentResultHandler,
