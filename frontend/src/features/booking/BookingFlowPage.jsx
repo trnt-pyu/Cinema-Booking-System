@@ -19,6 +19,24 @@ import { createBooking, getCustomerBookings, getProducts, getShowtimeSeats, proc
 
 const STORAGE_PREFIX = 'cinema-booking-draft:';
 
+function createIdempotencyKey() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (typeof globalThis.crypto?.getRandomValues === 'function') globalThis.crypto.getRandomValues(bytes);
+  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((value) => value.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function hasValidSeatPrice(seat) {
+  return seat.amountVnd !== null
+    && seat.amountVnd !== undefined
+    && Number.isSafeInteger(Number(seat.amountVnd))
+    && Number(seat.amountVnd) >= 0;
+}
+
 const guestSchema = z.object({
   fullName: z.string().trim().min(2, 'Họ tên phải có ít nhất 2 ký tự.'),
   email: z.email('Email không hợp lệ.'),
@@ -49,13 +67,13 @@ function reducer(state, action) {
     case 'checkout':
       return { ...state, step: 'checkout', message: '' };
     case 'booked':
-      return { ...state, step: 'payment', booking: action.booking, holdSeconds: action.booking.holdRemainingSeconds || 600, message: '' };
+      return { ...state, step: 'payment', booking: { ...action.booking, paymentIdempotencyKey: action.paymentIdempotencyKey }, holdSeconds: action.booking.holdRemainingSeconds || 600, message: '' };
     case 'tick':
       return { ...state, holdSeconds: Math.max(0, action.seconds) };
     case 'expired':
-      return { ...state, step: 'seats', booking: null, holdSeconds: 0, message: 'Lượt giữ ghế đã hết hạn. Vui lòng chọn lại.' };
+      return { ...state, step: 'seats', selectedSeatIds: [], combos: {}, booking: null, payment: null, holdSeconds: 0, message: 'Lượt giữ ghế đã hết hạn. Vui lòng chọn lại.' };
     case 'payment':
-      return { ...state, step: 'result', payment: action.payment, booking: { ...state.booking, status: action.payment.status }, message: '' };
+      return { ...state, step: 'result', payment: action.payment, message: '' };
     case 'message':
       return { ...state, message: action.message };
     case 'back-to-seats':
@@ -94,9 +112,9 @@ function getInitialState(showtimeId) {
   }
 }
 
-function useBookingTimer(booking, dispatch) {
+function useBookingTimer(booking, active, dispatch) {
   useEffect(() => {
-    if (!booking?.holdExpiresAt) return undefined;
+    if (!active || !booking?.holdExpiresAt) return undefined;
     const update = () => {
       const seconds = Math.ceil((new Date(booking.holdExpiresAt).getTime() - Date.now()) / 1000);
       if (seconds <= 0) dispatch({ type: 'expired' });
@@ -105,11 +123,11 @@ function useBookingTimer(booking, dispatch) {
     update();
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
-  }, [booking?.holdExpiresAt, dispatch]);
+  }, [active, booking?.holdExpiresAt, dispatch]);
 }
 
 function SeatButton({ seat, selected, onToggle }) {
-  const unavailable = seat.status !== 'available';
+  const unavailable = seat.status !== 'available' || !hasValidSeatPrice(seat);
   return (
     <button
       type="button"
@@ -148,7 +166,7 @@ function SeatStep({ seats, selectedSeatIds, onToggle, onContinue }) {
     return [...grouped.entries()];
   }, [seats]);
   const selected = seats.filter((seat) => selectedSeatIds.includes(seat.seatId));
-  const total = selected.reduce((sum, seat) => sum + Number(seat.amountVnd || 0), 0);
+  const total = selected.reduce((sum, seat) => sum + Number(seat.amountVnd), 0);
 
   if (seats.length === 0) return <EmptyState title="Suất chiếu chưa có sơ đồ ghế" description="Vui lòng chọn một suất chiếu khác." />;
   return (
@@ -216,7 +234,7 @@ function CheckoutStep({ products, selected, combos, user, holdMutation, onBack, 
     defaultValues: { fullName: '', email: '', phone: '' },
   });
   const seatTotal = selected.reduce((sum, seat) => sum + Number(seat.amountVnd || 0), 0);
-  const comboTotal = products.reduce((sum, product) => sum + product.priceVnd * (combos[product.id] || 0), 0);
+  const comboTotal = products.reduce((sum, product) => sum + product.priceVnd * (combos[product.productId] || 0), 0);
   const submit = user ? onSubmit : handleSubmit((guestInfo) => onSubmit(guestInfo));
 
   return (
@@ -225,19 +243,19 @@ function CheckoutStep({ products, selected, combos, user, holdMutation, onBack, 
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShoppingBasket className="h-5 w-5 text-blue-600" />Bắp nước & combo</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           {products.length === 0 ? <p className="text-sm text-slate-500">Hiện không có sản phẩm kèm.</p> : products.map((product) => {
-            const quantity = combos[product.id] || 0;
+            const quantity = combos[product.productId] || 0;
             return (
-              <div key={product.id} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-4">
+              <div key={product.productId} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-4">
                 <div>
                   <p className="font-semibold text-slate-900">{product.name}</p>
                   <p className="mt-1 text-sm text-blue-700">{formatVnd(product.priceVnd)}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button type="button" variant="secondary" size="icon" aria-label={`Giảm ${product.name}`} disabled={quantity === 0} onClick={() => onQuantityChange(product.id, Math.max(0, quantity - 1))}>
+                  <Button type="button" variant="secondary" size="icon" aria-label={`Giảm ${product.name}`} disabled={quantity === 0} onClick={() => onQuantityChange(product.productId, Math.max(0, quantity - 1))}>
                     <Minus />
                   </Button>
                   <span className="w-6 text-center text-sm font-bold" aria-label={`Số lượng ${product.name}`}>{quantity}</span>
-                  <Button type="button" variant="secondary" size="icon" aria-label={`Tăng ${product.name}`} disabled={quantity >= 10} onClick={() => onQuantityChange(product.id, Math.min(10, quantity + 1))}>
+                  <Button type="button" variant="secondary" size="icon" aria-label={`Tăng ${product.name}`} disabled={quantity >= 10} onClick={() => onQuantityChange(product.productId, Math.min(10, quantity + 1))}>
                     <Plus />
                   </Button>
                 </div>
@@ -316,9 +334,10 @@ export function BookingFlowPage() {
   const showtimeId = params.get('showtimeId');
   const { user, token } = useAuth();
   const queryClient = useQueryClient();
+  const bookingIdempotencyKey = useRef(null);
   const restored = useRef(getInitialState(showtimeId));
   const [state, dispatch] = useReducer(reducer, restored.current);
-  useBookingTimer(state.booking, dispatch);
+  useBookingTimer(state.booking, state.step === 'payment', dispatch);
 
   const seatsQuery = useQuery({
     queryKey: ['showtime-seats', showtimeId],
@@ -336,23 +355,34 @@ export function BookingFlowPage() {
     }));
   }, [showtimeId, state.booking, state.selectedSeatIds, state.combos]);
 
+  useEffect(() => {
+    if (!showtimeId || state.step !== 'seats' || state.booking || state.selectedSeatIds.length || Object.keys(state.combos).length) return;
+    window.sessionStorage.removeItem(`${STORAGE_PREFIX}${showtimeId}`);
+  }, [showtimeId, state.booking, state.combos, state.selectedSeatIds.length, state.step]);
+
   const holdMutation = useMutation({
-    mutationFn: (guestInfo) => createBooking({
-      showtimeId,
-      seatIds: state.selectedSeatIds,
-      combos: Object.entries(state.combos).filter(([, quantity]) => quantity > 0).map(([productId, quantity]) => ({ productId, quantity })),
-      ...(!user ? { guestInfo } : {}),
-    }, token),
+    mutationFn: (guestInfo) => {
+      const idempotencyKey = bookingIdempotencyKey.current || (bookingIdempotencyKey.current = createIdempotencyKey());
+      return createBooking({
+        showtimeId,
+        seatIds: state.selectedSeatIds,
+        combos: Object.entries(state.combos).filter(([, quantity]) => quantity > 0).map(([productId, quantity]) => ({ productId, quantity })),
+        ...(!user ? { guestInfo } : {}),
+      }, token, idempotencyKey);
+    },
     onSuccess: (booking) => {
+      bookingIdempotencyKey.current = null;
+      const paymentIdempotencyKey = createIdempotencyKey();
       window.sessionStorage.setItem(`${STORAGE_PREFIX}${showtimeId}`, JSON.stringify({
         referenceCode: booking.referenceCode,
         holdExpiresAt: booking.holdExpiresAt,
       }));
-      dispatch({ type: 'booked', booking });
+      dispatch({ type: 'booked', booking, paymentIdempotencyKey });
       queryClient.invalidateQueries({ queryKey: ['showtime-seats', showtimeId] });
     },
     onError: (error) => {
       if (error.status === 409) {
+        bookingIdempotencyKey.current = null;
         dispatch({ type: 'conflict', message: 'Một hoặc nhiều ghế vừa được người khác giữ. Sơ đồ đã được cập nhật, hãy chọn lại.' });
         queryClient.invalidateQueries({ queryKey: ['showtime-seats', showtimeId] });
         return;
@@ -362,18 +392,32 @@ export function BookingFlowPage() {
   });
 
   const paymentMutation = useMutation({
-    mutationFn: (result) => processPayment({
+    mutationFn: (simulateOutcome) => processPayment({
       bookingId: state.booking.bookingId,
-      result,
+      simulateOutcome,
       token,
       guestCheckoutToken: state.booking.guestCheckoutToken,
-      idempotencyKey: `payment-${state.booking.bookingId}`,
+      idempotencyKey: state.booking.paymentIdempotencyKey,
     }),
     onSuccess: (payment) => {
+      const confirmationComplete = payment.confirmationStatus === 'completed';
+      const terminal = payment.status === 'refunded'
+        || (confirmationComplete && ['succeeded', 'failed'].includes(payment.status));
+      if (!terminal) {
+        dispatch({ type: 'message', message: 'Thanh toán đã được ghi nhận. Booking đang chờ Core xác nhận; hãy thử lại bằng cùng giao dịch.' });
+        return;
+      }
       window.sessionStorage.removeItem(`${STORAGE_PREFIX}${showtimeId}`);
       dispatch({ type: 'payment', payment });
     },
-    onError: (error) => dispatch({ type: 'message', message: error.message }),
+    onError: (error) => {
+      if (['BOOKING_HOLD_EXPIRED', 'SEAT_HOLD_LOST'].includes(error.code)) {
+        window.sessionStorage.removeItem(`${STORAGE_PREFIX}${showtimeId}`);
+        dispatch({ type: 'expired' });
+        return;
+      }
+      dispatch({ type: 'message', message: error.message });
+    },
   });
 
   const seats = seatsQuery.data || [];
@@ -390,21 +434,26 @@ export function BookingFlowPage() {
   const toggleSeat = (seat) => {
     const next = new Set(state.selectedSeatIds);
     const partner = seat.couplePairId ? seats.find((item) => item.seatId === seat.couplePairId) : null;
+    const reciprocalPair = partner && partner.couplePairId === seat.seatId;
     const removing = next.has(seat.seatId);
     if (removing) {
       next.delete(seat.seatId);
       if (partner) next.delete(partner.seatId);
     } else {
       next.add(seat.seatId);
-      if (partner?.status === 'available') next.add(partner.seatId);
+      if (reciprocalPair && partner.status === 'available' && hasValidSeatPrice(partner)) next.add(partner.seatId);
       else if (seat.couplePairId) {
         dispatch({ type: 'message', message: 'Ghế đôi phải được chọn cùng ghế liên kết còn trống.' });
         return;
       }
     }
+    bookingIdempotencyKey.current = null;
     dispatch({ type: 'toggle-seat', selectedSeatIds: [...next] });
   };
-  const changeCombo = (productId, quantity) => dispatch({ type: 'set-combo', productId, quantity });
+  const changeCombo = (productId, quantity) => {
+    bookingIdempotencyKey.current = null;
+    dispatch({ type: 'set-combo', productId, quantity });
+  };
   const checkoutActions = (guestInfo) => holdMutation.mutate(guestInfo);
 
   if (!showtimeId) return <EmptyState title="Chưa chọn suất chiếu" description="Hãy mở một phim và chọn suất chiếu để bắt đầu đặt vé." action={<Button asChild><Link to="/movies">Xem phim</Link></Button>} />;
