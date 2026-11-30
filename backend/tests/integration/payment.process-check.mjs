@@ -122,7 +122,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   fixtures.userIds.push(otherCustomerId);
 
   const coreApp = createApp({ database: db });
-  coreApp.locals.internalApiKey = 'c06-integration-internal-key';
+  coreApp.locals.internalApiKey = 'c06-integration-internal-api-key-for-ci-only';
   coreApp.locals.internalHmacSecret = signingSecret;
   coreServer = coreApp.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {
@@ -131,7 +131,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   });
   const coreClient = createCorePaymentClient({
     baseUrl: `http://127.0.0.1:${coreServer.address().port}`,
-    internalApiKey: 'c06-integration-internal-key',
+    internalApiKey: 'c06-integration-internal-api-key-for-ci-only',
     internalSigningSecret: signingSecret,
   });
   app = createPaymentApp({
