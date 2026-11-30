@@ -129,7 +129,7 @@ function toConfirmationPayload(payment) {
   };
 }
 
-async function confirmWithCore(coreClient, payment) {
+async function confirmWithCore(coreClient, payload) {
   if (!coreClient || typeof coreClient.confirmPayment !== 'function') {
     throw new PaymentServiceError(
       'CORE_CONFIRMATION_UNAVAILABLE',
@@ -138,10 +138,10 @@ async function confirmWithCore(coreClient, payment) {
     );
   }
   try {
-    const confirmation = await coreClient.confirmPayment(toConfirmationPayload(payment));
-    const expectedStatus = payment.status === 'succeeded' ? 'confirmed' : 'cancelled';
+    const confirmation = await coreClient.confirmPayment(payload);
+    const expectedStatus = payload.status === 'succeeded' ? 'confirmed' : 'cancelled';
     if (
-      confirmation?.bookingId !== payment.booking_id
+      confirmation?.bookingId !== payload.bookingId
       || confirmation?.status !== expectedStatus
     ) {
       throw new PaymentServiceError(
@@ -163,8 +163,14 @@ async function confirmWithCore(coreClient, payment) {
   }
 }
 
-async function markSimulatedRefund(database, payment, reason) {
-  await database.transaction(async (trx) => {
+async function markSimulatedRefund(database, payment, reason, leaseToken) {
+  return database.transaction(async (trx) => {
+    const ownedLease = await trx('payment_confirmation_outbox')
+      .where({ payment_id: payment.id, status: 'processing', lease_token: leaseToken })
+      .forUpdate()
+      .first('payment_id');
+    if (!ownedLease) return false;
+
     const refundKey = `refund:${payment.id}`;
     await trx('payment_refunds').insert({
       payment_id: payment.id,
@@ -177,12 +183,14 @@ async function markSimulatedRefund(database, payment, reason) {
       .where({ id: payment.id, status: 'succeeded' })
       .update({ status: 'refunded', refunded_at: trx.fn.now() });
     await trx('payment_confirmation_outbox')
-      .where({ payment_id: payment.id })
+      .where({ payment_id: payment.id, status: 'processing', lease_token: leaseToken })
       .update({
         status: 'refunded',
+        lease_token: null,
         last_error: reason,
         completed_at: trx.fn.now(),
       });
+    return true;
   });
 }
 
@@ -196,6 +204,7 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
       .forUpdate()
       .first();
     if (!outbox) return null;
+
     const payment = await trx('payments')
       .where({ id: paymentId })
       .first([
@@ -208,13 +217,23 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
         'refunded_at',
       ]);
     if (!payment) return null;
-    await trx('payment_confirmation_outbox').where({ payment_id: paymentId }).update({
-      status: 'processing',
-      attempts: outbox.attempts + 1,
-      next_attempt_at: trx.raw("clock_timestamp() + interval '30 seconds'"),
-    });
-    return { payment, outbox };
+
+    const leaseToken = randomUUID();
+    await trx('payment_confirmation_outbox')
+      .where({ payment_id: paymentId })
+      .update({
+        status: 'processing',
+        lease_token: leaseToken,
+        attempts: outbox.attempts + 1,
+        next_attempt_at: trx.raw("clock_timestamp() + interval '30 seconds'"),
+      });
+    return {
+      payment,
+      payload: outbox.payload || toConfirmationPayload(payment),
+      leaseToken,
+    };
   });
+
   if (!lease) {
     const confirmation = await database('payment_confirmation_outbox')
       .where({ payment_id: paymentId })
@@ -224,11 +243,16 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
   }
 
   try {
-    await confirmWithCore(coreClient, lease.payment);
+    await confirmWithCore(coreClient, lease.payload);
     await database('payment_confirmation_outbox')
-      .where({ payment_id: paymentId, status: 'processing' })
+      .where({
+        payment_id: paymentId,
+        status: 'processing',
+        lease_token: lease.leaseToken,
+      })
       .update({
         status: 'completed',
+        lease_token: null,
         last_error: null,
         completed_at: database.fn.now(),
         next_attempt_at: database.fn.now(),
@@ -238,17 +262,28 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
       lease.payment.status === 'succeeded'
       && CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND.has(error.code)
     ) {
-      await markSimulatedRefund(database, lease.payment, error.code);
+      const refunded = await markSimulatedRefund(
+        database,
+        lease.payment,
+        error.code,
+        lease.leaseToken,
+      );
+      if (refunded) throw error;
+    } else {
+      await database('payment_confirmation_outbox')
+        .where({
+          payment_id: paymentId,
+          status: 'processing',
+          lease_token: lease.leaseToken,
+        })
+        .update({
+          status: 'pending',
+          lease_token: null,
+          last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
+          next_attempt_at: database.raw("clock_timestamp() + interval '5 seconds'"),
+        });
       throw error;
     }
-    await database('payment_confirmation_outbox')
-      .where({ payment_id: paymentId, status: 'processing' })
-      .update({
-        status: 'pending',
-        last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
-        next_attempt_at: database.raw("clock_timestamp() + interval '5 seconds'"),
-      });
-    throw error;
   }
 
   const [payment, confirmation] = await Promise.all([
