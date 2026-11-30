@@ -136,6 +136,8 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   });
   app = createPaymentApp({
     database: db,
+    jwtSecret: TEST_JWT_SECRET,
+    bookingAccessTokenSecret: guestSecret,
     coreClient: {
       async confirmPayment(paymentResult) {
         if (paymentResult.bookingId === expireBeforeCoreBookingId) {
