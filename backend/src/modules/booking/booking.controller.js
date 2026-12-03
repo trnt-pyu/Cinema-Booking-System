@@ -23,6 +23,13 @@ function sendBookingError(res, error) {
   return null;
 }
 
+function createBookingRepository(req) {
+  return new BookingRepository(req.app.locals.db, {
+    bookingAccessTokenSecret: req.app.locals.bookingAccessTokenSecret
+      || process.env.BOOKING_ACCESS_TOKEN_SECRET,
+  });
+}
+
 export async function createBookingHandler(req, res) {
   res.set('Cache-Control', 'no-store');
   const parsed = createBookingSchema.safeParse(req.body);
@@ -58,7 +65,7 @@ export async function createBookingHandler(req, res) {
         },
       });
     }
-    const service = new BookingService(new BookingRepository(db));
+    const service = new BookingService(createBookingRepository(req));
     const body = await service.createBooking(parsed.data, customer, idempotency.data);
     return res.status(201).json(body);
   } catch (error) {
@@ -88,7 +95,7 @@ export async function releaseBookingHoldHandler(req, res) {
 
   try {
     const customer = getCustomer(req);
-    const service = new BookingService(new BookingRepository(db));
+    const service = new BookingService(createBookingRepository(req));
     const body = await service.releaseBookingHold(parsed.data.id, {
       customer,
       guestCheckoutToken: req.get('X-Guest-Checkout-Token'),
@@ -112,7 +119,7 @@ export async function listProductsHandler(req, res) {
     });
   }
   try {
-    const service = new BookingService(new BookingRepository(db));
+    const service = new BookingService(createBookingRepository(req));
     return res.json(await service.listProducts());
   } catch {
     console.error('PRODUCT_LIST_ERROR');

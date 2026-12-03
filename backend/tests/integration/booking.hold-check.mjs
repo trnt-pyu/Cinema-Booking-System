@@ -17,7 +17,7 @@ const db = knex({ client: 'pg', connection, pool: { min: 0, max: 8 } });
 const app = createApp({ database: db });
 app.locals.jwtSecret = TEST_JWT_SECRET;
 const originalBookingSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
-process.env.BOOKING_ACCESS_TOKEN_SECRET = 'c04-integration-secret';
+process.env.BOOKING_ACCESS_TOKEN_SECRET = 'c04-integration-secret-at-least-32-bytes';
 
 async function fixture(seatCount = 3) {
   const tag = randomUUID();

@@ -43,11 +43,14 @@ function toPaymentResult(payment, confirmation = null) {
 }
 
 function assertActorOwnsBooking(booking, actor) {
-  if (actor?.type === 'customer' && booking.user_id === actor.userId) return;
+  if (
+    actor?.type === 'customer'
+    && booking.user_id?.toLowerCase() === actor.userId.toLowerCase()
+  ) return;
   if (
     actor?.type === 'guest'
     && booking.user_id === null
-    && booking.id === actor.bookingId
+    && booking.id.toLowerCase() === actor.bookingId.toLowerCase()
   ) return;
   throw new PaymentServiceError('BOOKING_FORBIDDEN', 'You cannot access this booking', 403);
 }
@@ -441,7 +444,7 @@ export async function getPaymentResult(database, { bookingId, userId }) {
   if (!booking) {
     throw new PaymentServiceError('BOOKING_NOT_FOUND', 'Booking does not exist', 404);
   }
-  if (booking.user_id !== userId) {
+  if (!booking.user_id || booking.user_id.toLowerCase() !== userId.toLowerCase()) {
     throw new PaymentServiceError('BOOKING_FORBIDDEN', 'You cannot access this booking', 403);
   }
 

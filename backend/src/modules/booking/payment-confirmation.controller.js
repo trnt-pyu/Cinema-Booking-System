@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import express from 'express';
 import { z } from 'zod';
 import { applyPaymentResult, PaymentConfirmationError } from './payment-confirmation.service.js';
+import { confirmedBookingSchema } from '../ticket/ticket.contract.js';
 import {
   consumeSignedEvent,
   InternalSecurityError,
@@ -135,7 +136,7 @@ export async function paymentResultHandler(req, res) {
     if (result.duplicate) {
       const booking = await database('bookings')
         .where({ id: bookingId.data })
-        .first(['status']);
+        .first(['id', 'status', 'showtime_id', 'reference_code']);
       const expectedBookingStates = parsed.data.status === 'succeeded'
         ? ['confirmed']
         : ['cancelled', 'expired'];
@@ -143,9 +144,38 @@ export async function paymentResultHandler(req, res) {
       if (!booking || !expectedBookingStates.includes(booking.status)) {
         return sendError(res, 409, 'PAYMENT_CALLBACK_STATE_CONFLICT', 'Booking no longer matches the acknowledged Payment event.');
       }
+      if (expectedStatus === 'cancelled') {
+        return res.status(200).json({
+          bookingId: bookingId.data,
+          status: expectedStatus,
+          ticketsIssued: 0,
+          duplicate: true,
+        });
+      }
+      const tickets = await database('tickets')
+        .where({ booking_id: bookingId.data })
+        .orderBy('booking_seat_id', 'asc')
+        .select(['booking_seat_id']);
+      if (tickets.length === 0) {
+        return sendError(
+          res,
+          409,
+          'PAYMENT_CALLBACK_STATE_CONFLICT',
+          'Confirmed Booking is missing its acknowledged Tickets.',
+        );
+      }
+      const confirmedBooking = confirmedBookingSchema.parse({
+        bookingId: booking.id,
+        referenceCode: booking.reference_code,
+        status: 'confirmed',
+        showtimeId: booking.showtime_id,
+        bookingSeatIds: tickets.map((ticket) => ticket.booking_seat_id),
+      });
       return res.status(200).json({
         bookingId: bookingId.data,
         status: expectedStatus,
+        ticketsIssued: tickets.length,
+        confirmedBooking,
         duplicate: true,
       });
     }

@@ -117,6 +117,30 @@ describe('authenticate + requireRole (RBAC at the backend)', () => {
     expect(res.body.user.userId).toBe('11111111-1111-4111-8111-111111111111');
   });
 
+  it('rejects an access token whose live refresh session is revoked', async () => {
+    const sessionId = '22222222-2222-4222-8222-222222222222';
+    const token = await makeToken({ role: 'admin', sessionId });
+    const a = express();
+    a.locals.jwtSecret = TEST_JWT_SECRET;
+    a.locals.db = (table) => ({
+      where: () => ({
+        first: async () => table === 'users'
+          ? { role: 'admin', authorization_version: 0, email_verified: true }
+          : {
+              expires_at: new Date(Date.now() + 60_000),
+              revoked_at: new Date(),
+            },
+      }),
+    });
+    a.post('/admin-only', authenticate, (req, res) => res.json({ userId: req.user.userId }));
+
+    const res = await request(a)
+      .post('/admin-only')
+      .set('Authorization', `Bearer ${token}`);
+    expect(res.status).toBe(401);
+    expect(res.body.error.code).toBe('UNAUTHORIZED');
+  });
+
   it('rejects an expired token at the endpoint', async () => {
     const token = await makeToken({ role: 'admin' }, { exp: Math.floor(Date.now() / 1000) - 10 });
     const res = await request(app()).post('/admin-only').set('Authorization', `Bearer ${token}`);

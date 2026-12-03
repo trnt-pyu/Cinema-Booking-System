@@ -245,6 +245,9 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     assert.equal(response.status, 200);
     assert.equal(response.body.duplicate, true);
     assert.equal(response.body.status, 'confirmed');
+    assert.equal(response.body.ticketsIssued, 1);
+    assert.equal(isConfirmedBookingPayload(response.body.confirmedBooking), true);
+    assert.deepEqual(response.body.confirmedBooking.bookingSeatIds, [successful.bookingSeatId]);
     assert.equal((await db('tickets').where({ booking_id: successful.bookingId })).length, 1);
   });
 
@@ -294,6 +297,7 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     assert.equal(duplicate.status, 200);
     assert.equal(duplicate.body.duplicate, true);
     assert.equal(duplicate.body.status, 'cancelled');
+    assert.equal(duplicate.body.ticketsIssued, 0);
   });
 
   await t.test('concurrent callbacks consume one D-09 receipt and issue one Ticket', async () => {
