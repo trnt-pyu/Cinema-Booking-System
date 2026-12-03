@@ -1275,7 +1275,7 @@ paths:
       summary: Tạo đơn đặt vé, khóa ghế nguyên tử trong 10 phút
       description: |
         Customer gửi Bearer JWT để gắn booking với tài khoản; Guest không gửi JWT và phải cung cấp guestInfo.
-        JWT Customer phải khớp tài khoản hiện còn tồn tại, vẫn có role customer và authorization_version trong database.
+        JWT Customer phải khớp tài khoản hiện còn tồn tại, đã xác minh email, vẫn có role customer và authorization_version trong database.
         Guest checkout token dùng để thanh toán hoặc hủy hold của booking vừa tạo. JWT lỗi không được hạ cấp thành Guest.
         Chỉ tạo hold khi showtime on_sale và starts_at lớn hơn thời gian PostgreSQL; nếu không trả 409 SHOWTIME_NOT_OPEN.
         Mỗi productId chỉ xuất hiện một lần trong combos (không phân biệt chữ hoa/thường), quantity từ 1 đến 10.
