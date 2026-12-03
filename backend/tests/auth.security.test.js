@@ -88,7 +88,11 @@ describe('authenticate + requireRole (RBAC at the backend)', () => {
   function app(role = 'admin') {
     const a = express();
     a.locals.jwtSecret = TEST_JWT_SECRET;
-    a.locals.db = () => ({ where: () => ({ first: async () => ({ role }) }) });
+    a.locals.db = () => ({
+      where: () => ({
+        first: async () => ({ role, email_verified: true, authorization_version: 0 }),
+      }),
+    });
     a.post('/admin-only', authenticate, requireRole('admin'), (req, res) => res.json({ ok: true, user: req.user }));
     return a;
   }
@@ -143,7 +147,15 @@ describe('authenticate + requireRole (RBAC at the backend)', () => {
   it('returns 503 if assignment lookup fails', async () => {
     const a = app('manager');
     a.locals.db = (table) => table === 'users'
-      ? { where: () => ({ first: async () => ({ role: 'manager' }) }) }
+      ? {
+        where: () => ({
+          first: async () => ({
+            role: 'manager',
+            email_verified: true,
+            authorization_version: 0,
+          }),
+        }),
+      }
       : { where: () => ({ orderBy: () => ({ select: async () => { throw new Error('database offline'); } }) }) };
     const res = await request(a).post('/admin-only').set('Authorization', `Bearer ${await makeToken({ role: 'manager' })}`);
     expect(res.status).toBe(503);
@@ -156,7 +168,15 @@ describe('optionalAuthenticate', () => {
   it('allows absent credentials but rejects invalid credentials instead of downgrading to guest', async () => {
     const app = express();
     app.locals.jwtSecret = TEST_JWT_SECRET;
-    app.locals.db = () => ({ where: () => ({ first: async () => ({ role: 'customer', authorization_version: 1 }) }) });
+    app.locals.db = () => ({
+      where: () => ({
+        first: async () => ({
+          role: 'customer',
+          email_verified: true,
+          authorization_version: 1,
+        }),
+      }),
+    });
     app.get('/optional', optionalAuthenticate, (req, res) => res.json({ role: req.user?.role ?? 'guest' }));
     expect((await request(app).get('/optional')).body.role).toBe('guest');
     expect((await request(app).get('/optional').set('Authorization', 'Bearer invalid')).status).toBe(401);
@@ -164,3 +184,34 @@ describe('optionalAuthenticate', () => {
     expect((await request(app).get('/optional').set('Authorization', `Bearer ${await makeToken({ role: 'customer', authVersion: 1 })}`)).body.role).toBe('customer');
   });
 });
+
+
+describe('optionalAuthenticate (Guest fallback rules)', () => {
+  function optionalApp() {
+    const a = express();
+    a.locals.jwtSecret = TEST_JWT_SECRET;
+    a.get('/optional', optionalAuthenticate, (req, res) => {
+      res.json({ role: req.user?.role ?? 'guest' });
+    });
+    return a;
+  }
+
+  it('allows Guest only when Authorization is absent', async () => {
+    const response = await request(optionalApp()).get('/optional');
+    expect(response.status).toBe(200);
+    expect(response.body.role).toBe('guest');
+  });
+
+  it('rejects an empty Authorization header instead of downgrading to Guest', async () => {
+    const response = await request(optionalApp()).get('/optional').set('Authorization', '');
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects malformed and invalid Bearer credentials instead of downgrading to Guest', async () => {
+    for (const authorization of ['Basic abc', 'Bearer', 'Bearer invalid']) {
+      const response = await request(optionalApp()).get('/optional').set('Authorization', authorization);
+      expect(response.status).toBe(401);
+    }
+  });
+});
+

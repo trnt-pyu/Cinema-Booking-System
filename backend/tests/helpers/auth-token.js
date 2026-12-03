@@ -47,7 +47,10 @@ export function signTestToken(
     aud: JWT_AUDIENCE,
     exp: Math.floor(Date.now() / 1000) + expiresInSeconds,
   });
-  const signature = crypto.createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
+  const signature = crypto
+    .createHmac('sha256', secret)
+    .update(`${header}.${payload}`)
+    .digest('base64url');
   return `${header}.${payload}.${signature}`;
 }
 
