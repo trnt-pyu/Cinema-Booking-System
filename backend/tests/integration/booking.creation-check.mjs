@@ -158,7 +158,7 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   assert.equal(invalidCatalog.body.error.code, 'INTERNAL_SERVER_ERROR');
   const invalidProductPrice = await attempt(guestPayload);
   assert.equal(invalidProductPrice.status, 409);
-  assert.equal(invalidProductPrice.body.error.code, 'PRODUCT_PRICE_INVALID');
+  assert.equal(invalidProductPrice.body.error.code, 'PRICE_INVALID');
   await db('products').where({ id: product.id }).update({ price_vnd: 49000 });
   await db('prices').where({ showtime_id: showtime.id }).update({ amount_vnd: -1 });
   const invalidSeatPrice = await attempt(guestPayload);

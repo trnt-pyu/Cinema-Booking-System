@@ -9,11 +9,7 @@ import {
 function getCustomer(req) {
   if (!req.user) return null;
   if (req.user.role !== 'customer') {
-<<<<<<< HEAD
     throw new BookingError(403, 'FORBIDDEN_ROLE', 'Chỉ Customer mới được phép thao tác Booking bằng tài khoản.');
-=======
-    throw new BookingError(403, 'FORBIDDEN_ROLE', 'Chỉ Customer mới được phép đặt vé.');
->>>>>>> feat/C-04-seat-hold
   }
   return { userId: req.user.userId, role: req.user.role };
 }

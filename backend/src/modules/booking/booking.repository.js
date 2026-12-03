@@ -303,7 +303,7 @@ export class BookingRepository {
         }
         for (const product of products) {
           if (product.price_vnd == null || !Number.isInteger(Number(product.price_vnd)) || Number(product.price_vnd) < 0) {
-            throw new BookingError(409, 'PRODUCT_PRICE_INVALID', 'Giá combo không hợp lệ.');
+            throw new BookingError(409, 'PRICE_INVALID', 'Giá combo không hợp lệ.');
           }
           combos.push({
             product_id: product.id,

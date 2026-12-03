@@ -599,7 +599,7 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
       await db('products').where({ id: productIds[0] }).update({ price_vnd: -1 });
       const negative = await send([{ productId: productIds[0], quantity: 1 }]);
       assert.equal(negative.status, 409);
-      assert.equal(negative.body.error.code, 'PRODUCT_PRICE_INVALID');
+      assert.equal(negative.body.error.code, 'PRICE_INVALID');
 
       const overflow = await send([{ productId: productIds[1], quantity: 1 }]);
       assert.equal(overflow.status, 409);
