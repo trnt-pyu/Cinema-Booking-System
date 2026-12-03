@@ -28,6 +28,25 @@ function appWithFailure(failAt) {
   return app;
 }
 
+describe('Admin User API IDOR', () => {
+  it.each(['customer', 'staff', 'manager'])('%s cannot list or change another user', async (role) => {
+    const database = () => ({ where: () => ({
+      first: async () => ({ role }),
+      orderBy: () => ({ select: async () => [{ cinema_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }] }),
+    }) });
+    const app = createApp({ database });
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    const auth = bearer({ role });
+    for (const res of [
+      await request(app).get('/api/v1/admin/users').set('Authorization', auth),
+      await request(app).put('/api/v1/admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa').set('Authorization', auth).send({ role: 'admin', cinemaIds: [] }),
+    ]) {
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN_ROLE');
+    }
+  });
+});
+
 describe('Admin User API database failures', () => {
   it('sets no-store even when JSON parsing rejects a private request', async () => {
     const response = await request(appWithFailure('none')).post('/api/v1/admin/users').set('Content-Type', 'application/json').send('{');
