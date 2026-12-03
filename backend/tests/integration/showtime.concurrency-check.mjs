@@ -28,8 +28,7 @@ async function insertId(table, row) {
 }
 
 test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects sold/held seats on room change', async (t) => {
-  const fixtures = { cinemaId: null, roomIds: [], movieId: null, bookingIds: [], adminUserId: randomUUID() };
-  const adminAuth = bearer({ userId: fixtures.adminUserId, role: 'admin' });
+  const fixtures = { cinemaId: null, roomIds: [], movieId: null, bookingIds: [] };
 
   t.after(async () => {
     try {
