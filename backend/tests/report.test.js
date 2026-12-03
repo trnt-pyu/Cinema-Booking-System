@@ -7,7 +7,7 @@ import {
 } from '../src/modules/report/report.schema.js';
 import { ReportService } from '../src/modules/report/report.service.js';
 import { ReportRepository } from '../src/modules/report/report.repository.js';
-import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
+import { authTestDatabase, TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
 import { createAuthDatabase } from './helpers/auth-database.js';
 
 const adminAuth = bearer({ role: 'admin' });
