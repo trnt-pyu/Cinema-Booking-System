@@ -28,6 +28,7 @@ services:
       PORT: 3000
       DATABASE_URL: postgres://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_local_only}@db:5432/${POSTGRES_DB:-cinema_dev}
       FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
+      BOOKING_ACCESS_TOKEN_SECRET: ${BOOKING_ACCESS_TOKEN_SECRET:-cinema_local_booking_token_secret_change_me}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
     volumes:

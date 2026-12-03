@@ -6,7 +6,7 @@ export class ReportRepository {
     this.db = database;
   }
 
-  async getRevenueData({ cinemaId, movieId, fromDate, toDate } = {}) {
+  async getRevenueData({ cinemaId, cinemaIds, movieId, fromDate, toDate } = {}) {
     const query = this.db('bookings')
       .join('showtimes', 'showtimes.id', 'bookings.showtime_id')
       .join('movies', 'movies.id', 'showtimes.movie_id')
@@ -25,9 +25,8 @@ export class ReportRepository {
         'cinemas.name as cinema_name',
       );
 
-    if (cinemaId) {
-      query.where('rooms.cinema_id', cinemaId);
-    }
+    if (cinemaIds) query.whereIn('rooms.cinema_id', cinemaIds);
+    else if (cinemaId) query.where('rooms.cinema_id', cinemaId);
     if (movieId) {
       query.where('showtimes.movie_id', movieId);
     }
@@ -64,7 +63,7 @@ export class ReportRepository {
     }));
   }
 
-  async getOccupancyData({ cinemaId, movieId, fromDate, toDate } = {}) {
+  async getOccupancyData({ cinemaId, cinemaIds, movieId, fromDate, toDate } = {}) {
     const query = this.db('showtimes')
       .join('movies', 'movies.id', 'showtimes.movie_id')
       .join('rooms', 'rooms.id', 'showtimes.room_id')
@@ -82,9 +81,8 @@ export class ReportRepository {
         'cinemas.name as cinema_name',
       );
 
-    if (cinemaId) {
-      query.where('cinemas.id', cinemaId);
-    }
+    if (cinemaIds) query.whereIn('cinemas.id', cinemaIds);
+    else if (cinemaId) query.where('cinemas.id', cinemaId);
     if (movieId) {
       query.where('showtimes.movie_id', movieId);
     }

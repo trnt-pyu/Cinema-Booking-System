@@ -43,6 +43,7 @@ async function createAccessToken(user, secret) {
   return new SignJWT({
     userId: user.id,
     role: user.role,
+    authVersion: user.authorization_version ?? 0,
     cinemaId: user.cinema_id ?? null,
   })
     .setProtectedHeader({ alg: 'HS256' })
@@ -76,6 +77,7 @@ export function createAuthService(database, options = {}) {
   if (!database) {
     return {
       async register() { return unavailable(); },
+      async createStaff() { return unavailable(); },
       async login() { return unavailable(); },
       async verifyEmail() { return unavailable(); },
       async refresh() { return unavailable(); },
@@ -102,8 +104,7 @@ export function createAuthService(database, options = {}) {
     };
   }
 
-  return {
-    async register({ email, password }) {
+  async function registerAccount({ email, password, role = 'customer', cinemaIds = [] }) {
       if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
       const passwordHash = await hashPassword(password);
       const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
@@ -113,9 +114,18 @@ export function createAuthService(database, options = {}) {
           const [user] = await trx('users').insert({
             email,
             password_hash: passwordHash,
-            role: 'customer',
+            role,
             email_verified: false,
           }).returning(['id']);
+          if (role === 'staff' && cinemaIds.length) {
+            const cinemas = await trx('cinemas').whereIn('id', cinemaIds).select('id');
+            if (cinemas.length !== cinemaIds.length) {
+              const error = new Error('Invalid cinema');
+              error.code = 'INVALID_CINEMA';
+              throw error;
+            }
+            await trx('staff_assignments').insert(cinemaIds.map((cinemaId) => ({ user_id: user.id, cinema_id: cinemaId, role })));
+          }
           await trx('email_verification_tokens').insert({
             user_id: user.id,
             code_hash: codeHash,
@@ -130,12 +140,17 @@ export function createAuthService(database, options = {}) {
         });
       } catch (error) {
         if (error?.code === '23505') return { error: 'CONFLICT' };
+        if (error?.code === 'INVALID_CINEMA') return { error: 'INVALID_CINEMA' };
         if (error?.code === 'NOTIFICATION_UNAVAILABLE') {
           return { error: 'NOTIFICATION_UNAVAILABLE' };
         }
         throw error;
       }
-    },
+  }
+
+  return {
+    async register(input) { return registerAccount(input); },
+    async createStaff(input) { return registerAccount({ ...input, role: 'staff' }); },
 
     async login({ email, password }) {
       if (!getSecret()) return { error: 'AUTH_NOT_CONFIGURED' };
@@ -144,9 +159,13 @@ export function createAuthService(database, options = {}) {
         return { error: 'UNAUTHORIZED' };
       }
       if (!user.email_verified) return { error: 'EMAIL_NOT_VERIFIED' };
-      const tokens = await issueSession(user);
-      if (tokens.error) return tokens;
-      return { ...withoutSessionId(tokens), userId: user.id };
+      return database.transaction(async (trx) => {
+        const current = await trx('users').where({ id: user.id }).forUpdate().first();
+        if (!current || current.password_hash !== user.password_hash || !current.email_verified) return { error: 'UNAUTHORIZED' };
+        const tokens = await issueSession(current, trx);
+        if (tokens.error) return tokens;
+        return { ...withoutSessionId(tokens), userId: current.id };
+      });
     },
 
     async verifyEmail({ email, code }) {
@@ -180,6 +199,10 @@ export function createAuthService(database, options = {}) {
       if (!getSecret()) return { error: 'AUTH_NOT_CONFIGURED' };
       const tokenHash = hashToken(refreshToken);
       return database.transaction(async (trx) => {
+        const candidate = await trx('refresh_sessions').where({ token_hash: tokenHash }).first('user_id');
+        if (!candidate || (userId && candidate.user_id !== userId)) return { error: 'UNAUTHORIZED' };
+        const user = await trx('users').where({ id: candidate.user_id }).forUpdate().first();
+        if (!user) return { error: 'UNAUTHORIZED' };
         const session = await trx('refresh_sessions').where({ token_hash: tokenHash }).forUpdate().first();
         if (!session || (userId && session.user_id !== userId)) return { error: 'UNAUTHORIZED' };
         if (session.revoked_at) {
@@ -199,8 +222,6 @@ export function createAuthService(database, options = {}) {
           return { error: 'UNAUTHORIZED' };
         }
         if (new Date(session.expires_at).getTime() <= Date.now()) return { error: 'UNAUTHORIZED' };
-        const user = await trx('users').where({ id: session.user_id }).first();
-        if (!user) return { error: 'UNAUTHORIZED' };
         await trx('refresh_sessions').where({ id: session.id }).update({ revoked_at: new Date() });
         const tokens = await issueSession(user, trx);
         if (tokens.error) return tokens;

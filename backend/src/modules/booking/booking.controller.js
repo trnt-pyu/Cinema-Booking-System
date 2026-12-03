@@ -9,7 +9,11 @@ import {
 function getCustomer(req) {
   if (!req.user) return null;
   if (req.user.role !== 'customer') {
+<<<<<<< HEAD
     throw new BookingError(403, 'FORBIDDEN_ROLE', 'Chỉ Customer mới được phép thao tác Booking bằng tài khoản.');
+=======
+    throw new BookingError(403, 'FORBIDDEN_ROLE', 'Chỉ Customer mới được phép đặt vé.');
+>>>>>>> feat/C-04-seat-hold
   }
   return { userId: req.user.userId, role: req.user.role };
 }
@@ -21,6 +25,15 @@ function sendBookingError(res, error) {
     });
   }
   return null;
+}
+
+function logUnexpectedBookingError(event, error, req) {
+  const details = { event, errorName: error?.name, errorCode: error?.code };
+  if (req.log?.error) {
+    req.log.error(details, 'Unexpected booking failure');
+  } else {
+    console.error(event, details);
+  }
 }
 
 export async function createBookingHandler(req, res) {
@@ -64,7 +77,7 @@ export async function createBookingHandler(req, res) {
   } catch (error) {
     const handled = sendBookingError(res, error);
     if (handled) return handled;
-    console.error('BOOKING_CREATE_ERROR');
+    logUnexpectedBookingError('BOOKING_CREATE_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
     });
@@ -97,7 +110,7 @@ export async function releaseBookingHoldHandler(req, res) {
   } catch (error) {
     const handled = sendBookingError(res, error);
     if (handled) return handled;
-    console.error('BOOKING_HOLD_RELEASE_ERROR');
+    logUnexpectedBookingError('BOOKING_HOLD_RELEASE_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
     });

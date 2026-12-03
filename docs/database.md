@@ -45,6 +45,7 @@ erDiagram
         string password_hash
         string role "customer | staff | manager | admin"
         boolean email_verified
+        integer authorization_version "default 0"
         timestamp created_at
         timestamp updated_at
     }
@@ -326,6 +327,9 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - D-05 phát hành QR và manual credential cho vé mới. D-06 xoay đồng thời hai credential của vé còn hợp lệ trong transaction.
    - D-07 không sử dụng Ticket UUID làm credential soát vé. Credential cũ đã bị thay thế không còn được chấp nhận.
    - Migration rollback chỉ xóa cột `manual_code_hash`.
+
+11. **`20261129000200_a07_authorization_version.cjs` (Role A):**
+   - Bổ sung `users.authorization_version` (`integer`, `NOT NULL`, mặc định 0). Giá trị tăng mỗi khi role thay đổi để vô hiệu hóa access token đã cấp; xem `docs/a07-auth-version-migration.md`.
 
 ---
 
