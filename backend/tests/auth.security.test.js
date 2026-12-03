@@ -135,6 +135,27 @@ describe('authenticate + requireRole (RBAC at the backend)', () => {
     expect(res.body.error.code).toBe('AUTH_DATABASE_UNAVAILABLE');
   });
 
+  it('rejects a valid token for an unverified account', async () => {
+    const a = express();
+    a.locals.jwtSecret = TEST_JWT_SECRET;
+    a.locals.db = () => ({
+      where: () => ({
+        first: async () => ({
+          role: 'admin',
+          email_verified: false,
+          authorization_version: 0,
+        }),
+      }),
+    });
+    a.post('/admin-only', authenticate, requireRole('admin'), (_req, res) => res.json({ ok: true }));
+    const token = await makeToken({ role: 'admin' });
+    const response = await request(a)
+      .post('/admin-only')
+      .set('Authorization', `Bearer ${token}`);
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
+  });
+
   it('returns 503 if the account lookup fails', async () => {
     const a = app();
     a.locals.db = () => ({ where: () => ({ first: async () => { throw new Error('database offline'); } }) });

@@ -399,6 +399,34 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
     }
   });
 
+  await t.test('rejects an unverified Customer token without creating a hold', async () => {
+    const data = await fixture(1);
+    const customerId = randomUUID();
+    try {
+      await db('users').insert({
+        id: customerId,
+        email: `${customerId}@example.invalid`,
+        password_hash: 'test-only',
+        role: 'customer',
+        email_verified: false,
+        authorization_version: 0,
+      });
+      const response = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', bearer({ userId: customerId, role: 'customer', authVersion: 0 }))
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(response.status, 401);
+      assert.equal(response.body.error.code, 'UNAUTHORIZED');
+      assert.equal(response.headers['cache-control'], 'no-store');
+      assert.equal((await db('bookings').where({ showtime_id: data.showtime.id }).count('* as n').first()).n, '0');
+      assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'available');
+    } finally {
+      await cleanup(data);
+      await db('users').where({ id: customerId }).del();
+    }
+  });
+
   await t.test('enforces shared live authorization on create and release without mutating holds', async () => {
     const data = await fixture(1);
     const customerId = randomUUID();
