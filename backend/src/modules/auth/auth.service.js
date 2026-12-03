@@ -38,13 +38,14 @@ async function verifyPassword(password, storedHash) {
   return expected.length === derivedKey.length && crypto.timingSafeEqual(expected, derivedKey);
 }
 
-async function createAccessToken(user, secret) {
+async function createAccessToken(user, secret, sessionId) {
   if (!secret) throw new Error('AUTH_JWT_SECRET is not configured');
   return new SignJWT({
     userId: user.id,
     role: user.role,
     authVersion: user.authorization_version ?? 0,
     cinemaId: user.cinema_id ?? null,
+    sessionId,
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()

@@ -312,7 +312,9 @@ export class BookingRepository {
       }
       if (
         rows.some((row) => !Number.isInteger(row.amount_vnd) || row.amount_vnd < 0)
-        || combos.some((combo) => !Number.isInteger(combo.unit_price_vnd) || combo.unit_price_vnd < 0)
+        || combos.some((combo) => (
+          !Number.isInteger(combo.unit_price_vnd) || combo.unit_price_vnd < 0
+        ))
       ) {
         throw new BookingError(409, 'PRICE_INVALID', 'Giá ghế hoặc sản phẩm không hợp lệ.');
       }
