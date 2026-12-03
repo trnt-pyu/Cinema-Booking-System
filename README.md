@@ -95,7 +95,7 @@ The runner builds the production image in a disposable Compose project, validate
 
 Existing `.env.staging` is not used by the disposable QA runner; preserve it for manual local rehearsal. Initial public staging is preview-only (read-only catalog + health/readiness), not full Auth/Booking/Payment/QR E2E. See [Deployment guide](docs/deployment.md) and [D-08 evidence](docs/evidence/D-08/README.md). Never commit environment secrets.
 
-**D-08 updated candidate:** integrates reviewed main `077d7b4` (A-07, A-08 and C-03). Preview now permits public C-03 seat snapshots (GET/HEAD only); selection does not hold seats or create bookings. Auth, booking writes, payment, attendees and internal routes stay closed. Historical cloud evidence above is unchanged. The new candidate requires CI and exact-commit cloud verification.
+**D-08 updated candidate:** integrates reviewed main `077d7b4` (A-07, A-08 and C-03). Preview now permits public C-03 seat snapshots (GET/HEAD only); selection does not hold seats or create bookings. Auth, booking writes, payment, attendees and internal routes stay closed. Historical cloud evidence above is unchanged. Final Preview runtime `2c080a4` was verified on 2026-12-04 (ICT): seven CI jobs passed, production-image smoke 40/40 x 3 (including C-03 HTTP 200), and Render cloud smoke 39/39 executed checks passed. Positive cloud SeatMap skipped because no future on-sale showtime existed. See [current final Preview evidence](docs/evidence/D-08/final-preview/README.md). Reviewer re-approval and full integrated acceptance remain pending.
 <!-- D08-STAGING-END -->
 
 ## Module ownership

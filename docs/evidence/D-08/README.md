@@ -34,4 +34,4 @@ Local Role B candidate checks PASS on tested source tree `b6c1fc893e3ffec6cad8a4
 
 ## Current candidate
 
-Reviewed main: `077d7b44c07c29368db0dd3f9c0b60b07101d3a6`. C-03 Preview read-only compatibility and preservation of A-07/A-08 are to be verified on the updated candidate. Existing Role B/C evidence remains historical. New CI and cloud evidence must identify the tested and deployed commits separately; no new PASS is asserted here.
+Reviewed main: `077d7b44c07c29368db0dd3f9c0b60b07101d3a6`. Runtime `2c080a4` observed Live on 2026-12-04 (ICT). Candidate/CI index tree `b4014929b932f33b8e9a1f4323cac61effd087ae`: local policy 12/12, seven CI jobs, production-image smoke 40/40 x 3 and cloud smoke 39/39 executed checks PASS. Cloud positive SeatMap SKIP (no future on-sale showtime); actual HTTP 200 verified in isolated production-image CI. See [current final Preview evidence](final-preview/README.md). Existing Role B/C evidence remains historical. Re-review pending; no full integrated or production acceptance claimed.
