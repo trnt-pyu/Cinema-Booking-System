@@ -92,6 +92,33 @@ describe('internal Payment Service confirmation endpoint', () => {
     expect(response.body.error.code).toBe('UNSUPPORTED_CONTENT_ENCODING');
   });
 
+  it('validates signed payment access requests before database access', async () => {
+    const eventId = '55555555-5555-4555-8555-555555555554';
+    const bookingId = '44444444-4444-4444-8444-444444444444';
+    const body = JSON.stringify({
+      bookingId,
+      operation: 'process',
+      simulateOutcome: 'succeeded',
+      actor: { type: 'guest', bookingId },
+    });
+    const path = `/internal/v1/bookings/${bookingId}/payment-access`;
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const response = await request(app)
+      .post(path)
+      .set('X-Internal-Api-Key', internalApiKey)
+      .set('X-Internal-Source', 'payment-service')
+      .set('X-Internal-Event-Id', eventId)
+      .set('X-Internal-Timestamp', timestamp)
+      .set('X-Internal-Signature', signInternalRequest({
+        body, source: 'payment-service', eventId, timestamp, method: 'POST', path,
+      }, signingSecret))
+      .set('Content-Type', 'application/json')
+      .send(body);
+
+    expect(response.status).toBe(503);
+    expect(response.body.error.code).toBe('DATABASE_UNAVAILABLE');
+  });
+
   it('does not expose payment processing from Core Service', async () => {
     const response = await request(app)
       .post('/api/v1/payments/process')

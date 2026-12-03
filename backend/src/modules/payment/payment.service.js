@@ -42,19 +42,6 @@ function toPaymentResult(payment, confirmation = null) {
   };
 }
 
-function assertActorOwnsBooking(booking, actor) {
-  if (
-    actor?.type === 'customer'
-    && booking.user_id?.toLowerCase() === actor.userId.toLowerCase()
-  ) return;
-  if (
-    actor?.type === 'guest'
-    && booking.user_id === null
-    && booking.id.toLowerCase() === actor.bookingId.toLowerCase()
-  ) return;
-  throw new PaymentServiceError('BOOKING_FORBIDDEN', 'You cannot access this booking', 403);
-}
-
 function assertIdempotentReplay(payment, { bookingId, amountVnd, simulateOutcome }) {
   const outcomeMatches = payment.status === simulateOutcome
     || (payment.status === 'refunded' && simulateOutcome === 'succeeded');
@@ -87,38 +74,6 @@ async function findByIdempotencyKey(trx, idempotencyKey) {
       'paid_at',
       'refunded_at',
     ]);
-}
-
-async function assertActiveSeatHolds(trx, bookingId) {
-  const bookingSeats = await trx('booking_seats')
-    .where({ booking_id: bookingId })
-    .orderBy('showtime_seat_id', 'asc')
-    .select('showtime_seat_id');
-  if (!bookingSeats.length) {
-    throw new PaymentServiceError('BOOKING_SEATS_EMPTY', 'Booking has no seats');
-  }
-
-  const showtimeSeats = await trx('showtime_seats')
-    .whereIn('id', bookingSeats.map((seat) => seat.showtime_seat_id))
-    .orderBy('id', 'asc')
-    .forUpdate()
-    .select(['id', 'status', 'held_by_booking_id', 'hold_expires_at']);
-  if (
-    showtimeSeats.length !== bookingSeats.length
-    || showtimeSeats.some((seat) => (
-      seat.status !== 'held' || seat.held_by_booking_id !== bookingId
-    ))
-  ) {
-    throw new PaymentServiceError('SEAT_HOLD_LOST', 'One or more booking seats are no longer held');
-  }
-
-  const databaseTime = await trx.raw('SELECT clock_timestamp() AS now');
-  const now = new Date(databaseTime.rows[0].now).getTime();
-  if (showtimeSeats.some((seat) => (
-    !seat.hold_expires_at || new Date(seat.hold_expires_at).getTime() <= now
-  ))) {
-    throw new PaymentServiceError('BOOKING_HOLD_EXPIRED', 'The booking seat hold has expired');
-  }
 }
 
 function toConfirmationPayload(payment) {
@@ -331,33 +286,73 @@ export async function processSimulatedPayment(
     throw new PaymentServiceError('INVALID_PAYMENT_OUTCOME', 'Invalid simulator outcome', 400);
   }
 
+  if (!coreClient || typeof coreClient.checkBookingPaymentAccess !== 'function') {
+    throw new PaymentServiceError(
+      'CORE_CONFIRMATION_UNAVAILABLE',
+      'Core Service booking validation is not configured',
+      503,
+    );
+  }
+  const existingByKey = await database('payments')
+    .where({ idempotency_key: idempotencyKey })
+    .first(['id']);
+  let booking;
+  try {
+    booking = await coreClient.checkBookingPaymentAccess({
+      bookingId,
+      operation: existingByKey ? 'access' : 'process',
+      ...(existingByKey ? {} : { simulateOutcome }),
+      actor,
+    });
+  } catch (error) {
+    if (!existingByKey && error?.code === 'BOOKING_NOT_PENDING') {
+      const racedPayment = await database('payments')
+        .where({ idempotency_key: idempotencyKey })
+        .first(['id']);
+      if (racedPayment) {
+        booking = await coreClient.checkBookingPaymentAccess({
+          bookingId,
+          operation: 'access',
+          actor,
+        });
+      } else {
+        throw error;
+      }
+    }
+    if (booking) {
+      // A concurrent request completed the same Payment before Core eligibility
+      // finished; continue through Payment-owned idempotency reconciliation.
+    } else {
+      if (error instanceof PaymentServiceError) throw error;
+      if (error?.code && Number.isInteger(error.status)) {
+        throw new PaymentServiceError(error.code, error.message, error.status);
+      }
+      throw new PaymentServiceError(
+        'CORE_CONFIRMATION_UNAVAILABLE',
+        'Core Service could not validate the booking',
+        503,
+      );
+    }
+  }
+  const amountVnd = Number(booking.amountVnd);
+  if (
+    booking.bookingId !== bookingId
+    || !Number.isSafeInteger(amountVnd)
+    || amountVnd < 0
+  ) {
+    throw new PaymentServiceError(
+      'CORE_CONFIRMATION_INVALID',
+      'Core Service returned an invalid booking',
+      502,
+    );
+  }
+
   const { payment, shouldConfirm } = await database.transaction(async (trx) => {
-    const booking = await trx('bookings')
-      .where({ id: bookingId })
-      .forUpdate()
-      .first(['id', 'user_id', 'status', 'total_amount_vnd']);
-    if (!booking) {
-      throw new PaymentServiceError('BOOKING_NOT_FOUND', 'Booking does not exist', 404);
-    }
-    assertActorOwnsBooking(booking, actor);
-
-    const amountVnd = Number(booking.total_amount_vnd);
-    if (!Number.isSafeInteger(amountVnd) || amountVnd < 0) {
-      throw new PaymentServiceError('BOOKING_AMOUNT_INVALID', 'Booking total is invalid', 422);
-    }
-
     const existing = await findByIdempotencyKey(trx, idempotencyKey);
     if (existing) {
       assertIdempotentReplay(existing, { bookingId, amountVnd, simulateOutcome });
       return { payment: existing, shouldConfirm: !['refunded'].includes(existing.status) };
     }
-    if (booking.status !== 'pending') {
-      throw new PaymentServiceError(
-        'BOOKING_NOT_PENDING',
-        'Only a pending booking can be paid',
-      );
-    }
-
     const priorPayment = await trx('payments')
       .where({ booking_id: bookingId })
       .orderBy('created_at', 'desc')
@@ -368,10 +363,6 @@ export async function processSimulatedPayment(
         priorPayment.status === 'pending' ? 'PAYMENT_IN_PROGRESS' : 'PAYMENT_ALREADY_PROCESSED',
         'This booking already has a payment attempt',
       );
-    }
-
-    if (simulateOutcome === 'succeeded') {
-      await assertActiveSeatHolds(trx, bookingId);
     }
 
     const providerReference = `SIM_PAY_${randomUUID()}`;
@@ -436,17 +427,20 @@ export async function processSimulatedPayment(
   return { data: toPaymentResult(currentPayment, confirmation) };
 }
 
-export async function getPaymentResult(database, { bookingId, userId }) {
+export async function getPaymentResult(database, coreClient, { bookingId, userId }) {
   assertUuid(bookingId, 'INVALID_BOOKING_ID');
-  const booking = await database('bookings')
-    .where({ id: bookingId })
-    .first(['id', 'user_id']);
-  if (!booking) {
-    throw new PaymentServiceError('BOOKING_NOT_FOUND', 'Booking does not exist', 404);
+  if (!coreClient || typeof coreClient.checkBookingPaymentAccess !== 'function') {
+    throw new PaymentServiceError(
+      'CORE_CONFIRMATION_UNAVAILABLE',
+      'Core Service booking validation is not configured',
+      503,
+    );
   }
-  if (!booking.user_id || booking.user_id.toLowerCase() !== userId.toLowerCase()) {
-    throw new PaymentServiceError('BOOKING_FORBIDDEN', 'You cannot access this booking', 403);
-  }
+  await coreClient.checkBookingPaymentAccess({
+    bookingId,
+    operation: 'access',
+    actor: { type: 'customer', userId },
+  });
 
   const payment = await database('payments')
     .where({ booking_id: bookingId })

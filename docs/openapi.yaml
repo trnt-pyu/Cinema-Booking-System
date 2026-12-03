@@ -1854,7 +1854,7 @@ paths:
 
         - Chỉ chấp nhận request có API key và HMAC-SHA256 trên đúng raw body.
         - Timestamp tối đa 300 giây; Event ID ổn định để lưu replay receipt.
-        - Kiểm tra booking, payment và số tiền từ dữ liệu tin cậy.
+        - Kiểm tra booking và số tiền từ dữ liệu tin cậy do callback đã xác thực ký.
         - Khi thanh toán hợp lệ, booking chuyển sang confirmed.
         - Ticket được phát hành theo từng booking_seat_id.
         - Mỗi booking_seat_id có tối đa một Ticket.
@@ -1934,6 +1934,78 @@ paths:
                         items: { type: string, format: uuid }
         "409":
           description: BOOKING_HOLD_EXPIRED hoặc SEAT_HOLD_LOST; không phát hành vé và phải reconciliation/hoàn tiền
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /internal/v1/bookings/{id}/payment-access:
+    post:
+      summary: Xác thực quyền và kiểm tra điều kiện Booking trước khi Payment xử lý
+      description: |
+        Payment Service gọi Core qua API key + HMAC raw-body. Core sở hữu duy nhất
+        việc đọc/lock Booking và Seat, xác minh actor sở hữu booking, trạng thái
+        Booking, tổng tiền và hold hiệu lực. Payment Service không đọc các bảng
+        Booking/Seat trực tiếp.
+      security:
+        - internalApiKey: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: X-Internal-Event-Id
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+        - name: X-Internal-Timestamp
+          in: header
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: X-Internal-Signature
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[a-f0-9]{64}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bookingId, operation, actor]
+              properties:
+                bookingId: { type: string, format: uuid }
+                operation: { type: string, enum: [process, access] }
+                simulateOutcome:
+                  type: [string, "null"]
+                  enum: [succeeded, failed, null]
+                actor:
+                  oneOf:
+                    - type: object
+                      required: [type, userId]
+                      properties:
+                        type: { type: string, const: customer }
+                        userId: { type: string, format: uuid }
+                    - type: object
+                      required: [type, bookingId]
+                      properties:
+                        type: { type: string, const: guest }
+                        bookingId: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Booking hợp lệ và actor được phép truy cập
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bookingId, status, amountVnd]
+                properties:
+                  bookingId: { type: string, format: uuid }
+                  status: { type: string }
+                  amountVnd: { type: integer, minimum: 0 }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
+        "409":
+          description: Booking/hold/payment operation không còn hợp lệ
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }

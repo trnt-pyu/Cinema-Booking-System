@@ -1,7 +1,11 @@
 import { Buffer } from 'node:buffer';
 import express from 'express';
 import { z } from 'zod';
-import { applyPaymentResult, PaymentConfirmationError } from './payment-confirmation.service.js';
+import {
+  applyPaymentResult,
+  getPaymentEligibility,
+  PaymentConfirmationError,
+} from './payment-confirmation.service.js';
 import { confirmedBookingSchema } from '../ticket/ticket.contract.js';
 import {
   consumeSignedEvent,
@@ -16,6 +20,15 @@ const paymentResultSchema = z.object({
   status: z.enum(['succeeded', 'failed']),
   amountVnd: z.number().int().nonnegative(),
   paidAt: z.iso.datetime({ offset: true }).nullable(),
+});
+const paymentAccessSchema = z.object({
+  bookingId: z.uuid(),
+  operation: z.enum(['process', 'access']),
+  simulateOutcome: z.enum(['succeeded', 'failed']).nullable().optional(),
+  actor: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('customer'), userId: z.uuid() }),
+    z.object({ type: z.literal('guest'), bookingId: z.uuid() }),
+  ]),
 });
 
 function sendError(res, status, code, message, details = null) {
@@ -107,6 +120,7 @@ export async function paymentResultHandler(req, res) {
     ];
     return sendError(res, 400, 'VALIDATION_ERROR', 'Invalid payment result.', details);
   }
+
   if (
     !req.verifiedInternalEvent
     || req.verifiedInternalEvent.eventId.toLowerCase() !== parsed.data.paymentId.toLowerCase()
@@ -193,5 +207,28 @@ export async function paymentResultHandler(req, res) {
     }
     console.error('Payment result processing failed:', error?.name || 'INTERNAL_SERVER_ERROR');
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Payment result could not be processed.');
+  }
+}
+
+export async function paymentAccessHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const bookingId = z.uuid().safeParse(req.params.id);
+  const parsed = paymentAccessSchema.safeParse(req.body);
+  if (!bookingId.success || !parsed.success || bookingId.data !== parsed.data.bookingId) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Invalid payment access request.');
+  }
+  const database = req.app.locals.db;
+  if (!database) {
+    return sendError(res, 503, 'DATABASE_UNAVAILABLE', 'Booking service is unavailable.');
+  }
+  try {
+    const result = await database.transaction((trx) => getPaymentEligibility(trx, parsed.data));
+    return res.status(200).json(result);
+  } catch (error) {
+    if (error instanceof PaymentConfirmationError) {
+      return sendError(res, error.status, error.code, error.message);
+    }
+    console.error('Payment access validation failed:', error?.name || 'INTERNAL_SERVER_ERROR');
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Payment access could not be validated.');
   }
 }

@@ -140,6 +140,9 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     jwtSecret: TEST_JWT_SECRET,
     bookingAccessTokenSecret: guestSecret,
     coreClient: {
+      async checkBookingPaymentAccess(access) {
+        return coreClient.checkBookingPaymentAccess(access);
+      },
       async confirmPayment(paymentResult) {
         if (paymentResult.bookingId === expireBeforeCoreBookingId) {
           await db('showtime_seats')

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   paymentResultHandler,
+  paymentAccessHandler,
   parsePaymentResultJson,
   readPaymentResultBytes,
   requireInternalSignature,
@@ -16,4 +17,13 @@ paymentConfirmationRouter.patch(
   requireInternalSignature,
   parsePaymentResultJson,
   paymentResultHandler,
+);
+
+paymentConfirmationRouter.post(
+  '/internal/v1/bookings/:id/payment-access',
+  requirePaymentInternalApiKey,
+  readPaymentResultBytes,
+  requireInternalSignature,
+  parsePaymentResultJson,
+  paymentAccessHandler,
 );

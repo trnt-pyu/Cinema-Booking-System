@@ -19,49 +19,11 @@ function assertUuid(value, code) {
   }
 }
 
-function toMillis(value) {
-  if (!value) return null;
-  const parsed = new Date(value).getTime();
-  return Number.isNaN(parsed) ? null : parsed;
-}
-
-function validatePaymentResult(payment, booking, result) {
-  if (!payment || payment.booking_id !== booking.id) {
-    throw new PaymentConfirmationError('PAYMENT_NOT_FOUND', 'Payment does not belong to this booking', 404);
-  }
-  if (Number(payment.amount_vnd) !== result.amountVnd
-    || Number(booking.total_amount_vnd) !== result.amountVnd) {
+function validatePaymentResult(booking, result) {
+  if (Number(booking.total_amount_vnd) !== result.amountVnd) {
     throw new PaymentConfirmationError(
       'PAYMENT_AMOUNT_MISMATCH',
       'Payment amount does not match the booking total',
-    );
-  }
-  if (payment.status !== result.status) {
-    throw new PaymentConfirmationError(
-      'PAYMENT_STATUS_MISMATCH',
-      'Payment result does not match the recorded payment status',
-    );
-  }
-  if (payment.provider_reference !== result.providerReference) {
-    throw new PaymentConfirmationError(
-      'PAYMENT_REFERENCE_MISMATCH',
-      'Payment provider reference does not match',
-    );
-  }
-  if (result.status === 'succeeded') {
-    if (
-      toMillis(payment.paid_at) === null
-      || toMillis(payment.paid_at) !== toMillis(result.paidAt)
-    ) {
-      throw new PaymentConfirmationError(
-        'PAYMENT_TIMESTAMP_MISMATCH',
-        'Payment confirmation timestamp does not match',
-      );
-    }
-  } else if (payment.paid_at || result.paidAt !== null) {
-    throw new PaymentConfirmationError(
-      'PAYMENT_TIMESTAMP_MISMATCH',
-      'A failed payment cannot have a paid timestamp',
     );
   }
 }
@@ -137,7 +99,9 @@ export async function applyPaymentResult(trx, result) {
     throw new PaymentConfirmationError('INVALID_PAYMENT_REFERENCE', 'Invalid payment reference', 400);
   }
   if (
-    (result.status === 'succeeded' && toMillis(result.paidAt) === null)
+    (result.status === 'succeeded' && (
+      !result.paidAt || Number.isNaN(new Date(result.paidAt).getTime())
+    ))
     || (result.status === 'failed' && result.paidAt !== null)
   ) {
     throw new PaymentConfirmationError('PAYMENT_TIMESTAMP_MISMATCH', 'Invalid payment timestamp', 400);
@@ -153,16 +117,13 @@ export async function applyPaymentResult(trx, result) {
     throw new PaymentConfirmationError('BOOKING_NOT_FOUND', 'Booking does not exist', 404);
   }
 
-  const payment = await trx('payments')
-    .where({ id: result.paymentId })
-    .forUpdate()
-    .first(['id', 'booking_id', 'amount_vnd', 'status', 'provider_reference', 'paid_at']);
-  validatePaymentResult(payment, booking, result);
+  validatePaymentResult(booking, result);
 
   if (booking.status === 'confirmed' && result.status === 'succeeded') {
     const issued = await issueTicketsForConfirmedBooking(trx, booking.id);
     return createConfirmationResult(booking, issued);
   }
+
   if (['cancelled', 'expired'].includes(booking.status) && result.status === 'failed') {
     return { bookingId: booking.id, status: 'cancelled', ticketsIssued: 0, tickets: [] };
   }
@@ -213,4 +174,51 @@ export async function applyPaymentResult(trx, result) {
 
   const issued = await issueTicketsForConfirmedBooking(trx, booking.id);
   return createConfirmationResult(booking, issued);
+}
+
+export async function getPaymentEligibility(trx, {
+  bookingId,
+  actor,
+  operation,
+  simulateOutcome = null,
+}) {
+  assertUuid(bookingId, 'INVALID_BOOKING_ID');
+  if (!['process', 'access'].includes(operation)) {
+    throw new PaymentConfirmationError('INVALID_PAYMENT_OPERATION', 'Invalid payment operation', 400);
+  }
+  if (operation === 'process' && !['succeeded', 'failed'].includes(simulateOutcome)) {
+    throw new PaymentConfirmationError('INVALID_PAYMENT_STATUS', 'Invalid simulator outcome', 400);
+  }
+  const booking = await trx('bookings')
+    .where({ id: bookingId })
+    .forUpdate()
+    .first(['id', 'user_id', 'status', 'total_amount_vnd', 'showtime_id']);
+  if (!booking) {
+    throw new PaymentConfirmationError('BOOKING_NOT_FOUND', 'Booking does not exist', 404);
+  }
+  const ownsBooking = actor?.type === 'customer'
+    ? booking.user_id?.toLowerCase() === actor.userId?.toLowerCase()
+    : actor?.type === 'guest'
+      && booking.user_id === null
+      && booking.id.toLowerCase() === actor.bookingId?.toLowerCase();
+  if (!ownsBooking) {
+    throw new PaymentConfirmationError('BOOKING_FORBIDDEN', 'You cannot access this booking', 403);
+  }
+  if (operation === 'process' && booking.status !== 'pending') {
+    throw new PaymentConfirmationError('BOOKING_NOT_PENDING', 'Booking is no longer pending');
+  }
+  if (operation === 'process' && simulateOutcome === 'succeeded') {
+    const { showtimeSeats } = await lockBookingSeats(trx, booking.id, booking.showtime_id);
+    const databaseTime = await trx.raw('SELECT clock_timestamp() AS now');
+    assertSeatsHeldByBooking(
+      showtimeSeats,
+      booking.id,
+      new Date(databaseTime.rows[0].now).getTime(),
+    );
+  }
+  return {
+    bookingId: booking.id,
+    status: booking.status,
+    amountVnd: Number(booking.total_amount_vnd),
+  };
 }

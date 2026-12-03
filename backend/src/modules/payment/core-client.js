@@ -1,5 +1,6 @@
 import { PaymentServiceError } from './payment.service.js';
 import { signInternalRequest } from './internal-signing.js';
+import { randomUUID } from 'node:crypto';
 
 export function createCorePaymentClient({
   baseUrl = process.env.CORE_SERVICE_URL,
@@ -8,18 +9,72 @@ export function createCorePaymentClient({
   fetchImpl = globalThis.fetch,
   timeoutMs = 5000,
 } = {}) {
+  async function signedRequest(method, path, eventId, payload) {
+    if (!baseUrl || !internalApiKey || !internalSigningSecret) {
+      throw new PaymentServiceError(
+        'CORE_CONFIRMATION_UNAVAILABLE',
+        'Core Service confirmation is not configured',
+        503,
+      );
+    }
+    const body = JSON.stringify(payload);
+    const source = 'payment-service';
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const signature = signInternalRequest({
+      body,
+      source,
+      eventId,
+      timestamp,
+      method,
+      path,
+    }, internalSigningSecret);
+
+    let response;
+    try {
+      response = await fetchImpl(baseUrl.replace(/\/$/, '') + path, {
+        method,
+        signal: globalThis.AbortSignal.timeout(timeoutMs),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Internal-Api-Key': internalApiKey,
+          'X-Internal-Source': source,
+          'X-Internal-Event-Id': eventId,
+          'X-Internal-Timestamp': timestamp,
+          'X-Internal-Signature': signature,
+        },
+        body,
+      });
+    } catch {
+      throw new PaymentServiceError(
+        'CORE_CONFIRMATION_UNAVAILABLE',
+        'Core Service could not be reached',
+        503,
+      );
+    }
+
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new PaymentServiceError(
+        'CORE_RESPONSE_INVALID',
+        'Core Service returned an invalid response',
+        502,
+      );
+    }
+    if (!response.ok) {
+      const status = response.status >= 500 ? 503 : response.status;
+      throw new PaymentServiceError(
+        result.error?.code || 'CORE_CONFIRMATION_REJECTED',
+        result.error?.message || 'Core Service rejected the request',
+        status,
+      );
+    }
+    return result;
+  }
+
   return {
     async confirmPayment(paymentResult) {
-      if (!baseUrl || !internalApiKey || !internalSigningSecret) {
-        throw new PaymentServiceError(
-          'CORE_CONFIRMATION_UNAVAILABLE',
-          'Core Service confirmation is not configured',
-          503,
-        );
-      }
-
-      const body = JSON.stringify(paymentResult);
-      const source = 'payment-service';
       const eventId = paymentResult.eventId;
       if (!eventId || eventId !== paymentResult.paymentId) {
         throw new PaymentServiceError(
@@ -29,59 +84,12 @@ export function createCorePaymentClient({
         );
       }
       const path = '/internal/v1/bookings/' + paymentResult.bookingId + '/payment-result';
-      const timestamp = Math.floor(Date.now() / 1000).toString();
-      const signature = signInternalRequest({
-        body,
-        source,
-        eventId,
-        timestamp,
-        method: 'PATCH',
-        path,
-      }, internalSigningSecret);
+      return signedRequest('PATCH', path, eventId, paymentResult);
+    },
 
-      let response;
-      try {
-        response = await fetchImpl(baseUrl.replace(/\/$/, '') + path, {
-          method: 'PATCH',
-          signal: globalThis.AbortSignal.timeout(timeoutMs),
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Internal-Api-Key': internalApiKey,
-            'X-Internal-Source': source,
-            'X-Internal-Event-Id': eventId,
-            'X-Internal-Timestamp': timestamp,
-            'X-Internal-Signature': signature,
-          },
-          body,
-        });
-      } catch {
-        throw new PaymentServiceError(
-          'CORE_CONFIRMATION_UNAVAILABLE',
-          'Core Service could not be reached',
-          503,
-        );
-      }
-
-      let result;
-      try {
-        result = await response.json();
-      } catch {
-        throw new PaymentServiceError(
-          'CORE_RESPONSE_INVALID',
-          'Core Service returned an invalid response',
-          502,
-        );
-      }
-
-      if (!response.ok) {
-        const status = response.status >= 500 ? 503 : response.status;
-        throw new PaymentServiceError(
-          result.error?.code || 'CORE_CONFIRMATION_REJECTED',
-          result.error?.message || 'Core Service rejected payment confirmation',
-          status,
-        );
-      }
-      return result;
+    async checkBookingPaymentAccess(access) {
+      const path = '/internal/v1/bookings/' + access.bookingId + '/payment-access';
+      return signedRequest('POST', path, randomUUID(), access);
     },
   };
 }

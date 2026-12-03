@@ -82,7 +82,7 @@ export async function getPaymentResultHandler(req, res) {
     return sendError(res, 503, 'PAYMENT_UNAVAILABLE', 'Payment service is unavailable.');
   }
   try {
-    const result = await getPaymentResult(database, {
+    const result = await getPaymentResult(database, req.app.locals.coreClient, {
       bookingId: bookingId.data,
       userId: req.paymentActor.userId,
     });

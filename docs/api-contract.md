@@ -363,6 +363,10 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   - Nếu `status = "failed"`: Đổi Booking sang `cancelled` và mở khóa ghế về `available`.
 - **Response:** `200 OK` `{ "bookingId": "...", "status": "confirmed", "ticketsIssued": 2 }` khi thành công; khi thất bại, `status` là `cancelled` và `ticketsIssued` là `0`.
 - Trường `paidAt` trong kết quả thanh toán lấy từ `payments.paid_at`, do Payment Service ghi nhận khi xác nhận giao dịch thành công; với thanh toán đang chờ hoặc thất bại, giá trị là `null`. Core Service không ghi trực tiếp vào bảng `payments`.
+- Trước khi tạo hoặc đọc Payment, Payment Service gọi
+  `POST /internal/v1/bookings/:id/payment-access` với API key/HMAC để Core xác
+  minh ownership, trạng thái Booking, tổng tiền và hold. Payment Service không
+  đọc trực tiếp Booking/Seat.
 - Nếu callback `succeeded` đến sau khi hold hết hạn, ghế không còn được giữ hoặc booking không còn pending, Core không xác nhận booking và không phát hành vé; trả lỗi `409`. Với simulator, Payment Service chuyển payment sang `refunded`, ghi `refunded_at` và trả lỗi để client không coi booking là đã xác nhận.
 
 ### 3.2. `POST /internal/v1/payments/refund`
@@ -538,6 +542,9 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Guest recovery sau hết hạn capability:** Không kéo dài token thanh toán để truy vấn sau khi hold hết hạn. Nếu Booking đã confirmed, Guest dùng luồng D-06 OTP lookup/capability bền vững để lấy kết quả Ticket đã được ủy quyền; token checkout cũ không được biến thành quyền xem PII/payment history lâu dài.
 - Guest có thể gửi lại cùng request với cùng `Idempotency-Key` để nhận lại kết quả ban đầu khi mạng lỗi; token phải còn hạn và đúng booking. `GET /payments/:bookingId` không cho truy cập công khai.
 - **Bàn giao xác nhận:** Khi thanh toán `succeeded`, Payment Service gọi Core Service qua `PATCH /internal/v1/bookings/:id/payment-result`. Core Service xác minh booking và số tiền, chuyển booking `pending -> confirmed`, chuyển toàn bộ ghế đang giữ `held -> sold`, rồi gọi `issueTicketsForConfirmedBooking(trx, bookingId)` trong cùng transaction. Khi retry, trả lại các vé đã có, không phát hành trùng.
+- Callback được xác thực bằng API key/HMAC raw-body và stable Event ID. Core
+  không đọc bảng `payments`; payload đã ký là nguồn kết quả tin cậy, còn
+  Booking/Seat/Ticket được đối chiếu và cập nhật trong transaction của Core.
 - **Payload Role D:** Callback thành công trả thêm `confirmedBooking` theo schema dùng chung gồm `bookingId`, `referenceCode`, `status: confirmed`, `showtimeId`, `bookingSeatIds`. Các trường này được dựng từ DB trong transaction xác nhận, không tin dữ liệu client; `bookingSeatIds` không được trùng.
 
 ### 4.3. Hủy Vé (`POST /api/v1/bookings/:id/cancel`)
