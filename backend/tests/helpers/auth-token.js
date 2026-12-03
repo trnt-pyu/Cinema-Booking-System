@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../../src/config/auth.js';
 
+export const fixtureUsers = new Map();
 export const TEST_JWT_SECRET = 'test-only-jwt-secret-for-role-b';
 
 const DEFAULT_TEST_USER_IDS = {
@@ -18,7 +19,7 @@ const testAssignments = new Map();
  * Giữ đồng bộ để các test Role B/C/D dùng trực tiếp; thêm iss/aud như token thật.
  */
 export function signTestToken(
-  claims = {},
+  { userId, role = 'admin', cinemaId = null } = {},
   { secret = TEST_JWT_SECRET, expiresInSeconds = 900 } = {},
 ) {
   const role = claims.role || 'admin';
@@ -40,8 +41,10 @@ export function signTestToken(
 
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const header = encode({ alg: 'HS256', typ: 'JWT' });
+  const fixtureId = userId ?? crypto.randomUUID();
+  if (!userId) fixtureUsers.set(fixtureId, { role, cinemaId });
   const payload = encode({
-    userId,
+    userId: fixtureId,
     role,
     cinemaId,
     sessionId,

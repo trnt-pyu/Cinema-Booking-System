@@ -5,6 +5,7 @@ import helmet from 'helmet';
 
 import { authRouter } from './modules/auth/auth.routes.js';
 import { userRouter } from './modules/user/user.routes.js';
+import { adminUserRouter } from './modules/user/admin-user.routes.js';
 import { cinemaRouter } from './modules/cinema/cinema.routes.js';
 import { movieRouter } from './modules/movie/movie.routes.js';
 import { showtimeRouter } from './modules/showtime/showtime.routes.js';
@@ -31,6 +32,7 @@ export function createApp({ database } = {}) {
     '/api/v1/check-in/showtimes',
     '/api/v1/showtimes/:id/attendees',
   ], checkinNoStore);
+  app.use(['/api/v1/admin/users', '/api/v1/users/me'], (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173', credentials: true }));
   // Preserve exact raw bytes for D-09 callback signature verification.
   app.use(express.json({
@@ -74,6 +76,7 @@ export function createApp({ database } = {}) {
   const api = express.Router();
   api.use('/auth', authRouter);
   api.use(userRouter);
+  api.use(adminUserRouter);
   api.use(cinemaRouter);
   api.use(movieRouter);
   api.use(showtimeRouter);

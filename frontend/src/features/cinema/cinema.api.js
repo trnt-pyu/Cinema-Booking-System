@@ -1,4 +1,9 @@
 import { request } from '../auth/auth.api.js';
+export async function allCinemas() {
+  const first = await cinemaApi.cinemas(1);
+  const pages = await Promise.all(Array.from({ length: Math.max(0, first.pagination.totalPages - 1) }, (_, index) => cinemaApi.cinemas(index + 2)));
+  return [first, ...pages].flatMap((page) => page.data);
+}
 export const cinemaApi = {
   cinemas: (page = 1) => request(`/cinemas?page=${page}&limit=10`, { raw: true }),
   saveCinema: (id, payload, token) => request(id ? `/cinemas/${id}` : '/cinemas', { method: id ? 'PATCH' : 'POST', body: payload, token }),
