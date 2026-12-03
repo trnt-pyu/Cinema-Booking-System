@@ -57,9 +57,8 @@ export async function authenticate(req, res, next) {
     return sendError(res, 503, 'AUTH_NOT_CONFIGURED', 'Dịch vụ xác thực chưa được cấu hình.');
   }
 
-  const authHeader = req.headers.authorization || '';
-  const [scheme, token] = authHeader.split(' ');
-  if (scheme !== 'Bearer' || !token) {
+  const token = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1];
+  if (!token) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Thiếu access token hoặc token không hợp lệ.');
   }
 

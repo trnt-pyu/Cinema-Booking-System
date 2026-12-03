@@ -257,7 +257,7 @@ Debug instructions: `docs/ci-debugging.md`. GitHub PR and CI links: add after D-
 | GET `/reports/*` | — | — | — | ✓* | ✓ |
 | Check-in, eligible showtimes, attendees | — | — | ✓* | ✓* | — |
 
-Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_ORIGIN`. Booking (`/showtimes/:id/seats`, `/bookings`) chưa triển khai nên không nằm trong ma trận.
+Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_ORIGIN`. GET `/showtimes/:id/seats` (C-03) là endpoint công khai như catalog. Booking (`/bookings`, C-04) chưa merge vào `main` nên không nằm trong ma trận.
 
 ### 8.2. Trường hợp IDOR và leo thang quyền
 
@@ -270,6 +270,9 @@ Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_OR
 | Access token cũ sau khi đổi role rồi khôi phục role | 401 | `a07.rbac-check.mjs` |
 | Refresh/logout với `X-Session-User` của tài khoản khác | 401, không thu hồi cookie của người khác | `auth.security-check.mjs`, `auth.cookie.test.js` |
 | JWT sai chữ ký, hết hạn, sai claim | 401 | `auth.security.test.js` |
+| Header `Authorization` sai dạng (`Bearer <token> extra`, `bearer <token>`, hai dấu cách, thiếu token) dù token hợp lệ | 401, không hạ xuống Guest | `auth.security.test.js` |
+| Customer/Staff/Manager liệt kê hoặc sửa tài khoản khác qua `/admin/users` | 403 `FORBIDDEN_ROLE` | `admin-user.routes.test.js` |
+| `/users/me` với token của người khác | Chỉ trả hồ sơ của chủ token, không có `password_hash` | `user.profile.test.js` |
 
 ### 8.3. Kiểm thử bổ sung
 
@@ -282,10 +285,12 @@ Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_OR
 
 ### 8.4. Kết quả chạy cục bộ
 
-- Backend: lint không có lỗi; 210/210 unit/contract test; 39/39 PostgreSQL integration; 1/1 D-06 integration.
-- Frontend: lint đạt; 142/142 test.
-- Độ phủ backend (`npm run test:coverage`, chỉ unit test, không tính integration): statements 56.87%, branches 47.45%, functions 56%, lines 59.93%. `modules/auth`: statements 79.52%, lines 84.65%; `middleware`: statements 86%.
-- Độ phủ toàn backend về lines (59.93%) thấp hơn mốc 60% ghi ở mục 6.1. Frontend không có script `test:coverage`, chưa đo.
+Đo sau khi đồng bộ `main` (gồm A-07 #91, C-03 #95):
+
+- Backend: lint không có lỗi; 218/218 unit/contract test. PostgreSQL integration và D-06 integration: xem CI của PR #107.
+- Frontend: lint đạt; 154/154 test.
+- Độ phủ backend (`npm run test:coverage`, chỉ unit test, không tính integration): statements 56.55%, branches 47.11%, functions 54.54%, lines 59.56%. `modules/auth`: statements 79.36%, lines 84.57%; `middleware`: statements 85.71%, lines 86.66%.
+- Độ phủ toàn backend về lines (59.56%) thấp hơn mốc 60% ghi ở mục 6.1. Frontend không có script `test:coverage`, chưa đo.
 
 ### 8.5. Rủi ro còn lại
 
