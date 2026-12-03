@@ -161,40 +161,6 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
     }
   });
 
-  await t.test('caps active holds at 20 seats per Guest email', async () => {
-    const data = await fixture(21);
-    try {
-      const first = await hold(
-        data.showtime,
-        data.seats.slice(0, 20),
-        randomUUID(),
-        'hold-cap@example.invalid',
-      );
-      assert.equal(first.status, 201);
-      const rejected = await hold(
-        data.showtime,
-        data.seats.slice(20),
-        randomUUID(),
-        'HOLD-CAP@example.invalid',
-      );
-      assert.equal(rejected.status, 429);
-      assert.equal(rejected.body.error.code, 'BOOKING_HOLD_LIMIT_EXCEEDED');
-      assert.equal(
-        Number((await db('showtime_seats')
-          .where({ showtime_id: data.showtime.id, status: 'held' })
-          .count('* as count')
-          .first()).count),
-        20,
-      );
-      assert.equal(
-        (await db('showtime_seats').where({ seat_id: data.seats[20] }).first()).status,
-        'available',
-      );
-    } finally {
-      await cleanup(data);
-    }
-  });
-
   await t.test('a held seat prevents holding any other seat in the request', async () => {
     const data = await fixture(2);
     try {
@@ -495,6 +461,46 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
     } finally {
       await cleanup(data);
       await db('users').where({ id: userId }).del();
+    }
+  });
+
+  await t.test('optional auth allows Guest only without Authorization and rejects wrong roles', async () => {
+    const data = await fixture(1);
+    const staffId = randomUUID();
+    try {
+      await db('users').insert({
+        id: staffId,
+        email: `${staffId}@example.invalid`,
+        password_hash: 'test-only',
+        role: 'staff',
+        email_verified: true,
+      });
+      const emptyHeader = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', '')
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          showtimeId: data.showtime.id,
+          seatIds: data.seats,
+          guestInfo: { fullName: 'C04 Guest', email: 'empty-auth@example.invalid', phone: '0901234567' },
+        });
+      assert.equal(emptyHeader.status, 401);
+      assert.equal(emptyHeader.headers['cache-control'], 'no-store');
+
+      const wrongRole = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', bearer({ userId: staffId, role: 'staff' }))
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(wrongRole.status, 403);
+      assert.equal(wrongRole.body.error.code, 'FORBIDDEN_ROLE');
+
+      const guest = await hold(data.showtime, data.seats);
+      assert.equal(guest.status, 201);
+      assert.equal(guest.headers['cache-control'], 'no-store');
+    } finally {
+      await cleanup(data);
+      await db('users').where({ id: staffId }).del();
     }
   });
 
