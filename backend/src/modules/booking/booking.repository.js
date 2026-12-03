@@ -302,9 +302,6 @@ export class BookingRepository {
           throw new BookingError(404, 'PRODUCT_NOT_FOUND', 'Một hoặc nhiều combo không tồn tại.');
         }
         for (const product of products) {
-          if (product.price_vnd == null || !Number.isInteger(Number(product.price_vnd)) || Number(product.price_vnd) < 0) {
-            throw new BookingError(409, 'PRICE_INVALID', 'Giá combo không hợp lệ.');
-          }
           combos.push({
             product_id: product.id,
             quantity: quantities.get(product.id),
@@ -314,9 +311,8 @@ export class BookingRepository {
       }
       if (
         rows.some((row) => !Number.isInteger(row.amount_vnd) || row.amount_vnd < 0)
-        || combos.some((combo) => !Number.isInteger(combo.unit_price_vnd) || combo.unit_price_vnd < 0)
       ) {
-        throw new BookingError(409, 'PRICE_INVALID', 'Giá ghế hoặc sản phẩm không hợp lệ.');
+        throw new BookingError(409, 'PRICE_INVALID', 'Giá ghế không hợp lệ.');
       }
       const totalAmountVnd = rows.reduce((sum, row) => sum + Number(row.amount_vnd), 0)
         + combos.reduce((sum, combo) => sum + combo.quantity * Number(combo.unit_price_vnd), 0);
