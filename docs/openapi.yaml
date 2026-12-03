@@ -68,8 +68,8 @@ paths:
               additionalProperties: false
               required: [email, password, cinemaIds]
               properties:
-                email: { type: string, format: email }
-                password: { type: string, minLength: 8, format: password }
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 128, format: password }
                 cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
       responses:
         "201": { description: Tài khoản Staff chưa xác thực đã được tạo và mã OTP đã được gửi }
@@ -171,8 +171,8 @@ paths:
               required: [email, password]
               properties:
                 email:
-                  { type: string, format: email, example: customer@example.com }
-                password: { type: string, minLength: 8, example: P@ssw0rd123 }
+                  { type: string, format: email, maxLength: 254, example: customer@example.com }
+                password: { type: string, minLength: 8, maxLength: 128, description: Có ít nhất một chữ hoa, một chữ thường và một chữ số, example: P@ssw0rd123 }
       responses:
         "201":
           description: Đăng ký thành công, cần xác thực email
@@ -205,8 +205,8 @@ paths:
               type: object
               required: [email, code]
               properties:
-                email: { type: string, format: email }
-                code: { type: string, example: "849201" }
+                email: { type: string, format: email, maxLength: 254 }
+                code: { type: string, pattern: '^\d{6}$', example: "849201" }
       responses:
         "200":
           description: Email đã được xác thực thành công
@@ -227,6 +227,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/login:
     post:
@@ -240,8 +241,8 @@ paths:
               type: object
               required: [email, password]
               properties:
-                email: { type: string, format: email }
-                password: { type: string }
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 1, maxLength: 128 }
       responses:
         "200":
           description: Đăng nhập thành công; Set-Cookie chứa refresh token HttpOnly, SameSite=Strict.
@@ -280,6 +281,7 @@ paths:
                     $ref: "#/components/schemas/AuthTokens"
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/logout:
@@ -305,6 +307,8 @@ paths:
                       loggedOut: { type: boolean, example: true }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/users/me:
     get:
@@ -2310,7 +2314,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
-      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống chưa sẵn sàng, bao gồm AUTH_NOT_CONFIGURED, NOTIFICATION_UNAVAILABLE, AUTH_DATABASE_UNAVAILABLE và ADMIN_USER_DATABASE_UNAVAILABLE
+      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống chưa sẵn sàng, bao gồm AUTH_NOT_CONFIGURED, AUTH_UNAVAILABLE, NOTIFICATION_UNAVAILABLE, SERVICE_UNAVAILABLE, AUTH_DATABASE_UNAVAILABLE và ADMIN_USER_DATABASE_UNAVAILABLE
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
