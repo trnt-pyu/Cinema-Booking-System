@@ -17,6 +17,30 @@ beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('cookie session lifecycle', () => {
+  it.each([
+    ['role downgrade', { id: 'user-1', role: 'admin', cinemaIds: [] }, { id: 'user-1', role: 'customer', cinemaIds: [] }],
+    ['assignment revocation', { id: 'user-1', role: 'manager', cinemaIds: ['a', 'b'] }, { id: 'user-1', role: 'manager', cinemaIds: ['b'] }],
+  ])('clears cached private data after %s on a successful refresh', async (_label, before, after) => {
+    authRequest.mockImplementation(async (path) => path === '/auth/login' ? tokens('first') : tokens('refreshed'));
+    request.mockImplementation(async (_path, { token }) => token === 'access-first' ? before : after);
+    const { result } = setup();
+    await act(async () => { await result.current.login('first', 'password'); });
+    client.setQueryData(['report-revenue', 'a'], { total: 123 });
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(result.current.user).toEqual(after);
+    expect(client.getQueryData(['report-revenue', 'a'])).toBeUndefined();
+  });
+
+  it('keeps cached data when assignment order changes but scope does not', async () => {
+    authRequest.mockImplementation(async (path) => path === '/auth/login' ? tokens('first') : tokens('refreshed'));
+    request.mockImplementation(async (_path, { token }) => ({ id: 'user-1', role: 'manager', cinemaIds: token === 'access-first' ? ['a', 'b'] : ['b', 'a'] }));
+    const { result } = setup();
+    await act(async () => { await result.current.login('first', 'password'); });
+    client.setQueryData(['private'], 'retained');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(client.getQueryData(['private'])).toBe('retained');
+  });
+
   it('clears cached data on failed refresh', async () => {
     authRequest.mockImplementation(async (path, body) => {
       if (path === '/auth/login') return tokens(body.email);

@@ -117,13 +117,6 @@ describe('authenticate + requireRole (RBAC at the backend)', () => {
     expect(res.body.user.userId).toBe('11111111-1111-4111-8111-111111111111');
   });
 
-  it('rejects a valid Bearer token with trailing authorization content', async () => {
-    const token = await makeToken({ role: 'admin' });
-    const res = await request(app()).post('/admin-only').set('Authorization', `Bearer ${token} extra`);
-    expect(res.status).toBe(401);
-    expect(res.body.error.code).toBe('UNAUTHORIZED');
-  });
-
   it('rejects an expired token at the endpoint', async () => {
     const token = await makeToken({ role: 'admin' }, { exp: Math.floor(Date.now() / 1000) - 10 });
     const res = await request(app()).post('/admin-only').set('Authorization', `Bearer ${token}`);

@@ -19,6 +19,8 @@ if (decodeURIComponent(parsed.pathname.substring(1)) !== 'cinema_test') {
 }
 
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 8 } });
+const adminId = randomUUID();
+const adminAuth = bearer({ userId: adminId, role: 'admin' });
 
 async function insertId(table, row) {
   const [result] = await db(table).insert(row).returning('id');
@@ -49,20 +51,13 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, e
       }
       if (fixtures.movieId) await db('movies').where({ id: fixtures.movieId }).del();
       if (fixtures.cinemaId) await db('cinemas').where({ id: fixtures.cinemaId }).del();
-      await db('users').where({ id: fixtures.adminUserId }).del();
+      await db('users').where({ id: adminId }).del();
     } finally {
       await db.destroy();
     }
   });
 
-  await db('users').insert({
-    id: fixtures.adminUserId,
-    email: `role-b-admin-${fixtures.adminUserId}@example.test`,
-    password_hash: 'integration-only-unused-hash',
-    role: 'admin',
-    email_verified: true,
-  });
-
+  await db('users').insert({ id: adminId, email: `${adminId}@example.test`, password_hash: 'test', role: 'admin' });
   fixtures.cinemaId = await insertId('cinemas', {
     name: `B-Concurrency CI ${randomUUID()}`,
     address: 'Isolated test cinema',

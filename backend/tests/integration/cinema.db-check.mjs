@@ -13,10 +13,10 @@ if (!connection || new URL(connection).pathname !== '/cinema_test') {
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 4 } });
 const app = createApp({ database: db });
 app.locals.jwtSecret = TEST_JWT_SECRET;
-const adminUserId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const customerUserId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-const admin = bearer({ userId: adminUserId, role: 'admin' });
-const customer = bearer({ userId: customerUserId, role: 'customer' });
+const adminId = randomUUID();
+const customerId = randomUUID();
+const admin = bearer({ userId: adminId, role: 'admin' });
+const customer = bearer({ userId: customerId, role: 'customer' });
 
 async function insertId(table, values) {
   const [row] = await db(table).insert(values).returning('id');
@@ -33,29 +33,13 @@ test('A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL', as
       if (ids.roomId) await db('seats').where({ room_id: ids.roomId }).del();
       if (ids.roomId) await db('rooms').where({ id: ids.roomId }).del();
       if (ids.cinemaId) await db('cinemas').where({ id: ids.cinemaId }).del();
-      await db('users').whereIn('id', [adminUserId, customerUserId]).del();
+      await db('users').whereIn('id', [adminId, customerId]).del();
     } finally {
       await db.destroy();
     }
   });
 
-  await db('users').insert([
-    {
-      id: adminUserId,
-      email: `a05-admin-${suffix}@example.test`,
-      password_hash: 'integration-only-unused-hash',
-      role: 'admin',
-      email_verified: true,
-    },
-    {
-      id: customerUserId,
-      email: `a05-customer-${suffix}@example.test`,
-      password_hash: 'integration-only-unused-hash',
-      role: 'customer',
-      email_verified: true,
-    },
-  ]);
-
+  await db('users').insert([adminId, customerId].map((id, index) => ({ id, email: `${id}@example.test`, password_hash: 'test', role: index ? 'customer' : 'admin' })));
   const unauthorized = await request(app).post('/api/v1/cinemas').send({ name: 'X', address: 'Y' });
   assert.equal(unauthorized.status, 401);
 

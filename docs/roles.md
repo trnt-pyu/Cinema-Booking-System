@@ -13,7 +13,7 @@
 | C | Hoàng Anh (@ciroz217) | Booking, SeatMap, Seat Hold, Payment, Checkout | 28 ngày (C-01 đến C-09) |
 | D | Trâm (@trnt-pyu) | Ticket, Check-in, Email, Docker, CI/CD, Cloud, Logging | 28 ngày (D-01 đến D-10) |
 
-> **Ghi chú khung kế hoạch 28 ngày:** Thời gian 28 ngày là khung kế hoạch triển khai, phối hợp, tích hợp, kiểm thử và nghiệm thu của từng Role (không phải tổng effort của toàn bộ Issues hay thời gian tuần tự 4 Role); estimate chi tiết từng Issue được theo dõi riêng trên GitHub Project. Role D (`@trnt-pyu`) và Role B (`@ntnghia1612`) đã xác nhận khung 28 ngày; chờ Role A (`@thandan1241`) và Role C (`@ciroz217`) xác nhận đồng bộ tại Issue `#43` / `#100`.
+> **Ghi chú khung kế hoạch 28 ngày:** Thời gian 28 ngày là khung kế hoạch triển khai, phối hợp, tích hợp, kiểm thử và nghiệm thu của từng Role (không phải tổng effort của toàn bộ Issues hay thời gian tuần tự 4 Role); estimate chi tiết từng Issue được theo dõi riêng trên GitHub Project. Cả 4 thành viên (Role D `@trnt-pyu`, Role B `@ntnghia1612`, Role A `@thandan1241`, Role C `@ciroz217`) đã xác nhận phạm vi, khung 28 ngày, Definition of Done và quy tắc phối hợp tại Issue `#43`.
 
 Mỗi thành viên chịu trách nhiệm chính cho module của mình, bao gồm phần backend, frontend liên quan, cơ sở dữ liệu, API Contract, kiểm thử và tài liệu. Các phần tích hợp chung cần được review bởi những người có liên quan.
 

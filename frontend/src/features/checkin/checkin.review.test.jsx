@@ -2,11 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { CheckinPage, CheckinWorkspace } from './CheckinPage.jsx';
 import { DashboardLayout } from '../../layouts/DashboardLayout.jsx';
 import { getAttendees, getCheckinShowtimes, submitCheckin } from './checkin.api.js';
 const auth = vi.hoisted(()=>({role:'staff',logout:vi.fn()}));
 vi.mock('../auth/AuthProvider.jsx',()=>({useAuth:()=>({user:{id:'staff-id',role:auth.role,email:'qa@example.test'},logout:auth.logout})}));
+vi.mock('../cinema/cinema.api.js',()=>({allCinemas:async()=>[]}));
 vi.mock('./checkin.api.js',()=>({getAttendees:vi.fn(),getCheckinShowtimes:vi.fn(),submitCheckin:vi.fn()}));
 const shows={data:[{id:'a',movieTitle:'Movie A',cinemaName:'Cinema',roomName:'Room A',startsAt:'2026-11-24T12:00:00Z',status:'on_sale'},{id:'b',movieTitle:'Movie B',cinemaName:'Cinema',roomName:'Room B',startsAt:'2026-11-24T12:00:00Z',status:'started'}],pagination:{page:1,totalPages:1,total:2,limit:20}};
 const rows=(id,page)=>({data:[{seatLabel:`${id}-${page}`,status:'valid',checkedInAt:null}],pagination:{page,totalPages:2,total:21,limit:20}});
@@ -22,7 +24,8 @@ afterEach(cleanup);
 describe('D-07 Role B follow-up',()=>{
   it.each([['admin',false],['staff',true],['manager',true]])('sidebar role %s: check-in link visible=%s',(role,visible)=>{
     auth.role=role;
-    render(<MemoryRouter><DashboardLayout/></MemoryRouter>);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={queryClient}><MemoryRouter><DashboardLayout/></MemoryRouter></QueryClientProvider>);
     expect(Boolean(screen.queryByRole('link',{name:/Soát Vé Check-in/i}))).toBe(visible);
   });
   it('keeps selection and attendee page on check-in and manual refresh',async()=>{
