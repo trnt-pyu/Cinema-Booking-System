@@ -305,7 +305,10 @@ export async function processSimulatedPayment(
       actor,
     });
   } catch (error) {
-    if (!existingByKey && error?.code === 'BOOKING_NOT_PENDING') {
+    if (
+      !existingByKey
+      && CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND.has(error?.code)
+    ) {
       const racedPayment = await database('payments')
         .where({ idempotency_key: idempotencyKey })
         .first(['id']);

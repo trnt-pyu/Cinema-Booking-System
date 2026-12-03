@@ -411,8 +411,8 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       processPayment(concurrentBooking, { key }),
       processPayment(concurrentBooking, { key }),
     ]);
-    assert.equal(first.status, 200);
-    assert.equal(second.status, 200);
+    assert.equal(first.status, 200, JSON.stringify(first.body));
+    assert.equal(second.status, 200, JSON.stringify(second.body));
     assert.equal(first.body.data.paymentId, second.body.data.paymentId);
     assert.equal((await db('payments').where({ booking_id: concurrentBooking })).length, 1);
     assert.equal((await db('tickets').where({ booking_id: concurrentBooking })).length, 1);
