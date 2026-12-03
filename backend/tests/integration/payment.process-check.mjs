@@ -368,7 +368,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
 
     const payment = await db('payments').where({ booking_id: unavailableBooking }).first();
     await db('payment_confirmation_outbox').where({ payment_id: payment.id })
-      .update({ next_attempt_at: db.fn.now() });
+      .update({ next_attempt_at: db.raw("clock_timestamp() - interval '1 second'") });
     await reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id);
     assert.equal((await db('bookings').where({ id: unavailableBooking }).first()).status, 'confirmed');
     assert.equal((await db('tickets').where({ booking_id: unavailableBooking })).length, 1);
