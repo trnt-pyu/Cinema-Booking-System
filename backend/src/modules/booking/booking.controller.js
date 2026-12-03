@@ -5,14 +5,17 @@ import {
   createBookingSchema,
   idempotencyKeySchema,
 } from './booking.schema.js';
-import { AuthError, authenticateOptionalBearer } from '../../middleware/auth.middleware.js';
 
-async function optionalCustomer(req) {
-  return authenticateOptionalBearer(req, ['customer']);
+function getCustomer(req) {
+  if (!req.user) return null;
+  if (req.user.role !== 'customer') {
+    throw new BookingError(403, 'FORBIDDEN_ROLE', 'Chỉ Customer mới được phép thao tác Booking bằng tài khoản.');
+  }
+  return { userId: req.user.userId, role: req.user.role };
 }
 
 function sendBookingError(res, error) {
-  if (error instanceof AuthError || error instanceof BookingError) {
+  if (error instanceof BookingError) {
     return res.status(error.status).json({
       error: { code: error.code, message: error.message, details: null },
     });
@@ -44,7 +47,7 @@ export async function createBookingHandler(req, res) {
   }
 
   try {
-    const customer = await optionalCustomer(req);
+    const customer = getCustomer(req);
     const idempotency = idempotencyKeySchema.safeParse(req.get('Idempotency-Key'));
     if (!idempotency.success) {
       return res.status(400).json({
@@ -84,7 +87,7 @@ export async function releaseBookingHoldHandler(req, res) {
   }
 
   try {
-    const customer = await optionalCustomer(req);
+    const customer = getCustomer(req);
     const service = new BookingService(new BookingRepository(db));
     const body = await service.releaseBookingHold(parsed.data.id, {
       customer,

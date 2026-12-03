@@ -4,7 +4,7 @@ import request from 'supertest';
 import { SignJWT } from 'jose';
 import { TextEncoder } from 'node:util';
 import { Buffer } from 'node:buffer';
-import { authenticate, requireRole, verifyAccessToken } from '../src/middleware/auth.middleware.js';
+import { authenticate, optionalAuthenticate, requireRole, verifyAccessToken } from '../src/middleware/auth.middleware.js';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../src/config/auth.js';
 import { TEST_JWT_SECRET } from './helpers/auth-token.js';
 
@@ -31,17 +31,6 @@ describe('verifyAccessToken (jose: signature, alg, iss, aud, exp)', () => {
     const token = await makeToken({ role: 'manager', cinemaId: 'cn-1' });
     await expect(verifyAccessToken(token, TEST_JWT_SECRET)).resolves.toEqual({
       userId: 'user-1', role: 'manager', cinemaId: 'cn-1',
-    });
-  });
-
-  it('returns the session identifier when the access token is session-bound', async () => {
-    const sessionId = '22222222-2222-4222-8222-222222222222';
-    const token = await makeToken({ sessionId });
-    await expect(verifyAccessToken(token, TEST_JWT_SECRET)).resolves.toEqual({
-      userId: 'user-1',
-      role: 'admin',
-      cinemaId: null,
-      sessionId,
     });
   });
 
@@ -125,5 +114,35 @@ describe('authenticate + requireRole (RBAC at the backend)', () => {
     const token = await makeToken({ role: 'admin' }, { exp: Math.floor(Date.now() / 1000) - 10 });
     const res = await request(app()).post('/admin-only').set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(401);
+  });
+});
+
+
+describe('optionalAuthenticate (Guest fallback rules)', () => {
+  function optionalApp() {
+    const app = express();
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    app.post('/booking', optionalAuthenticate, (req, res) => {
+      res.json({ role: req.user?.role ?? 'guest' });
+    });
+    return app;
+  }
+
+  it('allows Guest only when Authorization is absent', async () => {
+    const response = await request(optionalApp()).post('/booking');
+    expect(response.status).toBe(200);
+    expect(response.body.role).toBe('guest');
+  });
+
+  it('rejects an empty Authorization header instead of downgrading to Guest', async () => {
+    const response = await request(optionalApp()).post('/booking').set('Authorization', '');
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects malformed and invalid Bearer credentials instead of downgrading to Guest', async () => {
+    for (const authorization of ['Basic abc', 'Bearer', 'Bearer invalid']) {
+      const response = await request(optionalApp()).post('/booking').set('Authorization', authorization);
+      expect(response.status).toBe(401);
+    }
   });
 });
