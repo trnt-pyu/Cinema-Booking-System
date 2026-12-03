@@ -79,7 +79,7 @@ Hệ thống chính thức chốt phân chia 3 dịch vụ Express độc lập:
   ```
 - **Khắc phục lệch route Auth:** Thống nhất endpoint đăng ký/đăng nhập chuẩn là `POST /api/v1/auth/register` và `POST /api/v1/auth/login`. Mã nguồn `backend/src/modules/auth/auth.routes.js` đã đồng bộ với tài liệu.
 - **Thông số JWT & Session:**
-  - **Access Token TTL:** 15 phút (chứa `userId`, `role`, `cinemaId`; phân quyền thực tế của Staff/Manager đa rạp đối chiếu live `staff_assignments` / `cinemaIds` theo thiết kế tích hợp A-07/D-07).
+  - **Access Token TTL:** 15 phút (chứa `userId`, `role`, `authVersion`; claim `cinemaId` là tương thích cũ, không cấp phạm vi rạp). Phân công rạp được lấy từ database ở mỗi protected request.
   - **Refresh Token TTL:** 7 ngày (lưu trong DB với cơ chế Refresh Token Rotation; thu hồi token cũ ngay khi sinh token mới).
 - **Logout:** Xác thực bằng cookie `HttpOnly` (`cinema_refresh`), header `X-Session-User` và `Origin`/`Referer` khớp `FRONTEND_ORIGIN`, không yêu cầu Bearer Access Token; được khai báo public trong contract và OpenAPI.
 - **Email verification code:** Chỉ lưu HMAC-SHA256 của mã (`code_hash`) với pepper cấu hình qua `AUTH_VERIFICATION_PEPPER`; mã gốc chỉ gửi cho người dùng. Nếu chưa cấu hình bộ gửi email (`sendVerificationCode`), đăng ký trả `503 NOTIFICATION_UNAVAILABLE` thay vì tạo tài khoản mà không gửi mã.
