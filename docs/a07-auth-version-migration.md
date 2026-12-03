@@ -6,4 +6,4 @@ Triển khai: sao lưu theo quy trình môi trường, chạy migration trước
 
 Rollback: code cũ không hiểu version và có thể chấp nhận token role cũ sau khi role khôi phục. Trước khi rollback code, ngăn truy cập protected và xoay `AUTH_JWT_SECRET` để vô hiệu hóa toàn bộ access token; đánh giá và thu hồi refresh sessions nếu cần buộc đăng nhập lại. Sau khi không còn instance code mới phụ thuộc cột, có thể rollback migration để xóa cột; việc xóa mất version và không được làm khi code mới đang chạy.
 
-Đây là hợp đồng cho Core. `verifyAccessToken` chỉ xác minh chữ ký/claims; Booking và Payment phải dùng `authenticate` hoặc `optionalAuthenticate` và kiểm tra role/ownership để xác thực live. PR #101 và các branch Role C chưa được tích hợp/kiểm chứng trong PR này.
+Đây là hợp đồng cho Core. `verifyAccessToken` chỉ xác minh chữ ký/claims; Booking và Payment phải dùng `authenticate` hoặc `optionalAuthenticate` và kiểm tra role/ownership để xác thực live. S-01 (PR #101) đã được tích hợp. Các branch Booking và Payment của Role C vẫn cần được kiểm chứng riêng.
