@@ -9,6 +9,7 @@ import { BookingError } from './booking.service.js';
 
 const HOLD_TTL_SECONDS = 10 * 60;
 const MAX_AMOUNT_VND = 2147483647;
+const MAX_ACTIVE_HOLD_SEATS_PER_OWNER = 20;
 
 function fingerprintPayload(payload, customer) {
   const seatIds = [...new Set(payload.seatIds.map((id) => id.toLowerCase()))].sort();
@@ -31,6 +32,12 @@ function fingerprintPayload(payload, customer) {
         },
   };
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+function holdOwnerKey(payload, customer) {
+  return customer
+    ? `booking-hold:user:${customer.userId.toLowerCase()}`
+    : `booking-hold:guest:${payload.guestInfo.email.trim().toLowerCase()}`;
 }
 
 function requestToken(bookingId, expiresAt) {
@@ -198,6 +205,29 @@ export class BookingRepository {
         }
       }
 
+      await trx.raw(
+        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+        [holdOwnerKey(payload, customer)],
+      );
+      let activeHolds = trx('showtime_seats as ss')
+        .join('bookings as b', 'b.id', 'ss.held_by_booking_id')
+        .where('b.status', 'pending')
+        .where('ss.status', 'held')
+        .where('ss.hold_expires_at', '>', trx.raw('clock_timestamp()'));
+      activeHolds = customer
+        ? activeHolds.where('b.user_id', customer.userId)
+        : activeHolds.whereRaw('LOWER(b.guest_email) = ?', [
+          payload.guestInfo.email.trim().toLowerCase(),
+        ]);
+      const { count } = await activeHolds.count({ count: '*' }).first();
+      if (Number(count) + uniqueSeatIds.length > MAX_ACTIVE_HOLD_SEATS_PER_OWNER) {
+        throw new BookingError(
+          429,
+          'BOOKING_HOLD_LIMIT_EXCEEDED',
+          `Mỗi người chỉ được giữ tối đa ${MAX_ACTIVE_HOLD_SEATS_PER_OWNER} ghế đang hoạt động.`,
+        );
+      }
+
       await this.releaseExpiredHolds(trx, payload.showtimeId);
       const rows = await trx('showtime_seats as ss')
         .join('seats as s', 's.id', 'ss.seat_id')
@@ -273,7 +303,7 @@ export class BookingRepository {
         }
         for (const product of products) {
           if (product.price_vnd == null || !Number.isInteger(Number(product.price_vnd)) || Number(product.price_vnd) < 0) {
-            throw new BookingError(409, 'PRODUCT_PRICE_INVALID', 'Giá combo không hợp lệ.');
+            throw new BookingError(409, 'PRICE_INVALID', 'Giá combo không hợp lệ.');
           }
           combos.push({
             product_id: product.id,

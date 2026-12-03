@@ -1190,6 +1190,8 @@ paths:
         Chỉ tạo hold khi showtime on_sale và starts_at lớn hơn thời gian PostgreSQL; nếu không trả 409 SHOWTIME_NOT_OPEN.
         Mỗi productId chỉ xuất hiện một lần trong combos (không phân biệt chữ hoa/thường), quantity từ 1 đến 10.
         Giá không hợp lệ hoặc tổng vượt giới hạn integer của database trả 409.
+        Một Customer hoặc guest email chỉ được giữ tối đa 20 ghế còn hiệu lực trên tất cả suất chiếu; vượt giới hạn trả 429.
+        Đây là quota theo identity nghiệp vụ; Guest có thể đổi email nên production cần rate limit theo IP/proxy trong #98.
         Mọi response dùng Cache-Control: no-store.
         Idempotency-Key là bắt buộc. Gửi lại cùng key và cùng payload trả lại booking hiện tại;
         dùng lại key cho payload khác trả 409 IDEMPOTENCY_CONFLICT.
@@ -1227,6 +1229,11 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "429":
+          description: BOOKING_HOLD_LIMIT_EXCEEDED — owner đã giữ tối đa 20 ghế còn hiệu lực
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "503":
           description: Database/Guest capability chưa cấu hình hoặc không thể kiểm tra tài khoản Customer hiện tại (AUTHORIZATION_UNAVAILABLE)
           content:

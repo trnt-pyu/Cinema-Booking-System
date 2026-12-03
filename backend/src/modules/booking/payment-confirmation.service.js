@@ -163,7 +163,7 @@ export async function applyPaymentResult(trx, result) {
     const issued = await issueTicketsForConfirmedBooking(trx, booking.id);
     return createConfirmationResult(booking, issued);
   }
-  if (booking.status === 'cancelled' && result.status === 'failed') {
+  if (['cancelled', 'expired'].includes(booking.status) && result.status === 'failed') {
     return { bookingId: booking.id, status: 'cancelled', ticketsIssued: 0, tickets: [] };
   }
   if (booking.status !== 'pending') {

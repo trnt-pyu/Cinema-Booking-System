@@ -1,4 +1,3 @@
-import { Buffer } from 'node:buffer';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -32,13 +31,8 @@ export function createApp({ database } = {}) {
     '/api/v1/showtimes/:id/attendees',
   ], checkinNoStore);
   app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173', credentials: true }));
-  // Preserve exact raw bytes for D-09 callback signature verification.
-  app.use(express.json({
-    limit: '100kb',
-    verify: (req, _res, buffer) => {
-      req.rawBody = Buffer.from(buffer);
-    },
-  }));
+  app.use(paymentConfirmationRouter);
+  app.use(express.json({ limit: '100kb' }));
   // The parser may attach the raw body and credential-bearing messages to errors.
   // Return a fixed response without logging any part of the parser error/request.
   app.use((error, _req, res, next) => {
@@ -52,8 +46,6 @@ export function createApp({ database } = {}) {
     }
     return next(error);
   });
-
-  app.use(paymentConfirmationRouter);
 
   app.get('/api/v1/health', (_req, res) => {
     res.json({ status: 'ok', service: 'core-service', phase: 'foundation' });

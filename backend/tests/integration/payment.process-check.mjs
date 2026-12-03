@@ -38,6 +38,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   let coreServer;
   let app;
   let expireBeforeCoreBookingId = null;
+  let expireFailedBeforeCoreBookingId = null;
   let unavailableCoreBookingId = null;
   let lostCoreResponseBookingId = null;
   const fixtures = {
@@ -145,6 +146,20 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
             .where({ held_by_booking_id: paymentResult.bookingId })
             .update({ hold_expires_at: new Date(Date.now() - 60_000) });
         }
+        if (paymentResult.bookingId === expireFailedBeforeCoreBookingId) {
+          await db.transaction(async (trx) => {
+            await trx('bookings')
+              .where({ id: paymentResult.bookingId, status: 'pending' })
+              .update({ status: 'expired' });
+            await trx('showtime_seats')
+              .where({ held_by_booking_id: paymentResult.bookingId })
+              .update({
+                status: 'available',
+                held_by_booking_id: null,
+                hold_expires_at: null,
+              });
+          });
+        }
         if (paymentResult.bookingId === unavailableCoreBookingId) {
           throw new PaymentServiceError(
             'CORE_CONFIRMATION_UNAVAILABLE',
@@ -215,6 +230,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   const conflictingKeyBooking = await createBooking();
   const unavailableBooking = await createBooking();
   const lostResponseBooking = await createBooking();
+  const expiredFailedBooking = await createBooking();
   const customerAuth = bearer({ userId: customerId, role: 'customer' });
 
   function processPayment(bookingId, {
@@ -267,6 +283,38 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       'available',
     );
     assert.equal((await db('tickets').where({ booking_id: failedBooking })).length, 0);
+  });
+
+  await t.test('failed Payment completes its outbox when the Booking expired before confirmation', async () => {
+    const key = randomUUID();
+    expireFailedBeforeCoreBookingId = expiredFailedBooking;
+    let response;
+    try {
+      response = await processPayment(expiredFailedBooking, {
+        key,
+        simulateOutcome: 'failed',
+      });
+    } finally {
+      expireFailedBeforeCoreBookingId = null;
+    }
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.status, 'failed');
+    assert.equal(response.body.data.confirmationStatus, 'completed');
+    assert.equal((await db('bookings').where({ id: expiredFailedBooking }).first()).status, 'expired');
+    assert.equal((await db('tickets').where({ booking_id: expiredFailedBooking })).length, 0);
+    assert.equal((await db('payment_refunds').whereIn(
+      'payment_id',
+      db('payments').where({ booking_id: expiredFailedBooking }).select('id'),
+    )).length, 0);
+
+    const replay = await processPayment(expiredFailedBooking, {
+      key,
+      simulateOutcome: 'failed',
+    });
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.data.paymentId, response.body.data.paymentId);
+    assert.equal(replay.body.data.confirmationStatus, 'completed');
   });
 
   await t.test('expired hold cannot be paid or confirmed', async () => {

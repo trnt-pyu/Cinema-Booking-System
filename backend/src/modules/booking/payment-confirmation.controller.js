@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import express from 'express';
 import { z } from 'zod';
 import { applyPaymentResult, PaymentConfirmationError } from './payment-confirmation.service.js';
 import {
@@ -21,6 +22,43 @@ function sendError(res, status, code, message, details = null) {
   return res.status(status).json({ error: { code, message, details } });
 }
 
+const rawPaymentResult = express.raw({
+  type: 'application/json',
+  limit: '100kb',
+});
+
+export function readPaymentResultBytes(req, res, next) {
+  res.set('Cache-Control', 'no-store');
+  const contentType = req.get('Content-Type') || '';
+  if (!/^application\/json(?:\s*;.*)?$/i.test(contentType)) {
+    return sendError(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Callback Content-Type must be application/json.');
+  }
+  const contentEncoding = req.get('Content-Encoding');
+  if (contentEncoding && contentEncoding.toLowerCase() !== 'identity') {
+    return sendError(res, 415, 'UNSUPPORTED_CONTENT_ENCODING', 'Compressed internal callback bodies are not supported.');
+  }
+
+  return rawPaymentResult(req, res, (error) => {
+    if (error?.type === 'entity.too.large') {
+      return sendError(res, 413, 'PAYLOAD_TOO_LARGE', 'Internal callback body is too large.');
+    }
+    if (error) {
+      return sendError(res, 400, 'INVALID_REQUEST_BODY', 'Internal callback body could not be read.');
+    }
+    req.rawBody = Buffer.isBuffer(req.body) ? Buffer.from(req.body) : Buffer.alloc(0);
+    return next();
+  });
+}
+
+export function parsePaymentResultJson(req, res, next) {
+  try {
+    req.body = JSON.parse(req.rawBody.toString('utf8'));
+    return next();
+  } catch {
+    return sendError(res, 400, 'INVALID_JSON', 'Invalid JSON body.');
+  }
+}
+
 export function requirePaymentInternalApiKey(req, res, next) {
   return requireInternalApiKey(
     req.app.locals.internalApiKey || process.env.INTERNAL_API_KEY,
@@ -39,7 +77,7 @@ export function requireInternalSignature(req, res, next) {
       signature: req.get('X-Internal-Signature'),
       method: req.method,
       path: req.path,
-      rawBody: req.rawBody || Buffer.alloc(0),
+      rawBody: req.rawBody,
     });
     if (event.source !== 'payment-service') {
       return sendError(res, 401, 'INVALID_INTERNAL_SOURCE', 'Internal event source is invalid.');
@@ -98,8 +136,11 @@ export async function paymentResultHandler(req, res) {
       const booking = await database('bookings')
         .where({ id: bookingId.data })
         .first(['status']);
+      const expectedBookingStates = parsed.data.status === 'succeeded'
+        ? ['confirmed']
+        : ['cancelled', 'expired'];
       const expectedStatus = parsed.data.status === 'succeeded' ? 'confirmed' : 'cancelled';
-      if (!booking || booking.status !== expectedStatus) {
+      if (!booking || !expectedBookingStates.includes(booking.status)) {
         return sendError(res, 409, 'PAYMENT_CALLBACK_STATE_CONFLICT', 'Booking no longer matches the acknowledged Payment event.');
       }
       return res.status(200).json({
