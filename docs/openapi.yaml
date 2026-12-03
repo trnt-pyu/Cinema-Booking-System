@@ -22,6 +22,114 @@ paths:
   # ==========================================
   # System Health & Readiness (Role D - Core)
   # ==========================================
+  /api/v1/admin/users:
+    get:
+      summary: Danh sách người dùng và các rạp được phân công (Admin)
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: Tối đa 50 tài khoản trên mỗi trang
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        email: { type: string, format: email }
+                        role: { type: string, enum: [customer, staff, manager, admin] }
+                        emailVerified: { type: boolean }
+                        cinemaIds: { type: array, items: { type: string, format: uuid } }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      totalPages: { type: integer }
+        "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
+        "403": { description: Không có quyền quản trị }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+    post:
+      summary: Admin tạo tài khoản Staff và gửi mã xác thực email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password, cinemaIds]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8, format: password }
+                cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        "201": { description: Tài khoản Staff chưa xác thực đã được tạo và mã OTP đã được gửi }
+        "400": { description: Dữ liệu hoặc rạp không hợp lệ }
+        "401": { description: Token không hợp lệ }
+        "403": { description: Không có quyền quản trị }
+        "409": { description: Email đã tồn tại }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+  /api/v1/admin/users/{id}:
+    put:
+      summary: Cập nhật vai trò và phân công; đổi role thu hồi refresh sessions (Admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, cinemaIds]
+              additionalProperties: false
+              properties:
+                role: { type: string, enum: [customer, staff, manager, admin] }
+                cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        "200": { description: Đã cập nhật vai trò và phân công }
+        "400": { description: Dữ liệu hoặc rạp không hợp lệ }
+        "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
+        "403": { description: Không có quyền hoặc tự thay đổi tài khoản }
+        "404": { description: Không tìm thấy người dùng }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+    patch:
+      summary: Cập nhật một phần vai trò hoặc phân công rạp
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                role: { type: string, enum: [customer, staff, manager, admin] }
+                cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        "200": { description: Đã cập nhật quyền hoặc phân công }
+        "400": { description: Dữ liệu không hợp lệ }
+        "401": { description: Token không hợp lệ }
+        "403": { description: Không có quyền hoặc tự thay đổi tài khoản }
+        "404": { description: Không tìm thấy người dùng }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+
   /api/v1/health:
     get:
       summary: Liveness check
@@ -36,6 +144,7 @@ paths:
                 properties:
                   status: { type: string, example: ok }
                   service: { type: string, example: core-service }
+                  phase: { type: string, example: foundation }
   /api/v1/ready:
     get:
       summary: Database readiness check
@@ -147,6 +256,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/refresh:
     post:
@@ -170,6 +280,7 @@ paths:
                     $ref: "#/components/schemas/AuthTokens"
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/logout:
     post:
@@ -198,6 +309,7 @@ paths:
   /api/v1/users/me:
     get:
       summary: Lấy hồ sơ tài khoản hiện tại
+      description: Staff/Manager nhận cinemaIds theo phân công hiện tại; cinemaId chỉ có giá trị khi đúng một phân công. Response có Cache-Control no-store.
       responses:
         "200":
           description: Thông tin người dùng
@@ -1104,7 +1216,11 @@ paths:
   # ==========================================
   /api/v1/showtimes/{id}/seats:
     get:
-      summary: Lấy sơ đồ ghế và trạng thái thời gian thực (10m TTL hold)
+      summary: Lấy sơ đồ ghế và snapshot trạng thái hiện tại của suất chiếu
+      description: |
+        Trả ghế của đúng phòng chiếu và giá theo seatType. Ghế held chỉ được xem là held khi hold_expires_at > clock_timestamp(); tại thời điểm hết hạn trả available. Thiếu showtime_seats trả lỗi 500 thay vì báo available. couplePairId chỉ được trả khi hai ghế đều có seatType=couple, cùng phòng và liên kết hai chiều; pair ngoài phòng, sai kiểu hoặc một chiều trả null. Không trả dữ liệu khách hàng và không tạo giữ chỗ.
+        Chỉ trả snapshot khi suất on_sale và starts_at lớn hơn thời gian PostgreSQL; các suất khác trả 404. Availability không bảo đảm quyền đặt vé.
+        Booking UI C-07 chịu trách nhiệm tải snapshot khi mở SeatMap, làm mới mỗi 30 giây khi trang đang hiển thị và khi quay lại tab; sau snapshot mới phải reconcile lựa chọn với ghế available có giá.
       security: []
       parameters:
         - name: id
@@ -1114,6 +1230,8 @@ paths:
       responses:
         "200":
           description: Danh sách trạng thái ghế của suất chiếu
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
           content:
             application/json:
               schema:
@@ -1122,6 +1240,27 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/SeatAvailability" }
+        "400":
+          description: Dữ liệu gửi lên không hợp lệ
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: Suất chiếu không tồn tại hoặc không công khai do trạng thái/thời gian
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "500":
+          description: Lỗi máy chủ hoặc dữ liệu ghế suất chiếu chưa hoàn chỉnh
+          headers:
+            Cache-Control: { $ref: "#/components/headers/SeatMapNoStore" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/products:
     get:
@@ -1752,6 +1891,10 @@ paths:
                 cinemaName: { type: string }
                 roomName: { type: string }
                 startsAt: { type: string, format: date-time }
+                seats:
+                  type: array
+                  items: { type: string }
+                totalAmountVnd: { type: integer, minimum: 0 }
                 tickets:
                   type: array
                   items:
@@ -1787,6 +1930,12 @@ paths:
           description: Đã tiếp nhận yêu cầu gửi thông báo hủy vé
 
 components:
+  headers:
+    SeatMapNoStore:
+      description: Không lưu snapshot ghế hoặc phản hồi lỗi vào cache.
+      schema:
+        type: string
+        const: no-store
   securitySchemes:
     bearerAuth:
       type: http
@@ -1823,6 +1972,11 @@ components:
         cinemaId:
           type: [string, "null"]
           format: uuid
+          description: Rạp duy nhất được phân công; null khi không có hoặc có nhiều rạp.
+        cinemaIds:
+          type: array
+          items: { type: string, format: uuid }
+          description: Toàn bộ rạp được phân công, có trong hồ sơ Staff/Manager.
 
     Cinema:
       type: object
@@ -1863,6 +2017,7 @@ components:
         couplePairId:
           type: [string, "null"]
           format: uuid
+          description: Ghế couple đối ứng hợp lệ; null khi liên kết thiếu, lệch kiểu, khác phòng hoặc không đối ứng hai chiều.
 
     Movie:
       type: object
@@ -2155,7 +2310,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
-      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống (ví dụ gửi email xác thực, `AUTH_JWT_SECRET`, dịch vụ ngoài) chưa sẵn sàng (ví dụ `AUTH_NOT_CONFIGURED`, `NOTIFICATION_UNAVAILABLE` và các mã `503` khác của các module liên quan như A-07/D-07)
+      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống chưa sẵn sàng, bao gồm AUTH_NOT_CONFIGURED, NOTIFICATION_UNAVAILABLE, AUTH_DATABASE_UNAVAILABLE và ADMIN_USER_DATABASE_UNAVAILABLE
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

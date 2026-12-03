@@ -11,12 +11,12 @@ function forbiddenScope() {
 }
 
 /**
- * Manager chỉ được thao tác trên rạp có cinemaId trùng với JWT.
+ * Manager chỉ được thao tác trên rạp đang được phân công.
  * Admin (hoặc lời gọi nội bộ không có actor) không bị giới hạn.
  */
 function assertCinemaScope(actor, cinemaId) {
   if (!actor || actor.role !== 'manager') return;
-  if (!actor.cinemaId || !cinemaId || actor.cinemaId !== cinemaId) {
+  if (!cinemaId || !(actor.cinemaIds ?? [actor.cinemaId]).includes(cinemaId)) {
     throw forbiddenScope();
   }
 }

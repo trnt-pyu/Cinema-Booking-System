@@ -15,10 +15,12 @@ const AdminRoomsPage = lazyNamed(() => import('../features/cinema/AdminCinemaPag
 const MovieListPage = lazyNamed(() => import('../features/movies/MovieListPage.jsx'), 'MovieListPage');
 const MovieDetailPage = lazyNamed(() => import('../features/movies/MovieDetailPage.jsx'), 'MovieDetailPage');
 const SeatMapPreview = lazyNamed(() => import('../features/booking/SeatMapPreview.jsx'), 'SeatMapPreview');
+const ShowtimeSeatMapPage = lazyNamed(() => import('../features/booking/ShowtimeSeatMapPage.jsx'), 'ShowtimeSeatMapPage');
 const TicketLookupPage = lazyNamed(() => import('../features/tickets/TicketLookupPage.jsx'), 'TicketLookupPage');
 const TicketDetailPage = lazyNamed(() => import('../features/tickets/TicketDetailPage.jsx'), 'TicketDetailPage');
 const UiShowcase = lazyNamed(() => import('../features/showcase/UiShowcase.jsx'), 'UiShowcase');
 const AdminPlaceholder = lazyNamed(() => import('../features/admin/AdminPlaceholder.jsx'), 'AdminPlaceholder');
+const AdminUsersPage = lazyNamed(() => import('../features/admin/AdminUsersPage.jsx'), 'AdminUsersPage');
 const AdminMoviesPage = lazyNamed(() => import('../features/admin/AdminMoviesPage.jsx'), 'AdminMoviesPage');
 const AdminShowtimesPage = lazyNamed(() => import('../features/admin/AdminShowtimesPage.jsx'), 'AdminShowtimesPage');
 const AdminPricesPage = lazyNamed(() => import('../features/admin/AdminPricesPage.jsx'), 'AdminPricesPage');
@@ -39,6 +41,7 @@ export const routes = [
       { path: '/movies', element: withSuspense(<MovieListPage />) },
       { path: '/movies/:id', element: withSuspense(<MovieDetailPage />) },
       { path: '/booking/demo', element: withSuspense(<SeatMapPreview />) },
+      { path: '/booking/showtimes/:showtimeId/seats', element: withSuspense(<ShowtimeSeatMapPage />) },
       { path: '/tickets', element: withSuspense(<TicketLookupPage />) },
       { path: '/tickets/detail', element: withSuspense(<TicketDetailPage />) },
       { path: '/ui-showcase', element: withSuspense(<UiShowcase />) },
@@ -63,7 +66,7 @@ export const routes = [
       { index: true, element: withSuspense(<AdminPlaceholder />) },
       { path: 'cinemas', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminCinemasPage />)}</ProtectedRoute> },
       { path: 'rooms', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminRoomsPage />)}</ProtectedRoute> },
-      { path: 'users', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminPlaceholder title="Quản Lý Người Dùng & Phân Quyền RBAC" moduleOwner="Role A (Auth)" />)}</ProtectedRoute> },
+      { path: 'users', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminUsersPage />)}</ProtectedRoute> },
       { path: 'movies', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminMoviesPage />)}</ProtectedRoute> },
       { path: 'showtimes', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminShowtimesPage />)}</ProtectedRoute> },
       { path: 'prices', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminPricesPage />)}</ProtectedRoute> },

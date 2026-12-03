@@ -48,7 +48,7 @@ Tài liệu đặc tả toàn bộ giao diện lập trình ứng dụng (API) c
 
 ### 1.2. Cấu Trúc JSON Báo Lỗi (Error Response)
 
-Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ schema:
+Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ schema (`error.code` là mã máy chuẩn; `error.message` dùng tiếng Việt ở các module nghiệp vụ và có thể dùng tiếng Anh ở các endpoint Auth như ví dụ mục 2.1):
 
 ```json
 {
@@ -69,34 +69,49 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 
 | HTTP Status         | Error Code                    | Ý nghĩa / Ngữ cảnh phát sinh                                                       |
 | ------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
-| `400 Bad Request`   | `VALIDATION_ERROR`            | Dữ liệu đầu vào sai định dạng (JSON lỗi cú pháp hoặc Zod validate thất bại).                             |
+| `400 Bad Request`   | `VALIDATION_ERROR`            | Dữ liệu đầu vào sai định dạng (Zod validate thất bại).                             |
+| `400 Bad Request`   | `INVALID_JSON`                | Payload JSON gửi lên sai cú pháp, không parse được.                              |
+| `400 Bad Request`   | `INVALID_CODE`                | Mã xác thực email không đúng, hết hạn hoặc đã sử dụng.                             |
 | `401 Unauthorized`  | `UNAUTHORIZED`                | Thiếu hoặc JWT token hết hạn / không hợp lệ.                                       |
 | `403 Forbidden`     | `EMAIL_NOT_VERIFIED`          | Tài khoản phải xác thực email trước khi đăng nhập.                                 |
+| `403 Forbidden`     | `FORBIDDEN_ORIGIN`            | Header `Origin`/`Referer` không khớp `FRONTEND_ORIGIN` trên endpoint Auth cookie.  |
 | `403 Forbidden`     | `FORBIDDEN_CINEMA_SCOPE`      | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
 | `403 Forbidden`     | `FORBIDDEN_ROLE`              | Vai trò người dùng không có quyền truy cập endpoint này.                           |
 | `404 Not Found`     | `RESOURCE_NOT_FOUND`          | Tài nguyên không tồn tại (`MOVIE_NOT_FOUND`, `SHOWTIME_NOT_FOUND`, etc.).          |
-| `404 Not Found` | `TICKET_NOT_FOUND` | Credential vé không tồn tại hoặc đã bị thu hồi. |
+| `404 Not Found`     | `TICKET_NOT_FOUND`            | Credential vé không tồn tại hoặc đã bị thu hồi.                                    |
+| `409 Conflict`      | `CONFLICT`                    | Tài nguyên hoặc email đăng ký đã tồn tại.                                          |
 | `409 Conflict`      | `SEAT_ALREADY_HELD`           | Ghế đã có người khác giữ chỗ trong vòng 10 phút hoặc đã bán.                       |
 | `409 Conflict`      | `SHOWTIME_OVERLAP`            | Suất chiếu mới bị trùng thời gian với suất chiếu khác trong cùng phòng.            |
 | `409 Conflict`      | `ROOM_CHANGE_NOT_ALLOWED`     | Không thể đổi phòng chiếu khi suất chiếu không còn ở trạng thái `draft` hoặc đã có ghế giữ/đặt. |
 | `409 Conflict`      | `TICKET_ALREADY_CHECKED_IN`   | Vé đã được quét QR check-in trước đó.                                              |
-| `409 Conflict` | `TICKET_NOT_VALID` | Vé hoặc booking không ở trạng thái hợp lệ. |
-| `409 Conflict` | `SHOWTIME_NOT_ELIGIBLE` | Suất chiếu không đủ điều kiện soát vé. |
-| `409 Conflict` | `CANCELLATION_IN_PROGRESS` | Cancellation intent đang chặn soát vé. |
+| `409 Conflict`      | `TICKET_NOT_VALID`            | Vé hoặc booking không ở trạng thái hợp lệ.                                         |
+| `409 Conflict`      | `SHOWTIME_NOT_ELIGIBLE`       | Suất chiếu không đủ điều kiện soát vé.                                             |
+| `409 Conflict`      | `CANCELLATION_IN_PROGRESS`    | Cancellation intent đang chặn soát vé.                                             |
 | `409 Conflict`      | `IDEMPOTENCY_CONFLICT`        | Header `Idempotency-Key` gửi lên với payload khác so với yêu cầu trước đó.         |
 | `409 Conflict`      | `RESOURCE_IN_USE`             | Không thể xóa/sửa tài nguyên đang được tham chiếu (rạp còn phòng, phòng còn lịch chiếu, ghế đã dùng). |
-| `413 Payload Too Large` | `PAYLOAD_TOO_LARGE`       | JSON body vượt quá giới hạn 100 KiB của Core API. |
+| `410 Gone`          | `LOOKUP_VERIFICATION_REQUIRED` | Endpoint `GET /api/v1/tickets/lookup` đã ngừng hỗ trợ; cần xác minh OTP qua `POST`. |
+| `413 Payload Large` | `PAYLOAD_TOO_LARGE`           | Kích thước request body vượt quá giới hạn cho phép (`100kb`).                      |
 | `422 Unprocessable` | `CANCELLATION_WINDOW_EXPIRED` | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
 | `422 Unprocessable` | `INVALID_STATUS_TRANSITION`   | Chuyển trạng thái suất chiếu không đúng luồng (`draft → on_sale → started → completed`) hoặc sửa suất đã chiếu. |
+| `429 Too Many Req.` | `RATE_LIMITED`                | Vượt quá giới hạn tần suất yêu cầu tra cứu vé hoặc xác minh OTP.                   |
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
 | `503 Unavailable`   | `AUTH_NOT_CONFIGURED`         | Dịch vụ xác thực chưa được cấu hình `AUTH_JWT_SECRET` phía máy chủ.                |
-| `503 Unavailable` | `DATABASE_UNAVAILABLE` | Database chưa khả dụng cho D-07. |
+| `503 Unavailable`   | `AUTH_UNAVAILABLE`            | Dịch vụ xác thực không khả dụng (chưa kết nối cơ sở dữ liệu).                      |
+| `503 Unavailable`   | `AUTH_DATABASE_UNAVAILABLE`   | Không thể xác minh quyền tài khoản từ database (fail-closed).                      |
+| `503 Unavailable`   | `ADMIN_USER_DATABASE_UNAVAILABLE` | Không thể truy cập dữ liệu quản lý tài khoản (`/admin/users`).                 |
+| `503 Unavailable`   | `LOOKUP_UNAVAILABLE`          | Dịch vụ tra cứu vé OTP chưa cấu hình secret hoặc mailer.                           |
+| `503 Unavailable`   | `NOTIFICATION_UNAVAILABLE`    | Dịch vụ gửi email xác thực chưa được cấu hình hoặc gửi thất bại.                   |
+| `503 Unavailable`   | `DATABASE_UNAVAILABLE`        | Database chưa khả dụng cho D-07.                                                   |
+| `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu của endpoint hiện chưa sẵn sàng.              |
 
 ### 1.4. Cơ Chế Xác Thực & Phân Quyền
 
 1. **Khách hàng & Quản trị viên (Client $\rightarrow$ Server):**
    - Header: `Authorization: Bearer <ACCESS_TOKEN>`
    - Access Token có thời hạn **15 phút**, Refresh Token có thời hạn **7 ngày** (kèm cơ chế rotation).
+   - Với A-07, khi role thay đổi, access token mang role cũ bị từ chối. Khi Admin đổi role (mọi thay đổi, nâng hoặc hạ quyền), authorization version tăng và refresh sessions bị thu hồi; access token cũ luôn bị từ chối kể cả khi role được khôi phục. Người dùng phải đăng nhập lại. Phân công rạp được đọc lại từ database ở request tiếp theo. Client xóa cache dữ liệu khi nhận thấy role hoặc danh sách rạp thay đổi.
+   - `GET /users/me`: Staff/Manager nhận `cinemaIds` là toàn bộ phân công; `cinemaId` chỉ có giá trị khi đúng một rạp, còn lại là `null`. `GET /users/me` và `/admin/users` trả `Cache-Control: no-store`.
+   - Với API hỗ trợ Guest/Customer, `optionalAuthenticate` chỉ cho Guest khi không có header Authorization. Header có token không hợp lệ, role/version đã thu hồi phải bị từ chối; lỗi database trả 503. `verifyAccessToken` chỉ kiểm tra token, không thay thế authorization trực tiếp từ database. Việc áp dụng vào Booking/Payment cần phối hợp Role C.
 2. **Giao tiếp nội bộ (Service $\rightarrow$ Service):**
    - Header: `X-Internal-Api-Key: <INTERNAL_API_SECRET>`
    - Chỉ cho phép các dịch vụ Express nội bộ trong cụm Docker trao đổi với nhau.
@@ -115,10 +130,11 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `POST`   | `/api/v1/auth/refresh`            | Public                 | Đổi Refresh Token lấy Access Token mới                        |
 | `POST`   | `/api/v1/auth/logout`             | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB                   |
 | `GET`    | `/api/v1/users/me`                | Authenticated          | Lấy thông tin tài khoản đang đăng nhập                        |
-| `PATCH`  | `/api/v1/users/me`                | Authenticated          | Cập nhật hồ sơ cá nhân (tên, số điện thoại)                   |
-| `GET`    | `/api/v1/admin/users`             | Admin                  | Quản lý danh sách người dùng (Customer, Staff, Manager)       |
-| `POST`   | `/api/v1/admin/users`             | Admin                  | Tạo tài khoản Staff/Manager và gắn `cinemaId` quản lý         |
-| `PATCH`  | `/api/v1/admin/users/:id`         | Admin                  | Cập nhật vai trò hoặc chuyển đổi cụm rạp công tác             |
+| `PATCH`  | `/api/v1/users/me`                | Authenticated          | **Ngoài phạm vi, chưa triển khai** (cập nhật hồ sơ cá nhân)    |
+| `GET`    | `/api/v1/admin/users`             | Admin                  | Danh sách người dùng và các rạp được phân công (50 người/trang) |
+| `PUT`    | `/api/v1/admin/users/:id`         | Admin                  | Thay thế vai trò và danh sách rạp của tài khoản hiện có |
+| `POST`   | `/api/v1/admin/users`             | Admin                  | Tạo tài khoản Staff, phân công rạp và gửi OTP xác thực email |
+| `PATCH`  | `/api/v1/admin/users/:id`         | Admin                  | Cập nhật một phần vai trò hoặc danh sách rạp |
 | `GET`    | `/api/v1/cinemas`                 | Public                 | Lấy danh sách cụm rạp (phân trang `page`, `limit`, tìm kiếm `q`) |
 | `POST`   | `/api/v1/cinemas`                 | Admin                  | Thêm mới cụm rạp                                              |
 | `GET`    | `/api/v1/cinemas/:id`             | Public                 | Chi tiết cụm rạp                                              |
@@ -131,6 +147,8 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `DELETE` | `/api/v1/rooms/:id`               | Admin                  | Xóa phòng chiếu (chặn khi đã có lịch chiếu)                   |
 | `GET`    | `/api/v1/rooms/:roomId/seats`     | Public                 | Lấy sơ đồ cấu hình ghế của phòng                              |
 | `PUT`/`POST` | `/api/v1/rooms/:roomId/seats` | Admin                  | Thay thế ma trận ghế (`standard`, `vip`, `couple`); chặn khi phòng đã có lịch chiếu |
+
+`POST /api/v1/admin/users` nhận `{ "email", "password", "cinemaIds" }` để tạo Staff. Admin đặt mật khẩu ban đầu và phải chuyển riêng cho nhân viên qua kênh an toàn; hệ thống gửi mã OTP đến email nhân viên, tài khoản chỉ đăng nhập được sau khi xác thực. Email trùng trả `409`; email không gửi được trả `503` và không lưu tài khoản. Danh sách `cinemaIds` có thể rỗng và chỉ chứa rạp hợp lệ. Endpoint này chỉ tạo Staff; tài khoản Manager được cấp bằng cách đổi role qua `PATCH /api/v1/admin/users/:id`.
 
 Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đối ứng trong cùng payload; hai ghế phải liên kết hai chiều trong cùng phòng. Contract không yêu cầu hai ghế cùng hàng hoặc liền kề. Ghế thường/VIP không có `couplePairId`. Các ghế cũ chưa được ghép cần cấu hình lại trước khi hỗ trợ đặt ghế đôi.
 
@@ -254,6 +272,8 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 | `GET`    | `/api/v1/reports/revenue`      | Admin/Manager | Báo cáo doanh thu (theo rạp, phim, khoảng thời gian; Manager bị giới hạn theo `cinemaId`)                        |
 | `GET`    | `/api/v1/reports/occupancy`    | Admin/Manager | Báo cáo tỷ lệ lấp đầy ghế theo suất chiếu và theo rạp                                                            |
 
+Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tất cả rạp đang được phân công; khi truyền `cinemaId`, rạp đó phải thuộc phạm vi phân công. Manager chưa được phân công bị từ chối với `403 FORBIDDEN_CINEMA_SCOPE`.
+
 ---
 
 ### 2.3. Role C – Bookings, Seat Hold, Products & Payment Simulator
@@ -268,6 +288,32 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 | `GET`  | `/api/v1/bookings/me`             | Customer       | Lấy lịch sử các đơn đặt vé của người dùng đăng nhập                                                                                             |
 | `GET`  | `/api/v1/bookings/:referenceCode` | Customer       | Customer tra cứu booking theo referenceCode; server xác minh JWT và `bookings.user_id = userId`                                                   |
 | `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Customer dùng JWT; Guest dùng OTP D-06; kiểm tra trước giờ chiếu $\ge 120$ phút, hoàn tiền và giải phóng ghế                                    |
+
+**SeatMap response:** API trả `data` là danh sách ghế của phòng thuộc suất chiếu, sắp xếp theo hàng và số ghế. Mỗi phần tử có `seatId`, `rowLabel`, `seatNumber`, `seatType`, `status`, `amountVnd` và `couplePairId`; `amountVnd` là đơn giá của một ghế lấy theo `seatType`, và là `null` nếu loại ghế chưa có giá. Với cặp `couple`, mỗi ghế trong cặp có đơn giá riêng trên record của mình; tổng tiền cộng đơn giá của cả hai ghế. Ghế `held` chỉ được trả về trạng thái `held` khi `hold_expires_at > clock_timestamp()`; tại đúng thời điểm hết hạn hoặc sau đó trả `available`. Ghế đã bán vẫn là `sold`. Thiếu record `showtime_seats` của bất kỳ ghế nào trong phòng là dữ liệu chưa hoàn chỉnh: API trả HTTP 500, không trả snapshot khả dụng sai. `couplePairId` chỉ được trả khi hai ghế đều là `couple`, cùng phòng và liên kết hai chiều; liên kết ngoài phòng, sai kiểu hoặc một chiều được trả `null`. Client không được chọn ghế `couple` với liên kết không hợp lệ. API không trả người dùng/booking đang giữ và không tạo giữ chỗ.
+
+```json
+{
+  "data": [
+    {
+      "seatId": "11111111-1111-4111-8111-111111111111",
+      "rowLabel": "A",
+      "seatNumber": 1,
+      "seatType": "standard",
+      "status": "available",
+      "amountVnd": 85000,
+      "couplePairId": null
+    }
+  ]
+}
+```
+
+**Công khai và identity:** API chỉ trả snapshot khi suất `on_sale` và `starts_at > clock_timestamp()`; suất không tồn tại, draft, đã bắt đầu hoặc không còn mở bán đều trả `404 RESOURCE_NOT_FOUND`. Response giữ `data` là mảng; client gắn snapshot với `showtimeId` của request, không suy ra identity từ mảng rỗng. Snapshot không bảo đảm quyền đặt vé: Booking phải kiểm tra lại trong transaction.
+
+**Phạm vi còn mở — Role B:** Điều kiện trên chỉ áp dụng cho SeatMap. API Role B `GET /showtimes?status=draft` và `GET /showtimes/:id` hiện vẫn công khai thông tin suất draft; màn hình quản trị đang dùng API danh sách này. Role B cần xử lý discovery trong PR riêng, đồng thời tách hoặc bảo vệ API quản trị; không được xem yêu cầu hạn chế discovery là đã hoàn tất trong C-03.
+
+**Đồng bộ lựa chọn và refresh SeatMap:** Trang `/booking/showtimes/:showtimeId/seats` tải snapshot thật khi mở, làm mới mỗi 30 giây khi trang hiển thị và khi quay lại tab; không áp dụng response cũ khi người dùng đã đổi suất chiếu. Mỗi snapshot mới reconcile `selectedSeatIds`: chỉ giữ ghế available có giá, và loại cả cặp couple nếu một ghế không khả dụng hoặc thiếu giá. Danh sách ghế và tổng tiền tính lại từ lựa chọn đã reconcile. Nếu tải hoặc refresh thất bại, trang hiển thị lỗi thay vì cho chọn từ snapshot cũ. `/booking/demo` vẫn chỉ dùng dữ liệu mẫu. Trang snapshot chưa giữ ghế hay tạo booking; C-07 chịu trách nhiệm tích hợp vào luồng checkout và Booking phải kiểm tra lại trạng thái và giá trong transaction.
+
+**Tích hợp liên PR:** C-03 là implementation dùng chung cho endpoint này; các PR đặt vé phải giữ route C-03 và các regression tests (room isolation, missing record, couple pair, expiry và `Cache-Control: no-store`), không thay bằng một GET có ghi database. Nếu cần dọn hold hết hạn, thực hiện riêng khỏi GET. Booking phải kiểm tra lại eligibility, trạng thái ghế và giá trong transaction; C-07 không được cho đặt suất draft hoặc ghế thiếu giá. Chính sách công khai mới vẫn cần Role B xác nhận; relationship Cinema/Room/Seat và Showtime/Pricing cũng cần Role A và Role B xác nhận tương ứng.
 
 #### b) Thực thi tại `payment-service:3001` (Cổng Thanh Toán Giả Lập):
 
@@ -522,7 +568,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Atomic processing:** lock Booking then Ticket; revalidate the selected credential hash after lock; confirmed Booking + valid Ticket only; lock the Showtime row for shared read and allow only `on_sale`, `started`, `completed`. Update `valid -> used`, set `checked_in_at`, insert successful `ticket_checkins` audit with authenticated staff ID in same transaction. Cancellation (Role C) must follow same lock order and reject used tickets.
 - **Cancellation guard:** Under the Booking/Ticket locks and after authorization, call `assertBookingAllowsCheckin(trx, booking.id)`. Durable intent statuses `refund_pending` and `refunded` block check-in with `409 CANCELLATION_IN_PROGRESS`; definitive `failed` does not block; `completed` is rejected through cancelled Booking/Ticket state. Do not call this guard in D-06 QR lookup/rotation. Integration tests must cover the API and concurrent intent creation versus check-in.
 - **200 response:** `{ "data": { "ticketId": "<uuid>", "status": "used", "showtimeId": "<uuid>", "cinemaId": "<uuid>", "seatLabel": "A1", "movieTitle": "Mai", "roomName": "Room 1", "startsAt": "<ISO timestamp>", "checkedInAt": "<ISO timestamp>", "staffEmail": "staff@example.test" } }`.
-- **Errors:** 400 `VALIDATION_ERROR`; 413 `PAYLOAD_TOO_LARGE` (JSON body vượt giới hạn 100 KiB); 401 `UNAUTHORIZED`; 403 `FORBIDDEN_ROLE` / `FORBIDDEN_CINEMA_SCOPE`; 404 `TICKET_NOT_FOUND`; 409 `TICKET_ALREADY_CHECKED_IN` / `TICKET_NOT_VALID` / `SHOWTIME_NOT_ELIGIBLE` / `CANCELLATION_IN_PROGRESS`; 503 `AUTH_NOT_CONFIGURED` / `DATABASE_UNAVAILABLE` if Auth/database unavailable; 500 `INTERNAL_SERVER_ERROR` for unexpected check-in errors. No state changes for rejected requests. No raw QR/manual credential in logs or check-in response.
+- **Errors:** 400 `VALIDATION_ERROR` / `INVALID_JSON`; 413 `PAYLOAD_TOO_LARGE` (JSON body vượt giới hạn 100 KiB); 401 `UNAUTHORIZED`; 403 `FORBIDDEN_ROLE` / `FORBIDDEN_CINEMA_SCOPE`; 404 `TICKET_NOT_FOUND`; 409 `TICKET_ALREADY_CHECKED_IN` / `TICKET_NOT_VALID` / `SHOWTIME_NOT_ELIGIBLE` / `CANCELLATION_IN_PROGRESS`; 503 `AUTH_NOT_CONFIGURED` / `DATABASE_UNAVAILABLE` if Auth/database unavailable; 500 `INTERNAL_SERVER_ERROR` for unexpected check-in errors. No state changes for rejected requests. No raw QR/manual credential in logs or check-in response.
 - **Audience:** `GET /api/v1/showtimes/:id/attendees?page=1&limit=20` returns `{ data: [{seatLabel, status, checkedInAt}], pagination: {page, limit, total, totalPages} }`. Authorize the showtime's cinema first. Do not return customer PII, booking code, ticket code or QR.
 - **Showtime selector:** `GET /api/v1/check-in/showtimes?page=1&limit=20` returns `{ data: [{id, cinemaName, roomName, movieTitle, startsAt, status}], pagination }`, scoped to current assignments and statuses `on_sale | started | completed`. Draft/cancelled showtimes cannot be checked in. Direct audience lookup remains cinema-scoped for historical reporting; listing does not grant check-in permission. Limit 1–100 on both list APIs. All D-07 responses use `Cache-Control: no-store`. The cache policy is applied before JSON parsing; malformed JSON returns 400 and oversized JSON returns 413 before authentication, without logging raw credentials, headers or request bodies. Valid JSON requests still require authentication and authorization.
 - Further integration and QA: [D-07 documentation](d07-staff-checkin.md).

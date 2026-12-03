@@ -1,3 +1,5 @@
+import { formatVietnamDateKey } from '../../utils/vietnam-time.js';
+
 export class ReportService {
   constructor(repository) {
     this.repo = repository;
@@ -12,18 +14,18 @@ export class ReportService {
     };
 
     if (userScope?.role === 'admin') {
-      return requestedCinemaId;
+      return requestedCinemaId ? [requestedCinemaId] : undefined;
     }
 
     if (userScope?.role === 'manager') {
-      // Manager bắt buộc phải được phân công rạp; không có cinemaId => không được xem gì.
-      if (!userScope.cinemaId) {
+      const allowedCinemaIds = userScope.cinemaIds ?? (userScope.cinemaId ? [userScope.cinemaId] : []);
+      if (!allowedCinemaIds.length) {
         throw forbidden('Tài khoản quản lý chưa được phân công cụm rạp.');
       }
-      if (requestedCinemaId && requestedCinemaId !== userScope.cinemaId) {
+      if (requestedCinemaId && !allowedCinemaIds.includes(requestedCinemaId)) {
         throw forbidden('Quản lý chỉ được phép truy cập dữ liệu của rạp được phân công.');
       }
-      return userScope.cinemaId;
+      return requestedCinemaId ? [requestedCinemaId] : allowedCinemaIds;
     }
 
     // Thiếu thông tin xác thực hoặc vai trò khác: từ chối (không mặc định Admin).
@@ -31,10 +33,11 @@ export class ReportService {
   }
 
   async getRevenueReport(filters, userScope) {
-    const effectiveCinemaId = this.verifyScope(filters.cinemaId, userScope);
+    const effectiveCinemaIds = this.verifyScope(filters.cinemaId, userScope);
     const rows = await this.repo.getRevenueData({
       ...filters,
-      cinemaId: effectiveCinemaId,
+      cinemaId: undefined,
+      cinemaIds: effectiveCinemaIds,
     });
 
     let totalRevenueVnd = 0;
@@ -77,15 +80,8 @@ export class ReportService {
       cinemaMap[r.cinema_id].ticketsSold += r.tickets_sold;
       cinemaMap[r.cinema_id].confirmedBookings += 1;
 
-      // Group by date
-      let dateStr = 'unknown';
-      if (r.booking_created_at) {
-        if (r.booking_created_at instanceof Date) {
-          dateStr = r.booking_created_at.toISOString().split('T')[0];
-        } else if (typeof r.booking_created_at === 'string') {
-          dateStr = r.booking_created_at.split('T')[0];
-        }
-      }
+      // Group by date in Asia/Ho_Chi_Minh (+07:00) per ADR-014
+      const dateStr = formatVietnamDateKey(r.booking_created_at);
 
       if (!dateMap[dateStr]) {
         dateMap[dateStr] = {
@@ -115,10 +111,11 @@ export class ReportService {
   }
 
   async getOccupancyReport(filters, userScope) {
-    const effectiveCinemaId = this.verifyScope(filters.cinemaId, userScope);
+    const effectiveCinemaIds = this.verifyScope(filters.cinemaId, userScope);
     const rows = await this.repo.getOccupancyData({
       ...filters,
-      cinemaId: effectiveCinemaId,
+      cinemaId: undefined,
+      cinemaIds: effectiveCinemaIds,
     });
 
     let totalSeats = 0;

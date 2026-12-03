@@ -2,7 +2,7 @@
 
 HCMUS · Web Application Development · React SPA + Express REST API + PostgreSQL.
 
-> **Trạng thái phát triển:** Backend Auth/JWT, Cinema, Movie/Showtime/Report và Ticket issuance/lookup đã có implementation. D-07 bổ sung Staff Check-in và danh sách khán giả trên branch này. Auth UI và HttpOnly refresh cookie đã được tích hợp từ #89. Booking/Payment, quản lý phân công Staff/Manager (A-07) và end-to-end vẫn đang được phát triển; chưa phải release production. Xem GitHub Issues/PRs để biết trạng thái nghiệm thu.
+> **Trạng thái phát triển:** Backend Auth/JWT, Cinema, Movie/Showtime/Report và Ticket issuance/lookup đã có implementation. D-07 bổ sung Staff Check-in và danh sách khán giả trên branch này. Auth UI và HttpOnly refresh cookie đã được tích hợp từ #89. A-07 quản lý phân công Staff/Manager, A-08 Auth Security và C-03 Seat Availability đã merge vào main. Booking/Payment và end-to-end vẫn đang được tích hợp; chưa phải release production. Xem GitHub Issues/PRs để biết trạng thái nghiệm thu.
 
 ## Yêu cầu môi trường
 
@@ -94,6 +94,8 @@ node deploy/staging/local-qa.mjs "$env:TEMP/d08-local-smoke.txt"
 The runner builds the production image in a disposable Compose project, validates PostgreSQL migration/seed safety and representative writes, transactions and constraints, runs expanded HTTP checks at each of three phases, and verifies complete tracked row snapshots after web and database container recreation. It cleans up only the disposable project. Use a fresh report path on subsequent runs.
 
 Existing `.env.staging` is not used by the disposable QA runner; preserve it for manual local rehearsal. Initial public staging is preview-only (read-only catalog + health/readiness), not full Auth/Booking/Payment/QR E2E. See [Deployment guide](docs/deployment.md) and [D-08 evidence](docs/evidence/D-08/README.md). Never commit environment secrets.
+
+**D-08 updated candidate:** integrates reviewed main `077d7b4` (A-07, A-08 and C-03). Preview now permits public C-03 seat snapshots (GET/HEAD only); selection does not hold seats or create bookings. Auth, booking writes, payment, attendees and internal routes stay closed. Historical cloud evidence above is unchanged. The new candidate requires CI and exact-commit cloud verification.
 <!-- D08-STAGING-END -->
 
 ## Module ownership
@@ -124,11 +126,11 @@ Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng
 
 ## Các hạng mục đang tích hợp
 
-Booking/Payment, phân công Staff/Manager, E2E và triển khai production cần nghiệm thu theo issue tương ứng.
+Booking/Payment, tích hợp A-07 trên cloud, E2E và triển khai production cần nghiệm thu theo issue tương ứng.
 
 ## Staff Check-in (D-07)
 
-- `/admin/checkin`: Staff/Manager có phân công rạp; Auth UI A-06 đã tích hợp; E2E quản lý phân công A-07 còn chờ.
+- `/admin/checkin`: Staff/Manager có phân công rạp; Auth UI A-06 đã tích hợp; E2E quản lý phân công A-07 trên cloud còn chờ.
 - `POST /api/v1/tickets/check-in`: QR hoặc mã nhập tay có thể xoay vòng (`ctm_v1_…`), JWT và live cinema scope.
 - Check-in kiểm tra cancellation intent từ #90 sau khi khóa Booking/Ticket và xác thực quyền rạp; `refund_pending` / `refunded` trả `409 CANCELLATION_IN_PROGRESS`. Không thay đổi D-06 QR lookup/rotation.
 - `GET /api/v1/check-in/showtimes` và `GET /api/v1/showtimes/:id/attendees`: dữ liệu phân trang thuộc rạp được phân công.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadConfig, previewAllowed, previewDisposition, spaNavigation, isApi, isInternal } from './config.mjs';
+import { loadConfig, previewAllowed, previewDisposition, previewPreflightAllowed, spaNavigation, isApi, isInternal } from './config.mjs';
 const env = { NODE_ENV:'production', DATABASE_URL:'postgresql://test:qa-only@db:5432/cinema_staging', AUTH_JWT_SECRET:'a'.repeat(64), AUTH_VERIFICATION_PEPPER:'b'.repeat(64), TICKET_LOOKUP_SECRET:'c'.repeat(64), STAGING_LOCAL:'true', FRONTEND_ORIGIN:'http://localhost:5580' };
 test('isolated local config and cloud HTTPS', () => {
   assert.equal(loadConfig(env).mode,'preview');
@@ -71,7 +71,7 @@ test('Role B: public catalog case-insensitive allowlist and fail-closed dispatch
     for (const method of ['POST','PUT','PATCH','DELETE','OPTIONS']) assert.equal(previewDisposition(method,path),'blocked');
   }
   for (const path of ['/api/v1/d08-missing','/api/v2/auth','/api/v1/future-private','/api/v1/movies/../../users/me','/internal/v1/payments/refund']) assert.equal(previewDisposition('GET',path),'not-found');
-  for (const path of ['/api/v1/auth/login','/api/v1/users/me','/api/v1/admin/users','/api/v1/check-in/showtimes','/api/v1/showtimes/'+id+'/attendees','/api/v1/showtimes/'+id+'/seats','/api/v1/bookings','/api/v1/payments','/api/v1/tickets/lookup','/api/v1/reports/revenue']) for (const method of ['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS']) assert.equal(previewDisposition(method,path),'blocked');
+  for (const path of ['/api/v1/auth/login','/api/v1/users/me','/api/v1/admin/users','/api/v1/check-in/showtimes','/api/v1/showtimes/'+id+'/attendees','/api/v1/bookings','/api/v1/payments','/api/v1/tickets/lookup','/api/v1/reports/revenue']) for (const method of ['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS']) assert.equal(previewDisposition(method,path),'blocked');
   assert.equal(previewDisposition('POST','/api/v1/d08-missing'),'not-found');
   assert.equal(previewDisposition('POST','/api/v1/movies/d08-missing'),'not-found');
   assert.equal(previewDisposition('PATCH','/api/v1/showtimes/'+id+'/status'),'blocked');
@@ -107,4 +107,32 @@ test('Role B: bundle rejects source maps, database password and symlink/junction
     await assert.rejects(verifyPublicBundle(dir,env),/Unexpected public symlink/);
     await rm(join(dir,'link'),{recursive:true,force:true});
   } finally { await rm(dir,{recursive:true,force:true}); await rm(outside,{recursive:true,force:true}); }
+});
+
+
+test('C-03 Preview: exact seat snapshot read only, private/write/internal routes denied', () => {
+  const id = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+  const path = '/api/v1/showtimes/'+id+'/seats';
+  for (const method of ['GET','HEAD']) {
+    assert.equal(previewDisposition(method,path),'allow');
+    assert.equal(previewDisposition(method,path.toUpperCase()+'/'),'allow');
+  }
+  for (const method of ['POST','PUT','PATCH','DELETE','OPTIONS']) assert.equal(previewDisposition(method,path),'blocked');
+  for (const method of ['GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS']) {
+    assert.notEqual(previewDisposition(method,path+'/extra'),'allow');
+    assert.notEqual(previewDisposition(method,'/api/v1/showtimes/'+id+'/attendees'),'allow');
+    assert.equal(previewDisposition(method,'/internal/v1/bookings/'+id+'/payment-result'),'not-found');
+    assert.equal(previewDisposition(method,'/api/v1/bookings'),'blocked');
+  }
+  assert.notEqual(previewDisposition('GET','/api/v1/showtimes/not-a-uuid/seats'),'allow');
+  assert.notEqual(previewDisposition('GET','/api/v1/showtimes/'+'-'.repeat(36)+'/seats'),'allow');
+});
+
+test('Role B: CORS preflight only authorizes exact-origin public reads', () => {
+  const trusted = 'https://staging.example.test';
+  const seat = '/api/v1/showtimes/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa/seats';
+  for (const method of ['GET','HEAD']) assert.equal(previewPreflightAllowed(seat,trusted,method,trusted),true);
+  for (const method of ['POST','PUT','PATCH','DELETE','OPTIONS',undefined]) assert.equal(previewPreflightAllowed(seat,trusted,method,trusted),false);
+  for (const origin of [undefined,'null','https://untrusted.example.test']) assert.equal(previewPreflightAllowed(seat,origin,'GET',trusted),false);
+  for (const path of ['/api/v1/auth/login','/api/v1/bookings','/api/v1/payments','/api/v1/showtimes/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa/attendees','/api/v1/d08-missing','/internal/v1/payments/refund']) assert.equal(previewPreflightAllowed(path,trusted,'GET',trusted),false);
 });

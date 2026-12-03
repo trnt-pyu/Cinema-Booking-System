@@ -31,3 +31,7 @@ See [Role C cross-review evidence](role-c-review/README.md) for the tested sourc
 ## Role B cross-review
 
 Local Role B candidate checks PASS on tested source tree `b6c1fc893e3ffec6cad8a4f58530b979d22fea80` (main baseline `8a71c8e488d95e05b7d4f27097045501177ff479`): configuration 10/10, smoke 28/28 x 3, PostgreSQL migration/seed/persistence, backend 170 unit + 32 integration + 1 D-06, frontend 131 tests and build. See [Role B cross-review evidence](role-b-review/README.md). Newer main merge simulation and CI passed (merge candidate 9ac7b64); cloud runtime ff75ebe was redeployed and verified. Reviewer re-approval of the latest changes remains pending. Historical Role A/C evidence is retained.
+
+## Current candidate
+
+Reviewed main: `077d7b44c07c29368db0dd3f9c0b60b07101d3a6`. C-03 Preview read-only compatibility and preservation of A-07/A-08 are to be verified on the updated candidate. Existing Role B/C evidence remains historical. New CI and cloud evidence must identify the tested and deployed commits separately; no new PASS is asserted here.

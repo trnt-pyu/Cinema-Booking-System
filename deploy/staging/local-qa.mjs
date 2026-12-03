@@ -69,6 +69,10 @@ try {
   note('PASS controlled one-off migration applied on fresh database before web startup');
   docker(['up','-d','--wait','--wait-timeout','180']);
   docker(['ps']);
+  const seatFixture = docker(['exec','-T','-e','D08_DB_QA=true','-e',`D08_QA_PROJECT=${project}`,'web','node','--input-type=module','-'], { input: readFileSync('deploy/staging/seat-preview-qa.mjs','utf8') });
+  const seatMatch = seatFixture.match(/^D08_SEAT_FIXTURE=([a-f0-9-]{36})\r?$/m);
+  if (!seatMatch) throw new Error('Disposable C03 fixture missing');
+  env.D08_SMOKE_SEAT_ID = seatMatch[1];
   smoke();
   const manual = docker(['exec','-T','web','node','staging/db-maintenance.mjs','migrate']);
   if (!manual.includes('maintenance migrate completed; applied=0')) throw new Error('Explicit migration command was not a no-op');

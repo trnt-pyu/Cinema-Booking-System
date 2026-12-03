@@ -1,10 +1,11 @@
 import express from 'express';
+import cors from 'cors';
 import helmet from 'helmet';
 import { fileURLToPath } from 'node:url';
 import { basename } from 'node:path';
 import { verifyPublicBundle } from './bundle-check.mjs';
 import { migrateDatabase, seedCatalog } from './db-maintenance.mjs';
-import { loadConfig, isApi, previewDisposition, spaNavigation } from './config.mjs';
+import { loadConfig, isApi, previewDisposition, previewPreflightAllowed, spaNavigation } from './config.mjs';
 
 const localFile = name => fileURLToPath(new URL(name, import.meta.url));
 async function main() {
@@ -39,12 +40,29 @@ async function main() {
         upgradeInsecureRequests: cfg.local ? null : [],
       } },
     }));
+    // Apply CORS to API responses before the preview firewall. Do not let cors
+    // answer OPTIONS automatically: only reviewed public-read preflights may pass.
+    const previewCors = cors({
+      origin: (origin, callback) => callback(null, origin === cfg.origin),
+      credentials: true,
+      methods: ['GET', 'HEAD'],
+      preflightContinue: true,
+    });
+    app.use((req, res, next) => {
+      if (!isApi(req.path)) return next();
+      res.set('Cache-Control', 'no-store');
+      res.vary('Origin');
+      return previewCors(req, res, next);
+    });
     app.use((req, res, next) => {
       res.set('Cache-Control', 'no-store');
+      if (req.method === 'OPTIONS' && previewPreflightAllowed(
+        req.path, req.get('Origin'), req.get('Access-Control-Request-Method'), cfg.origin,
+      )) return res.status(204).end();
       const disposition = previewDisposition(req.method, req.path);
-      if (disposition === 'not-found') return res.status(404).json({ error: { code: 'NOT_FOUND' } });
+      if (disposition === 'not-found') return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy tài nguyên.', details: null } });
       if (disposition === 'blocked') {
-        return res.status(403).json({ error: { code: 'STAGING_PREVIEW_ONLY', message: 'Preview staging: API này chưa mở để kiểm thử tích hợp.' } });
+        return res.status(403).json({ error: { code: 'STAGING_PREVIEW_ONLY', message: 'Preview staging: API này chưa mở để kiểm thử tích hợp.', details: null } });
       }
       return next();
     });
@@ -66,7 +84,7 @@ async function main() {
     app.use((req, res, next) => {
       if (isApi(req.path)) return next();
       if (spaNavigation(req.method, req.path, Boolean(req.accepts('html')))) return res.sendFile(localFile('./public/index.html'));
-      return res.status(404).json({ error: { code: 'NOT_FOUND' } });
+      return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy tài nguyên.', details: null } });
     });
     // Mount the existing app at the root so /api/v1 and req.app DB locals remain intact.
     app.use(core);

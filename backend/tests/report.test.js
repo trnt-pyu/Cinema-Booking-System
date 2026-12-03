@@ -8,6 +8,7 @@ import {
 import { ReportService } from '../src/modules/report/report.service.js';
 import { ReportRepository } from '../src/modules/report/report.repository.js';
 import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
+import { createAuthDatabase } from './helpers/auth-database.js';
 
 const adminAuth = bearer({ role: 'admin' });
 
@@ -99,15 +100,15 @@ describe('ReportService Domain Logic & RBAC', () => {
           booked_seats: 25,
         },
       ],
-      async getRevenueData({ cinemaId }) {
-        if (cinemaId) {
-          return mockRepo.revenueData.filter((r) => r.cinema_id === cinemaId);
+      async getRevenueData({ cinemaIds }) {
+        if (cinemaIds) {
+          return mockRepo.revenueData.filter((r) => cinemaIds.includes(r.cinema_id));
         }
         return mockRepo.revenueData;
       },
-      async getOccupancyData({ cinemaId }) {
-        if (cinemaId) {
-          return mockRepo.occupancyData.filter((r) => r.cinema_id === cinemaId);
+      async getOccupancyData({ cinemaIds }) {
+        if (cinemaIds) {
+          return mockRepo.occupancyData.filter((r) => cinemaIds.includes(r.cinema_id));
         }
         return mockRepo.occupancyData;
       },
@@ -127,6 +128,60 @@ describe('ReportService Domain Logic & RBAC', () => {
     expect(res.data.byCinema).toHaveLength(1);
     expect(res.data.byDate).toHaveLength(1);
     expect(res.data.byDate[0].date).toBe('2026-11-20');
+  });
+
+  it('groups revenue byDate in Asia/Ho_Chi_Minh (UTC+7) around midnight boundaries', async () => {
+    mockRepo.revenueData = [
+      {
+        booking_id: 'b-before-vn-midnight',
+        total_amount_vnd: 100000,
+        tickets_sold: 1,
+        booking_created_at: new Date('2026-11-20T16:59:59.999Z'), // 2026-11-20 23:59:59.999+07:00
+        showtime_id: 'st-01',
+        movie_id: movieMai,
+        movie_title: 'Mai',
+        cinema_id: cinema1,
+        cinema_name: 'CGV Vincom',
+      },
+      {
+        booking_id: 'b-at-vn-midnight',
+        total_amount_vnd: 150000,
+        tickets_sold: 1,
+        booking_created_at: new Date('2026-11-20T17:00:00.000Z'), // 2026-11-21 00:00:00.000+07:00
+        showtime_id: 'st-01',
+        movie_id: movieMai,
+        movie_title: 'Mai',
+        cinema_id: cinema1,
+        cinema_name: 'CGV Vincom',
+      },
+      {
+        booking_id: 'b-after-vn-midnight-str',
+        total_amount_vnd: 200000,
+        tickets_sold: 2,
+        booking_created_at: '2026-11-20T18:30:00.000Z', // 2026-11-21 01:30:00.000+07:00
+        showtime_id: 'st-02',
+        movie_id: movieMai,
+        movie_title: 'Mai',
+        cinema_id: cinema1,
+        cinema_name: 'CGV Vincom',
+      },
+    ];
+
+    const res = await service.getRevenueReport({}, { role: 'admin' });
+    expect(res.data.byDate).toEqual([
+      {
+        date: '2026-11-20',
+        totalRevenueVnd: 100000,
+        ticketsSold: 1,
+        confirmedBookings: 1,
+      },
+      {
+        date: '2026-11-21',
+        totalRevenueVnd: 350000,
+        ticketsSold: 3,
+        confirmedBookings: 2,
+      },
+    ]);
   });
 
   it('calculates occupancy percentage correctly across showtimes, cinema and movie', async () => {
@@ -163,6 +218,20 @@ describe('ReportService Domain Logic & RBAC', () => {
   it('automatically defaults manager scope to their assigned cinema', async () => {
     const res = await service.getRevenueReport({}, { role: 'manager', cinemaId: cinema1 });
     expect(res.data.summary.confirmedBookings).toBe(2);
+  });
+
+  it('scopes both reports to all assignments or an explicit cinema', async () => {
+    const seen = [];
+    const scoped = new ReportService({
+      getRevenueData: async (filters) => { seen.push(filters.cinemaIds); return []; },
+      getOccupancyData: async (filters) => { seen.push(filters.cinemaIds); return []; },
+    });
+    const manager = { role: 'manager', cinemaIds: [cinema1, cinema2] };
+    await scoped.getRevenueReport({}, manager);
+    await scoped.getOccupancyReport({}, manager);
+    await scoped.getRevenueReport({ cinemaId: cinema2 }, manager);
+    expect(seen).toEqual([[cinema1, cinema2], [cinema1, cinema2], [cinema2]]);
+    await expect(scoped.getOccupancyReport({}, { role: 'manager', cinemaIds: [] })).rejects.toMatchObject({ status: 403 });
   });
 
   it('rejects missing scope or unassigned manager (never defaults to admin)', async () => {
@@ -224,7 +293,7 @@ describe('Report HTTP API (Integration via Supertest)', () => {
     };
 
     const reportService = new ReportService(mockRepo);
-    app = createApp();
+    app = createApp({ database: createAuthDatabase() });
     app.locals.jwtSecret = TEST_JWT_SECRET;
     app.set('reportService', reportService);
   });

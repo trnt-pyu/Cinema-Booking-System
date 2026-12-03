@@ -46,6 +46,8 @@ const publicPaths = [
   /^\/api\/v1\/(movies|cinemas|showtimes)\/[0-9a-f-]{36}\/?$/i,
   /^\/api\/v1\/cinemas\/[0-9a-f-]{36}\/rooms\/?$/i,
   /^\/api\/v1\/rooms\/[0-9a-f-]{36}\/seats\/?$/i,
+  // C-03 is a read-only, public seat snapshot. All non-read methods remain denied.
+  /^\/api\/v1\/showtimes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/seats\/?$/i,
 ];
 export function previewAllowed(method, path) {
   return ['GET', 'HEAD'].includes(method) && publicPaths.some(pattern => pattern.test(path));
@@ -61,6 +63,10 @@ export function previewDisposition(method, path) {
   if (privatePrefix.test(path) || privateShowtime.test(path) ||
       (!['GET', 'HEAD'].includes(method) && (catalogWritePath.test(path) || publicPaths.some(pattern => pattern.test(path))))) return 'blocked';
   return 'not-found';
+}
+// Preflight is only a browser permission probe for a reviewed public read.
+export function previewPreflightAllowed(path, requestOrigin, requestedMethod, trustedOrigin) {
+  return typeof requestOrigin === 'string' && requestOrigin === trustedOrigin && previewAllowed(requestedMethod, path);
 }
 export function spaNavigation(method, path, acceptsHtml) {
   return ['GET', 'HEAD'].includes(method) && acceptsHtml && !isApi(path) && !isInternal(path) &&
