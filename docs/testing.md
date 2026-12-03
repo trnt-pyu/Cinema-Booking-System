@@ -282,15 +282,18 @@ Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_OR
 | `backend/tests/auth.cors.test.js` | Chỉ `FRONTEND_ORIGIN` được cấp quyền CORS kèm credentials |
 | `backend/tests/integration/a08.security-check.mjs` | Không lộ secret/hash, không liệt kê tài khoản qua login, SQL injection, stored XSS trả về dạng JSON |
 | `frontend/src/features/cinema/cinema.ui.test.jsx` | Dữ liệu chứa HTML được hiển thị dạng text |
+| `backend/tests/cinema.service.test.js` | `CinemaService` với repository giả: 404, 409 khi xóa rạp còn phòng hoặc bị tham chiếu, trùng tên phòng, thay sơ đồ ghế giữ nguyên khi lỗi, ánh xạ DTO |
+| `backend/tests/cinema.test.js` | Controller Cinema: 404 rạp không tồn tại, 409 xóa rạp còn phòng, 400 ghế trùng vị trí |
+| `backend/tests/admin-user.routes.test.js` | 400 UUID/role/`cinemaIds` sai; Admin tự đổi quyền (UUID viết hoa) bị 403; đổi role tăng `authorization_version` và thu hồi refresh session |
 
 ### 8.4. Kết quả chạy cục bộ
 
 Đo sau khi đồng bộ `main` (gồm A-07 #91, C-03 #95):
 
-- Backend: lint không có lỗi; 218/218 unit/contract test. PostgreSQL integration và D-06 integration: xem CI của PR #107.
+- Backend: lint không có lỗi; 244/244 unit/contract test. PostgreSQL integration và D-06 integration: xem CI của PR #107.
 - Frontend: lint đạt; 154/154 test.
-- Độ phủ backend (`npm run test:coverage`, chỉ unit test, không tính integration): statements 56.55%, branches 47.11%, functions 54.54%, lines 59.56%. `modules/auth`: statements 79.36%, lines 84.57%; `middleware`: statements 85.71%, lines 86.66%.
-- Độ phủ toàn backend về lines (59.56%) thấp hơn mốc 60% ghi ở mục 6.1. Frontend không có script `test:coverage`, chưa đo.
+- Độ phủ backend (`npm run test:coverage`, chỉ unit test, không tính integration): statements 62.85%, branches 51.86%, functions 62.53%, lines 65.26%, đạt mốc 60% ở mục 6.1. `modules/auth`: lines 84.57%; `middleware`: lines 86.66%; `modules/user`: lines 80.76%; `cinema.service.js`: lines 92.64%.
+- `cinema.repository.js` chỉ được kiểm bằng PostgreSQL integration (`cinema.db-check.mjs`) nên độ phủ unit thấp. Frontend không có script `test:coverage`, chưa đo.
 
 ### 8.5. Rủi ro còn lại
 
