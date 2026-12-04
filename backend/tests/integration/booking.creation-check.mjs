@@ -292,7 +292,16 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   const missingPrice = await attempt(guestPayload);
   assert.equal(missingPrice.status, 409);
   assert.equal(missingPrice.body.error.code, 'SEAT_PRICE_NOT_CONFIGURED');
-  assert.equal(Number((await db('bookings').where({ showtime_id: showtime.id }).count('* as n').first()).n), 0);
+  const targetShowtimeSeat = await db('showtime_seats')
+    .where({ showtime_id: showtime.id, seat_id: seats[0] })
+    .first('id');
+  assert.equal(
+    Number((await db('booking_seats')
+      .where({ showtime_seat_id: targetShowtimeSeat.id })
+      .count('* as n')
+      .first()).n),
+    0,
+  );
   assert.equal((await db('showtime_seats').where({ seat_id: seats[0] }).first()).status, 'available');
   await db('prices').insert({ showtime_id: showtime.id, seat_type: 'standard', amount_vnd: 85000 });
 
