@@ -43,7 +43,7 @@ test('S-03 Auth -> Cinema -> Movie -> Showtime -> Guest read, with role denials'
     }
   });
 
-  await db('users').insert(Object.values(users).map((u) => ({ id: u.id, email: `${u.id}@example.test`, password_hash: 'test', role: u.role })));
+  await db('users').insert(Object.values(users).map((u) => ({ id: u.id, email: `${u.id}@example.test`, password_hash: 'test', email_verified: true, role: u.role })));
 
   // 1. Protected routes: no token -> 401, wrong role -> 403, for every module's write endpoint.
   const writes = [
