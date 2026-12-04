@@ -1316,6 +1316,7 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/BookingCreateResult" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "409":
           description: Suất chiếu không mở bán, ghế không khả dụng, hold hết hạn, xung đột Idempotency-Key, PRICE_INVALID hoặc BOOKING_AMOUNT_OUT_OF_RANGE
           content:
