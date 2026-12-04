@@ -40,12 +40,16 @@ function holdOwnerKey(payload, customer) {
     : `booking-hold:guest:${payload.guestInfo.email.trim().toLowerCase()}`;
 }
 
-function requestToken(bookingId, expiresAt) {
+export function signGuestCheckoutToken(bookingId, expiresAt, now) {
   const secret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
   if (!secret) {
     throw new BookingError(503, 'BOOKING_ACCESS_UNAVAILABLE', 'Guest checkout chưa được cấu hình.');
   }
-  const raw = `${bookingId.toLowerCase()}.${Math.floor(new Date(expiresAt).getTime() / 1000)}.payment:process`;
+  const expiresAtSeconds = Math.floor(new Date(expiresAt).getTime() / 1000);
+  if (expiresAtSeconds <= Math.floor(new Date(now).getTime() / 1000)) {
+    throw new BookingError(409, 'BOOKING_HOLD_EXPIRED', 'Thời gian giữ ghế đã hết hạn.');
+  }
+  const raw = `${bookingId.toLowerCase()}.${expiresAtSeconds}.payment:process`;
   return `${raw}.${createHmac('sha256', secret).update(raw).digest('base64url')}`;
 }
 
@@ -200,7 +204,7 @@ export class BookingRepository {
             existing,
             firstExpiry,
             heldSeats.length,
-            customer ? null : requestToken(existing.id, firstExpiry),
+            customer ? null : signGuestCheckoutToken(existing.id, firstExpiry, checkedAt),
             checkedAt,
           );
         }
@@ -375,7 +379,7 @@ export class BookingRepository {
         booking,
         holdExpiresAt,
         rows.length,
-        customer ? null : requestToken(booking.id, holdExpiresAt),
+        customer ? null : signGuestCheckoutToken(booking.id, holdExpiresAt, createdAt),
         createdAt,
       );
     });
