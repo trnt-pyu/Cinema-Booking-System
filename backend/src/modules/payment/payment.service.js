@@ -484,6 +484,10 @@ export async function processInternalRefund(database, {
   }
 
   const result = await database.transaction(async (trx) => {
+    await trx.raw(
+      'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+      [idempotencyKey],
+    );
     const existing = await trx('payment_refunds')
       .where({ refund_idempotency_key: idempotencyKey })
       .forUpdate()

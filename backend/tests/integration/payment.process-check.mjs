@@ -320,14 +320,21 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       .set('Idempotency-Key', `refund:${paymentId}`)
       .send(body);
 
-    const first = await send();
-    const replay = await send();
+    const [first, replay] = await Promise.all([send(), send()]);
     assert.equal(first.status, 200);
     assert.equal(replay.status, 200);
     assert.equal(first.body.refundId, replay.body.refundId);
     assert.equal(first.body.status, 'refunded');
     assert.equal((await db('payment_refunds').where({ payment_id: paymentId })).length, 1);
     assert.equal((await db('payments').where({ id: paymentId }).first()).status, 'refunded');
+
+    const conflicting = await request(app)
+      .post('/internal/v1/payments/refund')
+      .set('X-Internal-Api-Key', 'c06-integration-internal-api-key-for-ci-only')
+      .set('Idempotency-Key', `refund:${paymentId}`)
+      .send({ ...body, amountVnd: body.amountVnd - 1 });
+    assert.equal(conflicting.status, 409);
+    assert.equal(conflicting.body.error.code, 'IDEMPOTENCY_CONFLICT');
   });
 
   await t.test('failed Payment completes its outbox when the Booking expired before confirmation', async () => {
