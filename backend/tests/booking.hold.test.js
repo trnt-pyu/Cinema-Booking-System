@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBookingSchema } from '../src/modules/booking/booking.schema.js';
 import { BookingService } from '../src/modules/booking/booking.service.js';
+import { signGuestCheckoutToken } from '../src/modules/booking/booking.repository.js';
 
 describe('C-04 seat hold', () => {
   it('requires guestInfo or authenticated customer', async () => {
@@ -48,5 +49,32 @@ describe('C-04 seat hold', () => {
       ],
     });
     expect(result.success).toBe(false);
+  });
+
+  it('does not issue a Guest token that expires in the current second', () => {
+    const originalSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
+    process.env.BOOKING_ACCESS_TOKEN_SECRET = 'guest-token-expiry-test-at-least-32-bytes';
+    try {
+      const bookingId = '11111111-1111-4111-8111-111111111111';
+      expect(() => signGuestCheckoutToken(
+        bookingId,
+        new Date('2026-12-05T00:00:00.900Z'),
+        new Date('2026-12-05T00:00:00.100Z'),
+      )).toThrowError(expect.objectContaining({
+        status: 409,
+        code: 'BOOKING_HOLD_EXPIRED',
+      }));
+
+      const futureExpiry = new Date('2026-12-05T00:00:01.000Z');
+      const token = signGuestCheckoutToken(
+        bookingId,
+        futureExpiry,
+        new Date('2026-12-05T00:00:00.100Z'),
+      );
+      expect(token.split('.')[1]).toBe(String(Math.floor(futureExpiry.getTime() / 1000)));
+    } finally {
+      if (originalSecret === undefined) delete process.env.BOOKING_ACCESS_TOKEN_SECRET;
+      else process.env.BOOKING_ACCESS_TOKEN_SECRET = originalSecret;
+    }
   });
 });

@@ -41,7 +41,48 @@ function holdOwnerKey(payload, customer) {
     : `booking-hold:guest:${payload.guestInfo.email.trim().toLowerCase()}`;
 }
 
-function bookingResult(booking, holdExpiresAt, seatCount, guestCheckoutToken, now) {
+export function signGuestCheckoutToken(bookingId, expiresAt, now) {
+  const expiresAtSeconds = Math.floor(new Date(expiresAt).getTime() / 1000);
+  if (expiresAtSeconds <= Math.floor(new Date(now).getTime() / 1000)) {
+    throw new BookingError(
+      409,
+      'BOOKING_HOLD_EXPIRED',
+      'Thời gian giữ ghế đã hết hạn.',
+    );
+  }
+  return createGuestCheckoutToken(
+    { bookingId, expiresAt },
+    process.env.BOOKING_ACCESS_TOKEN_SECRET,
+  );
+}
+
+function isActiveHeldSeat(seat, now) {
+  return seat.status === 'held'
+    && seat.hold_expires_at
+    && new Date(seat.hold_expires_at) > now;
+}
+
+function replayMatchesHeldSeats(heldSeats, showtimeId, seatIds, now) {
+  return heldSeats.length === seatIds.length
+    && heldSeats.every((seat) => (
+      seat.showtime_id.toLowerCase() === showtimeId.toLowerCase()
+      && seatIds.includes(seat.seat_id)
+      && isActiveHeldSeat(seat, now)
+    ));
+}
+
+async function releaseHeldSeatRows(trx, seatIds) {
+  if (seatIds.length === 0) return;
+  await trx('showtime_seats')
+    .whereIn('id', seatIds)
+    .update({
+      status: 'available',
+      hold_expires_at: null,
+      held_by_booking_id: null,
+    });
+}
+
+function formatBookingCreateResponse(booking, holdExpiresAt, seatCount, guestCheckoutToken, now) {
   const expiresAt = new Date(holdExpiresAt);
   return {
     data: {
@@ -116,13 +157,7 @@ export class BookingRepository {
     const expired = await expiredQuery.orderBy('id').forUpdate().select('id');
     if (expired.length === 0) return 0;
 
-    await trx('showtime_seats')
-      .whereIn('id', expired.map((row) => row.id))
-      .update({
-        status: 'available',
-        hold_expires_at: null,
-        held_by_booking_id: null,
-      });
+    await releaseHeldSeatRows(trx, expired.map((row) => row.id));
     await trx('bookings')
       .whereIn('id', bookingIds)
       .where({ status: 'pending' })
@@ -146,20 +181,7 @@ export class BookingRepository {
         );
       }
 
-      const showtime = await trx('showtimes').where({ id: payload.showtimeId }).forUpdate().first();
-      if (!showtime) {
-        throw new BookingError(404, 'SHOWTIME_NOT_FOUND', 'Không tìm thấy suất chiếu.');
-      }
-      const { now } = await trx.select(trx.raw('clock_timestamp() as now')).first();
-      if (showtime.status !== 'on_sale' || new Date(showtime.starts_at) <= now) {
-        throw new BookingError(409, 'SHOWTIME_NOT_OPEN', 'Suất chiếu không mở để đặt vé.');
-      }
-
       const uniqueSeatIds = [...new Set(payload.seatIds.map((id) => id.toLowerCase()))];
-      if (uniqueSeatIds.length !== payload.seatIds.length) {
-        throw new BookingError(400, 'VALIDATION_ERROR', 'Danh sách ghế có ID trùng.');
-      }
-
       const fingerprint = fingerprintPayload(payload, customer);
       if (idempotencyKey) {
         const existing = await trx('bookings')
@@ -177,23 +199,20 @@ export class BookingRepository {
             .where({ held_by_booking_id: existing.id, status: 'held' })
             .forUpdate()
             .orderBy('id', 'asc')
-            .select(['seat_id', 'showtime_id', 'hold_expires_at']);
+            .select(['seat_id', 'showtime_id', 'status', 'hold_expires_at']);
           const { now: checkedAt } = await trx.select(trx.raw('clock_timestamp() as now')).first();
-          if (
-            heldSeats.length !== uniqueSeatIds.length
-            || heldSeats.some((seat) => (
-              seat.showtime_id !== showtime.id
-              || !uniqueSeatIds.includes(seat.seat_id)
-              || !seat.hold_expires_at
-              || new Date(seat.hold_expires_at) <= checkedAt
-            ))
-          ) {
+          if (!replayMatchesHeldSeats(
+            heldSeats,
+            payload.showtimeId.toLowerCase(),
+            uniqueSeatIds,
+            checkedAt,
+          )) {
             throw new BookingError(409, 'BOOKING_HOLD_EXPIRED', 'Thời gian giữ ghế đã hết hạn.');
           }
           const firstExpiry = heldSeats.reduce((earliest, seat) => (
             new Date(seat.hold_expires_at) < new Date(earliest) ? seat.hold_expires_at : earliest
           ), heldSeats[0].hold_expires_at);
-          return bookingResult(
+          return formatBookingCreateResponse(
             existing,
             firstExpiry,
             heldSeats.length,
@@ -201,6 +220,15 @@ export class BookingRepository {
             checkedAt,
           );
         }
+      }
+
+      const showtime = await trx('showtimes').where({ id: payload.showtimeId }).forUpdate().first();
+      if (!showtime) {
+        throw new BookingError(404, 'SHOWTIME_NOT_FOUND', 'Không tìm thấy suất chiếu.');
+      }
+      const { now } = await trx.select(trx.raw('clock_timestamp() as now')).first();
+      if (showtime.status !== 'on_sale' || new Date(showtime.starts_at) <= now) {
+        throw new BookingError(409, 'SHOWTIME_NOT_OPEN', 'Suất chiếu không mở để đặt vé.');
       }
 
       await trx.raw(
@@ -343,18 +371,20 @@ export class BookingRepository {
       }).returning(['id', 'reference_code', 'status', 'total_amount_vnd']);
 
       const holdExpiresAt = new Date(createdAt.getTime() + HOLD_TTL_SECONDS * 1000);
-      for (const row of rows) {
-        await trx('showtime_seats').where({ id: row.id }).update({
+      await trx('showtime_seats')
+        .whereIn('id', rows.map((row) => row.id))
+        .update({
           status: 'held',
           held_by_booking_id: booking.id,
           hold_expires_at: holdExpiresAt,
         });
-        await trx('booking_seats').insert({
+      await trx('booking_seats').insert(
+        rows.map((row) => ({
           booking_id: booking.id,
           showtime_seat_id: row.id,
           unit_price_vnd: row.amount_vnd,
-        });
-      }
+        })),
+      );
 
       if (combos.length > 0) {
         await trx('booking_items').insert(
@@ -362,7 +392,7 @@ export class BookingRepository {
         );
       }
 
-      return bookingResult(
+      return formatBookingCreateResponse(
         booking,
         holdExpiresAt,
         rows.length,
@@ -406,24 +436,11 @@ export class BookingRepository {
         .orderBy('id', 'asc')
         .select(['id', 'status', 'hold_expires_at']);
       const { now } = await trx.select(trx.raw('clock_timestamp() as now')).first();
-      if (
-        heldSeats.length === 0
-        || heldSeats.some((seat) => (
-          seat.status !== 'held'
-          || !seat.hold_expires_at
-          || new Date(seat.hold_expires_at) <= now
-        ))
-      ) {
+      if (heldSeats.length === 0 || heldSeats.some((seat) => !isActiveHeldSeat(seat, now))) {
         throw new BookingError(409, 'BOOKING_HOLD_EXPIRED', 'Thời gian giữ ghế đã hết hạn.');
       }
 
-      await trx('showtime_seats')
-        .where({ held_by_booking_id: booking.id, status: 'held' })
-        .update({
-          status: 'available',
-          held_by_booking_id: null,
-          hold_expires_at: null,
-        });
+      await releaseHeldSeatRows(trx, heldSeats.map((seat) => seat.id));
       await trx('bookings')
         .where({ id: booking.id, status: 'pending' })
         .update({ status: 'cancelled', updated_at: trx.fn.now() });

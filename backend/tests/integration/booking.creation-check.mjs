@@ -32,6 +32,7 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   let showtime;
   let product;
   let customer;
+  const coupleSeats = [];
 
   t.after(async () => {
     if (showtime) {
@@ -127,7 +128,7 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   }).returning(['id']);
 
   const seats = [];
-  for (let seatNumber = 1; seatNumber <= 3; seatNumber += 1) {
+  for (let seatNumber = 1; seatNumber <= 4; seatNumber += 1) {
     const [seat] = await db('seats').insert({
       room_id: room.id,
       row_label: 'A',
@@ -141,11 +142,34 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
     });
     seats.push(seat.id);
   }
-  await db('prices').insert({
-    showtime_id: showtime.id,
-    seat_type: 'standard',
-    amount_vnd: 85000,
-  });
+  for (let seatNumber = 5; seatNumber <= 6; seatNumber += 1) {
+    const [seat] = await db('seats').insert({
+      room_id: room.id,
+      row_label: 'C',
+      seat_number: seatNumber,
+      seat_type: 'couple',
+    }).returning(['id']);
+    await db('showtime_seats').insert({
+      showtime_id: showtime.id,
+      seat_id: seat.id,
+      status: 'available',
+    });
+    coupleSeats.push(seat.id);
+  }
+  await db('seats').where({ id: coupleSeats[0] }).update({ couple_pair_id: coupleSeats[1] });
+  await db('seats').where({ id: coupleSeats[1] }).update({ couple_pair_id: coupleSeats[0] });
+  await db('prices').insert([
+    {
+      showtime_id: showtime.id,
+      seat_type: 'standard',
+      amount_vnd: 85000,
+    },
+    {
+      showtime_id: showtime.id,
+      seat_type: 'couple',
+      amount_vnd: 130000,
+    },
+  ]);
   [product] = await db('products').insert({
     name: `C05 combo ${tag}`,
     price_vnd: 49000,
@@ -193,6 +217,54 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
     .set('Idempotency-Key', randomUUID())
     .send(payload);
 
+  const missingShowtime = await attempt({
+    ...guestPayload,
+    showtimeId: randomUUID(),
+  });
+  assert.equal(missingShowtime.status, 404);
+  assert.equal(missingShowtime.body.error.code, 'SHOWTIME_NOT_FOUND');
+
+  const missingSeat = await attempt({
+    ...guestPayload,
+    seatIds: [randomUUID()],
+  });
+  assert.equal(missingSeat.status, 404);
+  assert.equal(missingSeat.body.error.code, 'SEAT_NOT_FOUND');
+
+  await db('showtimes').where({ id: showtime.id }).update({ status: 'draft' });
+  const closedShowtime = await attempt(guestPayload);
+  assert.equal(closedShowtime.status, 409);
+  assert.equal(closedShowtime.body.error.code, 'SHOWTIME_NOT_OPEN');
+  await db('showtimes').where({ id: showtime.id }).update({ status: 'on_sale' });
+
+  const singleCoupleSeat = await attempt({
+    ...guestPayload,
+    seatIds: [coupleSeats[0]],
+    combos: [],
+  });
+  assert.equal(singleCoupleSeat.status, 400);
+  assert.equal(singleCoupleSeat.body.error.code, 'VALIDATION_ERROR');
+
+  const couplePair = await attempt({
+    ...guestPayload,
+    seatIds: coupleSeats,
+    combos: [],
+    guestInfo: {
+      ...guestPayload.guestInfo,
+      email: 'c05-couple@example.invalid',
+    },
+  });
+  assert.equal(couplePair.status, 201);
+  assert.equal(couplePair.body.data.totalAmountVnd, 260000);
+  const couplePriceSnapshots = await db('booking_seats')
+    .where({ booking_id: couplePair.body.data.bookingId })
+    .orderBy('id')
+    .select('unit_price_vnd');
+  assert.deepEqual(
+    couplePriceSnapshots.map((row) => row.unit_price_vnd),
+    [130000, 130000],
+  );
+
   const forgedPrice = await attempt({
     ...guestPayload,
     combos: [{ productId: product.id, quantity: 2, unitPriceVnd: 1 }],
@@ -220,13 +292,23 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   const missingPrice = await attempt(guestPayload);
   assert.equal(missingPrice.status, 409);
   assert.equal(missingPrice.body.error.code, 'SEAT_PRICE_NOT_CONFIGURED');
-  assert.equal(Number((await db('bookings').where({ showtime_id: showtime.id }).count('* as n').first()).n), 0);
+  const targetShowtimeSeat = await db('showtime_seats')
+    .where({ showtime_id: showtime.id, seat_id: seats[0] })
+    .first('id');
+  assert.equal(
+    Number((await db('booking_seats')
+      .where({ showtime_seat_id: targetShowtimeSeat.id })
+      .count('* as n')
+      .first()).n),
+    0,
+  );
   assert.equal((await db('showtime_seats').where({ seat_id: seats[0] }).first()).status, 'available');
   await db('prices').insert({ showtime_id: showtime.id, seat_type: 'standard', amount_vnd: 85000 });
 
+  const guestIdempotencyKey = randomUUID();
   const guest = await request(app)
     .post('/api/v1/bookings')
-    .set('Idempotency-Key', randomUUID())
+    .set('Idempotency-Key', guestIdempotencyKey)
     .send({
       showtimeId: showtime.id,
       seatIds: [seats[0]],
@@ -251,6 +333,68 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   assert.equal(guestBooking.guest_phone, '0901234567');
   assert.equal(guestBooking.total_amount_vnd, 183000);
   assert.match(guestBooking.reference_code, /^BK-[0-9A-F-]{36}$/);
+
+  await db('showtimes').where({ id: showtime.id }).update({ status: 'draft' });
+  const replay = await request(app)
+    .post('/api/v1/bookings')
+    .set('Idempotency-Key', guestIdempotencyKey.toUpperCase())
+    .send({
+      showtimeId: showtime.id,
+      seatIds: [seats[0]],
+      combos: [{ productId: product.id, quantity: 2 }],
+      guestInfo: {
+        fullName: 'C05 Guest',
+        email: 'c05-guest@example.invalid',
+        phone: '0901234567',
+      },
+    });
+  assert.equal(replay.status, 201);
+  assert.equal(replay.body.data.bookingId, guestBooking.id);
+
+  const replayConflict = await request(app)
+    .post('/api/v1/bookings')
+    .set('Idempotency-Key', guestIdempotencyKey)
+    .send({
+      showtimeId: showtime.id,
+      seatIds: [seats[1]],
+      guestInfo: {
+        fullName: 'C05 Other Guest',
+        email: 'c05-other@example.invalid',
+        phone: '0901234567',
+      },
+    });
+  assert.equal(replayConflict.status, 409);
+  assert.equal(replayConflict.body.error.code, 'IDEMPOTENCY_CONFLICT');
+  await db('showtimes').where({ id: showtime.id }).update({ status: 'on_sale' });
+
+  const boundaryReplayKey = randomUUID();
+  const boundaryReplayPayload = {
+    showtimeId: showtime.id,
+    seatIds: [seats[3]],
+    guestInfo: {
+      fullName: 'C05 Boundary Guest',
+      email: 'c05-boundary@example.invalid',
+      phone: '0901234567',
+    },
+  };
+  const boundaryBooking = await request(app)
+    .post('/api/v1/bookings')
+    .set('Idempotency-Key', boundaryReplayKey)
+    .send(boundaryReplayPayload);
+  assert.equal(boundaryBooking.status, 201);
+  await db('showtime_seats')
+    .where({ held_by_booking_id: boundaryBooking.body.data.bookingId })
+    .update({
+      hold_expires_at: db.raw(
+        "date_trunc('second', clock_timestamp()) + interval '999 milliseconds'",
+      ),
+    });
+  const boundaryReplay = await request(app)
+    .post('/api/v1/bookings')
+    .set('Idempotency-Key', boundaryReplayKey)
+    .send(boundaryReplayPayload);
+  assert.equal(boundaryReplay.status, 409);
+  assert.equal(boundaryReplay.body.error.code, 'BOOKING_HOLD_EXPIRED');
 
   const guestSeat = await db('booking_seats')
     .where({ booking_id: guestBooking.id })

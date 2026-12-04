@@ -11,6 +11,14 @@ const basePayload = {
 };
 
 describe('C-05 booking creation', () => {
+  it('rejects duplicate seat IDs irrespective of UUID casing', () => {
+    const seatId = '22222222-2222-4222-8222-222222222222';
+    expect(createBookingSchema.safeParse({
+      ...basePayload,
+      seatIds: [seatId, seatId.toUpperCase()],
+    }).success).toBe(false);
+  });
+
   it('rejects client-supplied prices and total amounts', () => {
     expect(createBookingSchema.safeParse({
       ...basePayload,
@@ -110,7 +118,10 @@ describe('C-05 booking creation', () => {
       expect(response.status).toBe(500);
       expect(response.body.error.code).toBe('INTERNAL_SERVER_ERROR');
       expect(log).toHaveBeenCalledOnce();
-      expect(log).toHaveBeenCalledWith('PRODUCT_LIST_ERROR');
+      expect(log).toHaveBeenCalledWith(
+        'PRODUCT_LIST_ERROR',
+        expect.objectContaining({ event: 'PRODUCT_LIST_ERROR', errorName: 'Error' }),
+      );
     } finally {
       log.mockRestore();
     }
