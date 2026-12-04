@@ -38,14 +38,13 @@ async function verifyPassword(password, storedHash) {
   return expected.length === derivedKey.length && crypto.timingSafeEqual(expected, derivedKey);
 }
 
-async function createAccessToken(user, secret, sessionId) {
+async function createAccessToken(user, secret) {
   if (!secret) throw new Error('AUTH_JWT_SECRET is not configured');
   return new SignJWT({
     userId: user.id,
     role: user.role,
     authVersion: user.authorization_version ?? 0,
     cinemaId: user.cinema_id ?? null,
-    sessionId,
   })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
@@ -91,12 +90,12 @@ export function createAuthService(database, options = {}) {
     if (!activeSecret) return { error: 'AUTH_NOT_CONFIGURED' };
     const refreshToken = createRefreshToken();
     const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+    const accessToken = await createAccessToken(user, activeSecret);
     const [session] = await trx('refresh_sessions').insert({
       user_id: user.id,
       token_hash: hashToken(refreshToken),
       expires_at: expiresAt,
     }).returning(['id']);
-    const accessToken = await createAccessToken(user, activeSecret, session.id);
     return {
       accessToken,
       refreshToken,

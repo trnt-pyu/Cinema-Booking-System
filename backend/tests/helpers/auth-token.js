@@ -18,7 +18,6 @@ export function signTestToken(
   const role = claims.role || 'admin';
   const userId = claims.userId || crypto.randomUUID();
   const cinemaId = claims.cinemaId ?? null;
-  const sessionId = claims.sessionId;
   const authVersion = claims.authVersion ?? 0;
 
   // Unit HTTP tests model A-07 live identity lookups without bypassing JWT validation.
@@ -40,7 +39,6 @@ export function signTestToken(
     userId: fixtureId,
     role,
     cinemaId,
-    sessionId,
     authVersion,
     iss: JWT_ISSUER,
     aud: JWT_AUDIENCE,

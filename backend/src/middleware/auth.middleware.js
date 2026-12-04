@@ -21,7 +21,7 @@ function getSecret(req) {
 
 /**
  * Xác minh chữ ký + iss/aud/exp của access token.
- * @returns {Promise<{ userId: string, role: string, cinemaId: string|null, authVersion: number, sessionId?: string } | null>}
+ * @returns {Promise<{ userId: string, role: string, cinemaId: string|null, authVersion: number } | null>}
  */
 export async function verifyAccessToken(token, secret) {
   if (!token || !secret) return null;
@@ -34,19 +34,11 @@ export async function verifyAccessToken(token, secret) {
     });
     if (typeof payload.userId !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(payload.userId) || !['customer', 'staff', 'manager', 'admin'].includes(payload.role)) return null;
     if (payload.authVersion !== undefined && (!Number.isSafeInteger(payload.authVersion) || payload.authVersion < 0)) return null;
-    if (
-      payload.sessionId !== undefined
-      && (
-        typeof payload.sessionId !== 'string'
-        || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(payload.sessionId)
-      )
-    ) return null;
     return {
       userId: payload.userId,
       role: payload.role,
       cinemaId: payload.cinemaId ?? null,
       authVersion: payload.authVersion ?? 0,
-      ...(payload.sessionId !== undefined ? { sessionId: payload.sessionId } : {}),
     };
   } catch {
     return null;
@@ -90,18 +82,6 @@ export async function authenticate(req, res, next) {
       || (current.authorization_version ?? 0) !== user.authVersion
     ) {
       return sendError(res, 401, 'UNAUTHORIZED', 'Quyền tài khoản đã thay đổi. Vui lòng đăng nhập lại.');
-    }
-    if (user.sessionId) {
-      const session = await db('refresh_sessions')
-        .where({ id: user.sessionId, user_id: user.userId })
-        .first('expires_at', 'revoked_at');
-      if (
-        !session
-        || session.revoked_at
-        || new Date(session.expires_at).getTime() <= Date.now()
-      ) {
-        return sendError(res, 401, 'UNAUTHORIZED', 'Phiên đăng nhập không còn hiệu lực.');
-      }
     }
     if (['staff', 'manager'].includes(user.role)) {
       const assignments = await db('staff_assignments').where({ user_id: user.userId, role: user.role }).orderBy('cinema_id').select('cinema_id');

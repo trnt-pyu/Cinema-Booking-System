@@ -1,5 +1,5 @@
 exports.up = async function (knex) {
-  await knex.schema.createTable('internal_event_receipts', (table) => {
+  await knex.schema.createTable('internal_event_receipts', table => {
     table.string('source', 64).notNullable();
     table.string('event_id', 128).notNullable();
     table.string('fingerprint', 64).notNullable();
@@ -7,7 +7,6 @@ exports.up = async function (knex) {
     table.primary(['source', 'event_id']);
   });
 };
-
 exports.down = async function (knex) {
   await knex.schema.dropTable('internal_event_receipts');
 };
