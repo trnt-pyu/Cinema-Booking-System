@@ -1,4 +1,4 @@
-import { logger } from '../../config/security-logger.js';
+import { logModuleError } from '../../config/security-logger.js';
 import {
   listMoviesQuerySchema,
   searchMoviesQuerySchema,
@@ -44,7 +44,7 @@ function handleError(res, error) {
     });
   }
 
-  (res.req?.log || logger).error({ event: 'movie_module_failure' }, 'unexpected module failure');
+  logModuleError(res.req, 'movie_module_failure');
   return res.status(500).json({
     error: {
       code: 'INTERNAL_SERVER_ERROR',

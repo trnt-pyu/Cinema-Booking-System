@@ -1,6 +1,6 @@
 import { createApp } from './app.js';
 import { db } from './config/db.js';
-import { logger } from './config/security-logger.js';
+import { logger, safeErrorMetadata } from './config/security-logger.js';
 
 const app = createApp({ database: db });
 const port = Number(process.env.PORT) || 3000;
@@ -8,8 +8,8 @@ const server = app.listen(port, '0.0.0.0', () => {
   logger.info({ event: 'server_started', port });
 });
 
-server.on('error', async () => {
-  logger.error({ event: 'server_startup_failed' });
+server.on('error', async (error) => {
+  logger.error({ event: 'server_startup_failed', ...safeErrorMetadata(error) });
   await db.destroy().catch(() => {});
   process.exitCode = 1;
 });

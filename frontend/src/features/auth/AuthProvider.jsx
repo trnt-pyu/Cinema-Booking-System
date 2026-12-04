@@ -4,6 +4,10 @@ import { setAdminAccessToken } from '../admin/admin.api.js';
 import { authRequest, request } from './auth.api.js';
 
 const AuthContext = createContext(null);
+function authorizationChanged(previous, current) {
+  const cinemas = (user) => [...(user.cinemaIds ?? (user.cinemaId ? [user.cinemaId] : []))].sort();
+  return previous.id !== current.id || previous.role !== current.role || JSON.stringify(cinemas(previous)) !== JSON.stringify(cinemas(current));
+}
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState(null);
@@ -49,9 +53,15 @@ export function AuthProvider({ children }) {
         if (version.current !== current) return;
         try {
           const tokens = await authRequest('/auth/refresh', undefined, session.userId);
+          const user = await request('/users/me', { token: tokens.accessToken });
           if (version.current !== current) return;
+          if (authorizationChanged(session.user, user)) {
+            await queryClient.cancelQueries();
+            if (version.current !== current) return;
+            queryClient.clear();
+          }
           setAdminAccessToken(tokens.accessToken);
-          setSession((previous) => previous ? { ...previous, ...tokens } : null);
+          setSession((previous) => previous ? { ...previous, ...tokens, user } : null);
         } catch {
           if (version.current === current) { setAdminAccessToken(null); setSession(null); queryClient.clear(); }
         }

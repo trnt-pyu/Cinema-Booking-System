@@ -46,3 +46,19 @@ Reviewed main `6b820ae`: retain D-07 pre-parser no-store/referrer policy and S-0
 This PR integrates reviewed main `494ee4e` and retains D-09's structured logging, exact-origin CORS, pre-parser D-07 protections, trusted-proxy policy, production public-Auth gate, HMAC primitives and PostgreSQL replay protection. Public Auth must not be enabled without verified ingress and capacity/store.
 
 Historical isolated C-06/A-07/D-08 compatibility runs are linked in [cross-review evidence](evidence/D-09/cross-review/README.md). They do not establish acceptance of the latest unmerged PRs #91, #97 or #104. Payment recovery, shared sender/receiver signing contract and migration ownership are cross-PR integration gates; the actual latest callback and cloud HTTPS/ingress remain unverified. No external provider or distributed rate-limit acceptance is claimed. See #98 review discussion and #104 for owner coordination.
+
+## D-09 V2 review candidate (verification pending)
+
+Reviewed main 457103764998ad9b32747b1a88afa608d3d72586; D-08, A-07 and A-08 preserved. Dedicated POST limits: register 5/15 min, verify-email 10/15 min, bookings 20/min per client per process; exact login POST remains 30/15 min. These initial budgets require team workload validation. When the bounded table is full, new clients receive emergency 503 with Retry-After; active counters remain intact and per-client overflow is 429. This does not eliminate distributed DoS or shared ingress attribution risk. Public Auth remains fail-closed in production except exact POST logout (existing Origin/session contract); D-08 still blocks Auth entirely. Controlled proxy tests do not establish Render ingress topology. Do not enable unrestricted Auth or Booking. Errors log only enumerated name/code, never raw exceptions. HMAC API-key/receipt contract remains compatible in principle with C-06 pinned 0def39cbcb7fc85447b174cffba9d78b39bd927e; real callback verification is a separate isolated QA gate, not a mounted route on this PR. No service JWT introduced.
+
+## D-09 V2 — Current verification (2026-12-04)
+
+The current review candidate integrates main `457103764998ad9b32747b1a88afa608d3d72586`. The earlier verification sections are historical; this update supersedes their pending local-verification status.
+
+Independent tested source tree: `14b5afa2681a244e61c6c119a0c5418763d657b1`. Targeted D-09 36/36, Auth/CORS/Helmet 26/26, clean migrations (12), durable replay 1/1, backend lint and OpenAPI validation passed. Full GitHub CI on the pushed candidate remains a separate verification gate.
+
+Pinned C-06 compatibility tree: `ba045e0a0c26de4f3ed5f646940e6613679152b6` (PR #104 at `0def39cbcb7fc85447b174cffba9d78b39bd927e`). Actual signed Payment callback and simulator reconciliation 25/25 and cross-role unit tests 84/84 passed. The original combined Booking/Auth/Ticket/replay group was 20/30; C-04 passed 19/19 only after per-scenario app fixture isolation in a temporary copy. Default Booking quota 20/21 and D-08 policy checks 12/12 passed separately. The original failed runs are retained. No C-06 implementation is imported into the official candidate.
+
+Public Auth remains fail-closed in production except the existing exact POST logout policy; D-08 Preview continues to block private and internal routes. Production ingress attribution, distributed rate limiting, actual payment provider acceptance and latest cross-PR runtime acceptance remain pending. No new cloud deployment or reviewer approval is claimed.
+
+Evidence: [D-09 V2 verification](evidence/D-09/final-v2/README.md).

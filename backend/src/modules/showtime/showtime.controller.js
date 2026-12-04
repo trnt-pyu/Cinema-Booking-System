@@ -1,4 +1,4 @@
-import { logger } from '../../config/security-logger.js';
+import { logModuleError } from '../../config/security-logger.js';
 import {
   listShowtimesQuerySchema,
   showtimeIdParamSchema,
@@ -88,7 +88,7 @@ function handleError(res, error) {
     });
   }
 
-  (res.req?.log || logger).error({ event: 'showtime_module_failure' }, 'unexpected module failure');
+  logModuleError(res.req, 'showtime_module_failure');
   return res.status(500).json({
     error: {
       code: 'INTERNAL_SERVER_ERROR',

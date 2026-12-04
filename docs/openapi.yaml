@@ -6,7 +6,7 @@ info:
     Đặc tả OpenAPI 3.1.0 cho toàn bộ hệ thống Cinema Ticket Booking System.
     Hệ thống vận hành theo kiến trúc 3 dịch vụ Express (Core, Payment, Notification).
     Múi giờ chuẩn: Asia/Ho_Chi_Minh (+07:00). Đơn vị tiền tệ: VND.
-    D-09 Core: giới hạn 600 requests/phút/IP/process (trừ health, ready và D-06 lookup request/verify); login thêm 30 requests/15 phút/IP. HTTP 429 RATE_LIMITED kèm Retry-After. Internal signature protocol chưa được gắn vào endpoint.
+    D-09 Core: 600 requests/phút/IP/process (trừ health, ready và D-06 lookup request/verify); POST login 30/15 phút, register 5/15 phút, verify-email 10/15 phút, bookings 20/phút. HTTP 429 RATE_LIMITED khi vượt quota; HTTP 503 khi bảng giới hạn đầy, đều có Retry-After. C-06 callback là integration gate riêng.
 
 servers:
   - url: http://localhost:3000
@@ -23,6 +23,122 @@ paths:
   # ==========================================
   # System Health & Readiness (Role D - Core)
   # ==========================================
+  /api/v1/admin/users:
+    get:
+      summary: Danh sách người dùng và các rạp được phân công (Admin)
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
+        "200":
+          description: Tối đa 50 tài khoản trên mỗi trang
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        email: { type: string, format: email }
+                        role: { type: string, enum: [customer, staff, manager, admin] }
+                        emailVerified: { type: boolean }
+                        cinemaIds: { type: array, items: { type: string, format: uuid } }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      totalPages: { type: integer }
+        "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
+        "403": { description: Không có quyền quản trị }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+    post:
+      summary: Admin tạo tài khoản Staff và gửi mã xác thực email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password, cinemaIds]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 128, format: password }
+                cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
+        "201": { description: Tài khoản Staff chưa xác thực đã được tạo và mã OTP đã được gửi }
+        "400": { description: Dữ liệu hoặc rạp không hợp lệ }
+        "401": { description: Token không hợp lệ }
+        "403": { description: Không có quyền quản trị }
+        "409": { description: Email đã tồn tại }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+  /api/v1/admin/users/{id}:
+    put:
+      summary: Cập nhật vai trò và phân công; đổi role thu hồi refresh sessions (Admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, cinemaIds]
+              additionalProperties: false
+              properties:
+                role: { type: string, enum: [customer, staff, manager, admin] }
+                cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
+        "200": { description: Đã cập nhật vai trò và phân công }
+        "400": { description: Dữ liệu hoặc rạp không hợp lệ }
+        "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
+        "403": { description: Không có quyền hoặc tự thay đổi tài khoản }
+        "404": { description: Không tìm thấy người dùng }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+    patch:
+      summary: Cập nhật một phần vai trò hoặc phân công rạp
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                role: { type: string, enum: [customer, staff, manager, admin] }
+                cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
+        "200": { description: Đã cập nhật quyền hoặc phân công }
+        "400": { description: Dữ liệu không hợp lệ }
+        "401": { description: Token không hợp lệ }
+        "403": { description: Không có quyền hoặc tự thay đổi tài khoản }
+        "404": { description: Không tìm thấy người dùng }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+
   /api/v1/health:
     get:
       summary: Liveness check
@@ -64,9 +180,11 @@ paths:
               required: [email, password]
               properties:
                 email:
-                  { type: string, format: email, example: customer@example.com }
-                password: { type: string, minLength: 8, example: P@ssw0rd123 }
+                  { type: string, format: email, maxLength: 254, example: customer@example.com }
+                password: { type: string, minLength: 8, maxLength: 128, description: Có ít nhất một chữ hoa, một chữ thường và một chữ số, example: P@ssw0rd123 }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "201":
           description: Đăng ký thành công, cần xác thực email
           content:
@@ -98,9 +216,11 @@ paths:
               type: object
               required: [email, code]
               properties:
-                email: { type: string, format: email }
-                code: { type: string, example: "849201" }
+                email: { type: string, format: email, maxLength: 254 }
+                code: { type: string, pattern: '^\d{6}$', example: "849201" }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Email đã được xác thực thành công
           content:
@@ -120,6 +240,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/login:
     post:
@@ -133,8 +254,8 @@ paths:
               type: object
               required: [email, password]
               properties:
-                email: { type: string, format: email }
-                password: { type: string }
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 1, maxLength: 128 }
       responses:
         "200":
           description: Đăng nhập thành công; Set-Cookie chứa refresh token HttpOnly, SameSite=Strict.
@@ -171,6 +292,8 @@ paths:
         Gửi cookie cinema_refresh cùng Origin hoặc Referer khớp FRONTEND_ORIGIN.
         Mỗi lần đổi cấp cookie mới và thu hồi token cũ; dùng lại thu hồi chuỗi kế thừa.
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Cấp access token và Set-Cookie refresh token mới.
           content:
@@ -183,6 +306,7 @@ paths:
                     $ref: "#/components/schemas/AuthTokens"
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/logout:
@@ -193,6 +317,8 @@ paths:
       parameters:
         - { in: header, name: X-Session-User, required: true, schema: { type: string, format: uuid } }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Đăng xuất thành công
           content:
@@ -208,11 +334,16 @@ paths:
                       loggedOut: { type: boolean, example: true }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/users/me:
     get:
       summary: Lấy hồ sơ tài khoản hiện tại
+      description: Staff/Manager nhận cinemaIds theo phân công hiện tại; cinemaId chỉ có giá trị khi đúng một phân công. Response có Cache-Control no-store.
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Thông tin người dùng
           content:
@@ -240,6 +371,8 @@ paths:
           in: query
           schema: { type: string }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Danh sách cụm rạp
           content:
@@ -265,6 +398,8 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 255 }
                 address: { type: string, minLength: 1, maxLength: 500 }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '201':
           description: Tạo cụm rạp thành công
           content:
@@ -287,6 +422,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Thông tin cụm rạp
           content:
@@ -315,6 +452,8 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 255 }
                 address: { type: string, minLength: 1, maxLength: 500 }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Cập nhật thành công
           content:
@@ -335,6 +474,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Xóa thành công
           content:
@@ -362,6 +503,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Danh sách phòng chiếu
           content:
@@ -391,6 +534,8 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 80 }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '201':
           description: Tạo phòng thành công
           content:
@@ -415,6 +560,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Danh sách phòng chiếu
           content:
@@ -446,6 +593,8 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 80 }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Cập nhật thành công
           content:
@@ -467,6 +616,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Xóa thành công
           content:
@@ -494,6 +645,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Sơ đồ ghế cấu hình
           content:
@@ -536,6 +689,8 @@ paths:
                       seatNumber: { type: integer, minimum: 1, maximum: 2147483647 }
                       seatType: { type: string, enum: [standard, vip, couple], default: standard }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Cập nhật sơ đồ ghế thành công
           content:
@@ -588,6 +743,8 @@ paths:
           in: query
           schema: { type: string }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh sách phim
           content:
@@ -608,6 +765,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MovieInput" }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "201":
           description: Phim tạo thành công
           content:
@@ -634,6 +793,8 @@ paths:
           in: query
           schema: { type: integer, default: 5 }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Gợi ý phim phù hợp
           content:
@@ -667,6 +828,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Chi tiết phim đầy đủ
           content:
@@ -690,6 +853,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MovieUpdateInput" }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Cập nhật phim thành công
           content:
@@ -711,6 +876,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Xóa phim thành công
           content:
@@ -746,6 +913,8 @@ paths:
             enum: [draft, on_sale, started, completed]
             default: on_sale
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh sách suất chiếu
           content:
@@ -765,6 +934,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ShowtimeCreateInput" }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "201":
           description: Tạo suất chiếu thành công
           content:
@@ -790,6 +961,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Chi tiết suất chiếu
           content:
@@ -813,6 +986,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ShowtimeUpdateInput" }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Cập nhật suất chiếu thành công
           content:
@@ -848,6 +1023,8 @@ paths:
                 status:
                   { type: string, enum: [draft, on_sale, started, completed] }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Đổi trạng thái thành công
           content:
@@ -872,6 +1049,8 @@ paths:
           in: query
           schema: { type: string, format: uuid }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh sách bảng giá
           content:
@@ -891,6 +1070,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PriceCreateInput" }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "201":
           description: Thiết lập bảng giá thành công
           content:
@@ -919,6 +1100,8 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PriceUpdateInput" }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Cập nhật giá vé thành công
           content:
@@ -951,6 +1134,8 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Danh sách vé và phân trang; Cache-Control no-store
           content:
@@ -992,6 +1177,8 @@ paths:
           in: query
           schema: { type: string, format: date }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Số liệu doanh thu
           content:
@@ -1059,6 +1246,8 @@ paths:
           in: query
           schema: { type: string, format: date }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Thống kê tỷ lệ lấp đầy
           content:
@@ -1130,6 +1319,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh sách trạng thái ghế của suất chiếu
           headers:
@@ -1169,6 +1360,8 @@ paths:
       summary: Lấy danh mục bắp nước, combo
       security: []
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh mục bắp nước
 
@@ -1191,6 +1384,8 @@ paths:
                 - $ref: "#/components/schemas/CustomerBookingCreateInput"
                 - $ref: "#/components/schemas/GuestBookingCreateInput"
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "201":
           description: Đã tạo đơn và giữ ghế 10 phút
           content:
@@ -1211,6 +1406,8 @@ paths:
     get:
       summary: Lịch sử đặt vé của khách hàng
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh sách booking của tài khoản
 
@@ -1224,6 +1421,8 @@ paths:
           required: true
           schema: { type: string }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Thông tin booking của chính Customer
           content:
@@ -1435,6 +1634,8 @@ paths:
       summary: Legacy unauthenticated lookup disabled for privacy
       description: QR and ticket details cannot be disclosed from referenceCode/email alone. Use secure POST verification workflow.
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         "410":
           description: Email verification is required
 
@@ -1525,6 +1726,8 @@ paths:
                 - required: [qrCode]
                 - required: [ticketCode]
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Check-in thành công; Cache-Control no-store
           content:
@@ -1586,6 +1789,8 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
+        "429":
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Danh sách suất chiếu và phân trang
           content:
@@ -1874,6 +2079,11 @@ components:
         cinemaId:
           type: [string, "null"]
           format: uuid
+          description: Rạp duy nhất được phân công; null khi không có hoặc có nhiều rạp.
+        cinemaIds:
+          type: array
+          items: { type: string, format: uuid }
+          description: Toàn bộ rạp được phân công, có trong hồ sơ Staff/Manager.
 
     Cinema:
       type: object
@@ -2176,6 +2386,26 @@ components:
               items: { type: object }
 
   responses:
+    TooManyRequests:
+      description: Per-client request limit exceeded (RATE_LIMITED).
+      headers:
+        Retry-After:
+          description: Seconds until retry.
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error:
+                type: object
+                required: [code, message, details]
+                properties:
+                  code: { type: string, const: RATE_LIMITED }
+                  message: { type: string }
+                  details: { type: "null" }
     ValidationError:
       description: Dữ liệu gửi lên không hợp lệ
       content:
@@ -2207,7 +2437,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
-      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống (ví dụ gửi email xác thực, `AUTH_JWT_SECRET`, dịch vụ ngoài) chưa sẵn sàng (ví dụ `AUTH_NOT_CONFIGURED`, `NOTIFICATION_UNAVAILABLE` và các mã `503` khác của các module liên quan như A-07/D-07)
+      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống chưa sẵn sàng, bao gồm AUTH_NOT_CONFIGURED, AUTH_UNAVAILABLE, NOTIFICATION_UNAVAILABLE, SERVICE_UNAVAILABLE, AUTH_DATABASE_UNAVAILABLE và ADMIN_USER_DATABASE_UNAVAILABLE
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

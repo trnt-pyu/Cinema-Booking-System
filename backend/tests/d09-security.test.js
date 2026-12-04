@@ -88,12 +88,14 @@ describe('D-09 Core HTTP hardening', () => {
   });
   it('limits general API but exempts health/readiness and leaves D-06 lookup to its own limiter', async () => {
     const { app } = setup({ securityOptions: { api: { limit: 1, windowMs: 60000 } } });
-    app.set('ticketLookupService', { request: async () => ({ lookupId: 'synthetic', expiresInSeconds: 600 }) });
+    app.set('ticketLookupService', { request: async () => ({ lookupId: 'synthetic', expiresInSeconds: 600 }), verify: async () => ({ tickets: [] }) });
     expect((await request(app).get('/api/v1/no-such-route')).status).toBe(404);
     expect((await request(app).get('/api/v1/no-such-route')).status).toBe(429);
     expect((await request(app).get('/api/v1/health')).status).toBe(200);
     expect((await request(app).get('/api/v1/ready')).status).toBe(503);
     expect((await request(app).post('/api/v1/tickets/lookup/request').send({})).status).toBe(202);
+    expect((await request(app).post('/api/v1/tickets/lookup/verify').send({})).status).toBe(200);
+    expect((await request(app).options('/api/v1/movies').set('Origin', origin).set('Access-Control-Request-Method', 'GET')).status).toBe(204);
   });
   it('sanitizes malformed JSON and oversized requests', async () => {
     const { app, lines } = setup();
@@ -108,7 +110,7 @@ describe('D-09 Core HTTP hardening', () => {
     let now = 0;
     const middleware = createRateLimiter({ limit: 1, windowMs: 1000, maxKeys: 1, now: () => now });
     const call = ip => { let status = 200; const res = { set() {}, status(n) { status = n; return this; }, json() {} }; middleware({ ip, method: 'GET' }, res, () => {}); return status; };
-    expect(call('one')).toBe(200); expect(call('two')).toBe(429); now = 1000; expect(call('two')).toBe(200);
+    expect(call('one')).toBe(200); expect(call('two')).toBe(503); expect(call('one')).toBe(429); now = 1000; expect(call('two')).toBe(200);
   });
   it('internal API-key guard fails closed and rejects wrong key (test-only route)', async () => {
     const app = express();

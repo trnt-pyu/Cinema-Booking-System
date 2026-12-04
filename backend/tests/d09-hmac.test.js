@@ -16,3 +16,10 @@ describe('D-09 proposed signed internal event protocol', () => {
   it('fails closed on missing key', () => expect(() => verifySignedEvent({ ...input(), secret: '' })).toThrow('INTERNAL_AUTH_UNAVAILABLE'));
   it('rejects unverified event before touching database', async () => await expect(consumeSignedEvent(null, { source: 'payment', eventId: 'fake' }, () => {})).rejects.toThrow('INVALID_SIGNATURE'));
 });
+
+it('rejects correctly signed oversized body, malformed timestamp and malformed path', () => {
+  for (const patch of [{ rawBody: Buffer.alloc(100 * 1024 + 1) }, { timestamp: 'not-a-timestamp' }, { path: '/internal/v1/qa?secret=x' }]) {
+    expect(() => verifySignedEvent(input(patch))).toThrow('INVALID_SIGNATURE');
+  }
+  expect(verifySignedEvent(input({ rawBody: Buffer.alloc(100 * 1024) }))).toBeTruthy();
+});

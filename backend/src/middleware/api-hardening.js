@@ -31,8 +31,15 @@ export function createRateLimiter({ limit, windowMs, maxKeys = 10000, now = Date
     let bucket = buckets.get(key);
     if (bucket && bucket.until <= time) { buckets.delete(key); bucket = undefined; }
     if (!bucket && buckets.size < maxKeys) { bucket = { count: 0, until: time + windowMs }; buckets.set(key, bucket); }
-    if (!bucket || bucket.count >= limit) {
-      res.set('Retry-After', String(Math.max(1, Math.ceil(((bucket?.until ?? time + windowMs) - time) / 1000))));
+    // Saturation is emergency capacity shedding, not a per-IP quota violation.
+    // Do not evict active counters: rotating keys must not reset a blocked IP.
+    if (!bucket) {
+      res.set('Retry-After', '1');
+      res.set('Cache-Control', 'no-store');
+      return res.status(503).json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Dịch vụ tạm thời quá tải.', details: null } });
+    }
+    if (bucket.count >= limit) {
+      res.set('Retry-After', String(Math.max(1, Math.ceil((bucket.until - time) / 1000))));
       res.set('Cache-Control', 'no-store');
       return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.', details: null } });
     }

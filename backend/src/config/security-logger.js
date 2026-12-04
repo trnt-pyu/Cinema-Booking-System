@@ -18,6 +18,36 @@ export function createSecurityLogger(stream) {
 }
 
 export const logger = createSecurityLogger();
+// Enumerated metadata only: arbitrary error names/codes may contain sensitive values.
+const errorNames = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'AggregateError', 'ZodError', 'DatabaseError', 'InternalSecurityError']);
+const errorCodes = new Set(['EADDRINUSE', 'EACCES', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EPIPE', '23505', '23503', '23502', '23514', '22P02', '40001', '40P01', '57P01', '08006', 'INVALID_SIGNATURE', 'IDEMPOTENCY_CONFLICT', 'INTERNAL_AUTH_UNAVAILABLE']);
+export function safeErrorMetadata(error) {
+  return { errorName: errorNames.has(error?.name) ? error.name : 'Error', ...(errorCodes.has(error?.code) ? { errorCode: error.code } : {}) };
+}
+export function logModuleError(req, event) {
+  (req?.log || logger).error({ event }, 'unexpected module failure');
+}
+// Current router mount prefixes are static; never use a dynamic base URL as a log field.
+const staticMounts = new Set(['', '/api/v1', '/api/v1/auth']);
+const errorRoutes = new WeakMap();
+function routeTemplate(mount, route) {
+  return staticMounts.has(mount) && typeof route?.path === 'string'
+    ? mount + route.path : 'unmatched-or-middleware';
+}
+// Express restores baseUrl while propagating errors out of mounted routers.
+// Capture only a declared mount and matched route template, never a request URL.
+export function captureRouterErrors(router, mount) {
+  if (!staticMounts.has(mount)) throw new Error('Unknown static router mount');
+  return (req, res, next) => {
+    const previous = req.route;
+    return router(req, res, error => {
+      if (error) {
+        errorRoutes.set(req, routeTemplate(mount, req.route === previous ? undefined : req.route));
+      }
+      return next(error);
+    });
+  };
+}
 const methods = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 
 export function requestLogging(parent = logger) {
@@ -41,7 +71,8 @@ export function requestLogging(parent = logger) {
       const status = res.statusCode;
       const method = methods.has(req.method) ? req.method : 'OTHER';
       // Only an Express route template, never req.url, originalUrl, query, params or headers.
-      const route = typeof req.route?.path === 'string' ? req.route.path : 'unmatched-or-middleware';
+      const base = (req.baseUrl || '').toLowerCase();
+      const route = errorRoutes.get(req) ?? routeTemplate(base, req.route);
       const aborted = !res.writableFinished;
       const fields = { event: 'http_request', method, route, statusCode: status, durationMs: Math.round(performance.now() - start), aborted };
       const level = status >= 500 ? 'error' : status >= 400 || aborted ? 'warn' : 'info';

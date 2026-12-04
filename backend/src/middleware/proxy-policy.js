@@ -14,8 +14,8 @@ export function loadProxyPolicy(env = process.env) {
 }
 
 export function publicAuthGate(policy) {
-  return (_req, res, next) => {
-    if (policy.publicAuth) return next();
+  return (req, res, next) => {
+    if (policy.publicAuth || (req.method === 'POST' && req.path?.toLowerCase().replace(/\/+$/, '') === '/logout')) return next();
     res.set('Cache-Control', 'no-store');
     return res.status(503).json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Public authentication is not enabled.', details: null } });
   };
