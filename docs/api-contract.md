@@ -154,6 +154,8 @@ Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đ�
 
 #### Auth request/response examples
 
+Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoảng trắng và chuyển chữ thường); `password` tối đa 128 ký tự, khi đăng ký hoặc tạo Staff cần tối thiểu 8 ký tự gồm chữ hoa, chữ thường và chữ số. Vi phạm trả `400 VALIDATION_ERROR`. `login`, `refresh`, `logout` trả `403 FORBIDDEN_ORIGIN` khi `Origin`/`Referer` không khớp `FRONTEND_ORIGIN`.
+
 `POST /api/v1/auth/register`
 
 ```json
@@ -225,7 +227,7 @@ Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đ�
 {
   "error": {
     "code": "UNAUTHORIZED",
-    "message": "Refresh token không hợp lệ hoặc đã hết hạn.",
+    "message": "Invalid credentials or refresh token",
     "details": null
   }
 }
@@ -449,7 +451,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 ### 4.1. Tạo Booking Khóa Ghế (`POST /api/v1/bookings`)
 
-- **Xác thực:** Customer gửi Bearer JWT; shared A-07 `authenticate` xác thực chữ ký rồi đọc lại `users` để kiểm tra tài khoản còn tồn tại, role hiện tại và `authorization_version` khớp token. JWT stale khi tài khoản bị xóa hoặc role/version thay đổi trả `401`; lỗi truy vấn authorization trả `503 AUTH_DATABASE_UNAVAILABLE`. Guest không gửi JWT và phải cung cấp đủ `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone`. JWT có mặt nhưng không hợp lệ không được hạ cấp thành Guest.
+- **Xác thực:** Customer gửi Bearer JWT; shared A-07 `authenticate` xác thực chữ ký rồi đọc lại `users` để kiểm tra tài khoản còn tồn tại, `email_verified = true`, role hiện tại và `authorization_version` khớp token. JWT của tài khoản chưa xác minh email, bị xóa hoặc đã đổi role/version trả `401`; lỗi truy vấn authorization trả `503 AUTH_DATABASE_UNAVAILABLE`. Guest không gửi JWT và phải cung cấp đủ `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone`. JWT có mặt nhưng không hợp lệ không được hạ cấp thành Guest.
 - **Headers:** `Idempotency-Key` bắt buộc là UUID. Retry cùng key và payload/owner trả lại đúng booking; cùng key nhưng payload khác trả `409 IDEMPOTENCY_CONFLICT`.
 - Client chỉ gửi `showtimeId`, `seatIds`, `combos` (ID và quantity) cùng `guestInfo` khi là Guest. Các trường `totalAmountVnd`, `unitPriceVnd`, `priceVnd` không được schema chấp nhận.
 - **Request Body:**

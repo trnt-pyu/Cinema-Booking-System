@@ -1,0 +1,18 @@
+✔ isolated local config and cloud HTTPS (1.8302ms)
+✔ migration policy defaults to auto and supports explicit verify-only startup (0.2433ms)
+✔ preview does not allow auth, ticket lookup, private routes or mutations (0.4805ms)
+✔ Role A preview rejects Auth and private APIs for all common HTTP methods (0.1896ms)
+✔ Role A cloud origin and separate secrets validation fail closed (0.4292ms)
+✔ SPA fallback never masks APIs, internal routes, docs or missing assets (0.2748ms)
+✔ public bundle check rejects exact runtime secrets and forbidden files (12.1919ms)
+✔ Role B: public catalog case-insensitive allowlist and fail-closed dispatch (0.6945ms)
+✔ Role B: cloud DB name must match explicit dedicated name; local guard preserved (0.5891ms)
+✔ Role B: bundle rejects source maps, database password and symlink/junction (20.3886ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 138.2108

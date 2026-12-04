@@ -135,6 +135,27 @@ describe('authenticate + requireRole (RBAC at the backend)', () => {
     expect(res.body.error.code).toBe('AUTH_DATABASE_UNAVAILABLE');
   });
 
+  it('rejects a valid token for an unverified account', async () => {
+    const a = express();
+    a.locals.jwtSecret = TEST_JWT_SECRET;
+    a.locals.db = () => ({
+      where: () => ({
+        first: async () => ({
+          role: 'admin',
+          email_verified: false,
+          authorization_version: 0,
+        }),
+      }),
+    });
+    a.post('/admin-only', authenticate, requireRole('admin'), (_req, res) => res.json({ ok: true }));
+    const token = await makeToken({ role: 'admin' });
+    const response = await request(a)
+      .post('/admin-only')
+      .set('Authorization', `Bearer ${token}`);
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
+  });
+
   it('returns 503 if the account lookup fails', async () => {
     const a = app();
     a.locals.db = () => ({ where: () => ({ first: async () => { throw new Error('database offline'); } }) });
@@ -183,6 +204,17 @@ describe('optionalAuthenticate', () => {
     expect((await request(app).get('/optional').set('Authorization', `Bearer ${await makeToken({ role: 'customer' })}`)).status).toBe(401);
     expect((await request(app).get('/optional').set('Authorization', `Bearer ${await makeToken({ role: 'customer', authVersion: 1 })}`)).body.role).toBe('customer');
   });
+
+  it('rejects malformed Bearer headers even when the token itself is valid', async () => {
+    const app = express();
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    app.locals.db = () => ({ where: () => ({ first: async () => ({ role: 'customer', authorization_version: 1 }) }) });
+    app.get('/optional', optionalAuthenticate, (req, res) => res.json({ role: req.user?.role ?? 'guest' }));
+    const token = await makeToken({ role: 'customer', authVersion: 1 });
+    for (const header of [`Bearer ${token} extra`, `bearer ${token}`, `Bearer  ${token}`, 'Bearer', '']) {
+      expect((await request(app).get('/optional').set('Authorization', header)).status).toBe(401);
+    }
+  });
 });
 
 
@@ -215,3 +247,25 @@ describe('optionalAuthenticate (Guest fallback rules)', () => {
   });
 });
 
+describe('strict Bearer header parsing', () => {
+  it('rejects extra parts, lowercase schemes and extra whitespace', async () => {
+    const app = express();
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    app.locals.db = () => ({
+      where: () => ({
+        first: async () => ({
+          role: 'customer',
+          email_verified: true,
+          authorization_version: 1,
+        }),
+      }),
+    });
+    app.get('/optional', optionalAuthenticate, (req, res) => {
+      res.json({ role: req.user?.role ?? 'guest' });
+    });
+    const token = await makeToken({ role: 'customer', authVersion: 1 });
+    for (const header of [`Bearer ${token} extra`, `bearer ${token}`, `Bearer  ${token}`, 'Bearer', '']) {
+      expect((await request(app).get('/optional').set('Authorization', header)).status).toBe(401);
+    }
+  });
+});
