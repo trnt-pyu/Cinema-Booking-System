@@ -10,7 +10,11 @@ import { validationDetails } from '../../utils/validation.js';
 function getCustomer(req) {
   if (!req.user) return null;
   if (req.user.role !== 'customer') {
-    throw new BookingError(403, 'FORBIDDEN_ROLE', 'Chỉ Customer mới được phép thao tác Booking bằng tài khoản.');
+    throw new BookingError(
+      403,
+      'FORBIDDEN_ROLE',
+      'Chỉ Customer mới được phép thực hiện thao tác đặt chỗ.',
+    );
   }
   return { userId: req.user.userId, role: req.user.role };
 }
@@ -35,17 +39,6 @@ function logUnexpectedBookingError(event, error, req) {
 
 export async function createBookingHandler(req, res) {
   res.set('Cache-Control', 'no-store');
-  const parsed = createBookingSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Dữ liệu đặt vé không hợp lệ.',
-        details: validationDetails(parsed.error),
-      },
-    });
-  }
-
   const db = req.app.locals.db;
   if (!db) {
     return res.status(503).json({
@@ -55,6 +48,16 @@ export async function createBookingHandler(req, res) {
 
   try {
     const customer = getCustomer(req);
+    const parsed = createBookingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Dữ liệu đặt vé không hợp lệ.',
+          details: validationDetails(parsed.error),
+        },
+      });
+    }
     const idempotency = idempotencyKeySchema.safeParse(req.get('Idempotency-Key'));
     if (!idempotency.success) {
       return res.status(400).json({

@@ -60,6 +60,36 @@ async function fixture(seatCount = 3) {
   return { cinema, room, movie, showtime, seats };
 }
 
+async function coupleFixture() {
+  const data = await fixture(0);
+  const [firstSeat] = await db('seats').insert({
+    room_id: data.room.id,
+    row_label: 'C',
+    seat_number: 1,
+    seat_type: 'couple',
+  }).returning(['id']);
+  const [secondSeat] = await db('seats').insert({
+    room_id: data.room.id,
+    row_label: 'C',
+    seat_number: 2,
+    seat_type: 'couple',
+    couple_pair_id: firstSeat.id,
+  }).returning(['id']);
+  await db('seats').where({ id: firstSeat.id }).update({ couple_pair_id: secondSeat.id });
+  data.seats = [firstSeat.id, secondSeat.id];
+  await db('showtime_seats').insert(data.seats.map((seatId) => ({
+    showtime_id: data.showtime.id,
+    seat_id: seatId,
+    status: 'available',
+  })));
+  await db('prices').insert({
+    showtime_id: data.showtime.id,
+    seat_type: 'couple',
+    amount_vnd: 120000,
+  });
+  return data;
+}
+
 async function cleanup(data) {
   if (!data) return;
   const bookingIds = db('bookings')
@@ -157,6 +187,99 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
         'available',
       );
     } finally {
+      await cleanup(data);
+    }
+  });
+
+  await t.test('couple seats must be held atomically as a valid pair', async () => {
+    for (const blockedStatus of ['held', 'sold']) {
+      const data = await coupleFixture();
+      try {
+        const incomplete = await hold(data.showtime, [data.seats[0]]);
+        assert.equal(incomplete.status, 400);
+        assert.equal(incomplete.body.error.code, 'VALIDATION_ERROR');
+        assert.equal(
+          Number((await db('showtime_seats')
+            .where({ showtime_id: data.showtime.id, status: 'held' })
+            .count('* as count')
+            .first()).count),
+          0,
+        );
+
+        await db('showtime_seats')
+          .where({ showtime_id: data.showtime.id, seat_id: data.seats[1] })
+          .update({ status: blockedStatus });
+        const blocked = await hold(data.showtime, data.seats);
+        assert.equal(blocked.status, 409);
+        assert.equal(blocked.body.error.code, 'SEAT_ALREADY_HELD');
+        assert.equal(
+          (await db('showtime_seats')
+            .where({ showtime_id: data.showtime.id, seat_id: data.seats[0] })
+            .first()).status,
+          'available',
+        );
+
+        await db('showtime_seats')
+          .where({ showtime_id: data.showtime.id, seat_id: data.seats[1] })
+          .update({ status: 'available' });
+        const complete = await hold(data.showtime, data.seats);
+        assert.equal(complete.status, 201);
+        assert.equal(complete.body.data.totalAmountVnd, 240000);
+        assert.equal(
+          Number((await db('showtime_seats')
+            .where({ showtime_id: data.showtime.id, status: 'held' })
+            .count('* as count')
+            .first()).count),
+          2,
+        );
+      } finally {
+        await cleanup(data);
+      }
+    }
+  });
+
+  await t.test('returns explicit booking errors for showtime, room and price boundaries', async () => {
+    const data = await fixture(1);
+    let foreignRoom = null;
+    let foreignSeat = null;
+    try {
+      const missingShowtime = await hold({ id: randomUUID() }, data.seats);
+      assert.equal(missingShowtime.status, 404);
+      assert.equal(missingShowtime.body.error.code, 'SHOWTIME_NOT_FOUND');
+
+      [foreignRoom] = await db('rooms').insert({
+        cinema_id: data.cinema.id,
+        name: `C04 foreign room ${randomUUID()}`,
+      }).returning(['id']);
+      [foreignSeat] = await db('seats').insert({
+        room_id: foreignRoom.id,
+        row_label: 'Z',
+        seat_number: 1,
+        seat_type: 'standard',
+      }).returning(['id']);
+      const wrongRoom = await hold(data.showtime, [foreignSeat.id]);
+      assert.equal(wrongRoom.status, 404);
+      assert.equal(wrongRoom.body.error.code, 'SEAT_NOT_FOUND');
+
+      await db('prices').where({ showtime_id: data.showtime.id }).del();
+      const missingPrice = await hold(data.showtime, data.seats);
+      assert.equal(missingPrice.status, 409);
+      assert.equal(missingPrice.body.error.code, 'SEAT_PRICE_NOT_CONFIGURED');
+
+      await db('showtimes').where({ id: data.showtime.id }).update({ status: 'draft' });
+      const closedShowtime = await hold(data.showtime, data.seats);
+      assert.equal(closedShowtime.status, 409);
+      assert.equal(closedShowtime.body.error.code, 'SHOWTIME_NOT_OPEN');
+      assert.equal(
+        Number((await db('bookings')
+          .where({ showtime_id: data.showtime.id })
+          .count('* as count')
+          .first()).count),
+        0,
+      );
+    } finally {
+      if (foreignSeat) await db('seats').where({ id: foreignSeat.id }).del();
+      if (foreignRoom) await db('rooms').where({ id: foreignRoom.id }).del();
       await cleanup(data);
     }
   });
@@ -264,6 +387,28 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
         'available',
       );
     } finally {
+      await cleanup(data);
+    }
+  });
+
+  await t.test('release returns 503 when a supplied guest capability cannot be verified', async () => {
+    const data = await fixture(1);
+    const secret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
+    try {
+      const created = await hold(data.showtime, data.seats);
+      assert.equal(created.status, 201);
+      delete process.env.BOOKING_ACCESS_TOKEN_SECRET;
+      const released = await request(app)
+        .delete(`/api/v1/bookings/${created.body.data.bookingId}/hold`)
+        .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
+      assert.equal(released.status, 503);
+      assert.equal(released.body.error.code, 'BOOKING_ACCESS_UNAVAILABLE');
+      assert.equal(
+        (await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status,
+        'held',
+      );
+    } finally {
+      process.env.BOOKING_ACCESS_TOKEN_SECRET = secret;
       await cleanup(data);
     }
   });
@@ -391,6 +536,17 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
       );
       assert.equal(conflict.status, 409);
       assert.equal(conflict.body.error.code, 'IDEMPOTENCY_CONFLICT');
+
+      const conflictBeforeShowtimeLookup = await hold(
+        { id: randomUUID() },
+        data.seats,
+        key,
+      );
+      assert.equal(conflictBeforeShowtimeLookup.status, 409);
+      assert.equal(
+        conflictBeforeShowtimeLookup.body.error.code,
+        'IDEMPOTENCY_CONFLICT',
+      );
     } finally {
       await cleanup(data);
     }
@@ -423,7 +579,7 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
         .post('/api/v1/bookings')
         .set('Authorization', bearer({ userId: staffId, role: 'staff' }))
         .set('Idempotency-Key', randomUUID())
-        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+        .send({});
       assert.equal(wrongRole.status, 403);
       assert.equal(wrongRole.body.error.code, 'FORBIDDEN_ROLE');
 
