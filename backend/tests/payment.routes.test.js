@@ -85,6 +85,21 @@ describe('Payment API authorization and validation', () => {
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
   });
 
+  it('verifies Customer JWT statelessly before delegating live authorization to Core', async () => {
+    app.locals.db = () => {
+      throw new Error('Payment Service must not query the users table');
+    };
+    app.locals.coreClient = undefined;
+    const response = await request(app)
+      .post('/api/v1/payments/process')
+      .set('Authorization', bearer({ role: 'customer' }))
+      .set('Idempotency-Key', '55555555-5555-4555-8555-555555555558')
+      .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+
+    expect(response.status).toBe(503);
+    expect(response.body.error.code).toBe('CORE_CONFIRMATION_UNAVAILABLE');
+  });
+
   it('does not expose payment lookup to guests', async () => {
     const response = await request(app).get(`/api/v1/payments/${BOOKING_ID}`);
 
@@ -127,5 +142,29 @@ describe('Payment API authorization and validation', () => {
 
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe('SIMULATOR_DISABLED');
+  });
+
+  it('keeps the simulator disabled by default in development', async () => {
+    const previous = process.env.NODE_ENV;
+    const previousFlag = process.env.PAYMENT_SIMULATOR_ENABLED;
+    process.env.NODE_ENV = 'development';
+    delete process.env.PAYMENT_SIMULATOR_ENABLED;
+    try {
+      const developmentApp = createPaymentApp({ database: {} });
+      developmentApp.locals.jwtSecret = TEST_JWT_SECRET;
+      const response = await request(developmentApp)
+        .post('/api/v1/payments/process')
+        .set('Authorization', bearer({ role: 'customer' }))
+        .set('Idempotency-Key', '55555555-5555-4555-8555-555555555559')
+        .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+
+      expect(response.status).toBe(404);
+      expect(response.body.error.code).toBe('SIMULATOR_DISABLED');
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+      if (previousFlag === undefined) delete process.env.PAYMENT_SIMULATOR_ENABLED;
+      else process.env.PAYMENT_SIMULATOR_ENABLED = previousFlag;
+    }
   });
 });

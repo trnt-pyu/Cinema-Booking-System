@@ -243,12 +243,14 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   const releaseRaceBooking = await createBooking();
   const concurrentBooking = await createBooking();
   const guestBooking = await createBooking({ userId: null });
+  const refundBooking = await createBooking();
   const keySourceBooking = await createBooking();
   const conflictingKeyBooking = await createBooking();
   const unavailableBooking = await createBooking();
   const lostResponseBooking = await createBooking();
   const expiredFailedBooking = await createBooking();
   const customerAuth = bearer({ userId: customerId, role: 'customer' });
+  app.locals.internalApiKey = 'c06-integration-internal-api-key-for-ci-only';
 
   function processPayment(bookingId, {
     key = randomUUID(),
@@ -300,6 +302,32 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       'available',
     );
     assert.equal((await db('tickets').where({ booking_id: failedBooking })).length, 0);
+  });
+
+  await t.test('internal refund is idempotent and reuses refund:<paymentId>', async () => {
+    const paymentResponse = await processPayment(refundBooking);
+    assert.equal(paymentResponse.status, 200);
+    const paymentId = paymentResponse.body.data.paymentId;
+    const body = {
+      paymentId,
+      bookingId: refundBooking,
+      amountVnd: 85000,
+      reason: 'Customer cancellation before 120 minutes',
+    };
+    const send = () => request(app)
+      .post('/internal/v1/payments/refund')
+      .set('X-Internal-Api-Key', 'c06-integration-internal-api-key-for-ci-only')
+      .set('Idempotency-Key', `refund:${paymentId}`)
+      .send(body);
+
+    const first = await send();
+    const replay = await send();
+    assert.equal(first.status, 200);
+    assert.equal(replay.status, 200);
+    assert.equal(first.body.refundId, replay.body.refundId);
+    assert.equal(first.body.status, 'refunded');
+    assert.equal((await db('payment_refunds').where({ payment_id: paymentId })).length, 1);
+    assert.equal((await db('payments').where({ id: paymentId }).first()).status, 'refunded');
   });
 
   await t.test('failed Payment completes its outbox when the Booking expired before confirmation', async () => {

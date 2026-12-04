@@ -251,6 +251,41 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     assert.equal((await db('tickets').where({ booking_id: successful.bookingId })).length, 1);
   });
 
+  await t.test('a new Payment Event ID cannot reconfirm an already confirmed Booking', async () => {
+    const differentPaymentId = randomUUID();
+    const payment = await db('payments').where({ id: successful.paymentId }).first();
+    const payload = {
+      paymentId: differentPaymentId,
+      providerReference: payment.provider_reference,
+      status: 'succeeded',
+      amountVnd: 85000,
+      paidAt: new Date(payment.paid_at).toISOString(),
+    };
+    const body = JSON.stringify(payload);
+    const path = `/internal/v1/bookings/${successful.bookingId}/payment-result`;
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const response = await request(app)
+      .patch(path)
+      .set('X-Internal-Api-Key', 'c06-test-internal-api-key-at-least-32-bytes')
+      .set('X-Internal-Source', 'payment-service')
+      .set('X-Internal-Event-Id', differentPaymentId)
+      .set('X-Internal-Timestamp', timestamp)
+      .set('X-Internal-Signature', signInternalRequest({
+        body,
+        source: 'payment-service',
+        eventId: differentPaymentId,
+        timestamp,
+        method: 'PATCH',
+        path,
+      }, signingSecret))
+      .set('Content-Type', 'application/json')
+      .send(body);
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'BOOKING_NOT_PENDING');
+    assert.equal((await db('tickets').where({ booking_id: successful.bookingId })).length, 1);
+  });
+
   await t.test('failed payment cancels the Booking, releases held seats, and issues no Ticket', async () => {
     const response = await apply(failed);
     assert.equal(response.status, 200);

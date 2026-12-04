@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { authenticate, optionalAuthenticate } from '../../middleware/auth.middleware.js';
 import {
   getPaymentResultHandler,
   processPaymentHandler,
@@ -7,6 +6,8 @@ import {
 import {
   requirePaymentActor,
   requirePaymentCustomer,
+  authenticatePaymentStateless,
+  optionalAuthenticatePaymentStateless,
 } from './payment.auth.js';
 
 export const paymentRouter = Router();
@@ -16,5 +17,15 @@ paymentRouter.use((_req, res, next) => {
   next();
 });
 
-paymentRouter.post('/payments/process', optionalAuthenticate, requirePaymentActor, processPaymentHandler);
-paymentRouter.get('/payments/:bookingId', authenticate, requirePaymentCustomer, getPaymentResultHandler);
+paymentRouter.post(
+  '/payments/process',
+  optionalAuthenticatePaymentStateless,
+  requirePaymentActor,
+  processPaymentHandler,
+);
+paymentRouter.get(
+  '/payments/:bookingId',
+  authenticatePaymentStateless,
+  requirePaymentCustomer,
+  getPaymentResultHandler,
+);

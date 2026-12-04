@@ -26,7 +26,11 @@ const paymentAccessSchema = z.object({
   operation: z.enum(['process', 'access']),
   simulateOutcome: z.enum(['succeeded', 'failed']).nullable().optional(),
   actor: z.discriminatedUnion('type', [
-    z.object({ type: z.literal('customer'), userId: z.uuid() }),
+    z.object({
+      type: z.literal('customer'),
+      userId: z.uuid(),
+      authVersion: z.number().int().nonnegative(),
+    }),
     z.object({ type: z.literal('guest'), bookingId: z.uuid() }),
   ]),
 });

@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { paymentRouter } from './modules/payment/payment.routes.js';
+import { paymentRefundRouter } from './modules/payment/payment.refund.routes.js';
 
 export function createPaymentApp({
   database,
@@ -9,6 +10,7 @@ export function createPaymentApp({
   jwtSecret,
   bookingAccessTokenSecret,
   paymentSimulatorEnabled,
+  internalApiKey,
 } = {}) {
   const app = express();
   app.locals.db = database;
@@ -16,6 +18,7 @@ export function createPaymentApp({
   app.locals.jwtSecret = jwtSecret;
   app.locals.bookingAccessTokenSecret = bookingAccessTokenSecret;
   app.locals.paymentSimulatorEnabled = paymentSimulatorEnabled;
+  app.locals.internalApiKey = internalApiKey;
 
   app.disable('x-powered-by');
   app.use(helmet());
@@ -39,6 +42,7 @@ export function createPaymentApp({
     }
     return next(error);
   });
+  app.use(paymentRefundRouter);
 
   app.get('/api/v1/health', (_req, res) => {
     res.json({ status: 'ok', service: 'cinema-payment', phase: 'foundation' });
@@ -59,12 +63,28 @@ export function createPaymentApp({
   api.use(paymentRouter);
   app.use('/api/v1', api);
   app.use((_req, res) => {
+    res.set('Cache-Control', 'no-store');
     res.status(404).json({
       error: {
         code: 'RESOURCE_NOT_FOUND',
         message: 'Endpoint not found.',
         details: null,
       },
+    });
+  });
+  app.use((error, req, res, _next) => {
+    if (res.headersSent) {
+      res.destroy();
+      return;
+    }
+    res.set('Cache-Control', 'no-store');
+    if (req.log?.error) {
+      req.log.error({ event: 'payment_request_failed' }, 'unexpected payment request failure');
+    } else {
+      console.error('Payment request failed:', error?.name || 'INTERNAL_SERVER_ERROR');
+    }
+    return res.status(500).json({
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
     });
   });
   return app;

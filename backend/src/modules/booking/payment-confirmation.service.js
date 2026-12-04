@@ -119,11 +119,6 @@ export async function applyPaymentResult(trx, result) {
 
   validatePaymentResult(booking, result);
 
-  if (booking.status === 'confirmed' && result.status === 'succeeded') {
-    const issued = await issueTicketsForConfirmedBooking(trx, booking.id);
-    return createConfirmationResult(booking, issued);
-  }
-
   if (['cancelled', 'expired'].includes(booking.status) && result.status === 'failed') {
     return { bookingId: booking.id, status: 'cancelled', ticketsIssued: 0, tickets: [] };
   }
@@ -195,6 +190,23 @@ export async function getPaymentEligibility(trx, {
     .first(['id', 'user_id', 'status', 'total_amount_vnd', 'showtime_id']);
   if (!booking) {
     throw new PaymentConfirmationError('BOOKING_NOT_FOUND', 'Booking does not exist', 404);
+  }
+  if (actor?.type === 'customer') {
+    const user = await trx('users')
+      .where({ id: actor.userId })
+      .first(['role', 'email_verified', 'authorization_version']);
+    if (
+      !user
+      || user.role !== 'customer'
+      || user.email_verified === false
+      || Number(user.authorization_version ?? 0) !== actor.authVersion
+    ) {
+      throw new PaymentConfirmationError(
+        'UNAUTHORIZED',
+        'Customer authorization is no longer valid',
+        401,
+      );
+    }
   }
   const ownsBooking = actor?.type === 'customer'
     ? booking.user_id?.toLowerCase() === actor.userId?.toLowerCase()

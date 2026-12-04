@@ -77,6 +77,8 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `403 Forbidden`     | `FORBIDDEN_ORIGIN`            | Header `Origin`/`Referer` không khớp `FRONTEND_ORIGIN` trên endpoint Auth cookie.  |
 | `403 Forbidden`     | `FORBIDDEN_CINEMA_SCOPE`      | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
 | `403 Forbidden`     | `FORBIDDEN_ROLE`              | Vai trò người dùng không có quyền truy cập endpoint này.                           |
+| `403 Forbidden`     | `BOOKING_FORBIDDEN`           | Tài khoản không sở hữu Booking trong luồng Payment.                                 |
+| `404 Not Found`     | `SIMULATOR_DISABLED`          | Payment simulator bị tắt hoặc không được bật tường minh trong môi trường.          |
 | `404 Not Found`     | `RESOURCE_NOT_FOUND`          | Tài nguyên không tồn tại (`MOVIE_NOT_FOUND`, `SHOWTIME_NOT_FOUND`, etc.).          |
 | `404 Not Found`     | `TICKET_NOT_FOUND`            | Credential vé không tồn tại hoặc đã bị thu hồi.                                    |
 | `409 Conflict`      | `CONFLICT`                    | Tài nguyên hoặc email đăng ký đã tồn tại.                                          |
@@ -88,6 +90,8 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `409 Conflict`      | `SHOWTIME_NOT_ELIGIBLE`       | Suất chiếu không đủ điều kiện soát vé.                                             |
 | `409 Conflict`      | `CANCELLATION_IN_PROGRESS`    | Cancellation intent đang chặn soát vé.                                             |
 | `409 Conflict`      | `IDEMPOTENCY_CONFLICT`        | Header `Idempotency-Key` gửi lên với payload khác so với yêu cầu trước đó.         |
+| `409 Conflict`      | `PAYMENT_IN_PROGRESS`         | Cùng Idempotency-Key đã có giao dịch đang xử lý.                                    |
+| `409 Conflict`      | `PAYMENT_ALREADY_PROCESSED`   | Booking đã có một giao dịch thanh toán terminal không thể tạo lại.                 |
 | `409 Conflict`      | `RESOURCE_IN_USE`             | Không thể xóa/sửa tài nguyên đang được tham chiếu (rạp còn phòng, phòng còn lịch chiếu, ghế đã dùng). |
 | `410 Gone`          | `LOOKUP_VERIFICATION_REQUIRED` | Endpoint `GET /api/v1/tickets/lookup` đã ngừng hỗ trợ; cần xác minh OTP qua `POST`. |
 | `413 Payload Large` | `PAYLOAD_TOO_LARGE`           | Kích thước request body vượt quá giới hạn cho phép (`100kb`).                      |
@@ -363,7 +367,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   - Trong transaction, khóa Booking rồi khóa tất cả `showtime_seats`; chỉ tiếp tục nếu Booking còn `pending` và mọi ghế đều `held`, `held_by_booking_id` trỏ đến Booking này, `hold_expires_at > NOW()`.
   - Nếu `status = "succeeded"`: Payment Service lưu thời điểm xác nhận giao dịch vào `payments.paid_at`; Core Service nhận thời điểm này qua `paidAt`, đổi Booking sang `confirmed`, cập nhật `showtime_seats` thành `sold`, tạo bản ghi `tickets` và sinh mã QR.
   - Nếu `status = "failed"`: Đổi Booking sang `cancelled` và mở khóa ghế về `available`.
-- **Response:** `200 OK` `{ "bookingId": "...", "status": "confirmed", "ticketsIssued": 2 }` khi thành công; khi thất bại, `status` là `cancelled` và `ticketsIssued` là `0`.
+- **Response:** `200 OK` `{ "bookingId": "...", "status": "confirmed", "ticketsIssued": 2, "confirmedBooking": { ... } }` khi thành công; khi thất bại, `status` là `cancelled` và `ticketsIssued` là `0`.
 - Trường `paidAt` trong kết quả thanh toán lấy từ `payments.paid_at`, do Payment Service ghi nhận khi xác nhận giao dịch thành công; với thanh toán đang chờ hoặc thất bại, giá trị là `null`. Core Service không ghi trực tiếp vào bảng `payments`.
 - Trước khi tạo hoặc đọc Payment, Payment Service gọi
   `POST /internal/v1/bookings/:id/payment-access` với API key/HMAC để Core xác
@@ -537,7 +541,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Recovery bền vững:** Payment và confirmation outbox commit trong cùng transaction. Payment Service retry theo `eventId = paymentId`, không tạo Payment/Ticket thứ hai; worker tự khôi phục các outbox chưa hoàn tất sau restart. Lỗi mạng/không rõ kết quả giữ `pending`, còn rejection khóa ghế definitively được bồi hoàn qua một `payment_refunds` có `refund_idempotency_key = refund:<paymentId>`.
 - **Internal callback signing:** Core yêu cầu `X-Internal-Api-Key` và HMAC-SHA256 của đúng raw body qua `X-Internal-Event-Id`, `X-Internal-Timestamp` (tolerance 300 giây) và `X-Internal-Signature`. Replay receipt và Core effects commit cùng transaction; cùng Event ID/payload được trả kết quả đã lưu, payload xung đột trả 409.
 - **Credential boundary:** Internal callback chỉ trả `bookingId`, `status`, `ticketsIssued`, `confirmedBooking`; raw QR/manual credential không đi qua Payment Service và response internal luôn `no-store`.
-- **Xác thực xử lý thanh toán:** Customer gửi Bearer JWT và chỉ được thanh toán booking thuộc về tài khoản. Payment đối chiếu account hiện tại, role, session và `authorization_version`; token cũ bị từ chối ngay cả khi role bị đổi rồi khôi phục. Guest gửi `X-Guest-Checkout-Token` nhận trong response tạo booking; token phải gắn đúng `bookingId`, scope `payment:process`, còn hạn và không chứa PII. `GET /api/v1/payments/:bookingId` chỉ cho Customer đã xác thực/sở hữu booking.
+- **Xác thực xử lý thanh toán:** Customer gửi Bearer JWT và chỉ được thanh toán booking thuộc về tài khoản. Payment xác minh chữ ký/token claim nhưng không đọc bảng user; Core đối chiếu live account, role, `email_verified` và `authorization_version` qua `/internal/v1/bookings/:id/payment-access`. Token cũ bị từ chối ngay cả khi role bị đổi rồi khôi phục. Guest gửi `X-Guest-Checkout-Token` nhận trong response tạo booking; token phải gắn đúng `bookingId`, scope `payment:process`, còn hạn và không chứa PII. `GET /api/v1/payments/:bookingId` chỉ cho Customer đã xác thực/sở hữu booking.
 - **Tính lũy nghiệm:** Header `Idempotency-Key` là bắt buộc và có giá trị duy nhất. Gửi lại cùng key và cùng `bookingId`, `paymentMethod`, `simulateOutcome` sẽ nhận kết quả ban đầu; nếu payload khác, trả `409 IDEMPOTENCY_CONFLICT`.
 - `paymentMethod` hiện chỉ chấp nhận `simulator_card`; simulator mặc định bật ngoài production và phải tắt trong production (`PAYMENT_SIMULATOR_ENABLED=false`). Kết quả giả lập `failed` vẫn trả `200` với `status: "failed"` sau khi Booking bị hủy và các ghế giữ được giải phóng.
 - **Quyền thanh toán:** Customer phải gửi JWT hợp lệ và là chủ booking. Guest phải gửi `X-Guest-Checkout-Token` nhận từ `POST /bookings`; token gắn `bookingId`, có hạn đến `holdExpiresAt` và được ký HMAC-SHA256 bằng secret dùng chung Core/Payment.
