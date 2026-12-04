@@ -242,6 +242,18 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
         .delete(`/api/v1/bookings/${bookingId}/hold`);
       assert.equal(forbidden.status, 403);
 
+      const configuredSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
+      try {
+        delete process.env.BOOKING_ACCESS_TOKEN_SECRET;
+        const unavailable = await request(app)
+          .delete(`/api/v1/bookings/${bookingId}/hold`)
+          .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
+        assert.equal(unavailable.status, 503);
+        assert.equal(unavailable.body.error.code, 'BOOKING_ACCESS_UNAVAILABLE');
+      } finally {
+        process.env.BOOKING_ACCESS_TOKEN_SECRET = configuredSecret;
+      }
+
       const released = await request(app)
         .delete(`/api/v1/bookings/${bookingId}/hold`)
         .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);

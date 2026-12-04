@@ -497,7 +497,7 @@ sequenceDiagram
     APIB-->>B: 409 SEAT_ALREADY_HELD
 ```
 
-### 5.1.1. Xử lý thiếu `showtime_seats`
+### 5.1.2. Xử lý thiếu `showtime_seats`
 
 SeatMap trả HTTP 500 và ghi sự kiện `seat_map_unexpected_error`, không tự tạo ghế. Nhân viên vận hành lấy UUID suất chiếu từ báo cáo sự cố, kiểm tra log/giám sát và sao lưu trước khi sửa; không ghi thông tin khách hoặc token vào log. Trong `psql`, đặt biến `showtime_id` là UUID đã xác minh rồi dùng truy vấn chỉ đọc:
 
