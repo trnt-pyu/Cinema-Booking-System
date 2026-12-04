@@ -37,6 +37,18 @@ describe('cinema administration', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/v1/cinemas', expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer access' }), body: JSON.stringify({ name: 'Rạp mới', address: 'Hà Nội' }) })));
   });
+  it('renders stored cinema markup as text, not HTML', async () => {
+    const payload = '<img src=x onerror=alert(1)>';
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (url.endsWith('/auth/login')) return json({ accessToken: 'access', userId: '1', expiresIn: 900 });
+      if (url.endsWith('/users/me')) return json({ id: 'admin', email: 'admin@example.com', role: 'admin' });
+      return { ok: true, json: async () => ({ data: [{ id: 'c1', name: payload, address: '<script>alert(1)</script>' }], pagination: { totalPages: 1 } }) };
+    }));
+    const { container } = setup('cinemas'); await signIn();
+    expect(await screen.findByText(payload)).toBeTruthy();
+    expect(screen.getByText('<script>alert(1)</script>', { exact: false })).toBeTruthy();
+    expect(container.querySelector('img, script')).toBeNull();
+  });
   it('confirms cinema deletion through the shared dialog', async () => {
     const fetch = vi.fn(async (url, options = {}) => {
       if (url.endsWith('/auth/login')) return json({ accessToken: 'access', userId: '1', expiresIn: 900 });

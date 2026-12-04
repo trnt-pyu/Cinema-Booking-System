@@ -1,0 +1,37 @@
+UTC: 2026-11-29T12:51:16.329Z
+HEAD: a7990c439e70173aa34868ebea44b966519266b4
+Git index tree: 729a2c8eb46a3b40b0259793435814e14f89dda4
+From https://github.com/trnt-pyu/Cinema-Booking-System
+   a990191..3d71e0d  feat/A-07-user-management-rbac -> origin/feat/A-07-user-management-rbac
+Main SHA: d5d6a6c3496ededb7aafde01a6cc9765f5145f3b
+Simulated integrated tree: 19c5201068b26a3300dbf5fedfc546007ef6d796
+.dockerignore                     |   1 +
+ .github/workflows/staging.yml     |  44 +++--------
+ README.md                         |  14 ++--
+ deploy/staging/.env.example       |   1 +
+ deploy/staging/Dockerfile         |   2 +-
+ deploy/staging/config.mjs         |   4 +-
+ deploy/staging/config.test.mjs    |  19 +++++
+ deploy/staging/db-maintenance.mjs |  54 +++++++++++++
+ deploy/staging/db-qa.mjs          | 125 +++++++++++++++++++++++++++++
+ deploy/staging/local-qa.mjs       | 162 ++++++++++++++++++++++++--------------
+ deploy/staging/server.mjs         |   7 +-
+ docker-compose.staging.yml        |   1 +
+ docs/deployment.md                |  37 ++++++++-
+ docs/evidence/D-08/README.md      |  19 +++++
+ 14 files changed, 388 insertions(+), 102 deletions(-)
+M  .dockerignore
+M  .github/workflows/staging.yml
+M  README.md
+M  deploy/staging/.env.example
+M  deploy/staging/Dockerfile
+M  deploy/staging/config.mjs
+M  deploy/staging/config.test.mjs
+A  deploy/staging/db-maintenance.mjs
+A  deploy/staging/db-qa.mjs
+M  deploy/staging/local-qa.mjs
+M  deploy/staging/server.mjs
+M  docker-compose.staging.yml
+M  docs/deployment.md
+M  docs/evidence/D-08/README.md
+PASS FINAL STAGED DIFF AND MERGE SIMULATION (not integrated runtime tests)
