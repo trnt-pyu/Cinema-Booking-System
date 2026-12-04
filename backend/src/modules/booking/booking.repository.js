@@ -4,6 +4,7 @@ import {
 } from 'node:crypto';
 import {
   createGuestCheckoutToken,
+  isGuestCheckoutTokenSecretConfigured,
   verifyGuestCheckoutToken,
 } from '../payment/guest-checkout-token.js';
 import { BookingError } from './booking.service.js';
@@ -129,6 +130,17 @@ export class BookingRepository {
   }
 
   verifyGuestCheckoutToken(token, bookingId, now) {
+    if (
+      token !== undefined
+      && token !== null
+      && !isGuestCheckoutTokenSecretConfigured(this.bookingAccessTokenSecret)
+    ) {
+      throw new BookingError(
+        503,
+        'BOOKING_ACCESS_UNAVAILABLE',
+        'Guest checkout chưa được cấu hình.',
+      );
+    }
     const claims = verifyGuestCheckoutToken(token, {
       secret: this.bookingAccessTokenSecret,
       now: now.getTime(),
