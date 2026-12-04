@@ -235,3 +235,26 @@ describe('optionalAuthenticate (Guest fallback rules)', () => {
     }
   });
 });
+
+describe('strict Bearer header parsing', () => {
+  it('rejects extra parts, lowercase schemes and extra whitespace', async () => {
+    const app = express();
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    app.locals.db = () => ({
+      where: () => ({
+        first: async () => ({
+          role: 'customer',
+          email_verified: true,
+          authorization_version: 1,
+        }),
+      }),
+    });
+    app.get('/optional', optionalAuthenticate, (req, res) => {
+      res.json({ role: req.user?.role ?? 'guest' });
+    });
+    const token = await makeToken({ role: 'customer', authVersion: 1 });
+    for (const header of [`Bearer ${token} extra`, `bearer ${token}`, `Bearer  ${token}`, 'Bearer', '']) {
+      expect((await request(app).get('/optional').set('Authorization', header)).status).toBe(401);
+    }
+  });
+});

@@ -262,6 +262,10 @@ Test dùng nhiều kết nối PostgreSQL và HTTP request để kiểm tra:
 - release/replay sau hết hạn giữ nguyên trạng thái persisted cho đến cleanup thành công; invalid guest capability và Bearer không giải phóng hold;
 - price update đồng thời và booking tuần tự hóa khi chụp giá; product trùng, giá âm và tổng vượt giới hạn bị từ chối.
 
+Suite A-08 `tests/integration/a08.security-check.mjs` được chạy trong
+`npm run test:integration` để bảo toàn strict Bearer parsing, secret redaction,
+parameterized data handling và stored-XSS response safety sau khi đồng bộ Auth.
+
 Kết quả chạy local trên candidate sau merge, liên kết CI lịch sử và giới hạn kiểm chứng:
 [evidence C-04](evidence/C-04/README.md). Cần chạy lại CI và xin review trên commit
 được push; kết quả local không thay thế nghiệm thu PR.
