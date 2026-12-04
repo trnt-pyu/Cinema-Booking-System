@@ -295,6 +295,7 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `booking_seats` (`id`, `booking_id`, `showtime_seat_id`, `unit_price_vnd`, `UNIQUE(booking_id, showtime_seat_id)`).
    - Khởi tạo bảng `payments` (`id`, `booking_id`, `amount_vnd`, `status`, `provider_reference`, timestamps).
    - Khởi tạo bảng `products` (`id`, `name`, `price_vnd`) và `booking_items` (`id`, `booking_id`, `product_id`, `quantity`, `unit_price_vnd`). C-05 bổ sung `CHECK (price_vnd >= 0)` cho Product; `price_vnd` không được null và âm bị database từ chối.
+   - Migration C-05 kiểm tra dữ liệu hiện hữu trước khi thêm constraint. Nếu đã có `price_vnd < 0`, migration dừng với thông báo yêu cầu remediation thủ công; không tự sửa hoặc xóa dữ liệu nghiệp vụ.
 
 5. **`20261111000400_ticket.cjs` (Role D):**
    - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `qr_token_hash`, `status`, `issued_at`, `checked_in_at`).
