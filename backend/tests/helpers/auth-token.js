@@ -7,7 +7,6 @@ export const TEST_JWT_SECRET = 'test-only-jwt-secret-for-role-b';
 
 const testUsers = new Map();
 const testAssignments = new Map();
-
 /**
  * Ký access token HS256 cùng định dạng với auth.service.js (Role A) – chỉ dùng cho test.
  * Giữ đồng bộ để các test Role B/C/D dùng trực tiếp; thêm iss/aud như token thật.
@@ -47,10 +46,7 @@ export function signTestToken(
     aud: JWT_AUDIENCE,
     exp: Math.floor(Date.now() / 1000) + expiresInSeconds,
   });
-  const signature = crypto
-    .createHmac('sha256', secret)
-    .update(`${header}.${payload}`)
-    .digest('base64url');
+  const signature = crypto.createHmac('sha256', secret).update(`${header}.${payload}`).digest('base64url');
   return `${header}.${payload}.${signature}`;
 }
 

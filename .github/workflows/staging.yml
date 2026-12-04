@@ -1,0 +1,29 @@
+name: D-08 staging image
+'on':
+  pull_request:
+  push:
+    branches: [main, feat/D-08-cloud-staging]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  staging-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Isolated PostgreSQL, production image and restart regression
+        run: |
+          set -euo pipefail
+          node deploy/staging/local-qa.mjs "$RUNNER_TEMP/d08-db-review.txt"
+      - name: Upload actual D-08 QA report
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d08-db-review
+          path: ${{ runner.temp }}/d08-db-review.txt
+          if-no-files-found: error
+          retention-days: 7

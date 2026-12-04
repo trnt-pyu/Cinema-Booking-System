@@ -65,13 +65,12 @@ export async function authenticate(req, res, next) {
     return sendError(res, 503, 'AUTH_NOT_CONFIGURED', 'Dịch vụ xác thực chưa được cấu hình.');
   }
 
-  const authHeader = req.headers.authorization || '';
-  const match = /^Bearer (\S+)$/.exec(authHeader);
-  if (!match) {
+  const token = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1];
+  if (!token) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Thiếu access token hoặc token không hợp lệ.');
   }
 
-  const user = await verifyAccessToken(match[1], secret);
+  const user = await verifyAccessToken(token, secret);
   if (!user) {
     return sendError(res, 401, 'UNAUTHORIZED', 'Access token không hợp lệ hoặc đã hết hạn.');
   }

@@ -1,11 +1,17 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { signTestToken, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
+const require = createRequire(import.meta.url);
+const productPriceMigration = require(
+  '../../db/migrations/20261203000100_product_price_check.cjs',
+);
+const rollbackSentinel = new Error('C05_MIGRATION_ROLLBACK');
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection) throw new Error('TEST_DATABASE_URL must point to dedicated cinema_test');
 if (decodeURIComponent(new URL(connection).pathname.slice(1)) !== 'cinema_test') {
@@ -46,6 +52,52 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
     if (originalBookingSecret === undefined) delete process.env.BOOKING_ACCESS_TOKEN_SECRET;
     else process.env.BOOKING_ACCESS_TOKEN_SECRET = originalBookingSecret;
     await db.destroy();
+  });
+
+  await t.test('product price migration accepts existing valid data and blocks negative prices', async () => {
+    const schema = `c05_price_${randomUUID().replaceAll('-', '')}`;
+    try {
+      await db.transaction(async (trx) => {
+        await trx.raw('CREATE SCHEMA ??', [schema]);
+        await trx.raw('SET LOCAL search_path TO ??', [schema]);
+        await trx.schema.createTable('products', (table) => {
+          table.uuid('id').primary();
+          table.string('name', 255).notNullable();
+          table.integer('price_vnd').notNullable();
+        });
+        const existingId = randomUUID();
+        await trx('products').insert({
+          id: existingId,
+          name: 'Existing valid product',
+          price_vnd: 49000,
+        });
+
+        await productPriceMigration.up(trx);
+        assert.equal(
+          (await trx('products').where({ id: existingId }).first()).price_vnd,
+          49000,
+        );
+        await assert.rejects(
+          () => trx.transaction((savepoint) => savepoint('products')
+            .where({ id: existingId })
+            .update({ price_vnd: -1 })),
+          (error) => error.code === '23514',
+        );
+        await productPriceMigration.down(trx);
+        await trx('products').insert({
+          id: randomUUID(),
+          name: 'Legacy invalid product',
+          price_vnd: -1,
+        });
+        await assert.rejects(
+          () => productPriceMigration.up(trx),
+          /manual remediation of negative products\.price_vnd/,
+        );
+        throw rollbackSentinel;
+      });
+    } catch (error) {
+      if (error !== rollbackSentinel) throw error;
+    }
   });
 
   [cinema] = await db('cinemas').insert({

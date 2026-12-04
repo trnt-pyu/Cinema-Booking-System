@@ -311,6 +311,7 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `booking_seats` (`id`, `booking_id`, `showtime_seat_id`, `unit_price_vnd`, `UNIQUE(booking_id, showtime_seat_id)`).
    - Khởi tạo bảng `payments` (`id`, `booking_id`, `amount_vnd`, `status`, `provider_reference`, timestamps).
    - Khởi tạo bảng `products` (`id`, `name`, `price_vnd`) và `booking_items` (`id`, `booking_id`, `product_id`, `quantity`, `unit_price_vnd`). C-05 bổ sung `CHECK (price_vnd >= 0)` cho Product; `price_vnd` không được null và âm bị database từ chối.
+   - Migration C-05 kiểm tra dữ liệu hiện hữu trước khi thêm constraint. Nếu đã có `price_vnd < 0`, migration dừng với thông báo yêu cầu remediation thủ công; không tự sửa hoặc xóa dữ liệu nghiệp vụ.
 
 5. **`20261111000400_ticket.cjs` (Role D):**
    - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `qr_token_hash`, `status`, `issued_at`, `checked_in_at`).
@@ -480,7 +481,7 @@ exports.down = async function (knex) {
 - Transaction khóa dòng `showtimes` trước, xác nhận `on_sale` và `starts_at > clock_timestamp()`, sau đó khóa Booking hết hạn và các `showtime_seats`. Cleanup, tạo hold, replay và release sắp xếp các hàng `showtime_seats` theo ID; cleanup cũng sắp xếp Booking theo ID. Hai request giữ cùng suất/ghế được tuần tự hóa; transaction thắng giữ ghế, transaction sau quan sát trạng thái `held` và trả `409 SEAT_ALREADY_HELD`.
 - Transaction khóa các hàng `prices` và `products` liên quan theo ID trước khi chụp giá và ghi Booking. Việc cập nhật giá hàng đó phải chờ transaction; nếu cập nhật hoàn tất trước, hold dùng giá mới. Tổng tiền phải là số nguyên không âm trong giới hạn PostgreSQL `integer`; combo không được lặp product ID. Database bảo toàn `products.price_vnd >= 0`, còn application kiểm tra tổng và giá Seat trước khi ghi. Bất kỳ lỗi nào cũng rollback Booking, `booking_seats`, `booking_items` và trạng thái ghế.
 - `Idempotency-Key` được lưu duy nhất cùng SHA-256 fingerprint của payload/owner. Retry cùng key và payload trả lại booking; key tái sử dụng cho payload khác trả `409 IDEMPOTENCY_CONFLICT`.
-- Customer Bearer chỉ được dùng sau khi JWT được xác minh và `users` hiện tại vẫn tồn tại, `email_verified = true`, `role = customer` đồng thời khớp role trong token. Access token mới gắn `sessionId`; session revoked/hết hạn làm token mất hiệu lực. Không dùng role claim cũ làm quyền truy cập; lỗi lookup authorization trả `503`.
+- Customer Bearer chỉ được dùng sau khi JWT được xác minh và `users` hiện tại vẫn tồn tại, `email_verified = true`, `role = customer` và `authorization_version` khớp token. Không dùng role claim cũ làm quyền truy cập; lỗi lookup authorization trả `503`.
 - **Điều kiện hợp lệ để giữ ghế:**
   Mỗi ghế phải thỏa mãn:
   `status = 'available'` sau bước cleanup hold hết hạn. Nếu bất kỳ ghế nào vẫn `held` hoặc đã `sold`, transaction rollback và trả `409 SEAT_ALREADY_HELD`; client có thể thử lại nếu hold vừa hết hạn trong lúc transaction đang chờ khóa. Tại đúng thời điểm hết hạn, hold không còn hiệu lực.

@@ -14,7 +14,7 @@ import { ticketRouter } from './modules/ticket/ticket.routes.js';
 import { checkinNoStore } from './modules/ticket/ticket.checkin.controller.js';
 import { reportRouter } from './modules/report/report.routes.js';
 
-export function createApp({ database } = {}) {
+export function createApp({ database, helmetOptions } = {}) {
   const app = express();
 
   app.locals.db = database;
@@ -24,7 +24,8 @@ export function createApp({ database } = {}) {
   }
 
   app.disable('x-powered-by');
-  app.use(helmet());
+  // Staging supplies its own outer Helmet policy; all other callers retain defaults.
+  if (helmetOptions !== false) app.use(helmet(helmetOptions));
   // D-07 cache policy must also cover requests rejected before route authentication.
   app.use([
     '/api/v1/tickets/check-in',

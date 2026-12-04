@@ -22,6 +22,7 @@
 - Docker Compose Smoke Test [run 46372430955](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46372430955): **PASS** — build/start services, health endpoints and required migrations/seed idempotency passed.
 - The earlier CI failure on code HEAD `dab268a2` was caused by missing `Cache-Control: no-store` on responses returned early by optional auth. The router-level no-store middleware fixed it; this is covered by the passing PostgreSQL regression run above.
 - Follow-up email verification: shared `authenticate` now selects live `users.email_verified` and rejects `false` with `401 UNAUTHORIZED`. C-04 integration creates an unverified Customer, submits a valid Bearer token, then verifies no Booking is created and the seat remains `available`.
+- A-08 synchronization: shared authentication uses the canonical strict `^Bearer (\S+)$` parser; route-level Booking `strictAuthorization` was removed to avoid duplicate auth policy. `a08.security-check.mjs` is included in `test:integration` so strict parser/security regressions run with the C-04 suite.
 
 
 ## CI pass mới nhất — PR head `8173735`
