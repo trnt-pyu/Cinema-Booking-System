@@ -43,12 +43,9 @@ export async function consumeSignedEvent(db, event, handler) {
     const [inserted] = await trx('internal_event_receipts').insert({ source: event.source, event_id: event.eventId, fingerprint: event.fingerprint }).onConflict(['source', 'event_id']).ignore().returning('event_id');
     if (!inserted) {
       const prior = await trx('internal_event_receipts').where({ source: event.source, event_id: event.eventId }).first('fingerprint');
-      if (!prior || prior.fingerprint !== event.fingerprint) {
-        throw new InternalSecurityError('IDEMPOTENCY_CONFLICT', 409);
-      }
+      if (!prior || prior.fingerprint !== event.fingerprint) throw new InternalSecurityError('IDEMPOTENCY_CONFLICT', 409);
       return { duplicate: true };
     }
-
     const result = await handler(trx);
     return { duplicate: false, result };
   });

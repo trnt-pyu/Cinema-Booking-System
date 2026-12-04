@@ -14,10 +14,9 @@ if (decodeURIComponent(new URL(connection).pathname.slice(1)) !== 'cinema_test')
 }
 
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 8 } });
-const app = createApp({ database: db });
-app.locals.jwtSecret = TEST_JWT_SECRET;
 const originalBookingSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
 process.env.BOOKING_ACCESS_TOKEN_SECRET = 'c04-integration-secret-at-least-32-bytes';
+let app;
 
 async function fixture(seatCount = 3) {
   const tag = randomUUID();
@@ -111,6 +110,11 @@ function bearerWithAuthVersion(userId, authVersion) {
 }
 
 test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t) => {
+  t.beforeEach(() => {
+    app = createApp({ database: db });
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+  });
+
   t.after(async () => {
     if (originalBookingSecret === undefined) delete process.env.BOOKING_ACCESS_TOKEN_SECRET;
     else process.env.BOOKING_ACCESS_TOKEN_SECRET = originalBookingSecret;
@@ -154,6 +158,40 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
         (await db('showtime_seats')
           .where({ showtime_id: data.showtime.id, seat_id: data.seats[0] })
           .first()).status,
+        'available',
+      );
+    } finally {
+      await cleanup(data);
+    }
+  });
+
+  await t.test('caps active holds at 20 seats per Guest email', async () => {
+    const data = await fixture(21);
+    try {
+      const first = await hold(
+        data.showtime,
+        data.seats.slice(0, 20),
+        randomUUID(),
+        'hold-cap@example.invalid',
+      );
+      assert.equal(first.status, 201);
+      const rejected = await hold(
+        data.showtime,
+        data.seats.slice(20),
+        randomUUID(),
+        'HOLD-CAP@example.invalid',
+      );
+      assert.equal(rejected.status, 429);
+      assert.equal(rejected.body.error.code, 'BOOKING_HOLD_LIMIT_EXCEEDED');
+      assert.equal(
+        Number((await db('showtime_seats')
+          .where({ showtime_id: data.showtime.id, status: 'held' })
+          .count('* as count')
+          .first()).count),
+        20,
+      );
+      assert.equal(
+        (await db('showtime_seats').where({ seat_id: data.seats[20] }).first()).status,
         'available',
       );
     } finally {

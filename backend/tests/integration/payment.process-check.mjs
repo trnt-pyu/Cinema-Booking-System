@@ -39,6 +39,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   let app;
   let expireBeforeCoreBookingId = null;
   let expireFailedBeforeCoreBookingId = null;
+  let releaseBeforeCoreBookingId = null;
   let unavailableCoreBookingId = null;
   let lostCoreResponseBookingId = null;
   const fixtures = {
@@ -144,6 +145,18 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
         return coreClient.checkBookingPaymentAccess(access);
       },
       async confirmPayment(paymentResult) {
+        if (paymentResult.bookingId === releaseBeforeCoreBookingId) {
+          const released = await request(coreServer)
+            .delete(`/api/v1/bookings/${paymentResult.bookingId}/hold`)
+            .set('Authorization', customerAuth);
+          if (released.status !== 200) {
+            throw new PaymentServiceError(
+              'TEST_RELEASE_FAILED',
+              'Synthetic owner release did not complete',
+              500,
+            );
+          }
+        }
         if (paymentResult.bookingId === expireBeforeCoreBookingId) {
           await db('showtime_seats')
             .where({ held_by_booking_id: paymentResult.bookingId })
@@ -227,6 +240,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   const failedBooking = await createBooking();
   const expiredBooking = await createBooking({ holdExpired: true });
   const expiryRaceBooking = await createBooking();
+  const releaseRaceBooking = await createBooking();
   const concurrentBooking = await createBooking();
   const guestBooking = await createBooking({ userId: null });
   const keySourceBooking = await createBooking();
@@ -349,6 +363,30 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
 
     const replay = await processPayment(expiryRaceBooking, { key });
     assert.equal(replay.status, 200);
+    assert.equal(replay.body.data.status, 'refunded');
+  });
+
+  await t.test('owner release racing confirmation is compensated as refunded', async () => {
+    const key = randomUUID();
+    releaseBeforeCoreBookingId = releaseRaceBooking;
+    let response;
+    try {
+      response = await processPayment(releaseRaceBooking, { key });
+    } finally {
+      releaseBeforeCoreBookingId = null;
+    }
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'BOOKING_NOT_PENDING');
+    const payment = await db('payments').where({ booking_id: releaseRaceBooking }).first();
+    assert.equal(payment.status, 'refunded');
+    assert.ok(payment.refunded_at);
+    assert.equal((await db('bookings').where({ id: releaseRaceBooking }).first()).status, 'cancelled');
+    assert.equal((await db('tickets').where({ booking_id: releaseRaceBooking })).length, 0);
+
+    const replay = await processPayment(releaseRaceBooking, { key });
+    assert.equal(replay.status, 200);
+    assert.equal(replay.body.data.paymentId, payment.id);
     assert.equal(replay.body.data.status, 'refunded');
   });
 
