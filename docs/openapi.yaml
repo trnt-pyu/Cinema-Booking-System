@@ -1385,50 +1385,6 @@ paths:
                       releasedSeatCount: { type: integer, minimum: 1 }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
-        "404": { $ref: "#/components/responses/NotFoundError" }
-        "429":
-          description: BOOKING_HOLD_LIMIT_EXCEEDED — owner đã giữ tối đa 20 ghế còn hiệu lực
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "503":
-          description: Database/Guest capability chưa cấu hình hoặc không thể kiểm tra tài khoản Customer hiện tại (AUTHORIZATION_UNAVAILABLE)
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-
-  /api/v1/bookings/{id}/hold:
-    delete:
-      summary: Giải phóng toàn bộ ghế đang giữ của booking
-      description: |
-        Chỉ Customer sở hữu booking hoặc Guest có guestCheckoutToken của đúng booking mới được gọi.
-        Nếu hold đã hết hạn hoặc booking không còn pending, trả 409. Mọi response dùng Cache-Control: no-store.
-      security:
-        - bearerAuth: []
-        - guestCheckoutToken: []
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        "200":
-          description: Đã hủy hold và giải phóng ghế nguyên tử
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data]
-                properties:
-                  data:
-                    type: object
-                    required: [bookingId, status, releasedSeatCount]
-                    properties:
-                      bookingId: { type: string, format: uuid }
-                      status: { type: string, enum: [cancelled] }
-                      releasedSeatCount: { type: integer, minimum: 1 }
-        "400": { $ref: "#/components/responses/ValidationError" }
-        "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
         "409":
