@@ -1,0 +1,214 @@
+D08 final preview preparation
+UTC: 2026-12-03T16:54:06.841Z
+Fetching only main and D-08 remote tracking refs
+PR HEAD: c59800061ccb1b8cfa920d29455c01baf937f0f9
+Reviewed main: 077d7b44c07c29368db0dd3f9c0b60b07101d3a6
+HEAD is now at c598000 docs(deploy): record D-08 cloud acceptance and cross-review evidence
+Preparing worktree (new branch 'fix/pr97-final-preview-local')
+Auto-merging backend/src/app.js
+Automatic merge went well; stopped before committing as requested
+warning: in the working copy of 'backend/src/app.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/tests/d08.helmet.test.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'deploy/staging/seat-preview-qa.mjs', LF will be replaced by CRLF the next time Git touches it
+PASS: Isolated worktree and main integration.
+PASS: D08 scoped patch staged; other application modules and historical evidence preserved.
+Candidate tree: b4014929b932f33b8e9a1f4323cac61effd087ae
+Changes vs reviewed main:
+ .dockerignore                                      |  46 +++
+ .github/workflows/staging.yml                      |  29 ++
+ README.md                                          |  32 +-
+ backend/src/app.js                                 |   5 +-
+ backend/tests/d08.helmet.test.js                   |  22 +
+ deploy/staging/.env.example                        |  13 +
+ deploy/staging/Dockerfile                          |  35 ++
+ deploy/staging/New-D08LocalEnv.ps1                 |  12 +
+ deploy/staging/bundle-check.mjs                    |  30 ++
+ deploy/staging/config.mjs                          |  74 ++++
+ deploy/staging/config.test.mjs                     | 138 +++++++
+ deploy/staging/db-maintenance.mjs                  |  54 +++
+ deploy/staging/db-qa.mjs                           | 125 ++++++
+ deploy/staging/local-qa.mjs                        | 115 ++++++
+ deploy/staging/prepare-docs.mjs                    |  10 +
+ deploy/staging/seat-preview-qa.mjs                 |  26 ++
+ deploy/staging/server.mjs                          | 109 +++++
+ deploy/staging/smoke.mjs                           |  84 ++++
+ deploy/staging/swagger-deps/package-lock.json      |  44 ++
+ deploy/staging/swagger-deps/package.json           |   9 +
+ deploy/staging/swagger-index.html                  |   3 +
+ deploy/staging/swagger-init.js                     |   7 +
+ docker-compose.staging.yml                         |  45 ++
+ docs/deployment.md                                 | 223 +++++-----
+ docs/evidence/D-08/README.md                       |  37 ++
+ docs/evidence/D-08/role-b-review/.gitattributes    |   2 +
+ .../D-08/role-b-review/00-role-b-source.txt        |   5 +
+ .../role-b-review/01-role-b-config-security.png    | Bin 0 -> 64802 bytes
+ .../D-08/role-b-review/01-role-b-config.txt        |  18 +
+ .../D-08/role-b-review/02-role-b-api-and-cache.png | Bin 0 -> 47954 bytes
+ .../D-08/role-b-review/02-role-b-db-smoke.txt      | 457 +++++++++++++++++++++
+ .../role-b-review/03-role-b-backend-regression.txt | 280 +++++++++++++
+ .../03-role-b-integrated-db-persistence.png        | Bin 0 -> 42818 bytes
+ .../role-b-review/04-role-b-backend-regression.png | Bin 0 -> 25191 bytes
+ .../04-role-b-frontend-regression.txt              | 107 +++++
+ .../05-role-b-frontend-regression.png              | Bin 0 -> 25329 bytes
+ .../role-b-review/05-role-b-regression-summary.txt |   5 +
+ .../role-b-review/06-role-b-final-verification.png | Bin 0 -> 10756 bytes
+ .../D-08/role-b-review/06-role-b-final.txt         |   8 +
+ docs/evidence/D-08/role-b-review/README.md         |  54 +++
+ docs/evidence/D-08/role-b-review/SHA256SUMS.txt    |  15 +
+ .../D-08/role-b-review/cloud-final/.gitattributes  |   4 +
+ .../07-role-b-post-push-verification.png           | Bin 0 -> 55001 bytes
+ .../cloud-final/08-role-b-ci-verification.txt      |  14 +
+ .../cloud-final/09-cloud-catalog-before.json       |   1 +
+ .../cloud-final/10-role-b-render-deployed-sha.png  | Bin 0 -> 186633 bytes
+ .../cloud-final/11-role-b-render-runtime-logs.png  | Bin 0 -> 168175 bytes
+ .../12-role-b-cloud-smoke-20261129-213222-638.txt  | Bin 0 -> 2696 bytes
+ .../cloud-final/12-role-b-cloud-smoke.png          | Bin 0 -> 65338 bytes
+ ...13-role-b-cloud-headers-20261129-213349-754.txt |  22 +
+ .../cloud-final/14-cloud-catalog-after.json        |   1 +
+ .../14-role-b-cloud-catalog-persistence.png        | Bin 0 -> 9159 bytes
+ .../cloud-final/15-role-b-cloud-spa-network.png    | Bin 0 -> 795438 bytes
+ .../cloud-final/16-role-b-cloud-swagger.png        | Bin 0 -> 132081 bytes
+ .../cloud-final/17-role-b-db-private-access.png    | Bin 0 -> 82460 bytes
+ .../cloud-final/18-role-b-db-resource.png          | Bin 0 -> 111487 bytes
+ .../D-08/role-b-review/cloud-final/README.md       |  47 +++
+ .../D-08/role-b-review/cloud-final/SHA256SUMS.txt  |  16 +
+ docs/evidence/D-08/role-c-review/.gitattributes    |   2 +
+ .../D-08/role-c-review/00-static-validation.txt    |  40 ++
+ .../D-08/role-c-review/01-config-and-scope.png     | Bin 0 -> 42635 bytes
+ .../evidence/D-08/role-c-review/02-local-db-qa.png | Bin 0 -> 83813 bytes
+ .../D-08/role-c-review/03-db-integration.png       | Bin 0 -> 35636 bytes
+ .../D-08/role-c-review/04-db-persistence.png       | Bin 0 -> 24127 bytes
+ .../D-08/role-c-review/05-full-regression.png      | Bin 0 -> 24314 bytes
+ .../D-08/role-c-review/06-cloud-initial-503.png    | Bin 0 -> 84176 bytes
+ .../D-08/role-c-review/07-render-runtime-logs.png  | Bin 0 -> 67240 bytes
+ .../role-c-review/08-render-deployed-commit.png    | Bin 0 -> 170946 bytes
+ .../D-08/role-c-review/09-cloud-readonly-pass.png  | Bin 0 -> 76563 bytes
+ .../D-08/role-c-review/10-cloud-summary.png        | Bin 0 -> 51552 bytes
+ .../role-c-review/11-final-merge-simulation.png    | Bin 0 -> 65938 bytes
+ .../role-c-review/12-role-c-db-review-local.txt    | 329 +++++++++++++++
+ .../D-08/role-c-review/13-role-c-regression.txt    | 275 +++++++++++++
+ .../role-c-review/16-role-c-final-verification.txt |  37 ++
+ ...eview-readonly-previous-20261129-194940-020.txt |   8 +
+ .../role-c-review/18-cloud-preview-readonly.txt    |  17 +
+ .../19-cloud-verification-summary.txt              |  13 +
+ docs/evidence/D-08/role-c-review/README.md         |  64 +++
+ 78 files changed, 3071 insertions(+), 97 deletions(-)
+Changes vs original PR97:
+ README.md                                          |   8 +-
+ .../20261129000200_a07_authorization_version.cjs   |  11 +
+ backend/package.json                               |   2 +-
+ backend/src/app.js                                 |  35 ++-
+ backend/src/middleware/auth.middleware.js          |  37 ++-
+ backend/src/modules/auth/auth.controller.js        |   9 +-
+ backend/src/modules/auth/auth.routes.js            |  15 +-
+ backend/src/modules/auth/auth.service.js           |  55 +++--
+ backend/src/modules/auth/auth.validation.js        |   8 +-
+ backend/src/modules/booking/booking.routes.js      |   3 +-
+ backend/src/modules/booking/seat-map.controller.js |  50 ++++
+ backend/src/modules/booking/seat-map.repository.js |  74 ++++++
+ backend/src/modules/booking/seat-map.schema.js     |   5 +
+ backend/src/modules/booking/seat-map.service.js    |  17 ++
+ backend/src/modules/report/report.controller.js    |   4 +-
+ backend/src/modules/report/report.repository.js    |  14 +-
+ backend/src/modules/report/report.service.js       |  33 ++-
+ backend/src/modules/showtime/showtime.service.js   |   4 +-
+ .../src/modules/ticket/ticket.lookup.controller.js |   3 +-
+ backend/src/modules/ticket/ticket.routes.js        |   2 +-
+ backend/src/modules/user/admin-user.routes.js      | 111 +++++++++
+ backend/src/modules/user/user.routes.js            |  10 +-
+ backend/src/utils/not-implemented.js               |   1 +
+ backend/src/utils/validation.js                    |   6 +
+ backend/src/utils/vietnam-time.js                  |  24 ++
+ backend/tests/admin-user.routes.test.js            | 193 ++++++++++++++++
+ backend/tests/auth.controller.test.js              |  37 +++
+ backend/tests/auth.cors.test.js                    |  38 ++++
+ backend/tests/auth.refresh.test.js                 |  20 +-
+ backend/tests/auth.routes.test.js                  |  81 +++++++
+ backend/tests/auth.security.test.js                |  75 +++++-
+ backend/tests/auth.service.test.js                 |  45 +++-
+ backend/tests/auth.validation.test.js              |  48 ++++
+ backend/tests/booking.seat-map.test.js             |  80 +++++++
+ backend/tests/cinema.service.test.js               | 197 ++++++++++++++++
+ backend/tests/cinema.test.js                       |  45 +++-
+ backend/tests/d08.helmet.test.js                   |  22 ++
+ backend/tests/health.test.js                       |  76 ++++++-
+ backend/tests/helpers/auth-database.js             |  12 +
+ backend/tests/helpers/auth-token.js                |   7 +-
+ .../tests/integration/a07-d07.combined-check.mjs   |  68 ++++++
+ backend/tests/integration/a07.rbac-check.mjs       | 140 ++++++++++++
+ backend/tests/integration/a07.scope-check.mjs      |  74 ++++++
+ backend/tests/integration/a08.security-check.mjs   |  97 ++++++++
+ backend/tests/integration/auth.security-check.mjs  |  11 +-
+ backend/tests/integration/cinema.db-check.mjs      |   8 +-
+ backend/tests/integration/seat-map.api-check.mjs   | 251 +++++++++++++++++++++
+ .../integration/showtime.concurrency-check.mjs     |   5 +-
+ backend/tests/movie.test.js                        |   3 +-
+ backend/tests/report.test.js                       |  83 ++++++-
+ backend/tests/showtime.test.js                     |   3 +-
+ backend/tests/ticket.checkin.parser.test.js        |  10 +-
+ backend/tests/ticket.checkin.test.js               |   3 +-
+ backend/tests/ticket.lookup.test.js                |  11 +
+ backend/tests/user.profile.test.js                 |  12 +-
+ deploy/staging/config.mjs                          |   6 +
+ deploy/staging/config.test.mjs                     |  32 ++-
+ deploy/staging/local-qa.mjs                        |   4 +
+ deploy/staging/seat-preview-qa.mjs                 |  26 +++
+ deploy/staging/server.mjs                          |  26 ++-
+ deploy/staging/smoke.mjs                           |  40 +++-
+ docs/a07-auth-version-migration.md                 |   9 +
+ docs/api-contract.md                               |  72 ++++--
+ docs/database.md                                   |  92 +++++++-
+ docs/decisions.md                                  |  16 +-
+ docs/deployment.md                                 |  10 +-
+ .../C-03/showtime_seat_availability_api_test.png   | Bin 0 -> 18932 bytes
+ docs/evidence/D-08/README.md                       |   4 +
+ docs/openapi.yaml                                  | 159 ++++++++++++-
+ docs/requirements.md                               |  51 +++--
+ docs/roles.md                                      |  24 +-
+ docs/testing.md                                    |  67 ++++++
+ frontend/src/app/router.integration.test.jsx       |  74 +++++-
+ frontend/src/app/router.jsx                        |   5 +-
+ frontend/src/features/admin/AdminPricesPage.jsx    |   6 +
+ frontend/src/features/admin/AdminReportsPage.jsx   |  38 +---
+ frontend/src/features/admin/AdminShowtimesPage.jsx |   5 +
+ frontend/src/features/admin/AdminUsersPage.jsx     |  61 +++++
+ .../src/features/admin/AdminUsersPage.test.jsx     |  76 +++++++
+ frontend/src/features/admin/admin.scope.test.jsx   |  56 +++++
+ frontend/src/features/auth/AuthProvider.jsx        |  12 +-
+ .../src/features/auth/auth.cookie-session.test.jsx |  24 ++
+ frontend/src/features/booking/SeatMap.jsx          |   2 +-
+ .../src/features/booking/ShowtimeSeatMapPage.jsx   |  79 +++++++
+ .../features/booking/ShowtimeSeatMapPage.test.jsx  | 208 +++++++++++++++++
+ frontend/src/features/booking/seat-map.api.js      |  40 ++++
+ .../src/features/checkin/checkin.review.test.jsx   |   5 +-
+ frontend/src/features/cinema/cinema.api.js         |   5 +
+ frontend/src/features/cinema/cinema.ui.test.jsx    |  12 +
+ frontend/src/features/movies/MovieDetailPage.jsx   |  33 ++-
+ frontend/src/layouts/DashboardLayout.jsx           |  23 +-
+ 91 files changed, 3441 insertions(+), 257 deletions(-)
+✔ isolated local config and cloud HTTPS (6.8524ms)
+✔ migration policy defaults to auto and supports explicit verify-only startup (0.2808ms)
+✔ preview does not allow auth, ticket lookup, private routes or mutations (0.5665ms)
+✔ Role A preview rejects Auth and private APIs for all common HTTP methods (0.2022ms)
+✔ Role A cloud origin and separate secrets validation fail closed (0.4094ms)
+✔ SPA fallback never masks APIs, internal routes, docs or missing assets (0.281ms)
+✔ public bundle check rejects exact runtime secrets and forbidden files (18.547ms)
+✔ Role B: public catalog case-insensitive allowlist and fail-closed dispatch (0.7425ms)
+✔ Role B: cloud DB name must match explicit dedicated name; local guard preserved (0.6034ms)
+✔ Role B: bundle rejects source maps, database password and symlink/junction (17.5956ms)
+✔ C-03 Preview: exact seat snapshot read only, private/write/internal routes denied (0.3575ms)
+✔ Role B: CORS preflight only authorizes exact-origin public reads (0.2024ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 142.1249
+PASS: Remote main and PR97 still match reviewed baseline.
+PASS: Targeted configuration, security policy and syntax checks.
+Pending CI: new Helmet Vitest regression and full HTTP CORS/SeatMap smoke.
+PASS: PR97 LOCAL PREPARATION COMPLETE (CI/runtime/cloud pending).
+No branch commit, push, merge to main, Docker QA or deployment performed.
+Worktree: E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System-PR97-Final

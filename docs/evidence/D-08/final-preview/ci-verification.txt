@@ -1,0 +1,29 @@
+D-08 final runtime CI verification — selected observed GitHub job log results (not a full raw CI log)
+PR runtime HEAD: 2c080a4884ec7777f5aa3191154f4fd4edefa758
+Reviewed main: 077d7b44c07c29368db0dd3f9c0b60b07101d3a6
+CI merge checkout: cbbfe54 (merge of the above runtime HEAD into reviewed main)
+CI index tree: b4014929b932f33b8e9a1f4323cac61effd087ae
+CI run 47157714875: all five jobs success.
+Backend job 144436223393: 24 files, 246 tests passed; d08.helmet.test.js (2 tests).
+Frontend job 144436223303: 25 files, 154 tests passed; lint and production build steps success.
+PostgreSQL job 144436223236: 40/40 + D-06 1/1 pass; migration step success.
+OpenAPI job 144436222716 and Compose config job 144436223358: success.
+Compose smoke run 47157715103 / job 144436224540: success.
+D-08 staging run 47157715117 / job 144436224150: success.
+Selected staging job log lines:
+2026-12-03T17:02:28.1522668Z Git index tree: b4014929b932f33b8e9a1f4323cac61effd087ae
+2026-12-03T17:03:13.2868317Z PASS C03 public SeatMap: HTTP 200
+2026-12-03T17:03:13.2869572Z D08 smoke PASS (40/40)
+2026-12-03T17:03:14.1424273Z PASS migration idempotency; 11 unique applied migrations, no pending migrations
+2026-12-03T17:03:14.1471605Z D08_SNAPSHOT=2ed4f54c2208315f84bf109ebb8d56af5c81fe2a1aae8e5af0ff12dca02c37f8
+2026-12-03T17:03:20.8290381Z PASS after-web: seed disabled, no pending migration, complete tracked row snapshot preserved
+2026-12-03T17:03:20.8291952Z D08_SNAPSHOT=2ed4f54c2208315f84bf109ebb8d56af5c81fe2a1aae8e5af0ff12dca02c37f8
+2026-12-03T17:03:21.1390168Z PASS C03 public SeatMap: HTTP 200
+2026-12-03T17:03:21.1391839Z D08 smoke PASS (40/40)
+2026-12-03T17:03:33.6659541Z PASS after-db: seed disabled, no pending migration, complete tracked row snapshot preserved
+2026-12-03T17:03:33.6661109Z D08_SNAPSHOT=2ed4f54c2208315f84bf109ebb8d56af5c81fe2a1aae8e5af0ff12dca02c37f8
+2026-12-03T17:03:33.9640913Z PASS C03 public SeatMap: HTTP 200
+2026-12-03T17:03:33.9642607Z D08 smoke PASS (40/40)
+2026-12-03T17:03:34.5414325Z D08 DATABASE REVIEW QA PASS
+Original job logs: https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/47157715117/job/144436224150
+Cloud positive SeatMap separately skipped due to no future on_sale showtime; no cloud 200 claim.

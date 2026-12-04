@@ -1,0 +1,17 @@
+UTC: 2026-11-29T12:49:40.254Z
+HEAD: a7990c439e70173aa34868ebea44b966519266b4
+Read-only check of existing cloud preview; deployed SHA not independently established by HTTP. No redeploy.
+PASS GET /: HTTP 200
+PASS GET /movies: HTTP 200
+PASS GET /api/v1/health: HTTP 200
+PASS GET /api/v1/ready: HTTP 200
+PASS GET /api/v1/movies: HTTP 200
+PASS GET /docs/: HTTP 200
+PASS GET /openapi.json: HTTP 200
+PASS GET /api/v1/auth/refresh: HTTP 403
+PASS GET /api/v1/users/me: HTTP 403
+PASS GET /internal/v1/payments/refund: HTTP 404
+PASS GET /.env.staging: HTTP 404
+PASS CORS trusted origin
+PASS CORS foreign origin
+PASS EXISTING CLOUD PREVIEW READ-ONLY CHECKS

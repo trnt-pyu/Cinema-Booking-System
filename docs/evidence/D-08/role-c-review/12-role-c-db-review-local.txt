@@ -1,0 +1,329 @@
+D08 isolated QA 2026-11-29T12:40:50.816Z
+Git HEAD: a7990c439e70173aa34868ebea44b966519266b4
+Git index tree: 729a2c8eb46a3b40b0259793435814e14f89dda4
+Compose project: cinema-d08-qa-08ab0da8cc1c
+✔ isolated local config and cloud HTTPS (16.83ms)
+✔ migration policy defaults to auto and supports explicit verify-only startup (0.2964ms)
+✔ preview does not allow auth, ticket lookup, private routes or mutations (0.861ms)
+✔ Role A preview rejects Auth and private APIs for all common HTTP methods (0.3196ms)
+✔ Role A cloud origin and separate secrets validation fail closed (0.7995ms)
+✔ SPA fallback never masks APIs, internal routes, docs or missing assets (0.5054ms)
+✔ public bundle check rejects exact runtime secrets and forbidden files (16.0955ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 7
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 145.9383
+
+
+
+
+#1 [internal] load local bake definitions
+#1 reading from stdin 614B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.66kB 0.0s done
+#2 DONE 0.1s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 ...
+
+#4 [auth] library/node:pull token for registry-1.docker.io
+#4 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:22-alpine
+#3 DONE 1.8s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 972B done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 ...
+
+#7 [swagger-build 1/6] FROM docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+#7 resolve docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a 0.1s done
+#7 DONE 0.1s
+
+#6 [internal] load build context
+#6 transferring context: 969.46kB 0.4s done
+#6 DONE 0.5s
+
+#8 [frontend-build 5/6] COPY frontend/ ./
+#8 CACHED
+
+#9 [frontend-build 3/6] COPY frontend/package.json frontend/package-lock.json ./
+#9 CACHED
+
+#10 [frontend-build 2/6] WORKDIR /build/frontend
+#10 CACHED
+
+#11 [frontend-build 4/6] RUN npm ci --no-audit --no-fund
+#11 CACHED
+
+#12 [swagger-build 3/6] RUN npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund swagger-ui-dist@5.34.1 yaml@2.8.1
+#12 CACHED
+
+#13 [swagger-build 2/6] WORKDIR /build/docs
+#13 CACHED
+
+#14 [frontend-build 6/6] RUN npm run build
+#14 CACHED
+
+#15 [swagger-build 4/6] COPY docs/openapi.yaml ./openapi.yaml
+#15 CACHED
+
+#16 [runtime  4/13] RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+#16 CACHED
+
+#17 [runtime  6/13] COPY backend/src ./src
+#17 CACHED
+
+#18 [runtime  5/13] COPY backend/knexfile.cjs ./
+#18 CACHED
+
+#19 [runtime  2/13] WORKDIR /app/backend
+#19 CACHED
+
+#20 [runtime  3/13] COPY backend/package.json backend/package-lock.json ./
+#20 CACHED
+
+#21 [runtime  7/13] COPY backend/db ./db
+#21 CACHED
+
+#22 [swagger-build 5/6] COPY deploy/staging/prepare-docs.mjs ./prepare-docs.mjs
+#22 DONE 0.1s
+
+#23 [runtime  8/13] COPY deploy/staging/config.mjs deploy/staging/server.mjs deploy/staging/bundle-check.mjs deploy/staging/db-maintenance.mjs ./staging/
+#23 DONE 0.1s
+
+#24 [runtime  9/13] COPY --from=frontend-build /build/frontend/dist ./staging/public
+#24 DONE 0.1s
+
+#25 [swagger-build 6/6] RUN node prepare-docs.mjs
+#25 DONE 6.0s
+
+#26 [runtime 10/13] COPY --from=swagger-build /build/docs/openapi.json ./staging/swagger/openapi.json
+#26 DONE 0.1s
+
+#27 [runtime 11/13] COPY --from=swagger-build /build/docs/node_modules/swagger-ui-dist/swagger-ui-bundle.js /build/docs/node_modules/swagger-ui-dist/swagger-ui.css ./staging/swagger/
+#27 DONE 0.1s
+
+#28 [runtime 12/13] COPY deploy/staging/swagger-index.html ./staging/swagger/index.html
+#28 DONE 0.1s
+
+#29 [runtime 13/13] COPY deploy/staging/swagger-init.js ./staging/swagger/swagger-init.js
+#29 DONE 0.0s
+
+#30 exporting to image
+#30 exporting layers
+#30 exporting layers 0.2s done
+#30 exporting manifest sha256:8fac9bc1914279316c8ca3a247f2d99847dd5d6c8bf8a977d8be794848bca9da 0.0s done
+#30 exporting config sha256:0012d914e4fa89f8b2bdcace8af680a186a6cab0709fc1a22d701c3e76d9dd63 0.0s done
+#30 exporting attestation manifest sha256:b07db0eb1562d3ec93162cdcd182ba21697ff58172b2a9dcf8d218ac494d39d4 0.0s done
+#30 exporting manifest list sha256:4a7eb07847ca1e323c408b78c655fac72f28573e88c5fd61353e36c012d26763 0.0s done
+#30 naming to docker.io/library/cinema-d08-qa-08ab0da8cc1c-web:latest done
+#30 unpacking to docker.io/library/cinema-d08-qa-08ab0da8cc1c-web:latest
+#30 unpacking to docker.io/library/cinema-d08-qa-08ab0da8cc1c-web:latest 0.2s done
+#30 DONE 0.6s
+
+#31 resolving provenance for metadata file
+#31 DONE 0.0s
+
+ Image cinema-d08-qa-08ab0da8cc1c-web Building 
+ Image cinema-d08-qa-08ab0da8cc1c-web Built 
+
+
+ Network cinema-d08-qa-08ab0da8cc1c_default Creating 
+ Volume cinema-d08-qa-08ab0da8cc1c_staging_db Creating 
+ Volume cinema-d08-qa-08ab0da8cc1c_staging_db Creating 
+ Network cinema-d08-qa-08ab0da8cc1c_default Creating 
+ Volume cinema-d08-qa-08ab0da8cc1c_staging_db Created 
+ Volume cinema-d08-qa-08ab0da8cc1c_staging_db Created 
+ Network cinema-d08-qa-08ab0da8cc1c_default Created 
+ Network cinema-d08-qa-08ab0da8cc1c_default Created 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Creating 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Created 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Starting 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Started 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Waiting 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Healthy 
+
+
+ Container cinema-d08-qa-08ab0da8cc1c-web-run-8e2b783b4b91 Creating 
+ Container cinema-d08-qa-08ab0da8cc1c-web-run-8e2b783b4b91 Created 
+D08: database maintenance failed (D08_MIGRATION_METADATA_MISSING)
+
+
+PASS verify-only maintenance rejects an unmigrated database (expected failure)
+D08: maintenance migrate completed; applied=9
+
+ Container cinema-d08-qa-08ab0da8cc1c-web-run-48909a4ece56 Creating 
+ Container cinema-d08-qa-08ab0da8cc1c-web-run-48909a4ece56 Created 
+
+D08: maintenance verify completed; applied=0
+
+ Container cinema-d08-qa-08ab0da8cc1c-web-run-925bb5cb09ca Creating 
+ Container cinema-d08-qa-08ab0da8cc1c-web-run-925bb5cb09ca Created 
+
+PASS controlled one-off migration applied on fresh database before web startup
+
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Running 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Creating 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Created 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Waiting 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Healthy 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Starting 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Started 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Waiting 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Waiting 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Healthy 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Healthy 
+
+NAME                               IMAGE                            COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+cinema-d08-qa-08ab0da8cc1c-db-1    postgres:17-alpine               "docker-entrypoint.s…"   db        17 seconds ago   Up 17 seconds (healthy)   5432/tcp
+cinema-d08-qa-08ab0da8cc1c-web-1   cinema-d08-qa-08ab0da8cc1c-web   "docker-entrypoint.s…"   web       6 seconds ago    Up 5 seconds (healthy)    127.0.0.1:57254->3000/tcp
+
+
+D08 smoke: http://localhost:57254 (preview) 2026-11-29T12:41:20.559Z
+PASS SPA home: HTTP 200
+PASS SPA direct route: HTTP 200
+PASS API health: HTTP 200
+PASS PostgreSQL readiness: HTTP 200
+PASS Movie catalog from API: HTTP 200
+PASS Swagger UI: HTTP 200
+PASS Swagger bundle: HTTP 200
+PASS Swagger same-origin contract: HTTP 200
+PASS Missing asset not HTML: HTTP 404
+PASS Environment file not public: HTTP 404
+PASS Internal route blocked: HTTP 404
+PASS Preview blocks login/write: HTTP 403
+PASS Unknown API not SPA: HTTP 403
+PASS Public asset served: HTTP 200
+PASS Trusted origin configured: HTTP 200
+PASS Foreign origin not granted: HTTP 200
+D08 smoke PASS (16/16)
+
+
+D08: maintenance migrate completed; applied=0
+
+
+PASS explicit migration command after initial startup
+PASS migration idempotency; 9 unique applied migrations, no pending migrations
+migration file "d08_intentional_failure.cjs" failed
+migration failed with error: D08_INTENTIONAL_MIGRATION_FAILURE
+PASS failed transactional migration rolled back; no applied history entry (intentional failure)
+PASS INSERT committed; booking/payment foreign-key relationship verified
+PASS UPDATE committed and read back for movie, booking and payment
+PASS transaction rollback preserved original booking/payment and catalog rows
+PASS foreign-key constraints reject orphan payment and booking (23503)
+PASS unique payment idempotency-key constraint rejects duplicate (23505; database level only)
+PASS seed rerun 1/2: all tracked rows unchanged, including edited demo movie and booking/payment
+PASS seed rerun 2/2: all tracked rows unchanged, including edited demo movie and booking/payment
+D08_SNAPSHOT=d419f6d5f0b614e9ac193049eca0dcaf3421ff7ca3e0253c1354936b0be681fe
+
+
+
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Recreate 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Recreated 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Starting 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Started 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Waiting 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Healthy 
+
+PASS after-web: seed disabled, no pending migration, complete tracked row snapshot preserved
+D08_SNAPSHOT=d419f6d5f0b614e9ac193049eca0dcaf3421ff7ca3e0253c1354936b0be681fe
+
+
+D08 smoke: http://localhost:57254 (preview) 2026-11-29T12:41:30.002Z
+PASS SPA home: HTTP 200
+PASS SPA direct route: HTTP 200
+PASS API health: HTTP 200
+PASS PostgreSQL readiness: HTTP 200
+PASS Movie catalog from API: HTTP 200
+PASS Swagger UI: HTTP 200
+PASS Swagger bundle: HTTP 200
+PASS Swagger same-origin contract: HTTP 200
+PASS Missing asset not HTML: HTTP 404
+PASS Environment file not public: HTTP 404
+PASS Internal route blocked: HTTP 404
+PASS Preview blocks login/write: HTTP 403
+PASS Unknown API not SPA: HTTP 403
+PASS Public asset served: HTTP 200
+PASS Trusted origin configured: HTTP 200
+PASS Foreign origin not granted: HTTP 200
+D08 smoke PASS (16/16)
+
+
+
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Stopping 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Stopped 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Stopping 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Stopped 
+
+
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Recreate 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Recreated 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Recreate 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Recreated 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Starting 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Started 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Waiting 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Healthy 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Starting 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Started 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Waiting 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Waiting 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Healthy 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Healthy 
+
+PASS after-db: seed disabled, no pending migration, complete tracked row snapshot preserved
+D08_SNAPSHOT=d419f6d5f0b614e9ac193049eca0dcaf3421ff7ca3e0253c1354936b0be681fe
+
+
+D08 smoke: http://localhost:57254 (preview) 2026-11-29T12:41:43.535Z
+PASS SPA home: HTTP 200
+PASS SPA direct route: HTTP 200
+PASS API health: HTTP 200
+PASS PostgreSQL readiness: HTTP 200
+PASS Movie catalog from API: HTTP 200
+PASS Swagger UI: HTTP 200
+PASS Swagger bundle: HTTP 200
+PASS Swagger same-origin contract: HTTP 200
+PASS Missing asset not HTML: HTTP 404
+PASS Environment file not public: HTTP 404
+PASS Internal route blocked: HTTP 404
+PASS Preview blocks login/write: HTTP 403
+PASS Unknown API not SPA: HTTP 403
+PASS Public asset served: HTTP 200
+PASS Trusted origin configured: HTTP 200
+PASS Foreign origin not granted: HTTP 200
+D08 smoke PASS (16/16)
+
+
+NAME                               IMAGE                            COMMAND                  SERVICE   CREATED          STATUS                    PORTS
+cinema-d08-qa-08ab0da8cc1c-db-1    postgres:17-alpine               "docker-entrypoint.s…"   db        12 seconds ago   Up 12 seconds (healthy)   5432/tcp
+cinema-d08-qa-08ab0da8cc1c-web-1   cinema-d08-qa-08ab0da8cc1c-web   "docker-entrypoint.s…"   web       12 seconds ago   Up 6 seconds (healthy)    127.0.0.1:57254->3000/tcp
+
+
+PASS web and database container recreation with same named volume
+
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Stopping 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Stopped 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Removing 
+ Container cinema-d08-qa-08ab0da8cc1c-web-1 Removed 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Stopping 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Stopped 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Removing 
+ Container cinema-d08-qa-08ab0da8cc1c-db-1 Removed 
+ Volume cinema-d08-qa-08ab0da8cc1c_staging_db Removing 
+ Network cinema-d08-qa-08ab0da8cc1c_default Removing 
+ Volume cinema-d08-qa-08ab0da8cc1c_staging_db Removed 
+ Network cinema-d08-qa-08ab0da8cc1c_default Removed 
+
+PASS disposable QA project cleanup
+D08 DATABASE REVIEW QA PASS
