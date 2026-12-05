@@ -165,7 +165,7 @@ async function replayIdempotentHold(
     existing,
     firstExpiry,
     heldSeats.length,
-    customer ? null : issueGuestCheckoutToken(existing.id, firstExpiry),
+    customer ? null : issueGuestCheckoutToken(existing.id, firstExpiry, checkedAt),
     checkedAt,
   );
 }
@@ -355,7 +355,7 @@ async function persistSeatHold(
     booking,
     holdExpiresAt,
     rows.length,
-    customer ? null : issueGuestCheckoutToken(booking.id, holdExpiresAt),
+    customer ? null : issueGuestCheckoutToken(booking.id, holdExpiresAt, createdAt),
     createdAt,
   );
 }
@@ -369,10 +369,23 @@ export class BookingRepository {
     this.bookingAccessTokenSecret = bookingAccessTokenSecret;
   }
 
-  createGuestCheckoutToken(bookingId, expiresAt) {
+  createGuestCheckoutToken(bookingId, expiresAt, now = Date.now()) {
+    const expiresAtSeconds = Math.floor(new Date(expiresAt).getTime() / 1000);
+    const nowSeconds = Math.floor(new Date(now).getTime() / 1000);
+    if (
+      !Number.isFinite(expiresAtSeconds)
+      || !Number.isFinite(nowSeconds)
+      || expiresAtSeconds <= nowSeconds
+    ) {
+      throw new BookingError(
+        409,
+        'BOOKING_HOLD_EXPIRED',
+        'Thời gian giữ ghế đã hết hạn.',
+      );
+    }
     try {
       return createGuestCheckoutToken(
-        { bookingId, expiresAt },
+        { bookingId, expiresAt, now },
         this.bookingAccessTokenSecret,
       );
     } catch (error) {
@@ -452,8 +465,8 @@ export class BookingRepository {
         payload,
         customer,
         uniqueSeatIds,
-        createGuestCheckoutToken: (bookingId, expiresAt) => (
-          this.createGuestCheckoutToken(bookingId, expiresAt)
+        createGuestCheckoutToken: (bookingId, expiresAt, now) => (
+          this.createGuestCheckoutToken(bookingId, expiresAt, now)
         ),
       });
       if (replay) return replay;
@@ -484,8 +497,8 @@ export class BookingRepository {
         combos,
         totalAmountVnd,
         createdAt,
-        createGuestCheckoutToken: (bookingId, expiresAt) => (
-          this.createGuestCheckoutToken(bookingId, expiresAt)
+        createGuestCheckoutToken: (bookingId, expiresAt, now) => (
+          this.createGuestCheckoutToken(bookingId, expiresAt, now)
         ),
       });
     });
