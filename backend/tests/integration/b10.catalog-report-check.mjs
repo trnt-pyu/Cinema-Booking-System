@@ -50,6 +50,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   t.after(async () => {
     try {
       if (cleanup.bookingIds.length > 0) {
+        await db('tickets').whereIn('booking_id', cleanup.bookingIds).del().catch(() => {});
         await db('payments').whereIn('booking_id', cleanup.bookingIds).del().catch(() => {});
         await db('booking_items').whereIn('booking_id', cleanup.bookingIds).del();
         await db('booking_seats').whereIn('booking_id', cleanup.bookingIds).del();
@@ -72,7 +73,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
       if (cleanup.productIds.length > 0) {
         await db('products').whereIn('id', cleanup.productIds).del();
       }
-      await db('user_cinemas').where({ user_id: managerId }).del().catch(() => {});
+      await db('staff_assignments').where({ user_id: managerId }).del().catch(() => {});
       if (cleanup.cinemaIds.length > 0) {
         await db('cinemas').whereIn('id', cleanup.cinemaIds).del();
       }
@@ -108,7 +109,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const [cinema2] = await db('cinemas').insert({ name: `B10 Cinema 2 ${tag}`, address: 'Addr 2' }).returning('*');
   cleanup.cinemaIds.push(cinema1.id, cinema2.id);
 
-  await db('user_cinemas').insert({ user_id: managerId, cinema_id: cinema1.id });
+  await db('staff_assignments').insert({ user_id: managerId, cinema_id: cinema1.id, role: 'manager' });
 
   const [room1] = await db('rooms').insert({ cinema_id: cinema1.id, name: 'Room 1' }).returning('*');
   const [room2] = await db('rooms').insert({ cinema_id: cinema2.id, name: 'Room 2' }).returning('*');
@@ -175,7 +176,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const bookingRes = await request(app)
     .post('/api/v1/bookings')
     .set('Authorization', customerAuth)
-    .set('Idempotency-Key', `b10-bk-${tag}`)
+    .set('Idempotency-Key', randomUUID())
     .send({
       showtimeId: showtime1.id,
       seatIds: [seat1.id],
@@ -215,7 +216,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const inactiveBookingRes = await request(app)
     .post('/api/v1/bookings')
     .set('Authorization', customerAuth)
-    .set('Idempotency-Key', `b10-bk-disabled-${tag}`)
+    .set('Idempotency-Key', randomUUID())
     .send({
       showtimeId: showtime1.id,
       seatIds: [seat2.id],
@@ -240,19 +241,53 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   assert.equal(deleteMovieWithShowtime.status, 409);
   assert.equal(deleteMovieWithShowtime.body.error.code, 'RESOURCE_IN_USE');
 
-  // 5. Reports only count confirmed bookings and enforce Manager scope
+  // 5. Reports only count confirmed bookings (ignore failed/refunded payments) and enforce Manager scope
   await db('bookings').where({ id: bookingId }).update({ status: 'confirmed' });
-  const cancelledId = randomUUID();
-  cleanup.bookingIds.push(cancelledId);
-  await db('bookings').insert({
-    id: cancelledId,
-    reference_code: `B10C-${tag.slice(0, 8)}`,
-    showtime_id: showtime1.id,
-    user_id: customerId,
-    status: 'cancelled',
-    total_amount_vnd: 90000,
-    expires_at: new Date(Date.now() + 600000),
+  await db('payments').insert({
+    booking_id: bookingId,
+    amount_vnd: 165000,
+    status: 'succeeded',
+    provider_reference: `SIM_OK_${tag}`,
+    paid_at: new Date(),
   });
+
+  const failedBookingId = randomUUID();
+  const refundedBookingId = randomUUID();
+  cleanup.bookingIds.push(failedBookingId, refundedBookingId);
+  await db('bookings').insert([
+    {
+      id: failedBookingId,
+      reference_code: `B10F-${tag.slice(0, 8)}`,
+      showtime_id: showtime1.id,
+      user_id: customerId,
+      status: 'cancelled',
+      total_amount_vnd: 90000,
+    },
+    {
+      id: refundedBookingId,
+      reference_code: `B10R-${tag.slice(0, 8)}`,
+      showtime_id: showtime1.id,
+      user_id: customerId,
+      status: 'cancelled',
+      total_amount_vnd: 120000,
+    },
+  ]);
+  await db('payments').insert([
+    {
+      booking_id: failedBookingId,
+      amount_vnd: 90000,
+      status: 'failed',
+      provider_reference: `SIM_FAIL_${tag}`,
+    },
+    {
+      booking_id: refundedBookingId,
+      amount_vnd: 120000,
+      status: 'refunded',
+      provider_reference: `SIM_REFUND_${tag}`,
+      paid_at: new Date(),
+      refunded_at: new Date(),
+    },
+  ]);
 
   const mgrAllowedReport = await request(app)
     .get(`/api/v1/reports/revenue?movieId=${movieEvening.id}`)

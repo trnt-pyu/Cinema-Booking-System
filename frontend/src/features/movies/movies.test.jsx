@@ -111,6 +111,34 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       expect(cinemas.length).toBeGreaterThanOrEqual(3);
       expect(cinemas[0].name).toContain('CGV');
     });
+
+    it('fetches all cinema pages when backend paginates more than 10 cinemas', async () => {
+      const fetchMock = vi.fn(async (url) => {
+        const parsed = new URL(String(url), 'http://localhost');
+        const page = Number(parsed.searchParams.get('page') || '1');
+        if (page === 1) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: Array.from({ length: 10 }, (_, idx) => ({ id: `c-${idx + 1}`, name: `Rạp ${idx + 1}` })),
+              pagination: { page: 1, limit: 10, total: 11, totalPages: 2 },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            data: [{ id: 'c-11', name: 'Rạp Thứ 11' }],
+            pagination: { page: 2, limit: 10, total: 11, totalPages: 2 },
+          }),
+        };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const cinemas = await getCinemas();
+      expect(cinemas).toHaveLength(11);
+      expect(cinemas.some((c) => c.id === 'c-11')).toBe(true);
+    });
   });
 
   describe('MovieBadges Component', () => {

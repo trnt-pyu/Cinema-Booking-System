@@ -188,4 +188,49 @@ describe('AdminCombosPage', () => {
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByText(/Chưa có combo nào/i)).toBeTruthy();
   });
+
+  it('renders documented Badge styling for active combos and displays server errors inside the modal', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_url, init = {}) => {
+      const method = (init.method || 'GET').toUpperCase();
+      if (method === 'GET') {
+        return {
+          ok: true,
+          json: async () => ({
+            data: [
+              {
+                productId: 'ffffffff-ffff-4fff-8fff-fffffffffff1',
+                name: 'Combo Đơn',
+                priceVnd: 79000,
+                imageUrl: null,
+                description: null,
+                isActive: true,
+                usedInBookings: 0,
+              },
+            ],
+            pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+          }),
+        };
+      }
+      return {
+        ok: false,
+        status: 400,
+        json: async () => ({ error: { code: 'VALIDATION_ERROR', message: 'Tên combo không hợp lệ từ server.' } }),
+      };
+    }));
+
+    const user = userEvent.setup();
+    renderCombosPage();
+
+    const activeBadge = await screen.findByText('Đang bán', { selector: 'div' });
+    expect(activeBadge.className).toContain('bg-emerald-50');
+    expect(activeBadge.className).toContain('text-emerald-800');
+
+    await user.click(screen.getByRole('button', { name: /\+ Thêm Combo Mới/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Tên combo/i), 'Combo Lỗi');
+    await user.click(within(dialog).getByRole('button', { name: /Lưu Combo/i }));
+
+    const modalAlert = await within(dialog).findByRole('alert');
+    expect(modalAlert.textContent).toContain('Tên combo không hợp lệ từ server.');
+  });
 });

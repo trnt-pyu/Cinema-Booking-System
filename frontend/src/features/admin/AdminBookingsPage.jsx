@@ -13,10 +13,10 @@ import { ErrorState } from '@/components/common/ErrorState.jsx';
 import { EmptyState } from '@/components/common/EmptyState.jsx';
 
 const STATUS_META = {
-  pending: { label: 'Chờ thanh toán', variant: 'warning' },
-  confirmed: { label: 'Đã xác nhận', variant: 'success' },
-  cancelled: { label: 'Đã hủy', variant: 'danger' },
-  expired: { label: 'Hết hạn', variant: 'secondary' },
+  pending: { label: 'Chờ thanh toán', variant: 'outline', className: 'border-amber-200 bg-amber-50 text-amber-800' },
+  confirmed: { label: 'Đã xác nhận', variant: 'outline', className: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
+  cancelled: { label: 'Đã hủy', variant: 'destructive', className: '' },
+  expired: { label: 'Hết hạn', variant: 'secondary', className: '' },
 };
 
 export function AdminBookingsPage() {
@@ -288,7 +288,7 @@ export function AdminBookingsPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-800">
                 {bookings.map((booking) => {
-                  const meta = STATUS_META[booking.status] || { label: booking.status, variant: 'secondary' };
+                  const meta = STATUS_META[booking.status] || { label: booking.status, variant: 'secondary', className: '' };
                   return (
                     <tr key={booking.bookingId} className="hover:bg-slate-50/70">
                       <td className="py-3 px-4 whitespace-nowrap">
@@ -319,7 +319,7 @@ export function AdminBookingsPage() {
                         {formatVnd(booking.totalAmountVnd || 0)}
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <Badge variant={meta.variant}>{meta.label}</Badge>
+                        <Badge variant={meta.variant} className={meta.className}>{meta.label}</Badge>
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
                         <Button

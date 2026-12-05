@@ -385,27 +385,49 @@ export async function getShowtimes(params = {}) {
   }
 }
 
+const CINEMA_PAGE_LIMIT = 50;
+const MAX_CINEMA_PAGES = 20;
+
 /**
- * Lấy danh sách cụm rạp phục vụ bộ lọc
+ * Lấy toàn bộ danh sách cụm rạp phục vụ bộ lọc (lặp qua toàn bộ các trang)
  */
 export async function getCinemas() {
   try {
-    const res = await fetch(`${baseURL}/cinemas`);
-    if (res.status === 501 && import.meta.env.DEV && !USE_MOCK) {
-      return [{
-        id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
-        name: 'Rạp mẫu A (Foundation)',
-        address: 'Dữ liệu mẫu — đang chờ Role A triển khai Cinema API',
-      }];
+    const collected = new Map();
+
+    for (let page = 1; page <= MAX_CINEMA_PAGES; page += 1) {
+      const query = new URLSearchParams({
+        page: String(page),
+        limit: String(CINEMA_PAGE_LIMIT),
+      });
+      const res = await fetch(`${baseURL}/cinemas?${query.toString()}`);
+      if (page === 1 && res.status === 501 && import.meta.env.DEV && !USE_MOCK) {
+        return [{
+          id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+          name: 'Rạp mẫu A (Foundation)',
+          address: 'Dữ liệu mẫu — đang chờ Role A triển khai Cinema API',
+        }];
+      }
+      if (!res.ok) throw new Error(`Cinema API HTTP ${res.status}`);
+      const body = await res.json();
+      if (!Array.isArray(body?.data)) throw new Error('Invalid cinema response');
+
+      for (const cinema of body.data) {
+        if (cinema?.id && !collected.has(cinema.id)) {
+          collected.set(cinema.id, cinema);
+        }
+      }
+
+      const totalPages = Number(body?.pagination?.totalPages);
+      if (body.data.length === 0 || !Number.isFinite(totalPages) || page >= totalPages) {
+        break;
+      }
     }
-    if (!res.ok) throw new Error(`Cinema API HTTP ${res.status}`);
-    const body = await res.json();
-    if (!Array.isArray(body?.data)) throw new Error('Invalid cinema response');
-    return body.data;
+
+    return Array.from(collected.values());
   } catch (error) {
     if (USE_MOCK) return FALLBACK_CINEMAS;
     throw error;
   }
-
 }
 

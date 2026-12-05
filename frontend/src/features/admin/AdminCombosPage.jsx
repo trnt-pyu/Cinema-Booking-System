@@ -45,6 +45,7 @@ export function AdminCombosPage() {
   const [deletingCombo, setDeletingCombo] = useState(null);
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [formErrors, setFormErrors] = useState({});
+  const [modalError, setModalError] = useState(null);
   const [feedback, setFeedback] = useState(null);
 
   const { data: response, isLoading, isError, error, refetch } = useQuery({
@@ -73,22 +74,30 @@ export function AdminCombosPage() {
     mutationFn: (payload) => createAdminProduct(payload, token),
     onSuccess: () => {
       invalidateProducts();
+      setModalError(null);
       setIsModalOpen(false);
       setEditingCombo(null);
       setFeedback({ type: 'success', message: 'Đã thêm combo bắp nước mới.' });
     },
-    onError: (err) => setFeedback({ type: 'error', message: err.message }),
+    onError: (err) => setModalError(err.message),
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }) => updateAdminProduct(id, payload, token),
     onSuccess: () => {
       invalidateProducts();
+      setModalError(null);
       setIsModalOpen(false);
       setEditingCombo(null);
       setFeedback({ type: 'success', message: 'Đã cập nhật combo thành công.' });
     },
-    onError: (err) => setFeedback({ type: 'error', message: err.message }),
+    onError: (err) => {
+      if (isModalOpen) {
+        setModalError(err.message);
+      } else {
+        setFeedback({ type: 'error', message: err.message });
+      }
+    },
   });
 
   const deleteMutation = useMutation({
@@ -108,6 +117,7 @@ export function AdminCombosPage() {
     setEditingCombo(null);
     setFormData(INITIAL_FORM);
     setFormErrors({});
+    setModalError(null);
     setIsModalOpen(true);
   };
 
@@ -121,6 +131,7 @@ export function AdminCombosPage() {
       isActive: Boolean(combo.isActive),
     });
     setFormErrors({});
+    setModalError(null);
     setIsModalOpen(true);
   };
 
@@ -156,6 +167,7 @@ export function AdminCombosPage() {
 
   const handleSubmit = (event) => {
     event.preventDefault();
+    setModalError(null);
     if (!validate()) return;
 
     const payload = {
@@ -308,7 +320,10 @@ export function AdminCombosPage() {
                       {formatVnd(combo.priceVnd)}
                     </td>
                     <td className="py-3 px-4 whitespace-nowrap">
-                      <Badge variant={combo.isActive ? 'success' : 'secondary'}>
+                      <Badge
+                        variant={combo.isActive ? 'outline' : 'secondary'}
+                        className={combo.isActive ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : ''}
+                      >
                         {combo.isActive ? 'Đang bán' : 'Tạm ngưng'}
                       </Badge>
                     </td>
@@ -386,7 +401,13 @@ export function AdminCombosPage() {
       )}
 
       {/* Create / Edit Modal */}
-      <Dialog open={isModalOpen} onClose={() => setIsModalOpen(false)}>
+      <Dialog
+        open={isModalOpen}
+        onClose={() => {
+          setModalError(null);
+          setIsModalOpen(false);
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{editingCombo ? 'Cập Nhật Combo Bắp Nước' : 'Thêm Combo Bắp Nước Mới'}</DialogTitle>
           <DialogDescription>
@@ -395,6 +416,11 @@ export function AdminCombosPage() {
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs" noValidate>
+          {modalError && (
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-800">
+              {modalError}
+            </div>
+          )}
           <div>
             <label htmlFor="combo-name" className="block font-semibold text-slate-700 mb-1">
               Tên combo <span className="text-rose-600">*</span>
@@ -468,7 +494,14 @@ export function AdminCombosPage() {
           </label>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setModalError(null);
+                setIsModalOpen(false);
+              }}
+            >
               Hủy
             </Button>
             <Button type="submit" disabled={isSaving}>

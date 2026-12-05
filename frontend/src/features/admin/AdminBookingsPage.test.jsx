@@ -108,6 +108,10 @@ describe('AdminBookingsPage', () => {
     expect(await screen.findByText('BK-20261206-0001')).toBeTruthy();
     expect(screen.getByText('gu***@example.com')).toBeTruthy();
     expect(screen.getByText('Mai')).toBeTruthy();
+    const bookingRow = screen.getByText('BK-20261206-0001').closest('tr');
+    const confirmedBadge = within(bookingRow).getByText('Đã xác nhận');
+    expect(confirmedBadge.className).toContain('bg-emerald-50');
+    expect(confirmedBadge.className).toContain('text-emerald-800');
 
     // Open detail modal
     await user.click(screen.getByRole('button', { name: /Chi tiết/i }));
