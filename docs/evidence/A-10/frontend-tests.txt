@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /tmp/claude-1000/s/186813867691/scratchpad/wt-a10/frontend
+
+
+ Test Files  26 passed (26)
+      Tests  170 passed (170)
+   Start at  15:17:06
+   Duration  27.40s (transform 2.79s, setup 0ms, import 20.62s, tests 28.59s, environment 20.70s)
+
