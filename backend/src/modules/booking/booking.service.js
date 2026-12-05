@@ -11,35 +11,69 @@ export class BookingService {
     this.repository = repository;
   }
 
-  async listShowtimeSeats(showtimeId) {
-    const result = await this.repository.findShowtimeWithSeatsTransaction(showtimeId);
-    if (!result) {
-      throw new BookingError(404, 'SHOWTIME_NOT_FOUND', 'Không tìm thấy suất chiếu.');
-    }
-
-    return {
-      data: result.seats.map((seat) => ({
-        seatId: seat.seat_id,
-        rowLabel: seat.row_label,
-        seatNumber: seat.seat_number,
-        seatLabel: `${seat.row_label}${seat.seat_number}`,
-        seatType: seat.seat_type,
-        status: seat.status,
-        amountVnd: seat.amount_vnd == null ? null : Number(seat.amount_vnd),
-        couplePairId: seat.couple_pair_id ?? null,
-      })),
-    };
-  }
-
-  async createBooking(payload, customer = null) {
+  async createBooking(payload, customer = null, idempotencyKey = null) {
     if (!customer && !payload.guestInfo) {
       throw new BookingError(401, 'UNAUTHORIZED', 'Customer cần đăng nhập hoặc cung cấp guestInfo.');
     }
+    if (customer && payload.guestInfo) {
+      throw new BookingError(
+        400,
+        'VALIDATION_ERROR',
+        'Customer không được gửi guestInfo.',
+      );
+    }
 
-    return this.repository.createSeatHold(payload, customer);
+    return this.repository.createSeatHold({ ...payload, idempotencyKey }, customer);
+  }
+
+  async releaseBookingHold(bookingId, actor = {}) {
+    return this.repository.releaseSeatHold(bookingId, actor);
   }
 
   async listCustomerBookings(userId) {
-    return { data: await this.repository.listCustomerBookings(userId) };
+    const rows = await this.repository.listCustomerBookings(userId);
+    const bookings = new Map();
+
+    for (const row of rows) {
+      let booking = bookings.get(row.booking_id);
+      if (!booking) {
+        booking = {
+          bookingId: row.booking_id,
+          referenceCode: row.reference_code,
+          status: row.status,
+          totalAmountVnd: Number(row.total_amount_vnd),
+          startsAt: new Date(row.starts_at).toISOString(),
+          movieTitle: row.movie_title,
+          cinemaName: row.cinema_name,
+          roomName: row.room_name,
+          seats: [],
+        };
+        bookings.set(row.booking_id, booking);
+      }
+      if (row.row_label !== null && row.seat_number !== null) {
+        booking.seats.push(`${row.row_label}${row.seat_number}`);
+      }
+    }
+
+    return { data: [...bookings.values()] };
+  }
+
+  async listProducts() {
+    const products = await this.repository.listProducts();
+    if (products.some((product) => (
+      product.price_vnd == null
+      || !Number.isInteger(Number(product.price_vnd))
+      || Number(product.price_vnd) < 0
+    ))) {
+      throw new Error('Invalid product price');
+    }
+    return {
+      data: products.map((product) => ({
+        productId: product.id,
+        name: product.name,
+        priceVnd: Number(product.price_vnd),
+        imageUrl: product.image_url ?? null,
+      })),
+    };
   }
 }

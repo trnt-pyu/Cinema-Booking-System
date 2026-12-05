@@ -108,7 +108,7 @@ sequenceDiagram
         Payment->>Core: PATCH /internal/v1/bookings/:id/payment-result<br/>(Header: X-Internal-Api-Key, status: failed)
         Note over Core: DB Transaction:<br/>1. Đổi Booking status = cancelled<br/>2. Giải phóng showtime_seats -> available
         Core-->>Payment: 200 OK (released)
-        Payment-->>Client: 400 Bad Request (payment failed, seats released)
+        Payment-->>Client: 200 OK (payment failed, seats released)
     end
 ```
 

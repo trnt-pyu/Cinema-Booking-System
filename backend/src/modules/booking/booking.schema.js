@@ -1,8 +1,11 @@
 import { z } from 'zod';
 
-export const showtimeSeatParamSchema = z.object({
-  id: z.uuid('ID suất chiếu phải là UUID hợp lệ'),
+export const bookingIdParamSchema = z.object({
+  id: z.uuid('ID booking phải là UUID hợp lệ'),
 }).strict();
+
+export const idempotencyKeySchema = z.uuid('Idempotency-Key phải là UUID hợp lệ')
+  .transform((value) => value.toLowerCase());
 
 export const createBookingSchema = z.object({
   showtimeId: z.uuid('ID suất chiếu phải là UUID hợp lệ'),
@@ -16,18 +19,17 @@ export const createBookingSchema = z.object({
     email: z.email('Email guest không hợp lệ').max(255),
     phone: z.string().trim().min(8).max(20),
   }).strict().optional(),
-}).strict().superRefine((value, ctx) => {
-  const ids = value.combos.map((combo) => combo.productId.toLowerCase());
-  if (new Set(ids).size !== ids.length) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['combos'],
-      message: 'Sản phẩm trong đơn không được trùng.',
-    });
+}).strict().superRefine((booking, ctx) => {
+  const productIds = new Set();
+  for (const [index, combo] of booking.combos.entries()) {
+    const productId = combo.productId.toLowerCase();
+    if (productIds.has(productId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['combos', index, 'productId'],
+        message: 'Sản phẩm không được xuất hiện nhiều lần.',
+      });
+    }
+    productIds.add(productId);
   }
 });
-
-export const processPaymentSchema = z.object({
-  bookingId: z.uuid('ID booking phải là UUID hợp lệ'),
-  result: z.enum(['success', 'failed']),
-}).strict();

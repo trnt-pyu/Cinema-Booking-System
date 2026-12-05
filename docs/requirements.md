@@ -3,7 +3,7 @@
 **Môn học:** Web Application Development  
 **Tên dự án:** Cinema Ticket Booking System  
 **Nhóm thực hiện:** 4 thành viên (Role A, B, C, D)  
-**Kế hoạch:** 24 ngày  
+**Kế hoạch:** 28 ngày  
 
 ## 1. Mục tiêu và phạm vi
 
@@ -207,27 +207,28 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
 
 Đóng góp cá nhân được xác minh qua commit, Pull Request và khả năng giải thích phần việc phụ trách.
 
-## 9. Trạng thái hiện tại
+## 9. Trạng thái hiện tại (cập nhật theo hiện trạng `main` & các PR đang mở)
 
-Repository được cung cấp hiện là bản **Foundation D1–D4**:
+- **Đã hợp nhất trên `main`:**
+  - Tài liệu thiết kế S-02: [`docs/decisions.md`](decisions.md), [`docs/api-contract.md`](api-contract.md), [`docs/openapi.yaml`](openapi.yaml) và [`docs/database.md`](database.md).
+  - Các module Auth, Cinema/Rooms/Seats (`A-01`..`A-06`), Movie/Showtime/Pricing/Reports & Layouts (`B-01`..`B-09`), Booking Schema/Cancellation Intents & SeatMap Foundation (`C-01`, `C-02`), Ticket Lookup OTP (`D-06`, PR `#85`), và hạ tầng Docker/CI (`D-01`..`D-04`).
+- **Đã triển khai trên PR mở, đang chờ cross-review & tích hợp vào `main`:**
+  - **A-07 (PR `#91`):** Quản lý người dùng & live cinema-scoped RBAC nhiều rạp từ `staff_assignments` (`cinemaIds`). Trên `main`, `auth.middleware.js` vẫn đọc `cinemaId` từ JWT và chưa tích hợp live RBAC đa rạp từ `#91`.
+  - **C-03..C-07 (PR `#95`, `#102`..`#105`):** Seat availability, Seat hold, Booking creation, `payment-service:3001` và Checkout UI. Trên `main`, `booking.routes.js` hiện vẫn trả stub `501 NOT_IMPLEMENTED`.
+  - **D-07 (PR `#88`):** Staff Check-in (`POST /api/v1/tickets/check-in`), Eligible Showtimes (`GET /api/v1/check-in/showtimes`), Audience list (`GET /api/v1/showtimes/:id/attendees`), rotatable manual credential và Cancellation Intent Guard.
+  - **D-08 (PR `#97`):** Đã có staging implementation và smoke evidence trên Render cho Frontend, Core Express API, PostgreSQL và Swagger UI (đang chạy preview mode, chờ nghiệm thu tích hợp toàn luồng và tách độc lập Payment/Notification Services).
+  - **D-09 (PR `#98`):** Structured logging/redaction, CORS/rate-limiting và quy ước internal HMAC. C-06 callback đã tích hợp HMAC raw-body, timestamp 300 giây, Event ID và PostgreSQL replay receipt.
+- **Chưa hoàn tất / Chờ nghiệm thu cuối:**
+  - Hợp nhất các PR liên module (`A-07`, `C-03`..`C-07`, `D-07`..`D-09`) và nghiệm thu E2E toàn luồng (`D-10` / PR `#99`) trên Docker Compose & cloud staging.
 
-- Đã có cấu trúc frontend/backend, migration nền, seed demo, Docker Compose, CI và một số kiểm thử cơ bản.
-- Các API nghiệp vụ chưa triển khai, chủ yếu trả HTTP `501 NOT_IMPLEMENTED`.
-- Giao diện SeatMap hiện dùng dữ liệu mẫu, chưa giữ ghế hoặc tạo booking thực tế.
-- Chưa có đủ ba dịch vụ Express theo yêu cầu kiến trúc.
-- Chưa có bằng chứng đầy đủ về các luồng nghiệp vụ, cloud deployment, security testing, performance và E2E.
+## 10. Nội dung đã chốt & các mục còn chờ xác nhận
 
-Các hạng mục chưa triển khai sẽ được thực hiện và nghiệm thu ở những Issues tương ứng; không đánh dấu hoàn thành chỉ vì đã có module hoặc giao diện mẫu.
-
-## 10. Nội dung cần thống nhất trước khi triển khai tiếp
-
-- Cách phân tách ba dịch vụ Express và quyền sở hữu dữ liệu của từng dịch vụ.
-- Hợp đồng API chung, format response/error, phân trang và lọc.
-- Cơ chế refresh token, phiên đăng nhập và phân quyền theo rạp.
-- Thời gian giữ ghế, xử lý hết hạn và giao dịch đồng thời.
-- Mô hình ghế đôi và cách tính giá.
-- Quy tắc hủy vé và xử lý tiền khi hủy; đề bài chưa quy định chi tiết.
-- Hợp đồng xác nhận booking, phát hành vé và gửi thông báo.
-- Phân công thành viên thực tế và ước lượng công việc trong kế hoạch 24 ngày.
-
-Những quyết định được xác nhận sẽ được ghi vào `docs/decisions.md`, cập nhật vào API Contract/ERD và được các owner liên quan review.
+- **Đã chốt tại mốc S-02 (`docs/decisions.md`):**
+  - Ranh giới 3 dịch vụ Express (`core-service`, `payment-service`, `notification-service`) và quyền sở hữu dữ liệu.
+  - Hợp đồng API chung, định dạng JSON thành công/lỗi, phân trang, lọc và OpenAPI 3.1.
+  - Cơ chế access token JWT 15 phút, refresh session cookie `HttpOnly` 7 ngày có rotation và phát hiện reuse; hướng live cinema-scoped RBAC nhiều rạp theo `staff_assignments` (đã thống nhất giữa Role A/B/D, tích hợp tại `A-07`/`D-07`).
+  - Thời gian giữ ghế 10 phút, khóa nguyên tử DB, ghép cặp ghế đôi và chính sách hủy vé/hoàn tiền trước $\ge 120$ phút.
+  - Hợp đồng chuyển trạng thái thanh toán, phát hành vé và gửi thông báo nội bộ (`/internal/v1/*`).
+- **Tình trạng S-01 (`docs/roles.md`, Issue `#43`, `#100`):**
+  - `docs/roles.md` đã ghi nhận thông tin thành viên và chuyển sang khung kế hoạch **28 ngày** theo thống nhất của Role D (`@trnt-pyu`) và Role B (`@ntnghia1612`); chờ xác nhận đồng bộ từ Role A (`@thandan1241`) và Role C (`@ciroz217`) tại `#43` / `#100`.
+  - Việc kiểm chứng nội dung, quyền truy cập và mức độ hoàn thiện hiện tại của 13 tabs Google Docs dùng chung vẫn cần xác nhận trước khi đóng `#43`.

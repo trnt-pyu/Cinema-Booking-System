@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { createPaymentApp } from '../src/payment-app.js';
+import { authTestDatabase, bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
+import { createGuestCheckoutToken } from '../src/modules/payment/guest-checkout-token.js';
+
+const BOOKING_ID = '44444444-4444-4444-8444-444444444444';
+const STAFF_ID = '66666666-6666-4666-8666-666666666666';
+
+describe('Payment API authorization and validation', () => {
+  let app;
+
+  beforeEach(() => {
+    app = createPaymentApp();
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    app.locals.paymentSimulatorEnabled = true;
+    app.locals.db = (table) => {
+      if (table === 'staff_assignments') {
+        return {
+          where: () => ({
+            orderBy: () => ({
+              select: async () => [],
+            }),
+          }),
+        };
+      }
+      return {
+        where: ({ id }) => ({
+          first: async () => ({
+            id,
+            role: id === STAFF_ID ? 'staff' : 'customer',
+            authorization_version: 0,
+          }),
+        }),
+      };
+    };
+  });
+
+  it('rejects a payment request without customer or guest credentials', async () => {
+    const response = await request(app)
+      .post('/api/v1/payments/process')
+      .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+
+  it('rejects an explicitly empty Authorization header instead of downgrading to Guest', async () => {
+    const tokenSecret = 'payment-route-test-guest-checkout-secret-at-least-32-bytes';
+    app.locals.bookingAccessTokenSecret = tokenSecret;
+    const guestToken = createGuestCheckoutToken({
+      bookingId: BOOKING_ID,
+      expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+    }, tokenSecret);
+
+    const response = await request(app)
+      .post('/api/v1/payments/process')
+      .set('Authorization', '')
+      .set('X-Guest-Checkout-Token', guestToken)
+      .set('Idempotency-Key', '55555555-5555-4555-8555-555555555557')
+      .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('rejects non-customer access tokens', async () => {
+    const response = await request(app)
+      .post('/api/v1/payments/process')
+      .set('Authorization', bearer({ userId: STAFF_ID, role: 'staff' }))
+      .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN_ROLE');
+  });
+
+  it('requires an idempotency key before touching the database', async () => {
+    const response = await request(app)
+      .post('/api/v1/payments/process')
+      .set('Authorization', bearer({ role: 'customer' }))
+      .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('does not expose payment lookup to guests', async () => {
+    const response = await request(app).get(`/api/v1/payments/${BOOKING_ID}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('disables the simulator by default in production', async () => {
+    const previous = process.env.NODE_ENV;
+    const previousFlag = process.env.PAYMENT_SIMULATOR_ENABLED;
+    process.env.NODE_ENV = 'production';
+    delete process.env.PAYMENT_SIMULATOR_ENABLED;
+    try {
+      const productionApp = createPaymentApp();
+      productionApp.locals.jwtSecret = TEST_JWT_SECRET;
+      productionApp.locals.db = authTestDatabase();
+      const response = await request(productionApp)
+        .post('/api/v1/payments/process')
+        .set('Authorization', bearer({ role: 'customer' }))
+        .set('Idempotency-Key', '55555555-5555-4555-8555-555555555556')
+        .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+
+      expect(response.status).toBe(404);
+      expect(response.body.error.code).toBe('SIMULATOR_DISABLED');
+    } finally {
+      if (previous === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = previous;
+      if (previousFlag === undefined) delete process.env.PAYMENT_SIMULATOR_ENABLED;
+      else process.env.PAYMENT_SIMULATOR_ENABLED = previousFlag;
+    }
+  });
+
+  it('disables the demo simulator when explicitly configured off', async () => {
+    app.locals.paymentSimulatorEnabled = false;
+    const response = await request(app)
+      .post('/api/v1/payments/process')
+      .set('Authorization', bearer({ role: 'customer' }))
+      .set('Idempotency-Key', '55555555-5555-4555-8555-555555555555')
+      .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe('SIMULATOR_DISABLED');
+  });
+});

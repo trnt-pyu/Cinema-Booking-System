@@ -1,66 +1,30 @@
 import { BookingRepository } from './booking.repository.js';
 import { BookingService, BookingError } from './booking.service.js';
-import { createBookingSchema, processPaymentSchema, showtimeSeatParamSchema } from './booking.schema.js';
-import { verifyAccessToken } from '../../middleware/auth.middleware.js';
-import { issueTicketsForConfirmedBooking } from '../ticket/ticket.service.js';
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import { Buffer } from 'node:buffer';
+import {
+  bookingIdParamSchema,
+  createBookingSchema,
+  idempotencyKeySchema,
+} from './booking.schema.js';
 
-function getSecret(req) {
-  return req.app?.locals?.jwtSecret || process.env.AUTH_JWT_SECRET || null;
+function getCustomer(req) {
+  if (!req.user) return null;
+  if (req.user.role !== 'customer') {
+    throw new BookingError(403, 'FORBIDDEN_ROLE', 'Chỉ Customer mới được phép thao tác Booking bằng tài khoản.');
+  }
+  return { userId: req.user.userId, role: req.user.role };
 }
 
-async function optionalCustomer(req) {
-  const [scheme, token] = String(req.headers.authorization || '').split(' ');
-  if (scheme !== 'Bearer' || !token) return null;
-  const secret = getSecret(req);
-  if (!secret) return null;
-  const user = await verifyAccessToken(token, secret);
-  return user?.role === 'customer' ? user : null;
-}
-
-export function listShowtimeSeatsHandler(req, res) {
-  const result = showtimeSeatParamSchema.safeParse(req.params);
-  if (!result.success) {
-    return res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Mã suất chiếu không hợp lệ.',
-        details: result.error.issues.map((issue) => ({
-          field: issue.path.join('.'),
-          message: issue.message,
-        })),
-      },
+function sendBookingError(res, error) {
+  if (error instanceof BookingError) {
+    return res.status(error.status).json({
+      error: { code: error.code, message: error.message, details: null },
     });
   }
-  const db = req.app.locals.db;
-  if (!db) {
-    return res.status(503).json({
-      error: {
-        code: 'DATABASE_UNAVAILABLE',
-        message: 'Dịch vụ đặt vé tạm không khả dụng.',
-        details: null,
-      },
-    });
-  }
-
-  const service = new BookingService(new BookingRepository(db));
-  return service.listShowtimeSeats(result.data.id)
-    .then((body) => res.json(body))
-    .catch((error) => {
-      if (error instanceof BookingError) {
-        return res.status(error.status).json({
-          error: { code: error.code, message: error.message, details: null },
-        });
-      }
-      console.error('BOOKING_SEAT_AVAILABILITY_ERROR');
-      return res.status(500).json({
-        error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
-      });
-    });
+  return null;
 }
 
 export async function createBookingHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
   const parsed = createBookingSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({
@@ -83,21 +47,23 @@ export async function createBookingHandler(req, res) {
   }
 
   try {
-    const customer = await optionalCustomer(req);
-    if (req.headers.authorization && !customer) {
-      return res.status(401).json({
-        error: { code: 'UNAUTHORIZED', message: 'Access token không hợp lệ.', details: null },
+    const customer = getCustomer(req);
+    const idempotency = idempotencyKeySchema.safeParse(req.get('Idempotency-Key'));
+    if (!idempotency.success) {
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Idempotency-Key bắt buộc và phải là UUID hợp lệ.',
+          details: [{ field: 'Idempotency-Key', message: idempotency.error.issues[0].message }],
+        },
       });
     }
     const service = new BookingService(new BookingRepository(db));
-    const body = await service.createBooking(parsed.data, customer);
+    const body = await service.createBooking(parsed.data, customer, idempotency.data);
     return res.status(201).json(body);
   } catch (error) {
-    if (error instanceof BookingError) {
-      return res.status(error.status).json({
-        error: { code: error.code, message: error.message, details: null },
-      });
-    }
+    const handled = sendBookingError(res, error);
+    if (handled) return handled;
     console.error('BOOKING_CREATE_ERROR');
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
@@ -105,44 +71,40 @@ export async function createBookingHandler(req, res) {
   }
 }
 
-function validateGuestCheckoutToken(token, bookingId) {
-  if (!token || !process.env.BOOKING_ACCESS_TOKEN_SECRET) return false;
-  const parts = String(token).split('.');
-  if (parts.length !== 4) return false;
-  const [bookingIdPart, expiresAtPart, signature, nonce] = parts;
-  if (!nonce || bookingIdPart !== bookingId) return false;
-  if (Number(expiresAtPart) * 1000 <= Date.now()) return false;
-  const expected = createHmac('sha256', process.env.BOOKING_ACCESS_TOKEN_SECRET)
-    .update(`${bookingIdPart}.${expiresAtPart}`)
-    .digest('base64url');
-  const actual = Buffer.from(signature);
-  const wanted = Buffer.from(expected);
-  return actual.length === wanted.length && timingSafeEqual(actual, wanted);
-}
-
-export async function listProductsHandler(req, res) {
-  const db = req.app.locals.db;
-  if (!db) return res.status(503).json({
-    error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ đặt vé tạm không khả dụng.', details: null },
-  });
-  try {
-    const products = await db('products').orderBy('name', 'asc');
-    return res.json({
-      data: products.map((product) => ({
-        id: product.id,
-        name: product.name,
-        priceVnd: Number(product.price_vnd),
-        imageUrl: product.image_url ?? null,
-      })),
+export async function releaseBookingHoldHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const parsed = bookingIdParamSchema.safeParse(req.params);
+  if (!parsed.success) {
+    return res.status(400).json({
+      error: { code: 'VALIDATION_ERROR', message: 'Mã booking không hợp lệ.', details: null },
     });
-  } catch {
+  }
+  const db = req.app.locals.db;
+  if (!db) {
+    return res.status(503).json({
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ đặt vé tạm không khả dụng.', details: null },
+    });
+  }
+
+  try {
+    const customer = getCustomer(req);
+    const service = new BookingService(new BookingRepository(db));
+    const body = await service.releaseBookingHold(parsed.data.id, {
+      customer,
+      guestCheckoutToken: req.get('X-Guest-Checkout-Token'),
+    });
+    return res.json(body);
+  } catch (error) {
+    const handled = sendBookingError(res, error);
+    if (handled) return handled;
+    console.error('BOOKING_HOLD_RELEASE_ERROR');
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
     });
   }
 }
 
-export async function listCustomerBookingsHandler(req, res) {
+export async function listProductsHandler(req, res) {
   const db = req.app.locals.db;
   if (!db) {
     return res.status(503).json({
@@ -151,126 +113,42 @@ export async function listCustomerBookingsHandler(req, res) {
   }
   try {
     const service = new BookingService(new BookingRepository(db));
-    return res.json(await service.listCustomerBookings(req.user.userId));
+    return res.json(await service.listProducts());
   } catch {
+    console.error('PRODUCT_LIST_ERROR');
     return res.status(500).json({
-      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể tải lịch sử đặt vé.', details: null },
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể tải danh mục sản phẩm.', details: null },
     });
   }
 }
 
-export async function processPaymentHandler(req, res) {
-  const parsed = processPaymentSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({
-      error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu thanh toán không hợp lệ.', details: parsed.error.issues },
-    });
-  }
-  const idempotencyKey = req.headers['idempotency-key'];
-  if (typeof idempotencyKey !== 'string' || !idempotencyKey.trim()) {
-    return res.status(400).json({
-      error: { code: 'VALIDATION_ERROR', message: 'Thiếu Idempotency-Key.', details: null },
+
+export async function getCustomerBookingsHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
+  if (!req.user || req.user.role !== 'customer') {
+    return res.status(req.user ? 403 : 401).json({
+      error: {
+        code: req.user ? 'FORBIDDEN_ROLE' : 'UNAUTHORIZED',
+        message: 'Only authenticated Customers can view their booking history.',
+        details: null,
+      },
     });
   }
 
   const db = req.app.locals.db;
-  if (!db) return res.status(503).json({
-    error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ thanh toán tạm không khả dụng.', details: null },
-  });
+  if (!db) {
+    return res.status(503).json({
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'Booking service is unavailable.', details: null },
+    });
+  }
 
   try {
-    const customer = await optionalCustomer(req);
-    const result = await db.transaction(async (trx) => {
-      const booking = await trx('bookings').where({ id: parsed.data.bookingId }).forUpdate().first();
-      if (!booking) throw new BookingError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy đơn đặt vé.');
-
-      if (customer) {
-        if (!booking.user_id || booking.user_id !== customer.userId) {
-          throw new BookingError(403, 'INVALID_BOOKING_ACCESS', 'Không có quyền truy cập đơn này.');
-        }
-      } else {
-        const guestToken = req.headers['x-guest-checkout-token'];
-        if (!validateGuestCheckoutToken(guestToken, booking.id)) {
-          throw new BookingError(403, 'INVALID_BOOKING_ACCESS', 'Guest checkout token không hợp lệ.');
-        }
-      }
-
-      const existingPayment = await trx('payments')
-        .where({ booking_id: booking.id })
-        .forUpdate()
-        .first();
-      if (existingPayment?.idempotency_key && existingPayment.idempotency_key !== idempotencyKey) {
-        throw new BookingError(409, 'PAYMENT_IDEMPOTENCY_CONFLICT', 'Idempotency-Key không khớp.');
-      }
-
-      if (existingPayment?.status === 'succeeded') {
-        const issued = await issueTicketsForConfirmedBooking(trx, booking.id);
-        return { status: 'confirmed', paymentStatus: 'succeeded', ticketsIssued: issued.tickets.length };
-      }
-
-      if (parsed.data.result === 'failed') {
-        if (!existingPayment) {
-          await trx('payments').insert({
-            booking_id: booking.id,
-            amount_vnd: booking.total_amount_vnd,
-            status: 'failed',
-            idempotency_key: idempotencyKey,
-          });
-        } else {
-          await trx('payments').where({ id: existingPayment.id }).update({ status: 'failed', idempotency_key: idempotencyKey });
-        }
-        await trx('showtime_seats')
-          .where({ held_by_booking_id: booking.id })
-          .update({ status: 'available', held_by_booking_id: null, hold_expires_at: null });
-        await trx('bookings').where({ id: booking.id }).update({ status: 'cancelled' });
-        return { status: 'cancelled', paymentStatus: 'failed', ticketsIssued: 0 };
-      }
-
-      const heldSeats = await trx('showtime_seats')
-        .where({ held_by_booking_id: booking.id })
-        .forUpdate()
-        .select('id', 'status', 'hold_expires_at');
-      if (booking.status !== 'pending' || heldSeats.length === 0
-        || heldSeats.some((seat) => seat.status !== 'held'
-          || new Date(seat.hold_expires_at).getTime() <= Date.now())) {
-        throw new BookingError(409, 'BOOKING_HOLD_EXPIRED', 'Lượt giữ ghế đã hết hạn.');
-      }
-
-      const paidAt = new Date();
-      if (!existingPayment) {
-        await trx('payments').insert({
-          booking_id: booking.id,
-          amount_vnd: booking.total_amount_vnd,
-          status: 'succeeded',
-          idempotency_key: idempotencyKey,
-          paid_at: paidAt,
-        });
-      } else {
-        await trx('payments').where({ id: existingPayment.id }).update({
-          status: 'succeeded',
-          idempotency_key: idempotencyKey,
-          paid_at: paidAt,
-        });
-      }
-      await trx('showtime_seats')
-        .where({ held_by_booking_id: booking.id })
-        .update({ status: 'sold', held_by_booking_id: null, hold_expires_at: null });
-      await trx('bookings').where({ id: booking.id }).update({ status: 'confirmed' });
-
-      const issued = await issueTicketsForConfirmedBooking(trx, booking.id);
-      return { status: 'confirmed', paymentStatus: 'succeeded', ticketsIssued: issued.tickets.length };
-    });
-
-    return res.status(200).json({ data: { bookingId: parsed.data.bookingId, ...result } });
-  } catch (error) {
-    if (error instanceof BookingError) {
-      return res.status(error.status).json({
-        error: { code: error.code, message: error.message, details: null },
-      });
-    }
-    console.error('PAYMENT_PROCESS_ERROR');
+    const service = new BookingService(new BookingRepository(db));
+    return res.status(200).json(await service.listCustomerBookings(req.user.userId));
+  } catch {
+    console.error('CUSTOMER_BOOKING_HISTORY_ERROR');
     return res.status(500).json({
-      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Booking history could not be loaded.', details: null },
     });
   }
 }
