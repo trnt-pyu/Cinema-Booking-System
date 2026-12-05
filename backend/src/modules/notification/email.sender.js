@@ -28,6 +28,32 @@ export function createVerificationCodeSender(env = process.env, createTransport 
   };
 }
 
+// The token goes in the URL fragment so it never reaches server logs or a Referer header.
+function resetLink(env, token) {
+  try {
+    const origin = new URL(env.FRONTEND_ORIGIN ?? '');
+    if (!['http:', 'https:'].includes(origin.protocol)) return null;
+    return `${origin.origin}/reset-password#token=${token}`;
+  } catch {
+    return null;
+  }
+}
+
+export function createPasswordResetSender(env = process.env, createTransport = nodemailer.createTransport) {
+  const send = createMailer(env, createTransport);
+  if (!send) return null;
+  return async ({ email, token }) => {
+    const link = resetLink(env, token);
+    await send({
+      to: email,
+      subject: 'Đặt lại mật khẩu – Cinema Booking',
+      text: `${link
+        ? `Mở liên kết sau để đặt mật khẩu mới:\n${link}`
+        : `Mã đặt lại mật khẩu của bạn:\n${token}`}\nLiên kết có hiệu lực trong 30 phút và chỉ dùng được một lần. Nếu bạn không yêu cầu, hãy bỏ qua email này; mật khẩu của bạn không thay đổi.`,
+    });
+  };
+}
+
 // Sent instead of a new account when someone registers an email that is already verified.
 export function createAccountExistsNoticeSender(env = process.env, createTransport = nodemailer.createTransport) {
   const send = createMailer(env, createTransport);

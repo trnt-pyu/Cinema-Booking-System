@@ -47,6 +47,8 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   app.post('/api/v1/auth/login', loginLimit);
   app.post('/api/v1/auth/register', createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000, ...securityOptions.register }));
   app.post('/api/v1/auth/verify-email', createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, ...securityOptions.verifyEmail }));
+  app.post('/api/v1/auth/forgot-password', createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000, ...securityOptions.forgotPassword }));
+  app.post('/api/v1/auth/reset-password', createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, ...securityOptions.resetPassword }));
   app.post('/api/v1/bookings', createRateLimiter({ limit: 20, windowMs: 60000, ...securityOptions.booking }));
   // C-06 must preserve exact signed bytes before the global JSON parser.
   app.use('/internal/v1', captureRouterErrors(paymentConfirmationRouter, '/internal/v1'));

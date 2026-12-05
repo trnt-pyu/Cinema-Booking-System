@@ -26,6 +26,14 @@ Nhóm ưu tiên bảo mật hơn việc báo "email trùng" ở màn hình đăn
 - Lỗi gửi email trả cùng `503 NOTIFICATION_UNAVAILABLE` ở mọi trường hợp. Admin tạo Staff vẫn nhận `409` (đã xác thực quyền Admin).
 - Chưa làm: cân bằng thời gian phản hồi giữa hai trường hợp (cả hai đều chờ gửi SMTP đồng bộ nên gần nhau, chưa đo) và chưa có giới hạn số mã gửi cho một email ngoài rate limit 5 lần mỗi 15 phút theo IP.
 
+## Đặt lại mật khẩu (#109)
+
+- `POST /auth/forgot-password` luôn trả `202` cùng nội dung (email lạ, chưa xác thực hay đã xác thực đều như nhau). Chỉ tài khoản đã xác thực nhận email; email gửi sau khi đã quyết định phản hồi và lỗi gửi bị bỏ qua có chủ đích để không lộ email nào có tài khoản. Yêu cầu lặp trong 60 giây không gửi thêm; rate limit 5 lần mỗi 15 phút theo IP.
+- Token ngẫu nhiên 32 byte, chỉ lưu HMAC (`password_reset_tokens.token_hash`), hiệu lực 30 phút, dùng một lần, chỉ liên kết mới nhất dùng được. Liên kết dạng `FRONTEND_ORIGIN/reset-password#token=...`; khi `FRONTEND_ORIGIN` không hợp lệ, email chứa token trần.
+- `POST /auth/reset-password`: đổi mật khẩu, tăng `authorization_version` (access token đang còn hạn bị từ chối ngay), thu hồi mọi refresh session và mọi liên kết còn lại. Không tự đăng nhập; người dùng quay lại trang đăng nhập.
+- Trang `/forgot-password` và `/reset-password`; trang đặt lại xóa fragment khỏi URL sau khi đọc token.
+- Chưa làm: gửi email xác nhận "mật khẩu đã đổi", kiểm tra trên SMTP thật và trên Chrome thật với email thật. Preview staging (D-08) chặn toàn bộ `/api/v1/auth/*` nên tính năng chưa dùng được trên staging.
+
 ## Trạng thái phiên
 
 Access token chỉ ở bộ nhớ tab; refresh token trong cookie HttpOnly, SameSite=Strict, Path=/api/v1/auth, Secure khi frontend dùng HTTPS. Refresh/logout yêu cầu Origin hoặc Referer khớp FRONTEND_ORIGIN và X-Session-User; browser gửi credentials. Tải lại trang vẫn cần đăng nhập lại. Cookie được chia sẻ giữa các tab: Web Locks tuần tự hóa thao tác nếu trình duyệt hỗ trợ; backend từ chối refresh/logout nếu cookie thuộc tài khoản khác. Nếu Web Locks không khả dụng, hai tab refresh đồng thời có thể kích hoạt cơ chế phát hiện tái sử dụng và buộc đăng nhập lại.

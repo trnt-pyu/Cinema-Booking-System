@@ -231,6 +231,80 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
+  /api/v1/auth/forgot-password:
+    post:
+      summary: Yêu cầu đặt lại mật khẩu qua email
+      description: >-
+        Luôn trả cùng một phản hồi `202` dù email có tài khoản hay không (#109). Chỉ tài khoản đã xác thực email
+        nhận liên kết một lần, hiệu lực 30 phút; chỉ liên kết mới nhất dùng được; yêu cầu lặp trong 60 giây không
+        gửi thêm email. Lỗi gửi email không làm đổi phản hồi.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        "202":
+          description: Yêu cầu đã được tiếp nhận
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [message]
+                    properties:
+                      message: { type: string }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/RateLimitedError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+
+  /api/v1/auth/reset-password:
+    post:
+      summary: Đặt mật khẩu mới bằng token từ email
+      description: >-
+        Token dùng một lần. Khi thành công: đổi mật khẩu, tăng `authorization_version` (access token đang còn hạn bị
+        từ chối ngay), thu hồi mọi refresh session và vô hiệu mọi liên kết còn lại của tài khoản. Không đăng nhập hộ.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string, pattern: '^[A-Za-z0-9_-]{32,128}$' }
+                password: { type: string, minLength: 8, maxLength: 128, description: "Có ít nhất một chữ hoa, một chữ thường và một chữ số" }
+      responses:
+        "200":
+          description: Mật khẩu đã được đổi
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [passwordReset]
+                    properties:
+                      passwordReset: { type: boolean, example: true }
+        "400":
+          description: Dữ liệu không hợp lệ (VALIDATION_ERROR) hoặc token sai, hết hạn hay đã dùng (INVALID_RESET_TOKEN)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/RateLimitedError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+
   /api/v1/auth/login:
     post:
       summary: Đăng nhập lấy Access Token và cookie refresh HttpOnly

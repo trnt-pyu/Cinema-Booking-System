@@ -7,6 +7,9 @@ import { ACCESS_TOKEN_TTL_SECONDS, JWT_AUDIENCE, JWT_ISSUER } from '../../config
 const scrypt = promisify(crypto.scrypt);
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const VERIFICATION_CODE_TTL_MS = 15 * 60 * 1000;
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+// A second request inside this window sends no new email (limits mail flooding of one inbox).
+const PASSWORD_RESET_COOLDOWN_MS = 60 * 1000;
 
 class NotificationUnavailableError extends Error {
   constructor(cause) {
@@ -74,6 +77,7 @@ export function createAuthService(database, options = {}) {
     options.verificationCodePepper || process.env.AUTH_VERIFICATION_PEPPER || getSecret();
   const sendVerificationCode = options.sendVerificationCode;
   const sendAccountExistsNotice = options.sendAccountExistsNotice;
+  const sendPasswordReset = options.sendPasswordReset;
 
   if (!database) {
     return {
@@ -83,6 +87,8 @@ export function createAuthService(database, options = {}) {
       async verifyEmail() { return unavailable(); },
       async refresh() { return unavailable(); },
       async logout() { return unavailable(); },
+      async requestPasswordReset() { return unavailable(); },
+      async resetPassword() { return unavailable(); },
     };
   }
 
@@ -223,6 +229,57 @@ export function createAuthService(database, options = {}) {
         return true;
       });
       return updated ? { email, emailVerified: true } : { error: 'INVALID_CODE' };
+    },
+
+    // Always answers { accepted: true } so the caller cannot tell whether the email has an account.
+    // Only verified accounts get a link. The email is sent after the answer is decided and its failure is
+    // swallowed on purpose: awaiting or reporting it would make existing and unknown emails distinguishable.
+    // shortcut: fire-and-forget SMTP with no retry, add a queue when delivery must be guaranteed.
+    async requestPasswordReset({ email }) {
+      if (!sendPasswordReset) return { error: 'NOTIFICATION_UNAVAILABLE' };
+      const user = await database('users').where({ email }).first('id', 'email_verified');
+      if (!user || !user.email_verified) return { accepted: true };
+      const token = crypto.randomBytes(32).toString('base64url');
+      const issued = await database.transaction(async (trx) => {
+        const recent = await trx('password_reset_tokens')
+          .where({ user_id: user.id })
+          .where('created_at', '>', new Date(Date.now() - PASSWORD_RESET_COOLDOWN_MS))
+          .first('id');
+        if (recent) return false;
+        // Only the newest link works.
+        await trx('password_reset_tokens').where({ user_id: user.id, used: false }).update({ used: true });
+        await trx('password_reset_tokens').insert({
+          user_id: user.id,
+          token_hash: hashVerificationCode(token, getVerificationPepper()),
+          expires_at: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+        });
+        return true;
+      });
+      if (issued) Promise.resolve().then(() => sendPasswordReset({ email, token })).catch(() => {});
+      return { accepted: true };
+    },
+
+    async resetPassword({ token, password }) {
+      const passwordHash = await hashPassword(password);
+      return database.transaction(async (trx) => {
+        const row = await trx('password_reset_tokens')
+          .where({ token_hash: hashVerificationCode(token, getVerificationPepper()), used: false })
+          .where('expires_at', '>', new Date())
+          .forUpdate()
+          .first();
+        if (!row) return { error: 'INVALID_RESET_TOKEN' };
+        const claimed = await trx('password_reset_tokens').where({ id: row.id, used: false }).update({ used: true });
+        if (claimed !== 1) return { error: 'INVALID_RESET_TOKEN' };
+        await trx('password_reset_tokens').where({ user_id: row.user_id, used: false }).update({ used: true });
+        // Bumping authorization_version also kills access tokens that are still within their 15 minutes.
+        await trx('users').where({ id: row.user_id }).update({
+          password_hash: passwordHash,
+          authorization_version: trx.raw('authorization_version + 1'),
+          updated_at: new Date(),
+        });
+        await trx('refresh_sessions').where({ user_id: row.user_id }).whereNull('revoked_at').update({ revoked_at: new Date() });
+        return { passwordReset: true };
+      });
     },
 
     async refresh({ refreshToken, userId }) {

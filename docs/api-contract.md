@@ -142,6 +142,8 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
 | -------- | --------------------------------- | ---------------------- | ------------------------------------------------------------- |
 | `POST`   | `/api/v1/auth/register`           | Public                 | Đăng ký tài khoản Customer                                    |
 | `POST`   | `/api/v1/auth/verify-email`       | Public                 | Xác thực email bằng mã OTP / Token                            |
+| `POST`   | `/api/v1/auth/forgot-password`    | Public                 | Yêu cầu liên kết đặt lại mật khẩu (luôn `202`)                |
+| `POST`   | `/api/v1/auth/reset-password`     | Public                 | Đặt mật khẩu mới bằng token một lần                           |
 | `POST`   | `/api/v1/auth/login`              | Public                 | Đăng nhập lấy Access Token và cookie refresh                      |
 | `POST`   | `/api/v1/auth/refresh`            | Public                 | Đổi Refresh Token lấy Access Token mới                        |
 | `POST`   | `/api/v1/auth/logout`             | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB                   |
@@ -193,6 +195,8 @@ Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoản
   }
 }
 ```
+
+`POST /api/v1/auth/forgot-password` nhận `{ "email" }` và luôn trả `202 { "data": { "message": "..." } }`, dù email có tài khoản hay không. `POST /api/v1/auth/reset-password` nhận `{ "token", "password" }` và trả `200 { "data": { "passwordReset": true } }` hoặc `400 INVALID_RESET_TOKEN`. Token nằm trong phần fragment của liên kết `/reset-password#token=...` (không đi vào log máy chủ hay Referer), hiệu lực 30 phút, dùng một lần, chỉ liên kết mới nhất dùng được.
 
 Quyết định bảo mật (#110): `register` không bao giờ trả `409` cho email đã có tài khoản. Email chưa xác thực nhận mã mới và mật khẩu cũ giữ nguyên; email đã xác thực nhận email thông báo và tài khoản không đổi. Admin tạo Staff (`POST /api/v1/admin/users`) vẫn nhận `409` vì đã xác thực quyền Admin.
 

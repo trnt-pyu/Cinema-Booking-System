@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireTrustedOrigin } from './auth.cookie.js';
 import { createAuthController } from './auth.controller.js';
 import { createAuthService } from './auth.service.js';
-import { createAccountExistsNoticeSender, createVerificationCodeSender } from '../notification/email.sender.js';
+import { createAccountExistsNoticeSender, createPasswordResetSender, createVerificationCodeSender } from '../notification/email.sender.js';
 
 export const authRouter = Router();
 authRouter.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
@@ -13,12 +13,15 @@ export function getAuthService(req) {
       ...(req.app.locals.jwtSecret !== undefined ? { jwtSecret: req.app.locals.jwtSecret } : {}),
       sendVerificationCode: createVerificationCodeSender(),
       sendAccountExistsNotice: createAccountExistsNoticeSender(),
+      sendPasswordReset: createPasswordResetSender(),
     });
   }
   return req.app.locals.authService;
 }
 
 authRouter.post('/register', (req, res) => createAuthController(getAuthService(req)).register(req, res));
+authRouter.post('/forgot-password', (req, res) => createAuthController(getAuthService(req)).forgotPassword(req, res));
+authRouter.post('/reset-password', (req, res) => createAuthController(getAuthService(req)).resetPassword(req, res));
 authRouter.post('/login', requireTrustedOrigin, (req, res) => createAuthController(getAuthService(req)).login(req, res));
 authRouter.post('/verify-email', (req, res) => createAuthController(getAuthService(req)).verifyEmail(req, res));
 authRouter.post('/refresh', requireTrustedOrigin, (req, res) => createAuthController(getAuthService(req)).refresh(req, res));

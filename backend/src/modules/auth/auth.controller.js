@@ -1,10 +1,12 @@
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './auth.cookie.js';
 import { validationDetails } from '../../utils/validation.js';
 import {
+  forgotPasswordSchema,
   loginSchema,
   logoutSchema,
   refreshSchema,
   registerSchema,
+  resetPasswordSchema,
   sessionUserSchema,
   verifyEmailSchema,
 } from './auth.validation.js';
@@ -18,6 +20,7 @@ function sendValidationError(res, error) {
 function sendServiceError(res, error) {
   const responses = {
     INVALID_CODE: [400, 'INVALID_CODE', 'Invalid or expired verification code'],
+    INVALID_RESET_TOKEN: [400, 'INVALID_RESET_TOKEN', 'Invalid or expired reset link'],
     UNAUTHORIZED: [401, 'UNAUTHORIZED', 'Invalid credentials or refresh token'],
     SESSION_MISMATCH: [401, 'UNAUTHORIZED', 'Invalid credentials or refresh token'],
     EMAIL_NOT_VERIFIED: [403, 'EMAIL_NOT_VERIFIED', 'Email verification is required'],
@@ -54,6 +57,24 @@ export function createAuthController(authService) {
       res.set('Cache-Control', 'no-store');
       const data = { accessToken: output.accessToken, expiresIn: output.expiresIn, userId: output.userId };
       return res.status(200).json({ data });
+    },
+
+    async forgotPassword(req, res) {
+      const result = forgotPasswordSchema.safeParse(req.body);
+      if (!result.success) return sendValidationError(res, result.error);
+      const output = await authService.requestPasswordReset(result.data);
+      if (sendServiceError(res, output.error)) return;
+      return res.status(202).json({
+        data: { message: 'If the address can be used, an email with the next steps has been sent.' },
+      });
+    },
+
+    async resetPassword(req, res) {
+      const result = resetPasswordSchema.safeParse(req.body);
+      if (!result.success) return sendValidationError(res, result.error);
+      const output = await authService.resetPassword(result.data);
+      if (sendServiceError(res, output.error)) return;
+      return res.status(200).json({ data: { passwordReset: true } });
     },
 
     async verifyEmail(req, res) {
