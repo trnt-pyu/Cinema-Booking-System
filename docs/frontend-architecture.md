@@ -44,14 +44,16 @@ Hai barrel file `frontend/src/features/admin/index.js:1` và `frontend/src/featu
 
 ### Tuyến và phân quyền
 
-`frontend/src/app/router.jsx:8` dùng `React.lazy` với import động và `withSuspense` với `LoadingState`. Home, PublicLayout và ProtectedRoute được import trực tiếp. `routes` là cây route object lồng nhau truyền vào `createBrowserRouter`; cây này chưa có `loader` hoặc `action`. `frontend/src/features/auth/ProtectedRoute.jsx:3` chuyển khách chưa đăng nhập tới `/login`, giữ pathname và search trong navigation state, và hiện alert khi sai role. `AuthForm` chỉ điều hướng trở lại đường dẫn nội bộ đã kiểm tra. Menu dashboard lọc bằng `item.roles.includes(currentRole)` tại `frontend/src/layouts/DashboardLayout.jsx:125`.
+`frontend/src/app/router.jsx:8` dùng `React.lazy` với import động và `withSuspense` với `LoadingState`. Home, PublicLayout và ProtectedRoute được import trực tiếp. `createAppRoutes` tạo cây route object lồng nhau cho `createBrowserRouter`. `frontend/src/features/auth/ProtectedRoute.jsx:3` chuyển khách chưa đăng nhập tới `/login`, giữ pathname và search trong navigation state, và hiện alert khi sai role. `AuthForm` chỉ điều hướng trở lại đường dẫn nội bộ đã kiểm tra. Menu dashboard lọc bằng `item.roles.includes(currentRole)` tại `frontend/src/layouts/DashboardLayout.jsx:125`.
+
+`/cinemas` là tuyến đầu tiên có loader. Chọn tuyến này vì danh sách là dữ liệu công khai, chỉ đọc, lấy bộ lọc từ URL và không cần phiên đăng nhập. Loader dùng `ensureQueryData` với cùng QueryClient, khóa và hàm truy vấn của trang. Dữ liệu mới được dùng lại trong 30 giây hoặc đến khi bị vô hiệu hóa. Khi API lỗi, trang vẫn hiển thị nút thử lại. Các tuyến khác tiếp tục tải dữ liệu trong component.
 
 ```mermaid
 flowchart TD
   R["createBrowserRouter · routes"] --> P["PublicLayout"]
   R --> A["/admin · ProtectedRoute · admin, manager, staff → DashboardLayout"]
   P --> H["/ · HomePage"]
-  P --> C["/cinemas · CinemaPlaceholder"]
+  P --> C["/cinemas · CinemaListPage"]
   P --> L["/login · /register · /verify-email"]
   P --> PR["/profile · ProtectedRoute · mọi user đã đăng nhập"]
   P --> M["/movies · /movies/:id"]
@@ -115,6 +117,8 @@ flowchart LR
 | `frontend/src/lib/api.js:2` | `getHealth` cấp `['health']` cho HomePage. |
 
 Các hàng dưới liệt kê tất cả key ở mã chạy ứng dụng và invalidation tường minh. Dấu “—” chỉ không có invalidation theo key. Mọi key còn chịu xóa cache toàn cục khi logout, refresh lỗi hoặc refresh đổi quyền (trường hợp đổi quyền gọi `cancelQueries` trước), tại `frontend/src/features/auth/AuthProvider.jsx:40`.
+
+Cập nhật cùng PR này: khóa của cụm rạp nay nằm trong `frontend/src/features/cinema/cinema.keys.js`, tách thành khóa công khai và khóa quản trị, và mọi mutation vô hiệu hóa cả hai. Các dòng `['cinemas', ...]` trong bảng dưới là hiện trạng lúc audit, trước thay đổi này.
 
 | Query key | Nơi đọc | Invalidation tường minh và rủi ro |
 |---|---|---|
@@ -193,15 +197,16 @@ flowchart TD
 | `frontend/src/features/movies/MovieSearchBar.jsx:86`, `frontend/src/layouts/PublicLayout.jsx:75` | Form tìm kiếm có submit riêng, không dùng RHF. |
 | `frontend/src/features/checkin/CheckinPage.jsx:100`, `frontend/src/features/showcase/UiShowcase.jsx:170` | Dùng wrapper `Form` ở `frontend/src/components/ui/form.jsx:10` (có `noValidate`), state/handler thủ công. Check-in kiểm tra mã trong `frontend/src/features/checkin/checkin.api.js:3`. Showcase minh họa form. |
 
-Schema client nằm riêng trong hai module form. Backend tự xác thực payload ở `backend/src/modules/auth/auth.controller.js:39` với `backend/src/modules/auth/auth.validation.js:1` và `backend/src/modules/cinema/cinema.controller.js:75` với `backend/src/modules/cinema/cinema.schema.js:1`. Kiểm tra server gồm cả các luồng thủ công, ví dụ `backend/src/modules/movie/movie.controller.js:102` và `backend/src/modules/showtime/showtime.controller.js:131`. Quyền ghi rạp và lịch được kiểm tra bằng middleware server ở `backend/src/modules/cinema/cinema.routes.js:18` và `backend/src/modules/showtime/showtime.routes.js:22`. Client guard và validation phục vụ UI; server kiểm tra độc lập.
+Schema client nằm ở `frontend/src/features/auth/auth.schemas.js` và `frontend/src/features/cinema/cinema.schemas.js`. Test đối chiếu trực tiếp cả hai bộ quy tắc. Các khác biệt về độ dài tối đa (mật khẩu 128, email 254) và mật khẩu có ký tự xuống dòng đã được đưa về khớp backend; còn lại là khác biệt có chủ đích: backend từ chối trường thừa và nhận cập nhật rạp một phần, trong khi form chỉ gửi bản đầy đủ. Backend tự xác thực payload ở `backend/src/modules/auth/auth.controller.js:39` với `backend/src/modules/auth/auth.validation.js:1` và `backend/src/modules/cinema/cinema.controller.js:75` với `backend/src/modules/cinema/cinema.schema.js:1`. Kiểm tra server gồm cả các luồng thủ công, ví dụ `backend/src/modules/movie/movie.controller.js:102` và `backend/src/modules/showtime/showtime.controller.js:131`. Quyền ghi rạp và lịch được kiểm tra bằng middleware server ở `backend/src/modules/cinema/cinema.routes.js:18` và `backend/src/modules/showtime/showtime.routes.js:22`. Client guard và validation phục vụ UI; server kiểm tra độc lập.
 
 | Xác nhận | Hiện trạng |
 |---|---|
 | Xóa phim | Dialog xác nhận trước khi gọi mutation tại `frontend/src/features/admin/AdminMoviesPage.jsx:486`. |
-| Xóa rạp/phòng | Dùng chung `ConfirmDelete` tại `frontend/src/features/cinema/AdminCinemaPages.jsx:94` và gọi từ hai trang ở dòng 156, 485. |
+| Xóa rạp/phòng | `ConfirmDelete` trong `frontend/src/features/cinema/AdminCinemaPages.jsx` hiện tên và cảnh báo không thể hoàn tác. |
+| Thay sơ đồ ghế | `SeatEditor` trong cùng tệp yêu cầu xác nhận khi phòng đã có sơ đồ và cảnh báo ghế bị bỏ sẽ bị xóa. |
 | Cập nhật quyền | Dialog báo phiên của tài khoản sẽ bị thu hồi trước khi lưu ở `frontend/src/features/admin/AdminUsersPage.jsx:26`. |
 | Demo | Dialog minh họa xác nhận tại `frontend/src/features/showcase/UiShowcase.jsx:310`. |
-| Thao tác còn thiếu bước xác nhận riêng | Chuyển trạng thái suất gọi mutate ngay tại `frontend/src/features/admin/AdminShowtimesPage.jsx:346`. Nút submit check-in thực hiện soát vé một lần ở `frontend/src/features/checkin/CheckinPage.jsx:88`. Lưu sơ đồ gửi bản thay thế ở `frontend/src/features/cinema/AdminCinemaPages.jsx:242`, bao gồm các ghế đã xóa từ draft. |
+| Thao tác còn thiếu bước xác nhận riêng | Chuyển trạng thái suất gọi mutate ngay tại `frontend/src/features/admin/AdminShowtimesPage.jsx:346`. Nút submit check-in thực hiện soát vé một lần ở `frontend/src/features/checkin/CheckinPage.jsx:88`. |
 
 ## 6. CSR, SSR và UI compliance
 
@@ -242,19 +247,19 @@ S/M/L là ước lượng sơ bộ phạm vi thay đổi. Trạng thái dựa tr
 | Render không cần thiết | Chưa xác minh | `frontend/src/features/movies/MovieDetailPage.jsx:39`, `frontend/src/features/auth/AuthProvider.jsx:72` | S · Dùng Profiler kiểm tra commit mỗi giây và lượt render của consumer. |
 | Provider và khởi tạo state | Một phần | `frontend/src/app/AppProviders.jsx:5`, `frontend/src/features/auth/AuthProvider.jsx:13`, `frontend/src/features/tickets/TicketSession.jsx:6` | M · Chốt hành vi bootstrap phiên sau reload và thời điểm xóa ticket state. |
 | Data Router và tuyến lồng | Đạt | `frontend/src/app/router.jsx:31` | S · Giữ cây route làm nguồn đối chiếu điều hướng. |
-| Data Router loader/action nơi phù hợp | Chưa có | `frontend/src/app/router.jsx:31` | M · Chọn luồng cần loader/action và tích hợp với Query cache. |
+| Data Router loader/action nơi phù hợp | Một phần | `frontend/src/app/router.jsx`, `frontend/src/app/router.integration.test.jsx` | M · Đã thử loader ở danh sách rạp công khai. Đánh giá nhu cầu loader/action ở tuyến khác. |
 | Protected route và menu theo role | Đạt | `frontend/src/features/auth/ProtectedRoute.jsx:3`, `frontend/src/layouts/DashboardLayout.jsx:125` | S · Rà tính đồng bộ khi thêm route mới. |
 | Phân lớp server, URL, Context và local | Một phần | `frontend/src/features/movies/MovieListPage.jsx:24`, `frontend/src/features/movies/MovieListPage.jsx:59`, `frontend/src/features/checkin/CheckinPage.jsx:54` | M · Dùng một nguồn cho filters và quyết định chính sách cache check-in. |
-| Query keys, invalidation, stale data | Một phần | `frontend/src/features/admin/AdminShowtimesPage.jsx:78`, `frontend/src/features/cinema/AdminCinemaPages.jsx:145`, `frontend/src/features/admin/AdminMoviesPage.jsx:54` | M · Chuẩn hóa key theo kiểu dữ liệu và bổ sung invalidation cho danh sách/chi tiết liên quan. |
+| Query keys, invalidation, stale data | Một phần | `frontend/src/features/cinema/cinema.keys.js`, `frontend/src/features/cinema/cinema.ui.test.jsx` | M · Tách khóa rạp công khai và quản trị, vô hiệu hóa cả hai sau mutation. Rà các cache danh sách/chi tiết ngoài cụm rạp. |
 | Flux Booking, Context và useReducer | Chưa có | `frontend/src/features/booking/ShowtimeSeatMapPage.jsx:10`, `frontend/src/app/router.jsx:42`, `frontend/src/app/AppProviders.jsx:5` | L · Triển khai state transition, hold, payment và recovery theo hợp đồng. |
-| RHF + Zod và lỗi theo trường | Một phần | Chỉ `frontend/src/features/auth/AuthPages.jsx:71` và `frontend/src/features/cinema/AdminCinemaPages.jsx:46` dùng bộ đôi. `frontend/src/features/admin/AdminPricesPage.jsx:237` dùng form thủ công. | M · Chuẩn hóa các form ghi dữ liệu, ánh xạ lỗi server vào trường khi có thông tin. |
+| RHF + Zod và lỗi theo trường | Một phần | `frontend/src/features/auth/auth.ui.test.jsx`, `frontend/src/features/cinema/cinema.ui.test.jsx`, `frontend/src/lib/form-errors.js` | M · Form auth và rạp/phòng ánh xạ lỗi server theo trường. Chuẩn hóa các form ghi còn lại. |
 | Validation độc lập ở server | Đạt | Ví dụ `backend/src/modules/auth/auth.controller.js:39`, `backend/src/modules/cinema/cinema.controller.js:75`, `backend/src/modules/cinema/cinema.routes.js:18` | S · Duy trì kiểm tra schema/quyền tại endpoint ghi. |
-| Schema dùng chung frontend/backend | Chưa có | `frontend/src/features/auth/AuthPages.jsx:14`, `frontend/src/features/cinema/AdminCinemaPages.jsx:17`, `backend/src/modules/auth/auth.validation.js:1`, `backend/src/modules/cinema/cinema.schema.js:1` | M · Chọn cách chia sẻ schema DTO và giữ quy tắc nghiệp vụ ở server. |
+| Schema dùng chung frontend/backend | Một phần | `frontend/src/features/auth/auth.schema-parity.test.js` | M · Test đối chiếu schema thật và ghi nhận sai khác. Chốt quy tắc trước khi chia sẻ schema DTO. |
 | SPA giữ CSR | Đạt | `frontend/src/main.jsx:18`, `deploy/staging/server.mjs:86` | S · Giữ fallback SPA cho tuyến CSR. |
 | SSR/share page | Một phần | `backend/src/modules/share/share.render.js`, `backend/tests/share.test.js`, `docs/share-page.md`, `frontend/vite.config.js` (proxy `/share`), `deploy/staging/server.mjs:75` | S · Role D mở `/share/movies/:id` trên staging (bỏ qua SPA fallback và Preview policy), rồi kiểm tra HTTP thật. |
 | HTML5, Flexbox/Grid, Tailwind, shadcn/ui, nhất quán UI | Một phần | `frontend/src/layouts/PublicLayout.jsx:177`, `frontend/components.json`, `frontend/src/styles/globals.css:1`, `frontend/src/features/admin/AdminMoviesPage.jsx:301` | M · Đồng nhất controls, spacing và typography ở các màn hình tự dựng. |
 | Customer 360/768/1280, admin desktop | Chưa xác minh | `frontend/src/layouts/PublicLayout.jsx:53`, `frontend/src/layouts/DashboardLayout.jsx:96` | M · Soát luồng chính và overflow ở các viewport yêu cầu. |
-| Bàn phím, focus, nhãn, alt và contrast | Một phần | `frontend/src/features/movies/MovieSearchBar.jsx:94`, `frontend/src/components/ui/dialog.jsx:25`, `frontend/src/features/movies/MoviePoster.jsx:15` | M · Rà keyboard/screen reader và đo contrast trên các trạng thái. |
+| Bàn phím, focus, nhãn, alt và contrast | Một phần | `frontend/src/components/dialog.test.jsx`, `frontend/src/features/cinema/cinema.ui.test.jsx`, `frontend/src/features/movies/MoviePoster.jsx:15` | M · Đã kiểm tra nhãn đóng và trả focus của dialog. Rà screen reader và đo contrast trên các trạng thái. |
 | Loading, success, error, empty | Một phần | `frontend/src/features/booking/ShowtimeSeatMapPage.jsx:39`, `frontend/src/features/checkin/CheckinPage.jsx:105`, `frontend/src/features/cinema/AdminCinemaPages.jsx:24` | M · Kiểm tra nhất quán theo route và bổ sung phản hồi lưu thành công khi cần. |
-| Xác nhận trước thao tác khó đảo ngược | Một phần | `frontend/src/features/admin/AdminMoviesPage.jsx:486`, `frontend/src/features/admin/AdminShowtimesPage.jsx:346`, `frontend/src/features/checkin/CheckinPage.jsx:88` | M · Chốt và bổ sung xác nhận cho các bước chuyển trạng thái, soát vé và thay sơ đồ có xóa ghế. |
-| Tiếng Việt có dấu, VND và Asia/Ho_Chi_Minh qua Intl | Một phần | `frontend/src/lib/format.js:1`, `frontend/src/features/tickets/TicketDetailPage.jsx:4`, `frontend/src/features/admin/AdminPricesPage.jsx:119`, `frontend/src/components/ui/dialog.jsx:57` | M · Gom formatter, sửa nhãn ngày theo timezone và bản địa hóa nhãn còn sót. |
+| Xác nhận trước thao tác khó đảo ngược | Một phần | `frontend/src/features/cinema/AdminCinemaPages.jsx`, `frontend/src/features/cinema/cinema.ui.test.jsx` | M · Đã xác nhận khi xóa rạp/phòng hoặc thay sơ đồ hiện có. Rà chuyển trạng thái suất và soát vé. |
+| Tiếng Việt có dấu, VND và Asia/Ho_Chi_Minh qua Intl | Một phần | `frontend/src/lib/format.js`, `frontend/src/components/ui/dialog.jsx:57`, `frontend/src/features/tickets/TicketDetailPage.jsx:4`, `frontend/src/features/admin/AdminPricesPage.jsx:119` | M · Nút đóng dialog đã có nhãn tiếng Việt. Gom formatter ở các màn hình vé, phim, báo cáo và soát vé, thay giá mẫu viết tay. |

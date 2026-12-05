@@ -382,3 +382,11 @@ Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đ�
 - Kiểm tra mã hóa ký tự trong nội dung và thuộc tính, URL áp phích không hợp lệ, xử lý mô tả trống, gộp khoảng trắng và cắt mô tả ở ranh giới ký tự Unicode.
 - Kiểm tra UUID không hợp lệ, phim không tồn tại và lỗi dịch vụ trả HTML chung với `no-store`. Nhật ký lỗi không chứa ID phim, URL hoặc thông báo lỗi gốc.
 - Kiểm tra header Host giả mạo, cấu hình origin, Helmet, CSP, cache, giới hạn lưu lượng, proxy Vite và việc phản hồi không đặt cookie.
+
+### A-12 — Query key, loader, định dạng và schema
+
+- Kiểm tra khóa truy vấn công khai và quản trị khác nhau với cùng tham số, cùng việc vô hiệu hóa cache công khai sau khi lưu rạp.
+- Mở `/cinemas` với tham số trang và từ khóa, kiểm tra loader nạp cache để trang dùng lại kết quả mà không gửi thêm yêu cầu. Thử trang không hợp lệ và lỗi API có nút thử lại.
+- Kiểm tra helper định dạng VND và ngày giờ Việt Nam, cùng nhãn truy cập “Đóng” của dialog.
+- Đối chiếu schema frontend/backend cho email, mật khẩu, mã xác thực, trường bắt buộc và độ dài. Kiểm tra UUID tham số đường dẫn tại schema backend. Kiểm tra lỗi API xuất hiện cạnh trường tương ứng.
+- Hủy hoặc xác nhận xóa rạp, xóa phòng và thay sơ đồ ghế hiện có. Kiểm tra yêu cầu API và việc trả focus về nút đã mở dialog khi hủy.

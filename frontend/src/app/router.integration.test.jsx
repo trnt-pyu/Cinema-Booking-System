@@ -5,12 +5,16 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { publicCinemaKeys } from '../features/cinema/cinema.keys.js';
 import { AppProviders } from './AppProviders.jsx';
-import { routes } from './router.jsx';
+import { createAppRoutes } from './router.jsx';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup(path) {
-  return render(<AppProviders queryClient={new QueryClient()}><RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} /></AppProviders>);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter(createAppRoutes(client), { initialEntries: [path] });
+  const view = render(<AppProviders queryClient={client}><RouterProvider router={router} /></AppProviders>);
+  return { ...view, client };
 }
 it('keeps a verified ticket and QR data between lazy routes and discards it on reload', async () => {
   const qrDataUrl = 'data:image/png;base64,iVBORw0KGgo=';
@@ -160,4 +164,33 @@ it.each(['guest', 'customer'])('opens the public cinema list through the lazy ap
 
   expect(await screen.findByRole('heading', { name: 'Rạp công khai' })).toBeTruthy();
   expect(screen.queryByText(/Trang mẫu/)).toBeNull();
+});
+
+it.each([
+  ['/cinemas?page=2&q=%20Hanoi%20', 2],
+  ['/cinemas?page=2.5&q=%20Hanoi%20', 1],
+])('renders %s from the loader cache without a second request', async (path, page) => {
+  const data = [{ id: 'c1', name: 'Rạp từ bộ nhớ đệm', address: 'Hà Nội' }];
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data }) });
+  vi.stubGlobal('fetch', fetch);
+  const { client } = setup(path);
+  expect(await screen.findByRole('heading', { name: data[0].name })).toBeTruthy();
+  expect(client.getQueryData(publicCinemaKeys.list({ page, limit: 10, q: 'Hanoi' }))).toEqual({ data });
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    `/api/v1/cinemas?page=${page}&limit=10&q=Hanoi`,
+    expect.objectContaining({ headers: {} }),
+  );
+});
+
+it('shows the cinema query retry UI when its loader request fails', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({ error: { message: 'Đang bảo trì' } }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ data: [{ id: 'c1', name: 'Rạp đã tải lại' }] }) });
+  vi.stubGlobal('fetch', fetch);
+  setup('/cinemas');
+  expect((await screen.findByRole('alert')).textContent).toContain('Đang bảo trì');
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+  expect(await screen.findByRole('heading', { name: 'Rạp đã tải lại' })).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
