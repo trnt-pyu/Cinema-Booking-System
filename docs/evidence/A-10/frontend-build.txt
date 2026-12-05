@@ -1,0 +1,49 @@
+
+> cinema-frontend@0.1.0 build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 2424 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                1.48 kB │ gzip:   0.78 kB
+dist/assets/index-DjQ4UXH0.css                59.53 kB │ gzip:  10.82 kB
+dist/assets/QueryClientProvider-DvjICgPX.js    0.42 kB │ gzip:   0.29 kB
+dist/assets/rolldown-runtime-WkwZ5CU-.js       0.59 kB │ gzip:   0.36 kB
+dist/assets/cinema.api-C6medTn0.js             0.84 kB │ gzip:   0.47 kB
+dist/assets/select-1vD1Gd6K.js                 0.94 kB │ gzip:   0.55 kB
+dist/assets/input-Bsonei09.js                  0.95 kB │ gzip:   0.55 kB
+dist/assets/EmptyState-CzckwDc5.js             0.97 kB │ gzip:   0.59 kB
+dist/assets/card-BLOnnRIQ.js                   1.10 kB │ gzip:   0.43 kB
+dist/assets/format-Db7CbIeE.js                 1.46 kB │ gzip:   0.70 kB
+dist/assets/SeatMapPreview-CR6cQOrU.js         1.86 kB │ gzip:   0.91 kB
+dist/assets/table-D1ms7EV6.js                  2.00 kB │ gzip:   0.76 kB
+dist/assets/useMutation-Dmc8focY.js            2.41 kB │ gzip:   1.01 kB
+dist/assets/TicketDetailPage-Cpt9pjLQ.js       3.00 kB │ gzip:   1.40 kB
+dist/assets/CinemaListPage-m-JNALVK.js         3.05 kB │ gzip:   1.48 kB
+dist/assets/ShowtimeSeatMapPage-CSRqHNb8.js    3.58 kB │ gzip:   1.73 kB
+dist/assets/AdminPlaceholder-DloET0-Z.js       3.73 kB │ gzip:   1.21 kB
+dist/assets/TicketLookupPage-QVabfTNt.js       4.23 kB │ gzip:   1.79 kB
+dist/assets/AuthPages-DtaTkIE6.js              4.86 kB │ gzip:   2.07 kB
+dist/assets/AdminUsersPage-CTBwjOlV.js         4.87 kB │ gzip:   1.91 kB
+dist/assets/SeatMap-fthIghQs.js                6.34 kB │ gzip:   2.55 kB
+dist/assets/DashboardLayout-BQFF0PC9.js        7.45 kB │ gzip:   2.62 kB
+dist/assets/jsx-runtime-CkXRJ162.js            8.24 kB │ gzip:   3.11 kB
+dist/assets/movie.api-BkQ5c2M0.js              8.64 kB │ gzip:   2.88 kB
+dist/assets/AdminCinemaPages-BdtwTxA3.js      10.86 kB │ gzip:   3.67 kB
+dist/assets/CheckinPage-BJggWUAc.js           11.28 kB │ gzip:   4.38 kB
+dist/assets/AdminPricesPage-DbWXq1s_.js       11.29 kB │ gzip:   3.11 kB
+dist/assets/MovieListPage-Cj1MUqf0.js         11.39 kB │ gzip:   3.55 kB
+dist/assets/MovieDetailPage-Cacx1D1H.js       12.04 kB │ gzip:   4.12 kB
+dist/assets/UiShowcase-LhgRyDd1.js            14.42 kB │ gzip:   4.36 kB
+dist/assets/AdminReportsPage-B8St1gO1.js      15.06 kB │ gzip:   3.79 kB
+dist/assets/AdminMoviesPage-a0VFfy_7.js       17.25 kB │ gzip:   4.50 kB
+dist/assets/AdminShowtimesPage-Bsu9n_bV.js    18.26 kB │ gzip:   4.87 kB
+dist/assets/dialog-CiPJ5vlp.js                40.99 kB │ gzip:  13.89 kB
+dist/assets/hooks-DvZsVoO9.js                 74.23 kB │ gzip:  24.46 kB
+dist/assets/schemas-DM0oREtl.js              116.90 kB │ gzip:  35.65 kB
+dist/assets/jsQR-kj7P88W3.js                 129.98 kB │ gzip:  47.51 kB
+dist/assets/index-CnXV4w6N.js                345.55 kB │ gzip: 107.59 kB
+
+✓ built in 1.01s

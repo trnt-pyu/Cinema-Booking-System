@@ -1,12 +1,19 @@
 import { Buffer } from 'node:buffer';
+import express from 'express';
 import { z } from 'zod';
-import { applyPaymentResult, PaymentConfirmationError } from './payment-confirmation.service.js';
+import {
+  applyPaymentResult,
+  getPaymentEligibility,
+  getDuplicatePaymentResult,
+  PaymentConfirmationError,
+} from './payment-confirmation.service.js';
 import {
   consumeSignedEvent,
   InternalSecurityError,
   requireInternalApiKey,
   verifySignedEvent,
 } from '../../security/internal-security.js';
+import { logModuleError } from '../../config/security-logger.js';
 
 const paymentResultSchema = z.object({
   paymentId: z.uuid(),
@@ -15,10 +22,60 @@ const paymentResultSchema = z.object({
   amountVnd: z.number().int().nonnegative(),
   paidAt: z.iso.datetime({ offset: true }).nullable(),
 });
+const paymentAccessSchema = z.object({
+  bookingId: z.uuid(),
+  operation: z.enum(['process', 'access']),
+  simulateOutcome: z.enum(['succeeded', 'failed']).nullable().optional(),
+  actor: z.discriminatedUnion('type', [
+    z.object({
+      type: z.literal('customer'),
+      userId: z.uuid(),
+      authVersion: z.number().int().nonnegative(),
+    }),
+    z.object({ type: z.literal('guest'), bookingId: z.uuid() }),
+  ]),
+});
 
 function sendError(res, status, code, message, details = null) {
   res.set('Cache-Control', 'no-store');
   return res.status(status).json({ error: { code, message, details } });
+}
+
+const rawPaymentResult = express.raw({
+  type: 'application/json',
+  limit: '100kb',
+});
+
+export function readPaymentResultBytes(req, res, next) {
+  res.set('Cache-Control', 'no-store');
+  const contentType = req.get('Content-Type') || '';
+  if (!/^application\/json(?:\s*;.*)?$/i.test(contentType)) {
+    return sendError(res, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Callback Content-Type must be application/json.');
+  }
+  const contentEncoding = req.get('Content-Encoding');
+  if (contentEncoding && contentEncoding.toLowerCase() !== 'identity') {
+    return sendError(res, 415, 'UNSUPPORTED_CONTENT_ENCODING', 'Compressed internal callback bodies are not supported.');
+  }
+
+  return rawPaymentResult(req, res, (error) => {
+    if (error?.type === 'entity.too.large') {
+      return sendError(res, 413, 'PAYLOAD_TOO_LARGE', 'Internal callback body is too large.');
+    }
+    if (error) {
+      return sendError(res, 400, 'INVALID_REQUEST_BODY', 'Internal callback body could not be read.');
+    }
+    req.rawBody = Buffer.isBuffer(req.body) ? Buffer.from(req.body) : Buffer.alloc(0);
+    return next();
+  });
+}
+
+export function parsePaymentResultJson(req, res, next) {
+  try {
+    req.body = JSON.parse(req.rawBody.toString('utf8'));
+    return next();
+  } catch {
+    return sendError(res, 400, 'INVALID_JSON', 'Invalid JSON body.');
+  }
 }
 
 export function requirePaymentInternalApiKey(req, res, next) {
@@ -38,8 +95,8 @@ export function requireInternalSignature(req, res, next) {
       timestamp: req.get('X-Internal-Timestamp'),
       signature: req.get('X-Internal-Signature'),
       method: req.method,
-      path: req.path,
-      rawBody: req.rawBody || Buffer.alloc(0),
+      path: `${req.baseUrl}${req.path}`,
+      rawBody: req.rawBody,
     });
     if (event.source !== 'payment-service') {
       return sendError(res, 401, 'INVALID_INTERNAL_SOURCE', 'Internal event source is invalid.');
@@ -68,6 +125,7 @@ export async function paymentResultHandler(req, res) {
     ];
     return sendError(res, 400, 'VALIDATION_ERROR', 'Invalid payment result.', details);
   }
+
   if (
     !req.verifiedInternalEvent
     || req.verifiedInternalEvent.eventId.toLowerCase() !== parsed.data.paymentId.toLowerCase()
@@ -95,18 +153,11 @@ export async function paymentResultHandler(req, res) {
     });
 
     if (result.duplicate) {
-      const booking = await database('bookings')
-        .where({ id: bookingId.data })
-        .first(['status']);
-      const expectedStatus = parsed.data.status === 'succeeded' ? 'confirmed' : 'cancelled';
-      if (!booking || booking.status !== expectedStatus) {
-        return sendError(res, 409, 'PAYMENT_CALLBACK_STATE_CONFLICT', 'Booking no longer matches the acknowledged Payment event.');
-      }
-      return res.status(200).json({
+      const duplicateResult = await getDuplicatePaymentResult(database, {
         bookingId: bookingId.data,
-        status: expectedStatus,
-        duplicate: true,
+        paymentStatus: parsed.data.status,
       });
+      return res.status(200).json(duplicateResult);
     }
 
     return res.status(200).json(result.result);
@@ -118,9 +169,38 @@ export async function paymentResultHandler(req, res) {
       return sendError(res, error.status, code, 'Internal Payment event was rejected.');
     }
     if (error instanceof PaymentConfirmationError) {
+      return sendError(
+        res,
+        error.status,
+        error.code,
+        error.message,
+        error.details,
+      );
+    }
+    logModuleError(req, 'payment_result_processing_failure');
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Payment result could not be processed.');
+  }
+}
+
+export async function paymentAccessHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const bookingId = z.uuid().safeParse(req.params.id);
+  const parsed = paymentAccessSchema.safeParse(req.body);
+  if (!bookingId.success || !parsed.success || bookingId.data !== parsed.data.bookingId) {
+    return sendError(res, 400, 'VALIDATION_ERROR', 'Invalid payment access request.');
+  }
+  const database = req.app.locals.db;
+  if (!database) {
+    return sendError(res, 503, 'DATABASE_UNAVAILABLE', 'Booking service is unavailable.');
+  }
+  try {
+    const result = await database.transaction((trx) => getPaymentEligibility(trx, parsed.data));
+    return res.status(200).json(result);
+  } catch (error) {
+    if (error instanceof PaymentConfirmationError) {
       return sendError(res, error.status, error.code, error.message);
     }
-    console.error('Payment result processing failed:', error?.name || 'INTERNAL_SERVER_ERROR');
-    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Payment result could not be processed.');
+    logModuleError(req, 'payment_access_validation_failure');
+    return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Payment access could not be validated.');
   }
 }

@@ -1,0 +1,275 @@
+UTC: 2026-11-29T12:43:22.335Z
+HEAD: a7990c439e70173aa34868ebea44b966519266b4
+Git index tree: 729a2c8eb46a3b40b0259793435814e14f89dda4
+PASS isolated regression PostgreSQL ready
+RUN isolated Node 22.22.0 regression (output captured at completion)
+v22.22.0
+
+added 280 packages in 6s
+
+> cinema-backend@0.1.0 lint
+> eslint .
+
+
+> cinema-backend@0.1.0 test:ci
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/tmp/pr97/backend[39m
+
+ [32m✓[39m tests/auth.controller.test.js [2m([22m[2m7 tests[22m[2m)[22m[32m 117[2mms[22m[39m
+ [32m✓[39m tests/auth.refresh.test.js [2m([22m[2m5 tests[22m[2m)[22m[33m 455[2mms[22m[39m
+     [33m[2m✓[22m[39m revokes the active descendant even after more than 1000 rotations [33m 360[2mms[22m[39m
+ [32m✓[39m tests/auth.security.test.js [2m([22m[2m13 tests[22m[2m)[22m[32m 217[2mms[22m[39m
+ [32m✓[39m tests/auth.service.test.js [2m([22m[2m5 tests[22m[2m)[22m[33m 839[2mms[22m[39m
+     [33m[2m✓[22m[39m rejects login after valid credentials when email is unverified [33m 491[2mms[22m[39m
+ [32m✓[39m tests/ticket.contract.test.js [2m([22m[2m8 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m tests/ticket.issuance.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 13[2mms[22m[39m
+ [32m✓[39m tests/email.sender.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/ticket.lookup.test.js [2m([22m[2m6 tests[22m[2m)[22m[32m 164[2mms[22m[39m
+ [32m✓[39m tests/cinema.test.js [2m([22m[2m11 tests[22m[2m)[22m[32m 245[2mms[22m[39m
+ [32m✓[39m tests/report.test.js [2m([22m[2m16 tests[22m[2m)[22m[32m 255[2mms[22m[39m
+ [32m✓[39m tests/auth.cookie.test.js [2m([22m[2m6 tests[22m[2m)[22m[32m 271[2mms[22m[39m
+ [32m✓[39m tests/auth.routes.test.js [2m([22m[2m8 tests[22m[2m)[22m[33m 323[2mms[22m[39m
+ [32m✓[39m tests/health.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 86[2mms[22m[39m
+ [32m✓[39m tests/user.profile.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 87[2mms[22m[39m
+ [32m✓[39m tests/showtime.test.js [2m([22m[2m27 tests[22m[2m)[22m[33m 319[2mms[22m[39m
+ [32m✓[39m tests/movie.test.js [2m([22m[2m37 tests[22m[2m)[22m[33m 420[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m16 passed[39m[22m[90m (16)[39m
+[2m      Tests [22m [1m[32m160 passed[39m[22m[90m (160)[39m
+[2m   Start at [22m 12:44:09
+[2m   Duration [22m 3.69s[2m (transform 8.09s, setup 0ms, import 26.34s, tests 3.86s, environment 5ms)[22m
+
+PASS BACKEND LINT AND UNIT
+
+> cinema-backend@0.1.0 db:migrate
+> knex migrate:latest --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+Using environment: development
+Batch 1 run: 9 migrations
+
+> cinema-backend@0.1.0 test:integration
+> node --test tests/integration/booking.constraints-check.mjs tests/integration/cancellation.intent-check.mjs tests/integration/ticket.db-check.mjs tests/integration/ticket.issuance-check.mjs tests/integration/showtime.concurrency-check.mjs tests/integration/auth.db-check.mjs tests/integration/auth.rollback-check.mjs tests/integration/auth.security-check.mjs tests/integration/cinema.db-check.mjs
+
+TAP version 13
+# Subtest: A-03 register -> verify -> login -> refresh -> logout on PostgreSQL
+ok 1 - A-03 register -> verify -> login -> refresh -> logout on PostgreSQL
+  ---
+  duration_ms: 415.73341
+  type: 'test'
+  ...
+# Subtest: registration rolls back user and verification token when email delivery fails
+ok 2 - registration rolls back user and verification token when email delivery fails
+  ---
+  duration_ms: 143.396804
+  type: 'test'
+  ...
+# Subtest: A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL
+ok 3 - A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL
+  ---
+  duration_ms: 611.679615
+  type: 'test'
+  ...
+# Subtest: C-01: constraints, legacy sold migration, idempotency, FK and rollback
+ok 4 - C-01: constraints, legacy sold migration, idempotency, FK and rollback
+  ---
+  duration_ms: 432.42271
+  type: 'test'
+  ...
+# Subtest: C-02: cancellation intent helper distinguishes blocking and terminal states
+ok 5 - C-02: cancellation intent helper distinguishes blocking and terminal states
+  ---
+  duration_ms: 241.220206
+  type: 'test'
+  ...
+# Subtest: A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL
+ok 6 - A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL
+  ---
+  duration_ms: 255.775106
+  type: 'test'
+  ...
+# Subtest: Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects sold/held seats on room change
+ok 7 - Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects sold/held seats on room change
+  ---
+  duration_ms: 285.465708
+  type: 'test'
+  ...
+# Subtest: D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in schema
+ok 8 - D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in schema
+  ---
+  duration_ms: 120.590303
+  type: 'test'
+  ...
+# Subtest: D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+    # Subtest: confirmed Booking creates exactly one Ticket per BookingSeat
+    ok 1 - confirmed Booking creates exactly one Ticket per BookingSeat
+      ---
+      duration_ms: 25.535901
+      type: 'test'
+      ...
+    # Subtest: repeated confirmation is idempotent and never exposes old QR
+    ok 2 - repeated confirmation is idempotent and never exposes old QR
+      ---
+      duration_ms: 10.1226
+      type: 'test'
+      ...
+    # Subtest: pending Booking and missing Booking cannot issue Tickets
+    ok 3 - pending Booking and missing Booking cannot issue Tickets
+      ---
+      duration_ms: 10.216101
+      type: 'test'
+      ...
+    # Subtest: concurrent requests serialize on the same Booking row
+    ok 4 - concurrent requests serialize on the same Booking row
+      ---
+      duration_ms: 22.494
+      type: 'test'
+      ...
+    # Subtest: invalid QR fails; authorized rotation invalidates the old token
+    ok 5 - invalid QR fails; authorized rotation invalidates the old token
+      ---
+      duration_ms: 23.011701
+      type: 'test'
+      ...
+    # Subtest: outer transaction rollback removes all issued Tickets
+    ok 6 - outer transaction rollback removes all issued Tickets
+      ---
+      duration_ms: 7.4185
+      type: 'test'
+      ...
+    1..6
+ok 9 - D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+  ---
+  duration_ms: 311.460308
+  type: 'test'
+  ...
+1..9
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1295.614333
+
+> cinema-backend@0.1.0 test:d06:integration
+> node --test tests/integration/ticket.lookup-check.mjs
+
+TAP version 13
+# Subtest: D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email
+ok 1 - D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email
+  ---
+  duration_ms: 280.646207
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 516.292213
+PASS EXISTING BACKEND POSTGRESQL INTEGRATION
+
+added 249 packages in 7s
+
+> cinema-frontend@0.1.0 lint
+> eslint .
+
+
+> cinema-frontend@0.1.0 test:ci
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/tmp/pr97/frontend[39m
+
+ [32m✓[39m src/components/design-system.test.jsx [2m([22m[2m4 tests[22m[2m)[22m[32m 47[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.session.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[32m 81[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.cookie-session.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[32m 105[2mms[22m[39m
+ [32m✓[39m src/features/tickets/ticket.api.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m src/features/tickets/ticket.routes.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 301[2mms[22m[39m
+ [32m✓[39m src/lib/format.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 147[2mms[22m[39m
+ [32m✓[39m src/layouts/layouts.test.js [2m([22m[2m4 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+ [32m✓[39m src/components/dialog.test.jsx [2m([22m[2m6 tests[22m[2m)[22m[33m 906[2mms[22m[39m
+     [33m[2m✓[22m[39m names and describes the dialog, traps focus and restores it on Escape [33m 483[2mms[22m[39m
+ [32m✓[39m src/features/cinema/cinema.api.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 28[2mms[22m[39m
+ [32m✓[39m src/features/movies/movies.test.jsx [2m([22m[2m17 tests[22m[2m)[22m[33m 746[2mms[22m[39m
+       [33m[2m✓[22m[39m preserves close button right padding and accessible description on Trailer dialog with long title [33m 648[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.api.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m src/features/booking/SeatMap.test.jsx [2m([22m[2m18 tests[22m[2m)[22m[33m 1426[2mms[22m[39m
+     [33m[2m✓[22m[39m renders the supplied availability contract and disables held and sold seats [33m 363[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.ui.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 1131[2mms[22m[39m
+ [32m✓[39m src/app/router.integration.test.jsx [2m([22m[2m1 test[22m[2m)[22m[33m 1178[2mms[22m[39m
+   [33m[2m✓[22m[39m keeps a verified ticket and QR data between lazy routes and discards it on reload [33m 1173[2mms[22m[39m
+ [32m✓[39m src/app/AppProviders.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[32m 138[2mms[22m[39m
+ [32m✓[39m src/features/cinema/cinema.ui.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1394[2mms[22m[39m
+     [33m[2m✓[22m[39m creates a cinema through the API with the logged in bearer token [33m 879[2mms[22m[39m
+ [32m✓[39m src/features/movies/search.keyboard.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[33m 935[2mms[22m[39m
+   [33m[2m✓[22m[39m keeps the active option visible and reopens on ArrowDown after Escape [33m 596[2mms[22m[39m
+   [33m[2m✓[22m[39m shows an error alert instead of empty state when autocomplete search fails [33m 336[2mms[22m[39m
+ [32m✓[39m src/features/admin/admin.test.jsx [2m([22m[2m21 tests[22m[2m)[22m[33m 1855[2mms[22m[39m
+       [33m[2m✓[22m[39m renders accessible DialogDescription and dvh sizing on all 4 Role B admin modals without Radix warnings [33m 1031[2mms[22m[39m
+       [33m[2m✓[22m[39m renders inline validation errors on AdminMoviesPage releaseDate and AdminShowtimesPage invalid inputs without crashing [33m 382[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m18 passed[39m[22m[90m (18)[39m
+[2m      Tests [22m [1m[32m100 passed[39m[22m[90m (100)[39m
+[2m   Start at [22m 12:44:24
+[2m   Duration [22m 5.40s[2m (transform 8.79s, setup 0ms, import 24.09s, tests 10.47s, environment 10.55s)[22m
+
+
+> cinema-frontend@0.1.0 build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 2417 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                               1.48 kB │ gzip:   0.78 kB
+dist/assets/index-BP6Wn6YD.css               59.04 kB │ gzip:  10.74 kB
+dist/assets/jsx-runtime-BZi9cxqW.js           0.43 kB │ gzip:   0.30 kB
+dist/assets/CinemaPlaceholder-LVTAv7k0.js     0.46 kB │ gzip:   0.35 kB
+dist/assets/rolldown-runtime-WkwZ5CU-.js      0.59 kB │ gzip:   0.36 kB
+dist/assets/EmptyState-DnxI2JZz.js            0.97 kB │ gzip:   0.59 kB
+dist/assets/select-DvQtlvmR.js                0.97 kB │ gzip:   0.56 kB
+dist/assets/input-CaGN4qbA.js                 0.97 kB │ gzip:   0.57 kB
+dist/assets/card-B96CJuDm.js                  1.13 kB │ gzip:   0.45 kB
+dist/assets/format-Db7CbIeE.js                1.46 kB │ gzip:   0.70 kB
+dist/assets/useMutation-wjfgydup.js           2.40 kB │ gzip:   1.01 kB
+dist/assets/TicketDetailPage-wxaVtkYA.js      2.81 kB │ gzip:   1.34 kB
+dist/assets/AdminPlaceholder-BNRl4KQ0.js      3.73 kB │ gzip:   1.21 kB
+dist/assets/TicketLookupPage-Bdeh0FtM.js      4.25 kB │ gzip:   1.80 kB
+dist/assets/AuthPages-CGoNM6PW.js             4.89 kB │ gzip:   2.09 kB
+dist/assets/DashboardLayout-Cg1p4SPX.js       7.11 kB │ gzip:   2.41 kB
+dist/assets/react-BbggMMhK.js                 7.87 kB │ gzip:   3.01 kB
+dist/assets/SeatMapPreview-EZRoOdbp.js        8.02 kB │ gzip:   3.07 kB
+dist/assets/movie.api-DyK6WVp_.js             9.09 kB │ gzip:   3.15 kB
+dist/assets/AdminPricesPage-CUjZ6ZK5.js      11.17 kB │ gzip:   3.06 kB
+dist/assets/AdminCinemaPages-DOBCrDrL.js     11.37 kB │ gzip:   3.86 kB
+dist/assets/MovieListPage-BNdoTwaq.js        11.42 kB │ gzip:   3.56 kB
+dist/assets/MovieDetailPage-BlYBNr6L.js      11.71 kB │ gzip:   3.97 kB
+dist/assets/AdminReportsPage-Dcg77yhe.js     15.05 kB │ gzip:   3.75 kB
+dist/assets/UiShowcase-CYWsArwP.js           16.13 kB │ gzip:   4.75 kB
+dist/assets/AdminMoviesPage-BY4yTm5D.js      17.23 kB │ gzip:   4.49 kB
+dist/assets/AdminShowtimesPage-RV-rn10Q.js   18.11 kB │ gzip:   4.81 kB
+dist/assets/dialog-7DYVH3Zx.js               41.02 kB │ gzip:  13.90 kB
+dist/assets/hooks-C8UCDd19.js                74.22 kB │ gzip:  24.46 kB
+dist/assets/schemas-AacwmihZ.js             116.89 kB │ gzip:  35.65 kB
+dist/assets/index-W3b8h1UE.js               344.78 kB │ gzip: 107.35 kB
+
+✓ built in 1.28s
+PASS FRONTEND LINT UNIT BUILD
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+PASS FULL LOCAL REGRESSION

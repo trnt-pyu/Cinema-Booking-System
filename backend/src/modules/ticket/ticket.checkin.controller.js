@@ -1,3 +1,4 @@
+import { logModuleError } from '../../config/security-logger.js';
 import { authenticate } from '../../middleware/auth.middleware.js';
 import { CheckinError, checkInTicket, listAttendees, listCheckinShowtimes, pageInput } from './ticket.checkin.service.js';
 
@@ -25,7 +26,7 @@ function handler(work) {
     } catch (err) {
       if (err instanceof CheckinError) return res.status(err.status).json({ error: { code: err.code, message: err.message, details: null } });
       // Never log QR, bearer tokens, request body, or DB error bindings.
-      req.log?.error ? req.log.error('CHECKIN_UNEXPECTED_ERROR') : console.error('CHECKIN_UNEXPECTED_ERROR');
+      logModuleError(req, 'CHECKIN_UNEXPECTED_ERROR');
       return res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null } });
     }
   };

@@ -22,6 +22,114 @@ paths:
   # ==========================================
   # System Health & Readiness (Role D - Core)
   # ==========================================
+  /api/v1/admin/users:
+    get:
+      summary: Danh sách người dùng và các rạp được phân công (Admin)
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+      responses:
+        "200":
+          description: Tối đa 50 tài khoản trên mỗi trang
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        email: { type: string, format: email }
+                        role: { type: string, enum: [customer, staff, manager, admin] }
+                        emailVerified: { type: boolean }
+                        cinemaIds: { type: array, items: { type: string, format: uuid } }
+                  pagination:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      totalPages: { type: integer }
+        "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
+        "403": { description: Không có quyền quản trị }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+    post:
+      summary: Admin tạo tài khoản Staff và gửi mã xác thực email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password, cinemaIds]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 128, format: password }
+                cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        "201": { description: Tài khoản Staff chưa xác thực đã được tạo và mã OTP đã được gửi }
+        "400": { description: Dữ liệu hoặc rạp không hợp lệ }
+        "401": { description: Token không hợp lệ }
+        "403": { description: Không có quyền quản trị }
+        "409": { description: Email đã tồn tại }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+  /api/v1/admin/users/{id}:
+    put:
+      summary: Cập nhật vai trò và phân công; đổi role thu hồi refresh sessions (Admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, cinemaIds]
+              additionalProperties: false
+              properties:
+                role: { type: string, enum: [customer, staff, manager, admin] }
+                cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        "200": { description: Đã cập nhật vai trò và phân công }
+        "400": { description: Dữ liệu hoặc rạp không hợp lệ }
+        "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
+        "403": { description: Không có quyền hoặc tự thay đổi tài khoản }
+        "404": { description: Không tìm thấy người dùng }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+    patch:
+      summary: Cập nhật một phần vai trò hoặc phân công rạp
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                role: { type: string, enum: [customer, staff, manager, admin] }
+                cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
+      responses:
+        "200": { description: Đã cập nhật quyền hoặc phân công }
+        "400": { description: Dữ liệu không hợp lệ }
+        "401": { description: Token không hợp lệ }
+        "403": { description: Không có quyền hoặc tự thay đổi tài khoản }
+        "404": { description: Không tìm thấy người dùng }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+
   /api/v1/health:
     get:
       summary: Liveness check
@@ -63,8 +171,8 @@ paths:
               required: [email, password]
               properties:
                 email:
-                  { type: string, format: email, example: customer@example.com }
-                password: { type: string, minLength: 8, example: P@ssw0rd123 }
+                  { type: string, format: email, maxLength: 254, example: customer@example.com }
+                password: { type: string, minLength: 8, maxLength: 128, description: "Có ít nhất một chữ hoa, một chữ thường và một chữ số", example: P@ssw0rd123 }
       responses:
         "201":
           description: Đăng ký thành công, cần xác thực email
@@ -97,8 +205,8 @@ paths:
               type: object
               required: [email, code]
               properties:
-                email: { type: string, format: email }
-                code: { type: string, example: "849201" }
+                email: { type: string, format: email, maxLength: 254 }
+                code: { type: string, pattern: '^\d{6}$', example: "849201" }
       responses:
         "200":
           description: Email đã được xác thực thành công
@@ -119,6 +227,7 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/login:
     post:
@@ -132,8 +241,8 @@ paths:
               type: object
               required: [email, password]
               properties:
-                email: { type: string, format: email }
-                password: { type: string }
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 1, maxLength: 128 }
       responses:
         "200":
           description: Đăng nhập thành công; Set-Cookie chứa refresh token HttpOnly, SameSite=Strict.
@@ -172,6 +281,7 @@ paths:
                     $ref: "#/components/schemas/AuthTokens"
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/logout:
@@ -197,10 +307,13 @@ paths:
                       loggedOut: { type: boolean, example: true }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/users/me:
     get:
       summary: Lấy hồ sơ tài khoản hiện tại
+      description: Staff/Manager nhận cinemaIds theo phân công hiện tại; cinemaId chỉ có giá trị khi đúng một phân công. Response có Cache-Control no-store.
       responses:
         "200":
           description: Thông tin người dùng
@@ -1185,11 +1298,13 @@ paths:
       summary: Tạo đơn đặt vé, khóa ghế nguyên tử trong 10 phút
       description: |
         Customer gửi Bearer JWT để gắn booking với tài khoản; Guest không gửi JWT và phải cung cấp guestInfo.
-        JWT Customer phải khớp tài khoản hiện còn tồn tại, đã xác minh email và vẫn có role customer trong database; access token mới còn phải trỏ tới refresh session chưa revoked/hết hạn.
+        JWT Customer phải khớp tài khoản hiện còn tồn tại, đã xác minh email, vẫn có role customer và authorization version khớp database. Lifecycle refresh session không được đưa vào Access Token của Booking/Payment.
         Guest checkout token dùng để thanh toán hoặc hủy hold của booking vừa tạo. JWT lỗi không được hạ cấp thành Guest.
         Chỉ tạo hold khi showtime on_sale và starts_at lớn hơn thời gian PostgreSQL; nếu không trả 409 SHOWTIME_NOT_OPEN.
         Mỗi productId chỉ xuất hiện một lần trong combos (không phân biệt chữ hoa/thường), quantity từ 1 đến 10.
         Giá không hợp lệ hoặc tổng vượt giới hạn integer của database trả 409.
+        Một Customer hoặc guest email chỉ được giữ tối đa 20 ghế còn hiệu lực trên tất cả suất chiếu; vượt giới hạn trả 429.
+        Đây là quota theo identity nghiệp vụ; Guest có thể đổi email nên production có thêm D-09 rate limit theo IP/proxy.
         Mọi response dùng Cache-Control: no-store.
         Idempotency-Key là bắt buộc. Gửi lại cùng key và cùng payload trả lại booking hiện tại;
         dùng lại key cho payload khác trả 409 IDEMPOTENCY_CONFLICT.
@@ -1220,6 +1335,7 @@ paths:
                 properties:
                   data: { $ref: "#/components/schemas/BookingCreateResult" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "409":
           description: Suất chiếu không mở bán, ghế không khả dụng, hold hết hạn, xung đột Idempotency-Key, PRICE_INVALID hoặc BOOKING_AMOUNT_OUT_OF_RANGE
           content:
@@ -1227,8 +1343,11 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaTypeError" }
+        "429":
+          $ref: "#/components/responses/RateLimitedError"
         "503":
-          description: Database/Guest capability chưa cấu hình hoặc không thể kiểm tra tài khoản Customer hiện tại (AUTHORIZATION_UNAVAILABLE)
+          description: Database/Guest capability chưa cấu hình hoặc không thể kiểm tra tài khoản Customer hiện tại (AUTH_DATABASE_UNAVAILABLE)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -1272,6 +1391,8 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaTypeError" }
+        "429": { $ref: "#/components/responses/RateLimitedError" }
         "503":
           description: Database chưa sẵn sàng hoặc không thể kiểm tra tài khoản Customer hiện tại
           content:
@@ -1450,7 +1571,7 @@ paths:
                   }
       responses:
         "200":
-          description: Thanh toán thành công
+          description: Thanh toán simulator thành công hoặc kết quả failed đã được xử lý
           content:
             application/json:
               schema:
@@ -1459,7 +1580,7 @@ paths:
                   data:
                     $ref: "#/components/schemas/PaymentResult"
         "400":
-          description: Thanh toán thất bại hoặc dữ liệu không hợp lệ
+          description: Dữ liệu thanh toán không hợp lệ
         "401":
           description: Thiếu JWT hoặc Guest Checkout Token
           content:
@@ -1472,11 +1593,15 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
           description: Xung đột Idempotency-Key
+        "429": { $ref: "#/components/responses/RateLimitedError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/payments/{bookingId}:
     get:
       summary: Customer tra cứu kết quả thanh toán của booking thuộc quyền sở hữu
       description: Requires Customer JWT and booking ownership. Guests use payment response and D-06 OTP lookup; this endpoint is not public.
+      security:
+        - bearerAuth: []
       parameters:
         - name: bookingId
           in: path
@@ -1495,6 +1620,8 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "429": { $ref: "#/components/responses/RateLimitedError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   # ==========================================
   # Role D - Tickets, QR & Check-in (Core:3000)
@@ -1694,7 +1821,7 @@ paths:
 
         - Chỉ chấp nhận request có API key và HMAC-SHA256 trên đúng raw body.
         - Timestamp tối đa 300 giây; Event ID ổn định để lưu replay receipt.
-        - Kiểm tra booking, payment và số tiền từ dữ liệu tin cậy.
+        - Kiểm tra booking và số tiền từ dữ liệu tin cậy do callback đã xác thực ký.
         - Khi thanh toán hợp lệ, booking chuyển sang confirmed.
         - Ticket được phát hành theo từng booking_seat_id.
         - Mỗi booking_seat_id có tối đa một Ticket.
@@ -1715,6 +1842,10 @@ paths:
           in: header
           required: true
           schema: { type: string, format: uuid }
+        - name: X-Internal-Source
+          in: header
+          required: true
+          schema: { type: string, enum: [payment-service] }
         - name: X-Internal-Timestamp
           in: header
           required: true
@@ -1774,6 +1905,83 @@ paths:
                         items: { type: string, format: uuid }
         "409":
           description: BOOKING_HOLD_EXPIRED hoặc SEAT_HOLD_LOST; không phát hành vé và phải reconciliation/hoàn tiền
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /internal/v1/bookings/{id}/payment-access:
+    post:
+      summary: Xác thực quyền và kiểm tra điều kiện Booking trước khi Payment xử lý
+      description: |
+        Payment Service gọi Core qua API key + HMAC raw-body. Core sở hữu duy nhất
+        việc đọc/lock Booking và Seat, xác minh actor sở hữu booking, trạng thái
+        Booking, tổng tiền và hold hiệu lực. Payment Service không đọc các bảng
+        Booking/Seat trực tiếp.
+      security:
+        - internalApiKey: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: X-Internal-Event-Id
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+        - name: X-Internal-Source
+          in: header
+          required: true
+          schema: { type: string, enum: [payment-service] }
+        - name: X-Internal-Timestamp
+          in: header
+          required: true
+          schema: { type: integer, format: int64 }
+        - name: X-Internal-Signature
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[a-f0-9]{64}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bookingId, operation, actor]
+              properties:
+                bookingId: { type: string, format: uuid }
+                operation: { type: string, enum: [process, access] }
+                simulateOutcome:
+                  type: [string, "null"]
+                  enum: [succeeded, failed, null]
+                actor:
+                  oneOf:
+                    - type: object
+                      required: [type, userId, authVersion]
+                      properties:
+                        type: { type: string, const: customer }
+                        userId: { type: string, format: uuid }
+                        authVersion: { type: integer, minimum: 0 }
+                    - type: object
+                      required: [type, bookingId]
+                      properties:
+                        type: { type: string, const: guest }
+                        bookingId: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Booking hợp lệ và actor được phép truy cập
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [bookingId, status, amountVnd]
+                properties:
+                  bookingId: { type: string, format: uuid }
+                  status: { type: string }
+                  amountVnd: { type: integer, minimum: 0 }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
+        "409":
+          description: Booking/hold/payment operation không còn hợp lệ
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -1972,6 +2180,11 @@ components:
         cinemaId:
           type: [string, "null"]
           format: uuid
+          description: Rạp duy nhất được phân công; null khi không có hoặc có nhiều rạp.
+        cinemaIds:
+          type: array
+          items: { type: string, format: uuid }
+          description: Toàn bộ rạp được phân công, có trong hồ sơ Staff/Manager.
 
     Cinema:
       type: object
@@ -2179,6 +2392,7 @@ components:
           type: array
           minItems: 1
           maxItems: 20
+          uniqueItems: true
           items: { type: string, format: uuid }
         combos:
           type: array
@@ -2186,17 +2400,19 @@ components:
           description: Mỗi productId phải khác nhau, không phân biệt chữ hoa/thường.
           items:
             type: object
+            additionalProperties: false
             required: [productId, quantity]
             properties:
               productId: { type: string, format: uuid }
               quantity: { type: integer, minimum: 1, maximum: 10 }
         guestInfo:
           type: object
+          additionalProperties: false
           required: [fullName, email, phone]
           properties:
-            fullName: { type: string }
-            email: { type: string, format: email }
-            phone: { type: string }
+            fullName: { type: string, minLength: 2, maxLength: 255 }
+            email: { type: string, format: email, maxLength: 255 }
+            phone: { type: string, minLength: 8, maxLength: 20 }
 
     Product:
       type: object
@@ -2321,13 +2537,34 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
+    UnsupportedMediaTypeError:
+      description: Charset hoặc Content-Encoding không được hỗ trợ.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    RateLimitedError:
+      description: Vượt quota D-09 hoặc quota nghiệp vụ/Module riêng; client phải chờ theo Retry-After.
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1 }
+        Cache-Control:
+          schema: { type: string, example: no-store }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     UnprocessableEntityError:
       description: Vi phạm quy tắc nghiệp vụ hoặc chuyển trạng thái không hợp lệ (ví dụ `INVALID_STATUS_TRANSITION`, `CANCELLATION_WINDOW_EXPIRED` và các mã lỗi nghiệp vụ riêng của từng module)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
-      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống (ví dụ gửi email xác thực, `AUTH_JWT_SECRET`, dịch vụ ngoài) chưa sẵn sàng (ví dụ `AUTH_NOT_CONFIGURED`, `NOTIFICATION_UNAVAILABLE` và các mã `503` khác của các module liên quan như A-07/D-07)
+      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống chưa sẵn sàng, gồm cả public Auth gate hoặc limiter D-09 đạt dung lượng.
+      headers:
+        Retry-After:
+          description: Có khi lỗi phát sinh từ limiter D-09 đạt dung lượng.
+          schema: { type: integer, minimum: 1 }
+        Cache-Control:
+          schema: { type: string, example: no-store }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

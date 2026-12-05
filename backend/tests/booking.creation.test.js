@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { createBookingSchema } from '../src/modules/booking/booking.schema.js';
 import { BookingService } from '../src/modules/booking/booking.service.js';
+import { Writable } from 'node:stream';
+import { createSecurityLogger } from '../src/config/security-logger.js';
 
 const basePayload = {
   showtimeId: '11111111-1111-4111-8111-111111111111',
@@ -11,6 +13,14 @@ const basePayload = {
 };
 
 describe('C-05 booking creation', () => {
+  it('rejects duplicate seat IDs irrespective of UUID casing', () => {
+    const seatId = '22222222-2222-4222-8222-222222222222';
+    expect(createBookingSchema.safeParse({
+      ...basePayload,
+      seatIds: [seatId, seatId.toUpperCase()],
+    }).success).toBe(false);
+  });
+
   it('rejects client-supplied prices and total amounts', () => {
     expect(createBookingSchema.safeParse({
       ...basePayload,
@@ -103,16 +113,19 @@ describe('C-05 booking creation', () => {
   });
 
   it('does not log database details when the product catalog fails', async () => {
-    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      const database = () => { throw new Error('SELECT products; password=secret'); };
-      const response = await request(createApp({ database })).get('/api/v1/products');
-      expect(response.status).toBe(500);
-      expect(response.body.error.code).toBe('INTERNAL_SERVER_ERROR');
-      expect(log).toHaveBeenCalledOnce();
-      expect(log).toHaveBeenCalledWith('PRODUCT_LIST_ERROR');
-    } finally {
-      log.mockRestore();
-    }
+    const lines = [];
+    const logger = createSecurityLogger(new Writable({
+      write(chunk, _encoding, done) {
+        lines.push(String(chunk));
+        done();
+      },
+    }));
+    const database = () => { throw new Error('SELECT products; password=secret'); };
+    const response = await request(createApp({ database, logger })).get('/api/v1/products');
+    expect(response.status).toBe(500);
+    expect(response.body.error.code).toBe('INTERNAL_SERVER_ERROR');
+    expect(lines.join('')).toContain('"event":"PRODUCT_LIST_ERROR"');
+    expect(lines.join('')).not.toContain('SELECT products');
+    expect(lines.join('')).not.toContain('password=secret');
   });
 });

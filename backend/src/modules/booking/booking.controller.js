@@ -5,11 +5,17 @@ import {
   createBookingSchema,
   idempotencyKeySchema,
 } from './booking.schema.js';
+import { validationDetails } from '../../utils/validation.js';
+import { logModuleError } from '../../config/security-logger.js';
 
 function getCustomer(req) {
   if (!req.user) return null;
   if (req.user.role !== 'customer') {
-    throw new BookingError(403, 'FORBIDDEN_ROLE', 'Chỉ Customer mới được phép thao tác Booking bằng tài khoản.');
+    throw new BookingError(
+      403,
+      'FORBIDDEN_ROLE',
+      'Chỉ Customer mới được phép thực hiện thao tác đặt chỗ.',
+    );
   }
   return { userId: req.user.userId, role: req.user.role };
 }
@@ -23,22 +29,19 @@ function sendBookingError(res, error) {
   return null;
 }
 
+function logUnexpectedBookingError(event, _error, req) {
+  logModuleError(req, event);
+}
+
+function createBookingRepository(req) {
+  return new BookingRepository(req.app.locals.db, {
+    bookingAccessTokenSecret: req.app.locals.bookingAccessTokenSecret
+      || process.env.BOOKING_ACCESS_TOKEN_SECRET,
+  });
+}
+
 export async function createBookingHandler(req, res) {
   res.set('Cache-Control', 'no-store');
-  const parsed = createBookingSchema.safeParse(req.body);
-  if (!parsed.success) {
-    return res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Dữ liệu đặt vé không hợp lệ.',
-        details: parsed.error.issues.map((issue) => ({
-          field: issue.path.join('.'),
-          message: issue.message,
-        })),
-      },
-    });
-  }
-
   const db = req.app.locals.db;
   if (!db) {
     return res.status(503).json({
@@ -48,6 +51,16 @@ export async function createBookingHandler(req, res) {
 
   try {
     const customer = getCustomer(req);
+    const parsed = createBookingSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Dữ liệu đặt vé không hợp lệ.',
+          details: validationDetails(parsed.error),
+        },
+      });
+    }
     const idempotency = idempotencyKeySchema.safeParse(req.get('Idempotency-Key'));
     if (!idempotency.success) {
       return res.status(400).json({
@@ -58,13 +71,13 @@ export async function createBookingHandler(req, res) {
         },
       });
     }
-    const service = new BookingService(new BookingRepository(db));
+    const service = new BookingService(createBookingRepository(req));
     const body = await service.createBooking(parsed.data, customer, idempotency.data);
     return res.status(201).json(body);
   } catch (error) {
     const handled = sendBookingError(res, error);
     if (handled) return handled;
-    console.error('BOOKING_CREATE_ERROR');
+    logUnexpectedBookingError('BOOKING_CREATE_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
     });
@@ -88,7 +101,7 @@ export async function releaseBookingHoldHandler(req, res) {
 
   try {
     const customer = getCustomer(req);
-    const service = new BookingService(new BookingRepository(db));
+    const service = new BookingService(createBookingRepository(req));
     const body = await service.releaseBookingHold(parsed.data.id, {
       customer,
       guestCheckoutToken: req.get('X-Guest-Checkout-Token'),
@@ -97,7 +110,7 @@ export async function releaseBookingHoldHandler(req, res) {
   } catch (error) {
     const handled = sendBookingError(res, error);
     if (handled) return handled;
-    console.error('BOOKING_HOLD_RELEASE_ERROR');
+    logUnexpectedBookingError('BOOKING_HOLD_RELEASE_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
     });
@@ -112,10 +125,10 @@ export async function listProductsHandler(req, res) {
     });
   }
   try {
-    const service = new BookingService(new BookingRepository(db));
+    const service = new BookingService(createBookingRepository(req));
     return res.json(await service.listProducts());
-  } catch {
-    console.error('PRODUCT_LIST_ERROR');
+  } catch (error) {
+    logUnexpectedBookingError('PRODUCT_LIST_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể tải danh mục sản phẩm.', details: null },
     });

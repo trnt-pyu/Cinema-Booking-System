@@ -2,17 +2,11 @@ import crypto from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../../src/config/auth.js';
 
+export const fixtureUsers = new Map();
 export const TEST_JWT_SECRET = 'test-only-jwt-secret-for-role-b';
 
-const DEFAULT_TEST_USER_IDS = {
-  admin: '99999999-9999-4999-8999-999999999991',
-  customer: '99999999-9999-4999-8999-999999999992',
-  staff: '99999999-9999-4999-8999-999999999993',
-  manager: '99999999-9999-4999-8999-999999999994',
-};
 const testUsers = new Map();
 const testAssignments = new Map();
-
 /**
  * Ký access token HS256 cùng định dạng với auth.service.js (Role A) – chỉ dùng cho test.
  * Giữ đồng bộ để các test Role B/C/D dùng trực tiếp; thêm iss/aud như token thật.
@@ -22,9 +16,8 @@ export function signTestToken(
   { secret = TEST_JWT_SECRET, expiresInSeconds = 900 } = {},
 ) {
   const role = claims.role || 'admin';
-  const userId = claims.userId || DEFAULT_TEST_USER_IDS[role] || DEFAULT_TEST_USER_IDS.admin;
+  const userId = claims.userId || crypto.randomUUID();
   const cinemaId = claims.cinemaId ?? null;
-  const sessionId = claims.sessionId;
   const authVersion = claims.authVersion ?? 0;
 
   // Unit HTTP tests model A-07 live identity lookups without bypassing JWT validation.
@@ -40,11 +33,12 @@ export function signTestToken(
 
   const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
   const header = encode({ alg: 'HS256', typ: 'JWT' });
+  const fixtureId = userId;
+  fixtureUsers.set(fixtureId, { role, cinemaId });
   const payload = encode({
-    userId,
+    userId: fixtureId,
     role,
     cinemaId,
-    sessionId,
     authVersion,
     iss: JWT_ISSUER,
     aud: JWT_AUDIENCE,

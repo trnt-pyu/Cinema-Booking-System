@@ -5,7 +5,7 @@
 ## Service boundary
 
 - `issueTicketsForConfirmedBooking(trx, bookingId)` – called **inside the transaction that confirms payment and Booking**. It does not accept payment confirmation directly from public clients.
-- `PATCH /internal/v1/bookings/:id/payment-result` – trusted Payment Service callback protected by `X-Internal-Api-Key`. The callback verifies the persisted payment, locks Booking and its seats, confirms/sells them and invokes ticket issuance in one transaction. A failed payment cancels the Booking and releases its still-owned holds without issuing Tickets.
+- `PATCH /internal/v1/bookings/:id/payment-result` – trusted Payment Service callback protected by `X-Internal-Api-Key` and raw-body HMAC. The callback trusts the signed Payment result, locks Booking and its seats, verifies the amount against Booking, confirms/sells them and invokes ticket issuance in one transaction. A failed payment cancels the Booking and releases its still-owned holds without issuing Tickets.
 - `verifyTicketQrToken(database, qrCode)` – trusted internal verification primitive. D-07 must authenticate Staff, verify cinema scope, and atomically change `valid` to `used` in a transaction.
 - `rotateTicketQrForAuthorizedBooking(trx, { ticketId, verifiedBookingId })` – rotate QR and manual hashes for an **already authorized** booking. D-06 must verify ownership/auth and apply rate limits before invoking it.
 
@@ -15,9 +15,9 @@
 2. In the same PostgreSQL transaction, Role C updates Booking to `confirmed` and marks reserved seats as sold.
 3. Role C invokes `await issueTicketsForConfirmedBooking(trx, bookingId)`.
 4. D-05 locks the Booking row (`SELECT FOR UPDATE`), rechecks `confirmed`, reads BookingSeats and checks the Showtime association.
-5. D-05 finds existing Tickets and inserts **only missing** rows; each ticket carries `booking_seat_id`, `booking_id`, `qr_token_hash` and `valid` status.
-6. Core commits; newly issued raw QR credentials are returned only in the authenticated internal callback response, after commit, for trusted delivery. Avoid sending email inside an open DB transaction and never log the credentials.
-7. On retry the service returns existing ticket IDs with `qrCode: null`; it cannot recover raw QR credentials stored only as hashes. An authorized, audited rotation/notification flow is required for redelivery.
+5. D-05 finds existing Tickets and inserts **only missing** rows; each ticket carries `booking_seat_id`, `booking_id`, `qr_token_hash`, `manual_code_hash` and `valid` status.
+6. Core commits. The callback allowlist does not return plaintext QR/manual credentials; delivery continues through the authorized D-06/D-07 flow after commit. Avoid sending email inside an open DB transaction and never log the credentials.
+7. On retry the service returns existing ticket IDs with `qrCode: null` and `manualCode: null`; it cannot recover raw credentials stored only as hashes. An authorized, audited rotation/notification flow is required for redelivery.
 
 ## QR format and security
 
@@ -47,6 +47,6 @@ The dedicated `cinema_test` database is required. Tests cover confirmed, pending
 
 ## Integration boundary
 
-The callback is an internal Core API, not a public payment or ticket-issuance endpoint. It requires a configured `INTERNAL_API_KEY`; the Payment Service must persist its terminal payment state before calling it. Core verifies the payment ID, booking association, amount, provider reference, status and paid timestamp before changing Booking or Seat state.
+The callback is an internal Core API, not a public payment or ticket-issuance endpoint. It requires `INTERNAL_API_KEY`, HMAC raw-body verification, a current timestamp and a stable event ID. Payment persists its terminal state before calling it. Core verifies the Booking amount and seat state, but does not query the Payment-owned `payments` table; the signed callback is the trusted Payment result.
 
-The callback response includes `ticketsIssued` and per-ticket delivery credentials. Newly generated `qrCode` values are present only once; idempotent retries return the same ticket IDs with `qrCode: null`. The caller must not log or persist raw QR credentials and must deliver them through an authorized channel.
+The callback response is allowlisted to `bookingId`, `status`, `ticketsIssued` and `confirmedBooking` for successful confirmation. It does not include `qrCode` or `manualCode`. Plaintext delivery credentials remain inside the trusted Ticket issuance/notification boundary.

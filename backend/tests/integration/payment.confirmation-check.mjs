@@ -124,7 +124,7 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     status: 'on_sale',
   });
 
-  const [successful, failed, expired, concurrent] = await db.transaction(async (trx) => {
+  const [successful, failed, expired, expiredFailed, concurrent] = await db.transaction(async (trx) => {
     const fixtureContext = { showtimeId: fixtures.showtimeId, roomId: fixtures.roomId };
     const successfulBooking = await createBookingFixture(trx, {
       ...fixtureContext, seatNumber: 1,
@@ -138,6 +138,10 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
       ...fixtureContext, seatNumber: 3, holdExpired: true,
     });
     fixtures.bookings.push(expiredBooking.bookingId);
+    const expiredFailedBooking = await createBookingFixture(trx, {
+      ...fixtureContext, seatNumber: 5, holdExpired: true, status: 'failed',
+    });
+    fixtures.bookings.push(expiredFailedBooking.bookingId);
     const concurrentBooking = await createBookingFixture(trx, {
       ...fixtureContext, seatNumber: 4,
     });
@@ -146,7 +150,13 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
       .join('booking_seats as bs', 'bs.showtime_seat_id', 'ss.id')
       .whereIn('bs.booking_id', fixtures.bookings)
       .pluck('ss.seat_id');
-    return [successfulBooking, failedBooking, expiredBooking, concurrentBooking];
+    return [
+      successfulBooking,
+      failedBooking,
+      expiredBooking,
+      expiredFailedBooking,
+      concurrentBooking,
+    ];
   });
 
   async function apply(fixture, overrides = {}) {
@@ -235,6 +245,44 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     assert.equal(response.status, 200);
     assert.equal(response.body.duplicate, true);
     assert.equal(response.body.status, 'confirmed');
+    assert.equal(response.body.ticketsIssued, 1);
+    assert.equal(isConfirmedBookingPayload(response.body.confirmedBooking), true);
+    assert.deepEqual(response.body.confirmedBooking.bookingSeatIds, [successful.bookingSeatId]);
+    assert.equal((await db('tickets').where({ booking_id: successful.bookingId })).length, 1);
+  });
+
+  await t.test('a new Payment Event ID cannot reconfirm an already confirmed Booking', async () => {
+    const differentPaymentId = randomUUID();
+    const payment = await db('payments').where({ id: successful.paymentId }).first();
+    const payload = {
+      paymentId: differentPaymentId,
+      providerReference: payment.provider_reference,
+      status: 'succeeded',
+      amountVnd: 85000,
+      paidAt: new Date(payment.paid_at).toISOString(),
+    };
+    const body = JSON.stringify(payload);
+    const path = `/internal/v1/bookings/${successful.bookingId}/payment-result`;
+    const timestamp = Math.floor(Date.now() / 1000).toString();
+    const response = await request(app)
+      .patch(path)
+      .set('X-Internal-Api-Key', 'c06-test-internal-api-key-at-least-32-bytes')
+      .set('X-Internal-Source', 'payment-service')
+      .set('X-Internal-Event-Id', differentPaymentId)
+      .set('X-Internal-Timestamp', timestamp)
+      .set('X-Internal-Signature', signInternalRequest({
+        body,
+        source: 'payment-service',
+        eventId: differentPaymentId,
+        timestamp,
+        method: 'PATCH',
+        path,
+      }, signingSecret))
+      .set('Content-Type', 'application/json')
+      .send(body);
+
+    assert.equal(response.status, 409);
+    assert.equal(response.body.error.code, 'BOOKING_NOT_PENDING');
     assert.equal((await db('tickets').where({ booking_id: successful.bookingId })).length, 1);
   });
 
@@ -257,6 +305,34 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     assert.equal(response.body.error.code, 'BOOKING_HOLD_EXPIRED');
     assert.equal((await db('bookings').where({ id: expired.bookingId }).first()).status, 'pending');
     assert.equal((await db('tickets').where({ booking_id: expired.bookingId })).length, 0);
+  });
+
+  await t.test('failed payment is terminally acknowledged after Booking expiry', async () => {
+    await db.transaction(async (trx) => {
+      await trx('bookings')
+        .where({ id: expiredFailed.bookingId })
+        .update({ status: 'expired' });
+      await trx('showtime_seats')
+        .where({ held_by_booking_id: expiredFailed.bookingId })
+        .update({
+          status: 'available',
+          held_by_booking_id: null,
+          hold_expires_at: null,
+        });
+    });
+
+    const first = await apply(expiredFailed);
+    assert.equal(first.status, 200);
+    assert.equal(first.body.status, 'cancelled');
+    assert.equal(first.body.ticketsIssued, 0);
+    assert.equal((await db('bookings').where({ id: expiredFailed.bookingId }).first()).status, 'expired');
+    assert.equal((await db('tickets').where({ booking_id: expiredFailed.bookingId })).length, 0);
+
+    const duplicate = await apply(expiredFailed);
+    assert.equal(duplicate.status, 200);
+    assert.equal(duplicate.body.duplicate, true);
+    assert.equal(duplicate.body.status, 'cancelled');
+    assert.equal(duplicate.body.ticketsIssued, 0);
   });
 
   await t.test('concurrent callbacks consume one D-09 receipt and issue one Ticket', async () => {

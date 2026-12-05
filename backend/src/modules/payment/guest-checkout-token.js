@@ -10,7 +10,10 @@ export function isGuestCheckoutTokenSecretConfigured(secret) {
   return typeof secret === 'string' && Buffer.byteLength(secret, 'utf8') >= 32;
 }
 
-export function createGuestCheckoutToken({ bookingId, expiresAt }, secret = process.env.BOOKING_ACCESS_TOKEN_SECRET) {
+export function createGuestCheckoutToken(
+  { bookingId, expiresAt, now = Date.now() },
+  secret = process.env.BOOKING_ACCESS_TOKEN_SECRET,
+) {
   if (!isGuestCheckoutTokenSecretConfigured(secret)) {
     throw new Error('BOOKING_ACCESS_TOKEN_SECRET must contain at least 32 bytes.');
   }
@@ -18,7 +21,12 @@ export function createGuestCheckoutToken({ bookingId, expiresAt }, secret = proc
     throw new TypeError('bookingId must be a UUID.');
   }
   const expiresAtMs = new Date(expiresAt).getTime();
-  if (!Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) {
+  const nowMs = new Date(now).getTime();
+  if (
+    !Number.isFinite(expiresAtMs)
+    || !Number.isFinite(nowMs)
+    || expiresAtMs <= nowMs
+  ) {
     throw new TypeError('expiresAt must be a future timestamp.');
   }
 

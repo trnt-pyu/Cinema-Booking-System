@@ -283,13 +283,95 @@ Test dùng nhiều kết nối PostgreSQL và HTTP request để kiểm tra:
 - chỉ giữ ghế đúng phòng khi suất `on_sale` và chưa đến giờ chiếu, kể cả khi chờ khóa;
 - lỗi combo/product hoặc lỗi phát hành guest token sau khi ghi đều rollback Booking và thay đổi seat.
 - JWT Customer được đối chiếu live với user và refresh session; account/role/session stale bị từ chối;
+- JWT Customer được đối chiếu live với user và authorization version theo A-07; token stale bị từ chối;
+- Cùng guest email không được vượt 20 ghế đang giữ; check không phân biệt chữ hoa/thường và các hold hết hạn không tiêu quota;
 - Guest capability không thể hủy Customer booking và token sai booking/signature/scope/hết hạn bị từ chối;
 - duplicate product, giá âm và tổng tiền overflow trả lỗi nghiệp vụ thay vì `500`;
 - snapshot booking thấy đúng giá đã commit khi chờ price lock, và rollback nếu tổng tiền không hợp lệ.
 - release/replay sau hết hạn giữ nguyên trạng thái persisted cho đến cleanup thành công; invalid guest capability và Bearer không giải phóng hold;
 - price update đồng thời và booking tuần tự hóa khi chụp giá; product trùng, giá âm và tổng vượt giới hạn bị từ chối.
 
+Suite A-08 `tests/integration/a08.security-check.mjs` được chạy trong
+`npm run test:integration` để bảo toàn strict Bearer parsing, secret redaction,
+parameterized data handling và stored-XSS response safety sau khi đồng bộ Auth.
+
 Kết quả chạy local trên candidate sau merge, liên kết CI lịch sử và giới hạn kiểm chứng:
 [evidence C-04](evidence/C-04/README.md). Cần chạy lại CI và xin review trên commit
 được push; kết quả local không thay thế nghiệm thu PR.
 
+
+---
+
+## 8. A-08 – Kiểm Thử Bảo Mật Auth (Issue #13)
+
+### 8.1. Ma trận phân quyền (theo route hiện tại)
+
+`✓` được phép; `✓*` chỉ trong rạp đang được phân công; `—` bị từ chối (401 với Guest, 403 `FORBIDDEN_ROLE` với vai trò khác).
+
+| Nhóm endpoint | Guest | Customer | Staff | Manager | Admin |
+| --- | --- | --- | --- | --- | --- |
+| GET catalog: cinemas, rooms, seats, movies, showtimes, prices | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Auth: register, verify-email, login, refresh, logout | ✓ | ✓ | ✓ | ✓ | ✓ |
+| POST `/tickets/lookup/*` (xác minh OTP) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET `/users/me` | — | ✓ | ✓ | ✓ | ✓ |
+| `/admin/users` (đọc, tạo Staff, đổi quyền) | — | — | — | — | ✓ |
+| Ghi cinemas, rooms, seats, movies | — | — | — | — | ✓ |
+| Ghi showtimes, prices | — | — | — | ✓* | ✓ |
+| GET `/reports/*` | — | — | — | ✓* | ✓ |
+| Check-in, eligible showtimes, attendees | — | — | ✓* | ✓* | — |
+
+Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_ORIGIN`. GET `/showtimes/:id/seats` (C-03) là endpoint công khai như catalog. Booking (`/bookings`, C-04) chưa merge vào `main` nên không nằm trong ma trận.
+
+### 8.2. Trường hợp IDOR và leo thang quyền
+
+| Tình huống | Kết quả mong đợi | Test |
+| --- | --- | --- |
+| Manager gửi `cinemaId`/`X-Cinema-Id`/claim JWT của rạp khác | 403 | `a07.rbac-check.mjs`, `a07.scope-check.mjs` |
+| Staff/Manager thao tác vé hoặc audience ngoài phân công | 403 `FORBIDDEN_CINEMA_SCOPE` | `ticket.checkin-check.mjs` |
+| Thu hồi phân công khi access token còn hạn | Có hiệu lực ở request tiếp theo | `ticket.checkin-check.mjs` |
+| Admin tự đổi quyền (kể cả UUID viết hoa); hạ Admin cuối cùng đồng thời | Bị từ chối, còn ít nhất một Admin | `a07.rbac-check.mjs` |
+| Access token cũ sau khi đổi role rồi khôi phục role | 401 | `a07.rbac-check.mjs` |
+| Refresh/logout với `X-Session-User` của tài khoản khác | 401, không thu hồi cookie của người khác | `auth.security-check.mjs`, `auth.cookie.test.js` |
+| JWT sai chữ ký, hết hạn, sai claim | 401 | `auth.security.test.js` |
+| Header `Authorization` sai dạng (`Bearer <token> extra`, `bearer <token>`, hai dấu cách, thiếu token) dù token hợp lệ | 401, không hạ xuống Guest | `auth.security.test.js` |
+| Customer/Staff/Manager liệt kê hoặc sửa tài khoản khác qua `/admin/users` | 403 `FORBIDDEN_ROLE` | `admin-user.routes.test.js` |
+| `/users/me` với token của người khác | Chỉ trả hồ sơ của chủ token, không có `password_hash` | `user.profile.test.js` |
+
+### 8.3. Kiểm thử bổ sung
+
+| File | Nội dung |
+| --- | --- |
+| `backend/tests/auth.validation.test.js` | Giới hạn email 254, mật khẩu 128 ký tự, mật khẩu yếu, kiểu dữ liệu sai |
+| `backend/tests/auth.cors.test.js` | Chỉ `FRONTEND_ORIGIN` được cấp quyền CORS kèm credentials |
+| `backend/tests/integration/a08.security-check.mjs` | Không lộ secret/hash, không liệt kê tài khoản qua login, SQL injection, stored XSS trả về dạng JSON |
+| `frontend/src/features/cinema/cinema.ui.test.jsx` | Dữ liệu chứa HTML được hiển thị dạng text |
+| `backend/tests/cinema.service.test.js` | `CinemaService` với repository giả: 404, 409 khi xóa rạp còn phòng hoặc bị tham chiếu, trùng tên phòng, thay sơ đồ ghế giữ nguyên khi lỗi, ánh xạ DTO |
+| `backend/tests/cinema.test.js` | Controller Cinema: 404 rạp không tồn tại, 409 xóa rạp còn phòng, 400 ghế trùng vị trí |
+| `backend/tests/admin-user.routes.test.js` | 400 UUID/role/`cinemaIds` sai; Admin tự đổi quyền (UUID viết hoa) bị 403; đổi role tăng `authorization_version` và thu hồi refresh session |
+
+### 8.4. Kết quả chạy cục bộ
+
+Đo sau khi đồng bộ `main` (gồm A-07 #91, C-03 #95):
+
+- Backend: lint không có lỗi; 244/244 unit/contract test. PostgreSQL integration và D-06 integration: xem CI của PR #107.
+- Frontend: lint đạt; 154/154 test.
+- Độ phủ backend (`npm run test:coverage`, chỉ unit test, không tính integration): statements 62.85%, branches 51.86%, functions 62.53%, lines 65.26%, đạt mốc 60% ở mục 6.1. `modules/auth`: lines 84.57%; `middleware`: lines 86.66%; `modules/user`: lines 80.76%; `cinema.service.js`: lines 92.64%.
+- `cinema.repository.js` chỉ được kiểm bằng PostgreSQL integration (`cinema.db-check.mjs`) nên độ phủ unit thấp. Frontend không có script `test:coverage`, chưa đo.
+
+### 8.5. Rủi ro còn lại
+
+- Chưa có rate limit cho login/register/verify-email trên nhánh này; PR `#98` đang bổ sung rate limit login.
+- Mật khẩu trên 128 ký tự đã đăng ký trước khi thêm giới hạn sẽ không đăng nhập được; chưa có chức năng đặt lại mật khẩu.
+- Đăng ký email đã tồn tại trả `409`, cho phép dò email đã đăng ký.
+- Access token chỉ bị thu hồi khi đổi role; logout không vô hiệu hóa access token đang còn hạn (tối đa 15 phút).
+- Kiểm tra stored XSS chỉ bao phủ tên/địa chỉ rạp; đây không phải penetration test.
+- Chưa kiểm chứng trên môi trường staging; Booking/Payment chưa được tích hợp.
+
+### A-10 — Danh sách cụm rạp công khai
+
+- Mở `/cinemas` khi chưa đăng nhập và khi đăng nhập bằng tài khoản khách hàng, xem tên và địa chỉ rạp, rồi theo liên kết đến `/movies?cinemaId=<uuid>`.
+- Tìm theo tên hoặc địa chỉ, kiểm tra việc cắt khoảng trắng và về trang đầu, xóa từ khóa và phân trang đến hai đầu danh sách.
+- Kiểm tra trạng thái tải, lỗi và thử lại, danh sách trống, tìm kiếm không có kết quả và trang vượt phạm vi.
+- Dùng Tab và Enter để tìm kiếm và truy cập liên kết. Kiểm tra văn bản chứa HTML hiển thị nguyên dạng, giao diện không có nút quản trị và tên hoặc địa chỉ dài xuống dòng ở chiều rộng 360 px.
+
+Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đạt; `npx vitest run` 170/170 (thêm 16 test, trước là 154); `npm run build` thành công. Kiểm tra độ nhạy: đổi tên tham số `cinemaId` của liên kết hoặc bỏ việc về trang 1 khi tìm kiếm thì test tương ứng fail, đã khôi phục. Chạy với backend và PostgreSQL 17 thật (14 rạp, 2 trang) bằng Chrome headless: 29/31 kiểm tra đạt ở lần chạy đầu. Một kiểm tra lỗi do script đếm trước khi danh sách tải xong (kiểm tra lại đúng cách: đạt, 9 thẻ). Một kiểm tra lỗi thật nằm ngoài A-10: ô lọc "Cụm rạp" ở `/movies` chỉ có 10 rạp đầu, nên rạp từ thứ 11 trở đi hiển thị "Tất cả rạp" (code của Role B, issue follow-up #115). Chi tiết, ảnh 360/768/1280 và giới hạn: [docs/evidence/A-10](evidence/A-10/README.md).

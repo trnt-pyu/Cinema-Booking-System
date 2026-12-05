@@ -14,12 +14,12 @@ function getService(req) {
   return new ReportService(repo);
 }
 
-// Phạm vi truy cập CHỈ lấy từ JWT đã được middleware `authenticate` xác minh.
-// Không đọc header do client tự gửi và không mặc định quyền Admin.
+// Phạm vi được middleware xác thực từ phân công hiện tại, không đọc header của client.
 function getUserScope(req) {
   return {
     role: req.user?.role ?? null,
     cinemaId: req.user?.cinemaId ?? null,
+    cinemaIds: req.user?.cinemaIds,
   };
 }
 
@@ -59,7 +59,7 @@ function handleError(res, error) {
     });
   }
 
-  console.error('Report module error:', error);
+  logModuleError(res.req, 'report_module_failure');
   return res.status(500).json({
     error: {
       code: 'INTERNAL_SERVER_ERROR',
@@ -100,3 +100,4 @@ export async function getOccupancyReportHandler(req, res) {
     return handleError(res, error);
   }
 }
+import { logModuleError } from '../../config/security-logger.js';

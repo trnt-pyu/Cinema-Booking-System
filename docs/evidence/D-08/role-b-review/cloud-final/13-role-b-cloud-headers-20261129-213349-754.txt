@@ -1,0 +1,22 @@
+﻿D08 CLOUD HEADER VERIFICATION
+Timestamp: 2026-11-29T21:33:52.8633719+07:00
+Origin: https://cinema-booking-staging.onrender.com
+
+
+Path                       HTTP CacheControl                        HSTS CSP 
+----                       ---- ------------                        ---- --- 
+/                           200 no-store                            PASS PASS
+/movies                     200 no-store                            PASS PASS
+/api/v1/health              200 no-store                            PASS PASS
+/api/v1/movies              200 no-store                            PASS PASS
+/openapi.json               200 no-store                            PASS PASS
+/docs/                      200 no-store                            PASS PASS
+/docs/swagger-ui-bundle.js  200 public, max-age=3600                PASS PASS
+/assets/index-BoFCM7cO.js   200 public, max-age=31536000, immutable PASS PASS
+
+PASS: CSP consistent across all tested responses.
+PASS: HTTPS HSTS present.
+PASS: HTML/API no-store.
+PASS: Fingerprinted asset immutable cache.
+PASS: Swagger asset cache.
+PASS: CLOUD HEADER VERIFICATION (8/8).

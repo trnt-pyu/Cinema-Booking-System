@@ -13,6 +13,43 @@ const payment = {
 const signingSecret = 'test-only-internal-signing-secret-at-least-32-bytes';
 
 describe('Core payment-result client', () => {
+  it('sends signed Booking ownership and eligibility checks to Core', async () => {
+    const access = {
+      bookingId: payment.bookingId,
+      operation: 'process',
+      simulateOutcome: 'succeeded',
+      actor: { type: 'customer', userId: '66666666-6666-4666-8666-666666666666' },
+    };
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ bookingId: payment.bookingId, status: 'pending', amountVnd: 85000 }),
+    });
+    const client = createCorePaymentClient({
+      baseUrl: 'http://core.test',
+      internalApiKey: 'internal-test-key',
+      internalSigningSecret: signingSecret,
+      fetchImpl,
+    });
+
+    await expect(client.checkBookingPaymentAccess(access)).resolves.toMatchObject({
+      bookingId: payment.bookingId,
+      amountVnd: 85000,
+    });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      `http://core.test/internal/v1/bookings/${payment.bookingId}/payment-access`,
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          'X-Internal-Source': 'payment-service',
+          'X-Internal-Event-Id': expect.stringMatching(
+            /^[0-9a-f]{8}-[0-9a-f-]{27}$/i,
+          ),
+        }),
+      }),
+    );
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual(access);
+  });
+
   it('sends the trusted payment result to the internal Core endpoint', async () => {
     const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,
@@ -30,14 +67,17 @@ describe('Core payment-result client', () => {
       `http://core.test/internal/v1/bookings/${payment.bookingId}/payment-result`,
       expect.objectContaining({
         method: 'PATCH',
-        headers: {
+        headers: expect.objectContaining({
           'Content-Type': 'application/json',
           'X-Internal-Api-Key': 'internal-test-key',
           'X-Internal-Source': 'payment-service',
           'X-Internal-Event-Id': payment.paymentId,
           'X-Internal-Timestamp': expect.stringMatching(/^\d{10}$/),
           'X-Internal-Signature': expect.stringMatching(/^[a-f0-9]{64}$/),
-        },
+          'X-Request-Id': expect.stringMatching(
+            /^[0-9a-f]{8}-[0-9a-f-]{27}$/i,
+          ),
+        }),
       }),
     );
     expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual(payment);

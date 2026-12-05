@@ -3,9 +3,18 @@
 ## Phạm vi và tuyến
 
 - Public: `/register`, `/verify-email`, `/login`; `/profile` yêu cầu đăng nhập.
-- `/admin` yêu cầu admin/manager/staff; `/admin/cinemas` và `/admin/rooms` chỉ dành cho admin. Các trang Role B cũng được giới hạn theo vai trò của chúng. Backend vẫn là nơi thực thi phân quyền.
-- Màn hình quản lý dùng API Cinema/Room/Seat của A-05 (#72). Auth đăng ký cần SMTP sender A-03 (#70). Bộ xác thực A-04 (#74) được dùng khi nhánh đó tích hợp.
-- `GET /users/me` trả hồ sơ từ database cho người dùng trong access token, không trả password hash.
+- `/cinemas` mở cho khách và khách hàng, chỉ xem danh sách cụm rạp, tìm theo tên hoặc địa chỉ và phân trang. Mỗi cụm rạp có liên kết đến `/movies?cinemaId=<uuid>`.
+- `/admin` yêu cầu admin/manager/staff; `/admin/cinemas`, `/admin/rooms` và `/admin/users` chỉ dành cho admin. Các trang Role B cũng được giới hạn theo vai trò của chúng. Backend vẫn là nơi thực thi phân quyền.
+- Màn hình quản lý dùng API Cinema/Room/Seat của A-05 (#72). Đăng ký cần SMTP sender A-03 (`SMTP_HOST`/`SMTP_FROM`), nếu thiếu trả `503 NOTIFICATION_UNAVAILABLE`.
+- `GET /users/me` trả hồ sơ từ database cho người dùng trong access token, không trả password hash. Staff/Manager nhận thêm `cinemaIds`; `cinemaId` chỉ có giá trị khi đúng một rạp. Response có `Cache-Control: no-store`.
+- `PATCH /users/me` ngoài phạm vi, chưa triển khai.
+
+## Quản lý tài khoản và phân quyền (A-07)
+
+- `/admin/users` (Admin): danh sách phân trang 50 tài khoản, tạo Staff (Manager được cấp bằng đổi role), đổi role và phân công nhiều rạp. Không tự đổi quyền của mình; luôn còn ít nhất một Admin.
+- Mọi thay đổi role tăng `authorization_version` và thu hồi refresh sessions, người dùng phải đăng nhập lại. Chỉ đổi phân công thì không thu hồi phiên; quyền mới có hiệu lực ở request tiếp theo.
+- Manager có nhiều rạp chọn "Rạp đang quản lý" trên header; đây là bộ lọc giao diện, không cấp thêm quyền. Client xóa cache khi role hoặc danh sách rạp thay đổi.
+- Chi tiết migration: [a07-auth-version-migration.md](a07-auth-version-migration.md). Giới hạn đầu vào và ma trận phân quyền: [api-contract.md](api-contract.md), [testing.md](testing.md) mục 8.
 
 ## Trạng thái phiên
 
@@ -29,3 +38,5 @@ cd ../frontend && npm test && npm run lint && npm run build
 - [Hồ sơ mobile](evidence/A-06/profile-mobile.png)
 
 Chuyển đổi #73 thay đổi hợp đồng: triển khai frontend và backend cùng phiên bản, cấu hình `FRONTEND_ORIGIN` đúng origin HTTPS của trình duyệt và dùng frontend/API cùng site cho SameSite=Strict. Client cũ gửi refresh token trong body không còn hoạt động và cần đăng nhập lại; rollback cần triển khai đồng bộ cả hai phần.
+
+- [Ảnh responsive và danh sách PR Role A (A-09)](evidence/A-09/README.md)

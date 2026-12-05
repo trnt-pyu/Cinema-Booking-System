@@ -7,7 +7,7 @@ import { LoadingState } from '@/components/common/LoadingState';
 
 function lazyNamed(loader, name) { return lazy(() => loader().then(module => ({ default: module[name] }))); }
 const DashboardLayoutLazy = lazyNamed(() => import('../layouts/DashboardLayout.jsx'), 'DashboardLayout');
-const CinemaPlaceholder = lazyNamed(() => import('../features/auth/CinemaPlaceholder.jsx'), 'CinemaPlaceholder');
+const CinemaListPage = lazyNamed(() => import('../features/cinema/CinemaListPage.jsx'), 'CinemaListPage');
 const AuthForm = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'AuthForm');
 const ProfilePage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ProfilePage');
 const AdminCinemasPage = lazyNamed(() => import('../features/cinema/AdminCinemaPages.jsx'), 'AdminCinemasPage');
@@ -21,6 +21,7 @@ const TicketLookupPage = lazyNamed(() => import('../features/tickets/TicketLooku
 const TicketDetailPage = lazyNamed(() => import('../features/tickets/TicketDetailPage.jsx'), 'TicketDetailPage');
 const UiShowcase = lazyNamed(() => import('../features/showcase/UiShowcase.jsx'), 'UiShowcase');
 const AdminPlaceholder = lazyNamed(() => import('../features/admin/AdminPlaceholder.jsx'), 'AdminPlaceholder');
+const AdminUsersPage = lazyNamed(() => import('../features/admin/AdminUsersPage.jsx'), 'AdminUsersPage');
 const AdminMoviesPage = lazyNamed(() => import('../features/admin/AdminMoviesPage.jsx'), 'AdminMoviesPage');
 const AdminShowtimesPage = lazyNamed(() => import('../features/admin/AdminShowtimesPage.jsx'), 'AdminShowtimesPage');
 const AdminPricesPage = lazyNamed(() => import('../features/admin/AdminPricesPage.jsx'), 'AdminPricesPage');
@@ -33,7 +34,7 @@ export const routes = [
     element: <PublicLayout />,
     children: [
       { path: '/', element: <HomePage /> },
-      { path: '/cinemas', element: withSuspense(<CinemaPlaceholder />) },
+      { path: '/cinemas', element: withSuspense(<CinemaListPage />) },
       { path: '/login', element: withSuspense(<AuthForm key="login" mode="login" />) },
       { path: '/register', element: withSuspense(<AuthForm key="register" mode="register" />) },
       { path: '/verify-email', element: withSuspense(<AuthForm key="verify" mode="verify" />) },
@@ -67,7 +68,7 @@ export const routes = [
       { index: true, element: withSuspense(<AdminPlaceholder />) },
       { path: 'cinemas', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminCinemasPage />)}</ProtectedRoute> },
       { path: 'rooms', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminRoomsPage />)}</ProtectedRoute> },
-      { path: 'users', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminPlaceholder title="Quản Lý Người Dùng & Phân Quyền RBAC" moduleOwner="Role A (Auth)" />)}</ProtectedRoute> },
+      { path: 'users', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminUsersPage />)}</ProtectedRoute> },
       { path: 'movies', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminMoviesPage />)}</ProtectedRoute> },
       { path: 'showtimes', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminShowtimesPage />)}</ProtectedRoute> },
       { path: 'prices', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminPricesPage />)}</ProtectedRoute> },

@@ -1,20 +1,42 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { logger, safeErrorMetadata } from '../../config/security-logger.js';
+
+const PAYMENT_COLUMNS = [
+  'id',
+  'booking_id',
+  'amount_vnd',
+  'status',
+  'provider_reference',
+  'paid_at',
+  'refunded_at',
+  'payment_method',
+];
 
 const CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND = new Set([
   'BOOKING_HOLD_EXPIRED',
   'SEAT_HOLD_LOST',
-  'BOOKING_NOT_PENDING',
   'BOOKING_SEAT_SHOWTIME_MISMATCH',
 ]);
+const UNKNOWN_OUTCOME_BACKOFF_THRESHOLD = 20;
+const UNKNOWN_OUTCOME_RETRY_MS = 60_000;
 
 export class PaymentServiceError extends Error {
-  constructor(code, message, status = 409) {
+  constructor(code, message, status = 409, details = null) {
     super(message);
     this.name = 'PaymentServiceError';
     this.code = code;
     this.status = status;
+    this.details = details;
   }
+}
+
+function requiresSimulatedRefund(error) {
+  if (CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND.has(error?.code)) {
+    return true;
+  }
+  return error?.code === 'BOOKING_NOT_PENDING'
+    && ['cancelled', 'expired'].includes(error?.details?.bookingStatus);
 }
 
 function assertUuid(value, code) {
@@ -42,22 +64,18 @@ function toPaymentResult(payment, confirmation = null) {
   };
 }
 
-function assertActorOwnsBooking(booking, actor) {
-  if (actor?.type === 'customer' && booking.user_id === actor.userId) return;
-  if (
-    actor?.type === 'guest'
-    && booking.user_id === null
-    && booking.id === actor.bookingId
-  ) return;
-  throw new PaymentServiceError('BOOKING_FORBIDDEN', 'You cannot access this booking', 403);
-}
-
-function assertIdempotentReplay(payment, { bookingId, amountVnd, simulateOutcome }) {
+function assertIdempotentReplay(payment, {
+  bookingId,
+  amountVnd,
+  paymentMethod,
+  simulateOutcome,
+}) {
   const outcomeMatches = payment.status === simulateOutcome
     || (payment.status === 'refunded' && simulateOutcome === 'succeeded');
   if (
     payment.booking_id !== bookingId
     || Number(payment.amount_vnd) !== amountVnd
+    || payment.payment_method !== paymentMethod
     || !outcomeMatches
   ) {
     throw new PaymentServiceError(
@@ -75,47 +93,7 @@ async function findByIdempotencyKey(trx, idempotencyKey) {
   return trx('payments')
     .where({ idempotency_key: idempotencyKey })
     .forUpdate()
-    .first([
-      'id',
-      'booking_id',
-      'amount_vnd',
-      'status',
-      'provider_reference',
-      'paid_at',
-      'refunded_at',
-    ]);
-}
-
-async function assertActiveSeatHolds(trx, bookingId) {
-  const bookingSeats = await trx('booking_seats')
-    .where({ booking_id: bookingId })
-    .orderBy('showtime_seat_id', 'asc')
-    .select('showtime_seat_id');
-  if (!bookingSeats.length) {
-    throw new PaymentServiceError('BOOKING_SEATS_EMPTY', 'Booking has no seats');
-  }
-
-  const showtimeSeats = await trx('showtime_seats')
-    .whereIn('id', bookingSeats.map((seat) => seat.showtime_seat_id))
-    .orderBy('id', 'asc')
-    .forUpdate()
-    .select(['id', 'status', 'held_by_booking_id', 'hold_expires_at']);
-  if (
-    showtimeSeats.length !== bookingSeats.length
-    || showtimeSeats.some((seat) => (
-      seat.status !== 'held' || seat.held_by_booking_id !== bookingId
-    ))
-  ) {
-    throw new PaymentServiceError('SEAT_HOLD_LOST', 'One or more booking seats are no longer held');
-  }
-
-  const databaseTime = await trx.raw('SELECT clock_timestamp() AS now');
-  const now = new Date(databaseTime.rows[0].now).getTime();
-  if (showtimeSeats.some((seat) => (
-    !seat.hold_expires_at || new Date(seat.hold_expires_at).getTime() <= now
-  ))) {
-    throw new PaymentServiceError('BOOKING_HOLD_EXPIRED', 'The booking seat hold has expired');
-  }
+    .first(PAYMENT_COLUMNS);
 }
 
 function toConfirmationPayload(payment) {
@@ -130,7 +108,12 @@ function toConfirmationPayload(payment) {
   };
 }
 
-async function confirmWithCore(coreClient, payload, eventId) {
+async function confirmWithCore(
+  coreClient,
+  payload,
+  eventId,
+  outboundHeaders,
+) {
   if (!coreClient || typeof coreClient.confirmPayment !== 'function') {
     throw new PaymentServiceError(
       'CORE_CONFIRMATION_UNAVAILABLE',
@@ -139,7 +122,10 @@ async function confirmWithCore(coreClient, payload, eventId) {
     );
   }
   try {
-    const confirmation = await coreClient.confirmPayment(payload, { eventId });
+    const confirmation = await coreClient.confirmPayment(payload, {
+      eventId,
+      outboundHeaders,
+    });
     const expectedStatus = payload.status === 'succeeded' ? 'confirmed' : 'cancelled';
     if (
       confirmation?.bookingId !== payload.bookingId
@@ -195,7 +181,12 @@ async function markSimulatedRefund(database, payment, reason, leaseToken) {
   });
 }
 
-export async function reconcilePaymentConfirmation(database, coreClient, paymentId) {
+export async function reconcilePaymentConfirmation(
+  database,
+  coreClient,
+  paymentId,
+  { outboundHeaders } = {},
+) {
   const lease = await database.transaction(async (trx) => {
     const now = await trx.select(trx.raw('clock_timestamp() as now')).first();
     const outbox = await trx('payment_confirmation_outbox')
@@ -208,15 +199,7 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
 
     const payment = await trx('payments')
       .where({ id: paymentId })
-      .first([
-        'id',
-        'booking_id',
-        'amount_vnd',
-        'status',
-        'provider_reference',
-        'paid_at',
-        'refunded_at',
-      ]);
+      .first(PAYMENT_COLUMNS);
     if (!payment) return null;
 
     const leaseToken = randomUUID();
@@ -233,6 +216,7 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
       payload: outbox.payload || toConfirmationPayload(payment),
       eventId: outbox.event_id,
       leaseToken,
+      attempts: outbox.attempts + 1,
     };
   });
 
@@ -245,7 +229,12 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
   }
 
   try {
-    await confirmWithCore(coreClient, lease.payload, lease.eventId);
+    await confirmWithCore(
+      coreClient,
+      lease.payload,
+      lease.eventId,
+      outboundHeaders,
+    );
     await database('payment_confirmation_outbox')
       .where({
         payment_id: paymentId,
@@ -262,7 +251,7 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
   } catch (error) {
     if (
       lease.payment.status === 'succeeded'
-      && CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND.has(error.code)
+      && requiresSimulatedRefund(error)
     ) {
       const refunded = await markSimulatedRefund(
         database,
@@ -272,6 +261,9 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
       );
       if (refunded) throw error;
     } else {
+      const delayMs = lease.attempts >= UNKNOWN_OUTCOME_BACKOFF_THRESHOLD
+        ? UNKNOWN_OUTCOME_RETRY_MS
+        : 5000;
       await database('payment_confirmation_outbox')
         .where({
           payment_id: paymentId,
@@ -282,7 +274,9 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
           status: 'pending',
           lease_token: null,
           last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
-          next_attempt_at: database.raw("clock_timestamp() + interval '5 seconds'"),
+          next_attempt_at: database.raw(
+            `clock_timestamp() + interval '${delayMs} milliseconds'`,
+          ),
         });
       throw error;
     }
@@ -308,14 +302,28 @@ export async function reconcilePendingPaymentConfirmations(database, coreClient,
     try {
       await reconcilePaymentConfirmation(database, coreClient, row.payment_id);
     } catch (error) {
-      console.error('PAYMENT_RECONCILIATION_RETRY', error?.code || 'UNKNOWN');
+      logger.warn(
+        {
+          event: 'payment_reconciliation_retry',
+          ...safeErrorMetadata(error),
+        },
+        'payment reconciliation retry',
+      );
     }
   }
 }
 
 export async function processSimulatedPayment(
   database,
-  { bookingId, idempotencyKey, paymentMethod, simulateOutcome, actor, coreClient },
+  {
+    bookingId,
+    idempotencyKey,
+    paymentMethod,
+    simulateOutcome,
+    actor,
+    coreClient,
+    outboundHeaders,
+  },
 ) {
   assertUuid(bookingId, 'INVALID_BOOKING_ID');
   bookingId = bookingId.toLowerCase();
@@ -328,33 +336,91 @@ export async function processSimulatedPayment(
     throw new PaymentServiceError('INVALID_PAYMENT_OUTCOME', 'Invalid simulator outcome', 400);
   }
 
-  const { payment, shouldConfirm } = await database.transaction(async (trx) => {
-    const booking = await trx('bookings')
-      .where({ id: bookingId })
-      .forUpdate()
-      .first(['id', 'user_id', 'status', 'total_amount_vnd']);
-    if (!booking) {
-      throw new PaymentServiceError('BOOKING_NOT_FOUND', 'Booking does not exist', 404);
+  if (!coreClient || typeof coreClient.checkBookingPaymentAccess !== 'function') {
+    throw new PaymentServiceError(
+      'CORE_CONFIRMATION_UNAVAILABLE',
+      'Core Service booking validation is not configured',
+      503,
+    );
+  }
+  const existingByKey = await database('payments')
+    .where({ idempotency_key: idempotencyKey })
+    .first(['id']);
+  let booking;
+  try {
+    booking = await coreClient.checkBookingPaymentAccess(
+      {
+        bookingId,
+        operation: existingByKey ? 'access' : 'process',
+        ...(existingByKey ? {} : { simulateOutcome }),
+        actor,
+      },
+      { outboundHeaders },
+    );
+  } catch (error) {
+    if (
+      !existingByKey
+      && requiresSimulatedRefund(error)
+    ) {
+      const racedPayment = await database('payments')
+        .where({ idempotency_key: idempotencyKey })
+        .first(['id']);
+      if (racedPayment) {
+        booking = await coreClient.checkBookingPaymentAccess(
+          {
+            bookingId,
+            operation: 'access',
+            actor,
+          },
+          { outboundHeaders },
+        );
+      } else {
+        throw error;
+      }
     }
-    assertActorOwnsBooking(booking, actor);
-
-    const amountVnd = Number(booking.total_amount_vnd);
-    if (!Number.isSafeInteger(amountVnd) || amountVnd < 0) {
-      throw new PaymentServiceError('BOOKING_AMOUNT_INVALID', 'Booking total is invalid', 422);
-    }
-
-    const existing = await findByIdempotencyKey(trx, idempotencyKey);
-    if (existing) {
-      assertIdempotentReplay(existing, { bookingId, amountVnd, simulateOutcome });
-      return { payment: existing, shouldConfirm: !['refunded'].includes(existing.status) };
-    }
-    if (booking.status !== 'pending') {
+    if (booking) {
+      // A concurrent request completed the same Payment before Core eligibility
+      // finished; continue through Payment-owned idempotency reconciliation.
+    } else {
+      if (error instanceof PaymentServiceError) throw error;
+      if (error?.code && Number.isInteger(error.status)) {
+        throw new PaymentServiceError(error.code, error.message, error.status);
+      }
       throw new PaymentServiceError(
-        'BOOKING_NOT_PENDING',
-        'Only a pending booking can be paid',
+        'CORE_CONFIRMATION_UNAVAILABLE',
+        'Core Service could not validate the booking',
+        503,
       );
     }
+  }
+  const amountVnd = Number(booking.amountVnd);
+  if (
+    booking.bookingId !== bookingId
+    || !Number.isSafeInteger(amountVnd)
+    || amountVnd < 0
+  ) {
+    throw new PaymentServiceError(
+      'CORE_CONFIRMATION_INVALID',
+      'Core Service returned an invalid booking',
+      502,
+    );
+  }
 
+  const { payment, shouldConfirm } = await database.transaction(async (trx) => {
+    await trx.raw(
+      'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+      [`payment-booking:${bookingId}`],
+    );
+    const existing = await findByIdempotencyKey(trx, idempotencyKey);
+    if (existing) {
+      assertIdempotentReplay(existing, {
+        bookingId,
+        amountVnd,
+        paymentMethod,
+        simulateOutcome,
+      });
+      return { payment: existing, shouldConfirm: !['refunded'].includes(existing.status) };
+    }
     const priorPayment = await trx('payments')
       .where({ booking_id: bookingId })
       .orderBy('created_at', 'desc')
@@ -367,10 +433,6 @@ export async function processSimulatedPayment(
       );
     }
 
-    if (simulateOutcome === 'succeeded') {
-      await assertActiveSeatHolds(trx, bookingId);
-    }
-
     const providerReference = `SIM_PAY_${randomUUID()}`;
     const [inserted] = await trx('payments')
       .insert({
@@ -378,6 +440,7 @@ export async function processSimulatedPayment(
         amount_vnd: amountVnd,
         status: 'pending',
         idempotency_key: idempotencyKey,
+        payment_method: paymentMethod,
         provider_reference: providerReference,
       })
       .onConflict('idempotency_key')
@@ -389,7 +452,12 @@ export async function processSimulatedPayment(
       if (!conflictingPayment) {
         throw new PaymentServiceError('PAYMENT_RETRY_REQUIRED', 'Payment state could not be reconciled', 503);
       }
-      assertIdempotentReplay(conflictingPayment, { bookingId, amountVnd, simulateOutcome });
+      assertIdempotentReplay(conflictingPayment, {
+        bookingId,
+        amountVnd,
+        paymentMethod,
+        simulateOutcome,
+      });
       return {
         payment: conflictingPayment,
         shouldConfirm: conflictingPayment.status !== 'refunded',
@@ -404,15 +472,7 @@ export async function processSimulatedPayment(
       });
     const payment = await trx('payments')
       .where({ id: inserted.id })
-      .first([
-        'id',
-        'booking_id',
-        'amount_vnd',
-        'status',
-        'provider_reference',
-        'paid_at',
-        'refunded_at',
-      ]);
+      .first(PAYMENT_COLUMNS);
 
     await trx('payment_confirmation_outbox').insert({
       payment_id: payment.id,
@@ -424,7 +484,9 @@ export async function processSimulatedPayment(
   });
 
   if (shouldConfirm) {
-    await reconcilePaymentConfirmation(database, coreClient, payment.id);
+    await reconcilePaymentConfirmation(database, coreClient, payment.id, {
+      outboundHeaders,
+    });
   }
   const [currentPayment, confirmation] = await Promise.all([
     database('payments').where({ id: payment.id }).first(),
@@ -433,30 +495,32 @@ export async function processSimulatedPayment(
   return { data: toPaymentResult(currentPayment, confirmation) };
 }
 
-export async function getPaymentResult(database, { bookingId, userId }) {
+export async function getPaymentResult(
+  database,
+  coreClient,
+  { bookingId, userId, authVersion, outboundHeaders },
+) {
   assertUuid(bookingId, 'INVALID_BOOKING_ID');
-  const booking = await database('bookings')
-    .where({ id: bookingId })
-    .first(['id', 'user_id']);
-  if (!booking) {
-    throw new PaymentServiceError('BOOKING_NOT_FOUND', 'Booking does not exist', 404);
+  if (!coreClient || typeof coreClient.checkBookingPaymentAccess !== 'function') {
+    throw new PaymentServiceError(
+      'CORE_CONFIRMATION_UNAVAILABLE',
+      'Core Service booking validation is not configured',
+      503,
+    );
   }
-  if (booking.user_id !== userId) {
-    throw new PaymentServiceError('BOOKING_FORBIDDEN', 'You cannot access this booking', 403);
-  }
+  await coreClient.checkBookingPaymentAccess(
+    {
+      bookingId,
+      operation: 'access',
+      actor: { type: 'customer', userId, authVersion },
+    },
+    { outboundHeaders },
+  );
 
   const payment = await database('payments')
     .where({ booking_id: bookingId })
     .orderBy('created_at', 'desc')
-    .first([
-      'id',
-      'booking_id',
-      'amount_vnd',
-      'status',
-      'provider_reference',
-      'paid_at',
-      'refunded_at',
-    ]);
+    .first(PAYMENT_COLUMNS);
   if (!payment) {
     throw new PaymentServiceError('PAYMENT_NOT_FOUND', 'Payment does not exist', 404);
   }
@@ -464,4 +528,129 @@ export async function getPaymentResult(database, { bookingId, userId }) {
     .where({ payment_id: payment.id })
     .first(['status']);
   return { data: toPaymentResult(payment, confirmation) };
+}
+
+export async function processInternalRefund(database, {
+  idempotencyKey,
+  paymentId,
+  bookingId,
+  amountVnd,
+}) {
+  assertUuid(paymentId, 'INVALID_PAYMENT_ID');
+  assertUuid(bookingId, 'INVALID_BOOKING_ID');
+  paymentId = paymentId.toLowerCase();
+  bookingId = bookingId.toLowerCase();
+  if (typeof idempotencyKey === 'string') {
+    idempotencyKey = idempotencyKey.toLowerCase();
+  }
+  if (
+    typeof idempotencyKey !== 'string'
+    || idempotencyKey !== `refund:${paymentId}`
+    || !Number.isSafeInteger(amountVnd)
+    || amountVnd < 0
+  ) {
+    throw new PaymentServiceError('VALIDATION_ERROR', 'Refund request is invalid', 400);
+  }
+
+  const result = await database.transaction(async (trx) => {
+    await trx.raw(
+      'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+      [idempotencyKey],
+    );
+    const existing = await trx('payment_refunds')
+      .where({ refund_idempotency_key: idempotencyKey })
+      .forUpdate()
+      .first([
+        'id',
+        'payment_id',
+        'status',
+        'refund_reference',
+        'refunded_at',
+      ]);
+    if (existing) {
+      const payment = await trx('payments')
+        .where({ id: existing.payment_id })
+        .first(['id', 'booking_id', 'amount_vnd', 'status', 'refunded_at']);
+      if (
+        !payment
+        || payment.id !== paymentId
+        || payment.booking_id !== bookingId
+        || Number(payment.amount_vnd) !== amountVnd
+      ) {
+        throw new PaymentServiceError(
+          'IDEMPOTENCY_CONFLICT',
+          'Refund key was already used with a different request',
+        );
+      }
+      if (existing.status === 'failed') {
+        throw new PaymentServiceError(
+          'REFUND_FAILED',
+          'Refund was definitively rejected',
+          422,
+        );
+      }
+      return {
+        refund: existing,
+        payment,
+      };
+    }
+
+    const payment = await trx('payments')
+      .where({ id: paymentId })
+      .forUpdate()
+      .first(['id', 'booking_id', 'amount_vnd', 'status', 'refunded_at']);
+    if (!payment) {
+      throw new PaymentServiceError('PAYMENT_NOT_FOUND', 'Payment does not exist', 404);
+    }
+    if (
+      payment.booking_id !== bookingId
+      || Number(payment.amount_vnd) !== amountVnd
+    ) {
+      throw new PaymentServiceError(
+        'PAYMENT_BOOKING_MISMATCH',
+        'Payment does not match the refund request',
+        404,
+      );
+    }
+    if (!['succeeded', 'refunded'].includes(payment.status)) {
+      throw new PaymentServiceError(
+        'PAYMENT_NOT_REFUNDABLE',
+        'Payment cannot be refunded in its current state',
+        409,
+      );
+    }
+
+    const refundAt = payment.refunded_at || trx.fn.now();
+    const [refund] = await trx('payment_refunds')
+      .insert({
+        payment_id: payment.id,
+        refund_idempotency_key: idempotencyKey,
+        status: 'succeeded',
+        refund_reference: `SIM_REFUND_${payment.id}`,
+        refunded_at: refundAt,
+      })
+      .returning([
+        'id',
+        'payment_id',
+        'status',
+        'refund_reference',
+        'refunded_at',
+      ]);
+    await trx('payments')
+      .where({ id: payment.id })
+      .update({ status: 'refunded', refunded_at: refundAt });
+    return {
+      refund,
+      payment: { ...payment, status: 'refunded', refunded_at: refundAt },
+    };
+  });
+
+  return {
+    refundId: result.refund.id,
+    paymentId: result.payment.id,
+    status: result.refund.status === 'succeeded' ? 'refunded' : 'pending',
+    ...(result.refund.refunded_at
+      ? { refundedAt: toIso(result.refund.refunded_at) }
+      : {}),
+  };
 }
