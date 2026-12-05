@@ -485,3 +485,5 @@ Kết quả (local, ngày 2026-12-06): trên `main` `b0d033c` cộng mã khôi p
 - Kiểm tra trạng thái tải, lỗi và thử lại, danh sách trống có hoặc không có bộ lọc, và tham số trang không hợp lệ. Dùng Tab để đến bộ lọc, liên kết chi tiết và các nút phân trang. Kiểm tra chuỗi HTML hiển thị nguyên dạng và chuỗi dài xuống dòng tại 360 px.
 - Kiểm tra trạng thái xác nhận, chờ thanh toán, hoàn tiền và trạng thái lạ. Kiểm tra lỗi 401 có liên kết đăng nhập, lỗi 403/404 có cùng thông báo, và lỗi khác có thể thử lại. Mục vé điện tử hiển thị “Chưa khả dụng”, không có QR hay thông tin xác thực vé. Không có thao tác hủy.
 - Kiểm tra localStorage và sessionStorage sau khi tải danh sách, chi tiết và khi lỗi. Kiểm tra cache của hai khách hàng dùng chung QueryClient. Đổi tạm kiểu hiển thị của đơn chờ thanh toán thành kiểu thành công để kiểm tra độ nhạy, sau đó khôi phục.
+
+Kết quả trên Chrome thật (2026-12-06): 17/17 kiểm tra đạt với đăng nhập, khôi phục phiên và route guard thật nhưng dữ liệu đặt vé giả ở tầng trình duyệt vì backend C-08 chưa có. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/account](evidence/A-11/account/README.md).
