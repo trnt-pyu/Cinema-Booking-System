@@ -1301,7 +1301,7 @@ paths:
   /api/v1/admin/products:
     get:
       summary: Danh sách combo bắp nước quản trị (Admin)
-      description: Trả danh sách combo kèm trạng thái mở bán và số lượt đã đặt; luôn gắn `Cache-Control: no-store`.
+      description: "Trả danh sách combo kèm trạng thái mở bán và số lượt đã đặt; luôn gắn `Cache-Control: no-store`."
       parameters:
         - name: page
           in: query
@@ -1334,7 +1334,7 @@ paths:
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
     post:
       summary: Tạo combo bắp nước mới (Admin)
-      description: Tạo mới combo bắp nước với giá nguyên không âm và cờ `isActive`; luôn gắn `Cache-Control: no-store`.
+      description: "Tạo mới combo bắp nước với giá nguyên không âm và cờ `isActive`; luôn gắn `Cache-Control: no-store`."
       requestBody:
         required: true
         content:
