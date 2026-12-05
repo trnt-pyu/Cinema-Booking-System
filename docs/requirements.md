@@ -209,17 +209,20 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
 
 ## 9. Trạng thái hiện tại (cập nhật theo hiện trạng `main` & các PR đang mở)
 
-- **Đã hợp nhất trên `main`:**
+- **Đã hợp nhất trên `main`** (đối chiếu trạng thái PR trên GitHub ngày 2026-12-06):
   - Tài liệu thiết kế S-02: [`docs/decisions.md`](decisions.md), [`docs/api-contract.md`](api-contract.md), [`docs/openapi.yaml`](openapi.yaml) và [`docs/database.md`](database.md).
   - Các module Auth, Cinema/Rooms/Seats (`A-01`..`A-06`), Movie/Showtime/Pricing/Reports & Layouts (`B-01`..`B-09`), Booking Schema/Cancellation Intents & SeatMap Foundation (`C-01`, `C-02`), Ticket Lookup OTP (`D-06`, PR `#85`), và hạ tầng Docker/CI (`D-01`..`D-04`).
-- **Đã triển khai trên PR mở, đang chờ cross-review & tích hợp vào `main`:**
-  - **A-07 (PR `#91`, đã merge vào `main`):** Quản lý người dùng & live cinema-scoped RBAC nhiều rạp từ `staff_assignments` (`cinemaIds`); `auth.middleware.js` trên `main` đã đọc `staff_assignments`. Dòng này nằm sai mục và sẽ được chuyển sang danh sách đã hợp nhất khi nhóm rà lại §9; xem [traceability-role-a.md](traceability-role-a.md).
-  - **C-03..C-07 (PR `#95`, `#102`..`#105`):** Seat availability, Seat hold, Booking creation, `payment-service:3001` và Checkout UI. Trên `main`, `booking.routes.js` hiện vẫn trả stub `501 NOT_IMPLEMENTED`.
+  - **A-07 (PR `#91`):** Quản lý người dùng & live cinema-scoped RBAC nhiều rạp từ `staff_assignments` (`cinemaIds`); `auth.middleware.js` đọc `staff_assignments`.
+  - **C-03..C-06 (PR `#95`, `#102`, `#103`, `#104`):** Seat availability, Seat hold, Booking creation và `payment-service:3001` (payment simulator, callback xác nhận booking idempotent).
   - **D-07 (PR `#88`):** Staff Check-in (`POST /api/v1/tickets/check-in`), Eligible Showtimes (`GET /api/v1/check-in/showtimes`), Audience list (`GET /api/v1/showtimes/:id/attendees`), rotatable manual credential và Cancellation Intent Guard.
-  - **D-08 (PR `#97`):** Đã có staging implementation và smoke evidence trên Render cho Frontend, Core Express API, PostgreSQL và Swagger UI (đang chạy preview mode, chờ nghiệm thu tích hợp toàn luồng và tách độc lập Payment/Notification Services).
-  - **D-09 (PR `#98`):** Structured logging/redaction, CORS/rate-limiting và quy ước internal HMAC. C-06 callback đã tích hợp HMAC raw-body, timestamp 300 giây, Event ID và PostgreSQL replay receipt.
+  - **D-08 (PR `#97`):** Staging implementation và smoke evidence trên Render cho Frontend, Core Express API, PostgreSQL và Swagger UI (chạy preview mode, chờ nghiệm thu tích hợp toàn luồng và tách độc lập Payment/Notification Services).
+- **Đang là PR mở, chờ cross-review & tích hợp vào `main`:**
+  - **C-07 (PR `#105`):** Checkout UI (Booking, Checkout, Payment).
+  - **D-09 (PR `#98`):** Structured logging/redaction, CORS/rate-limiting và quy ước internal HMAC; C-06 callback đã tích hợp HMAC raw-body, timestamp 300 giây, Event ID và PostgreSQL replay receipt.
+  - **D-10 (PR `#99`):** E2E testing.
 - **Chưa hoàn tất / Chờ nghiệm thu cuối:**
-  - Hợp nhất các PR liên module (`A-07`, `C-03`..`C-07`, `D-07`..`D-09`) và nghiệm thu E2E toàn luồng (`D-10` / PR `#99`) trên Docker Compose & cloud staging.
+  - Hợp nhất các PR còn mở (`C-07`, `D-09`, `D-10`) và nghiệm thu E2E toàn luồng (`D-10` / PR `#99`) trên Docker Compose & cloud staging.
+  - Lịch sử đặt vé của Customer (`GET /api/v1/bookings/me`, C-08) và giao diện tương ứng chưa có trên `main`.
 
 ## 10. Nội dung đã chốt & các mục còn chờ xác nhận
 
