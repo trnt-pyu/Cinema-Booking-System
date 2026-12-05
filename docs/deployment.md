@@ -2,7 +2,7 @@
 
 ## Scope and status
 
-D-08 provides a same-origin staging deployment for the currently implemented React SPA and Core Express API with PostgreSQL 17. This is not a completed production release. Payment and Notification are separate planned Express services in `docs/architecture.md`; do not report them as deployed until they exist and pass integration. The repository's existing email integration is SMTP inside Core; S-02's target service split remains required by `docs/requirements.md`. Booking/Payment, check-in and cross-role changes must be validated as they merge. Render Free and PostgreSQL 17 were provisioned for the recorded preview; formal team sign-off on the provider/plan is not independently confirmed here.
+The local Docker Compose stack runs the React SPA, Core Service, Payment Service and PostgreSQL 17 in a shared development environment. D-08 separately provides a same-origin staging image for the React SPA and Core Express API with PostgreSQL 17; that staging image does not yet deploy Payment or Notification. The repository's existing email integration remains SMTP inside Core, and the planned Notification split must not be reported as deployed. Booking/Payment, check-in and cross-role changes must pass integration as they merge. Render Free and PostgreSQL 17 were provisioned for the recorded preview; formal team sign-off on the provider/plan is not independently confirmed here.
 
 **Staging mode:** `preview` by default, permitting reviewed public catalog reads, C-03 public seat snapshots (GET/HEAD), health and readiness only. Auth, ticket lookup, admin writes and other APIs are blocked until reviewed for public staging. This initial D-08 implementation accepts only `preview`. Opening protected and write APIs requires a separately reviewed deployment change after Auth/OTP, proxy/IP rate-limit validation, SMTP safety and team approval. Internal `/internal/*` endpoints are always blocked from the public server. Synthetic data only, no real customer or payment data. The Swagger UI is read-only and describes the full planned API, not a guarantee all endpoints are implemented.
 
@@ -23,7 +23,7 @@ Render terminates HTTPS, the Docker web service binds `0.0.0.0:$PORT`. The SPA u
 
 ## 2. Development (S-02)
 
-The existing Compose actually runs `frontend`, `backend` and `db`; the old S-02 service names (`core-service`, `payment-service`, `notification-service`) describe the target architecture, not existing containers. Preserve the target architecture in `docs/architecture.md` and add separate services when their code is available. Do not run placeholder service commands.
+The existing Compose runs `frontend`, `backend`, `payment-service` and `db`. The S-02 `notification-service` remains a target architecture service; do not run placeholder service commands for it.
 
 The actual development Compose project is **cinema-foundation**. These are the defaults in docker-compose.yml and .env.example; they bind to loopback on the host.
 
@@ -31,6 +31,7 @@ The actual development Compose project is **cinema-foundation**. These are the d
 |---|---:|---:|---|
 | db (PostgreSQL 17) | 5432 | 5433 | postgres_data -> /var/lib/postgresql/data |
 | backend (Core Express) | 3000 | 3000 | backend_node_modules -> /app/node_modules; source bind mount |
+| payment-service (Payment Express) | 3001 | 3001 | payment_node_modules -> /app/node_modules; source bind mount |
 | frontend (Vite SPA) | 5173 | 5173 | frontend_node_modules -> /app/node_modules; source bind mount |
 
 | Root .env key | Local default / purpose |
@@ -40,9 +41,14 @@ The actual development Compose project is **cinema-foundation**. These are the d
 | POSTGRES_PASSWORD | development-only password from .env.example; never reuse on cloud |
 | DB_PORT | 5433 |
 | BACKEND_PORT | 3000 |
+| PAYMENT_PORT | 3001 |
 | FRONTEND_PORT | 5173 |
+| BOOKING_ACCESS_TOKEN_SECRET | shared by Core and Payment; at least 32 bytes |
+| INTERNAL_API_KEY | shared by Core and Payment |
+| INTERNAL_HMAC_SECRET | signs internal requests; at least 32 bytes |
+| PAYMENT_SIMULATOR_ENABLED | local/demo only; disable in production |
 
-The Compose backend constructs DATABASE_URL from the DB settings and host db:5432; FRONTEND_ORIGIN follows FRONTEND_PORT. The frontend uses API_PROXY_TARGET=http://backend:3000 and VITE_API_BASE_URL=/api/v1 on the Compose default network. For standalone backend use backend/.env.example, DATABASE_URL pointing to localhost:5433, exact FRONTEND_ORIGIN, separate AUTH_JWT_SECRET and AUTH_VERIFICATION_PEPPER, optional JWT issuer/audience, approved SMTP settings and any module-required runtime secrets. Never commit actual env files. Compose does not automatically forward arbitrary host secrets; review service environment before Auth testing.
+The Compose services construct DATABASE_URL from the DB settings and host db:5432; FRONTEND_ORIGIN follows FRONTEND_PORT. The frontend uses `API_PROXY_TARGET=http://backend:3000`, `PAYMENT_API_PROXY_TARGET=http://payment-service:3001` and `VITE_API_BASE_URL=/api/v1` on the Compose default network. Payment uses `CORE_SERVICE_URL=http://backend:3000`. Internal `/internal/v1/*` calls use the API key and HMAC secrets with signed raw request bodies, bounded timestamps and replay receipts. For standalone backend use `backend/.env.example`, DATABASE_URL pointing to localhost:5433, exact FRONTEND_ORIGIN, separate AUTH_JWT_SECRET and AUTH_VERIFICATION_PEPPER, optional JWT issuer/audience, approved SMTP settings and all module-required runtime secrets. Never commit actual env files. Compose does not automatically forward arbitrary host secrets; review service environment before Auth testing.
 
 S-02 target architecture retains Core (3000), Payment (3001), Notification (3002), frontend (5173) and PostgreSQL (5432). Future independent services use private networking and reviewed service-discovery/internal authentication configuration; they are not running services in the current Compose file. Do not use fictional service names for current commands or hardcode internal API keys.
 
@@ -70,7 +76,7 @@ $after = docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COU
 if ($before -ne $after) { throw 'Movie count changed after restart' }
 ```
 
-Local UI: http://localhost:5173. Use docker compose logs --tail=60 backend for troubleshooting (redact secrets). Stop with docker compose down, never down -v on a shared dev database. Movie count is a basic dev smoke check, not the full D-08 snapshot test. D-02 evidence and workflow remain unchanged; never run dev seed against cloud.
+Local endpoints include the frontend at `http://localhost:5173`, Core health at `http://localhost:3000/api/v1/health`, Core readiness at `http://localhost:3000/api/v1/ready`, and Payment health at `http://localhost:3001/api/v1/health`. Use `docker compose logs --tail=60 backend payment-service` for troubleshooting (redact secrets). Stop with `docker compose down`, never `down -v` on a shared dev database. Movie count is a basic dev smoke check, not the full D-08 snapshot test. D-02 evidence and workflow remain unchanged; never run dev seed against cloud.
 
 ## 3. Isolated production-image rehearsal
 

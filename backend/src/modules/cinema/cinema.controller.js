@@ -40,8 +40,7 @@ function handleError(req, res, error) {
       error: { code: 'RESOURCE_IN_USE', message: error.message, details: null },
     });
   }
-  const logError = req.log?.error ? req.log.error.bind(req.log) : console.error;
-  logError('Cinema module error:', error);
+  logModuleError(req, 'cinema_module_failure');
   return res.status(500).json({
     error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi xử lý máy chủ nội bộ.', details: null },
   });
@@ -152,3 +151,4 @@ export async function replaceSeatsHandler(req, res) {
     return res.status(200).json(await getService(req).replaceSeats(params.data.roomId, parsed.data.seats));
   } catch (error) { return handleError(req, res, error); }
 }
+import { logModuleError } from '../../config/security-logger.js';

@@ -7,6 +7,7 @@ describe('current user profile', () => {
   it('requires authentication and returns only the signed-in user profile', async () => {
     const db = () => ({ where: ({ id }) => ({ first: async () => id === '11111111-1111-4111-8111-111111111111' ? {
       id, email: 'customer@example.com', role: 'customer', email_verified: true, password_hash: 'secret',
+      authorization_version: 0,
     } : undefined }) });
     const app = createApp({ database: db });
     app.locals.jwtSecret = TEST_JWT_SECRET;

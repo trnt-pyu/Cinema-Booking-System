@@ -217,7 +217,7 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
   - **C-03..C-07 (PR `#95`, `#102`..`#105`):** Seat availability, Seat hold, Booking creation, `payment-service:3001` và Checkout UI. Trên `main`, `booking.routes.js` hiện vẫn trả stub `501 NOT_IMPLEMENTED`.
   - **D-07 (PR `#88`):** Staff Check-in (`POST /api/v1/tickets/check-in`), Eligible Showtimes (`GET /api/v1/check-in/showtimes`), Audience list (`GET /api/v1/showtimes/:id/attendees`), rotatable manual credential và Cancellation Intent Guard.
   - **D-08 (PR `#97`):** Đã có staging implementation và smoke evidence trên Render cho Frontend, Core Express API, PostgreSQL và Swagger UI (đang chạy preview mode, chờ nghiệm thu tích hợp toàn luồng và tách độc lập Payment/Notification Services).
-  - **D-09 (PR `#98`):** Structured logging (`pino`/`pino-http`), redaction, CORS/rate-limiting, HMAC & PostgreSQL replay protection (đang chờ cross-review & tích hợp).
+  - **D-09 (PR `#98`):** Structured logging/redaction, CORS/rate-limiting và quy ước internal HMAC. C-06 callback đã tích hợp HMAC raw-body, timestamp 300 giây, Event ID và PostgreSQL replay receipt.
 - **Chưa hoàn tất / Chờ nghiệm thu cuối:**
   - Hợp nhất các PR liên module (`A-07`, `C-03`..`C-07`, `D-07`..`D-09`) và nghiệm thu E2E toàn luồng (`D-10` / PR `#99`) trên Docker Compose & cloud staging.
 
