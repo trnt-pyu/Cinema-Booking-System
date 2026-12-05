@@ -91,9 +91,10 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `409 Conflict`      | `RESOURCE_IN_USE`             | Không thể xóa/sửa tài nguyên đang được tham chiếu (rạp còn phòng, phòng còn lịch chiếu, ghế đã dùng). |
 | `410 Gone`          | `LOOKUP_VERIFICATION_REQUIRED` | Endpoint `GET /api/v1/tickets/lookup` đã ngừng hỗ trợ; cần xác minh OTP qua `POST`. |
 | `413 Payload Large` | `PAYLOAD_TOO_LARGE`           | Kích thước request body vượt quá giới hạn cho phép (`100kb`).                      |
+| `415 Unsupported Media Type` | `UNSUPPORTED_MEDIA_TYPE` | Charset hoặc Content-Encoding của JSON không được hỗ trợ. |
 | `422 Unprocessable` | `CANCELLATION_WINDOW_EXPIRED` | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
 | `422 Unprocessable` | `INVALID_STATUS_TRANSITION`   | Chuyển trạng thái suất chiếu không đúng luồng (`draft → on_sale → started → completed`) hoặc sửa suất đã chiếu. |
-| `429 Too Many Req.` | `RATE_LIMITED`                | Vượt quá giới hạn tần suất yêu cầu tra cứu vé hoặc xác minh OTP.                   |
+| `429 Too Many Req.` | `RATE_LIMITED` | Vượt quota Core/D-09 hoặc giới hạn độc lập D-06 (tra cứu vé, OTP, hủy vé). |
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
 | `503 Unavailable`   | `AUTH_NOT_CONFIGURED`         | Dịch vụ xác thực chưa được cấu hình `AUTH_JWT_SECRET` phía máy chủ.                |
 | `503 Unavailable`   | `AUTH_UNAVAILABLE`            | Dịch vụ xác thực không khả dụng (chưa kết nối cơ sở dữ liệu).                      |
@@ -102,7 +103,9 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `503 Unavailable`   | `LOOKUP_UNAVAILABLE`          | Dịch vụ tra cứu vé OTP chưa cấu hình secret hoặc mailer.                           |
 | `503 Unavailable`   | `NOTIFICATION_UNAVAILABLE`    | Dịch vụ gửi email xác thực chưa được cấu hình hoặc gửi thất bại.                   |
 | `503 Unavailable`   | `DATABASE_UNAVAILABLE`        | Database chưa khả dụng cho D-07.                                                   |
-| `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu của endpoint hiện chưa sẵn sàng.              |
+| `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc chưa sẵn sàng, public Auth chưa được bật, hoặc bảng limiter D-09 đã đầy.              |
+
+D-09 áp dụng hạn mức theo IP/process: Core 600 request/phút (trừ health, ready và D-06 lookup request/verify; OPTIONS không tính quota), POST login 30/15 phút, register 5/15 phút, verify-email 10/15 phút và bookings 20/phút. Vượt quota trả 429; bảng limiter đầy trả 503 SERVICE_UNAVAILABLE, không xóa bộ đếm đang hoạt động. Hai response từ limiter đều có Retry-After (giây) và Cache-Control: no-store. Các lỗi 503 khác và quota D-06 độc lập không mặc nhiên có Retry-After. Các endpoint chưa triển khai vẫn là contract; D-09 không áp đặt quota cho Payment Service riêng.
 
 ### 1.4. Cơ Chế Xác Thực & Phân Quyền
 

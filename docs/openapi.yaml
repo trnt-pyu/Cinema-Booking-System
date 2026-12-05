@@ -6,7 +6,7 @@ info:
     Đặc tả OpenAPI 3.1.0 cho toàn bộ hệ thống Cinema Ticket Booking System.
     Hệ thống vận hành theo kiến trúc 3 dịch vụ Express (Core, Payment, Notification).
     Múi giờ chuẩn: Asia/Ho_Chi_Minh (+07:00). Đơn vị tiền tệ: VND.
-    D-09 Core: 600 requests/phút/IP/process (trừ health, ready và D-06 lookup request/verify); POST login 30/15 phút, register 5/15 phút, verify-email 10/15 phút, bookings 20/phút. HTTP 429 RATE_LIMITED khi vượt quota; HTTP 503 khi bảng giới hạn đầy, đều có Retry-After. C-06 callback là integration gate riêng.
+    D-09 Core: 600 requests/phút/IP/process (trừ health, ready và D-06 lookup request/verify); POST login 30/15 phút, register 5/15 phút, verify-email 10/15 phút, bookings 20/phút. HTTP 429 RATE_LIMITED khi vượt quota; HTTP 503 khi bảng giới hạn đầy, đều có Retry-After. HTTP 415 UNSUPPORTED_MEDIA_TYPE khi charset hoặc content encoding không hỗ trợ. Hạn mức D-09 áp dụng cho Core, không phải hạn mức của Payment Service riêng. C-06 callback là integration gate riêng.
 
 servers:
   - url: http://localhost:3000
@@ -75,6 +75,7 @@ paths:
                 password: { type: string, minLength: 8, maxLength: 128, format: password }
                 cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "201": { description: Tài khoản Staff chưa xác thực đã được tạo và mã OTP đã được gửi }
@@ -103,6 +104,7 @@ paths:
                 role: { type: string, enum: [customer, staff, manager, admin] }
                 cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200": { description: Đã cập nhật vai trò và phân công }
@@ -130,6 +132,7 @@ paths:
                 role: { type: string, enum: [customer, staff, manager, admin] }
                 cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200": { description: Đã cập nhật quyền hoặc phân công }
@@ -183,6 +186,7 @@ paths:
                   { type: string, format: email, maxLength: 254, example: customer@example.com }
                 password: { type: string, minLength: 8, maxLength: 128, description: Có ít nhất một chữ hoa, một chữ thường và một chữ số, example: P@ssw0rd123 }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "201":
@@ -219,6 +223,7 @@ paths:
                 email: { type: string, format: email, maxLength: 254 }
                 code: { type: string, pattern: '^\d{6}$', example: "849201" }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -257,6 +262,7 @@ paths:
                 email: { type: string, format: email, maxLength: 254 }
                 password: { type: string, minLength: 1, maxLength: 128 }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "200":
           description: Đăng nhập thành công; Set-Cookie chứa refresh token HttpOnly, SameSite=Strict.
           content:
@@ -271,15 +277,7 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
-        "429":
-          description: Vượt giới hạn đăng nhập hoặc Core API (RATE_LIMITED).
-          headers:
-            Retry-After:
-              schema: { type: integer, minimum: 1 }
-              description: Số giây trước khi thử lại.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
 
 
   /api/v1/auth/refresh:
@@ -292,6 +290,7 @@ paths:
         Gửi cookie cinema_refresh cùng Origin hoặc Referer khớp FRONTEND_ORIGIN.
         Mỗi lần đổi cấp cookie mới và thu hồi token cũ; dùng lại thu hồi chuỗi kế thừa.
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -317,6 +316,7 @@ paths:
       parameters:
         - { in: header, name: X-Session-User, required: true, schema: { type: string, format: uuid } }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -371,6 +371,7 @@ paths:
           in: query
           schema: { type: string }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '200':
@@ -398,6 +399,8 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 255 }
                 address: { type: string, minLength: 1, maxLength: 500 }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '201':
@@ -422,6 +425,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '200':
@@ -452,6 +456,8 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 255 }
                 address: { type: string, minLength: 1, maxLength: 500 }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '200':
@@ -474,6 +480,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '200':
@@ -503,6 +511,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '200':
@@ -534,6 +543,8 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 80 }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '201':
@@ -560,6 +571,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '200':
@@ -593,6 +605,8 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 80 }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '200':
@@ -616,6 +630,8 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '200':
@@ -645,6 +661,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '200':
@@ -689,6 +706,8 @@ paths:
                       seatNumber: { type: integer, minimum: 1, maximum: 2147483647 }
                       seatType: { type: string, enum: [standard, vip, couple], default: standard }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '200':
@@ -743,6 +762,7 @@ paths:
           in: query
           schema: { type: string }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -765,6 +785,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MovieInput" }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "201":
@@ -793,6 +814,7 @@ paths:
           in: query
           schema: { type: integer, default: 5 }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -828,6 +850,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -853,6 +876,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MovieUpdateInput" }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -876,6 +900,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -913,6 +938,7 @@ paths:
             enum: [draft, on_sale, started, completed]
             default: on_sale
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -934,6 +960,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ShowtimeCreateInput" }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "201":
@@ -961,6 +988,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -986,6 +1014,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ShowtimeUpdateInput" }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -1023,6 +1052,7 @@ paths:
                 status:
                   { type: string, enum: [draft, on_sale, started, completed] }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -1049,6 +1079,7 @@ paths:
           in: query
           schema: { type: string, format: uuid }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -1070,6 +1101,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PriceCreateInput" }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "201":
@@ -1100,6 +1132,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PriceUpdateInput" }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -1319,6 +1352,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -1360,6 +1394,7 @@ paths:
       summary: Lấy danh mục bắp nước, combo
       security: []
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -1384,6 +1419,8 @@ paths:
                 - $ref: "#/components/schemas/CustomerBookingCreateInput"
                 - $ref: "#/components/schemas/GuestBookingCreateInput"
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "201":
@@ -1406,6 +1443,7 @@ paths:
     get:
       summary: Lịch sử đặt vé của khách hàng
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -1421,6 +1459,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "200":
@@ -1474,6 +1513,7 @@ paths:
                   additionalProperties: false
                   maxProperties: 0
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "200":
           description: Hủy vé và kích hoạt hoàn tiền thành công
           content:
@@ -1534,13 +1574,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "429":
-          description: RATE_LIMITED theo D-06 OTP policy
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "503":
-          description: CANCELLATION_UNAVAILABLE; không thể lưu intent nên không gửi refund hoặc giải phóng ghế
+          description: CANCELLATION_UNAVAILABLE; không thể lưu intent nên không gửi refund hoặc giải phóng ghế; hoặc SERVICE_UNAVAILABLE khi bảng limiter D-09 đầy.
+          headers:
+            Retry-After:
+              description: Present for D-09 limiter capacity shedding; seconds until retry.
+              schema: { type: integer, minimum: 1 }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -1634,6 +1674,7 @@ paths:
       summary: Legacy unauthenticated lookup disabled for privacy
       description: QR and ticket details cannot be disclosed from referenceCode/email alone. Use secure POST verification workflow.
       responses:
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         "410":
@@ -1661,6 +1702,7 @@ paths:
                 referenceCode: { type: string, minLength: 4, maxLength: 80 }
                 email: { type: string, format: email, maxLength: 255 }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "202":
           description: Generic response with lookupId; does not confirm booking existence or OTP delivery
         "400":
@@ -1689,6 +1731,7 @@ paths:
                 lookupId: { type: string, format: uuid }
                 code: { type: string, pattern: '^[0-9]{6}$' }
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "200":
           description: Verified booking, tickets, new QR images, manualCode (null for non-valid tickets) and emailSent status
         "400":
@@ -1726,6 +1769,7 @@ paths:
                 - required: [qrCode]
                 - required: [ticketCode]
       responses:
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
         "429":
           $ref: '#/components/responses/TooManyRequests'
         '200':
@@ -2386,13 +2430,19 @@ components:
               items: { type: object }
 
   responses:
+    UnsupportedMediaType:
+      description: Unsupported request charset or content encoding (UNSUPPORTED_MEDIA_TYPE).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
     TooManyRequests:
-      description: Per-client request limit exceeded (RATE_LIMITED).
+      description: Per-client request limit exceeded (RATE_LIMITED); D-06 cancellation may also use its independent quota.
       headers:
         Retry-After:
-          description: Seconds until retry.
+          description: Seconds until retry. D-09 limiter responses include this header; independent D-06 limits may omit it.
           schema:
             type: integer
+            minimum: 1
       content:
         application/json:
           schema:
@@ -2437,7 +2487,11 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
-      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống chưa sẵn sàng, bao gồm AUTH_NOT_CONFIGURED, AUTH_UNAVAILABLE, NOTIFICATION_UNAVAILABLE, SERVICE_UNAVAILABLE, AUTH_DATABASE_UNAVAILABLE và ADMIN_USER_DATABASE_UNAVAILABLE
+      description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống chưa sẵn sàng, bao gồm AUTH_NOT_CONFIGURED, AUTH_UNAVAILABLE, NOTIFICATION_UNAVAILABLE, SERVICE_UNAVAILABLE, AUTH_DATABASE_UNAVAILABLE và ADMIN_USER_DATABASE_UNAVAILABLE; SERVICE_UNAVAILABLE cũng được trả khi bảng limiter D-09 đầy.
+      headers:
+        Retry-After:
+          description: Present for D-09 limiter capacity shedding; not required for other 503 errors.
+          schema: { type: integer, minimum: 1 }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

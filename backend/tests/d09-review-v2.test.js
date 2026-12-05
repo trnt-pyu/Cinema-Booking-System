@@ -43,7 +43,7 @@ describe('D-09 reviewer regressions V2', () => {
     expect((await post()).status).toBe(429);
   });
   it('keeps production login closed but passes logout to existing Origin checks', async () => {
-    const { app } = setup({ proxyEnv: { NODE_ENV: 'production' } });
+    const { app } = setup({ proxyEnv: { NODE_ENV: 'production', FRONTEND_ORIGIN: 'https://cinema.example' } });
     expect((await request(app).post('/api/v1/auth/login').set('Origin', origin).send({})).status).toBe(503);
     expect((await request(app).post('/api/v1/auth/logout').set('Origin', 'https://foreign.example').send({})).status).toBe(403);
   });

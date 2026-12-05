@@ -62,3 +62,11 @@ Pinned C-06 compatibility tree: `ba045e0a0c26de4f3ed5f646940e6613679152b6` (PR #
 Public Auth remains fail-closed in production except the existing exact POST logout policy; D-08 Preview continues to block private and internal routes. Production ingress attribution, distributed rate limiting, actual payment provider acceptance and latest cross-PR runtime acceptance remain pending. No new cloud deployment or reviewer approval is claimed.
 
 Evidence: [D-09 V2 verification](evidence/D-09/final-v2/README.md).
+
+## D-09 V3 — Standards follow-up (verification pending)
+
+This patch addresses the 05/12/2026 Role B review of e321d0d. Align the HTTP error contract and reusable OpenAPI 429/415/503 responses without changing quotas or existing D-06 cancellation semantics. SeatMap and Check-in unexpected errors use the shared structured module logger; CORS uses the same injected configuration as proxy policy. Normalize paths without decoding or accepting arbitrary origins. Static internal router prefixes and a locally generated outbound request-ID helper are available for C-06/D-04 integration; no caller-supplied correlation header is trusted. Actual downstream propagation/receiver wiring is not claimed.
+
+The existing deployed replay migration remains unchanged. A new additive migration indexes received_at; no retention deletion policy is introduced. Validate upgrade on a disposable database with an existing receipt, and preserve replay key and idempotency tests. Shared demo proxy/NAT users may consume the same per-IP budget; do not widen production trust or quotas merely for demo.
+
+Final C-06 receiver integration, shared request-ID propagation, production trusted ingress, workload validation and formal approval remain separate gates. Prior V2/Render evidence applies to its pinned source, not to this new candidate.

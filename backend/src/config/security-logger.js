@@ -28,8 +28,15 @@ export function logModuleError(req, event) {
   (req?.log || logger).error({ event }, 'unexpected module failure');
 }
 // Current router mount prefixes are static; never use a dynamic base URL as a log field.
-const staticMounts = new Set(['', '/api/v1', '/api/v1/auth']);
+const staticMounts = new Set(['', '/api/v1', '/api/v1/auth', '/internal/v1']);
 const errorRoutes = new WeakMap();
+const generatedRequestIds = new WeakMap();
+// Use only locally generated request IDs. Never propagate caller-controlled headers.
+// A background job can create its own ID and retain the returned headers for that attempt.
+// This is correlation metadata, not authentication, an Event ID, or an Idempotency-Key.
+export function outboundRequestIdHeaders(req) {
+  return { 'X-Request-Id': generatedRequestIds.get(req) || randomUUID() };
+}
 function routeTemplate(mount, route) {
   return staticMounts.has(mount) && typeof route?.path === 'string'
     ? mount + route.path : 'unmatched-or-middleware';
@@ -53,8 +60,9 @@ const methods = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIO
 export function requestLogging(parent = logger) {
   const bind = pinoHttp({
     logger: parent, autoLogging: false, quietReqLogger: true, quietResLogger: true,
-    genReqId: (_req, res) => {
+    genReqId: (req, res) => {
       const id = randomUUID(); // never trust a caller-supplied request ID
+      generatedRequestIds.set(req, id);
       res.setHeader('X-Request-Id', id);
       return id;
     },

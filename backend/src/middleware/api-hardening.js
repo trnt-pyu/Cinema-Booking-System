@@ -1,3 +1,5 @@
+import { normalizePath } from '../utils/normalize-path.js';
+
 // One exact browser origin, matching Role A's cookie/CSRF contract.
 export function trustedOrigin(env = process.env) {
   const value = env.FRONTEND_ORIGIN || (env.NODE_ENV === 'production' ? '' : 'http://localhost:5173');
@@ -51,5 +53,5 @@ export function createRateLimiter({ limit, windowMs, maxKeys = 10000, now = Date
 export function coreApiLimiter(options = {}) {
   const limit = createRateLimiter({ limit: 600, windowMs: 60000, ...options });
   const excluded = new Set(['/health', '/ready', '/tickets/lookup/request', '/tickets/lookup/verify']);
-  return (req, res, next) => excluded.has(req.path.toLowerCase().replace(/\/+$/, '')) ? next() : limit(req, res, next);
+  return (req, res, next) => excluded.has(normalizePath(req.path)) ? next() : limit(req, res, next);
 }

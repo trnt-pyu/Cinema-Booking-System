@@ -1,4 +1,5 @@
 import { isIP } from 'node:net';
+import { normalizePath } from '../utils/normalize-path.js';
 
 // Exact ingress addresses only; no hop-count or wildcard trust.
 export function loadProxyPolicy(env = process.env) {
@@ -15,7 +16,7 @@ export function loadProxyPolicy(env = process.env) {
 
 export function publicAuthGate(policy) {
   return (req, res, next) => {
-    if (policy.publicAuth || (req.method === 'POST' && req.path?.toLowerCase().replace(/\/+$/, '') === '/logout')) return next();
+    if (policy.publicAuth || (req.method === 'POST' && normalizePath(req.path) === '/logout')) return next();
     res.set('Cache-Control', 'no-store');
     return res.status(503).json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Public authentication is not enabled.', details: null } });
   };

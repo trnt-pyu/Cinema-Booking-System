@@ -19,7 +19,7 @@ describe('D-09 trusted ingress and executable public Auth gate', () => {
     expect(loadProxyPolicy({ NODE_ENV: 'production' }).publicAuth).toBe(false);
   });
   it('blocks public Auth before parsing when production gate is closed', async () => {
-    const app = createApp({ proxyEnv: { NODE_ENV: 'production' } });
+    const app = createApp({ proxyEnv: { NODE_ENV: 'production', FRONTEND_ORIGIN: 'https://cinema.example' } });
     const response = await request(app).post('/api/v1/auth/login').set('Content-Type', 'application/json').send('{');
     expect(response.status).toBe(503);
     expect(response.headers['cache-control']).toBe('no-store');

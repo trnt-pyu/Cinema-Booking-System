@@ -39,7 +39,7 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   ], checkinNoStore);
   app.use(['/api/v1/admin/users', '/api/v1/users/me'], (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   app.use((_req, res, next) => { res.vary('Origin'); next(); });
-  app.use(cors(corsOptions(trustedOrigin())));
+  app.use(cors(corsOptions(trustedOrigin(proxyEnv))));
   app.use('/api/v1/auth', publicAuthGate(proxy));
   app.use('/api/v1', coreApiLimiter(securityOptions.api));
   const loginLimit = createRateLimiter({ limit: 30, windowMs: 15 * 60 * 1000, ...securityOptions.login });

@@ -30,3 +30,14 @@ test('D-09 durable replay receipt: concurrency, duplicate, payload conflict and 
   assert.equal(await db('internal_event_receipts').where({ source:'d09qa', event_id:ids[1] }).first(), undefined);
   assert.equal((await run(verified(ids[1]))).duplicate, false);
 });
+
+test('D-09 receipt retention index is present without changing the replay key', async t => {
+  const db = knex({ client: 'pg', connection, pool: { min: 0, max: 2 } });
+  t.after(() => db.destroy());
+  const index = await db('pg_indexes').where({ schemaname: 'public', tablename: 'internal_event_receipts', indexname: 'internal_event_receipts_received_at_idx' }).first('indexdef');
+  assert.ok(index);
+  assert.match(index.indexdef, /\(received_at\)/);
+  const primary = await db('pg_indexes').where({ schemaname: 'public', tablename: 'internal_event_receipts', indexname: 'internal_event_receipts_pkey' }).first('indexdef');
+  assert.ok(primary);
+  assert.match(primary.indexdef, /\(source, event_id\)/);
+});
