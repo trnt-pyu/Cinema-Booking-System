@@ -2,12 +2,16 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import {
-  paymentLogger as defaultLogger,
+  logger as defaultLogger,
   captureRouterErrors,
   requestLogging,
   safeErrorMetadata,
 } from './config/security-logger.js';
-import { corsOptions, trustedOrigin } from './middleware/api-hardening.js';
+import {
+  corsOptions,
+  createRateLimiter,
+  trustedOrigin,
+} from './middleware/api-hardening.js';
 import { loadProxyPolicy } from './middleware/proxy-policy.js';
 import { paymentRouter } from './modules/payment/payment.routes.js';
 import { paymentRefundRouter } from './modules/payment/payment.refund.routes.js';
@@ -23,6 +27,7 @@ export function createPaymentApp({
   internalApiKey,
   logger = defaultLogger,
   proxyEnv = process.env,
+  securityOptions = {},
 } = {}) {
   const app = express();
   app.locals.db = database;
@@ -37,6 +42,14 @@ export function createPaymentApp({
   app.use(requestLogging(logger));
   app.use(helmet());
   app.use(cors(corsOptions(trustedPaymentOrigin(proxyEnv))));
+  app.use(
+    '/api/v1/payments',
+    createRateLimiter({
+      limit: 600,
+      windowMs: 60000,
+      ...securityOptions.payment,
+    }),
+  );
   app.use(express.json({ limit: '100kb' }));
   app.use((error, _req, res, next) => {
     if (error?.type === 'entity.parse.failed') {

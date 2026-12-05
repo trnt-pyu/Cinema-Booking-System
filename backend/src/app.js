@@ -1,18 +1,8 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import {
-  captureRouterErrors,
-  logger as defaultLogger,
-  requestLogging,
-  safeErrorMetadata,
-} from './config/security-logger.js';
-import {
-  coreApiLimiter,
-  corsOptions,
-  createRateLimiter,
-  trustedOrigin,
-} from './middleware/api-hardening.js';
+import { logger as defaultLogger, requestLogging, safeErrorMetadata, captureRouterErrors } from './config/security-logger.js';
+import { trustedOrigin, corsOptions, coreApiLimiter, createRateLimiter } from './middleware/api-hardening.js';
 import { loadProxyPolicy, publicAuthGate } from './middleware/proxy-policy.js';
 
 import { authRouter } from './modules/auth/auth.routes.js';
@@ -27,13 +17,7 @@ import { ticketRouter } from './modules/ticket/ticket.routes.js';
 import { checkinNoStore } from './modules/ticket/ticket.checkin.controller.js';
 import { reportRouter } from './modules/report/report.routes.js';
 
-export function createApp({
-  database,
-  helmetOptions,
-  logger = defaultLogger,
-  securityOptions = {},
-  proxyEnv = process.env,
-} = {}) {
+export function createApp({ database, helmetOptions, logger = defaultLogger, securityOptions = {}, proxyEnv = process.env } = {}) {
   const app = express();
 
   app.locals.db = database;
@@ -59,42 +43,13 @@ export function createApp({
   app.use(cors(corsOptions(trustedOrigin(proxyEnv))));
   app.use('/api/v1/auth', publicAuthGate(proxy));
   app.use('/api/v1', coreApiLimiter(securityOptions.api));
-  app.post(
-    '/api/v1/auth/login',
-    createRateLimiter({
-      limit: 30,
-      windowMs: 15 * 60 * 1000,
-      ...securityOptions.login,
-    }),
-  );
-  app.post(
-    '/api/v1/auth/register',
-    createRateLimiter({
-      limit: 5,
-      windowMs: 15 * 60 * 1000,
-      ...securityOptions.register,
-    }),
-  );
-  app.post(
-    '/api/v1/auth/verify-email',
-    createRateLimiter({
-      limit: 10,
-      windowMs: 15 * 60 * 1000,
-      ...securityOptions.verifyEmail,
-    }),
-  );
-  app.post(
-    '/api/v1/bookings',
-    createRateLimiter({
-      limit: 20,
-      windowMs: 60000,
-      ...securityOptions.booking,
-    }),
-  );
-  app.use(
-    '/internal/v1',
-    captureRouterErrors(paymentConfirmationRouter, '/internal/v1'),
-  );
+  const loginLimit = createRateLimiter({ limit: 30, windowMs: 15 * 60 * 1000, ...securityOptions.login });
+  app.post('/api/v1/auth/login', loginLimit);
+  app.post('/api/v1/auth/register', createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000, ...securityOptions.register }));
+  app.post('/api/v1/auth/verify-email', createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, ...securityOptions.verifyEmail }));
+  app.post('/api/v1/bookings', createRateLimiter({ limit: 20, windowMs: 60000, ...securityOptions.booking }));
+  // C-06 must preserve exact signed bytes before the global JSON parser.
+  app.use('/internal/v1', captureRouterErrors(paymentConfirmationRouter, '/internal/v1'));
   app.use(express.json({ limit: '100kb' }));
   // The parser may attach the raw body and credential-bearing messages to errors.
   // Return a fixed response without logging any part of the parser error/request.
@@ -152,10 +107,7 @@ export function createApp({
     }
     res.set('Cache-Control', 'no-store');
     // Never serialize raw errors, SQL, request bodies, OTP, QR, JWT or secrets.
-    (req.log || logger).error(
-      { event: 'request_failed', ...safeErrorMetadata(error) },
-      'unexpected request failure',
-    );
+    (req.log || logger).error({ event: 'request_failed', ...safeErrorMetadata(error) }, 'unexpected request failure');
     res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null } });
   });
   return app;

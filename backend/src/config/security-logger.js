@@ -3,19 +3,13 @@ import pinoHttp from 'pino-http';
 import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 
-export function createSecurityLogger(stream, service = 'cinema-core') {
+// Allowlist the HTTP metadata. Redaction is defense in depth, not permission to log bodies.
+export function createSecurityLogger(stream) {
   const options = {
     level: process.env.NODE_ENV === 'test' && !stream ? 'silent' : 'info',
-    base: { service },
+    base: { service: 'cinema-core' },
     redact: {
-      paths: [
-        'password', 'password_hash', 'token', 'accessToken', 'refreshToken',
-        'apiKey', 'secret', 'otp', 'code', 'email', 'qrCode', 'qrCodePayload',
-        'authorization', 'cookie', 'headers', 'body', 'query', 'req.headers',
-        'req.body', 'req.query', 'res.headers', 'res.body', '*.password',
-        '*.password_hash', '*.accessToken', '*.refreshToken', '*.apiKey',
-        '*.secret', '*.otp', '*.email', '*.qrCode', '*.qrCodePayload',
-      ],
+      paths: ['password', 'password_hash', 'token', 'accessToken', 'refreshToken', 'apiKey', 'secret', 'otp', 'code', 'email', 'qrCode', 'qrCodePayload', 'authorization', 'cookie', 'headers', 'body', 'query', 'req.headers', 'req.body', 'req.query', 'res.headers', 'res.body', '*.password', '*.password_hash', '*.accessToken', '*.refreshToken', '*.apiKey', '*.secret', '*.otp', '*.email', '*.qrCode', '*.qrCodePayload'],
       remove: true,
     },
     serializers: { err: () => ({ type: 'Error' }) },
@@ -24,79 +18,56 @@ export function createSecurityLogger(stream, service = 'cinema-core') {
 }
 
 export const logger = createSecurityLogger();
-export const paymentLogger = createSecurityLogger(undefined, 'cinema-payment');
-const errorNames = new Set([
-  'Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError',
-  'AggregateError', 'ZodError', 'DatabaseError', 'InternalSecurityError',
-  'PaymentServiceError',
-]);
-const errorCodes = new Set([
-  'EADDRINUSE', 'EACCES', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT',
-  'ENOTFOUND', 'EPIPE', '23505', '23503', '23502', '23514', '22P02',
-  '40001', '40P01', '57P01', '08006', 'INVALID_SIGNATURE',
-  'IDEMPOTENCY_CONFLICT', 'INTERNAL_AUTH_UNAVAILABLE',
-]);
-
+// Enumerated metadata only: arbitrary error names/codes may contain sensitive values.
+const errorNames = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'AggregateError', 'ZodError', 'DatabaseError', 'InternalSecurityError']);
+const errorCodes = new Set(['EADDRINUSE', 'EACCES', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EPIPE', '23505', '23503', '23502', '23514', '22P02', '40001', '40P01', '57P01', '08006', 'INVALID_SIGNATURE', 'IDEMPOTENCY_CONFLICT', 'INTERNAL_AUTH_UNAVAILABLE']);
 export function safeErrorMetadata(error) {
-  return {
-    errorName: errorNames.has(error?.name) ? error.name : 'Error',
-    ...(errorCodes.has(error?.code) ? { errorCode: error.code } : {}),
-  };
+  return { errorName: errorNames.has(error?.name) ? error.name : 'Error', ...(errorCodes.has(error?.code) ? { errorCode: error.code } : {}) };
 }
-
 export function logModuleError(req, event) {
   (req?.log || logger).error({ event }, 'unexpected module failure');
 }
-
+// Current router mount prefixes are static; never use a dynamic base URL as a log field.
 const staticMounts = new Set(['', '/api/v1', '/api/v1/auth', '/internal/v1']);
 const errorRoutes = new WeakMap();
 const generatedRequestIds = new WeakMap();
-const methods = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
-
+// Use only locally generated request IDs. Never propagate caller-controlled headers.
+// A background job can create its own ID and retain the returned headers for that attempt.
+// This is correlation metadata, not authentication, an Event ID, or an Idempotency-Key.
 export function outboundRequestIdHeaders(req) {
   return { 'X-Request-Id': generatedRequestIds.get(req) || randomUUID() };
 }
-
 function routeTemplate(mount, route) {
   return staticMounts.has(mount) && typeof route?.path === 'string'
-    ? mount + route.path
-    : 'unmatched-or-middleware';
+    ? mount + route.path : 'unmatched-or-middleware';
 }
-
+// Express restores baseUrl while propagating errors out of mounted routers.
+// Capture only a declared mount and matched route template, never a request URL.
 export function captureRouterErrors(router, mount) {
   if (!staticMounts.has(mount)) throw new Error('Unknown static router mount');
   return (req, res, next) => {
     const previous = req.route;
-    return router(req, res, (error) => {
+    return router(req, res, error => {
       if (error) {
-        errorRoutes.set(
-          req,
-          routeTemplate(mount, req.route === previous ? undefined : req.route),
-        );
+        errorRoutes.set(req, routeTemplate(mount, req.route === previous ? undefined : req.route));
       }
       return next(error);
     });
   };
 }
+const methods = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 
 export function requestLogging(parent = logger) {
   const bind = pinoHttp({
-    logger: parent,
-    autoLogging: false,
-    quietReqLogger: true,
-    quietResLogger: true,
+    logger: parent, autoLogging: false, quietReqLogger: true, quietResLogger: true,
     genReqId: (req, res) => {
-      const id = randomUUID();
+      const id = randomUUID(); // never trust a caller-supplied request ID
       generatedRequestIds.set(req, id);
       res.setHeader('X-Request-Id', id);
       return id;
     },
     wrapSerializers: false,
-    serializers: {
-      req: () => ({}),
-      res: () => ({}),
-      err: () => ({ type: 'Error' }),
-    },
+    serializers: { req: () => ({}), res: () => ({}), err: () => ({ type: 'Error' }) },
   });
   return (req, res, next) => {
     const start = performance.now();
@@ -107,17 +78,11 @@ export function requestLogging(parent = logger) {
       logged = true;
       const status = res.statusCode;
       const method = methods.has(req.method) ? req.method : 'OTHER';
+      // Only an Express route template, never req.url, originalUrl, query, params or headers.
       const base = (req.baseUrl || '').toLowerCase();
       const route = errorRoutes.get(req) ?? routeTemplate(base, req.route);
       const aborted = !res.writableFinished;
-      const fields = {
-        event: 'http_request',
-        method,
-        route,
-        statusCode: status,
-        durationMs: Math.round(performance.now() - start),
-        aborted,
-      };
+      const fields = { event: 'http_request', method, route, statusCode: status, durationMs: Math.round(performance.now() - start), aborted };
       const level = status >= 500 ? 'error' : status >= 400 || aborted ? 'warn' : 'info';
       req.log[level](fields, 'request completed');
     };

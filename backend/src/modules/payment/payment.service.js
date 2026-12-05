@@ -19,6 +19,7 @@ const CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND = new Set([
   'BOOKING_NOT_PENDING',
   'BOOKING_SEAT_SHOWTIME_MISMATCH',
 ]);
+const MAX_CONFIRMATION_ATTEMPTS = 20;
 
 export class PaymentServiceError extends Error {
   constructor(code, message, status = 409) {
@@ -206,6 +207,7 @@ export async function reconcilePaymentConfirmation(
       payload: outbox.payload || toConfirmationPayload(payment),
       eventId: outbox.event_id,
       leaseToken,
+      attempts: outbox.attempts + 1,
     };
   });
 
@@ -250,6 +252,7 @@ export async function reconcilePaymentConfirmation(
       );
       if (refunded) throw error;
     } else {
+      const terminal = lease.attempts >= MAX_CONFIRMATION_ATTEMPTS;
       await database('payment_confirmation_outbox')
         .where({
           payment_id: paymentId,
@@ -257,10 +260,13 @@ export async function reconcilePaymentConfirmation(
           lease_token: lease.leaseToken,
         })
         .update({
-          status: 'pending',
+          status: terminal ? 'failed' : 'pending',
           lease_token: null,
           last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
-          next_attempt_at: database.raw("clock_timestamp() + interval '5 seconds'"),
+          next_attempt_at: terminal
+            ? database.fn.now()
+            : database.raw("clock_timestamp() + interval '5 seconds'"),
+          ...(terminal ? { completed_at: database.fn.now() } : {}),
         });
       throw error;
     }

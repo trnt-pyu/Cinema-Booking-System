@@ -1593,6 +1593,8 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
           description: Xung đột Idempotency-Key
+        "429": { $ref: "#/components/responses/RateLimitedError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/payments/{bookingId}:
     get:
@@ -1618,6 +1620,8 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "429": { $ref: "#/components/responses/RateLimitedError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   # ==========================================
   # Role D - Tickets, QR & Check-in (Core:3000)
@@ -2482,7 +2486,7 @@ components:
         refundedAt: { type: [string, "null"], format: date-time }
         confirmationStatus:
           type: string
-          enum: [not_required, pending, processing, completed, refund_pending, refunded]
+          enum: [not_required, pending, processing, completed, refund_pending, refunded, failed]
           description: Trạng thái xác nhận Booking độc lập với terminal payment state.
 
     Pagination:

@@ -70,6 +70,38 @@ describe('Payment API authorization and validation', () => {
     expect(response.body.error.code).toBe('UNAUTHORIZED');
   });
 
+  it('rate-limits repeated Payment Service calls per client', async () => {
+    const limitedApp = createPaymentApp({
+      securityOptions: {
+        payment: { limit: 2, windowMs: 60000 },
+      },
+    });
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const response = await request(limitedApp)
+        .post('/api/v1/payments/process')
+        .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+      expect(response.status).toBe(401);
+    }
+    const blocked = await request(limitedApp)
+      .post('/api/v1/payments/process')
+      .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe('RATE_LIMITED');
+    expect(blocked.headers['retry-after']).toBeDefined();
+    expect(blocked.headers['cache-control']).toBe('no-store');
+  });
+
+  it('fails closed when the Guest capability secret is too short', async () => {
+    app.locals.bookingAccessTokenSecret = 'short-secret';
+    const response = await request(app)
+      .post('/api/v1/payments/process')
+      .set('X-Guest-Checkout-Token', 'invalid')
+      .send({ bookingId: BOOKING_ID, paymentMethod: 'simulator_card' });
+
+    expect(response.status).toBe(503);
+    expect(response.body.error.code).toBe('GUEST_CHECKOUT_NOT_CONFIGURED');
+  });
+
 
   it('rejects an explicitly empty Authorization header instead of downgrading to Guest', async () => {
     const tokenSecret = 'payment-route-test-guest-checkout-secret-at-least-32-bytes';

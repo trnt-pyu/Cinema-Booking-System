@@ -237,9 +237,9 @@ export async function getPaymentEligibility(trx, {
   if (operation === 'process' && !['succeeded', 'failed'].includes(simulateOutcome)) {
     throw new PaymentConfirmationError('INVALID_PAYMENT_STATUS', 'Invalid simulator outcome', 400);
   }
-  const booking = await trx('bookings')
-    .where({ id: bookingId })
-    .forUpdate()
+  let bookingQuery = trx('bookings').where({ id: bookingId });
+  if (operation === 'process') bookingQuery = bookingQuery.forUpdate();
+  const booking = await bookingQuery
     .first(['id', 'user_id', 'status', 'total_amount_vnd', 'showtime_id']);
   if (!booking) {
     throw new PaymentConfirmationError('BOOKING_NOT_FOUND', 'Booking does not exist', 404);

@@ -41,6 +41,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   let expireFailedBeforeCoreBookingId = null;
   let releaseBeforeCoreBookingId = null;
   let unavailableCoreBookingId = null;
+  let terminalFailureBookingId = null;
   let lostCoreResponseBookingId = null;
   const fixtures = {
     cinemaId: null,
@@ -183,6 +184,13 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
             503,
           );
         }
+        if (paymentResult.bookingId === terminalFailureBookingId) {
+          throw new PaymentServiceError(
+            'CORE_CONFIRMATION_INVALID',
+            'Synthetic permanent Core response mismatch',
+            502,
+          );
+        }
         const result = await coreClient.confirmPayment(paymentResult);
         if (paymentResult.bookingId === lostCoreResponseBookingId) {
           throw new PaymentServiceError(
@@ -248,6 +256,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   const keySourceBooking = await createBooking();
   const conflictingKeyBooking = await createBooking();
   const unavailableBooking = await createBooking();
+  const terminalFailureBooking = await createBooking();
   const lostResponseBooking = await createBooking();
   const expiredFailedBooking = await createBooking();
   const customerAuth = bearer({ userId: customerId, role: 'customer' });
@@ -449,6 +458,37 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     await reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id);
     assert.equal((await db('bookings').where({ id: unavailableBooking }).first()).status, 'confirmed');
     assert.equal((await db('tickets').where({ booking_id: unavailableBooking })).length, 1);
+  });
+
+  await t.test('outbox stops retrying after the configured attempt budget', async () => {
+    terminalFailureBookingId = terminalFailureBooking;
+    let response;
+    try {
+      response = await processPayment(terminalFailureBooking);
+    } finally {
+      terminalFailureBookingId = null;
+    }
+    assert.equal(response.status, 502);
+    const payment = await db('payments')
+      .where({ booking_id: terminalFailureBooking })
+      .first(['id']);
+    await db('payment_confirmation_outbox')
+      .where({ payment_id: payment.id })
+      .update({
+        attempts: 19,
+        next_attempt_at: db.raw("clock_timestamp() - interval '1 second'"),
+      });
+    await assert.rejects(
+      () => reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id),
+      (error) => error.code === 'CORE_CONFIRMATION_INVALID',
+    );
+    const confirmation = await db('payment_confirmation_outbox')
+      .where({ payment_id: payment.id })
+      .first(['status', 'attempts', 'last_error', 'completed_at']);
+    assert.equal(confirmation.status, 'failed');
+    assert.equal(confirmation.attempts, 20);
+    assert.equal(confirmation.last_error, 'CORE_CONFIRMATION_INVALID');
+    assert.ok(confirmation.completed_at);
   });
 
   await t.test('lost callback response replays the event without another Payment or Ticket', async () => {
