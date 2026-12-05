@@ -29,18 +29,23 @@ describe('Movie Schema Validation', () => {
       status: 'now_showing',
       format: 'IMAX',
       date: '2026-11-15',
+      timeSlot: 'evening',
       q: 'Mai',
     });
     expect(validFilter.page).toBe(2);
     expect(validFilter.limit).toBe(20);
     expect(validFilter.status).toBe('now_showing');
     expect(validFilter.format).toBe('IMAX');
+    expect(validFilter.timeSlot).toBe('evening');
 
     const invalidDate = listMoviesQuerySchema.safeParse({ date: '15-11-2026' });
     expect(invalidDate.success).toBe(false);
 
     const invalidFormat = listMoviesQuerySchema.safeParse({ format: '4DX' });
     expect(invalidFormat.success).toBe(false);
+
+    const invalidTimeSlot = listMoviesQuerySchema.safeParse({ timeSlot: 'midnight' });
+    expect(invalidTimeSlot.success).toBe(false);
   });
 
   it('validates searchMoviesQuerySchema', () => {
@@ -271,6 +276,14 @@ describe('MovieService domain logic', () => {
 
     const deleteRes = await service.deleteMovie(createRes.data.id);
     expect(deleteRes.message).toContain('Đã xóa phim thành công');
+  });
+
+  it('rejects deleting a movie that still has showtimes with 409 RESOURCE_IN_USE', async () => {
+    mockRepo.countShowtimesByMovieId = async (id) => (id === '11111111-1111-4111-8111-111111111111' ? 2 : 0);
+    await expect(service.deleteMovie('11111111-1111-4111-8111-111111111111')).rejects.toMatchObject({
+      code: 'RESOURCE_IN_USE',
+      status: 409,
+    });
   });
 });
 
@@ -568,8 +581,12 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
             select() { return this; },
             from() { return this; },
             whereRaw() { return this; },
-            where(col, op, val) { rangeCalls.push([col, op, val]); return this; },
+            where(col, op, val) {
+              if (op !== undefined && val !== undefined) rangeCalls.push([col, op, val]);
+              return this;
+            },
             andWhere(col, op, val) { rangeCalls.push([col, op, val]); return this; },
+            whereRaw() { return this; },
           };
           fn.call(sub);
           return this;
@@ -587,6 +604,40 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
         ['showtimes.starts_at', '>=', '2026-11-24T17:00:00.000Z'],
         ['showtimes.starts_at', '<', '2026-11-25T17:00:00.000Z'],
       ]);
+    });
+
+    it('filters on_sale showtimes by Vietnam timeSlot (morning/afternoon/evening)', async () => {
+      const rawCalls = [];
+      const whereCalls = [];
+      const countChain = { first: () => Promise.resolve({ count: '0' }) };
+      const rowsChain = {
+        select() { return this; },
+        orderBy() { return this; },
+        offset() { return this; },
+        limit() { return Promise.resolve([]); },
+      };
+      const queryBuilder = {
+        whereExists(fn) {
+          const sub = {
+            select() { return this; },
+            from() { return this; },
+            whereRaw(sql) { rawCalls.push(sql); return this; },
+            where(col, val) { whereCalls.push([col, val]); return this; },
+          };
+          fn.call(sub);
+          return this;
+        },
+        clone() {
+          return {
+            count() { return countChain; },
+            ...rowsChain,
+          };
+        },
+      };
+      const repo = new MovieRepository(() => queryBuilder);
+      await repo.findMany({ timeSlot: 'evening' });
+      expect(whereCalls).toContainEqual(['showtimes.status', 'on_sale']);
+      expect(rawCalls.some((sql) => sql.includes("Asia/Ho_Chi_Minh") && sql.includes('>= 18'))).toBe(true);
     });
 
     it('builds ILIKE filters across title, genre, director, and cast in search()', async () => {

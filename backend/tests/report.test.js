@@ -37,6 +37,12 @@ describe('Report Schema Validation', () => {
 
     const invalid = occupancyReportQuerySchema.safeParse({ toDate: 'invalid-date' });
     expect(invalid.success).toBe(false);
+
+    const reversedRange = revenueReportQuerySchema.safeParse({
+      fromDate: '2026-11-30',
+      toDate: '2026-11-01',
+    });
+    expect(reversedRange.success).toBe(false);
   });
 });
 
@@ -415,5 +421,44 @@ describe('Report HTTP API (Integration via Supertest)', () => {
       code: 'VALIDATION_ERROR',
       status: 400,
     });
+  });
+
+  it('defaults tickets_sold to 0 instead of 1 when booking has no booking_seats rows', async () => {
+    const db = (table) => {
+      if (table === 'bookings') {
+        const chain = {
+          join() { return chain; },
+          where() { return chain; },
+          select() { return chain; },
+          then(resolve) {
+            return Promise.resolve([{
+              booking_id: 'b-empty-seats',
+              total_amount_vnd: 100000,
+              booking_created_at: '2026-11-20T10:00:00Z',
+              showtime_id: 'st-1',
+              showtime_starts_at: '2026-11-20T12:00:00Z',
+              movie_id: 'm-1',
+              movie_title: 'Mai',
+              cinema_id: 'c-1',
+              cinema_name: 'CGV',
+            }]).then(resolve);
+          },
+        };
+        return chain;
+      }
+      if (table === 'booking_seats') {
+        return {
+          whereIn() { return this; },
+          groupBy() { return this; },
+          select() { return this; },
+          count() { return Promise.resolve([]); },
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    };
+    const repo = new ReportRepository(db);
+    const rows = await repo.getRevenueData({});
+    expect(rows).toHaveLength(1);
+    expect(rows[0].tickets_sold).toBe(0);
   });
 });

@@ -1,0 +1,187 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
+import { AdminBookingsPage } from './AdminBookingsPage.jsx';
+
+const authFixture = vi.hoisted(() => ({
+  token: 'jwt-token',
+  user: { id: 'admin-1', role: 'admin', email: 'admin@example.test' },
+  outletContext: { currentRole: 'admin', assignedCinemaId: '', assignedCinemaIds: [] },
+}));
+
+vi.mock('../auth/AuthProvider.jsx', () => ({
+  useAuth: () => ({
+    token: authFixture.token,
+    user: authFixture.user,
+  }),
+}));
+
+vi.mock('../cinema/cinema.api.js', () => ({
+  allCinemas: vi.fn(async () => [
+    { id: 'c-1', name: 'CGV Vincom' },
+    { id: 'c-2', name: 'BHD Bitexco' },
+    { id: 'c-3', name: 'Galaxy Nguyễn Du' },
+  ]),
+}));
+
+function WrapperLayout() {
+  return <Outlet context={authFixture.outletContext} />;
+}
+
+function renderBookingsPage() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={['/admin/bookings']}>
+        <Routes>
+          <Route element={<WrapperLayout />}>
+            <Route path="/admin/bookings" element={<AdminBookingsPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe('AdminBookingsPage', () => {
+  it('renders summary, booking rows, filters, date validation, and read-only Booking Detail modal without leaking PII/credentials', async () => {
+    authFixture.user = { id: 'admin-1', role: 'admin', email: 'admin@example.test' };
+    authFixture.outletContext = { currentRole: 'admin', assignedCinemaId: '', assignedCinemaIds: [] };
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            bookingId: 'bk-1',
+            referenceCode: 'BK-20261206-0001',
+            status: 'confirmed',
+            totalAmountVnd: 259000,
+            createdAt: '2026-12-06T03:00:00.000Z',
+            showtime: {
+              showtimeId: 'st-1',
+              startsAt: '2026-12-06T12:00:00.000Z',
+              movieTitle: 'Mai',
+              cinemaId: 'c-1',
+              cinemaName: 'CGV Vincom',
+              roomName: 'Phòng 1',
+            },
+            seatCount: 2,
+            seats: [
+              { label: 'A1', seatType: 'standard', unitPriceVnd: 90000 },
+              { label: 'A2', seatType: 'standard', unitPriceVnd: 90000 },
+            ],
+            items: [
+              { name: 'Combo đơn', quantity: 1, unitPriceVnd: 79000 },
+            ],
+            customer: {
+              type: 'guest',
+              displayName: 'Nguyễn Khách',
+              emailMasked: 'gu***@example.com',
+            },
+          },
+        ],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+        summary: {
+          totalBookings: 1,
+          confirmedRevenueVnd: 259000,
+          byStatus: { pending: 0, confirmed: 1, cancelled: 0, expired: 0 },
+        },
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const user = userEvent.setup();
+    renderBookingsPage();
+
+    expect(await screen.findByText('BK-20261206-0001')).toBeTruthy();
+    expect(screen.getByText('gu***@example.com')).toBeTruthy();
+    expect(screen.getByText('Mai')).toBeTruthy();
+
+    // Open detail modal
+    await user.click(screen.getByRole('button', { name: /Chi tiết/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/A1/)).toBeTruthy();
+    expect(within(dialog).getByText(/Combo đơn/)).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: /Xác nhận|Hoàn tiền|Hủy đơn/i })).toBeNull();
+    await user.keyboard('{Escape}');
+
+    // Date validation blocks invalid range fromDate > toDate
+    const callsBeforeInvalidDate = fetchMock.mock.calls.length;
+    await user.type(screen.getByLabelText('Từ ngày'), '2026-12-10');
+    await user.type(screen.getByLabelText('Đến ngày'), '2026-12-01');
+    expect(await screen.findByText(/Ngày kết thúc phải bằng hoặc sau ngày bắt đầu/i)).toBeTruthy();
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.length).toBe(callsBeforeInvalidDate + 1);
+    });
+  });
+
+  it('scopes Manager to assigned cinemas and blocks unscoped Manager without fetching', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        data: [],
+        pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+        summary: { totalBookings: 0, confirmedRevenueVnd: 0, byStatus: { pending: 0, confirmed: 0, cancelled: 0, expired: 0 } },
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    authFixture.user = { id: 'mgr-1', role: 'manager', cinemaIds: [] };
+    authFixture.outletContext = { currentRole: 'manager', assignedCinemaId: '', assignedCinemaIds: [] };
+    renderBookingsPage();
+
+    expect(await screen.findByText(/chưa được phân công cụm rạp/i)).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    cleanup();
+    authFixture.user = { id: 'mgr-2', role: 'manager', cinemaIds: ['c-1', 'c-2'] };
+    authFixture.outletContext = { currentRole: 'manager', assignedCinemaId: 'c-1', assignedCinemaIds: ['c-1', 'c-2'] };
+    renderBookingsPage();
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const cinemaSelect = screen.getByLabelText('Cụm rạp');
+    expect(await within(cinemaSelect).findByRole('option', { name: 'CGV Vincom' })).toBeTruthy();
+    expect(within(cinemaSelect).getByRole('option', { name: 'BHD Bitexco' })).toBeTruthy();
+    expect(within(cinemaSelect).queryByRole('option', { name: 'Galaxy Nguyễn Du' })).toBeNull();
+  });
+
+  it('displays ErrorState with retry button when API fails', async () => {
+    authFixture.user = { id: 'admin-1', role: 'admin', email: 'admin@example.test' };
+    authFixture.outletContext = { currentRole: 'admin', assignedCinemaId: '', assignedCinemaIds: [] };
+
+    let shouldFail = true;
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      if (shouldFail) {
+        return { ok: false, status: 403, json: async () => ({ error: { message: 'Không có quyền.' } }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          data: [],
+          pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+          summary: { totalBookings: 0, confirmedRevenueVnd: 0, byStatus: { pending: 0, confirmed: 0, cancelled: 0, expired: 0 } },
+        }),
+      };
+    }));
+
+    const user = userEvent.setup();
+    renderBookingsPage();
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    shouldFail = false;
+    await user.click(screen.getByRole('button', { name: 'Thử lại' }));
+    expect(await screen.findByText(/Không có booking phù hợp/i)).toBeTruthy();
+  });
+});

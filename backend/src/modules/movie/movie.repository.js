@@ -11,12 +11,18 @@ function applySearchFilter(builder, term) {
   });
 }
 
+const TIME_SLOT_CONDITIONS = {
+  morning: "EXTRACT(HOUR FROM (showtimes.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')) < 12",
+  afternoon: "EXTRACT(HOUR FROM (showtimes.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')) >= 12 AND EXTRACT(HOUR FROM (showtimes.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')) < 18",
+  evening: "EXTRACT(HOUR FROM (showtimes.starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh')) >= 18",
+};
+
 export class MovieRepository {
   constructor(database = defaultDb) {
     this.db = database;
   }
 
-  async findMany({ page = 1, limit = 10, status, genre, format, cinemaId, date, q } = {}) {
+  async findMany({ page = 1, limit = 10, status, genre, format, cinemaId, date, timeSlot, q } = {}) {
     const query = this.db('movies');
 
     if (q) {
@@ -35,12 +41,14 @@ export class MovieRepository {
       query.where('movies.format', format);
     }
 
-    if (cinemaId || date) {
+    if (cinemaId || date || timeSlot) {
       const dayBounds = date ? requireVietnamDayBounds(date, 'date') : null;
+      const timeSlotSql = timeSlot ? TIME_SLOT_CONDITIONS[timeSlot] : null;
       query.whereExists(function () {
         const sub = this.select('*')
           .from('showtimes')
-          .whereRaw('showtimes.movie_id = movies.id');
+          .whereRaw('showtimes.movie_id = movies.id')
+          .where('showtimes.status', 'on_sale');
 
         if (cinemaId) {
           sub.join('rooms', 'rooms.id', 'showtimes.room_id')
@@ -50,6 +58,10 @@ export class MovieRepository {
         if (dayBounds) {
           sub.where('showtimes.starts_at', '>=', dayBounds.startIso)
             .andWhere('showtimes.starts_at', '<', dayBounds.nextStartIso);
+        }
+
+        if (timeSlotSql) {
+          sub.whereRaw(timeSlotSql);
         }
       });
     }
@@ -121,6 +133,14 @@ export class MovieRepository {
 
     const [updated] = await this.db('movies').where({ id }).update(updatePayload).returning('*');
     return updated;
+  }
+
+  async countShowtimesByMovieId(movieId) {
+    const row = await this.db('showtimes')
+      .where({ movie_id: movieId })
+      .count({ count: '*' })
+      .first();
+    return Number(row?.count || 0);
   }
 
   async delete(id) {

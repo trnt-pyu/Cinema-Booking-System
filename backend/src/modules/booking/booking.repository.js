@@ -277,6 +277,7 @@ async function calculateLockedTotals(trx, payload, rows) {
     ]));
     const products = await trx('products')
       .whereIn('id', [...quantities.keys()])
+      .where('is_active', true)
       .orderBy('id', 'asc')
       .forUpdate()
       .select(['id', 'price_vnd']);
@@ -553,6 +554,7 @@ export class BookingRepository {
 
   async listProducts() {
     return this.db('products')
+      .where({ is_active: true })
       .orderBy('name', 'asc')
       .select(['id', 'name', 'price_vnd', 'image_url']);
   }

@@ -275,6 +275,7 @@ export async function getMovies(params = {}) {
     if (params.format) query.set('format', params.format);
     if (params.cinemaId) query.set('cinemaId', params.cinemaId);
     if (params.date) query.set('date', params.date);
+    if (params.timeSlot) query.set('timeSlot', params.timeSlot);
     if (params.search || params.q) query.set('q', params.search || params.q);
     if (params.page) query.set('page', params.page);
     if (params.limit) query.set('limit', params.limit);

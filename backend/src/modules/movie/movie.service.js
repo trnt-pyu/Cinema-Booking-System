@@ -96,7 +96,27 @@ export class MovieService {
       throw error;
     }
 
-    await this.repo.delete(id);
+    if (typeof this.repo.countShowtimesByMovieId === 'function') {
+      const showtimeCount = await this.repo.countShowtimesByMovieId(id);
+      if (showtimeCount > 0) {
+        const error = new Error('Không thể xóa phim đang có suất chiếu.');
+        error.code = 'RESOURCE_IN_USE';
+        error.status = 409;
+        throw error;
+      }
+    }
+
+    try {
+      await this.repo.delete(id);
+    } catch (err) {
+      if (err?.code === '23503') {
+        const error = new Error('Không thể xóa phim đang có suất chiếu.');
+        error.code = 'RESOURCE_IN_USE';
+        error.status = 409;
+        throw error;
+      }
+      throw err;
+    }
     return { message: 'Đã xóa phim thành công.' };
   }
 }

@@ -273,12 +273,12 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 
 | Method   | Endpoint                       | Quyền hạn     | Mô tả                                                                                                            |
 | -------- | ------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/movies`               | Public        | Lấy danh sách phim (phân trang, lọc theo `status`, `genre`, `format`, `cinemaId`, `date`)                        |
+| `GET`    | `/api/v1/movies`               | Public        | Lấy danh sách phim (phân trang, lọc theo `status`, `genre`, `format`, `cinemaId`, `date`, `timeSlot`) |
 | `GET`    | `/api/v1/movies/search`        | Public        | Tìm kiếm phim theo từ khóa `q` và gợi ý autocomplete (`limit`)                                                   |
 | `GET`    | `/api/v1/movies/:id`           | Public        | Lấy chi tiết phim, diễn viên, đạo diễn, trailer và suất chiếu liên quan                                          |
 | `POST`   | `/api/v1/movies`               | Admin         | Thêm phim mới vào danh mục                                                                                       |
 | `PATCH`  | `/api/v1/movies/:id`           | Admin         | Cập nhật thông tin hoặc trạng thái phim (`now_showing`, `coming_soon`, `ended`)                                  |
-| `DELETE` | `/api/v1/movies/:id`           | Admin         | Xóa hoặc ẩn phim                                                                                                 |
+| `DELETE` | `/api/v1/movies/:id`           | Admin         | Xóa phim (chặn `409 RESOURCE_IN_USE` nếu phim đang có suất chiếu)                                               |
 | `GET`    | `/api/v1/showtimes`            | Public        | Lấy danh sách suất chiếu (lọc theo `cinemaId`, `movieId`, `date`, `status`)                                      |
 | `GET`    | `/api/v1/showtimes/:id`        | Public        | Chi tiết suất chiếu kèm bảng giá theo loại ghế                                                                   |
 | `POST`   | `/api/v1/showtimes`            | Admin/Manager | Tạo suất chiếu mới kèm bảng giá (kiểm tra chống trùng phòng $\ge 15$ phút dọn phòng)                             |
@@ -289,6 +289,10 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 | `PATCH`  | `/api/v1/prices/:id`           | Admin/Manager | Điều chỉnh mức giá vé                                                                                            |
 | `GET`    | `/api/v1/reports/revenue`      | Admin/Manager | Báo cáo doanh thu (theo rạp, phim, khoảng thời gian; Manager bị giới hạn theo `cinemaId`)                        |
 | `GET`    | `/api/v1/reports/occupancy`    | Admin/Manager | Báo cáo tỷ lệ lấp đầy ghế theo suất chiếu và theo rạp                                                            |
+| `GET`    | `/api/v1/admin/products`       | Admin         | Danh sách combo bắp nước quản trị (`?page=&limit=&q=&isActive=`, `Cache-Control: no-store`)                      |
+| `POST`   | `/api/v1/admin/products`       | Admin         | Tạo mới combo bắp nước (`name`, `priceVnd`, `imageUrl`, `description`, `isActive`)                               |
+| `PATCH`  | `/api/v1/admin/products/:id`   | Admin         | Cập nhật combo hoặc bật/tắt `isActive` (không ảnh hưởng price snapshot đơn cũ)                                   |
+| `DELETE` | `/api/v1/admin/products/:id`   | Admin         | Xóa combo nếu chưa có trong `booking_items` (đã dùng trả `409 RESOURCE_IN_USE`)                                  |
 
 Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tất cả rạp đang được phân công; khi truyền `cinemaId`, rạp đó phải thuộc phạm vi phân công. Manager chưa được phân công bị từ chối với `403 FORBIDDEN_CINEMA_SCOPE`.
 

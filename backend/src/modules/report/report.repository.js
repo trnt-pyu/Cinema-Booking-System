@@ -59,7 +59,7 @@ export class ReportRepository {
     return bookingRows.map((b) => ({
       ...b,
       total_amount_vnd: Number(b.total_amount_vnd || 0),
-      tickets_sold: seatCountsByBooking[b.booking_id] || 1,
+      tickets_sold: seatCountsByBooking[b.booking_id] ?? 0,
     }));
   }
 

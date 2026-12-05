@@ -180,6 +180,8 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       expect(html).toContain('Định dạng');
       expect(html).toContain('Cụm rạp');
       expect(html).toContain('Ngày chiếu');
+      expect(html).toContain('Khung giờ');
+      expect(html).toContain('Tất cả khung giờ');
       expect(html).toContain('CGV Vincom Đồng Khởi');
     });
   });
@@ -325,6 +327,77 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       expect(priceLabels.length).toBeGreaterThan(0);
       expect(priceLabels[0].className).toContain('text-emerald-700');
       expect(priceLabels[0].className).not.toContain('text-emerald-600');
+    });
+
+    it('filters showtimes by Vietnam timeSlot (morning / afternoon / evening) on MovieDetailPage', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url) => {
+        const target = String(url);
+        if (target.includes('/movies/')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: {
+                ...FALLBACK_MOVIES[0],
+                id: '11111111-1111-4111-8111-111111111111',
+              },
+            }),
+          };
+        }
+        if (target.includes('/cinemas')) {
+          return { ok: true, json: async () => ({ data: FALLBACK_CINEMAS }) };
+        }
+        if (target.includes('/showtimes')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: [
+                {
+                  id: 'st-morning',
+                  movieId: '11111111-1111-4111-8111-111111111111',
+                  cinemaId: FALLBACK_CINEMAS[0].id,
+                  cinemaName: FALLBACK_CINEMAS[0].name,
+                  roomName: 'Phòng Sáng',
+                  startsAt: '2027-01-10T02:30:00.000Z', // 09:30 +07:00
+                  endsAt: '2027-01-10T04:30:00.000Z',
+                  status: 'on_sale',
+                  prices: [{ seatType: 'standard', amountVnd: 80000 }],
+                },
+                {
+                  id: 'st-evening',
+                  movieId: '11111111-1111-4111-8111-111111111111',
+                  cinemaId: FALLBACK_CINEMAS[0].id,
+                  cinemaName: FALLBACK_CINEMAS[0].name,
+                  roomName: 'Phòng Tối',
+                  startsAt: '2027-01-10T12:00:00.000Z', // 19:00 +07:00
+                  endsAt: '2027-01-10T14:00:00.000Z',
+                  status: 'on_sale',
+                  prices: [{ seatType: 'standard', amountVnd: 100000 }],
+                },
+              ],
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ data: [] }) };
+      }));
+
+      const user = userEvent.setup();
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={queryClient}>
+          <MemoryRouter initialEntries={['/movies/11111111-1111-4111-8111-111111111111']}>
+            <Routes>
+              <Route path="/movies/:id" element={<MovieDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      expect(await screen.findByTestId('showtime-slot-st-morning')).toBeTruthy();
+      expect(screen.getByTestId('showtime-slot-st-evening')).toBeTruthy();
+
+      await user.selectOptions(screen.getByLabelText('Khung giờ:'), 'evening');
+      expect(screen.queryByTestId('showtime-slot-st-morning')).toBeNull();
+      expect(screen.getByTestId('showtime-slot-st-evening')).toBeTruthy();
     });
   });
 });

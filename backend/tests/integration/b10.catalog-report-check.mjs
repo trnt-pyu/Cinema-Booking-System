@@ -1,0 +1,270 @@
+/**
+ * B-10: Real PostgreSQL integration tests for Admin Combo CRUD, Booking Price Snapshots,
+ * Movie timeSlot filtering / FK delete guard, and Revenue/Occupancy Reports after Payment states.
+ * Explicitly restricted to an isolated database named cinema_test.
+ * Usage: TEST_DATABASE_URL=postgres://.../cinema_test node --test tests/integration/b10.catalog-report-check.mjs
+ */
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+import knex from 'knex';
+import request from 'supertest';
+import { createApp } from '../../src/app.js';
+import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
+
+const require = createRequire(import.meta.url);
+const productCatalogMigration = require(
+  '../../db/migrations/20261206000100_b10_product_catalog_fields.cjs',
+);
+
+const connection = process.env.TEST_DATABASE_URL;
+if (!connection) throw new Error('TEST_DATABASE_URL must be set to an isolated cinema_test database');
+const parsed = new URL(connection);
+if (decodeURIComponent(parsed.pathname.substring(1)) !== 'cinema_test') {
+  throw new Error('Refusing to test B-10 integration against a database other than cinema_test');
+}
+
+const db = knex({ client: 'pg', connection, pool: { min: 0, max: 6 } });
+const rollbackSentinel = new Error('B10_MIGRATION_ROLLBACK');
+
+test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreSQL', async (t) => {
+  const tag = randomUUID();
+  const adminId = randomUUID();
+  const managerId = randomUUID();
+  const customerId = randomUUID();
+  const adminAuth = bearer({ userId: adminId, role: 'admin' });
+  const managerAuth = bearer({ userId: managerId, role: 'manager' });
+  const customerAuth = bearer({ userId: customerId, role: 'customer' });
+
+  const cleanup = {
+    bookingIds: [],
+    showtimeIds: [],
+    seatIds: [],
+    roomIds: [],
+    cinemaIds: [],
+    movieIds: [],
+    productIds: [],
+  };
+
+  t.after(async () => {
+    try {
+      if (cleanup.bookingIds.length > 0) {
+        await db('payments').whereIn('booking_id', cleanup.bookingIds).del().catch(() => {});
+        await db('booking_items').whereIn('booking_id', cleanup.bookingIds).del();
+        await db('booking_seats').whereIn('booking_id', cleanup.bookingIds).del();
+        await db('bookings').whereIn('id', cleanup.bookingIds).del();
+      }
+      if (cleanup.showtimeIds.length > 0) {
+        await db('showtime_seats').whereIn('showtime_id', cleanup.showtimeIds).del();
+        await db('prices').whereIn('showtime_id', cleanup.showtimeIds).del();
+        await db('showtimes').whereIn('id', cleanup.showtimeIds).del();
+      }
+      if (cleanup.seatIds.length > 0) {
+        await db('seats').whereIn('id', cleanup.seatIds).del();
+      }
+      if (cleanup.roomIds.length > 0) {
+        await db('rooms').whereIn('id', cleanup.roomIds).del();
+      }
+      if (cleanup.movieIds.length > 0) {
+        await db('movies').whereIn('id', cleanup.movieIds).del();
+      }
+      if (cleanup.productIds.length > 0) {
+        await db('products').whereIn('id', cleanup.productIds).del();
+      }
+      await db('user_cinemas').where({ user_id: managerId }).del().catch(() => {});
+      if (cleanup.cinemaIds.length > 0) {
+        await db('cinemas').whereIn('id', cleanup.cinemaIds).del();
+      }
+      await db('users').whereIn('id', [adminId, managerId, customerId]).del();
+    } finally {
+      await db.destroy();
+    }
+  });
+
+  // 1. Verify B-10 migration up/down roundtrip in a rolled-back transaction
+  try {
+    await db.transaction(async (trx) => {
+      await productCatalogMigration.down(trx);
+      await productCatalogMigration.up(trx);
+      const hasIsActive = await trx.schema.hasColumn('products', 'is_active');
+      const hasDescription = await trx.schema.hasColumn('products', 'description');
+      assert.equal(hasIsActive, true);
+      assert.equal(hasDescription, true);
+      throw rollbackSentinel;
+    });
+  } catch (error) {
+    if (error !== rollbackSentinel) throw error;
+  }
+
+  // 2. Seed users, cinemas, rooms, seats, movies, showtimes
+  await db('users').insert([
+    { id: adminId, email: `admin-${tag}@example.test`, password_hash: 'test', role: 'admin', email_verified: true },
+    { id: managerId, email: `mgr-${tag}@example.test`, password_hash: 'test', role: 'manager', email_verified: true },
+    { id: customerId, email: `cust-${tag}@example.test`, password_hash: 'test', role: 'customer', email_verified: true },
+  ]);
+
+  const [cinema1] = await db('cinemas').insert({ name: `B10 Cinema 1 ${tag}`, address: 'Addr 1' }).returning('*');
+  const [cinema2] = await db('cinemas').insert({ name: `B10 Cinema 2 ${tag}`, address: 'Addr 2' }).returning('*');
+  cleanup.cinemaIds.push(cinema1.id, cinema2.id);
+
+  await db('user_cinemas').insert({ user_id: managerId, cinema_id: cinema1.id });
+
+  const [room1] = await db('rooms').insert({ cinema_id: cinema1.id, name: 'Room 1' }).returning('*');
+  const [room2] = await db('rooms').insert({ cinema_id: cinema2.id, name: 'Room 2' }).returning('*');
+  cleanup.roomIds.push(room1.id, room2.id);
+
+  const [seat1] = await db('seats').insert({
+    room_id: room1.id, row_label: 'A', seat_number: 1, seat_type: 'standard',
+  }).returning('*');
+  const [seat2] = await db('seats').insert({
+    room_id: room1.id, row_label: 'A', seat_number: 2, seat_type: 'standard',
+  }).returning('*');
+  cleanup.seatIds.push(seat1.id, seat2.id);
+
+  const [movieEvening] = await db('movies').insert({
+    title: `B10 Evening ${tag}`, duration_minutes: 100, status: 'now_showing',
+  }).returning('*');
+  const [movieDraftOnly] = await db('movies').insert({
+    title: `B10 Draft ${tag}`, duration_minutes: 100, status: 'now_showing',
+  }).returning('*');
+  cleanup.movieIds.push(movieEvening.id, movieDraftOnly.id);
+
+  const [showtime1] = await db('showtimes').insert({
+    movie_id: movieEvening.id,
+    room_id: room1.id,
+    starts_at: '2027-02-01T12:30:00.000Z', // 19:30 Asia/Ho_Chi_Minh (evening)
+    ends_at: '2027-02-01T14:10:00.000Z',
+    status: 'on_sale',
+  }).returning('*');
+  const [showtimeDraft] = await db('showtimes').insert({
+    movie_id: movieDraftOnly.id,
+    room_id: room1.id,
+    starts_at: '2027-02-01T12:30:00.000Z',
+    ends_at: '2027-02-01T14:10:00.000Z',
+    status: 'draft',
+  }).returning('*');
+  cleanup.showtimeIds.push(showtime1.id, showtimeDraft.id);
+
+  await db('prices').insert({ showtime_id: showtime1.id, seat_type: 'standard', amount_vnd: 90000 });
+  await db('showtime_seats').insert([
+    { showtime_id: showtime1.id, seat_id: seat1.id, status: 'available' },
+    { showtime_id: showtime1.id, seat_id: seat2.id, status: 'available' },
+  ]);
+
+  const app = createApp({ database: db });
+  app.locals.jwtSecret = TEST_JWT_SECRET;
+  app.locals.bookingAccessTokenSecret = 'b10-integration-booking-secret-32-bytes';
+
+  // 3. Admin Combo CRUD & Public active filter
+  const createComboRes = await request(app)
+    .post('/api/v1/admin/products')
+    .set('Authorization', adminAuth)
+    .send({ name: `B10 Combo ${tag}`, priceVnd: 75000, description: '1 bap + 1 nuoc' });
+  assert.equal(createComboRes.status, 201);
+  const comboId = createComboRes.body.data.productId;
+  cleanup.productIds.push(comboId);
+
+  const publicProductsRes = await request(app).get('/api/v1/products');
+  assert.equal(publicProductsRes.status, 200);
+  const foundPublic = publicProductsRes.body.data.find((p) => p.productId === comboId);
+  assert.ok(foundPublic);
+  assert.deepEqual(Object.keys(foundPublic).sort(), ['imageUrl', 'name', 'priceVnd', 'productId']);
+
+  // Create booking with combo -> snapshots 75000
+  const bookingRes = await request(app)
+    .post('/api/v1/bookings')
+    .set('Authorization', customerAuth)
+    .set('Idempotency-Key', `b10-bk-${tag}`)
+    .send({
+      showtimeId: showtime1.id,
+      seatIds: [seat1.id],
+      combos: [{ productId: comboId, quantity: 1 }],
+    });
+  assert.equal(bookingRes.status, 201);
+  const bookingId = bookingRes.body.data.bookingId;
+  cleanup.bookingIds.push(bookingId);
+  assert.equal(bookingRes.body.data.totalAmountVnd, 165000);
+
+  // Update combo price -> existing booking_items snapshot stays 75000
+  const updateComboRes = await request(app)
+    .patch(`/api/v1/admin/products/${comboId}`)
+    .set('Authorization', adminAuth)
+    .send({ priceVnd: 95000 });
+  assert.equal(updateComboRes.status, 200);
+  const itemRow = await db('booking_items').where({ booking_id: bookingId, product_id: comboId }).first();
+  assert.equal(Number(itemRow.unit_price_vnd), 75000);
+
+  // Deleting referenced combo -> 409 RESOURCE_IN_USE
+  const deleteUsedCombo = await request(app)
+    .delete(`/api/v1/admin/products/${comboId}`)
+    .set('Authorization', adminAuth);
+  assert.equal(deleteUsedCombo.status, 409);
+  assert.equal(deleteUsedCombo.body.error.code, 'RESOURCE_IN_USE');
+
+  // Disabling combo hides from public /products and rejects new booking
+  const deactivateRes = await request(app)
+    .patch(`/api/v1/admin/products/${comboId}`)
+    .set('Authorization', adminAuth)
+    .send({ isActive: false });
+  assert.equal(deactivateRes.status, 200);
+
+  const publicAfterDisable = await request(app).get('/api/v1/products');
+  assert.equal(publicAfterDisable.body.data.some((p) => p.productId === comboId), false);
+
+  const inactiveBookingRes = await request(app)
+    .post('/api/v1/bookings')
+    .set('Authorization', customerAuth)
+    .set('Idempotency-Key', `b10-bk-disabled-${tag}`)
+    .send({
+      showtimeId: showtime1.id,
+      seatIds: [seat2.id],
+      combos: [{ productId: comboId, quantity: 1 }],
+    });
+  assert.equal(inactiveBookingRes.status, 404);
+  assert.equal(inactiveBookingRes.body.error.code, 'PRODUCT_NOT_FOUND');
+
+  // 4. Movie timeSlot filter & FK delete guard
+  const eveningMovies = await request(app).get(`/api/v1/movies?cinemaId=${cinema1.id}&timeSlot=evening`);
+  assert.equal(eveningMovies.status, 200);
+  assert.equal(eveningMovies.body.data.some((m) => m.id === movieEvening.id), true);
+  assert.equal(eveningMovies.body.data.some((m) => m.id === movieDraftOnly.id), false);
+
+  const morningMovies = await request(app).get(`/api/v1/movies?cinemaId=${cinema1.id}&timeSlot=morning`);
+  assert.equal(morningMovies.status, 200);
+  assert.equal(morningMovies.body.data.some((m) => m.id === movieEvening.id), false);
+
+  const deleteMovieWithShowtime = await request(app)
+    .delete(`/api/v1/movies/${movieEvening.id}`)
+    .set('Authorization', adminAuth);
+  assert.equal(deleteMovieWithShowtime.status, 409);
+  assert.equal(deleteMovieWithShowtime.body.error.code, 'RESOURCE_IN_USE');
+
+  // 5. Reports only count confirmed bookings and enforce Manager scope
+  await db('bookings').where({ id: bookingId }).update({ status: 'confirmed' });
+  const cancelledId = randomUUID();
+  cleanup.bookingIds.push(cancelledId);
+  await db('bookings').insert({
+    id: cancelledId,
+    reference_code: `B10C-${tag.slice(0, 8)}`,
+    showtime_id: showtime1.id,
+    user_id: customerId,
+    status: 'cancelled',
+    total_amount_vnd: 90000,
+    expires_at: new Date(Date.now() + 600000),
+  });
+
+  const mgrAllowedReport = await request(app)
+    .get(`/api/v1/reports/revenue?movieId=${movieEvening.id}`)
+    .set('Authorization', managerAuth);
+  assert.equal(mgrAllowedReport.status, 200);
+  assert.equal(mgrAllowedReport.body.data.summary.confirmedBookings, 1);
+  assert.equal(mgrAllowedReport.body.data.summary.totalRevenueVnd, 165000);
+  assert.equal(mgrAllowedReport.body.data.summary.ticketsSold, 1);
+
+  const mgrDeniedReport = await request(app)
+    .get(`/api/v1/reports/revenue?cinemaId=${cinema2.id}`)
+    .set('Authorization', managerAuth);
+  assert.equal(mgrDeniedReport.status, 403);
+  assert.equal(mgrDeniedReport.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
+});

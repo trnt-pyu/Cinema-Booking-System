@@ -43,6 +43,16 @@ function handleError(res, error) {
     });
   }
 
+  if (error.code === 'RESOURCE_IN_USE' || error.status === 409) {
+    return res.status(409).json({
+      error: {
+        code: 'RESOURCE_IN_USE',
+        message: error.message || 'Tài nguyên đang được sử dụng.',
+        details: null,
+      },
+    });
+  }
+
   logModuleError(res.req, 'movie_module_failure');
   return res.status(500).json({
     error: {
