@@ -385,3 +385,5 @@ Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đ�
 - Khi làm mới định kỳ thất bại và phiên bị hủy, UUID cũng bị xóa.
 - Sau khi đăng nhập hoặc khôi phục, sessionStorage chỉ chứa UUID tài khoản và cả hai loại bộ nhớ trình duyệt đều không chứa access token.
 - Trang được bảo vệ hiển thị trạng thái chờ khi khôi phục. Nếu phiên hợp lệ, URL vẫn giữ nguyên. Nếu trở về Guest, trang đăng nhập nhận đường dẫn ban đầu qua `state.from`.
+
+Kết quả (local, trên `main` `92900f6`, ngày 2026-12-06): frontend lint đạt; `npx vitest run` 165/165 (thêm 11 test, trước là 154); `npm run build` thành công. Chạy với backend và PostgreSQL 17 thật bằng Chrome headless: 20/20 kiểm tra đạt, gồm reload giữ phiên với đúng một lần refresh, cookie hết hạn về Guest không lặp request, hai tab reload cùng lúc không làm hỏng chuỗi xoay vòng, và không có token trong `sessionStorage`/`localStorage`. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/session-recovery](evidence/A-11/session-recovery/README.md).
