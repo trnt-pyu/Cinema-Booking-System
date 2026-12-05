@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { logger, safeErrorMetadata } from '../../config/security-logger.js';
 
 const PAYMENT_COLUMNS = [
   'id',
@@ -97,7 +98,12 @@ function toConfirmationPayload(payment) {
   };
 }
 
-async function confirmWithCore(coreClient, payload, eventId) {
+async function confirmWithCore(
+  coreClient,
+  payload,
+  eventId,
+  outboundHeaders,
+) {
   if (!coreClient || typeof coreClient.confirmPayment !== 'function') {
     throw new PaymentServiceError(
       'CORE_CONFIRMATION_UNAVAILABLE',
@@ -106,7 +112,10 @@ async function confirmWithCore(coreClient, payload, eventId) {
     );
   }
   try {
-    const confirmation = await coreClient.confirmPayment(payload, { eventId });
+    const confirmation = await coreClient.confirmPayment(payload, {
+      eventId,
+      outboundHeaders,
+    });
     const expectedStatus = payload.status === 'succeeded' ? 'confirmed' : 'cancelled';
     if (
       confirmation?.bookingId !== payload.bookingId
@@ -162,7 +171,12 @@ async function markSimulatedRefund(database, payment, reason, leaseToken) {
   });
 }
 
-export async function reconcilePaymentConfirmation(database, coreClient, paymentId) {
+export async function reconcilePaymentConfirmation(
+  database,
+  coreClient,
+  paymentId,
+  { outboundHeaders } = {},
+) {
   const lease = await database.transaction(async (trx) => {
     const now = await trx.select(trx.raw('clock_timestamp() as now')).first();
     const outbox = await trx('payment_confirmation_outbox')
@@ -204,7 +218,12 @@ export async function reconcilePaymentConfirmation(database, coreClient, payment
   }
 
   try {
-    await confirmWithCore(coreClient, lease.payload, lease.eventId);
+    await confirmWithCore(
+      coreClient,
+      lease.payload,
+      lease.eventId,
+      outboundHeaders,
+    );
     await database('payment_confirmation_outbox')
       .where({
         payment_id: paymentId,
@@ -267,14 +286,28 @@ export async function reconcilePendingPaymentConfirmations(database, coreClient,
     try {
       await reconcilePaymentConfirmation(database, coreClient, row.payment_id);
     } catch (error) {
-      console.error('PAYMENT_RECONCILIATION_RETRY', error?.code || 'UNKNOWN');
+      logger.warn(
+        {
+          event: 'payment_reconciliation_retry',
+          ...safeErrorMetadata(error),
+        },
+        'payment reconciliation retry',
+      );
     }
   }
 }
 
 export async function processSimulatedPayment(
   database,
-  { bookingId, idempotencyKey, paymentMethod, simulateOutcome, actor, coreClient },
+  {
+    bookingId,
+    idempotencyKey,
+    paymentMethod,
+    simulateOutcome,
+    actor,
+    coreClient,
+    outboundHeaders,
+  },
 ) {
   assertUuid(bookingId, 'INVALID_BOOKING_ID');
   bookingId = bookingId.toLowerCase();
@@ -299,12 +332,15 @@ export async function processSimulatedPayment(
     .first(['id']);
   let booking;
   try {
-    booking = await coreClient.checkBookingPaymentAccess({
-      bookingId,
-      operation: existingByKey ? 'access' : 'process',
-      ...(existingByKey ? {} : { simulateOutcome }),
-      actor,
-    });
+    booking = await coreClient.checkBookingPaymentAccess(
+      {
+        bookingId,
+        operation: existingByKey ? 'access' : 'process',
+        ...(existingByKey ? {} : { simulateOutcome }),
+        actor,
+      },
+      { outboundHeaders },
+    );
   } catch (error) {
     if (
       !existingByKey
@@ -314,11 +350,14 @@ export async function processSimulatedPayment(
         .where({ idempotency_key: idempotencyKey })
         .first(['id']);
       if (racedPayment) {
-        booking = await coreClient.checkBookingPaymentAccess({
-          bookingId,
-          operation: 'access',
-          actor,
-        });
+        booking = await coreClient.checkBookingPaymentAccess(
+          {
+            bookingId,
+            operation: 'access',
+            actor,
+          },
+          { outboundHeaders },
+        );
       } else {
         throw error;
       }
@@ -425,7 +464,9 @@ export async function processSimulatedPayment(
   });
 
   if (shouldConfirm) {
-    await reconcilePaymentConfirmation(database, coreClient, payment.id);
+    await reconcilePaymentConfirmation(database, coreClient, payment.id, {
+      outboundHeaders,
+    });
   }
   const [currentPayment, confirmation] = await Promise.all([
     database('payments').where({ id: payment.id }).first(),
@@ -437,7 +478,7 @@ export async function processSimulatedPayment(
 export async function getPaymentResult(
   database,
   coreClient,
-  { bookingId, userId, authVersion },
+  { bookingId, userId, authVersion, outboundHeaders },
 ) {
   assertUuid(bookingId, 'INVALID_BOOKING_ID');
   if (!coreClient || typeof coreClient.checkBookingPaymentAccess !== 'function') {
@@ -447,11 +488,14 @@ export async function getPaymentResult(
       503,
     );
   }
-  await coreClient.checkBookingPaymentAccess({
-    bookingId,
-    operation: 'access',
-    actor: { type: 'customer', userId, authVersion },
-  });
+  await coreClient.checkBookingPaymentAccess(
+    {
+      bookingId,
+      operation: 'access',
+      actor: { type: 'customer', userId, authVersion },
+    },
+    { outboundHeaders },
+  );
 
   const payment = await database('payments')
     .where({ booking_id: bookingId })

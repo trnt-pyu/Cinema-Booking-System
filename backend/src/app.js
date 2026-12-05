@@ -1,6 +1,19 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import {
+  captureRouterErrors,
+  logger as defaultLogger,
+  requestLogging,
+  safeErrorMetadata,
+} from './config/security-logger.js';
+import {
+  coreApiLimiter,
+  corsOptions,
+  createRateLimiter,
+  trustedOrigin,
+} from './middleware/api-hardening.js';
+import { loadProxyPolicy, publicAuthGate } from './middleware/proxy-policy.js';
 
 import { authRouter } from './modules/auth/auth.routes.js';
 import { userRouter } from './modules/user/user.routes.js';
@@ -14,7 +27,13 @@ import { ticketRouter } from './modules/ticket/ticket.routes.js';
 import { checkinNoStore } from './modules/ticket/ticket.checkin.controller.js';
 import { reportRouter } from './modules/report/report.routes.js';
 
-export function createApp({ database, helmetOptions } = {}) {
+export function createApp({
+  database,
+  helmetOptions,
+  logger = defaultLogger,
+  securityOptions = {},
+  proxyEnv = process.env,
+} = {}) {
   const app = express();
 
   app.locals.db = database;
@@ -24,6 +43,9 @@ export function createApp({ database, helmetOptions } = {}) {
   }
 
   app.disable('x-powered-by');
+  const proxy = loadProxyPolicy(proxyEnv);
+  app.set('trust proxy', proxy.trust);
+  app.use(requestLogging(logger));
   // Staging supplies its own outer Helmet policy; all other callers retain defaults.
   if (helmetOptions !== false) app.use(helmet(helmetOptions));
   // D-07 cache policy must also cover requests rejected before route authentication.
@@ -33,8 +55,46 @@ export function createApp({ database, helmetOptions } = {}) {
     '/api/v1/showtimes/:id/attendees',
   ], checkinNoStore);
   app.use(['/api/v1/admin/users', '/api/v1/users/me'], (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-  app.use(cors({ origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173', credentials: true }));
-  app.use(paymentConfirmationRouter);
+  app.use((_req, res, next) => { res.vary('Origin'); next(); });
+  app.use(cors(corsOptions(trustedOrigin(proxyEnv))));
+  app.use('/api/v1/auth', publicAuthGate(proxy));
+  app.use('/api/v1', coreApiLimiter(securityOptions.api));
+  app.post(
+    '/api/v1/auth/login',
+    createRateLimiter({
+      limit: 30,
+      windowMs: 15 * 60 * 1000,
+      ...securityOptions.login,
+    }),
+  );
+  app.post(
+    '/api/v1/auth/register',
+    createRateLimiter({
+      limit: 5,
+      windowMs: 15 * 60 * 1000,
+      ...securityOptions.register,
+    }),
+  );
+  app.post(
+    '/api/v1/auth/verify-email',
+    createRateLimiter({
+      limit: 10,
+      windowMs: 15 * 60 * 1000,
+      ...securityOptions.verifyEmail,
+    }),
+  );
+  app.post(
+    '/api/v1/bookings',
+    createRateLimiter({
+      limit: 20,
+      windowMs: 60000,
+      ...securityOptions.booking,
+    }),
+  );
+  app.use(
+    '/internal/v1',
+    captureRouterErrors(paymentConfirmationRouter, '/internal/v1'),
+  );
   app.use(express.json({ limit: '100kb' }));
   // The parser may attach the raw body and credential-bearing messages to errors.
   // Return a fixed response without logging any part of the parser error/request.
@@ -46,6 +106,10 @@ export function createApp({ database, helmetOptions } = {}) {
     if (error?.type === 'entity.too.large') {
       res.set('Cache-Control', 'no-store');
       return res.status(413).json({ error: { code: 'PAYLOAD_TOO_LARGE', message: 'Dữ liệu gửi lên quá lớn.', details: null } });
+    }
+    if (error?.type === 'charset.unsupported' || error?.type === 'encoding.unsupported') {
+      res.set('Cache-Control', 'no-store');
+      return res.status(415).json({ error: { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Định dạng dữ liệu không được hỗ trợ.', details: null } });
     }
     return next(error);
   });
@@ -67,15 +131,15 @@ export function createApp({ database, helmetOptions } = {}) {
   });
 
   const api = express.Router();
-  api.use('/auth', authRouter);
-  api.use(userRouter);
-  api.use(adminUserRouter);
-  api.use(cinemaRouter);
-  api.use(movieRouter);
-  api.use(showtimeRouter);
-  api.use(bookingRouter);
-  api.use(ticketRouter);
-  api.use(reportRouter);
+  api.use('/auth', captureRouterErrors(authRouter, '/api/v1/auth'));
+  api.use(captureRouterErrors(userRouter, '/api/v1'));
+  api.use(captureRouterErrors(adminUserRouter, '/api/v1'));
+  api.use(captureRouterErrors(cinemaRouter, '/api/v1'));
+  api.use(captureRouterErrors(movieRouter, '/api/v1'));
+  api.use(captureRouterErrors(showtimeRouter, '/api/v1'));
+  api.use(captureRouterErrors(bookingRouter, '/api/v1'));
+  api.use(captureRouterErrors(ticketRouter, '/api/v1'));
+  api.use(captureRouterErrors(reportRouter, '/api/v1'));
   app.use('/api/v1', api);
 
   app.use((_req, res) => {
@@ -88,11 +152,10 @@ export function createApp({ database, helmetOptions } = {}) {
     }
     res.set('Cache-Control', 'no-store');
     // Never serialize raw errors, SQL, request bodies, OTP, QR, JWT or secrets.
-    if (req.log?.error) {
-      req.log.error({ event: 'request_failed' }, 'unexpected request failure');
-    } else {
-      console.error('Request failed:', error?.name || 'INTERNAL_SERVER_ERROR');
-    }
+    (req.log || logger).error(
+      { event: 'request_failed', ...safeErrorMetadata(error) },
+      'unexpected request failure',
+    );
     res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null } });
   });
   return app;

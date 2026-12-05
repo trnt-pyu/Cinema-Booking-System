@@ -3,6 +3,7 @@ import {
   processInternalRefund,
   PaymentServiceError,
 } from './payment.service.js';
+import { logModuleError } from '../../config/security-logger.js';
 
 const refundSchema = z.object({
   paymentId: z.uuid(),
@@ -51,7 +52,7 @@ export async function internalRefundHandler(req, res) {
         },
       });
     }
-    console.error('Refund request failed:', error?.name || 'INTERNAL_SERVER_ERROR');
+    logModuleError(req, 'payment_refund_request_failure');
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể xử lý yêu cầu hoàn tiền.', details: null },
     });

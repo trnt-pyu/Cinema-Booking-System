@@ -11,7 +11,7 @@ import {
 export const paymentConfirmationRouter = Router();
 
 paymentConfirmationRouter.patch(
-  '/internal/v1/bookings/:id/payment-result',
+  '/bookings/:id/payment-result',
   requirePaymentInternalApiKey,
   readPaymentResultBytes,
   requireInternalSignature,
@@ -20,7 +20,7 @@ paymentConfirmationRouter.patch(
 );
 
 paymentConfirmationRouter.post(
-  '/internal/v1/bookings/:id/payment-access',
+  '/bookings/:id/payment-access',
   requirePaymentInternalApiKey,
   readPaymentResultBytes,
   requireInternalSignature,

@@ -6,6 +6,7 @@ import {
   idempotencyKeySchema,
 } from './booking.schema.js';
 import { validationDetails } from '../../utils/validation.js';
+import { logModuleError } from '../../config/security-logger.js';
 
 function getCustomer(req) {
   if (!req.user) return null;
@@ -28,13 +29,8 @@ function sendBookingError(res, error) {
   return null;
 }
 
-function logUnexpectedBookingError(event, error, req) {
-  const details = { event, errorName: error?.name || 'INTERNAL_SERVER_ERROR' };
-  if (req.log?.error) {
-    req.log.error(details, event);
-  } else {
-    console.error(event, details);
-  }
+function logUnexpectedBookingError(event, _error, req) {
+  logModuleError(req, event);
 }
 
 function createBookingRepository(req) {

@@ -1,35 +1,18 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import {
+  paymentLogger as defaultLogger,
+  captureRouterErrors,
+  requestLogging,
+  safeErrorMetadata,
+} from './config/security-logger.js';
+import { corsOptions, trustedOrigin } from './middleware/api-hardening.js';
+import { loadProxyPolicy } from './middleware/proxy-policy.js';
 import { paymentRouter } from './modules/payment/payment.routes.js';
 import { paymentRefundRouter } from './modules/payment/payment.refund.routes.js';
 
-export function trustedPaymentOrigin(env = process.env) {
-  const value = env.FRONTEND_ORIGIN
-    || (env.NODE_ENV === 'production' ? '' : 'http://localhost:5173');
-  let url;
-  try {
-    url = new URL(value);
-  } catch {
-    throw new Error('Invalid FRONTEND_ORIGIN');
-  }
-  if (
-    !['http:', 'https:'].includes(url.protocol)
-    || value !== url.origin
-  ) {
-    throw new Error('Invalid FRONTEND_ORIGIN');
-  }
-  const stagingLoopback = env.STAGING_LOCAL === 'true'
-    && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  if (
-    env.NODE_ENV === 'production'
-    && url.protocol !== 'https:'
-    && !stagingLoopback
-  ) {
-    throw new Error('Production FRONTEND_ORIGIN requires HTTPS');
-  }
-  return url.origin;
-}
+export const trustedPaymentOrigin = trustedOrigin;
 
 export function createPaymentApp({
   database,
@@ -38,6 +21,8 @@ export function createPaymentApp({
   bookingAccessTokenSecret,
   paymentSimulatorEnabled,
   internalApiKey,
+  logger = defaultLogger,
+  proxyEnv = process.env,
 } = {}) {
   const app = express();
   app.locals.db = database;
@@ -48,12 +33,10 @@ export function createPaymentApp({
   app.locals.internalApiKey = internalApiKey;
 
   app.disable('x-powered-by');
+  app.set('trust proxy', loadProxyPolicy(proxyEnv).trust);
+  app.use(requestLogging(logger));
   app.use(helmet());
-  app.use(cors({
-    origin: trustedPaymentOrigin(),
-    credentials: true,
-    exposedHeaders: ['X-Request-Id', 'Retry-After'],
-  }));
+  app.use(cors(corsOptions(trustedPaymentOrigin(proxyEnv))));
   app.use(express.json({ limit: '100kb' }));
   app.use((error, _req, res, next) => {
     if (error?.type === 'entity.parse.failed') {
@@ -68,9 +51,18 @@ export function createPaymentApp({
         error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large.', details: null },
       });
     }
+    if (error?.type === 'charset.unsupported' || error?.type === 'encoding.unsupported') {
+      res.set('Cache-Control', 'no-store');
+      return res.status(415).json({
+        error: { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Unsupported media type.', details: null },
+      });
+    }
     return next(error);
   });
-  app.use(paymentRefundRouter);
+  app.use(
+    '/internal/v1',
+    captureRouterErrors(paymentRefundRouter, '/internal/v1'),
+  );
 
   app.get('/api/v1/health', (_req, res) => {
     res.json({ status: 'ok', service: 'cinema-payment', phase: 'foundation' });
@@ -88,7 +80,7 @@ export function createPaymentApp({
   });
 
   const api = express.Router();
-  api.use(paymentRouter);
+  api.use(captureRouterErrors(paymentRouter, '/api/v1'));
   app.use('/api/v1', api);
   app.use((_req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -106,11 +98,10 @@ export function createPaymentApp({
       return;
     }
     res.set('Cache-Control', 'no-store');
-    if (req.log?.error) {
-      req.log.error({ event: 'payment_request_failed' }, 'unexpected payment request failure');
-    } else {
-      console.error('Payment request failed:', error?.name || 'INTERNAL_SERVER_ERROR');
-    }
+    (req.log || logger).error(
+      { event: 'payment_request_failed', ...safeErrorMetadata(error) },
+      'unexpected payment request failure',
+    );
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
     });

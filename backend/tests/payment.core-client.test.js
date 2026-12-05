@@ -67,14 +67,17 @@ describe('Core payment-result client', () => {
       `http://core.test/internal/v1/bookings/${payment.bookingId}/payment-result`,
       expect.objectContaining({
         method: 'PATCH',
-        headers: {
+        headers: expect.objectContaining({
           'Content-Type': 'application/json',
           'X-Internal-Api-Key': 'internal-test-key',
           'X-Internal-Source': 'payment-service',
           'X-Internal-Event-Id': payment.paymentId,
           'X-Internal-Timestamp': expect.stringMatching(/^\d{10}$/),
           'X-Internal-Signature': expect.stringMatching(/^[a-f0-9]{64}$/),
-        },
+          'X-Request-Id': expect.stringMatching(
+            /^[0-9a-f]{8}-[0-9a-f-]{27}$/i,
+          ),
+        }),
       }),
     );
     expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual(payment);

@@ -4,6 +4,7 @@ import {
   PaymentServiceError,
   processSimulatedPayment,
 } from './payment.service.js';
+import { logModuleError, outboundRequestIdHeaders } from '../../config/security-logger.js';
 
 const processPaymentSchema = z.object({
   bookingId: z.uuid(),
@@ -24,7 +25,7 @@ function sendError(res, status, code, message, details = null) {
   return res.status(status).json({ error: { code, message, details } });
 }
 
-function handleError(_req, res, error) {
+function handleError(req, res, error) {
   if (error instanceof PaymentServiceError) {
     const messages = {
       CORE_CONFIRMATION_UNAVAILABLE: 'Dịch vụ xác nhận thanh toán tạm không khả dụng.',
@@ -41,7 +42,7 @@ function handleError(_req, res, error) {
       messages[error.code] || error.message,
     );
   }
-  console.error('Payment request failed:', error?.name || 'INTERNAL_SERVER_ERROR');
+  logModuleError(req, 'payment_request_failure');
   return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Không thể xử lý yêu cầu thanh toán.');
 }
 
@@ -75,6 +76,7 @@ export async function processPaymentHandler(req, res) {
       idempotencyKey: idempotencyKey.data,
       actor: req.paymentActor,
       coreClient: req.app.locals.coreClient,
+      outboundHeaders: outboundRequestIdHeaders(req),
     });
     return res.status(200).json(result);
   } catch (error) {
@@ -99,6 +101,7 @@ export async function getPaymentResultHandler(req, res) {
       bookingId: bookingId.data,
       userId: req.paymentActor.userId,
       authVersion: req.paymentActor.authVersion,
+      outboundHeaders: outboundRequestIdHeaders(req),
     });
     return res.status(200).json(result);
   } catch (error) {

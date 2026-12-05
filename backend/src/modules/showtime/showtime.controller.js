@@ -87,7 +87,7 @@ function handleError(res, error) {
     });
   }
 
-  console.error('Showtime module error:', error);
+  logModuleError(res.req, 'showtime_module_failure');
   return res.status(500).json({
     error: {
       code: 'INTERNAL_SERVER_ERROR',
@@ -241,3 +241,4 @@ export async function updatePriceHandler(req, res) {
     return handleError(res, error);
   }
 }
+import { logModuleError } from '../../config/security-logger.js';

@@ -13,6 +13,7 @@ import {
   requireInternalApiKey,
   verifySignedEvent,
 } from '../../security/internal-security.js';
+import { logModuleError } from '../../config/security-logger.js';
 
 const paymentResultSchema = z.object({
   paymentId: z.uuid(),
@@ -94,7 +95,7 @@ export function requireInternalSignature(req, res, next) {
       timestamp: req.get('X-Internal-Timestamp'),
       signature: req.get('X-Internal-Signature'),
       method: req.method,
-      path: req.path,
+      path: `${req.baseUrl}${req.path}`,
       rawBody: req.rawBody,
     });
     if (event.source !== 'payment-service') {
@@ -170,7 +171,7 @@ export async function paymentResultHandler(req, res) {
     if (error instanceof PaymentConfirmationError) {
       return sendError(res, error.status, error.code, error.message);
     }
-    console.error('Payment result processing failed:', error?.name || 'INTERNAL_SERVER_ERROR');
+    logModuleError(req, 'payment_result_processing_failure');
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Payment result could not be processed.');
   }
 }
@@ -193,7 +194,7 @@ export async function paymentAccessHandler(req, res) {
     if (error instanceof PaymentConfirmationError) {
       return sendError(res, error.status, error.code, error.message);
     }
-    console.error('Payment access validation failed:', error?.name || 'INTERNAL_SERVER_ERROR');
+    logModuleError(req, 'payment_access_validation_failure');
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Payment access could not be validated.');
   }
 }

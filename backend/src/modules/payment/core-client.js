@@ -1,6 +1,7 @@
 import { PaymentServiceError } from './payment.service.js';
 import { signInternalRequest } from './internal-signing.js';
 import { randomUUID } from 'node:crypto';
+import { outboundRequestIdHeaders } from '../../config/security-logger.js';
 
 export function createCorePaymentClient({
   baseUrl = process.env.CORE_SERVICE_URL,
@@ -9,7 +10,13 @@ export function createCorePaymentClient({
   fetchImpl = globalThis.fetch,
   timeoutMs = 5000,
 } = {}) {
-  async function signedRequest(method, path, eventId, payload) {
+  async function signedRequest(
+    method,
+    path,
+    eventId,
+    payload,
+    requestHeaders = outboundRequestIdHeaders(),
+  ) {
     if (!baseUrl || !internalApiKey || !internalSigningSecret) {
       throw new PaymentServiceError(
         'CORE_CONFIRMATION_UNAVAILABLE',
@@ -41,6 +48,7 @@ export function createCorePaymentClient({
           'X-Internal-Event-Id': eventId,
           'X-Internal-Timestamp': timestamp,
           'X-Internal-Signature': signature,
+          ...requestHeaders,
         },
         body,
       });
@@ -74,7 +82,7 @@ export function createCorePaymentClient({
   }
 
   return {
-    async confirmPayment(paymentResult) {
+    async confirmPayment(paymentResult, options = {}) {
       const eventId = paymentResult.eventId;
       if (!eventId || eventId !== paymentResult.paymentId) {
         throw new PaymentServiceError(
@@ -84,12 +92,24 @@ export function createCorePaymentClient({
         );
       }
       const path = '/internal/v1/bookings/' + paymentResult.bookingId + '/payment-result';
-      return signedRequest('PATCH', path, eventId, paymentResult);
+      return signedRequest(
+        'PATCH',
+        path,
+        eventId,
+        paymentResult,
+        options.outboundHeaders,
+      );
     },
 
-    async checkBookingPaymentAccess(access) {
+    async checkBookingPaymentAccess(access, options = {}) {
       const path = '/internal/v1/bookings/' + access.bookingId + '/payment-access';
-      return signedRequest('POST', path, randomUUID(), access);
+      return signedRequest(
+        'POST',
+        path,
+        randomUUID(),
+        access,
+        options.outboundHeaders,
+      );
     },
   };
 }
