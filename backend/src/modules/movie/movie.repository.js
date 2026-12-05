@@ -40,7 +40,8 @@ export class MovieRepository {
       query.whereExists(function () {
         const sub = this.select('*')
           .from('showtimes')
-          .whereRaw('showtimes.movie_id = movies.id');
+          .whereRaw('showtimes.movie_id = movies.id')
+          .where('showtimes.status', 'on_sale');
 
         if (cinemaId) {
           sub.join('rooms', 'rooms.id', 'showtimes.room_id')

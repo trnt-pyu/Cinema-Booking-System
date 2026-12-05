@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { getMovies, getCinemas } from './movie.api.js';
+import { getMovies, getCinemas, getCinemaById } from './movie.api.js';
 import { MovieCard } from './MovieCard.jsx';
 import { MovieFilters } from './MovieFilters.jsx';
 import { MovieSearchBar } from './MovieSearchBar.jsx';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function MovieListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -82,11 +84,30 @@ export function MovieListPage() {
   });
 
   // Query Cinemas
-  const { data: cinemas = [] } = useQuery({
+  const { data: cinemas = [], isLoading: isCinemasLoading } = useQuery({
     queryKey: ['cinemas'],
     queryFn: getCinemas,
     staleTime: 5 * 60 * 1000,
   });
+
+  const hasValidCinemaId = UUID_REGEX.test(filters.cinemaId);
+  const missingCinemaFromList = Boolean(
+    hasValidCinemaId && !isCinemasLoading && !cinemas.some((c) => c.id === filters.cinemaId)
+  );
+
+  const { data: extraCinema } = useQuery({
+    queryKey: ['cinema', filters.cinemaId],
+    queryFn: () => getCinemaById(filters.cinemaId),
+    enabled: missingCinemaFromList,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const mergedCinemas = useMemo(() => {
+    if (!extraCinema || cinemas.some((c) => c.id === extraCinema.id)) {
+      return cinemas;
+    }
+    return [...cinemas, extraCinema];
+  }, [cinemas, extraCinema]);
 
   const movies = moviesResponse?.data || [];
   const pagination = moviesResponse?.pagination || { page: 1, limit: 8, total: movies.length, totalPages: 1 };
@@ -127,7 +148,7 @@ export function MovieListPage() {
       <MovieFilters
         filters={filters}
         onChange={setFilters}
-        cinemas={cinemas}
+        cinemas={mergedCinemas}
       />
 
       {/* Results Header */}
