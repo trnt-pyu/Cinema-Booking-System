@@ -180,12 +180,22 @@ export class BookingRepository {
           if (existing.status !== 'pending') {
             throw new BookingError(409, 'BOOKING_NOT_PENDING', 'Booking không còn trong thời gian giữ ghế.');
           }
+          const replayShowtime = await trx('showtimes')
+            .where({ id: existing.showtime_id })
+            .first(['status', 'starts_at']);
+          const { now: checkedAt } = await trx.select(trx.raw('clock_timestamp() as now')).first();
+          if (
+            !replayShowtime
+            || replayShowtime.status !== 'on_sale'
+            || new Date(replayShowtime.starts_at) <= checkedAt
+          ) {
+            throw new BookingError(409, 'SHOWTIME_NOT_OPEN', 'Suất chiếu không mở để đặt vé.');
+          }
           const heldSeats = await trx('showtime_seats')
             .where({ held_by_booking_id: existing.id, status: 'held' })
             .forUpdate()
             .orderBy('id', 'asc')
             .select(['seat_id', 'showtime_id', 'hold_expires_at']);
-          const { now: checkedAt } = await trx.select(trx.raw('clock_timestamp() as now')).first();
           if (
             heldSeats.length !== uniqueSeatIds.length
             || heldSeats.some((seat) => (
