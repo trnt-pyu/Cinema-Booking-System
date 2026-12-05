@@ -3,7 +3,7 @@
 Phạm vi: các yêu cầu thuộc Role A (Auth, Cinema, RBAC, Shared UI, kiến trúc frontend) theo Issue #123 (S-07). Role B điều phối ma trận chung và gộp phần này vào đó.
 
 ## Nguồn và giới hạn
-- Nguồn yêu cầu là bản tổng hợp của nhóm: [requirements.md](requirements.md) (các mục §3, §4, §6, §7) và tab "01 - Requirement & Use case" trong Google Docs. **Đề bài gốc của giảng viên không có trong repository hay Google Docs**, nên chưa đối chiếu được từng dòng với đề gốc. Khi có đề gốc, cần rà lại ma trận này với mục 1 đến 4 của đề.
+- Nguồn yêu cầu là các tài liệu của nhóm: [requirements.md](requirements.md) (các mục §3, §4, §6, §7), tab "01 - Requirement & Use case" trong Google Docs `Cinema_Booking_Project_Website`, và tài liệu phân chia role `[WEB APP DEV] CINEMA TICKET BOOKING SYSTEM` (tab "PHÂN CHIA ROLE", dùng cho mục 7). **Đề bài gốc của giảng viên không có trong repository hay hai tài liệu trên**, nên chưa đối chiếu được từng dòng với đề gốc. Khi có đề gốc, cần rà lại ma trận này với mục 1 đến 4 của đề.
 - ID dùng `RA-xx` (Role A). Cột "Mục" trỏ tới `requirements.md`.
 - Mọi yêu cầu dưới đây là **bắt buộc** (Mandatory) theo `requirements.md`, trừ khi ghi khác.
 - Tested commit: các lần chạy được thực hiện ngày 2026-12-06 trên `main` tại `b0d033c` (backend `npm ci` rồi `npm run test:coverage`: 33 file, 302 test đạt; frontend `npm ci`, lint, `npx vitest run`: 26 file, 170 test đạt, build thành công, chunk chính 345.55 kB / 107.59 kB gzip). Bằng chứng cũ của commit trước (ví dụ B-09 tại `b99d852`) **không** được dùng để chứng nhận runtime hiện tại.
@@ -59,16 +59,30 @@ Phạm vi: các yêu cầu thuộc Role A (Auth, Cinema, RBAC, Shared UI, kiến
 | RA-28 | Bảng kiểm thử bảo mật JWT, refresh, RBAC, IDOR, XSS, CORS, CSRF | Xem `docs/testing.md`; phần Auth: `auth.security.test.js`, `auth.cookie.test.js`, `auth.cors.test.js` | Một phần | IDOR chờ PR mở #113; rate limit chờ PR mở #98; XSS cho trang chia sẻ phim ở PR mở #125. |
 | RA-29 | Playwright cho các luồng nghiệp vụ chính | Playwright không nằm trong dependency của repo; luồng E2E thuộc D-10 (PR mở #99) | Chưa có | Role D. Các lần chạy Chrome thật của Role A dùng script ngoài repo (xem evidence A-10, PR mở #124, #125). |
 
+## 4b. Hạng mục Role A trong tài liệu phân chia role (nguồn: tab "PHÂN CHIA ROLE", Role A mục A đến D)
+
+| ID | Yêu cầu | Mã nguồn | Test / bằng chứng | Trạng thái | Việc còn lại |
+|---|---|---|---|---|---|
+| RA-30 | Bảng User, RefreshSession, Cinema, Room, Seat, StaffAssignment | `backend/db/migrations/20261111000100_auth_cinema.cjs`, `20261117000100_auth_sessions_verification_assignments.cjs`, `20261123000100_seat_couple_pairs.cjs`; ERD trong `docs/database.md` | Test backend dùng các bảng này; migration chạy được ở bằng chứng A-10 (PostgreSQL 17) | Đạt | Không có. |
+| RA-31 | Component dùng chung: Button, Input, Select, Dialog, Card, Table, Form | `frontend/src/components/ui/{button,input,select,dialog,card,table,form}.jsx` (kèm label, badge, textarea) | `design-system.test.jsx`, `dialog.test.jsx` (đạt trong lần chạy 170/170) | Đạt | Component Form dùng react-hook-form ở trang Auth và Cinema; form của Role B xem RA-18. |
+| RA-32 | Trang UI Showcase hiển thị component mẫu | `frontend/src/features/showcase/UiShowcase.jsx`, route `/ui-showcase` trong `router.jsx` | `layouts.test.js` kiểm tra route; ảnh ở `docs/design-system.md` §6 (chụp ở commit cũ) | Một phần | Chưa có test riêng cho nội dung trang; ảnh 360/768/1280 chưa chụp lại trên `main` hiện tại. |
+| RA-33 | Protected Routes và điều hướng theo quyền | `frontend/src/features/auth/ProtectedRoute.jsx`, `router.jsx` (`roles` cho `/profile`, khu admin) | `auth.session.test.jsx`, `router.integration.test.jsx` | Đạt | Phục hồi phiên sau khi tải lại trang nằm ở PR mở #124. |
+| RA-34 | Tài liệu OpenAPI cho module Auth, Cinema, User | `docs/openapi.yaml`: 14 đường dẫn của Role A (`/auth/*`, `/users/me`, `/admin/users*`, `/cinemas*`, `/rooms*`) | Chưa có kiểm tra tự động so khớp OpenAPI với code | Một phần | Cần một bước kiểm tra (ví dụ test hợp đồng) để chắc OpenAPI không lệch code. `GET /bookings/me` chưa có schema (Role C, xem RA-06). |
+| RA-35 | Báo cáo bảo mật (lộ trình ngày 21 đến 24: "Auth Tests, Security Report") | Chưa có tài liệu riêng; bảng kiểm thử bảo mật nằm trong `docs/testing.md` | `auth.security.test.js`, `auth.cookie.test.js`, `auth.cors.test.js` | Chưa có | Cần viết báo cáo bảo mật cho module Auth sau khi PR #113 (IDOR) merge, ghi rõ phạm vi đã kiểm tra và chưa kiểm tra. |
+| RA-36 | Kiểm thử IDOR theo phạm vi cụm rạp | `auth.middleware.js` (đọc `staff_assignments`) | `a07.rbac-check.mjs`, `a07.scope-check.mjs`; test tích hợp rộng hơn ở PR mở #113 | Một phần | Cùng việc còn lại như RA-09. |
+
 ## 5. Phát hiện cho ma trận chung (ngoài phạm vi sửa của Role A)
 1. **Coverage toàn backend 54.99% < 60%** (RA-27). Ở B-09 (`b99d852`) là 60.36%; phần tăng thêm từ sau đó chưa đủ test.
-2. **`recharts` không có trong `frontend/package.json`**, trong khi §6 yêu cầu Recharts. Role B kiểm tra phần báo cáo đang dùng thư viện biểu đồ nào và xin xác nhận giảng viên nếu khác.
+2. **`recharts` không có trong `frontend/package.json`**, trong khi §6 yêu cầu Recharts. Tài liệu phân chia role không liệt kê Recharts trong công nghệ giao diện. Role B kiểm tra phần báo cáo đang dùng thư viện biểu đồ nào và xin xác nhận giảng viên nếu khác.
 3. **`docs/requirements.md` §9 đã lỗi thời** ở nhiều dòng: A-07 (#91), C-03 đến C-06, D-07, D-08 đã merge nhưng vẫn nằm ở mục "PR đang mở". Dòng của A-07 đã được sửa trong PR này; các dòng còn lại do Role C và D cập nhật.
 4. **Backend `GET /bookings/me` chưa có** (RA-06) nên lịch sử đặt vé và luồng 2 chưa chạy được đầu cuối.
 5. **Đăng ký và xác thực email phụ thuộc SMTP** (RA-01, RA-02); luồng 2 cần Mailpit hoạt động.
+6. **Lệch giữa các tài liệu của nhóm** (cần Role C, Role B xác nhận): tab "Booking & Payment Flow" ghi trạng thái đơn là `confirm` còn OpenAPI dùng `confirmed`, và liệt kê trạng thái thanh toán `pending/succeeded/failed` còn OpenAPI có thêm `refunded`; tài liệu phân chia role ghi kế hoạch 24 ngày còn `docs/roles.md` ghi 28 ngày.
 
 ## 6. Việc cần có Issue riêng (chưa tạo)
 - Quyết định phạm vi "quản lý hồ sơ" (RA-05).
 - Chuyển các form của Role B sang react-hook-form và Zod (RA-18), định dạng ngày và tiền còn trùng lặp ở các file của Role B, C, D (xem `docs/frontend-architecture.md`).
 - Bổ sung test để toàn backend đạt 60% (RA-27).
 - Rà Recharts và Playwright so với §6 (RA-29, mục 5.2).
+- Viết báo cáo bảo mật cho module Auth (RA-35) và kiểm tra tự động OpenAPI so với code (RA-34).
 - Đo contrast WCAG AA và kiểm tra trình đọc màn hình (RA-22).
