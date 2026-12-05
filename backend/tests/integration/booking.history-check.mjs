@@ -130,8 +130,9 @@ test('booking history is private, no-store, and paginated for the authenticated 
     .get('/api/v1/bookings/me')
     .set('Authorization', `Bearer ${signTestToken({ userId: customerB.id, role: 'customer' })}`);
   assert.equal(otherCustomer.status, 200);
-  assert.deepEqual(otherCustomer.body.data, []);
-  assert.equal(otherCustomer.body.pagination.total, 0);
+  assert.equal(otherCustomer.headers['cache-control'], 'no-store');
+  assert.deepEqual(otherCustomer.body.data.map((booking) => booking.referenceCode), [`HISTORY-B-${tag}`]);
+  assert.equal(otherCustomer.body.pagination.total, 1);
 
   const guest = await request(app).get('/api/v1/bookings/me');
   assert.equal(guest.status, 401);
