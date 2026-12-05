@@ -348,8 +348,8 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
         phone: '0901234567',
       },
     });
-  assert.equal(replay.status, 201);
-  assert.equal(replay.body.data.bookingId, guestBooking.id);
+  assert.equal(replay.status, 409);
+  assert.equal(replay.body.error.code, 'SHOWTIME_NOT_OPEN');
 
   const replayConflict = await request(app)
     .post('/api/v1/bookings')
@@ -366,6 +366,22 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
   assert.equal(replayConflict.status, 409);
   assert.equal(replayConflict.body.error.code, 'IDEMPOTENCY_CONFLICT');
   await db('showtimes').where({ id: showtime.id }).update({ status: 'on_sale' });
+
+  const replayAfterReopen = await request(app)
+    .post('/api/v1/bookings')
+    .set('Idempotency-Key', guestIdempotencyKey)
+    .send({
+      showtimeId: showtime.id,
+      seatIds: [seats[0]],
+      combos: [{ productId: product.id, quantity: 2 }],
+      guestInfo: {
+        fullName: 'C05 Guest',
+        email: 'c05-guest@example.invalid',
+        phone: '0901234567',
+      },
+    });
+  assert.equal(replayAfterReopen.status, 201);
+  assert.equal(replayAfterReopen.body.data.bookingId, guestBooking.id);
 
   const boundaryReplayKey = randomUUID();
   const boundaryReplayPayload = {

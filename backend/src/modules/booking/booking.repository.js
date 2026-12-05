@@ -52,7 +52,7 @@ export function signGuestCheckoutToken(bookingId, expiresAt, now) {
     );
   }
   return createGuestCheckoutToken(
-    { bookingId, expiresAt },
+    { bookingId, expiresAt, now },
     process.env.BOOKING_ACCESS_TOKEN_SECRET,
   );
 }
@@ -100,6 +100,264 @@ function formatBookingCreateResponse(booking, holdExpiresAt, seatCount, guestChe
       guestCheckoutToken,
     },
   };
+}
+
+async function replayIdempotentHold(
+  trx,
+  {
+    idempotencyKey,
+    fingerprint,
+    payload,
+    customer,
+    uniqueSeatIds,
+    createGuestCheckoutToken: issueGuestCheckoutToken,
+  },
+) {
+  if (!idempotencyKey) return null;
+
+  await trx.raw(
+    'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+    [idempotencyKey],
+  );
+  const existing = await trx('bookings')
+    .where({ hold_idempotency_key: idempotencyKey })
+    .forUpdate()
+    .first();
+  if (!existing) return null;
+
+  if (existing.hold_request_fingerprint !== fingerprint) {
+    throw new BookingError(409, 'IDEMPOTENCY_CONFLICT', 'Idempotency-Key đã được dùng cho yêu cầu khác.');
+  }
+  if (existing.status !== 'pending') {
+    throw new BookingError(409, 'BOOKING_NOT_PENDING', 'Booking không còn trong thời gian giữ ghế.');
+  }
+
+  const replayShowtime = await trx('showtimes')
+    .where({ id: existing.showtime_id })
+    .first(['status', 'starts_at']);
+  const { now: checkedAt } = await trx.select(trx.raw('clock_timestamp() as now')).first();
+  if (
+    !replayShowtime
+    || replayShowtime.status !== 'on_sale'
+    || new Date(replayShowtime.starts_at) <= checkedAt
+  ) {
+    throw new BookingError(409, 'SHOWTIME_NOT_OPEN', 'Suất chiếu không mở để đặt vé.');
+  }
+
+  const heldSeats = await trx('showtime_seats')
+    .where({ held_by_booking_id: existing.id, status: 'held' })
+    .forUpdate()
+    .orderBy('id', 'asc')
+    .select(['seat_id', 'showtime_id', 'status', 'hold_expires_at']);
+  if (!replayMatchesHeldSeats(
+    heldSeats,
+    payload.showtimeId.toLowerCase(),
+    uniqueSeatIds,
+    checkedAt,
+  )) {
+    throw new BookingError(409, 'BOOKING_HOLD_EXPIRED', 'Thời gian giữ ghế đã hết hạn.');
+  }
+
+  const firstExpiry = heldSeats.reduce((earliest, seat) => (
+    new Date(seat.hold_expires_at) < new Date(earliest) ? seat.hold_expires_at : earliest
+  ), heldSeats[0].hold_expires_at);
+  return formatBookingCreateResponse(
+    existing,
+    firstExpiry,
+    heldSeats.length,
+    customer ? null : issueGuestCheckoutToken(existing.id, firstExpiry),
+    checkedAt,
+  );
+}
+
+async function lockOpenShowtime(trx, showtimeId) {
+  const showtime = await trx('showtimes').where({ id: showtimeId }).forUpdate().first();
+  if (!showtime) {
+    throw new BookingError(404, 'SHOWTIME_NOT_FOUND', 'Không tìm thấy suất chiếu.');
+  }
+  const { now } = await trx.select(trx.raw('clock_timestamp() as now')).first();
+  if (showtime.status !== 'on_sale' || new Date(showtime.starts_at) <= now) {
+    throw new BookingError(409, 'SHOWTIME_NOT_OPEN', 'Suất chiếu không mở để đặt vé.');
+  }
+  return showtime;
+}
+
+async function enforceActiveHoldQuota(trx, payload, customer, seatCount) {
+  await trx.raw(
+    'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+    [holdOwnerKey(payload, customer)],
+  );
+  let activeHolds = trx('showtime_seats as ss')
+    .join('bookings as b', 'b.id', 'ss.held_by_booking_id')
+    .where('b.status', 'pending')
+    .where('ss.status', 'held')
+    .where('ss.hold_expires_at', '>', trx.raw('clock_timestamp()'));
+  activeHolds = customer
+    ? activeHolds.where('b.user_id', customer.userId)
+    : activeHolds.whereRaw('LOWER(b.guest_email) = ?', [
+      payload.guestInfo.email.trim().toLowerCase(),
+    ]);
+  const { count } = await activeHolds.count({ count: '*' }).first();
+  if (Number(count) + seatCount > MAX_ACTIVE_HOLD_SEATS_PER_OWNER) {
+    throw new BookingError(
+      429,
+      'BOOKING_HOLD_LIMIT_EXCEEDED',
+      `Mỗi người chỉ được giữ tối đa ${MAX_ACTIVE_HOLD_SEATS_PER_OWNER} ghế đang hoạt động.`,
+    );
+  }
+}
+
+async function lockAndValidateSeats(
+  trx,
+  { payload, showtime, uniqueSeatIds, releaseExpiredHolds },
+) {
+  await releaseExpiredHolds(trx, payload.showtimeId);
+  const rows = await trx('showtime_seats as ss')
+    .join('seats as s', 's.id', 'ss.seat_id')
+    .where('ss.showtime_id', payload.showtimeId)
+    .where('s.room_id', showtime.room_id)
+    .whereIn('s.id', uniqueSeatIds)
+    .forUpdate('ss')
+    .select(
+      'ss.id',
+      'ss.status',
+      'ss.hold_expires_at',
+      'ss.held_by_booking_id',
+      's.id as seat_id',
+      's.seat_type',
+      's.couple_pair_id',
+      's.row_label',
+      's.seat_number',
+    )
+    .orderBy('ss.id', 'asc');
+
+  if (rows.length !== uniqueSeatIds.length) {
+    throw new BookingError(404, 'SEAT_NOT_FOUND', 'Một hoặc nhiều ghế không thuộc suất chiếu.');
+  }
+  for (const row of rows) {
+    if (row.status !== 'available') {
+      throw new BookingError(409, 'SEAT_ALREADY_HELD', 'Ghế đã được giữ hoặc đã bán.');
+    }
+    if (row.seat_type !== 'couple') continue;
+    if (!row.couple_pair_id || !uniqueSeatIds.includes(row.couple_pair_id.toLowerCase())) {
+      throw new BookingError(400, 'VALIDATION_ERROR', 'Ghế đôi phải được đặt theo cặp.');
+    }
+    const partner = rows.find((candidate) => candidate.seat_id === row.couple_pair_id);
+    if (
+      !partner
+      || partner.seat_type !== 'couple'
+      || partner.couple_pair_id !== row.seat_id
+    ) {
+      throw new BookingError(400, 'VALIDATION_ERROR', 'Ghế đôi không có cặp hợp lệ.');
+    }
+  }
+  return rows;
+}
+
+async function calculateLockedTotals(trx, payload, rows) {
+  const prices = await trx('prices')
+    .where({ showtime_id: payload.showtimeId })
+    .whereIn('seat_type', [...new Set(rows.map((row) => row.seat_type))])
+    .orderBy('id', 'asc')
+    .forUpdate()
+    .select(['seat_type', 'amount_vnd']);
+  const pricesByType = new Map(prices.map((price) => [price.seat_type, price.amount_vnd]));
+  if (rows.some((row) => !pricesByType.has(row.seat_type))) {
+    throw new BookingError(409, 'SEAT_PRICE_NOT_CONFIGURED', 'Một hoặc nhiều ghế chưa có giá.');
+  }
+  for (const row of rows) {
+    row.amount_vnd = pricesByType.get(row.seat_type);
+  }
+
+  const combos = [];
+  const requestedCombos = payload.combos || [];
+  if (requestedCombos.length > 0) {
+    const quantities = new Map(requestedCombos.map((combo) => [
+      combo.productId.toLowerCase(), combo.quantity,
+    ]));
+    const products = await trx('products')
+      .whereIn('id', [...quantities.keys()])
+      .orderBy('id', 'asc')
+      .forUpdate()
+      .select(['id', 'price_vnd']);
+    if (products.length !== quantities.size) {
+      throw new BookingError(404, 'PRODUCT_NOT_FOUND', 'Một hoặc nhiều combo không tồn tại.');
+    }
+    for (const product of products) {
+      combos.push({
+        product_id: product.id,
+        quantity: quantities.get(product.id),
+        unit_price_vnd: product.price_vnd,
+      });
+    }
+  }
+
+  if (rows.some((row) => !Number.isInteger(row.amount_vnd) || row.amount_vnd < 0)) {
+    throw new BookingError(409, 'PRICE_INVALID', 'Giá ghế không hợp lệ.');
+  }
+  const totalAmountVnd = rows.reduce((sum, row) => sum + Number(row.amount_vnd), 0)
+    + combos.reduce((sum, combo) => sum + combo.quantity * Number(combo.unit_price_vnd), 0);
+  if (!Number.isSafeInteger(totalAmountVnd) || totalAmountVnd > MAX_AMOUNT_VND) {
+    throw new BookingError(409, 'BOOKING_AMOUNT_OUT_OF_RANGE', 'Tổng tiền đặt vé vượt giới hạn cho phép.');
+  }
+  return { combos, totalAmountVnd };
+}
+
+async function persistSeatHold(
+  trx,
+  {
+    payload,
+    customer,
+    idempotencyKey,
+    fingerprint,
+    rows,
+    combos,
+    totalAmountVnd,
+    createdAt,
+    createGuestCheckoutToken: issueGuestCheckoutToken,
+  },
+) {
+  const [booking] = await trx('bookings').insert({
+    showtime_id: payload.showtimeId,
+    user_id: customer?.userId || null,
+    reference_code: `BK-${randomUUID().toUpperCase()}`,
+    guest_email: customer ? null : payload.guestInfo.email,
+    guest_full_name: customer ? null : payload.guestInfo.fullName,
+    guest_phone: customer ? null : payload.guestInfo.phone,
+    status: 'pending',
+    total_amount_vnd: totalAmountVnd,
+    hold_idempotency_key: idempotencyKey,
+    hold_request_fingerprint: idempotencyKey ? fingerprint : null,
+  }).returning(['id', 'reference_code', 'status', 'total_amount_vnd']);
+
+  const holdExpiresAt = new Date(createdAt.getTime() + HOLD_TTL_SECONDS * 1000);
+  await trx('showtime_seats')
+    .whereIn('id', rows.map((row) => row.id))
+    .update({
+      status: 'held',
+      held_by_booking_id: booking.id,
+      hold_expires_at: holdExpiresAt,
+    });
+  await trx('booking_seats').insert(
+    rows.map((row) => ({
+      booking_id: booking.id,
+      showtime_seat_id: row.id,
+      unit_price_vnd: row.amount_vnd,
+    })),
+  );
+  if (combos.length > 0) {
+    await trx('booking_items').insert(
+      combos.map((combo) => ({ ...combo, booking_id: booking.id })),
+    );
+  }
+
+  return formatBookingCreateResponse(
+    booking,
+    holdExpiresAt,
+    rows.length,
+    customer ? null : issueGuestCheckoutToken(booking.id, holdExpiresAt),
+    createdAt,
+  );
 }
 
 export class BookingRepository {
@@ -186,231 +444,50 @@ export class BookingRepository {
   async createSeatHold(payload, customer) {
     return this.db.transaction(async (trx) => {
       const idempotencyKey = payload.idempotencyKey || null;
-      if (idempotencyKey) {
-        await trx.raw(
-          'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-          [idempotencyKey],
-        );
-      }
-
       const uniqueSeatIds = [...new Set(payload.seatIds.map((id) => id.toLowerCase()))];
       const fingerprint = fingerprintPayload(payload, customer);
-      if (idempotencyKey) {
-        const existing = await trx('bookings')
-          .where({ hold_idempotency_key: idempotencyKey })
-          .forUpdate()
-          .first();
-        if (existing) {
-          if (existing.hold_request_fingerprint !== fingerprint) {
-            throw new BookingError(409, 'IDEMPOTENCY_CONFLICT', 'Idempotency-Key đã được dùng cho yêu cầu khác.');
-          }
-          if (existing.status !== 'pending') {
-            throw new BookingError(409, 'BOOKING_NOT_PENDING', 'Booking không còn trong thời gian giữ ghế.');
-          }
-          const heldSeats = await trx('showtime_seats')
-            .where({ held_by_booking_id: existing.id, status: 'held' })
-            .forUpdate()
-            .orderBy('id', 'asc')
-            .select(['seat_id', 'showtime_id', 'status', 'hold_expires_at']);
-          const { now: checkedAt } = await trx.select(trx.raw('clock_timestamp() as now')).first();
-          if (!replayMatchesHeldSeats(
-            heldSeats,
-            payload.showtimeId.toLowerCase(),
-            uniqueSeatIds,
-            checkedAt,
-          )) {
-            throw new BookingError(409, 'BOOKING_HOLD_EXPIRED', 'Thời gian giữ ghế đã hết hạn.');
-          }
-          const firstExpiry = heldSeats.reduce((earliest, seat) => (
-            new Date(seat.hold_expires_at) < new Date(earliest) ? seat.hold_expires_at : earliest
-          ), heldSeats[0].hold_expires_at);
-          return formatBookingCreateResponse(
-            existing,
-            firstExpiry,
-            heldSeats.length,
-            customer ? null : this.createGuestCheckoutToken(existing.id, firstExpiry),
-            checkedAt,
-          );
-        }
-      }
+      const replay = await replayIdempotentHold(trx, {
+        idempotencyKey,
+        fingerprint,
+        payload,
+        customer,
+        uniqueSeatIds,
+        createGuestCheckoutToken: (bookingId, expiresAt) => (
+          this.createGuestCheckoutToken(bookingId, expiresAt)
+        ),
+      });
+      if (replay) return replay;
 
-      const showtime = await trx('showtimes').where({ id: payload.showtimeId }).forUpdate().first();
-      if (!showtime) {
-        throw new BookingError(404, 'SHOWTIME_NOT_FOUND', 'Không tìm thấy suất chiếu.');
-      }
-      const { now } = await trx.select(trx.raw('clock_timestamp() as now')).first();
-      if (showtime.status !== 'on_sale' || new Date(showtime.starts_at) <= now) {
-        throw new BookingError(409, 'SHOWTIME_NOT_OPEN', 'Suất chiếu không mở để đặt vé.');
-      }
-
-      await trx.raw(
-        'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-        [holdOwnerKey(payload, customer)],
-      );
-      let activeHolds = trx('showtime_seats as ss')
-        .join('bookings as b', 'b.id', 'ss.held_by_booking_id')
-        .where('b.status', 'pending')
-        .where('ss.status', 'held')
-        .where('ss.hold_expires_at', '>', trx.raw('clock_timestamp()'));
-      activeHolds = customer
-        ? activeHolds.where('b.user_id', customer.userId)
-        : activeHolds.whereRaw('LOWER(b.guest_email) = ?', [
-          payload.guestInfo.email.trim().toLowerCase(),
-        ]);
-      const { count } = await activeHolds.count({ count: '*' }).first();
-      if (Number(count) + uniqueSeatIds.length > MAX_ACTIVE_HOLD_SEATS_PER_OWNER) {
-        throw new BookingError(
-          429,
-          'BOOKING_HOLD_LIMIT_EXCEEDED',
-          `Mỗi người chỉ được giữ tối đa ${MAX_ACTIVE_HOLD_SEATS_PER_OWNER} ghế đang hoạt động.`,
-        );
-      }
-
-      await this.releaseExpiredHolds(trx, payload.showtimeId);
-      const rows = await trx('showtime_seats as ss')
-        .join('seats as s', 's.id', 'ss.seat_id')
-        .where('ss.showtime_id', payload.showtimeId)
-        .where('s.room_id', showtime.room_id)
-        .whereIn('s.id', uniqueSeatIds)
-        .forUpdate('ss')
-        .select(
-          'ss.id',
-          'ss.status',
-          'ss.hold_expires_at',
-          'ss.held_by_booking_id',
-          's.id as seat_id',
-          's.seat_type',
-          's.couple_pair_id',
-          's.row_label',
-          's.seat_number',
-        )
-        .orderBy('ss.id', 'asc');
-
-      if (rows.length !== uniqueSeatIds.length) {
-        throw new BookingError(404, 'SEAT_NOT_FOUND', 'Một hoặc nhiều ghế không thuộc suất chiếu.');
-      }
-
-      for (const row of rows) {
-        if (row.status !== 'available') {
-          throw new BookingError(409, 'SEAT_ALREADY_HELD', 'Ghế đã được giữ hoặc đã bán.');
-        }
-      }
-
-      for (const row of rows) {
-        if (row.seat_type !== 'couple') continue;
-        if (!row.couple_pair_id || !uniqueSeatIds.includes(row.couple_pair_id.toLowerCase())) {
-          throw new BookingError(400, 'VALIDATION_ERROR', 'Ghế đôi phải được đặt theo cặp.');
-        }
-        const partner = rows.find((candidate) => candidate.seat_id === row.couple_pair_id);
-        if (
-          !partner
-          || partner.seat_type !== 'couple'
-          || partner.couple_pair_id !== row.seat_id
-        ) {
-          throw new BookingError(400, 'VALIDATION_ERROR', 'Ghế đôi không có cặp hợp lệ.');
-        }
-      }
-
-      const prices = await trx('prices')
-        .where({ showtime_id: payload.showtimeId })
-        .whereIn('seat_type', [...new Set(rows.map((row) => row.seat_type))])
-        .orderBy('id', 'asc')
-        .forUpdate()
-        .select(['seat_type', 'amount_vnd']);
-      const pricesByType = new Map(prices.map((price) => [price.seat_type, price.amount_vnd]));
-      if (rows.some((row) => !pricesByType.has(row.seat_type))) {
-        throw new BookingError(409, 'SEAT_PRICE_NOT_CONFIGURED', 'Một hoặc nhiều ghế chưa có giá.');
-      }
-      for (const row of rows) {
-        row.amount_vnd = pricesByType.get(row.seat_type);
-      }
-
-      const combos = [];
-      const requestedCombos = payload.combos || [];
-      if (requestedCombos.length > 0) {
-        const quantities = new Map(requestedCombos.map((combo) => [
-          combo.productId.toLowerCase(), combo.quantity,
-        ]));
-        const products = await trx('products')
-          .whereIn('id', [...quantities.keys()])
-          .orderBy('id', 'asc')
-          .forUpdate()
-          .select(['id', 'price_vnd']);
-        if (products.length !== quantities.size) {
-          throw new BookingError(404, 'PRODUCT_NOT_FOUND', 'Một hoặc nhiều combo không tồn tại.');
-        }
-        for (const product of products) {
-          if (product.price_vnd == null || !Number.isInteger(Number(product.price_vnd)) || Number(product.price_vnd) < 0) {
-            throw new BookingError(409, 'PRICE_INVALID', 'Giá combo không hợp lệ.');
-          }
-          combos.push({
-            product_id: product.id,
-            quantity: quantities.get(product.id),
-            unit_price_vnd: product.price_vnd,
-          });
-        }
-      }
-      if (
-        rows.some((row) => !Number.isInteger(row.amount_vnd) || row.amount_vnd < 0)
-        || combos.some((combo) => (
-          !Number.isInteger(combo.unit_price_vnd) || combo.unit_price_vnd < 0
-        ))
-      ) {
-        throw new BookingError(409, 'PRICE_INVALID', 'Giá ghế hoặc sản phẩm không hợp lệ.');
-      }
-      const totalAmountVnd = rows.reduce((sum, row) => sum + Number(row.amount_vnd), 0)
-        + combos.reduce((sum, combo) => sum + combo.quantity * Number(combo.unit_price_vnd), 0);
-      if (!Number.isSafeInteger(totalAmountVnd) || totalAmountVnd > MAX_AMOUNT_VND) {
-        throw new BookingError(409, 'BOOKING_AMOUNT_OUT_OF_RANGE', 'Tổng tiền đặt vé vượt giới hạn cho phép.');
-      }
+      const showtime = await lockOpenShowtime(trx, payload.showtimeId);
+      await enforceActiveHoldQuota(trx, payload, customer, uniqueSeatIds.length);
+      const rows = await lockAndValidateSeats(trx, {
+        payload,
+        showtime,
+        uniqueSeatIds,
+        releaseExpiredHolds: (transaction, showtimeId) => (
+          this.releaseExpiredHolds(transaction, showtimeId)
+        ),
+      });
+      const { combos, totalAmountVnd } = await calculateLockedTotals(trx, payload, rows);
 
       const { now: createdAt } = await trx.select(trx.raw('clock_timestamp() as now')).first();
       if (new Date(showtime.starts_at) <= createdAt) {
         throw new BookingError(409, 'SHOWTIME_NOT_OPEN', 'Suất chiếu không mở để đặt vé.');
       }
 
-      const [booking] = await trx('bookings').insert({
-        showtime_id: payload.showtimeId,
-        user_id: customer?.userId || null,
-        reference_code: `BK-${randomUUID().toUpperCase()}`,
-        guest_email: customer ? null : payload.guestInfo.email,
-        guest_full_name: customer ? null : payload.guestInfo.fullName,
-        guest_phone: customer ? null : payload.guestInfo.phone,
-        status: 'pending',
-        total_amount_vnd: totalAmountVnd,
-        hold_idempotency_key: idempotencyKey,
-        hold_request_fingerprint: idempotencyKey ? fingerprint : null,
-      }).returning(['id', 'reference_code', 'status', 'total_amount_vnd']);
-
-      const holdExpiresAt = new Date(createdAt.getTime() + HOLD_TTL_SECONDS * 1000);
-      await trx('showtime_seats')
-        .whereIn('id', rows.map((row) => row.id))
-        .update({
-          status: 'held',
-          held_by_booking_id: booking.id,
-          hold_expires_at: holdExpiresAt,
-        });
-      await trx('booking_seats').insert(
-        rows.map((row) => ({
-          booking_id: booking.id,
-          showtime_seat_id: row.id,
-          unit_price_vnd: row.amount_vnd,
-        })),
-      );
-
-      if (combos.length > 0) {
-        await trx('booking_items').insert(
-          combos.map((combo) => ({ ...combo, booking_id: booking.id })),
-        );
-      }
-
-      return formatBookingCreateResponse(
-        booking,
-        holdExpiresAt,
-        rows.length,
-        customer ? null : this.createGuestCheckoutToken(booking.id, holdExpiresAt),
+      return persistSeatHold(trx, {
+        payload,
+        customer,
+        idempotencyKey,
+        fingerprint,
+        rows,
+        combos,
+        totalAmountVnd,
         createdAt,
-      );
+        createGuestCheckoutToken: (bookingId, expiresAt) => (
+          this.createGuestCheckoutToken(bookingId, expiresAt)
+        ),
+      });
     });
   }
 

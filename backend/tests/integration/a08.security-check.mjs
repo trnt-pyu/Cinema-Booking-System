@@ -8,9 +8,7 @@ import { createAuthService } from '../../src/modules/auth/auth.service.js';
 import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
 const connection = process.env.TEST_DATABASE_URL;
-if (!connection || new URL(connection).pathname !== '/cinema_test') {
-  throw new Error('A-08 tests require cinema_test');
-}
+if (!connection || new URL(connection).pathname !== '/cinema_test') throw new Error('A-08 tests require cinema_test');
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 4 } });
 const app = createApp({ database: db });
 app.locals.jwtSecret = TEST_JWT_SECRET;
@@ -24,13 +22,8 @@ const password = 'Password1';
 
 function assertNoSecrets(response, ...values) {
   const body = JSON.stringify(response.body);
-  assert.doesNotMatch(
-    body,
-    /password|token_?hash|code_?hash|refreshToken|scrypt\$|stack|select |insert /i,
-  );
-  for (const value of [TEST_JWT_SECRET, ...values]) {
-    assert.ok(!body.includes(value), 'secret value in response body');
-  }
+  assert.doesNotMatch(body, /password|token_?hash|code_?hash|refreshToken|scrypt\$|stack|select |insert /i);
+  for (const value of [TEST_JWT_SECRET, ...values]) assert.ok(!body.includes(value), 'secret value in response body');
 }
 
 test('A-08 secret leakage, injection and stored XSS on PostgreSQL', async (t) => {
@@ -42,13 +35,7 @@ test('A-08 secret leakage, injection and stored XSS on PostgreSQL', async (t) =>
     await db('users').where({ email }).orWhere({ id: adminId }).del();
     await db.destroy();
   });
-  await db('users').insert({
-    id: adminId,
-    email: `${adminId}@example.test`,
-    password_hash: 'test',
-    role: 'admin',
-    email_verified: true,
-  });
+  await db('users').insert({ id: adminId, email: `${adminId}@example.test`, password_hash: 'test', role: 'admin', email_verified: true });
   const admin = bearer({ userId: adminId, role: 'admin' });
 
   await t.test('auth and user responses expose no secrets and storage holds only hashes', async () => {
@@ -57,43 +44,28 @@ test('A-08 secret leakage, injection and stored XSS on PostgreSQL', async (t) =>
     assertNoSecrets(register, password, code);
     const stored = await db('users').where({ email }).first();
     assert.ok(!stored.password_hash.includes(password));
-    const verification = await db('email_verification_tokens')
-      .where({ user_id: stored.id })
-      .first();
+    const verification = await db('email_verification_tokens').where({ user_id: stored.id }).first();
     assert.notEqual(verification.code_hash, code);
-    assert.equal(
-      (await request(app).post('/api/v1/auth/verify-email').send({ email, code })).status,
-      200,
-    );
+    assert.equal((await request(app).post('/api/v1/auth/verify-email').send({ email, code })).status, 200);
 
-    const login = await request(app)
-      .post('/api/v1/auth/login')
-      .set('Origin', origin)
-      .send({ email, password });
+    const login = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password });
     assert.equal(login.status, 200);
     const refreshToken = login.headers['set-cookie'][0].split(';')[0].split('=')[1];
     assertNoSecrets(login, password, refreshToken);
     const session = await db('refresh_sessions').where({ user_id: stored.id }).first();
     assert.equal(session.token_hash, createHash('sha256').update(refreshToken).digest('hex'));
 
-    const me = await request(app)
-      .get('/api/v1/users/me')
-      .set('Authorization', `Bearer ${login.body.data.accessToken}`);
+    const me = await request(app).get('/api/v1/users/me').set('Authorization', `Bearer ${login.body.data.accessToken}`);
     assert.equal(me.status, 200);
     assertNoSecrets(me, stored.password_hash);
     const users = await request(app).get('/api/v1/admin/users').set('Authorization', admin);
     assert.equal(users.status, 200);
     assertNoSecrets(users, stored.password_hash);
 
-    const wrongPassword = await request(app)
-      .post('/api/v1/auth/login')
-      .set('Origin', origin)
-      .send({ email, password: 'Wrong-password1' });
-    const unknownEmail = await request(app)
-      .post('/api/v1/auth/login')
-      .set('Origin', origin)
-      .send({ email: `x-${email}`, password });
+    const wrongPassword = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password: 'Wrong-password1' });
+    const unknownEmail = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email: `x-${email}`, password });
     assert.equal(wrongPassword.status, 401);
+    // No account enumeration through the login error.
     assert.deepEqual(unknownEmail.body, wrongPassword.body);
   });
 
@@ -107,19 +79,14 @@ test('A-08 secret leakage, injection and stored XSS on PostgreSQL', async (t) =>
       assert.equal(search.status, 200);
       assert.equal(search.body.pagination.total, 0);
     }
-    const badId = await request(app)
-      .patch(`/api/v1/admin/users/${encodeURIComponent("1' OR '1'='1")}`)
-      .set('Authorization', admin)
-      .send({ role: 'admin' });
+    const badId = await request(app).patch(`/api/v1/admin/users/${encodeURIComponent("1' OR '1'='1")}`)
+      .set('Authorization', admin).send({ role: 'admin' });
     assert.equal(badId.status, 400);
     assert.ok(await db('users').where({ email }).first(), 'users table must survive');
   });
 
   await t.test('stored markup is returned as inert JSON', async () => {
-    const created = await request(app)
-      .post('/api/v1/cinemas')
-      .set('Authorization', admin)
-      .send({ name: cinemaName, address: 'A08' });
+    const created = await request(app).post('/api/v1/cinemas').set('Authorization', admin).send({ name: cinemaName, address: 'A08' });
     assert.equal(created.status, 201);
     const read = await request(app).get(`/api/v1/cinemas/${created.body.data.id}`);
     assert.equal(read.body.data.name, cinemaName);
