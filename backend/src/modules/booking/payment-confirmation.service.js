@@ -13,6 +13,57 @@ export class PaymentConfirmationError extends Error {
   }
 }
 
+export async function getDuplicatePaymentResult(database, {
+  bookingId,
+  paymentStatus,
+}) {
+  const booking = await database('bookings')
+    .where({ id: bookingId })
+    .first(['id', 'status', 'showtime_id', 'reference_code']);
+  const expectedBookingStates = paymentStatus === 'succeeded'
+    ? ['confirmed']
+    : ['cancelled', 'expired'];
+  const expectedStatus = paymentStatus === 'succeeded' ? 'confirmed' : 'cancelled';
+  if (!booking || !expectedBookingStates.includes(booking.status)) {
+    throw new PaymentConfirmationError(
+      'PAYMENT_CALLBACK_STATE_CONFLICT',
+      'Booking no longer matches the acknowledged Payment event.',
+    );
+  }
+  if (expectedStatus === 'cancelled') {
+    return {
+      bookingId,
+      status: expectedStatus,
+      ticketsIssued: 0,
+      duplicate: true,
+    };
+  }
+
+  const tickets = await database('tickets')
+    .where({ booking_id: bookingId })
+    .orderBy('booking_seat_id', 'asc')
+    .select(['booking_seat_id']);
+  if (tickets.length === 0) {
+    throw new PaymentConfirmationError(
+      'PAYMENT_CALLBACK_STATE_CONFLICT',
+      'Confirmed Booking is missing its acknowledged Tickets.',
+    );
+  }
+  return {
+    bookingId,
+    status: expectedStatus,
+    ticketsIssued: tickets.length,
+    confirmedBooking: confirmedBookingSchema.parse({
+      bookingId: booking.id,
+      referenceCode: booking.reference_code,
+      status: 'confirmed',
+      showtimeId: booking.showtime_id,
+      bookingSeatIds: tickets.map((ticket) => ticket.booking_seat_id),
+    }),
+    duplicate: true,
+  };
+}
+
 function assertUuid(value, code) {
   if (!uuidSchema.safeParse(value).success) {
     throw new PaymentConfirmationError(code, 'Invalid identifier', 400);
