@@ -76,6 +76,7 @@ export function createCorePaymentClient({
         result.error?.code || 'CORE_CONFIRMATION_REJECTED',
         result.error?.message || 'Core Service rejected the request',
         status,
+        result.error?.details || null,
       );
     }
     return result;

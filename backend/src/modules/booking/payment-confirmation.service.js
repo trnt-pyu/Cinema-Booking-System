@@ -5,11 +5,12 @@ import { confirmedBookingSchema } from '../ticket/ticket.contract.js';
 const uuidSchema = z.uuid();
 
 export class PaymentConfirmationError extends Error {
-  constructor(code, message, status = 409) {
+  constructor(code, message, status = 409, details = null) {
     super(message);
     this.name = 'PaymentConfirmationError';
     this.code = code;
     this.status = status;
+    this.details = details;
   }
 }
 
@@ -177,6 +178,8 @@ export async function applyPaymentResult(trx, result) {
     throw new PaymentConfirmationError(
       'BOOKING_NOT_PENDING',
       'Only a pending booking can receive a new payment result',
+      409,
+      { bookingStatus: booking.status },
     );
   }
 
@@ -205,7 +208,11 @@ export async function applyPaymentResult(trx, result) {
     .update({ status: 'confirmed', updated_at: trx.fn.now() })
     .returning('id');
   if (!confirmed) {
-    throw new PaymentConfirmationError('BOOKING_NOT_PENDING', 'Booking is no longer pending');
+    throw new PaymentConfirmationError(
+      'BOOKING_NOT_PENDING',
+      'Booking is no longer pending',
+      409,
+    );
   }
 
   const soldCount = await trx('showtime_seats')

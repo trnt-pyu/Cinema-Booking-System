@@ -169,7 +169,13 @@ export async function paymentResultHandler(req, res) {
       return sendError(res, error.status, code, 'Internal Payment event was rejected.');
     }
     if (error instanceof PaymentConfirmationError) {
-      return sendError(res, error.status, error.code, error.message);
+      return sendError(
+        res,
+        error.status,
+        error.code,
+        error.message,
+        error.details,
+      );
     }
     logModuleError(req, 'payment_result_processing_failure');
     return sendError(res, 500, 'INTERNAL_SERVER_ERROR', 'Payment result could not be processed.');

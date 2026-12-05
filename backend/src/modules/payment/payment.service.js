@@ -16,18 +16,27 @@ const PAYMENT_COLUMNS = [
 const CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND = new Set([
   'BOOKING_HOLD_EXPIRED',
   'SEAT_HOLD_LOST',
-  'BOOKING_NOT_PENDING',
   'BOOKING_SEAT_SHOWTIME_MISMATCH',
 ]);
-const MAX_CONFIRMATION_ATTEMPTS = 20;
+const UNKNOWN_OUTCOME_BACKOFF_THRESHOLD = 20;
+const UNKNOWN_OUTCOME_RETRY_MS = 60_000;
 
 export class PaymentServiceError extends Error {
-  constructor(code, message, status = 409) {
+  constructor(code, message, status = 409, details = null) {
     super(message);
     this.name = 'PaymentServiceError';
     this.code = code;
     this.status = status;
+    this.details = details;
   }
+}
+
+function requiresSimulatedRefund(error) {
+  if (CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND.has(error?.code)) {
+    return true;
+  }
+  return error?.code === 'BOOKING_NOT_PENDING'
+    && ['cancelled', 'expired'].includes(error?.details?.bookingStatus);
 }
 
 function assertUuid(value, code) {
@@ -240,46 +249,37 @@ export async function reconcilePaymentConfirmation(
         next_attempt_at: database.fn.now(),
       });
   } catch (error) {
-    const terminal = lease.attempts >= MAX_CONFIRMATION_ATTEMPTS;
-    const refundRequired = (
+    if (
       lease.payment.status === 'succeeded'
-      && (
-        CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND.has(error.code)
-        || terminal
-      )
-    );
-    if (refundRequired) {
+      && requiresSimulatedRefund(error)
+    ) {
       const refunded = await markSimulatedRefund(
         database,
         lease.payment,
         error.code,
         lease.leaseToken,
       );
-      if (!refunded) {
-        throw new PaymentServiceError(
-          'PAYMENT_CONFIRMATION_LEASE_LOST',
-          'Payment confirmation lease was not owned by this worker',
-          409,
-        );
-      }
+      if (refunded) throw error;
+    } else {
+      const delayMs = lease.attempts >= UNKNOWN_OUTCOME_BACKOFF_THRESHOLD
+        ? UNKNOWN_OUTCOME_RETRY_MS
+        : 5000;
+      await database('payment_confirmation_outbox')
+        .where({
+          payment_id: paymentId,
+          status: 'processing',
+          lease_token: lease.leaseToken,
+        })
+        .update({
+          status: 'pending',
+          lease_token: null,
+          last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
+          next_attempt_at: database.raw(
+            `clock_timestamp() + interval '${delayMs} milliseconds'`,
+          ),
+        });
       throw error;
     }
-    await database('payment_confirmation_outbox')
-      .where({
-        payment_id: paymentId,
-        status: 'processing',
-        lease_token: lease.leaseToken,
-      })
-      .update({
-        status: terminal ? 'failed' : 'pending',
-        lease_token: null,
-        last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
-        next_attempt_at: terminal
-          ? database.fn.now()
-          : database.raw("clock_timestamp() + interval '5 seconds'"),
-        ...(terminal ? { completed_at: database.fn.now() } : {}),
-      });
-    throw error;
   }
 
   const [payment, confirmation] = await Promise.all([
@@ -360,7 +360,7 @@ export async function processSimulatedPayment(
   } catch (error) {
     if (
       !existingByKey
-      && CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND.has(error?.code)
+      && requiresSimulatedRefund(error)
     ) {
       const racedPayment = await database('payments')
         .where({ idempotency_key: idempotencyKey })

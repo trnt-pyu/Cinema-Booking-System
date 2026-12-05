@@ -460,7 +460,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     assert.equal((await db('tickets').where({ booking_id: unavailableBooking })).length, 1);
   });
 
-  await t.test('outbox stops retrying after the configured attempt budget', async () => {
+  await t.test('unknown outcome remains retryable after the configured backoff threshold', async () => {
     terminalFailureBookingId = terminalFailureBooking;
     try {
       const response = await processPayment(terminalFailureBooking);
@@ -480,25 +480,30 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       );
       const confirmation = await db('payment_confirmation_outbox')
         .where({ payment_id: payment.id })
-        .first(['status', 'attempts', 'last_error', 'completed_at']);
-      assert.equal(confirmation.status, 'refunded');
+        .first(['status', 'attempts', 'last_error', 'completed_at', 'next_attempt_at']);
+      assert.equal(confirmation.status, 'pending');
       assert.equal(confirmation.attempts, 20);
       assert.equal(confirmation.last_error, 'CORE_CONFIRMATION_INVALID');
-      assert.ok(confirmation.completed_at);
-      const refunded = await db('payments')
-        .where({ id: payment.id })
-        .first(['status', 'refunded_at']);
-      assert.equal(refunded.status, 'refunded');
-      assert.ok(refunded.refunded_at);
-      assert.equal(
-        await db('payment_refunds')
-          .where({ payment_id: payment.id })
-          .first(['refund_idempotency_key'])
-          .then((refund) => refund?.refund_idempotency_key),
-        `refund:${payment.id}`,
+      assert.equal(confirmation.completed_at, null);
+      assert.ok(new Date(confirmation.next_attempt_at) > new Date());
+      terminalFailureBookingId = null;
+      await db('payment_confirmation_outbox')
+        .where({ payment_id: payment.id })
+        .update({ next_attempt_at: db.raw("clock_timestamp() - interval '1 second'") });
+      const recovered = await reconcilePaymentConfirmation(
+        db,
+        app.locals.coreClient,
+        payment.id,
       );
-      assert.equal((await db('tickets')
-        .where({ booking_id: terminalFailureBooking })).length, 0);
+      assert.equal(recovered.data.confirmationStatus, 'completed');
+      assert.equal(
+        (await db('bookings').where({ id: terminalFailureBooking }).first()).status,
+        'confirmed',
+      );
+      assert.equal(
+        (await db('tickets').where({ booking_id: terminalFailureBooking })).length,
+        1,
+      );
     } finally {
       terminalFailureBookingId = null;
     }
@@ -506,30 +511,62 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
 
   await t.test('lost callback response replays the event without another Payment or Ticket', async () => {
     lostCoreResponseBookingId = lostResponseBooking;
-    let response;
     try {
-      response = await processPayment(lostResponseBooking);
+      const response = await processPayment(lostResponseBooking);
+      assert.equal(response.status, 503);
+      assert.equal(
+        (await db('bookings').where({ id: lostResponseBooking }).first()).status,
+        'confirmed',
+      );
+      const payment = await db('payments')
+        .where({ booking_id: lostResponseBooking })
+        .first();
+      await db('payment_confirmation_outbox')
+        .where({ payment_id: payment.id })
+        .update({
+          attempts: 19,
+          next_attempt_at: db.raw("clock_timestamp() - interval '1 second'"),
+        });
+      await assert.rejects(
+        () => reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id),
+        (error) => error.code === 'CORE_CONFIRMATION_UNAVAILABLE',
+      );
+      const pending = await db('payment_confirmation_outbox')
+        .where({ payment_id: payment.id })
+        .first(['status', 'attempts']);
+      assert.equal(pending.status, 'pending');
+      assert.equal(pending.attempts, 20);
+      assert.equal(payment.status, 'succeeded');
+      assert.equal(
+        (await db('payment_refunds').where({ payment_id: payment.id })).length,
+        0,
+      );
+      assert.equal(
+        (await db('tickets').where({ booking_id: lostResponseBooking })).length,
+        1,
+      );
+
+      lostCoreResponseBookingId = null;
+      await db('payment_confirmation_outbox')
+        .where({ payment_id: payment.id, status: 'pending' })
+        .update({ next_attempt_at: db.raw("clock_timestamp() - interval '1 second'") });
+      const reconciled = await reconcilePaymentConfirmation(
+        db,
+        app.locals.coreClient,
+        payment.id,
+      );
+      assert.equal(reconciled.data.confirmationStatus, 'completed');
+      assert.equal(
+        (await db('payments').where({ booking_id: lostResponseBooking })).length,
+        1,
+      );
+      assert.equal(
+        (await db('tickets').where({ booking_id: lostResponseBooking })).length,
+        1,
+      );
     } finally {
       lostCoreResponseBookingId = null;
     }
-    assert.equal(response.status, 503);
-    assert.equal((await db('bookings').where({ id: lostResponseBooking }).first()).status, 'confirmed');
-    const payment = await db('payments').where({ booking_id: lostResponseBooking }).first();
-    const outbox = await db('payment_confirmation_outbox')
-      .where({ payment_id: payment.id })
-      .first(['status', 'next_attempt_at', 'lease_token']);
-    assert.equal(outbox.status, 'pending', 'lost response must release the worker lease for retry');
-    await db('payment_confirmation_outbox')
-      .where({ payment_id: payment.id, status: 'pending' })
-      .update({ next_attempt_at: db.raw("clock_timestamp() - interval '1 second'") });
-    const reconciled = await reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id);
-    assert.equal(
-      reconciled.data.confirmationStatus,
-      'completed',
-      `expected replayed Core callback to complete outbox; response=${JSON.stringify(reconciled.data)}`,
-    );
-    assert.equal((await db('payments').where({ booking_id: lostResponseBooking })).length, 1);
-    assert.equal((await db('tickets').where({ booking_id: lostResponseBooking })).length, 1);
   });
 
   await t.test('same idempotency key sent concurrently creates one Payment and one Ticket', async () => {
