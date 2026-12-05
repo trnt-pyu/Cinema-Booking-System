@@ -201,6 +201,11 @@ export function ProfilePage() {
   });
   return (
     <Shell title="Hồ sơ tài khoản">
+      {user?.role === "customer" && (
+        <Link to="/account/bookings" className="text-sm font-medium text-blue-700 underline">
+          Lịch sử đặt vé
+        </Link>
+      )}
       {query.isError ? (
         <ErrorState message={query.error?.message} onRetry={query.refetch} />
       ) : !query.data ? (
