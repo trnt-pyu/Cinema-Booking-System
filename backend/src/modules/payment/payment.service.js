@@ -240,36 +240,46 @@ export async function reconcilePaymentConfirmation(
         next_attempt_at: database.fn.now(),
       });
   } catch (error) {
-    if (
+    const terminal = lease.attempts >= MAX_CONFIRMATION_ATTEMPTS;
+    const refundRequired = (
       lease.payment.status === 'succeeded'
-      && CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND.has(error.code)
-    ) {
+      && (
+        CORE_REJECTIONS_REQUIRING_SIMULATED_REFUND.has(error.code)
+        || terminal
+      )
+    );
+    if (refundRequired) {
       const refunded = await markSimulatedRefund(
         database,
         lease.payment,
         error.code,
         lease.leaseToken,
       );
-      if (refunded) throw error;
-    } else {
-      const terminal = lease.attempts >= MAX_CONFIRMATION_ATTEMPTS;
-      await database('payment_confirmation_outbox')
-        .where({
-          payment_id: paymentId,
-          status: 'processing',
-          lease_token: lease.leaseToken,
-        })
-        .update({
-          status: terminal ? 'failed' : 'pending',
-          lease_token: null,
-          last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
-          next_attempt_at: terminal
-            ? database.fn.now()
-            : database.raw("clock_timestamp() + interval '5 seconds'"),
-          ...(terminal ? { completed_at: database.fn.now() } : {}),
-        });
+      if (!refunded) {
+        throw new PaymentServiceError(
+          'PAYMENT_CONFIRMATION_LEASE_LOST',
+          'Payment confirmation lease was not owned by this worker',
+          409,
+        );
+      }
       throw error;
     }
+    await database('payment_confirmation_outbox')
+      .where({
+        payment_id: paymentId,
+        status: 'processing',
+        lease_token: lease.leaseToken,
+      })
+      .update({
+        status: terminal ? 'failed' : 'pending',
+        lease_token: null,
+        last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
+        next_attempt_at: terminal
+          ? database.fn.now()
+          : database.raw("clock_timestamp() + interval '5 seconds'"),
+        ...(terminal ? { completed_at: database.fn.now() } : {}),
+      });
+    throw error;
   }
 
   const [payment, confirmation] = await Promise.all([

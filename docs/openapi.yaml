@@ -2487,7 +2487,7 @@ components:
         confirmationStatus:
           type: string
           enum: [not_required, pending, processing, completed, refund_pending, refunded, failed]
-          description: Trạng thái xác nhận Booking độc lập với terminal payment state.
+          description: Trạng thái xác nhận Booking độc lập với terminal payment state. Sau attempt 20, Payment succeeded được compensation sang refunded; Payment chưa capture có thể kết thúc failed để xử lý vận hành.
 
     Pagination:
       type: object

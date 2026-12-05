@@ -481,10 +481,24 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       const confirmation = await db('payment_confirmation_outbox')
         .where({ payment_id: payment.id })
         .first(['status', 'attempts', 'last_error', 'completed_at']);
-      assert.equal(confirmation.status, 'failed');
+      assert.equal(confirmation.status, 'refunded');
       assert.equal(confirmation.attempts, 20);
       assert.equal(confirmation.last_error, 'CORE_CONFIRMATION_INVALID');
       assert.ok(confirmation.completed_at);
+      const refunded = await db('payments')
+        .where({ id: payment.id })
+        .first(['status', 'refunded_at']);
+      assert.equal(refunded.status, 'refunded');
+      assert.ok(refunded.refunded_at);
+      assert.equal(
+        await db('payment_refunds')
+          .where({ payment_id: payment.id })
+          .first(['refund_idempotency_key'])
+          .then((refund) => refund?.refund_idempotency_key),
+        `refund:${payment.id}`,
+      );
+      assert.equal((await db('tickets')
+        .where({ booking_id: terminalFailureBooking })).length, 0);
     } finally {
       terminalFailureBookingId = null;
     }
