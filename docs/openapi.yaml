@@ -1383,9 +1383,35 @@ paths:
   /api/v1/bookings/me:
     get:
       summary: Lịch sử đặt vé của khách hàng
+      description: |
+        Chỉ trả booking có bookings.user_id khớp userId của JWT Customer.
+        Không nhận userId từ client và không trả userId, email hay số điện thoại.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, confirmed, cancelled, expired] }
+        - name: fromDate
+          in: query
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          schema: { type: string, format: date }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
         "200":
           description: Danh sách booking của tài khoản
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookingPageResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/bookings/{referenceCode}:
     get:
@@ -1407,8 +1433,50 @@ paths:
                   data:
                     $ref: "#/components/schemas/BookingDetail"
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "404":
+          description: Booking không tồn tại hoặc không thuộc Customer hiện tại; không tiết lộ tồn tại đối tượng
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+
+  /api/v1/admin/bookings:
+    get:
+      summary: Danh sách booking cho Admin/Manager
+      description: |
+        Admin xem toàn hệ thống. Manager chỉ xem các cinema thuộc live A-07 assignments.
+        cinemaId ngoài scope trả 403. Dữ liệu chỉ chứa customer displayName và email đã che;
+        không trả userId, phone hoặc email đầy đủ.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, confirmed, cancelled, expired] }
+        - name: cinemaId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: fromDate
+          in: query
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          schema: { type: string, format: date }
+        - name: query
+          in: query
+          description: Một phần mã reference booking, tối đa 80 ký tự
+          schema: { type: string, maxLength: 80 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Danh sách booking, pagination và summary theo trạng thái
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminBookingPageResponse" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
-        "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/bookings/{id}/cancel:
     post:
@@ -2315,13 +2383,87 @@ components:
               description: Guest-only payment:process token also usable to release this booking's hold; null for authenticated Customer.
 
     BookingDetail:
-      allOf:
-        - $ref: "#/components/schemas/BookingResult"
-        - type: object
+      $ref: "#/components/schemas/BookingListItem"
+
+    BookingSeatSnapshot:
+      type: object
+      required: [label, seatType, unitPriceVnd]
+      properties:
+        label: { type: string, example: A12 }
+        seatType: { type: string, enum: [standard, vip, couple] }
+        unitPriceVnd: { type: integer, minimum: 0 }
+
+    BookingItemSnapshot:
+      type: object
+      required: [name, quantity, unitPriceVnd]
+      properties:
+        name: { type: string }
+        quantity: { type: integer, minimum: 1 }
+        unitPriceVnd: { type: integer, minimum: 0 }
+
+    BookingListItem:
+      type: object
+      required: [bookingId, referenceCode, status, totalAmountVnd, createdAt, showtime, seatCount, seats, items]
+      properties:
+        bookingId: { type: string, format: uuid }
+        referenceCode: { type: string }
+        status: { type: string, enum: [pending, confirmed, cancelled, expired] }
+        totalAmountVnd: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        showtime:
+          type: object
+          required: [showtimeId, startsAt, movieTitle, cinemaId, cinemaName, roomName]
           properties:
-            guestFullName: { type: [string, "null"] }
-            guestEmail: { type: [string, "null"], format: email }
-            guestPhone: { type: [string, "null"] }
+            showtimeId: { type: string, format: uuid }
+            startsAt: { type: string, format: date-time }
+            movieTitle: { type: string }
+            cinemaId: { type: string, format: uuid }
+            cinemaName: { type: string }
+            roomName: { type: string }
+        seatCount: { type: integer, minimum: 0 }
+        seats:
+          type: array
+          items: { $ref: "#/components/schemas/BookingSeatSnapshot" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/BookingItemSnapshot" }
+        customer:
+          description: Chỉ xuất hiện ở admin list; không chứa userId, phone hoặc email đầy đủ.
+          type: object
+          properties:
+            type: { type: string, enum: [registered, guest] }
+            displayName: { type: [string, "null"] }
+            emailMasked: { type: [string, "null"], example: "ng*****@example.com" }
+
+    BookingPageResponse:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/BookingListItem" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+
+    AdminBookingPageResponse:
+      allOf:
+        - $ref: "#/components/schemas/BookingPageResponse"
+        - type: object
+          required: [summary]
+          properties:
+            summary:
+              type: object
+              required: [totalBookings, byStatus, confirmedRevenueVnd]
+              properties:
+                totalBookings: { type: integer, minimum: 0 }
+                confirmedRevenueVnd: { type: integer, minimum: 0 }
+                byStatus:
+                  type: object
+                  required: [pending, confirmed, cancelled, expired]
+                  properties:
+                    pending: { type: integer, minimum: 0 }
+                    confirmed: { type: integer, minimum: 0 }
+                    cancelled: { type: integer, minimum: 0 }
+                    expired: { type: integer, minimum: 0 }
 
     PaymentResult:
       type: object

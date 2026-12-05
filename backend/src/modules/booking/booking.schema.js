@@ -1,11 +1,43 @@
 import { z } from 'zod';
+import { isValidCalendarDate } from '../../utils/vietnam-time.js';
 
 export const bookingIdParamSchema = z.object({
   id: z.uuid('ID booking phải là UUID hợp lệ'),
 }).strict();
 
+export const bookingReferenceParamSchema = z.object({
+  referenceCode: z.string()
+    .trim()
+    .regex(/^[A-Za-z0-9-]{1,80}$/, 'Mã booking không hợp lệ'),
+}).strict();
+
 export const idempotencyKeySchema = z.uuid('Idempotency-Key phải là UUID hợp lệ')
   .transform((value) => value.toLowerCase());
+
+const optionalCalendarDate = (field) => z.string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, `Định dạng ${field} phải là YYYY-MM-DD`)
+  .refine(isValidCalendarDate, `${field} phải là ngày lịch hợp lệ`)
+  .optional();
+
+const bookingListFilters = {
+  status: z.enum(['pending', 'confirmed', 'cancelled', 'expired']).optional(),
+  cinemaId: z.uuid('cinemaId phải là UUID hợp lệ').optional(),
+  fromDate: optionalCalendarDate('fromDate'),
+  toDate: optionalCalendarDate('toDate'),
+  query: z.string().trim().max(80).optional().transform((value) => value || undefined),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+};
+
+export const customerBookingHistoryQuerySchema = z.object({
+  status: bookingListFilters.status,
+  fromDate: bookingListFilters.fromDate,
+  toDate: bookingListFilters.toDate,
+  page: bookingListFilters.page,
+  limit: bookingListFilters.limit,
+}).strict();
+
+export const adminBookingListQuerySchema = z.object(bookingListFilters).strict();
 
 export const createBookingSchema = z.object({
   showtimeId: z.uuid('ID suất chiếu phải là UUID hợp lệ'),
