@@ -4,6 +4,33 @@ import helmet from 'helmet';
 import { paymentRouter } from './modules/payment/payment.routes.js';
 import { paymentRefundRouter } from './modules/payment/payment.refund.routes.js';
 
+export function trustedPaymentOrigin(env = process.env) {
+  const value = env.FRONTEND_ORIGIN
+    || (env.NODE_ENV === 'production' ? '' : 'http://localhost:5173');
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('Invalid FRONTEND_ORIGIN');
+  }
+  if (
+    !['http:', 'https:'].includes(url.protocol)
+    || value !== url.origin
+  ) {
+    throw new Error('Invalid FRONTEND_ORIGIN');
+  }
+  const stagingLoopback = env.STAGING_LOCAL === 'true'
+    && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (
+    env.NODE_ENV === 'production'
+    && url.protocol !== 'https:'
+    && !stagingLoopback
+  ) {
+    throw new Error('Production FRONTEND_ORIGIN requires HTTPS');
+  }
+  return url.origin;
+}
+
 export function createPaymentApp({
   database,
   coreClient,
@@ -23,8 +50,9 @@ export function createPaymentApp({
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors({
-    origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
+    origin: trustedPaymentOrigin(),
     credentials: true,
+    exposedHeaders: ['X-Request-Id', 'Retry-After'],
   }));
   app.use(express.json({ limit: '100kb' }));
   app.use((error, _req, res, next) => {

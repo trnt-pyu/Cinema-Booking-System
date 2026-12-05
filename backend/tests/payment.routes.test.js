@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { createPaymentApp } from '../src/payment-app.js';
+import { createPaymentApp, trustedPaymentOrigin } from '../src/payment-app.js';
 import { authTestDatabase, bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
 import { createGuestCheckoutToken } from '../src/modules/payment/guest-checkout-token.js';
 
@@ -34,6 +34,31 @@ describe('Payment API authorization and validation', () => {
         }),
       };
     };
+  });
+
+  it('fails closed for an absent or insecure production frontend origin', () => {
+    expect(() => trustedPaymentOrigin({
+      NODE_ENV: 'production',
+    })).toThrow('Invalid FRONTEND_ORIGIN');
+    expect(() => trustedPaymentOrigin({
+      NODE_ENV: 'production',
+      FRONTEND_ORIGIN: 'http://cinema.example',
+    })).toThrow('Production FRONTEND_ORIGIN requires HTTPS');
+    expect(trustedPaymentOrigin({
+      NODE_ENV: 'production',
+      FRONTEND_ORIGIN: 'https://cinema.example',
+    })).toBe('https://cinema.example');
+  });
+
+  it('rejects malformed and path-bearing frontend origins', () => {
+    expect(() => trustedPaymentOrigin({
+      NODE_ENV: 'development',
+      FRONTEND_ORIGIN: 'not-a-url',
+    })).toThrow('Invalid FRONTEND_ORIGIN');
+    expect(() => trustedPaymentOrigin({
+      NODE_ENV: 'development',
+      FRONTEND_ORIGIN: 'http://localhost:5173/path',
+    })).toThrow('Invalid FRONTEND_ORIGIN');
   });
 
   it('rejects a payment request without customer or guest credentials', async () => {
@@ -110,8 +135,10 @@ describe('Payment API authorization and validation', () => {
   it('disables the simulator by default in production', async () => {
     const previous = process.env.NODE_ENV;
     const previousFlag = process.env.PAYMENT_SIMULATOR_ENABLED;
+    const previousOrigin = process.env.FRONTEND_ORIGIN;
     process.env.NODE_ENV = 'production';
     delete process.env.PAYMENT_SIMULATOR_ENABLED;
+    process.env.FRONTEND_ORIGIN = 'https://cinema.example';
     try {
       const productionApp = createPaymentApp();
       productionApp.locals.jwtSecret = TEST_JWT_SECRET;
@@ -129,6 +156,8 @@ describe('Payment API authorization and validation', () => {
       else process.env.NODE_ENV = previous;
       if (previousFlag === undefined) delete process.env.PAYMENT_SIMULATOR_ENABLED;
       else process.env.PAYMENT_SIMULATOR_ENABLED = previousFlag;
+      if (previousOrigin === undefined) delete process.env.FRONTEND_ORIGIN;
+      else process.env.FRONTEND_ORIGIN = previousOrigin;
     }
   });
 
