@@ -552,6 +552,32 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
     }
   });
 
+  await t.test('replay rejects a showtime that is no longer open without replacing the hold', async () => {
+    for (const showtimeUpdate of [
+      { status: 'cancelled' },
+      { starts_at: db.raw("clock_timestamp() - interval '1 second'") },
+    ]) {
+      const data = await fixture(1);
+      try {
+        const key = randomUUID();
+        const created = await hold(data.showtime, data.seats, key);
+        assert.equal(created.status, 201);
+        await db('showtimes').where({ id: data.showtime.id }).update(showtimeUpdate);
+
+        const replay = await hold(data.showtime, data.seats, key);
+        assert.equal(replay.status, 409);
+        assert.equal(replay.body.error.code, 'SHOWTIME_NOT_OPEN');
+        assert.equal((await db('bookings').where({ id: created.body.data.bookingId }).first()).status, 'pending');
+        assert.equal(
+          (await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status,
+          'held',
+        );
+      } finally {
+        await cleanup(data);
+      }
+    }
+  });
+
   await t.test('optional auth allows Guest only without Authorization and rejects wrong roles', async () => {
     const data = await fixture(1);
     const staffId = randomUUID();
