@@ -50,7 +50,16 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
 - **Kịch bản kiểm thử:**
   1. Gửi request thanh toán lần 1 với `Idempotency-Key: KEY_123` $\rightarrow$ Nhận kết quả thành công (`paymentId_1`).
   2. Gửi lại request lần 2 với cùng `Idempotency-Key: KEY_123` và cùng payload $\rightarrow$ Hệ thống không thực hiện lại giao dịch mà trả về đúng kết quả cũ (`paymentId_1`, HTTP 200).
-  3. Gửi request lần 3 với cùng `Idempotency-Key: KEY_123` nhưng payload khác (thay đổi `amountVnd` hoặc `bookingId`) $\rightarrow$ Hệ thống lập tức từ chối với lỗi `409 IDEMPOTENCY_CONFLICT`.
+  3. Gửi request lần 3 với cùng `Idempotency-Key: KEY_123` nhưng `bookingId` hoặc `simulateOutcome` khác $\rightarrow$ Hệ thống lập tức từ chối với lỗi `409 IDEMPOTENCY_CONFLICT`.
+
+Kiểm thử PostgreSQL C-06/D-05 chạy qua Payment Service và Core callback thật:
+
+```powershell
+$env:TEST_DATABASE_URL = "<connection-to-isolated-cinema_test>"
+node --test backend/tests/integration/payment.process-check.mjs backend/tests/integration/payment.confirmation-check.mjs
+```
+
+Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, quyền sở hữu Customer/Guest, stale role, retry cùng key, xung đột key, hai request đồng thời, HMAC/replay conflict, Core outage, callback response bị mất, durable reconciliation và phát hành đúng một Ticket.
 
 ### 2.4. Kiểm Thử Chính Sách Hủy Vé & Khung Thời Gian (Cancellation Window)
 
@@ -239,6 +248,60 @@ Check results and artifacts in GitHub Actions. **Do not mark PASS without a link
 
 Debug instructions: `docs/ci-debugging.md`. GitHub PR and CI links: add after D-04 PR has run.
 
+## C-05: Booking creation and server-side total calculation
+
+Chạy integration test với `TEST_DATABASE_URL` trỏ tới database PostgreSQL riêng tên `cinema_test`:
+
+```bash
+node --test tests/integration/booking.creation-check.mjs
+```
+
+Test kiểm chứng:
+
+- Guest và Customer đều tạo booking đúng owner/contact;
+- `GET /api/v1/products` trả catalog theo contract;
+- request gửi `totalAmountVnd` bị từ chối;
+- đơn giá client, giá âm, tổng vượt phạm vi số nguyên và giá/sản phẩm không tồn tại bị từ chối;
+- tổng tiền được tính từ `prices` và `products`;
+- `booking_seats.unit_price_vnd` và `booking_items.unit_price_vnd` lưu snapshot không đổi khi giá thay đổi;
+- reference code của hai booking không trùng.
+
+## C-04: PostgreSQL seat-hold concurrency
+
+Chạy với `TEST_DATABASE_URL` trỏ tới database riêng tên chính xác `cinema_test`:
+
+```bash
+node --test tests/integration/booking.hold-check.mjs
+```
+
+Test dùng nhiều kết nối PostgreSQL và HTTP request để kiểm tra:
+
+- hai request đồng thời giữ cùng ghế chỉ có một request `201`, request còn lại `409`;
+- multi-seat rollback toàn bộ khi một ghế đã `held` hoặc `sold`;
+- GET SeatMap chỉ đọc; hold hết hạn được dọn khi tạo hold mới và Booking cũ sang `expired` khi không còn hold;
+- chỉ đúng Customer hoặc guest capability sở hữu booking mới được giải phóng hold;
+- replay đồng thời cùng `Idempotency-Key`, xung đột payload và hold hết hạn một phần;
+- cleanup khóa Booking trước ghế để tương thích với hủy/confirm;
+- chỉ giữ ghế đúng phòng khi suất `on_sale` và chưa đến giờ chiếu, kể cả khi chờ khóa;
+- lỗi combo/product hoặc lỗi phát hành guest token sau khi ghi đều rollback Booking và thay đổi seat.
+- JWT Customer được đối chiếu live với user và refresh session; account/role/session stale bị từ chối;
+- JWT Customer được đối chiếu live với user và authorization version theo A-07; token stale bị từ chối;
+- Cùng guest email không được vượt 20 ghế đang giữ; check không phân biệt chữ hoa/thường và các hold hết hạn không tiêu quota;
+- Guest capability không thể hủy Customer booking và token sai booking/signature/scope/hết hạn bị từ chối;
+- duplicate product, giá âm và tổng tiền overflow trả lỗi nghiệp vụ thay vì `500`;
+- snapshot booking thấy đúng giá đã commit khi chờ price lock, và rollback nếu tổng tiền không hợp lệ.
+- release/replay sau hết hạn giữ nguyên trạng thái persisted cho đến cleanup thành công; invalid guest capability và Bearer không giải phóng hold;
+- price update đồng thời và booking tuần tự hóa khi chụp giá; product trùng, giá âm và tổng vượt giới hạn bị từ chối.
+
+Suite A-08 `tests/integration/a08.security-check.mjs` được chạy trong
+`npm run test:integration` để bảo toàn strict Bearer parsing, secret redaction,
+parameterized data handling và stored-XSS response safety sau khi đồng bộ Auth.
+
+Kết quả chạy local trên candidate sau merge, liên kết CI lịch sử và giới hạn kiểm chứng:
+[evidence C-04](evidence/C-04/README.md). Cần chạy lại CI và xin review trên commit
+được push; kết quả local không thay thế nghiệm thu PR.
+
+
 ---
 
 ## 8. A-08 – Kiểm Thử Bảo Mật Auth (Issue #13)
@@ -305,3 +368,12 @@ Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_OR
 - Access token chỉ bị thu hồi khi đổi role; logout không vô hiệu hóa access token đang còn hạn (tối đa 15 phút).
 - Kiểm tra stored XSS chỉ bao phủ tên/địa chỉ rạp; đây không phải penetration test.
 - Chưa kiểm chứng trên môi trường staging; Booking/Payment chưa được tích hợp.
+
+### A-10 — Danh sách cụm rạp công khai
+
+- Mở `/cinemas` khi chưa đăng nhập và khi đăng nhập bằng tài khoản khách hàng, xem tên và địa chỉ rạp, rồi theo liên kết đến `/movies?cinemaId=<uuid>`.
+- Tìm theo tên hoặc địa chỉ, kiểm tra việc cắt khoảng trắng và về trang đầu, xóa từ khóa và phân trang đến hai đầu danh sách.
+- Kiểm tra trạng thái tải, lỗi và thử lại, danh sách trống, tìm kiếm không có kết quả và trang vượt phạm vi.
+- Dùng Tab và Enter để tìm kiếm và truy cập liên kết. Kiểm tra văn bản chứa HTML hiển thị nguyên dạng, giao diện không có nút quản trị và tên hoặc địa chỉ dài xuống dòng ở chiều rộng 360 px.
+
+Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đạt; `npx vitest run` 170/170 (thêm 16 test, trước là 154); `npm run build` thành công. Kiểm tra độ nhạy: đổi tên tham số `cinemaId` của liên kết hoặc bỏ việc về trang 1 khi tìm kiếm thì test tương ứng fail, đã khôi phục. Chạy với backend và PostgreSQL 17 thật (14 rạp, 2 trang) bằng Chrome headless: 29/31 kiểm tra đạt ở lần chạy đầu. Một kiểm tra lỗi do script đếm trước khi danh sách tải xong (kiểm tra lại đúng cách: đạt, 9 thẻ). Một kiểm tra lỗi thật nằm ngoài A-10: ô lọc "Cụm rạp" ở `/movies` chỉ có 10 rạp đầu, nên rạp từ thứ 11 trở đi hiển thị "Tất cả rạp" (code của Role B, issue follow-up #115). Chi tiết, ảnh 360/768/1280 và giới hạn: [docs/evidence/A-10](evidence/A-10/README.md).

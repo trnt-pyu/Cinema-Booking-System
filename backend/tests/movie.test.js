@@ -12,7 +12,7 @@ import { toMovieDto, toMovieDb } from '../src/modules/movie/movie.mapper.js';
 import { MovieService } from '../src/modules/movie/movie.service.js';
 import { MovieRepository } from '../src/modules/movie/movie.repository.js';
 import { isValidCalendarDate, vietnamDayBounds } from '../src/utils/vietnam-time.js';
-import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
+import { authTestDatabase, TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
 import { createAuthDatabase } from './helpers/auth-database.js';
 
 const adminAuth = bearer({ role: 'admin' });
@@ -344,6 +344,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
     const movieService = new MovieService(mockRepo);
     app = createApp({ database: createAuthDatabase() });
     app.locals.jwtSecret = TEST_JWT_SECRET;
+    app.locals.db = authTestDatabase();
     app.set('movieService', movieService);
   });
 
