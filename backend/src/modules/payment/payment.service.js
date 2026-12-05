@@ -391,6 +391,10 @@ export async function processSimulatedPayment(
   }
 
   const { payment, shouldConfirm } = await database.transaction(async (trx) => {
+    await trx.raw(
+      'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+      [`payment-booking:${bookingId}`],
+    );
     const existing = await findByIdempotencyKey(trx, idempotencyKey);
     if (existing) {
       assertIdempotentReplay(existing, {
@@ -518,6 +522,11 @@ export async function processInternalRefund(database, {
 }) {
   assertUuid(paymentId, 'INVALID_PAYMENT_ID');
   assertUuid(bookingId, 'INVALID_BOOKING_ID');
+  paymentId = paymentId.toLowerCase();
+  bookingId = bookingId.toLowerCase();
+  if (typeof idempotencyKey === 'string') {
+    idempotencyKey = idempotencyKey.toLowerCase();
+  }
   if (
     typeof idempotencyKey !== 'string'
     || idempotencyKey !== `refund:${paymentId}`

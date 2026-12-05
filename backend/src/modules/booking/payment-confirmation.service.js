@@ -182,7 +182,9 @@ export async function applyPaymentResult(trx, result) {
 
   const { showtimeSeats } = await lockBookingSeats(trx, booking.id, booking.showtime_id);
   if (result.status === 'failed') {
-    await trx('bookings').where({ id: booking.id, status: 'pending' }).update({ status: 'cancelled' });
+    await trx('bookings')
+      .where({ id: booking.id, status: 'pending' })
+      .update({ status: 'cancelled', updated_at: trx.fn.now() });
     await trx('showtime_seats')
       .whereIn('id', showtimeSeats.map((seat) => seat.id))
       .where({ status: 'held', held_by_booking_id: booking.id })
@@ -200,7 +202,7 @@ export async function applyPaymentResult(trx, result) {
 
   const [confirmed] = await trx('bookings')
     .where({ id: booking.id, status: 'pending' })
-    .update({ status: 'confirmed' })
+    .update({ status: 'confirmed', updated_at: trx.fn.now() })
     .returning('id');
   if (!confirmed) {
     throw new PaymentConfirmationError('BOOKING_NOT_PENDING', 'Booking is no longer pending');

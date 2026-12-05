@@ -242,6 +242,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   const expiryRaceBooking = await createBooking();
   const releaseRaceBooking = await createBooking();
   const concurrentBooking = await createBooking();
+  const concurrentDifferentKeyBooking = await createBooking();
   const guestBooking = await createBooking({ userId: null });
   const refundBooking = await createBooking();
   const keySourceBooking = await createBooking();
@@ -489,6 +490,31 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     assert.equal(first.body.data.paymentId, second.body.data.paymentId);
     assert.equal((await db('payments').where({ booking_id: concurrentBooking })).length, 1);
     assert.equal((await db('tickets').where({ booking_id: concurrentBooking })).length, 1);
+  });
+
+  await t.test('different idempotency keys cannot create concurrent attempts for one Booking', async () => {
+    const [first, second] = await Promise.all([
+      processPayment(concurrentDifferentKeyBooking, { key: randomUUID() }),
+      processPayment(concurrentDifferentKeyBooking, { key: randomUUID() }),
+    ]);
+    assert.deepEqual(
+      [first.status, second.status].sort((a, b) => a - b),
+      [200, 409],
+    );
+    const rejected = first.status === 409 ? first : second;
+    assert.ok(
+      ['PAYMENT_ALREADY_PROCESSED', 'BOOKING_NOT_PENDING'].includes(
+        rejected.body.error.code,
+      ),
+    );
+    assert.equal(
+      (await db('payments').where({ booking_id: concurrentDifferentKeyBooking })).length,
+      1,
+    );
+    assert.equal(
+      (await db('tickets').where({ booking_id: concurrentDifferentKeyBooking })).length,
+      1,
+    );
   });
 
   await t.test('idempotency key cannot be reused for a different booking', async () => {

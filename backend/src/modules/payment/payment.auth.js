@@ -1,4 +1,7 @@
-import { verifyGuestCheckoutToken } from './guest-checkout-token.js';
+import {
+  isGuestCheckoutTokenSecretConfigured,
+  verifyGuestCheckoutToken,
+} from './guest-checkout-token.js';
 import { verifyAccessToken } from '../../middleware/auth.middleware.js';
 
 function sendError(res, status, code, message) {
@@ -52,7 +55,7 @@ export function requirePaymentActor(req, res, next) {
   }
   const tokenSecret = req.app.locals.bookingAccessTokenSecret
     || process.env.BOOKING_ACCESS_TOKEN_SECRET;
-  if (!tokenSecret) {
+  if (!isGuestCheckoutTokenSecretConfigured(tokenSecret)) {
     return sendError(res, 503, 'GUEST_CHECKOUT_NOT_CONFIGURED', 'Guest checkout is not configured.');
   }
   const claims = verifyGuestCheckoutToken(guestCheckoutToken, { secret: tokenSecret });
