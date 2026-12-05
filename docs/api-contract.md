@@ -429,7 +429,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   ```
 
 - **Seat hold:** `available -> held`, với `heldByBookingId` và `holdExpiresAt = now + 10 minutes`.
-- **Guest checkout token:** Response luôn có `guestCheckoutToken`: Guest nhận token dùng riêng cho `payment:process`, gắn với `bookingId` và hết hạn tại `holdExpiresAt`; Customer nhận `null`. Token HMAC-SHA256 chứa `bookingId`, scope và hạn dùng (không chứa PII), được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` cấu hình giống nhau ở Core/Payment; không ghi token vào log, URL hoặc localStorage.
+- **Guest checkout token:** Response luôn có `guestCheckoutToken`: Guest nhận token dùng riêng cho `payment:process`, gắn với `bookingId` và hết hạn tại `holdExpiresAt`; Customer nhận `null`. Token HMAC-SHA256 chứa `bookingId`, scope và hạn dùng (không chứa PII), được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` cấu hình giống nhau ở Core/Payment; không ghi token vào log, URL hoặc `localStorage`. Frontend chỉ giữ token trong bộ nhớ `sessionStorage` của tab để khôi phục lượt giữ sau reload và xóa ngay khi thanh toán hoàn tất hoặc token hết hạn.
 - **Ghế đôi:** Khi payload chọn một ghế `seatType = couple`, client phải gửi cả hai ghế trong cặp thông qua `couplePairId`; server đối chiếu trong transaction và từ chối nếu thiếu.
 - **Giá:** `prices.amountVnd` là đơn giá của một ghế theo `seatType` trong suất chiếu; tổng tiền ghế bằng tổng đơn giá từng `seatId` đã chọn (do đó cặp `couple` tính cả hai ghế), cộng `booking_items.unitPriceVnd * quantity`. Client không gửi số tiền.
 - **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.

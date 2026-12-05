@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider, useAuth } from './AuthProvider.jsx';
 import { authRequest, request } from './auth.api.js';
@@ -13,7 +13,11 @@ function setup() {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return renderHook(() => useAuth(), { wrapper: ({ children }) => <QueryClientProvider client={client}><AuthProvider>{children}</AuthProvider></QueryClientProvider> });
 }
-beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  window.sessionStorage.clear();
+});
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe('auth session lifecycle', () => {
@@ -57,5 +61,24 @@ describe('auth session lifecycle', () => {
     expect(authRequest).toHaveBeenCalledWith('/auth/logout', undefined, 'user-first');
     expect(result.current.user.id).toBe('access-second');
     expect(result.current.token).toBe('access-second');
+  });
+
+  it('restores an authenticated customer from the refresh cookie after reload', async () => {
+    vi.useRealTimers();
+    window.sessionStorage.setItem('cinema-auth-session-user', 'customer-1');
+    authRequest.mockResolvedValue(tokens('restored'));
+    request.mockResolvedValue({
+      id: 'customer-1',
+      email: 'customer@example.com',
+      role: 'customer',
+    });
+
+    const { result } = setup();
+
+    await waitFor(() => expect(result.current.user?.role).toBe('customer'));
+    expect(result.current.restoring).toBe(false);
+    expect(authRequest).toHaveBeenCalledWith('/auth/refresh', undefined, 'customer-1');
+    expect(request).toHaveBeenCalledWith('/users/me', { token: 'access-restored' });
+    expect(window.sessionStorage.getItem('cinema-auth-session-user')).toBe('user-restored');
   });
 });
