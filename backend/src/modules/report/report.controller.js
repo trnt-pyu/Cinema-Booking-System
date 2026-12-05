@@ -59,7 +59,7 @@ function handleError(res, error) {
     });
   }
 
-  console.error('Report module error:', error);
+  logModuleError(res.req, 'report_module_failure');
   return res.status(500).json({
     error: {
       code: 'INTERNAL_SERVER_ERROR',
@@ -100,3 +100,4 @@ export async function getOccupancyReportHandler(req, res) {
     return handleError(res, error);
   }
 }
+import { logModuleError } from '../../config/security-logger.js';

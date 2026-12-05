@@ -1,3 +1,4 @@
+import { logModuleError } from '../../config/security-logger.js';
 import { validationDetails } from '../../utils/validation.js';
 import { showtimeIdParamSchema } from './seat-map.schema.js';
 import { SeatMapRepository } from './seat-map.repository.js';
@@ -38,7 +39,7 @@ export async function getShowtimeSeatsHandler(req, res) {
       });
     }
 
-    console.error('seat_map_unexpected_error');
+    logModuleError(req, 'seat_map_unexpected_error');
     return res.status(500).json({
       error: {
         code: 'INTERNAL_SERVER_ERROR',

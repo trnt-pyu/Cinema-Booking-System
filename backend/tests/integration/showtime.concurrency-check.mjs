@@ -56,7 +56,13 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, e
     }
   });
 
-  await db('users').insert({ id: adminId, email: `${adminId}@example.test`, password_hash: 'test', role: 'admin' });
+  await db('users').insert({
+    id: adminId,
+    email: `${adminId}@example.test`,
+    password_hash: 'test',
+    role: 'admin',
+    email_verified: true,
+  });
   fixtures.cinemaId = await insertId('cinemas', {
     name: `B-Concurrency CI ${randomUUID()}`,
     address: 'Isolated test cinema',
