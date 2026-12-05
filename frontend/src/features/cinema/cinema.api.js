@@ -5,7 +5,11 @@ export async function allCinemas() {
   return [first, ...pages].flatMap((page) => page.data);
 }
 export const cinemaApi = {
-  cinemas: (page = 1) => request(`/cinemas?page=${page}&limit=10`, { raw: true }),
+  cinemas: (page = 1, { limit = 10, q } = {}) => {
+    const keyword = q?.trim();
+    const search = keyword ? `&q=${encodeURIComponent(keyword)}` : '';
+    return request(`/cinemas?page=${page}&limit=${limit}${search}`, { raw: true });
+  },
   saveCinema: (id, payload, token) => request(id ? `/cinemas/${id}` : '/cinemas', { method: id ? 'PATCH' : 'POST', body: payload, token }),
   removeCinema: (id, token) => request(`/cinemas/${id}`, { method: 'DELETE', token }),
   rooms: (cinemaId) => request(`/cinemas/${cinemaId}/rooms`),

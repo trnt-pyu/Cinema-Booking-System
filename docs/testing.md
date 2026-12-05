@@ -366,3 +366,12 @@ Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_OR
 - Access token chỉ bị thu hồi khi đổi role; logout không vô hiệu hóa access token đang còn hạn (tối đa 15 phút).
 - Kiểm tra stored XSS chỉ bao phủ tên/địa chỉ rạp; đây không phải penetration test.
 - Chưa kiểm chứng trên môi trường staging; Booking/Payment chưa được tích hợp.
+
+### A-10 — Danh sách cụm rạp công khai
+
+- Mở `/cinemas` khi chưa đăng nhập và khi đăng nhập bằng tài khoản khách hàng, xem tên và địa chỉ rạp, rồi theo liên kết đến `/movies?cinemaId=<uuid>`.
+- Tìm theo tên hoặc địa chỉ, kiểm tra việc cắt khoảng trắng và về trang đầu, xóa từ khóa và phân trang đến hai đầu danh sách.
+- Kiểm tra trạng thái tải, lỗi và thử lại, danh sách trống, tìm kiếm không có kết quả và trang vượt phạm vi.
+- Dùng Tab và Enter để tìm kiếm và truy cập liên kết. Kiểm tra văn bản chứa HTML hiển thị nguyên dạng, giao diện không có nút quản trị và tên hoặc địa chỉ dài xuống dòng ở chiều rộng 360 px.
+
+Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đạt; `npx vitest run` 170/170 (thêm 16 test, trước là 154); `npm run build` thành công. Kiểm tra độ nhạy: đổi tên tham số `cinemaId` của liên kết hoặc bỏ việc về trang 1 khi tìm kiếm thì test tương ứng fail, đã khôi phục. Chạy với backend và PostgreSQL 17 thật (14 rạp, 2 trang) bằng Chrome headless: 29/31 kiểm tra đạt ở lần chạy đầu. Một kiểm tra lỗi do script đếm trước khi danh sách tải xong (kiểm tra lại đúng cách: đạt, 9 thẻ). Một kiểm tra lỗi thật nằm ngoài A-10: ô lọc "Cụm rạp" ở `/movies` chỉ có 10 rạp đầu, nên rạp từ thứ 11 trở đi hiển thị "Tất cả rạp" (code của Role B, issue follow-up #115). Chi tiết, ảnh 360/768/1280 và giới hạn: [docs/evidence/A-10](evidence/A-10/README.md).
