@@ -1,10 +1,12 @@
 import {
   createHash,
-  createHmac,
   randomUUID,
-  timingSafeEqual,
 } from 'node:crypto';
-import { Buffer } from 'node:buffer';
+import {
+  createGuestCheckoutToken,
+  isGuestCheckoutTokenSecretConfigured,
+  verifyGuestCheckoutToken,
+} from '../payment/guest-checkout-token.js';
 import { BookingError } from './booking.service.js';
 
 const HOLD_TTL_SECONDS = 10 * 60;
@@ -41,50 +43,18 @@ function holdOwnerKey(payload, customer) {
 }
 
 export function signGuestCheckoutToken(bookingId, expiresAt, now) {
-  const secret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
-  if (!secret) {
-    throw new BookingError(503, 'BOOKING_ACCESS_UNAVAILABLE', 'Guest checkout chưa được cấu hình.');
-  }
   const expiresAtSeconds = Math.floor(new Date(expiresAt).getTime() / 1000);
   if (expiresAtSeconds <= Math.floor(new Date(now).getTime() / 1000)) {
-    throw new BookingError(409, 'BOOKING_HOLD_EXPIRED', 'Thời gian giữ ghế đã hết hạn.');
+    throw new BookingError(
+      409,
+      'BOOKING_HOLD_EXPIRED',
+      'Thời gian giữ ghế đã hết hạn.',
+    );
   }
-  const raw = `${bookingId.toLowerCase()}.${expiresAtSeconds}.payment:process`;
-  return `${raw}.${createHmac('sha256', secret).update(raw).digest('base64url')}`;
-}
-
-function verifyGuestToken(token, bookingId, now) {
-  const secret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
-  if (!secret) {
-    if (token !== undefined && token !== null) {
-      throw new BookingError(
-        503,
-        'BOOKING_ACCESS_UNAVAILABLE',
-        'Guest checkout chưa được cấu hình.',
-      );
-    }
-    return false;
-  }
-  if (typeof token !== 'string') return false;
-  const parts = token.split('.');
-  if (parts.length !== 4) return false;
-  const [tokenBookingId, expiresAtRaw, scope, signature] = parts;
-  if (
-    tokenBookingId.toLowerCase() !== bookingId.toLowerCase()
-    || scope !== 'payment:process'
-    || !/^\d+$/.test(expiresAtRaw)
-    || Number(expiresAtRaw) <= Math.floor(now.getTime() / 1000)
-  ) return false;
-
-  const raw = `${tokenBookingId}.${expiresAtRaw}.${scope}`;
-  const expected = createHmac('sha256', secret).update(raw).digest();
-  let actual;
-  try {
-    actual = Buffer.from(signature, 'base64url');
-  } catch {
-    return false;
-  }
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
+  return createGuestCheckoutToken(
+    { bookingId, expiresAt, now },
+    process.env.BOOKING_ACCESS_TOKEN_SECRET,
+  );
 }
 
 function isActiveHeldSeat(seat, now) {
@@ -134,7 +104,14 @@ function formatBookingCreateResponse(booking, holdExpiresAt, seatCount, guestChe
 
 async function replayIdempotentHold(
   trx,
-  { idempotencyKey, fingerprint, payload, customer, uniqueSeatIds },
+  {
+    idempotencyKey,
+    fingerprint,
+    payload,
+    customer,
+    uniqueSeatIds,
+    createGuestCheckoutToken: issueGuestCheckoutToken,
+  },
 ) {
   if (!idempotencyKey) return null;
 
@@ -188,7 +165,7 @@ async function replayIdempotentHold(
     existing,
     firstExpiry,
     heldSeats.length,
-    customer ? null : signGuestCheckoutToken(existing.id, firstExpiry, checkedAt),
+    customer ? null : issueGuestCheckoutToken(existing.id, firstExpiry, checkedAt),
     checkedAt,
   );
 }
@@ -328,7 +305,17 @@ async function calculateLockedTotals(trx, payload, rows) {
 
 async function persistSeatHold(
   trx,
-  { payload, customer, idempotencyKey, fingerprint, rows, combos, totalAmountVnd, createdAt },
+  {
+    payload,
+    customer,
+    idempotencyKey,
+    fingerprint,
+    rows,
+    combos,
+    totalAmountVnd,
+    createdAt,
+    createGuestCheckoutToken: issueGuestCheckoutToken,
+  },
 ) {
   const [booking] = await trx('bookings').insert({
     showtime_id: payload.showtimeId,
@@ -368,14 +355,68 @@ async function persistSeatHold(
     booking,
     holdExpiresAt,
     rows.length,
-    customer ? null : signGuestCheckoutToken(booking.id, holdExpiresAt, createdAt),
+    customer ? null : issueGuestCheckoutToken(booking.id, holdExpiresAt, createdAt),
     createdAt,
   );
 }
 
 export class BookingRepository {
-  constructor(db) {
+  constructor(
+    db,
+    { bookingAccessTokenSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET } = {},
+  ) {
     this.db = db;
+    this.bookingAccessTokenSecret = bookingAccessTokenSecret;
+  }
+
+  createGuestCheckoutToken(bookingId, expiresAt, now = Date.now()) {
+    const expiresAtSeconds = Math.floor(new Date(expiresAt).getTime() / 1000);
+    const nowSeconds = Math.floor(new Date(now).getTime() / 1000);
+    if (
+      !Number.isFinite(expiresAtSeconds)
+      || !Number.isFinite(nowSeconds)
+      || expiresAtSeconds <= nowSeconds
+    ) {
+      throw new BookingError(
+        409,
+        'BOOKING_HOLD_EXPIRED',
+        'Thời gian giữ ghế đã hết hạn.',
+      );
+    }
+    try {
+      return createGuestCheckoutToken(
+        { bookingId, expiresAt, now },
+        this.bookingAccessTokenSecret,
+      );
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('at least 32 bytes')) {
+        throw new BookingError(
+          503,
+          'BOOKING_ACCESS_UNAVAILABLE',
+          'Guest checkout chưa được cấu hình.',
+        );
+      }
+      throw error;
+    }
+  }
+
+  verifyGuestCheckoutToken(token, bookingId, now) {
+    if (
+      token !== undefined
+      && token !== null
+      && !isGuestCheckoutTokenSecretConfigured(this.bookingAccessTokenSecret)
+    ) {
+      throw new BookingError(
+        503,
+        'BOOKING_ACCESS_UNAVAILABLE',
+        'Guest checkout chưa được cấu hình.',
+      );
+    }
+    const claims = verifyGuestCheckoutToken(token, {
+      secret: this.bookingAccessTokenSecret,
+      now: now.getTime(),
+    });
+    return claims?.bookingId === bookingId.toLowerCase();
   }
 
   async releaseExpiredHolds(trx, showtimeId = null) {
@@ -424,6 +465,9 @@ export class BookingRepository {
         payload,
         customer,
         uniqueSeatIds,
+        createGuestCheckoutToken: (bookingId, expiresAt, now) => (
+          this.createGuestCheckoutToken(bookingId, expiresAt, now)
+        ),
       });
       if (replay) return replay;
 
@@ -453,6 +497,9 @@ export class BookingRepository {
         combos,
         totalAmountVnd,
         createdAt,
+        createGuestCheckoutToken: (bookingId, expiresAt, now) => (
+          this.createGuestCheckoutToken(bookingId, expiresAt, now)
+        ),
       });
     });
   }
@@ -471,15 +518,15 @@ export class BookingRepository {
         if (!booking.user_id || booking.user_id.toLowerCase() !== customer.userId.toLowerCase()) {
           throw new BookingError(403, 'BOOKING_FORBIDDEN', 'Bạn không sở hữu lượt giữ ghế này.');
         }
-      } else {
-        const guestTokenValid = verifyGuestToken(
+      } else if (
+        booking.user_id
+        || !this.verifyGuestCheckoutToken(
           guestCheckoutToken,
           booking.id,
           authorizationTime,
-        );
-        if (booking.user_id || !guestTokenValid) {
-          throw new BookingError(403, 'BOOKING_FORBIDDEN', 'Không có quyền hủy lượt giữ ghế này.');
-        }
+        )
+      ) {
+        throw new BookingError(403, 'BOOKING_FORBIDDEN', 'Không có quyền hủy lượt giữ ghế này.');
       }
       if (booking.status !== 'pending') {
         throw new BookingError(409, 'BOOKING_NOT_PENDING', 'Booking không còn trong trạng thái giữ ghế.');

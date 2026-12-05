@@ -22,7 +22,7 @@ const db = knex({ client: 'pg', connection, pool: { min: 0, max: 6 } });
 const app = createApp({ database: db });
 app.locals.jwtSecret = TEST_JWT_SECRET;
 const originalBookingSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
-process.env.BOOKING_ACCESS_TOKEN_SECRET = 'c05-integration-secret';
+process.env.BOOKING_ACCESS_TOKEN_SECRET = 'c05-integration-secret-at-least-32-bytes';
 
 test('C-05: product catalog, guest/customer booking and server-calculated snapshots', async (t) => {
   const tag = randomUUID();
@@ -402,7 +402,7 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
     .where({ held_by_booking_id: boundaryBooking.body.data.bookingId })
     .update({
       hold_expires_at: db.raw(
-        "date_trunc('second', clock_timestamp()) + interval '999 milliseconds'",
+        "clock_timestamp() - interval '1 millisecond'",
       ),
     });
   const boundaryReplay = await request(app)

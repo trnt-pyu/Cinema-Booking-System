@@ -32,6 +32,13 @@ export class BookingService {
 
   async listProducts() {
     const products = await this.repository.listProducts();
+    if (products.some((product) => (
+      product.price_vnd == null
+      || !Number.isInteger(Number(product.price_vnd))
+      || Number(product.price_vnd) < 0
+    ))) {
+      throw new Error('Invalid product price');
+    }
     return {
       data: products.map((product) => ({
         productId: product.id,

@@ -68,7 +68,7 @@ Dấu vân tay SHA-256 của code/test được chạy:
 
 Các kết quả này là local, không phải artifact CI. [CI run 46273811081](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/46273811081) PASS trên PR head `63cef5d`, bao gồm PostgreSQL 33/33 và D-06 1/1; không chứng nhận worktree local.
 
-**Ghi chú lịch sử về Auth:** một follow-up trước đó mô tả `authenticateOptionalBearer` với kiểm tra `sessionId`/RefreshSession riêng. Cơ chế tự triển khai đó đã được loại bỏ khỏi HEAD hiện tại để tránh tạo JWT/session lifecycle thứ hai và lệch A-07. Không dùng đoạn mô tả hay các regression session-bound cũ làm bằng chứng cho implementation hiện tại. Thiết kế hiện tại cần A-07 (#91) cung cấp live authorization dùng chung sau khi tích hợp. C-03 #95 đã được tích hợp vào main; concurrency trực tiếp với Payment confirmation vẫn thuộc C-06 và phải được nghiệm thu trên nhánh tích hợp.
+**Review follow-up bổ sung:** Booking dùng shared authentication để đối chiếu JWT với `users` hiện tại; tài khoản bị xóa, đổi role, chưa verified hoặc có `authorization_version` cũ trả `401`, lỗi lookup trả `503`. Refresh-session lifecycle tiếp tục thuộc canonical Auth policy; Booking và Payment không thêm `sessionId` vào Access Token. Regression bao phủ guest capability sai, expiration, lazy cleanup và D-05 không phát hành ticket cho expired Booking. C-03 #95 vẫn cần được merge theo thứ tự; concurrency trực tiếp với Payment confirmation thuộc C-06 và phải tiếp tục nghiệm thu trên PR tích hợp sau khi C-04 được review.
 
 ## Candidate trước review follow-up — 29/11/2026
 

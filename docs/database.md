@@ -267,6 +267,22 @@ Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nh
 - _Quyền hạn độc quyền:_ Chỉ có `payment-service` mới được phép ghi vào bảng `payments`.
 - `core-service` không can thiệp trực tiếp vào bảng `payments` mà nhận kết quả thanh toán thông qua API nội bộ `/internal/v1/bookings/:id/payment-result`.
 
+### 2.2.1. C-06 internal service boundary
+
+- `payment-service` chỉ đọc/ghi `payments`, `payment_confirmation_outbox` và `payment_refunds`.
+- Trước khi tạo Payment hoặc trả lịch sử Payment, Payment gọi
+  `POST /internal/v1/bookings/:id/payment-access`. Core xác thực API key/HMAC,
+  ownership, tổng tiền, trạng thái Booking và hold còn hiệu lực rồi trả DTO
+  allowlist.
+- Core giữ quyền đọc/lock độc quyền `bookings`, `booking_seats`,
+  `showtime_seats` và `internal_event_receipts`. Core callback
+  `/internal/v1/bookings/:id/payment-result` tin payload Payment đã được HMAC
+  xác thực; callback chỉ đối chiếu amount với Booking và không đọc bảng
+  `payments`.
+- Final confirmation vẫn recheck hold, chuyển `held -> sold` và phát hành
+  Ticket trong một transaction của Core. Payment không được sửa hoặc khóa trực
+  tiếp các bảng Booking/Seat.
+
 ---
 
 ## 3. Lịch Sử & Đặc Tả Migration Nền Tảng (Foundation)
