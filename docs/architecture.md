@@ -152,3 +152,4 @@ Frontend được xây dựng bằng **React 19 SPA** với **React Router 8** v
 - **Refresh rotation + phát hiện sử dụng lại:** refresh token lưu dạng băm SHA-256 trong `refresh_sessions`. Khi đổi, phiên cũ bị thu hồi và nối sang phiên mới (`replaced_by_session_id`). Nếu một token đã thu hồi bị dùng lại, chỉ các phiên kế thừa trong cùng chuỗi rotation bị thu hồi và trả `401`; các đăng nhập độc lập khác của người dùng giữ nguyên.
 - **Logout:** thu hồi phiên theo refresh token.
 - **Còn lại (follow-up):** chuyển refresh token sang cookie `HttpOnly`/`Secure`/`SameSite=Strict` + CSRF/Origin theo requirements §7.1 cần phối hợp frontend (A-06); hiện refresh token đi trong body để tương thích ngược.
+Chi tiết kiến trúc frontend: [frontend-architecture.md](frontend-architecture.md)
