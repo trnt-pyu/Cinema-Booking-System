@@ -24,8 +24,11 @@ const errorCodes = new Set(['EADDRINUSE', 'EACCES', 'ECONNREFUSED', 'ECONNRESET'
 export function safeErrorMetadata(error) {
   return { errorName: errorNames.has(error?.name) ? error.name : 'Error', ...(errorCodes.has(error?.code) ? { errorCode: error.code } : {}) };
 }
-export function logModuleError(req, event) {
-  (req?.log || logger).error({ event }, 'unexpected module failure');
+export function logModuleError(req, event, error) {
+  (req?.log || logger).error({
+    event,
+    ...(error ? safeErrorMetadata(error) : {}),
+  }, 'unexpected module failure');
 }
 // Current router mount prefixes are static; never use a dynamic base URL as a log field.
 const staticMounts = new Set(['', '/api/v1', '/api/v1/auth', '/internal/v1']);

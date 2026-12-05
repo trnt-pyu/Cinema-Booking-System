@@ -17,16 +17,16 @@ State is split by responsibility:
 - TanStack Query owns server data: seat availability, products and customer booking history.
 - `useReducer` owns the checkout state machine: `seats -> checkout -> payment -> result`.
 - React Hook Form and Zod validate guest identity fields only when the active user is not a Customer.
-- Short-lived booking drafts and pending guest/customer bookings are restored from `sessionStorage`.
+- Guest checkout credentials and contact details are never stored in browser storage. Customer drafts and pending bookings may be restored from `sessionStorage` using only the account ID, booking metadata and idempotency keys.
 - Authentication access tokens remain in React memory. Only the user ID needed to rotate the HttpOnly refresh cookie is stored for the browser session.
 
 ### Availability and selection
 
 - Seat availability is fetched from `GET /api/v1/showtimes/:id/seats`.
-- The seat map refreshes every 15 seconds and reconciles selected IDs with the latest server status.
+- The shared seat map refreshes every 30 seconds while the tab is in the foreground and reconciles selected IDs with the latest server status.
 - Held, sold, unpriced, incomplete and unavailable couple seats cannot be selected.
 - Reciprocal couple seats are selected and removed together.
-- A `409 SEAT_ALREADY_HELD` returns the customer to the seat step and invalidates the availability query.
+- Only `409 SEAT_ALREADY_HELD` returns the customer to the seat step and invalidates the availability query; other conflicts preserve the request state and display the server message.
 
 ### Responsive evidence
 
@@ -45,14 +45,14 @@ State is split by responsibility:
 3. Optionally choose popcorn/combo quantities.
 4. Guest enters name, email and phone. Customer skips guest fields and uses the bearer token.
 5. `POST /api/v1/bookings` atomically validates seat availability, calculates prices on the server and holds the seats for 10 minutes.
-6. The response starts the visible countdown. Reloading the page restores an unexpired pending booking; an expired or malformed draft is discarded.
+6. The response starts the visible countdown. Customer reloads can restore a booking using the signed-in account; Guest checkout tokens are memory-only, so Guest reloads cannot resume payment and the hold expires within 10 minutes.
 7. `POST /api/v1/payments/process` sends a stable Idempotency-Key and the Guest checkout token or Customer bearer token.
 8. The result page treats payment as successful only when the backend confirms:
    - booking `status = confirmed`;
    - `paymentStatus = succeeded`;
    - `ticketsIssued > 0`.
 9. Failed payment cancels the booking and releases seats. Hold expiry also clears the draft and returns the user to selection.
-10. Authenticated Customers can open `/bookings` to see their server-backed booking history.
+10. Authenticated Customers can open `/bookings` to see their server-backed, ownership-scoped, paginated booking history.
 
 ### Checkout evidence
 

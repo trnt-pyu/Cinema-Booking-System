@@ -1,6 +1,6 @@
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
-async function bookingRequest(path, { method = 'GET', body, token, headers = {} } = {}) {
+async function bookingRequest(path, { method = 'GET', body, token, headers = {}, includePagination = false } = {}) {
   const response = await fetch(`${baseURL}${path}`, {
     method,
     cache: method === 'GET' ? 'no-store' : undefined,
@@ -18,7 +18,9 @@ async function bookingRequest(path, { method = 'GET', body, token, headers = {} 
     error.status = response.status;
     throw error;
   }
-  return result.data;
+  return includePagination
+    ? { data: result.data, pagination: result.pagination }
+    : result.data;
 }
 
 export { getShowtimeSeats } from './seat-map.api.js';
@@ -53,5 +55,5 @@ export const processPayment = ({
   },
 });
 
-export const getCustomerBookings = (token) =>
-  bookingRequest('/bookings/me', { token });
+export const getCustomerBookings = (token, { page = 1, limit = 10 } = {}) =>
+  bookingRequest(`/bookings/me?page=${page}&limit=${limit}`, { token, includePagination: true });

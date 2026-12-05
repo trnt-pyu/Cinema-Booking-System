@@ -4,6 +4,11 @@ export const bookingIdParamSchema = z.object({
   id: z.uuid('ID booking phải là UUID hợp lệ'),
 }).strict();
 
+export const customerBookingsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(10),
+}).strict();
+
 export const idempotencyKeySchema = z.uuid('Idempotency-Key phải là UUID hợp lệ')
   .transform((value) => value.toLowerCase());
 

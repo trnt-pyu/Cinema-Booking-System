@@ -85,12 +85,29 @@ it('opens the real seat snapshot for the showtime selected on the movie page', a
   setup(`/movies/${movieId}`);
 
   await user.click(await screen.findByTestId(`showtime-slot-${showtimeId}`));
-  expect(await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ })).toBeTruthy();
+  const seat = await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ });
+  expect(seat).toBeTruthy();
+  await user.click(seat);
+  expect(screen.getByRole('link', { name: 'Tiếp tục đặt vé' }).getAttribute('href'))
+    .toBe(`/booking/checkout?showtimeId=${showtimeId}&seatIds=seat-a1`);
   expect(fetchMock).toHaveBeenCalledWith(
     `/api/v1/showtimes/${showtimeId}/seats`,
     expect.objectContaining({ cache: 'no-store' }),
   );
   expect(screen.getByText(/chưa giữ ghế hoặc tạo đơn đặt vé/)).toBeTruthy();
+});
+
+it('keeps /booking/demo as a local selectable preview without starting checkout', async () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  setup('/booking/demo?showtimeId=ignored');
+
+  expect(await screen.findByRole('heading', { name: 'Sơ đồ ghế mẫu' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: /Ghế thường A1, Còn trống/ }));
+  expect(screen.getByText('A1')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Đặt vé xem phim' })).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 it('blocks started showtimes at render and click time and does not invent a price', async () => {

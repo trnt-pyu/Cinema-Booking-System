@@ -25,11 +25,11 @@ const seats = [
   { seatId: 'seat-b1', seatLabel: 'B1', rowLabel: 'B', seatNumber: 1, seatType: 'standard', couplePairId: null, status: 'held', amountVnd: 95000 },
 ];
 
-function renderFlow() {
+function renderFlow(path = '/booking/checkout?showtimeId=showtime-1') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/booking/demo?showtimeId=showtime-1']}>
+      <MemoryRouter initialEntries={[path]}>
         <BookingFlowPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -67,9 +67,9 @@ describe('Booking and payment UI', () => {
     const user = userEvent.setup();
     renderFlow();
 
-    const firstSeat = await screen.findByRole('button', { name: 'Ghế A1, available' });
-    const partner = screen.getByRole('button', { name: 'Ghế A2, available' });
-    expect(screen.getByRole('button', { name: 'Ghế B1, held' }).disabled).toBe(true);
+    const firstSeat = await screen.findByRole('button', { name: /Ghế đôi A1, cặp với A2, Còn trống/ });
+    const partner = screen.getByRole('button', { name: /Ghế đôi A2, cặp với A1, Còn trống/ });
+    expect(screen.getByRole('button', { name: /Ghế thường B1, Đang được giữ/ }).disabled).toBe(true);
     await user.click(firstSeat);
     expect(firstSeat.getAttribute('aria-pressed')).toBe('true');
     expect(partner.getAttribute('aria-pressed')).toBe('true');
@@ -80,7 +80,7 @@ describe('Booking and payment UI', () => {
     const user = userEvent.setup();
     renderFlow();
 
-    await user.click(await screen.findByRole('button', { name: 'Ghế A1, available' }));
+    await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
     await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
     await user.click(await screen.findByRole('button', { name: 'Tăng Combo bắp nước' }));
     await user.type(screen.getByLabelText('Họ và tên'), 'Nguyễn Khách');
@@ -93,6 +93,8 @@ describe('Booking and payment UI', () => {
       guestInfo: { fullName: 'Nguyễn Khách', email: 'guest@example.com', phone: '0901234567' },
       combos: [{ productId: 'combo-1', quantity: 1 }],
     }), null, expect.stringMatching(/^[0-9a-f-]{36}$/i)));
+    await screen.findByRole('button', { name: 'Thanh toán thành công' });
+    expect(window.sessionStorage.getItem('cinema-booking-draft:showtime-1')).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Thanh toán thành công' }));
 
     expect(await screen.findByRole('heading', { name: 'Booking đã được xác nhận' })).toBeTruthy();
@@ -121,7 +123,7 @@ describe('Booking and payment UI', () => {
       });
     renderFlow();
 
-    await user.click(await screen.findByRole('button', { name: 'Ghế A1, available' }));
+    await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
     await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
     await user.type(await screen.findByLabelText('Họ và tên'), 'Nguyễn Khách');
     await user.type(screen.getByLabelText('Email'), 'guest@example.com');
@@ -143,10 +145,13 @@ describe('Booking and payment UI', () => {
 
   it('surfaces seat conflicts and refreshes availability', async () => {
     const user = userEvent.setup();
-    createBooking.mockRejectedValueOnce(Object.assign(new Error('Ghế đã được giữ hoặc đã bán.'), { status: 409 }));
+    createBooking.mockRejectedValueOnce(Object.assign(new Error('Ghế đã được giữ hoặc đã bán.'), {
+      status: 409,
+      code: 'SEAT_ALREADY_HELD',
+    }));
     renderFlow();
 
-    await user.click(await screen.findByRole('button', { name: 'Ghế A1, available' }));
+    await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
     await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
     await user.type(await screen.findByLabelText('Họ và tên'), 'Nguyễn Khách');
     await user.type(screen.getByLabelText('Email'), 'guest@example.com');
@@ -154,6 +159,31 @@ describe('Booking and payment UI', () => {
     await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain('vừa được người khác giữ');
+  });
+
+  it('preserves the request and idempotency key for non-seat 409 errors', async () => {
+    const user = userEvent.setup();
+    createBooking
+      .mockRejectedValueOnce(Object.assign(new Error('Suất chiếu không mở để đặt vé.'), {
+        status: 409,
+        code: 'SHOWTIME_NOT_OPEN',
+      }));
+    renderFlow();
+
+    await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
+    await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
+    await user.type(await screen.findByLabelText('Họ và tên'), 'Nguyễn Khách');
+    await user.type(screen.getByLabelText('Email'), 'guest@example.com');
+    await user.type(screen.getByLabelText('Số điện thoại'), '0901234567');
+    await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Suất chiếu không mở để đặt vé.');
+    expect(screen.getByRole('heading', { name: 'Bắp nước & combo' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
+
+    await waitFor(() => expect(createBooking).toHaveBeenCalledTimes(2));
+    expect(createBooking.mock.calls[1][2]).toBe(createBooking.mock.calls[0][2]);
+    expect(screen.getByRole('heading', { name: 'Thanh toán giả lập' })).toBeTruthy();
   });
 
   it('checks out a customer with the bearer token and without guest fields', async () => {
@@ -174,7 +204,7 @@ describe('Booking and payment UI', () => {
     });
     renderFlow();
 
-    await user.click(await screen.findByRole('button', { name: 'Ghế A1, available' }));
+    await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
     await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
     expect(await screen.findByText('Combo bắp nước')).toBeTruthy();
     expect(screen.queryByLabelText('Email')).toBeNull();
@@ -192,8 +222,43 @@ describe('Booking and payment UI', () => {
     }));
   });
 
-  it('restores an unexpired guest payment after a reload', async () => {
-    const user = userEvent.setup();
+  it('replays a Customer booking request with its persisted key after a lost response', async () => {
+    mockUseAuth.mockReturnValue({
+      user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
+      token: 'customer-token',
+      restoring: false,
+    });
+    createBooking.mockResolvedValueOnce({
+      bookingId: 'booking-recovered',
+      referenceCode: 'BK-RECOVERED',
+      status: 'pending',
+      totalAmountVnd: 440000,
+      holdExpiresAt: new Date(Date.now() + 300000).toISOString(),
+      holdRemainingSeconds: 300,
+      guestCheckoutToken: null,
+    });
+    window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+      customerUserId: 'customer-1',
+      selectedSeatIds: ['seat-a1', 'seat-a2'],
+      combos: { 'combo-1': 1 },
+      bookingIdempotencyKey: '44444444-4444-4444-8444-444444444444',
+    }));
+
+    renderFlow('/booking/checkout?showtimeId=showtime-1&seatIds=00000000-0000-4000-8000-000000000001');
+
+    await waitFor(() => expect(createBooking).toHaveBeenCalledWith(
+      {
+        showtimeId: 'showtime-1',
+        seatIds: ['seat-a1', 'seat-a2'],
+        combos: [{ productId: 'combo-1', quantity: 1 }],
+      },
+      'customer-token',
+      '44444444-4444-4444-8444-444444444444',
+    ));
+    expect(await screen.findByRole('heading', { name: 'Thanh toán giả lập' })).toBeTruthy();
+  });
+
+  it('does not restore a legacy Guest payment capability from browser storage', async () => {
     window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
       booking: {
         bookingId: 'booking-restored',
@@ -206,13 +271,42 @@ describe('Booking and payment UI', () => {
     }));
     renderFlow();
 
-    expect(await screen.findByText(/Đã khôi phục đơn BK-RESTORED/)).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Thanh toán giả lập' })).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toContain('Phiên thanh toán Guest không thể khôi phục');
+    expect(screen.queryByRole('heading', { name: 'Thanh toán giả lập' })).toBeNull();
+    expect(window.sessionStorage.getItem('cinema-booking-draft:showtime-1')).toBeNull();
     expect(createBooking).not.toHaveBeenCalled();
+    expect(processPayment).not.toHaveBeenCalled();
+  });
+
+  it('restores Customer payment using the same key without persisting an access token', async () => {
+    const user = userEvent.setup();
+    mockUseAuth.mockReturnValue({
+      user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
+      token: 'customer-token',
+      restoring: false,
+    });
+    window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+      booking: {
+        bookingId: 'booking-restored',
+        customerUserId: 'customer-1',
+        referenceCode: 'BK-RESTORED',
+        status: 'pending',
+        totalAmountVnd: 440000,
+        holdExpiresAt: new Date(Date.now() + 300000).toISOString(),
+        guestCheckoutToken: null,
+        paymentIdempotencyKey: '33333333-3333-4333-8333-333333333333',
+      },
+    }));
+    renderFlow();
+
+    expect(await screen.findByText(/Đã khôi phục đơn BK-RESTORED/)).toBeTruthy();
+    expect(window.sessionStorage.getItem('cinema-booking-draft:showtime-1')).not.toContain('customer-token');
     await user.click(screen.getByRole('button', { name: 'Thanh toán thành công' }));
     expect(processPayment).toHaveBeenCalledWith(expect.objectContaining({
       bookingId: 'booking-restored',
-      guestCheckoutToken: 'restored-token',
+      token: 'customer-token',
+      guestCheckoutToken: null,
+      idempotencyKey: '33333333-3333-4333-8333-333333333333',
     }));
   });
 
@@ -220,11 +314,17 @@ describe('Booking and payment UI', () => {
     window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
       booking: {
         bookingId: 'booking-expired',
+        customerUserId: 'customer-1',
         referenceCode: 'BK-EXPIRED',
         holdExpiresAt: new Date(Date.now() - 1000).toISOString(),
-        guestCheckoutToken: 'expired-token',
+        guestCheckoutToken: null,
       },
     }));
+    mockUseAuth.mockReturnValue({
+      user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
+      token: 'customer-token',
+      restoring: false,
+    });
     renderFlow();
 
     expect((await screen.findByRole('alert')).textContent).toContain('đã hết hạn khi bạn tải lại trang');
@@ -242,13 +342,19 @@ describe('Booking and payment UI', () => {
     window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
       booking: {
         bookingId: 'booking-1',
+        customerUserId: 'customer-1',
         referenceCode: 'BK-FAILED',
         status: 'pending',
         totalAmountVnd: 440000,
         holdExpiresAt: new Date(Date.now() + 300000).toISOString(),
-        guestCheckoutToken: 'guest-token',
+        guestCheckoutToken: null,
       },
     }));
+    mockUseAuth.mockReturnValue({
+      user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
+      token: 'customer-token',
+      restoring: false,
+    });
     renderFlow();
 
     await user.click(await screen.findByRole('button', { name: 'Mô phỏng thất bại' }));

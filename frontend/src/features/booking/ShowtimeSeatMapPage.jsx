@@ -73,7 +73,7 @@ function ShowtimeSeatMap({ showtimeId }) {
                 Lựa chọn này chưa giữ ghế. Bước đặt vé sẽ kiểm tra lại trạng thái và xác nhận giá trên máy chủ.
               </p>
               <Link
-                to={`/booking/demo?showtimeId=${encodeURIComponent(showtimeId)}&seatIds=${selectedSeatIds.join(',')}`}
+                to={`/booking/checkout?showtimeId=${encodeURIComponent(showtimeId)}&seatIds=${selectedSeatIds.join(',')}`}
                 className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"
               >
                 Tiếp tục đặt vé

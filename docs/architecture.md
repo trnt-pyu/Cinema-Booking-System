@@ -135,8 +135,8 @@ Frontend được xây dựng bằng **React 19 SPA** với **React Router 8** v
 
 - `BookingFlowPage` dùng TanStack Query cho seat availability/products/history và `useReducer` cho các bước `seat -> checkout -> payment -> result`.
 - Khách Guest dùng React Hook Form + Zod; Customer bỏ qua trường Guest và xác thực bằng Bearer JWT.
-- Ghế được refresh 15 giây/lần, đồng bộ lại khi server trả `409`, và giữ nguyên cặp ghế đôi như một nhóm chọn.
-- Booking đang `pending` được khôi phục trong `sessionStorage` sau reload đến khi `holdExpiresAt`; token Guest không đi vào URL hoặc `localStorage`.
+- Sơ đồ ghế dùng chung được refresh 30 giây/lần khi tab foreground; chỉ `409 SEAT_ALREADY_HELD` mới làm mới trạng thái ghế và xóa lựa chọn.
+- Booking Customer đang `pending` được khôi phục an toàn bằng metadata/idempotency key trong `sessionStorage`; Guest checkout token và thông tin liên hệ không được persist, nên Guest phải bắt đầu lại sau reload.
 - Màn kết quả chỉ hiển thị thành công khi phản hồi xác nhận booking `confirmed`, payment `succeeded`, đồng thời đã phát hành ít nhất một vé.
 - Kiến trúc, ảnh responsive và giải thích luồng được bàn giao tại [`booking-payment-ui.md`](./booking-payment-ui.md).
 

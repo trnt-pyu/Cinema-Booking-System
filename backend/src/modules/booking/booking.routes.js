@@ -24,6 +24,7 @@ function strictAuthorization(req, res, next) {
 }
 
 bookingRouter.get('/showtimes/:id/seats', getShowtimeSeatsHandler);
+bookingRouter.get('/bookings/me', noStore, authenticate, requireRole('customer'), getCustomerBookingsHandler);
 bookingRouter.post('/bookings', noStore, strictAuthorization, optionalAuthenticate, createBookingHandler);
 bookingRouter.delete('/bookings/:id/hold', noStore, strictAuthorization, optionalAuthenticate, releaseBookingHoldHandler);
 bookingRouter.get('/products', listProductsHandler);

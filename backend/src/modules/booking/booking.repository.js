@@ -551,33 +551,62 @@ export class BookingRepository {
     });
   }
 
-  async listCustomerBookings(userId) {
-    return this.db('bookings as b')
+  async listCustomerBookings(userId, { page, limit }) {
+    const totalRow = await this.db('bookings')
+      .where({ user_id: userId })
+      .count('* as total')
+      .first();
+    const total = Number(totalRow.total);
+    const bookings = await this.db('bookings as b')
       .join('showtimes as st', 'st.id', 'b.showtime_id')
       .join('movies as m', 'm.id', 'st.movie_id')
       .join('rooms as r', 'r.id', 'st.room_id')
       .join('cinemas as c', 'c.id', 'r.cinema_id')
-      .leftJoin('booking_seats as bs', 'bs.booking_id', 'b.id')
-      .leftJoin('showtime_seats as ss', 'ss.id', 'bs.showtime_seat_id')
-      .leftJoin('seats as s', 's.id', 'ss.seat_id')
       .where('b.user_id', userId)
       .orderBy([
         { column: 'b.created_at', order: 'desc' },
-        { column: 's.row_label', order: 'asc' },
-        { column: 's.seat_number', order: 'asc' },
+        { column: 'b.id', order: 'desc' },
       ])
+      .limit(limit)
+      .offset((page - 1) * limit)
       .select([
         'b.id as booking_id',
         'b.reference_code',
         'b.status',
         'b.total_amount_vnd',
+        'st.id as showtime_id',
         'st.starts_at',
         'm.title as movie_title',
         'c.name as cinema_name',
         'r.name as room_name',
+      ]);
+    const seats = bookings.length
+      ? await this.db('booking_seats as bs')
+        .join('showtime_seats as ss', 'ss.id', 'bs.showtime_seat_id')
+        .join('seats as s', 's.id', 'ss.seat_id')
+        .whereIn('bs.booking_id', bookings.map((booking) => booking.booking_id))
+        .orderBy([
+        { column: 'bs.booking_id', order: 'asc' },
+        { column: 's.row_label', order: 'asc' },
+        { column: 's.seat_number', order: 'asc' },
+        ])
+        .select([
+        'bs.booking_id',
         's.row_label',
         's.seat_number',
-      ]);
+        ])
+      : [];
+
+    return {
+      bookings,
+      seats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
   async listProducts() {

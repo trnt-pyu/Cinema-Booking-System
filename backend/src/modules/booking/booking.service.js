@@ -30,8 +30,8 @@ export class BookingService {
     return this.repository.releaseSeatHold(bookingId, actor);
   }
 
-  async listCustomerBookings(userId) {
-    const rows = await this.repository.listCustomerBookings(userId);
+  async listCustomerBookings(userId, pagination) {
+    const { bookings: rows, seats, pagination: pageInfo } = await this.repository.listCustomerBookings(userId, pagination);
     const bookings = new Map();
 
     for (const row of rows) {
@@ -42,6 +42,7 @@ export class BookingService {
           referenceCode: row.reference_code,
           status: row.status,
           totalAmountVnd: Number(row.total_amount_vnd),
+          showtimeId: row.showtime_id,
           startsAt: new Date(row.starts_at).toISOString(),
           movieTitle: row.movie_title,
           cinemaName: row.cinema_name,
@@ -50,12 +51,13 @@ export class BookingService {
         };
         bookings.set(row.booking_id, booking);
       }
-      if (row.row_label !== null && row.seat_number !== null) {
-        booking.seats.push(`${row.row_label}${row.seat_number}`);
-      }
     }
 
-    return { data: [...bookings.values()] };
+    for (const seat of seats) {
+      bookings.get(seat.booking_id)?.seats.push(`${seat.row_label}${seat.seat_number}`);
+    }
+
+    return { data: [...bookings.values()], pagination: pageInfo };
   }
 
   async listProducts() {

@@ -38,6 +38,12 @@ function getSeatLabel(seat) {
   return `${seat.rowLabel}${seat.seatNumber}`;
 }
 
+function hasValidPrice(seat) {
+  return typeof seat.amountVnd === 'number'
+    && Number.isSafeInteger(seat.amountVnd)
+    && seat.amountVnd >= 0;
+}
+
 function getSeatGroup(seat, seatsById) {
   if (seat.seatType !== 'couple') return [seat];
 
@@ -56,7 +62,7 @@ function getSeatGroup(seat, seatsById) {
 }
 
 function isSelectableSeatGroup(group) {
-  return group !== null && group.every((seat) => seat.status === 'available' && seat.amountVnd != null);
+  return group !== null && group.every((seat) => seat.status === 'available' && hasValidPrice(seat));
 }
 
 function getSelectedSeatGroups(seats, selectedSeatIds) {
@@ -160,7 +166,7 @@ export function SeatMap({ seats, selectedSeatIds = [], onSelectionChange }) {
                         const isCouple = seat.seatType === 'couple';
                         const pairIsInvalid = isCouple && !group;
                         const seatGroup = group ?? [seat];
-                        const missingPrice = seatGroup.some((item) => item.amountVnd == null);
+                        const missingPrice = seatGroup.some((item) => !hasValidPrice(item));
                         const groupStatus = seatGroup.some((item) => item.status === 'sold')
                           ? 'sold'
                           : seatGroup.some((item) => item.status === 'held') ? 'held' : seat.status;
@@ -176,7 +182,7 @@ export function SeatMap({ seats, selectedSeatIds = [], onSelectionChange }) {
                               : seatStatusConfig[groupStatus]?.label ?? groupStatus;
                         const priceLabel = missingPrice
                           ? 'Chưa có giá'
-                          : formatVnd(seatGroup.reduce((sum, item) => sum + item.amountVnd, 0));
+                          : formatVnd(seatGroup.reduce((sum, item) => sum + Number(item.amountVnd), 0));
                         const seatName = getSeatLabel(seat);
                         const pairName = partner ? `, cặp với ${getSeatLabel(partner)}` : '';
                         const title = pairIsInvalid
@@ -248,7 +254,7 @@ export function SelectedSeatsSummary({ seats, selectedSeatIds = [] }) {
     .sort((left, right) => (
       left.rowLabel.localeCompare(right.rowLabel) || left.seatNumber - right.seatNumber
     ));
-  const total = selectedSeats.reduce((sum, seat) => sum + seat.amountVnd, 0);
+  const total = selectedSeats.reduce((sum, seat) => sum + Number(seat.amountVnd), 0);
 
   return (
     <Card className="h-fit min-w-0">
