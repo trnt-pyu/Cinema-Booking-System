@@ -4,6 +4,26 @@ import { setAdminAccessToken } from '../admin/admin.api.js';
 import { authRequest, request } from './auth.api.js';
 
 const AuthContext = createContext(null);
+const SESSION_USER_KEY = 'cinema-auth-session-user';
+
+function readSessionUserId() {
+  try {
+    return typeof window === 'undefined' ? null : window.sessionStorage.getItem(SESSION_USER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeSessionUserId(userId) {
+  try {
+    if (typeof window === 'undefined') return;
+    if (userId) window.sessionStorage.setItem(SESSION_USER_KEY, userId);
+    else window.sessionStorage.removeItem(SESSION_USER_KEY);
+  } catch {
+    // Authentication still works in memory when browser storage is unavailable.
+  }
+}
+
 function authorizationChanged(previous, current) {
   const cinemas = (user) => [...(user.cinemaIds ?? (user.cinemaId ? [user.cinemaId] : []))].sort();
   return previous.id !== current.id || previous.role !== current.role || JSON.stringify(cinemas(previous)) !== JSON.stringify(cinemas(current));
