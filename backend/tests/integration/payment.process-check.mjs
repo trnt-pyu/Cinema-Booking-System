@@ -462,33 +462,32 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
 
   await t.test('outbox stops retrying after the configured attempt budget', async () => {
     terminalFailureBookingId = terminalFailureBooking;
-    let response;
     try {
-      response = await processPayment(terminalFailureBooking);
+      const response = await processPayment(terminalFailureBooking);
+      assert.equal(response.status, 502);
+      const payment = await db('payments')
+        .where({ booking_id: terminalFailureBooking })
+        .first(['id']);
+      await db('payment_confirmation_outbox')
+        .where({ payment_id: payment.id })
+        .update({
+          attempts: 19,
+          next_attempt_at: db.raw("clock_timestamp() - interval '1 second'"),
+        });
+      await assert.rejects(
+        () => reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id),
+        (error) => error.code === 'CORE_CONFIRMATION_INVALID',
+      );
+      const confirmation = await db('payment_confirmation_outbox')
+        .where({ payment_id: payment.id })
+        .first(['status', 'attempts', 'last_error', 'completed_at']);
+      assert.equal(confirmation.status, 'failed');
+      assert.equal(confirmation.attempts, 20);
+      assert.equal(confirmation.last_error, 'CORE_CONFIRMATION_INVALID');
+      assert.ok(confirmation.completed_at);
     } finally {
       terminalFailureBookingId = null;
     }
-    assert.equal(response.status, 502);
-    const payment = await db('payments')
-      .where({ booking_id: terminalFailureBooking })
-      .first(['id']);
-    await db('payment_confirmation_outbox')
-      .where({ payment_id: payment.id })
-      .update({
-        attempts: 19,
-        next_attempt_at: db.raw("clock_timestamp() - interval '1 second'"),
-      });
-    await assert.rejects(
-      () => reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id),
-      (error) => error.code === 'CORE_CONFIRMATION_INVALID',
-    );
-    const confirmation = await db('payment_confirmation_outbox')
-      .where({ payment_id: payment.id })
-      .first(['status', 'attempts', 'last_error', 'completed_at']);
-    assert.equal(confirmation.status, 'failed');
-    assert.equal(confirmation.attempts, 20);
-    assert.equal(confirmation.last_error, 'CORE_CONFIRMATION_INVALID');
-    assert.ok(confirmation.completed_at);
   });
 
   await t.test('lost callback response replays the event without another Payment or Ticket', async () => {
