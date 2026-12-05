@@ -8,6 +8,11 @@ import { MovieSearchBar } from './MovieSearchBar.jsx';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function normalizeCinemaId(value) {
+  if (!value) return '';
+  return UUID_REGEX.test(value) ? value.toLowerCase() : value;
+}
+
 export function MovieListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -15,7 +20,7 @@ export function MovieListPage() {
     status: searchParams.get('status') || '',
     genre: searchParams.get('genre') || '',
     format: searchParams.get('format') || '',
-    cinemaId: searchParams.get('cinemaId') || '',
+    cinemaId: normalizeCinemaId(searchParams.get('cinemaId')),
     date: searchParams.get('date') || '',
     search: searchParams.get('search') || '',
     page: Number(searchParams.get('page')) || 1,
@@ -28,7 +33,7 @@ export function MovieListPage() {
     const nextSearch = searchParams.get('search') || searchParams.get('q') || '';
     const nextGenre = searchParams.get('genre') || '';
     const nextFormat = searchParams.get('format') || '';
-    const nextCinemaId = searchParams.get('cinemaId') || '';
+    const nextCinemaId = normalizeCinemaId(searchParams.get('cinemaId'));
     const nextDate = searchParams.get('date') || '';
     const nextPage = Number(searchParams.get('page')) || 1;
 
@@ -91,19 +96,22 @@ export function MovieListPage() {
   });
 
   const hasValidCinemaId = UUID_REGEX.test(filters.cinemaId);
+  const normalizedCinemaId = hasValidCinemaId ? filters.cinemaId.toLowerCase() : '';
   const missingCinemaFromList = Boolean(
-    hasValidCinemaId && !isCinemasLoading && !cinemas.some((c) => c.id === filters.cinemaId)
+    hasValidCinemaId
+    && !isCinemasLoading
+    && !cinemas.some((c) => c.id?.toLowerCase() === normalizedCinemaId)
   );
 
   const { data: extraCinema } = useQuery({
-    queryKey: ['cinema', filters.cinemaId],
-    queryFn: () => getCinemaById(filters.cinemaId),
+    queryKey: ['cinema', normalizedCinemaId],
+    queryFn: () => getCinemaById(normalizedCinemaId),
     enabled: missingCinemaFromList,
     staleTime: 5 * 60 * 1000,
   });
 
   const mergedCinemas = useMemo(() => {
-    if (!extraCinema || cinemas.some((c) => c.id === extraCinema.id)) {
+    if (!extraCinema || cinemas.some((c) => c.id?.toLowerCase() === extraCinema.id?.toLowerCase())) {
       return cinemas;
     }
     return [...cinemas, extraCinema];

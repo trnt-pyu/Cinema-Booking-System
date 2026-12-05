@@ -191,6 +191,20 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       const missing = await getCinemaById('00000000-0000-4000-8000-000000000099');
       expect(missing).toBeNull();
     });
+
+    it('throws from getCinemaById on 500 or network error when mock mode is disabled', async () => {
+      vi.stubEnv('MODE', 'production');
+      vi.stubEnv('VITE_DEMO_FALLBACK', 'false');
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500 })));
+
+      await expect(getCinemaById('00000000-0000-4000-8000-000000000014')).rejects.toThrow(/500/);
+
+      vi.stubGlobal('fetch', vi.fn(async () => {
+        throw new Error('Network down');
+      }));
+
+      await expect(getCinemaById('00000000-0000-4000-8000-000000000014')).rejects.toThrow(/Network down/);
+    });
   });
 
   describe('MovieBadges Component', () => {
@@ -462,6 +476,48 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       const cinemaSelect = await screen.findByLabelText('Cụm rạp');
       await screen.findByRole('option', { name: missingCinema.name });
       expect(cinemaSelect.value).toBe(missingCinema.id);
+    });
+
+    it('normalizes uppercase URL ?cinemaId= UUID without extra GET /cinemas/:id call', async () => {
+      const lowercaseId = '00000000-0000-4000-8000-00000000000a';
+      const uppercaseId = lowercaseId.toUpperCase();
+      const targetCinema = { id: lowercaseId, name: 'Rạp Chữ Hoa', address: 'Quận 1' };
+      const fetchMock = vi.fn(async (url) => {
+        const target = String(url);
+        if (target.includes('/cinemas?')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: [targetCinema],
+              pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+            }),
+          };
+        }
+        if (target.includes('/movies')) {
+          return {
+            ok: true,
+            json: async () => ({ data: [], pagination: { page: 1, limit: 8, total: 0, totalPages: 0 } }),
+          };
+        }
+        return { ok: false, status: 404 };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={queryClient}>
+          <MemoryRouter initialEntries={[`/movies?cinemaId=${uppercaseId}`]}>
+            <Routes>
+              <Route path="/movies" element={<MovieListPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      const cinemaSelect = await screen.findByLabelText('Cụm rạp');
+      await screen.findByRole('option', { name: targetCinema.name });
+      expect(cinemaSelect.value).toBe(lowercaseId);
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes(`/cinemas/${uppercaseId}`))).toBe(false);
     });
   });
 

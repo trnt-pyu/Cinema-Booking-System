@@ -445,11 +445,12 @@ export async function getCinemaById(id) {
     if (!res.ok) throw new Error(`Cinema API HTTP ${res.status}`);
     const body = await res.json();
     return body?.data || null;
-  } catch {
+  } catch (err) {
     if (isMockEnabled()) {
-      return FALLBACK_CINEMAS.find((c) => c.id === id) || null;
+      const normalizedId = id.toLowerCase();
+      return FALLBACK_CINEMAS.find((c) => c.id.toLowerCase() === normalizedId) || null;
     }
-    return null;
+    throw err;
   }
 }
 
