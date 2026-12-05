@@ -23,3 +23,7 @@ Chưa thực hiện, chờ Role D.
 - `deploy/staging/config.mjs`: dùng mẫu `/^\/share\/movies\/[^/]+\/?$/i` cho đúng một đoạn ID và để Core kiểm tra UUID. Cho `previewAllowed` chấp nhận mẫu này với GET và HEAD, rồi xét nhánh `/share` trong `previewDisposition` trước nhánh `non-api`. Trả `allow` cho lượt đọc khớp mẫu, `blocked` cho phương thức khác trên cùng mẫu và `not-found` cho đường dẫn khác trong `/share`. Giới hạn `previewPreflightAllowed` cho API và loại vùng `/share` khỏi `spaNavigation`.
 - `deploy/staging/server.mjs`: sau middleware Preview và trước middleware phục vụ tệp SPA và `spaNavigation`, chuyển GET/HEAD khớp mẫu và có disposition `allow` thẳng tới `core(req, res, next)`, giữ nguyên URL gốc. Giữ Helmet ở lớp ngoài, nơi `img-src` đã cho phép HTTPS.
 - `deploy/staging/config.test.mjs`: kiểm tra GET/HEAD đúng mẫu được phép và bỏ qua SPA, ID sai dạng vẫn đến Core để nhận 400, đường dẫn con thừa và phương thức khác bị từ chối, preflight không mở cho `/share`, và các quy tắc Preview hiện có vẫn hoạt động.
+
+## Đo CSR và SSR
+
+Khi frontend và API đang chạy, dùng `node scripts/perf/csr-ssr.mjs --origin http://localhost:5173 --movie <uuid>` với UUID của một phim công khai. Xem [hướng dẫn đo](../scripts/perf/README.md) để cấu hình Chrome, giới hạn CPU hoặc mạng và xuất JSON.
