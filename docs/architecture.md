@@ -153,3 +153,5 @@ Frontend được xây dựng bằng **React 19 SPA** với **React Router 8** v
 - **Logout:** thu hồi phiên theo refresh token.
 - **Còn lại (follow-up):** chuyển refresh token sang cookie `HttpOnly`/`Secure`/`SameSite=Strict` + CSRF/Origin theo requirements §7.1 cần phối hợp frontend (A-06); hiện refresh token đi trong body để tương thích ngược.
 Chi tiết kiến trúc frontend: [frontend-architecture.md](frontend-architecture.md)
+
+Trang chia sẻ phim công khai được Express dựng riêng bằng HTML phía máy chủ. [Thiết kế trang chia sẻ phim](share-page.md).

@@ -8,7 +8,7 @@ import {
 import { MovieRepository } from './movie.repository.js';
 import { MovieService } from './movie.service.js';
 
-function getService(req) {
+export function getService(req) {
   if (req.app && req.app.get('movieService')) {
     return req.app.get('movieService');
   }

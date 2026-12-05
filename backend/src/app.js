@@ -9,6 +9,7 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { userRouter } from './modules/user/user.routes.js';
 import { adminUserRouter } from './modules/user/admin-user.routes.js';
 import { cinemaRouter } from './modules/cinema/cinema.routes.js';
+import { createShareRouter } from './modules/share/share.routes.js';
 import { movieRouter } from './modules/movie/movie.routes.js';
 import { showtimeRouter } from './modules/showtime/showtime.routes.js';
 import { bookingRouter } from './modules/booking/booking.routes.js';
@@ -32,6 +33,11 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   app.use(requestLogging(logger));
   // Staging supplies its own outer Helmet policy; all other callers retain defaults.
   if (helmetOptions !== false) app.use(helmet(helmetOptions));
+  app.set('shareOrigin', proxyEnv.FRONTEND_ORIGIN);
+  app.use('/share', coreApiLimiter(securityOptions.share));
+  const useDefaultCsp = helmetOptions !== false &&
+    (helmetOptions?.contentSecurityPolicy === undefined || helmetOptions.contentSecurityPolicy === true);
+  app.use(captureRouterErrors(createShareRouter({ useDefaultCsp }), ''));
   // D-07 cache policy must also cover requests rejected before route authentication.
   app.use([
     '/api/v1/tickets/check-in',
