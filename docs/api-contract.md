@@ -287,6 +287,7 @@ Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tấ
 | `GET`  | `/api/v1/showtimes/:id/seats`     | Public         | Lấy sơ đồ ghế suất chiếu và trạng thái thời gian thực (`available`, `held`, `sold`)                                                           |
 | `GET`  | `/api/v1/products`                | Public         | Lấy danh mục bắp nước, combo đính kèm đơn đặt vé                                                                                                |
 | `POST` | `/api/v1/bookings`                | Public/Auth    | Tạo đơn đặt vé Customer hoặc Guest; Guest nhận checkout token ngắn hạn, khóa ghế nguyên tử **10 phút**                                          |
+| `DELETE` | `/api/v1/bookings/:id/hold`      | Customer/Guest | Giải phóng nguyên tử toàn bộ ghế đang giữ của đúng booking; Customer dùng JWT, Guest dùng booking-scoped checkout token                        |
 | `GET`  | `/api/v1/bookings/me`             | Customer       | Lấy lịch sử các đơn đặt vé của người dùng đăng nhập                                                                                             |
 | `GET`  | `/api/v1/bookings/:referenceCode` | Customer       | Customer tra cứu booking theo referenceCode; server xác minh JWT và `bookings.user_id = userId`                                                   |
 | `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Customer dùng JWT; Guest dùng OTP D-06; kiểm tra trước giờ chiếu $\ge 120$ phút, hoàn tiền và giải phóng ghế                                    |
@@ -451,7 +452,8 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 ### 4.1. Tạo Booking Khóa Ghế (`POST /api/v1/bookings`)
 
-- **Xác thực:** Customer gửi Bearer JWT; Core xác định `user_id` từ JWT và payload không có `guestInfo`. Guest không gửi JWT và phải cung cấp đủ `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone`. JWT có mặt nhưng không hợp lệ phải trả `401`, không được hạ cấp thành Guest.
+- **Xác thực:** Customer gửi Bearer JWT; shared A-07 `authenticate` xác thực chữ ký rồi đọc lại `users` để kiểm tra tài khoản còn tồn tại, `email_verified = true`, role hiện tại và `authorization_version` khớp token. JWT của tài khoản chưa xác minh email, bị xóa hoặc đã đổi role/version trả `401`; lỗi truy vấn authorization trả `503 AUTH_DATABASE_UNAVAILABLE`. Guest không gửi JWT và phải cung cấp đủ `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone`. JWT có mặt nhưng không hợp lệ không được hạ cấp thành Guest.
+- **Headers:** `Idempotency-Key` bắt buộc là UUID. Retry cùng key và payload/owner trả lại đúng booking; cùng key nhưng payload khác trả `409 IDEMPOTENCY_CONFLICT`.
 - **Request Body:**
   ```json
   {
@@ -478,20 +480,25 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
       "totalAmountVnd": 255000,
       "holdExpiresAt": "2026-11-15T19:40:00+07:00",
       "holdRemainingSeconds": 600,
+      "seatCount": 2,
       "guestCheckoutToken": "signed-booking-scoped-token"
     }
   }
   ```
 
 - **Seat hold:** `available -> held`, với `heldByBookingId` và `holdExpiresAt = now + 10 minutes`.
-- **Guest checkout token:** Response luôn có `guestCheckoutToken`: Guest nhận token dùng riêng cho `payment:process`, gắn với `bookingId` và hết hạn tại `holdExpiresAt`; Customer nhận `null`. Token HMAC-SHA256 chứa `bookingId`, scope và hạn dùng (không chứa PII), được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` cấu hình giống nhau ở Core/Payment; không ghi token vào log, URL hoặc localStorage.
+- **Điều kiện mở bán:** Tạo hold chỉ thành công khi suất `on_sale` và `starts_at` lớn hơn thời gian PostgreSQL lúc kiểm tra. Các trạng thái khác hoặc suất đã đến giờ trả `409 SHOWTIME_NOT_OPEN`.
+- **Giới hạn giữ ghế:** Một Customer hoặc một guest email (không phân biệt chữ hoa/thường) chỉ được giữ tối đa 20 ghế có hold còn hiệu lực trên tất cả suất chiếu. Request vượt giới hạn trả `429 BOOKING_HOLD_LIMIT_EXCEEDED` và rollback toàn bộ; idempotent replay không tiêu thêm quota. Owner được khóa bằng PostgreSQL advisory transaction lock để các request đồng thời không vượt giới hạn. Đây là quota nghiệp vụ, không phải anti-abuse hoàn chỉnh: Guest có thể đổi email để tạo identity mới. Production phải bổ sung rate limit theo IP/proxy cho `POST /bookings` trong #98; không được xem quota email như hàng rào chống giữ hết phòng.
+- **Guest checkout token:** Response luôn có `guestCheckoutToken`: Guest nhận token scope `payment:process` gắn với `bookingId` và hết hạn không muộn hơn `holdExpiresAt`; token này cũng được dùng để hủy hold của chính booking. Customer nhận `null`. Token HMAC-SHA256 chứa `bookingId`, scope và hạn dùng (không chứa PII), được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` cấu hình giống nhau ở Core/Payment; không ghi token vào log, URL hoặc localStorage. Response tạo/hủy hold có `Cache-Control: no-store`.
 - **Ghế đôi:** Khi payload chọn một ghế `seatType = couple`, client phải gửi cả hai ghế trong cặp thông qua `couplePairId`; server đối chiếu trong transaction và từ chối nếu thiếu.
-- **Giá:** `prices.amountVnd` là đơn giá của một ghế theo `seatType` trong suất chiếu; tổng tiền ghế bằng tổng đơn giá từng `seatId` đã chọn (do đó cặp `couple` tính cả hai ghế), cộng `booking_items.unitPriceVnd * quantity`. Client không gửi số tiền.
+- **Giá:** `prices.amountVnd` là đơn giá của một ghế theo `seatType` trong suất chiếu; tổng tiền ghế bằng tổng đơn giá từng `seatId` đã chọn (do đó cặp `couple` tính cả hai ghế), cộng `booking_items.unitPriceVnd * quantity`. Client không gửi số tiền. Các hàng giá và sản phẩm được khóa trong transaction trước khi chụp giá; giá không hợp lệ trả `409 PRICE_INVALID`, tổng vượt PostgreSQL `integer` trả `409 BOOKING_AMOUNT_OUT_OF_RANGE`.
+- **Combo:** tối đa 20 phần tử, mỗi `productId` chỉ xuất hiện một lần (không phân biệt chữ hoa/thường); `quantity` là số nguyên từ 1 đến 10. Product trùng trả `400 VALIDATION_ERROR`.
 - **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.
 - **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` yêu cầu JWT Customer; server chỉ trả dữ liệu khi `bookings.user_id` bằng `userId` trong JWT. Guest dùng luồng OTP D-06, không truy cập API này và không nhận PII qua mã tham chiếu.
-- **Trạng thái Booking:** `pending | confirmed | cancelled | expired`.
+- **Trạng thái Booking:** `pending | confirmed | cancelled | expired`. `pending` không chứng minh hold còn hiệu lực: phải kiểm tra tất cả ghế đang được giữ bởi booking và chưa hết hạn, kể cả trong Payment.
 - **Trạng thái Seat:** `available | held | sold`.
-- **Lỗi:** `400 VALIDATION_ERROR`, `409 SEAT_ALREADY_HELD`, `404 SHOWTIME_NOT_FOUND`.
+- **Giải phóng hold:** `DELETE /api/v1/bookings/:id/hold` chỉ cho Customer sở hữu booking hoặc Guest gửi đúng `X-Guest-Checkout-Token`. Request hợp lệ chuyển booking sang `cancelled`, giải phóng nguyên tử tất cả ghế; request khác chủ sở hữu trả `403`.
+- **Lỗi:** `400 VALIDATION_ERROR`, `409 SEAT_ALREADY_HELD`, `409 IDEMPOTENCY_CONFLICT`, `404 SHOWTIME_NOT_FOUND`, `429 BOOKING_HOLD_LIMIT_EXCEEDED`.
 - **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` không công khai. Customer phải có Bearer JWT và `bookings.user_id` phải khớp `userId` trong JWT. Guest không truy cập endpoint này; sử dụng luồng OTP D-06 để tra cứu vé.
 
 ### 4.2. Thanh Toán Giả Lập (`POST /api/v1/payments/process`)

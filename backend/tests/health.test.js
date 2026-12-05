@@ -25,11 +25,10 @@ describe('Foundation API', () => {
     expect(res.status).toBe(503);
   });
 
-  it('unimplemented endpoint returns explicit 501', async () => {
+  it('booking creation validates an empty payload', async () => {
     const res = await request(app).post('/api/v1/bookings').send({});
-    expect(res.status).toBe(501);
-    expect(res.body.error.code).toBe('NOT_IMPLEMENTED');
-    expect(res.body.error.details).toBeNull();
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   it('mounts auth endpoints under the public auth prefix', async () => {

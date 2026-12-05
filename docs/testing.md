@@ -236,6 +236,40 @@ The PostgreSQL job starts a **separate database named `cinema_test`**. The D-04 
 Check results and artifacts in GitHub Actions. **Do not mark PASS without a link to a successful workflow run**. The CI failure-propagation test uses a separate temporary PR that must **never be merged**; record its red workflow URL as negative-case evidence.
 
 Debug instructions: `docs/ci-debugging.md`. GitHub PR and CI links: add after D-04 PR has run.
+## C-04: PostgreSQL seat-hold concurrency
+
+Chạy với `TEST_DATABASE_URL` trỏ tới database riêng tên chính xác `cinema_test`:
+
+```bash
+node --test tests/integration/booking.hold-check.mjs
+```
+
+Test dùng nhiều kết nối PostgreSQL và HTTP request để kiểm tra:
+
+- hai request đồng thời giữ cùng ghế chỉ có một request `201`, request còn lại `409`;
+- multi-seat rollback toàn bộ khi một ghế đã `held` hoặc `sold`;
+- GET SeatMap chỉ đọc; hold hết hạn được dọn khi tạo hold mới và Booking cũ sang `expired` khi không còn hold;
+- chỉ đúng Customer hoặc guest capability sở hữu booking mới được giải phóng hold;
+- replay đồng thời cùng `Idempotency-Key`, xung đột payload và hold hết hạn một phần;
+- cleanup khóa Booking trước ghế để tương thích với hủy/confirm;
+- chỉ giữ ghế đúng phòng khi suất `on_sale` và chưa đến giờ chiếu, kể cả khi chờ khóa;
+- lỗi combo/product hoặc lỗi phát hành guest token sau khi ghi đều rollback Booking và thay đổi seat.
+- JWT Customer được đối chiếu live với user và authorization version theo A-07; token stale bị từ chối;
+- Cùng guest email không được vượt 20 ghế đang giữ; check không phân biệt chữ hoa/thường và các hold hết hạn không tiêu quota;
+- Guest capability không thể hủy Customer booking và token sai booking/signature/scope/hết hạn bị từ chối;
+- duplicate product, giá âm và tổng tiền overflow trả lỗi nghiệp vụ thay vì `500`;
+- snapshot booking thấy đúng giá đã commit khi chờ price lock, và rollback nếu tổng tiền không hợp lệ.
+- release/replay sau hết hạn giữ nguyên trạng thái persisted cho đến cleanup thành công; invalid guest capability và Bearer không giải phóng hold;
+- price update đồng thời và booking tuần tự hóa khi chụp giá; product trùng, giá âm và tổng vượt giới hạn bị từ chối.
+
+Suite A-08 `tests/integration/a08.security-check.mjs` được chạy trong
+`npm run test:integration` để bảo toàn strict Bearer parsing, secret redaction,
+parameterized data handling và stored-XSS response safety sau khi đồng bộ Auth.
+
+Kết quả chạy local trên candidate sau merge, liên kết CI lịch sử và giới hạn kiểm chứng:
+[evidence C-04](evidence/C-04/README.md). Cần chạy lại CI và xin review trên commit
+được push; kết quả local không thay thế nghiệm thu PR.
+
 
 ---
 
