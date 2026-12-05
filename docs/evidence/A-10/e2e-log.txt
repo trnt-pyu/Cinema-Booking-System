@@ -1,0 +1,47 @@
+A-10 runtime check: Chrome headless (Playwright) -> Vite dev server -> Express backend -> PostgreSQL 17
+Source: branch feat/A-10-public-cinema-listing on main 4571037, 2026-12-05. Data: 14 synthetic cinemas.
+Output of the first run (unedited):
+
+PASS  guest /cinemas @360px renders 10 cards  -> cards=10
+PASS  no horizontal overflow @360px  -> {"scroll":360,"client":360,"bad":[]}
+PASS  guest /cinemas @768px renders 10 cards  -> cards=10
+PASS  no horizontal overflow @768px  -> {"scroll":768,"client":768,"bad":[]}
+PASS  guest /cinemas @1280px renders 10 cards  -> cards=10
+PASS  no horizontal overflow @1280px  -> {"scroll":1280,"client":1280,"bad":[]}
+PASS  no admin CRUD controls on public page
+PASS  placeholder text gone
+PASS  markup in names stays text (no <b>/<script> inside main, no alert)  -> dialogs=0
+PASS  search input has accessible name
+PASS  "Truoc" disabled on page 1
+PASS  page 2 shows 4 cinemas
+PASS  "Sau" disabled on last page
+PASS  search resets to page 1 and trims  -> /cinemas?q=Test
+FAIL  search by name returns the "Rap Test" cinemas
+PASS  search by address works
+PASS  empty-search state shown
+PASS  whitespace-only keyword sends no q and returns default list  -> /api/v1/cinemas?page=1&limit=10
+PASS  "Xoa tu khoa" returns to default list
+PASS  out-of-range page shows recovery state
+PASS  recovery returns to page 1
+PASS  Rap mau A -> /movies?cinemaId=<real uuid>  -> /movies?cinemaId=aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa
+PASS  Rap mau A movies = Dune only  -> ["Dune: Hanh Tinh Cat - Phan Hai","Phim demo"]
+PASS  Rap B movies = Mai only  -> ["Mai"]
+PASS  Rap C (no showtimes) does not show other cinemas movies  -> ["Khong tim thay phim phu hop"]
+PASS  Back from /movies keeps the search (q in URL and input)
+FAIL  Movie filter dropdown shows the selected cinema (cinema beyond first 10)  -> select value "" = "Tat ca rap"
+PASS  Tab from search reaches "Tim kiem" button
+PASS  Next Tab reaches the first "Xem phim tai rap" link
+PASS  all data requests go to the real /api/v1 (no external mock host)  -> images.unsplash.com (movie posters only)
+PASS  no unexpected console errors
+
+29/31 checks passed
+
+Notes on the two FAIL lines (diacritics removed above for the log only):
+1. "search by name returns the Rap Test cinemas": script bug. The check counted cards right after the URL changed,
+   before React re-rendered, and read the 4 cards of the previous page 2. API for q=Test returns 9 cinemas.
+   Re-run with a wait for 9 cards: "cards for q=Test: 9". The page is correct.
+2. "Movie filter dropdown shows the selected cinema": real defect, outside A-10 (Role B code). The /movies cinema
+   dropdown only lists the first 10 cinemas, so cinemaId of a later cinema shows "Tat ca rap". See issue #115
+   and screenshot movies-far-cinema-1280.png.
+
+Also seen: "Rap mau A movies" includes "Phim demo", whose only showtime there is status draft (issue #115, item 2).
