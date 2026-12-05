@@ -386,3 +386,8 @@ Evidence: [D-09 V2 verification](evidence/D-09/final-v2/README.md).
 ## D-09 V4 — final integration candidate
 
 Main `92900f6` includes C-05/C-06. The full registered PostgreSQL suite, separate D-06 suite, all backend/frontend tests, correlation tests, migration upgrade, strict OpenAPI audit and Docker/D-08 smoke must pass on the exact staged V4 tree. Prior reports are historical. No V4 acceptance is claimed until evidence is collected and reviewed.
+
+
+## D-09 V4 — verified local integration (2026-12-05)
+
+The V4 local-verification gate above is complete on merge commit `595a63980beaf9c8844536892c80efa045812b91`, exact tree `0ffa377bdd96f202555ec3b8d3b29e30c7b2b857`. All 25 local QA groups passed. See [final integration evidence](evidence/D-09/final-integration/README.md) for results and limitations. Final HEAD CI, formal reviews and applicable cloud/deployment acceptance remain separate. Earlier reports are historical.
