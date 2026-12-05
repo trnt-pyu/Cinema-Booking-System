@@ -8,7 +8,7 @@
 | Hạng mục | Lệnh | Kết quả | Log |
 | --- | --- | --- | --- |
 | Frontend lint | `npm run lint` | Exit 0 | – |
-| Frontend unit/component | `npx vitest run` | 165/165 (26 file; thêm 11 test so với 154) | – |
+| Frontend unit/component | `npx vitest run` | 165/165 (26 file; thêm 11 test so với 154) trên `main` `92900f6`; chạy lại ngày 2026-12-06 trên `main` `b0d033c` cộng mã này: 181/181 (27 file; thêm 11 test so với 170) | – |
 | Frontend build | `npm run build` | Thành công, chunk chính 346.75 kB (107.94 kB gzip), so với 345.67 kB ở `main` | – |
 | Chạy thật với backend và DB | Playwright, 20 kiểm tra | 20/20 đạt | [e2e-log.txt](e2e-log.txt) |
 
