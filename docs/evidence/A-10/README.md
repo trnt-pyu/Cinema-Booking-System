@@ -57,4 +57,4 @@ Theo yêu cầu của Issue #114, A-10 không sửa logic Movie. Hai lỗi đã 
 - Customer đăng nhập chưa được kiểm tra trên trình duyệt thật.
 - Chưa kiểm tra bằng trình đọc màn hình, chưa chụp ảnh trạng thái loading và error.
 - Backend dùng `ILIKE '%q%'` mà không escape `%` và `_` trong từ khóa, nên tìm `%` khớp mọi rạp. Đây là hành vi của API Cinema hiện có, không đổi trong A-10.
-- Các tab Google Docs 00, 05, 08, 11, 12 đã ghi A-10 ở trạng thái "đang chờ review"; cần đổi sang "đã merge" sau khi PR được merge.
+- PR #116 đã merge vào main ngày 06/12/2026. Các tab Google Docs 05, 08, 11, 12 đã được đổi sang "đã merge"; Issue #114 vẫn mở chờ nghiệm thu tích hợp.
