@@ -88,6 +88,15 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `409 Conflict`      | `SHOWTIME_NOT_ELIGIBLE`       | Suất chiếu không đủ điều kiện soát vé.                                             |
 | `409 Conflict`      | `CANCELLATION_IN_PROGRESS`    | Cancellation intent đang chặn soát vé.                                             |
 | `409 Conflict`      | `IDEMPOTENCY_CONFLICT`        | Header `Idempotency-Key` gửi lên với payload khác so với yêu cầu trước đó.         |
+| `409 Conflict`      | `SHOWTIME_NOT_OPEN`           | Suất chiếu không còn `on_sale` hoặc đã đến giờ chiếu khi tạo booking.              |
+| `404 Not Found`     | `SEAT_NOT_FOUND`               | Một hoặc nhiều ghế không thuộc suất chiếu/phòng đã chọn.                           |
+| `409 Conflict`      | `SEAT_PRICE_NOT_CONFIGURED`    | Loại ghế được chọn chưa có giá cho suất chiếu.                                     |
+| `404 Not Found`     | `PRODUCT_NOT_FOUND`            | Một hoặc nhiều combo không tồn tại.                                                |
+| `409 Conflict`      | `PRICE_INVALID`                | Giá ghế đọc từ database không phải số nguyên không âm.                             |
+| `409 Conflict`      | `BOOKING_AMOUNT_OUT_OF_RANGE`  | Tổng tiền booking không nằm trong giới hạn số nguyên của database.                 |
+| `429 Too Many Req.` | `BOOKING_HOLD_LIMIT_EXCEEDED`  | Owner đã đạt giới hạn số ghế được giữ đồng thời.                                  |
+| `403 Forbidden`     | `BOOKING_FORBIDDEN`            | Caller không sở hữu booking cần thao tác.                                           |
+| `503 Unavailable`   | `BOOKING_ACCESS_UNAVAILABLE`   | Guest checkout token chưa được cấu hình secret phía server.                        |
 | `409 Conflict`      | `RESOURCE_IN_USE`             | Không thể xóa/sửa tài nguyên đang được tham chiếu (rạp còn phòng, phòng còn lịch chiếu, ghế đã dùng). |
 | `410 Gone`          | `LOOKUP_VERIFICATION_REQUIRED` | Endpoint `GET /api/v1/tickets/lookup` đã ngừng hỗ trợ; cần xác minh OTP qua `POST`. |
 | `413 Payload Large` | `PAYLOAD_TOO_LARGE`           | Kích thước request body vượt quá giới hạn cho phép (`100kb`).                      |
@@ -287,7 +296,7 @@ Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tấ
 | `GET`  | `/api/v1/showtimes/:id/seats`     | Public         | Lấy sơ đồ ghế suất chiếu và trạng thái thời gian thực (`available`, `held`, `sold`)                                                           |
 | `GET`  | `/api/v1/products`                | Public         | Lấy danh mục bắp nước, combo đính kèm đơn đặt vé                                                                                                |
 | `POST` | `/api/v1/bookings`                | Public/Auth    | Tạo đơn đặt vé Customer hoặc Guest; Guest nhận checkout token ngắn hạn, khóa ghế nguyên tử **10 phút**                                          |
-| `DELETE` | `/api/v1/bookings/:id/hold`      | Customer/Guest | Giải phóng nguyên tử toàn bộ ghế đang giữ của đúng booking; Customer dùng JWT, Guest dùng booking-scoped checkout token                        |
+| `DELETE` | `/api/v1/bookings/:id/hold`      | Customer/Guest | Giải phóng nguyên tử toàn bộ ghế đang giữ của đúng booking; Customer dùng JWT, Guest dùng `X-Guest-Checkout-Token`                            |
 | `GET`  | `/api/v1/bookings/me`             | Customer       | Lấy lịch sử các đơn đặt vé của người dùng đăng nhập                                                                                             |
 | `GET`  | `/api/v1/bookings/:referenceCode` | Customer       | Customer tra cứu booking theo referenceCode; server xác minh JWT và `bookings.user_id = userId`                                                   |
 | `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Customer dùng JWT; Guest dùng OTP D-06; kiểm tra trước giờ chiếu $\ge 120$ phút, hoàn tiền và giải phóng ghế                                    |
@@ -454,6 +463,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 - **Xác thực:** Customer gửi Bearer JWT; shared A-07 `authenticate` xác thực chữ ký rồi đọc lại `users` để kiểm tra tài khoản còn tồn tại, `email_verified = true`, role hiện tại và `authorization_version` khớp token. JWT của tài khoản chưa xác minh email, bị xóa hoặc đã đổi role/version trả `401`; lỗi truy vấn authorization trả `503 AUTH_DATABASE_UNAVAILABLE`. Guest không gửi JWT và phải cung cấp đủ `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone`. JWT có mặt nhưng không hợp lệ không được hạ cấp thành Guest.
 - **Headers:** `Idempotency-Key` bắt buộc là UUID. Retry cùng key và payload/owner trả lại đúng booking; cùng key nhưng payload khác trả `409 IDEMPOTENCY_CONFLICT`.
+- Client chỉ gửi `showtimeId`, `seatIds`, `combos` (ID và quantity) cùng `guestInfo` khi là Guest. Các trường `totalAmountVnd`, `unitPriceVnd`, `priceVnd` không được schema chấp nhận.
 - **Request Body:**
   ```json
   {
@@ -498,7 +508,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Trạng thái Booking:** `pending | confirmed | cancelled | expired`. `pending` không chứng minh hold còn hiệu lực: phải kiểm tra tất cả ghế đang được giữ bởi booking và chưa hết hạn, kể cả trong Payment.
 - **Trạng thái Seat:** `available | held | sold`.
 - **Giải phóng hold:** `DELETE /api/v1/bookings/:id/hold` chỉ cho Customer sở hữu booking hoặc Guest gửi đúng `X-Guest-Checkout-Token`. Request hợp lệ chuyển booking sang `cancelled`, giải phóng nguyên tử tất cả ghế; request khác chủ sở hữu trả `403`.
-- **Lỗi:** `400 VALIDATION_ERROR`, `409 SEAT_ALREADY_HELD`, `409 IDEMPOTENCY_CONFLICT`, `404 SHOWTIME_NOT_FOUND`, `429 BOOKING_HOLD_LIMIT_EXCEEDED`.
+- **Lỗi:** `400 VALIDATION_ERROR`, `403 FORBIDDEN_ROLE` / `BOOKING_FORBIDDEN`, `404 SHOWTIME_NOT_FOUND` / `SEAT_NOT_FOUND` / `PRODUCT_NOT_FOUND`, `409 SHOWTIME_NOT_OPEN` / `SEAT_ALREADY_HELD` / `SEAT_PRICE_NOT_CONFIGURED` / `PRICE_INVALID` / `BOOKING_AMOUNT_OUT_OF_RANGE` / `BOOKING_HOLD_EXPIRED` / `IDEMPOTENCY_CONFLICT`, `429 BOOKING_HOLD_LIMIT_EXCEEDED`, `503 BOOKING_ACCESS_UNAVAILABLE`.
 - **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` không công khai. Customer phải có Bearer JWT và `bookings.user_id` phải khớp `userId` trong JWT. Guest không truy cập endpoint này; sử dụng luồng OTP D-06 để tra cứu vé.
 
 ### 4.2. Thanh Toán Giả Lập (`POST /api/v1/payments/process`)

@@ -365,6 +365,18 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
         .delete(`/api/v1/bookings/${bookingId}/hold`);
       assert.equal(forbidden.status, 403);
 
+      const configuredSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
+      try {
+        delete process.env.BOOKING_ACCESS_TOKEN_SECRET;
+        const unavailable = await request(app)
+          .delete(`/api/v1/bookings/${bookingId}/hold`)
+          .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
+        assert.equal(unavailable.status, 503);
+        assert.equal(unavailable.body.error.code, 'BOOKING_ACCESS_UNAVAILABLE');
+      } finally {
+        process.env.BOOKING_ACCESS_TOKEN_SECRET = configuredSecret;
+      }
+
       const released = await request(app)
         .delete(`/api/v1/bookings/${bookingId}/hold`)
         .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
@@ -409,6 +421,31 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
       assert.equal(created.headers['cache-control'], 'no-store');
       const bookingId = created.body.data.bookingId;
       const url = `/api/v1/bookings/${bookingId}/hold`;
+
+      const emptyBearerOnRelease = await request(app).delete(url)
+        .set('Authorization', '')
+        .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
+      assert.equal(emptyBearerOnRelease.status, 401);
+      assert.equal(emptyBearerOnRelease.headers['cache-control'], 'no-store');
+
+      const emptyBearerOnCreate = await request(app).post('/api/v1/bookings')
+        .set('Authorization', '')
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          showtimeId: data.showtime.id,
+          seatIds: data.seats,
+          guestInfo: { fullName: 'C05 Guest', email: 'empty-auth@example.invalid', phone: '0901234567' },
+        });
+      assert.equal(emptyBearerOnCreate.status, 401);
+      assert.equal(emptyBearerOnCreate.headers['cache-control'], 'no-store');
+
+      const malformedBearer = await request(app).post('/api/v1/bookings')
+        .set('Authorization', 'Basic not-a-bearer')
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(malformedBearer.status, 401);
+      assert.equal(malformedBearer.headers['cache-control'], 'no-store');
+
       const future = Math.floor(Date.now() / 1000) + 600;
       const tokens = [
         guestToken(randomUUID(), future),
@@ -781,10 +818,10 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
       assert.equal(negativeSeat.body.error.code, 'PRICE_INVALID');
       await db('prices').where({ showtime_id: data.showtime.id }).update({ amount_vnd: 85000 });
 
-      await db('products').where({ id: productIds[0] }).update({ price_vnd: -1 });
-      const negative = await send([{ productId: productIds[0], quantity: 1 }]);
-      assert.equal(negative.status, 409);
-      assert.equal(negative.body.error.code, 'PRICE_INVALID');
+      await assert.rejects(
+        () => db('products').where({ id: productIds[0] }).update({ price_vnd: -1 }),
+        (error) => error.code === '23514',
+      );
 
       const overflow = await send([{ productId: productIds[1], quantity: 1 }]);
       assert.equal(overflow.status, 409);
