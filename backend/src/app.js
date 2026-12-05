@@ -12,6 +12,7 @@ import { cinemaRouter } from './modules/cinema/cinema.routes.js';
 import { movieRouter } from './modules/movie/movie.routes.js';
 import { showtimeRouter } from './modules/showtime/showtime.routes.js';
 import { bookingRouter } from './modules/booking/booking.routes.js';
+import { paymentConfirmationRouter } from './modules/booking/payment-confirmation.routes.js';
 import { ticketRouter } from './modules/ticket/ticket.routes.js';
 import { checkinNoStore } from './modules/ticket/ticket.checkin.controller.js';
 import { reportRouter } from './modules/report/report.routes.js';
@@ -47,6 +48,8 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   app.post('/api/v1/auth/register', createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000, ...securityOptions.register }));
   app.post('/api/v1/auth/verify-email', createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, ...securityOptions.verifyEmail }));
   app.post('/api/v1/bookings', createRateLimiter({ limit: 20, windowMs: 60000, ...securityOptions.booking }));
+  // C-06 must preserve exact signed bytes before the global JSON parser.
+  app.use('/internal/v1', captureRouterErrors(paymentConfirmationRouter, '/internal/v1'));
   app.use(express.json({ limit: '100kb' }));
   // The parser may attach the raw body and credential-bearing messages to errors.
   // Return a fixed response without logging any part of the parser error/request.

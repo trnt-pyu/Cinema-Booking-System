@@ -39,7 +39,13 @@ test('A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL', as
     }
   });
 
-  await db('users').insert([adminId, customerId].map((id, index) => ({ id, email: `${id}@example.test`, password_hash: 'test', role: index ? 'customer' : 'admin' })));
+  await db('users').insert([adminId, customerId].map((id, index) => ({
+    id,
+    email: `${id}@example.test`,
+    password_hash: 'test',
+    role: index ? 'customer' : 'admin',
+    email_verified: true,
+  })));
   const unauthorized = await request(app).post('/api/v1/cinemas').send({ name: 'X', address: 'Y' });
   assert.equal(unauthorized.status, 401);
 

@@ -108,7 +108,7 @@ sequenceDiagram
         Payment->>Core: PATCH /internal/v1/bookings/:id/payment-result<br/>(Header: X-Internal-Api-Key, status: failed)
         Note over Core: DB Transaction:<br/>1. Đổi Booking status = cancelled<br/>2. Giải phóng showtime_seats -> available
         Core-->>Payment: 200 OK (released)
-        Payment-->>Client: 400 Bad Request (payment failed, seats released)
+        Payment-->>Client: 200 OK (payment failed, seats released)
     end
 ```
 
@@ -153,6 +153,6 @@ Frontend được xây dựng bằng **React 19 SPA** với **React Router 8** v
 - **Logout:** thu hồi phiên theo refresh token.
 - **Còn lại (follow-up):** chuyển refresh token sang cookie `HttpOnly`/`Secure`/`SameSite=Strict` + CSRF/Origin theo requirements §7.1 cần phối hợp frontend (A-06); hiện refresh token đi trong body để tương thích ngược.
 
-## D-09 — Core security layer
+## D-09 — integrated security layer (V4 candidate)
 
-Core request logging uses allowlisted Pino/pino-http metadata, exact-origin CORS, Helmet and bounded per-process IP limits. Internal routes still require the S-02 API-key contract; signed event verification and a durable receipt ledger are reusable but not mounted until endpoint contracts are approved. See [D-09 security design](d09-security.md) for proxy, replay and integration boundaries.
+Core and Payment use shared Pino metadata allowlists, exact-origin CORS, Helmet and bounded per-process IP quotas. Core mounts C-06 signed callback routes before its JSON parser. Each HTTP request retains a server-generated local ID. Payment sends its generated request ID with an optional domain-separated HMAC proof bound to the existing signed envelope; Core logs `parentReqId` only after API-key, envelope and proof verification. This metadata does not change replay or business authorization. SMTP notification functions are local modules; a separate Notification HTTP receiver is not mounted in this baseline. Final QA and review are pending.

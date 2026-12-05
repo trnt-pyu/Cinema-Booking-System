@@ -17,4 +17,16 @@ exports.seed = async function (knex) {
     const id = `eeeeeeee-eeee-4eee-8eee-${String(number).padStart(12, '0')}`;
     await knex('seats').insert({ id, room_id: roomId, row_label: 'A', seat_number: number, seat_type: number <= 4 ? 'standard' : 'vip' }).onConflict('id').ignore();
   }
+  await knex('products').insert([
+    {
+      id: 'ffffffff-ffff-4fff-8fff-fffffffffff1',
+      name: 'Combo bắp nước đơn',
+      price_vnd: 79000,
+    },
+    {
+      id: 'ffffffff-ffff-4fff-8fff-fffffffffff2',
+      name: 'Combo bắp nước đôi',
+      price_vnd: 129000,
+    },
+  ]).onConflict('id').ignore();
 };

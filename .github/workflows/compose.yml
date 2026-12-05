@@ -2,7 +2,6 @@ name: Docker Compose Smoke Test
 
 'on':
   pull_request:
-    branches: [main]
     paths-ignore:
       - 'README.md'
       - 'docs/**'
@@ -30,6 +29,12 @@ jobs:
   compose-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      AUTH_JWT_SECRET: ci-compose-auth-secret-not-for-production
+      INTERNAL_API_KEY: ci-compose-internal-api-key-not-for-production
+      INTERNAL_HMAC_SECRET: ci-compose-internal-hmac-secret-not-for-production
+      BOOKING_ACCESS_TOKEN_SECRET: ci-compose-booking-secret-not-for-production
+      PAYMENT_SIMULATOR_ENABLED: 'true'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -48,6 +53,10 @@ jobs:
           curl -fsS --retry 20 --retry-delay 3 --retry-all-errors \
             http://localhost:3000/api/v1/ready
           curl -fsS --retry 20 --retry-delay 3 --retry-all-errors \
+            http://localhost:3001/api/v1/health
+          curl -fsS --retry 20 --retry-delay 3 --retry-all-errors \
+            http://localhost:3001/api/v1/ready
+          curl -fsS --retry 20 --retry-delay 3 --retry-all-errors \
             http://localhost:5173/
           curl -fsS --retry 20 --retry-delay 3 --retry-all-errors \
             http://localhost:5173/api/v1/health
@@ -55,13 +64,9 @@ jobs:
       - name: Verify required migrations and seed idempotency
         run: |
           set -euo pipefail
-          for migration in \
-            20261111000100_auth_cinema.cjs \
-            20261111000200_movie_showtime.cjs \
-            20261111000300_booking.cjs \
-            20261111000400_ticket.cjs \
-            20261117000100_auth_sessions_verification_assignments.cjs
+          for migration_file in backend/db/migrations/*.cjs
           do
+            migration="$(basename "$migration_file")"
             found="$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc "SELECT COUNT(*) FROM knex_migrations WHERE name = '$migration'")"
             if [ "$found" != "1" ]; then
               echo "Required migration missing: $migration"

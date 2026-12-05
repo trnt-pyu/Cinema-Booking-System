@@ -28,6 +28,10 @@ services:
       PORT: 3000
       DATABASE_URL: postgres://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_local_only}@db:5432/${POSTGRES_DB:-cinema_dev}
       FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-}
+      BOOKING_ACCESS_TOKEN_SECRET: ${BOOKING_ACCESS_TOKEN_SECRET:-}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
     volumes:
@@ -37,6 +41,44 @@ services:
       db:
         condition: service_healthy
     command: sh -c "npm run db:migrate && npm run db:seed && npm run dev"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  payment-service:
+    build:
+      context: ./backend
+    working_dir: /app
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgres://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_local_only}@db:5432/${POSTGRES_DB:-cinema_dev}
+      FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-}
+      BOOKING_ACCESS_TOKEN_SECRET: ${BOOKING_ACCESS_TOKEN_SECRET:-}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
+      INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-}
+      CORE_SERVICE_URL: http://backend:3000
+      PAYMENT_SIMULATOR_ENABLED: ${PAYMENT_SIMULATOR_ENABLED:-true}
+    ports:
+      - "127.0.0.1:${PAYMENT_PORT:-3001}:3001"
+    volumes:
+      - ./backend:/app
+      - payment_node_modules:/app/node_modules
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    command: npm run start:payment
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/v1/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
 
   frontend:
     build:
@@ -45,6 +87,7 @@ services:
     restart: unless-stopped
     environment:
       API_PROXY_TARGET: http://backend:3000
+      PAYMENT_API_PROXY_TARGET: http://payment-service:3001
       VITE_API_BASE_URL: /api/v1
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
@@ -52,10 +95,14 @@ services:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
     command: npm run dev -- --host 0.0.0.0
 
 volumes:
   postgres_data:
   backend_node_modules:
+  payment_node_modules:
   frontend_node_modules:
