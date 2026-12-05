@@ -73,6 +73,7 @@ export function createAuthService(database, options = {}) {
   const getVerificationPepper = () =>
     options.verificationCodePepper || process.env.AUTH_VERIFICATION_PEPPER || getSecret();
   const sendVerificationCode = options.sendVerificationCode;
+  const sendAccountExistsNotice = options.sendAccountExistsNotice;
 
   if (!database) {
     return {
@@ -104,7 +105,31 @@ export function createAuthService(database, options = {}) {
     };
   }
 
-  async function registerAccount({ email, password, role = 'customer', cinemaIds = [] }) {
+  // A public register call must not reveal whether the email already has an account (#110).
+  // The unverified owner gets a fresh code (password stays unchanged); a verified owner gets a notice.
+  async function answerExistingAccount({ email, code, codeHash }) {
+    const user = await database('users').where({ email }).first('id', 'email_verified');
+    if (!user) return { accepted: true };
+    try {
+      if (user.email_verified) {
+        await sendAccountExistsNotice?.({ email });
+      } else {
+        await database.transaction(async (trx) => {
+          await trx('email_verification_tokens').insert({
+            user_id: user.id,
+            code_hash: codeHash,
+            expires_at: new Date(Date.now() + VERIFICATION_CODE_TTL_MS),
+          });
+          await sendVerificationCode({ email, code });
+        });
+      }
+    } catch {
+      return { error: 'NOTIFICATION_UNAVAILABLE' };
+    }
+    return { accepted: true };
+  }
+
+  async function registerAccount({ email, password, role = 'customer', cinemaIds = [] }, { concealExisting = false } = {}) {
       if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
       const passwordHash = await hashPassword(password);
       const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
@@ -139,7 +164,9 @@ export function createAuthService(database, options = {}) {
           return { userId: user.id };
         });
       } catch (error) {
-        if (error?.code === '23505') return { error: 'CONFLICT' };
+        if (error?.code === '23505') {
+          return concealExisting ? answerExistingAccount({ email, code, codeHash }) : { error: 'CONFLICT' };
+        }
         if (error?.code === 'INVALID_CINEMA') return { error: 'INVALID_CINEMA' };
         if (error?.code === 'NOTIFICATION_UNAVAILABLE') {
           return { error: 'NOTIFICATION_UNAVAILABLE' };
@@ -149,7 +176,10 @@ export function createAuthService(database, options = {}) {
   }
 
   return {
-    async register(input) { return registerAccount(input); },
+    async register(input) {
+      const output = await registerAccount(input, { concealExisting: true });
+      return output.error ? output : { accepted: true };
+    },
     async createStaff(input) { return registerAccount({ ...input, role: 'staff' }); },
 
     async login({ email, password }) {

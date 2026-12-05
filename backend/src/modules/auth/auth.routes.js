@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireTrustedOrigin } from './auth.cookie.js';
 import { createAuthController } from './auth.controller.js';
 import { createAuthService } from './auth.service.js';
-import { createVerificationCodeSender } from '../notification/email.sender.js';
+import { createAccountExistsNoticeSender, createVerificationCodeSender } from '../notification/email.sender.js';
 
 export const authRouter = Router();
 authRouter.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
@@ -12,6 +12,7 @@ export function getAuthService(req) {
     req.app.locals.authService = createAuthService(req.app.locals.db, {
       ...(req.app.locals.jwtSecret !== undefined ? { jwtSecret: req.app.locals.jwtSecret } : {}),
       sendVerificationCode: createVerificationCodeSender(),
+      sendAccountExistsNotice: createAccountExistsNoticeSender(),
     });
   }
   return req.app.locals.authService;

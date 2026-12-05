@@ -44,7 +44,7 @@ test('A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL', async (t) => {
 
   // Register + verify a customer.
   const register = await request(app).post('/api/v1/auth/register').send({ email: customerEmail, password });
-  assert.equal(register.status, 201);
+  assert.equal(register.status, 202);
   const verify = await request(app).post('/api/v1/auth/verify-email')
     .send({ email: customerEmail, code: delivered.at(-1).code });
   assert.equal(verify.status, 200);

@@ -177,12 +177,11 @@ Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoản
 ```json
 // request
 { "email": "customer@example.com", "password": "P@ssw0rd123" }
-// 201 response
+// 202 response (giống hệt dù email đã có tài khoản hay chưa, không có userId)
 {
   "data": {
-    "userId": "c1f7b9e2-4d5a-4e89-a1b2-c3d4e5f6a7b8",
     "email": "customer@example.com",
-    "emailVerified": false
+    "message": "If the address can be used, an email with the next steps has been sent."
   }
 }
 // 503 response — chưa cấu hình dịch vụ gửi email xác thực
@@ -194,6 +193,8 @@ Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoản
   }
 }
 ```
+
+Quyết định bảo mật (#110): `register` không bao giờ trả `409` cho email đã có tài khoản. Email chưa xác thực nhận mã mới và mật khẩu cũ giữ nguyên; email đã xác thực nhận email thông báo và tài khoản không đổi. Admin tạo Staff (`POST /api/v1/admin/users`) vẫn nhận `409` vì đã xác thực quyền Admin.
 
 `POST /api/v1/auth/verify-email`
 

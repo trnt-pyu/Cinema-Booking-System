@@ -102,7 +102,7 @@ describe('authentication service', () => {
 
     await expect(
       service.register({ email: 'customer@example.com', password: 'Password1' }),
-    ).resolves.toEqual({ userId: 'user-1' });
+    ).resolves.toEqual({ accepted: true });
 
     expect(state.committed).toBe(true);
     expect(delivered).toHaveLength(1);
@@ -113,6 +113,78 @@ describe('authentication service', () => {
     expect(state.tokens[0].code_hash).toBe(
       crypto.createHmac('sha256', 'test-pepper').update(delivered[0].code).digest('hex'),
     );
+  });
+
+  describe('registering an email that already has an account (#110)', () => {
+    // The first transaction fails like a users.email unique violation; later ones succeed.
+    function duplicateDatabase(existing) {
+      const state = { tokens: [], updates: 0, transactions: 0 };
+      const database = () => ({ where: () => ({ first: async () => existing }) });
+      database.transaction = async (callback) => {
+        state.transactions += 1;
+        const trx = (table) => ({
+          insert(values) {
+            if (table === 'users') return { returning: async () => { throw Object.assign(new Error('duplicate'), { code: '23505' }); } };
+            state.tokens.push(values);
+            return Promise.resolve([1]);
+          },
+          update() { state.updates += 1; },
+        });
+        return callback(trx);
+      };
+      return { database, state };
+    }
+    const input = { email: 'customer@example.com', password: 'Password1' };
+    const options = { jwtSecret: 'test-secret', verificationCodePepper: 'test-pepper' };
+
+    it('sends a notice, not a code, to a verified owner and reports the same result as a new account', async () => {
+      const { database, state } = duplicateDatabase({ id: 'user-9', email_verified: true });
+      const notices = [];
+      const codes = [];
+      const service = createAuthService(database, {
+        ...options,
+        sendVerificationCode: async (payload) => codes.push(payload),
+        sendAccountExistsNotice: async (payload) => notices.push(payload),
+      });
+
+      await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      expect(notices).toEqual([{ email: 'customer@example.com' }]);
+      expect(codes).toHaveLength(0);
+      expect(state.tokens).toHaveLength(0);
+    });
+
+    it('sends a fresh code to an unverified owner and leaves the stored password alone', async () => {
+      const { database, state } = duplicateDatabase({ id: 'user-9', email_verified: false });
+      const codes = [];
+      const service = createAuthService(database, {
+        ...options,
+        sendVerificationCode: async (payload) => codes.push(payload),
+      });
+
+      await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      expect(codes).toHaveLength(1);
+      expect(state.tokens).toHaveLength(1);
+      expect(state.tokens[0].user_id).toBe('user-9');
+      expect(state.tokens[0].code_hash).toBe(
+        crypto.createHmac('sha256', 'test-pepper').update(codes[0].code).digest('hex'),
+      );
+      expect(state.updates).toBe(0);
+    });
+
+    it.each([true, false])('reports delivery failure the same way as a new account (verified=%s)', async (verified) => {
+      const { database } = duplicateDatabase({ id: 'user-9', email_verified: verified });
+      const fail = async () => { throw new Error('SMTP unavailable'); };
+      const service = createAuthService(database, { ...options, sendVerificationCode: fail, sendAccountExistsNotice: fail });
+
+      await expect(service.register(input)).resolves.toEqual({ error: 'NOTIFICATION_UNAVAILABLE' });
+    });
+
+    it('still lets an admin see the conflict when creating a staff account', async () => {
+      const { database } = duplicateDatabase({ id: 'user-9', email_verified: true });
+      const service = createAuthService(database, { ...options, sendVerificationCode: async () => {} });
+
+      await expect(service.createStaff(input)).resolves.toEqual({ error: 'CONFLICT' });
+    });
   });
 
   it('fails registration instead of silently skipping verification delivery', async () => {

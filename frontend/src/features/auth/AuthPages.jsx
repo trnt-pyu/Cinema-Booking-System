@@ -33,7 +33,6 @@ const verifySchema = z.object({
 const errorsText = {
   EMAIL_NOT_VERIFIED: "Email chưa được xác thực.",
   UNAUTHORIZED: "Email hoặc mật khẩu không đúng.",
-  CONFLICT: "Email đã được đăng ký.",
   INVALID_CODE: "Mã xác thực không đúng hoặc đã hết hạn.",
   NOTIFICATION_UNAVAILABLE:
     "Không thể gửi email xác thực. Vui lòng thử lại sau.",
@@ -125,7 +124,7 @@ export function AuthForm({ mode }) {
       )}
       {location.state?.registered && (
         <p role="status" className="mb-4 text-sm text-emerald-700">
-          Mã xác thực đã được gửi. Kiểm tra email của bạn.
+          Chúng tôi đã gửi email hướng dẫn tiếp theo. Nếu email chưa có tài khoản, hãy nhập mã xác thực trong email. Nếu email đã có tài khoản, hãy <Link className="underline" to="/login">đăng nhập</Link>.
         </p>
       )}
       {location.state?.verified && (

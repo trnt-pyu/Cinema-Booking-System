@@ -16,6 +16,16 @@
 - Manager có nhiều rạp chọn "Rạp đang quản lý" trên header; đây là bộ lọc giao diện, không cấp thêm quyền. Client xóa cache khi role hoặc danh sách rạp thay đổi.
 - Chi tiết migration: [a07-auth-version-migration.md](a07-auth-version-migration.md). Giới hạn đầu vào và ma trận phân quyền: [api-contract.md](api-contract.md), [testing.md](testing.md) mục 8.
 
+## Quyết định: không lộ email đã đăng ký (#110)
+
+Nhóm ưu tiên bảo mật hơn việc báo "email trùng" ở màn hình đăng ký (quyết định ngày 2026-12-06). Đề bài (Flow 02) liệt kê "email trùng" là trường hợp cần xử lý; trường hợp này được xử lý ở phía chủ email thay vì ở phản hồi API:
+
+- `POST /auth/register` luôn trả `202` cùng nội dung, kể cả khi email đã có tài khoản; không có `userId`.
+- Email chưa xác thực: gửi mã mới, giữ nguyên mật khẩu đã lưu (không ghi đè bằng mật khẩu của yêu cầu sau).
+- Email đã xác thực: gửi email thông báo "đã có tài khoản"; không tạo gì, không đổi mật khẩu.
+- Lỗi gửi email trả cùng `503 NOTIFICATION_UNAVAILABLE` ở mọi trường hợp. Admin tạo Staff vẫn nhận `409` (đã xác thực quyền Admin).
+- Chưa làm: cân bằng thời gian phản hồi giữa hai trường hợp (cả hai đều chờ gửi SMTP đồng bộ nên gần nhau, chưa đo) và chưa có giới hạn số mã gửi cho một email ngoài rate limit 5 lần mỗi 15 phút theo IP.
+
 ## Trạng thái phiên
 
 Access token chỉ ở bộ nhớ tab; refresh token trong cookie HttpOnly, SameSite=Strict, Path=/api/v1/auth, Secure khi frontend dùng HTTPS. Refresh/logout yêu cầu Origin hoặc Referer khớp FRONTEND_ORIGIN và X-Session-User; browser gửi credentials. Tải lại trang vẫn cần đăng nhập lại. Cookie được chia sẻ giữa các tab: Web Locks tuần tự hóa thao tác nếu trình duyệt hỗ trợ; backend từ chối refresh/logout nếu cookie thuộc tài khoản khác. Nếu Web Locks không khả dụng, hai tab refresh đồng thời có thể kích hoạt cơ chế phát hiện tái sử dụng và buộc đăng nhập lại.

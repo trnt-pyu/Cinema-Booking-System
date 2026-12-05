@@ -15,6 +15,7 @@ function setup(path = '/login') {
   return render(<QueryClientProvider client={client}><AuthProvider><MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/login" element={<AuthForm key="login" mode="login" />} />
     <Route path="/register" element={<AuthForm key="register" mode="register" />} />
+    <Route path="/verify-email" element={<AuthForm key="verify" mode="verify" />} />
     <Route path="/profile" element={<ProtectedRoute><p>Hồ sơ đã bảo vệ</p></ProtectedRoute>} />
     <Route path="/admin" element={<ProtectedRoute roles={['admin']}><p>Quản trị bí mật</p></ProtectedRoute>} />
   </Routes></MemoryRouter></AuthProvider></QueryClientProvider>);
@@ -36,6 +37,18 @@ describe('authentication UI', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
     expect(await screen.findByText('Email không hợp lệ')).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
+  });
+  it('shows one neutral notice after registration and never says the email is taken (#110)', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 202, json: async () => ({ data: { email: 'a@example.com', message: 'If the address can be used, an email with the next steps has been sent.' } }) }));
+    vi.stubGlobal('fetch', fetch);
+    setup('/register');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@example.com');
+    await userEvent.type(screen.getByLabelText('Mật khẩu'), 'Password1');
+    await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
+    expect(await screen.findByRole('status')).toHaveProperty('textContent', expect.stringMatching(/email hướng dẫn tiếp theo/));
+    expect(screen.getByRole('link', { name: 'đăng nhập' }).getAttribute('href')).toBe('/login');
+    expect(screen.queryByText(/đã được đăng ký/)).toBeNull();
+    expect(fetch).toHaveBeenCalledOnce();
   });
   it('revokes the new refresh session if loading the profile fails', async () => {
     const fetch = vi.fn(async (url) => {

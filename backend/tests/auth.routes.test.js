@@ -34,12 +34,49 @@ describe('authentication API contract', () => {
     database.transaction = async (callback) => callback(trx);
     const response = await request(createApp({ database })).post('/api/v1/auth/register')
       .send({ email: 'customer@example.com', password: 'Password1' });
-    expect(response.status).toBe(201);
+    expect(response.status).toBe(202);
+    expect(response.body).toEqual({ data: { email: 'customer@example.com', message: expect.any(String) } });
     expect(sendMail).toHaveBeenCalledOnce();
     expect(sendMail.mock.calls[0][0]).toMatchObject({ to: 'customer@example.com', from: 'no-reply@example.test' });
     expect(sendMail.mock.calls[0][0].text).toMatch(/\d{6}/);
     expect(tokens[0]).toHaveProperty('code_hash');
     expect(tokens[0]).not.toHaveProperty('code');
+  });
+  it('answers a repeated registration exactly like the first one, without exposing account data', async () => {
+    vi.stubEnv('SMTP_HOST', 'smtp.test');
+    vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
+    vi.stubEnv('AUTH_JWT_SECRET', 'test-secret');
+    const sendMail = vi.fn().mockResolvedValue({});
+    vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
+    const send = async (database) => request(createApp({ database })).post('/api/v1/auth/register')
+      .send({ email: 'customer@example.com', password: 'Password1' });
+    const fresh = () => {
+      const trx = (table) => ({ insert: () => (table === 'users' ? { returning: async () => [{ id: 'user-1' }] } : Promise.resolve()) });
+      const database = () => { throw new Error('unexpected query'); };
+      database.transaction = async (callback) => callback(trx);
+      return database;
+    };
+    const existing = (verified) => {
+      const trx = (table) => ({ insert: () => (table === 'users'
+        ? { returning: async () => { throw Object.assign(new Error('duplicate'), { code: '23505' }); } }
+        : Promise.resolve()) });
+      const database = () => ({ where: () => ({ first: async () => ({ id: 'user-1', email_verified: verified }) }) });
+      database.transaction = async (callback) => callback(trx);
+      return database;
+    };
+
+    const created = await send(fresh());
+    const repeatedUnverified = await send(existing(false));
+    const repeatedVerified = await send(existing(true));
+
+    for (const response of [repeatedUnverified, repeatedVerified]) {
+      expect(response.status).toBe(created.status);
+      expect(response.body).toEqual(created.body);
+      expect(response.status).toBe(202);
+      expect(JSON.stringify(response.body)).not.toMatch(/userId|already|CONFLICT/i);
+    }
+    expect(sendMail).toHaveBeenCalledTimes(3);
+    expect(sendMail.mock.calls[2][0].text).toMatch(/đã có tài khoản/);
   });
   it.each(['missing', 'failure'])('rolls back registration when SMTP is %s', async (scenario) => {
     vi.stubEnv('SMTP_HOST', scenario === 'missing' ? '' : 'smtp.test');
