@@ -18,8 +18,10 @@ export function normalizeBooking(raw) {
   const seats = Array.isArray(booking?.seats)
     ? booking.seats.map((seat) => text(seat) ?? text(seat?.label)).filter(Boolean)
     : [];
-  const combos = Array.isArray(booking?.combos)
-    ? booking.combos
+  // The booking-history API (PR #129) names combos `items`; older drafts used `combos`.
+  const comboList = Array.isArray(booking?.combos) ? booking.combos : booking?.items;
+  const combos = Array.isArray(comboList)
+    ? comboList
       .map((combo) => ({ name: text(combo?.name), quantity: count(combo?.quantity) }))
       .filter(({ name, quantity }) => name && quantity !== null)
     : [];
@@ -30,9 +32,9 @@ export function normalizeBooking(raw) {
     totalAmountVnd: count(booking?.totalAmountVnd),
     seatCount: count(booking?.seatCount),
     holdExpiresAt: dateTime(booking?.holdExpiresAt),
-    movieTitle: text(booking?.movieTitle) ?? text(booking?.movie?.title),
-    cinemaName: text(booking?.cinemaName) ?? text(booking?.cinema?.name),
-    roomName: text(booking?.roomName) ?? text(booking?.room?.name),
+    movieTitle: text(booking?.movieTitle) ?? text(booking?.movie?.title) ?? text(booking?.showtime?.movieTitle),
+    cinemaName: text(booking?.cinemaName) ?? text(booking?.cinema?.name) ?? text(booking?.showtime?.cinemaName),
+    roomName: text(booking?.roomName) ?? text(booking?.room?.name) ?? text(booking?.showtime?.roomName),
     startsAt: dateTime(booking?.startsAt) ?? dateTime(booking?.showtime?.startsAt),
     seats,
     combos,

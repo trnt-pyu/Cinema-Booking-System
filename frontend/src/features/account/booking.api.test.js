@@ -81,6 +81,18 @@ it('accepts nested names, showtime and payment and preserves an unfamiliar statu
   });
 });
 
+it('reads the booking-history API shape: showtime.* names, seats with labels and items as combos', () => {
+  expect(normalizeBooking({
+    ...required, seatCount: 2,
+    showtime: { showtimeId: 'x', startsAt, movieTitle: 'Phim', cinemaId: 'c', cinemaName: 'Rạp', roomName: 'P1' },
+    seats: [{ label: 'A1', seatType: 'standard', unitPriceVnd: 1 }, { label: 'A2' }],
+    items: [{ name: 'Bắp', quantity: 2, unitPriceVnd: 5 }, { name: 'Lỗi', quantity: -1 }],
+  })).toEqual({
+    ...minimal, seatCount: 2, movieTitle: 'Phim', cinemaName: 'Rạp', roomName: 'P1', startsAt,
+    seats: ['A1', 'A2'], combos: [{ name: 'Bắp', quantity: 2 }],
+  });
+});
+
 it.each([undefined, null, 42, 'invalid', [], {
   referenceCode: {}, status: [], totalAmountVnd: '0', seatCount: -1, holdExpiresAt: 'invalid',
   movie: { title: [] }, seats: {}, combos: [{ name: 'Bắp', quantity: {} }], payment: false,
