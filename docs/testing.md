@@ -363,7 +363,7 @@ Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_OR
 - Chưa có rate limit cho login/register/verify-email trên nhánh này; PR `#98` đang bổ sung rate limit login.
 - Mật khẩu trên 128 ký tự đã đăng ký trước khi thêm giới hạn sẽ không đăng nhập được; người dùng đó dùng chức năng đặt lại mật khẩu (#109) để đặt mật khẩu mới.
 - Đặt lại mật khẩu (#109): email gửi nền không thử lại và không có hàng đợi; chưa gửi email xác nhận sau khi đổi; chưa chạy với SMTP thật.
-- Đăng ký không còn lộ email đã tồn tại (#110): luôn trả `202` cùng nội dung. Còn lại: thời gian phản hồi giữa email mới và email đã có chưa được đo; tài khoản chưa xác thực bị đăng ký trước bởi người khác giữ mật khẩu của người đó cho đến khi chủ email xác thực rồi đặt lại mật khẩu.
+- Đăng ký không còn lộ email đã tồn tại (#110): luôn trả `202` cùng nội dung. Còn lại: thời gian phản hồi giữa email mới và email đã có chưa được đo; đăng ký lại email chưa xác thực thay mật khẩu và vô hiệu mã cũ (tối đa 3 mã mỗi 15 phút mỗi email), còn tài khoản `staff`, `manager`, `admin` chưa xác thực không bị đổi qua đăng ký công khai.
 - Access token chỉ bị thu hồi khi đổi role; logout không vô hiệu hóa access token đang còn hạn (tối đa 15 phút).
 - Kiểm tra stored XSS chỉ bao phủ tên/địa chỉ rạp; đây không phải penetration test.
 - Chưa kiểm chứng trên môi trường staging; Booking/Payment chưa được tích hợp.
@@ -408,6 +408,8 @@ Unverified re-register REPLACES password, older codes invalidated. The password 
 The same scrypt password hashing runs before the public registration paths diverge. Database queries, lock contention, and SMTP delivery still vary by path. End-to-end timing was not measured. The recipient budget counts committed verification code issuances, including the initial registration, and allows up to three per email per rolling 15 minutes alongside D-09's per-IP limit. At the recipient limit the API returns its usual 202 without issuing a code or changing the password.
 
 Run `npm run lint && npx vitest run` from `backend`. Unit coverage exercises the recipient limit, password replacement, token invalidation, and the same HTTP 503 on SMTP failure with no committed state changes. Against a migrated PostgreSQL `cinema_test`, run `node --test tests/integration/auth.db-check.mjs tests/integration/auth.rollback-check.mjs` with `TEST_DATABASE_URL` set. The integration check rejects the old code, verifies with the latest code, rejects the original password after verification, and confirms a verified account remains unchanged.
+
+Role isolation: public `register` only replaces credentials of an unverified `customer`. For an unverified `staff`, `manager` or `admin` account created by an Admin, it changes no password or code, sends no email and still answers 202. Unit tests cover all three roles; `auth.db-check.mjs` covers them on PostgreSQL, plus the three-codes-per-15-minutes limit against real SQL (both call the service directly, because five HTTP registers from one IP reach D-09's rate limit).
 
 ## A-09 password reset review (#109)
 

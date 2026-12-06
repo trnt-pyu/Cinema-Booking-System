@@ -40,6 +40,14 @@ describe('authentication UI', () => {
     expect(await screen.findByText('Email không hợp lệ')).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
   });
+  it('shows the sender error when registration gets 503 NOTIFICATION_UNAVAILABLE', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ error: { code: 'NOTIFICATION_UNAVAILABLE', message: 'x' } }) })));
+    setup('/register');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@example.com');
+    await userEvent.type(screen.getByLabelText('Mật khẩu'), 'Password1');
+    await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringMatching(/Không thể gửi email xác thực/));
+  });
   it('shows one neutral notice after registration and never says the email is taken (#110)', async () => {
     const fetch = vi.fn(async () => ({ ok: true, status: 202, json: async () => ({ data: { email: 'a@example.com', message: 'If the address can be used, an email with the next steps has been sent.' } }) }));
     vi.stubGlobal('fetch', fetch);

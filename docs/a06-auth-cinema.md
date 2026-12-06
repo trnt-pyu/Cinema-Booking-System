@@ -21,10 +21,11 @@
 Nhóm ưu tiên bảo mật hơn việc báo "email trùng" ở màn hình đăng ký (quyết định ngày 2026-12-06). Đề bài (Flow 02) liệt kê "email trùng" là trường hợp cần xử lý; trường hợp này được xử lý ở phía chủ email thay vì ở phản hồi API:
 
 - `POST /auth/register` luôn trả `202` cùng nội dung, kể cả khi email đã có tài khoản; không có `userId`.
-- Email chưa xác thực: gửi mã mới, giữ nguyên mật khẩu đã lưu (không ghi đè bằng mật khẩu của yêu cầu sau).
+- Email chưa xác thực (role `customer`): **thay mật khẩu** bằng mật khẩu của yêu cầu mới, vô hiệu mã cũ chưa dùng rồi gửi mã mới. Tài khoản `staff`, `manager`, `admin` chưa xác thực (do Admin tạo) không bao giờ bị đổi mật khẩu hay mã qua đăng ký công khai; response vẫn là `202` như cũ.
 - Email đã xác thực: gửi email thông báo "đã có tài khoản"; không tạo gì, không đổi mật khẩu.
 - Lỗi gửi email trả cùng `503 NOTIFICATION_UNAVAILABLE` ở mọi trường hợp. Admin tạo Staff vẫn nhận `409` (đã xác thực quyền Admin).
-- Chưa làm: cân bằng thời gian phản hồi giữa hai trường hợp (cả hai đều chờ gửi SMTP đồng bộ nên gần nhau, chưa đo) và chưa có giới hạn số mã gửi cho một email ngoài rate limit 5 lần mỗi 15 phút theo IP.
+- Chưa làm: cân bằng thời gian phản hồi giữa hai trường hợp (cả hai đều chờ gửi SMTP đồng bộ nên gần nhau, chưa đo).
+- Giới hạn gửi mã: mỗi email được cấp tối đa 3 mã mỗi 15 phút (quá giới hạn vẫn trả `202`, không gửi mã, không đổi mật khẩu), cộng với rate limit 5 lần mỗi 15 phút theo IP của D-09.
 
 ## Đặt lại mật khẩu (#109)
 

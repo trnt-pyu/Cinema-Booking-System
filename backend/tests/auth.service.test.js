@@ -142,6 +142,18 @@ describe('authentication service', () => {
       expect(crypto.scryptSync(input.password, salt, 64).toString('hex')).toBe(digest);
     });
 
+    it.each(['staff', 'manager', 'admin'])('leaves an unverified %s account untouched and answers the same', async (role) => {
+      const tokens = [{ used: false, code_hash: 'old-code-hash' }];
+      const { database, state } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: false, role }, tokens);
+      const sendVerificationCode = vi.fn();
+      const service = createAuthService(database, { ...options, sendVerificationCode });
+
+      await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      expect(sendVerificationCode).not.toHaveBeenCalled();
+      expect(state.user.password_hash).toBe('original-hash');
+      expect(state.tokens).toEqual(tokens);
+    });
+
     it('returns the same result at the recipient limit without sending or changing state', async () => {
       const tokens = [{ used: true }, { used: true }, { used: false }];
       const { database, state } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: false }, tokens);
