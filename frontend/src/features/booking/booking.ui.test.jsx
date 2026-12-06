@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -26,13 +26,19 @@ const seats = [
 
 function renderFlow(path = '/booking/checkout?showtimeId=showtime-1') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(
+  const content = (
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <BookingFlowPage />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(content);
+  return {
+    ...view,
+    client,
+    rerenderFlow: () => view.rerender(content),
+  };
 }
 
 beforeEach(() => {
@@ -59,6 +65,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
 describe('Booking and payment UI', () => {
@@ -185,6 +192,66 @@ describe('Booking and payment UI', () => {
     expect(screen.getByRole('heading', { name: 'Thanh toán giả lập' })).toBeTruthy();
   });
 
+  it('resets the booking idempotency key after a terminal idempotency conflict', async () => {
+    const user = userEvent.setup();
+    createBooking
+      .mockRejectedValueOnce(Object.assign(new Error('Idempotency-Key đã gắn với payload khác.'), {
+        status: 409,
+        code: 'IDEMPOTENCY_CONFLICT',
+      }))
+      .mockResolvedValueOnce({
+        bookingId: 'booking-restarted',
+        referenceCode: 'BK-RESTARTED',
+        status: 'pending',
+        totalAmountVnd: 440000,
+        holdExpiresAt: new Date(Date.now() + 600000).toISOString(),
+        holdRemainingSeconds: 600,
+        guestCheckoutToken: 'guest-token',
+      });
+    renderFlow();
+
+    await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
+    await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
+    await user.type(await screen.findByLabelText('Họ và tên'), 'Nguyễn Khách');
+    await user.type(screen.getByLabelText('Email'), 'guest@example.com');
+    await user.type(screen.getByLabelText('Số điện thoại'), '0901234567');
+    await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('payload khác');
+
+    await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
+    await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
+    await user.type(await screen.findByLabelText('Họ và tên'), 'Nguyễn Khách');
+    await user.type(screen.getByLabelText('Email'), 'guest@example.com');
+    await user.type(screen.getByLabelText('Số điện thoại'), '0901234567');
+    await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
+
+    await waitFor(() => expect(createBooking).toHaveBeenCalledTimes(2));
+    expect(createBooking.mock.calls[1][2]).not.toBe(createBooking.mock.calls[0][2]);
+  });
+
+  it('resets the Guest request key when contact fields change after a retryable 409', async () => {
+    const user = userEvent.setup();
+    createBooking.mockRejectedValueOnce(Object.assign(new Error('Suất chiếu không mở để đặt vé.'), {
+      status: 409,
+      code: 'SHOWTIME_NOT_OPEN',
+    }));
+    renderFlow();
+
+    await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
+    await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
+    await user.type(await screen.findByLabelText('Họ và tên'), 'Nguyễn Khách');
+    await user.type(screen.getByLabelText('Email'), 'guest@example.com');
+    await user.type(screen.getByLabelText('Số điện thoại'), '0901234567');
+    await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
+    await screen.findByRole('alert');
+    await user.clear(screen.getByLabelText('Email'));
+    await user.type(screen.getByLabelText('Email'), 'changed@example.com');
+    await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
+
+    await waitFor(() => expect(createBooking).toHaveBeenCalledTimes(2));
+    expect(createBooking.mock.calls[1][2]).not.toBe(createBooking.mock.calls[0][2]);
+  });
+
   it('checks out a customer with the bearer token and without guest fields', async () => {
     const user = userEvent.setup();
     createBooking.mockResolvedValueOnce({
@@ -253,6 +320,78 @@ describe('Booking and payment UI', () => {
       '44444444-4444-4444-8444-444444444444',
     ));
     expect(await screen.findByRole('heading', { name: 'Thanh toán giả lập' })).toBeTruthy();
+  });
+
+  it('waits for delayed Customer auth restoration before reconciling a lost booking request', async () => {
+    let auth = { user: null, token: null, status: 'restoring' };
+    mockUseAuth.mockImplementation(() => auth);
+    createBooking.mockResolvedValueOnce({
+      bookingId: 'booking-restored-after-auth',
+      referenceCode: 'BK-AUTH-RESTORED',
+      status: 'pending',
+      totalAmountVnd: 440000,
+      holdExpiresAt: new Date(Date.now() + 300000).toISOString(),
+      holdRemainingSeconds: 300,
+      guestCheckoutToken: null,
+    });
+    window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+      customerUserId: 'customer-1',
+      selectedSeatIds: ['seat-a1', 'seat-a2'],
+      combos: {},
+      bookingIdempotencyKey: '44444444-4444-4444-8444-444444444444',
+    }));
+
+    const view = renderFlow();
+    expect(await screen.findByText('Đang khôi phục phiên Customer...')).toBeTruthy();
+    expect(createBooking).not.toHaveBeenCalled();
+
+    auth = {
+      user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
+      token: 'customer-token',
+      status: 'authenticated',
+    };
+    view.rerenderFlow();
+
+    await waitFor(() => expect(createBooking).toHaveBeenCalledWith(
+      {
+        showtimeId: 'showtime-1',
+        seatIds: ['seat-a1', 'seat-a2'],
+        combos: [],
+      },
+      'customer-token',
+      '44444444-4444-4444-8444-444444444444',
+    ));
+    expect(await screen.findByRole('heading', { name: 'Thanh toán giả lập' })).toBeTruthy();
+  });
+
+  it('reconciles an entire couple pair when either seat is no longer available', async () => {
+    const user = userEvent.setup();
+    const view = renderFlow();
+    await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
+
+    const updated = seats.map((seat) => seat.seatId === 'seat-a2'
+      ? { ...seat, status: 'held' }
+      : seat);
+    act(() => view.client.setQueryData(['showtime-seats', 'showtime-1'], updated));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Ghế đôi A1/ }).getAttribute('aria-pressed')).toBe('false');
+      expect(screen.getByRole('button', { name: /Ghế đôi A2/ }).getAttribute('aria-pressed')).toBe('false');
+    });
+    expect(screen.getByText('Chưa chọn ghế')).toBeTruthy();
+  });
+
+  it('drops a partial couple selection restored from an invalid client draft', async () => {
+    window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+      selectedSeatIds: ['seat-a1'],
+      combos: {},
+    }));
+
+    renderFlow();
+
+    await waitFor(() => expect(screen.getByText('Chưa chọn ghế')).toBeTruthy());
+    expect(screen.getByRole('button', { name: /Ghế đôi A1/ }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: /Ghế đôi A2/ }).getAttribute('aria-pressed')).toBe('false');
   });
 
   it('does not restore a legacy Guest payment capability from browser storage', async () => {
@@ -382,6 +521,74 @@ describe('Booking and payment UI', () => {
     expect(processPayment).not.toHaveBeenCalled();
   });
 
+  it.each(['BOOKING_HOLD_EXPIRED', 'SEAT_HOLD_LOST', 'BOOKING_NOT_PENDING'])(
+    'clears an unpayable booking after %s',
+    async (code) => {
+      const user = userEvent.setup();
+      processPayment.mockRejectedValueOnce(Object.assign(new Error(`Payment rejected: ${code}`), { code }));
+      mockUseAuth.mockReturnValue({
+        user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
+        token: 'customer-token',
+      });
+      window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+        booking: {
+          bookingId: 'booking-unpayable',
+          customerUserId: 'customer-1',
+          referenceCode: 'BK-UNPAYABLE',
+          status: 'pending',
+          totalAmountVnd: 440000,
+          holdExpiresAt: new Date(Date.now() + 300000).toISOString(),
+          guestCheckoutToken: null,
+          paymentIdempotencyKey: '88888888-8888-4888-8888-888888888888',
+        },
+      }));
+      renderFlow();
+
+      await user.click(await screen.findByRole('button', { name: 'Thanh toán thành công' }));
+      expect(await screen.findByRole('heading', { name: 'Sơ đồ ghế' })).toBeTruthy();
+      expect(window.sessionStorage.getItem('cinema-booking-draft:showtime-1')).toBeNull();
+      expect(screen.queryByText('BK-UNPAYABLE')).toBeNull();
+    },
+  );
+
+  it('returns to seat selection when the hold timer expires before payment', async () => {
+    mockUseAuth.mockReturnValue({
+      user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
+      token: 'customer-token',
+    });
+    window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+      booking: {
+        bookingId: 'booking-timer',
+        customerUserId: 'customer-1',
+        referenceCode: 'BK-TIMER',
+        status: 'pending',
+        totalAmountVnd: 440000,
+        holdExpiresAt: new Date(Date.now() + 100).toISOString(),
+        guestCheckoutToken: null,
+        paymentIdempotencyKey: '99999999-9999-4999-8999-999999999999',
+      },
+    }));
+    renderFlow();
+    expect(await screen.findByRole('heading', { name: 'Thanh toán giả lập' })).toBeTruthy();
+
+    expect(await screen.findByRole('heading', { name: 'Sơ đồ ghế' }, { timeout: 2000 })).toBeTruthy();
+    expect(window.sessionStorage.getItem('cinema-booking-draft:showtime-1')).toBeNull();
+  });
+
+  it('validates Guest contact fields before creating a booking', async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
+    await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
+    await user.click(await screen.findByRole('button', { name: 'Giữ ghế & thanh toán' }));
+
+    expect(await screen.findByText('Họ tên phải có ít nhất 2 ký tự.')).toBeTruthy();
+    expect(screen.getByText('Email không hợp lệ.')).toBeTruthy();
+    expect(screen.getByText('Số điện thoại không hợp lệ.')).toBeTruthy();
+    expect(createBooking).not.toHaveBeenCalled();
+  });
+
   it('clears an expired restored booking and requires a fresh seat selection', async () => {
     window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
       booking: {
@@ -431,5 +638,34 @@ describe('Booking and payment UI', () => {
     expect(await screen.findByRole('heading', { name: 'Thanh toán thất bại' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Thanh toán thành công' })).toBeNull();
     expect(processPayment).toHaveBeenCalledWith(expect.objectContaining({ simulateOutcome: 'failed' }));
+  });
+
+  it('renders a refunded payment as a terminal refunded state', async () => {
+    const user = userEvent.setup();
+    processPayment.mockResolvedValueOnce({
+      bookingId: 'booking-refunded',
+      status: 'refunded',
+      confirmationStatus: 'completed',
+    });
+    mockUseAuth.mockReturnValue({
+      user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
+      token: 'customer-token',
+    });
+    window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+      booking: {
+        bookingId: 'booking-refunded',
+        customerUserId: 'customer-1',
+        referenceCode: 'BK-REFUNDED',
+        status: 'pending',
+        totalAmountVnd: 440000,
+        holdExpiresAt: new Date(Date.now() + 300000).toISOString(),
+        guestCheckoutToken: null,
+      },
+    }));
+    renderFlow();
+
+    await user.click(await screen.findByRole('button', { name: 'Thanh toán thành công' }));
+    expect(await screen.findByRole('heading', { name: 'Giao dịch đã được hoàn tiền' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Booking đã được xác nhận' })).toBeNull();
   });
 });

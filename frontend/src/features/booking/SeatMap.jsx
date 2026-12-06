@@ -38,7 +38,7 @@ function getSeatLabel(seat) {
   return `${seat.rowLabel}${seat.seatNumber}`;
 }
 
-function hasValidPrice(seat) {
+export function hasValidPrice(seat) {
   return typeof seat.amountVnd === 'number'
     && Number.isSafeInteger(seat.amountVnd)
     && seat.amountVnd >= 0;
@@ -92,6 +92,35 @@ function getSelectedSeatGroups(seats, selectedSeatIds) {
 
 function sameIds(left, right) {
   return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+export function reconcileSelectedSeatIds(seats, selectedSeatIds) {
+  const seatsById = new Map(seats.map((seat) => [seat.seatId, seat]));
+  const selectedIds = new Set(selectedSeatIds);
+  const validIds = new Set();
+
+  for (const seatId of selectedSeatIds) {
+    const seat = seatsById.get(seatId);
+    if (!seat || seat.status !== 'available' || !hasValidPrice(seat)) continue;
+    if (!seat.couplePairId) {
+      validIds.add(seatId);
+      continue;
+    }
+    const partner = seatsById.get(seat.couplePairId);
+    if (
+      partner
+      && partner.seatType === 'couple'
+      && partner.couplePairId === seatId
+      && partner.status === 'available'
+      && hasValidPrice(partner)
+      && selectedIds.has(partner.seatId)
+    ) {
+      validIds.add(seatId);
+      validIds.add(partner.seatId);
+    }
+  }
+
+  return selectedSeatIds.filter((seatId) => validIds.has(seatId));
 }
 
 export function SeatMap({ seats, selectedSeatIds = [], onSelectionChange }) {

@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ChevronLeft, Clock, Minus, Plus, ShoppingBasket } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { EmptyState } from '../../components/common/EmptyState.jsx';
 import { ErrorState } from '../../components/common/ErrorState.jsx';
 import { LoadingState } from '../../components/common/LoadingState.jsx';
@@ -15,7 +15,7 @@ import { formatVnd } from '../../lib/format.js';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { PaymentResultPage } from '../payment/PaymentResultPage.jsx';
 import { createBooking, getProducts, getShowtimeSeats, processPayment } from './checkout.api.js';
-import { SeatMap, SeatMapLegend, SelectedSeatsSummary } from './SeatMap.jsx';
+import { reconcileSelectedSeatIds, SeatMap, SeatMapLegend, SelectedSeatsSummary } from './SeatMap.jsx';
 
 const STORAGE_PREFIX = 'cinema-booking-draft:';
 
@@ -28,12 +28,6 @@ function createIdempotencyKey() {
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   const hex = [...bytes].map((value) => value.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-function hasValidSeatPrice(seat) {
-  return typeof seat.amountVnd === 'number'
-    && Number.isSafeInteger(seat.amountVnd)
-    && seat.amountVnd >= 0;
 }
 
 const guestSchema = z.object({
@@ -97,6 +91,10 @@ function reducer(state, action) {
       return { ...state, step: 'seats', message: '' };
     case 'conflict':
       return { ...state, step: 'seats', selectedSeatIds: [], draftOwnerUserId: null, bookingIdempotencyKey: null, message: action.message };
+    case 'terminal-request-error':
+      return { ...initialState, message: action.message };
+    case 'reset-idempotency':
+      return { ...state, bookingIdempotencyKey: null };
     default:
       return state;
   }
@@ -195,9 +193,9 @@ function getInitialState(showtimeId, preselectedSeatIds = []) {
     }
     return {
       ...initialState,
-      selectedSeatIds: Array.isArray(saved.selectedSeatIds)
-        ? saved.selectedSeatIds
-        : preselectedSeatIds,
+      selectedSeatIds: preselectedSeatIds.length > 0 && !saved.bookingIdempotencyKey
+        ? preselectedSeatIds
+        : Array.isArray(saved.selectedSeatIds) ? saved.selectedSeatIds : preselectedSeatIds,
       combos: saved.combos && typeof saved.combos === 'object' ? saved.combos : {},
       draftOwnerUserId: saved.customerUserId || null,
       bookingIdempotencyKey: saved.customerUserId ? saved.bookingIdempotencyKey || null : null,
@@ -252,7 +250,7 @@ function SeatStep({ seats, selectedSeatIds, onSelectionChange, onContinue }) {
   );
 }
 
-function CheckoutStep({ products, selected, combos, customer, holdMutation, onBack, onSubmit, onQuantityChange }) {
+function CheckoutStep({ products, selected, combos, customer, holdMutation, onBack, onSubmit, onQuantityChange, onGuestChange }) {
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(guestSchema),
     defaultValues: { fullName: '', email: '', phone: '' },
@@ -262,7 +260,14 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
   const submit = customer ? onSubmit : handleSubmit((guestInfo) => onSubmit(guestInfo));
 
   return (
-    <form onSubmit={customer ? (event) => { event.preventDefault(); onSubmit(); } : submit} className="space-y-5" noValidate>
+    <form
+      onSubmit={customer ? (event) => { event.preventDefault(); onSubmit(); } : submit}
+      onChange={(event) => {
+        if (!customer && ['fullName', 'email', 'phone'].includes(event.target.name)) onGuestChange();
+      }}
+      className="space-y-5"
+      noValidate
+    >
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShoppingBasket className="h-5 w-5 text-blue-600" />Bắp nước & combo</CardTitle></CardHeader>
         <CardContent className="space-y-3">
@@ -320,7 +325,7 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
   );
 }
 
-function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken }) {
+function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken, returnPath }) {
   const sessionRequired = !booking.guestCheckoutToken && !customerToken;
   const canCheckPendingPayment = booking.paymentAttempted
     && ['succeeded', 'failed'].includes(booking.paymentOutcome);
@@ -337,13 +342,13 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken }) {
         </div>
         <div className="rounded-xl border border-slate-200 p-4">
           <p className="text-sm text-slate-500">Mã booking</p>
-          <p className="font-mono font-bold">{booking.referenceCode}</p>
+          <p className="break-all font-mono font-bold">{booking.referenceCode}</p>
           <p className="mt-3 text-sm text-slate-500">Số tiền xác nhận</p>
           <p className="text-xl font-bold text-blue-700">{formatVnd(booking.totalAmountVnd)}</p>
         </div>
         {sessionRequired && (
           <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            Phiên Customer không còn trong trình duyệt. <Link to="/login" className="font-semibold underline">Đăng nhập lại</Link> rồi mở lại suất chiếu này trước khi phiên giữ ghế kết thúc.
+            Phiên Customer không còn trong trình duyệt. <Link to="/login" state={{ from: returnPath }} className="font-semibold underline">Đăng nhập lại</Link> rồi mở lại suất chiếu này trước khi phiên giữ ghế kết thúc.
           </div>
         )}
         <p className="text-sm text-slate-600">Trang này mô phỏng hai kết quả từ cổng thanh toán. Chỉ kết quả thành công được backend xác nhận mới hiển thị vé đã phát hành.</p>
@@ -365,7 +370,7 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken }) {
   );
 }
 
-function PaymentAuthorizationGate({ restoring }) {
+function PaymentAuthorizationGate({ restoring, returnPath }) {
   if (restoring) {
     return <LoadingState message="Đang khôi phục phiên Customer..." />;
   }
@@ -380,6 +385,7 @@ function PaymentAuthorizationGate({ restoring }) {
         </p>
         <Link
           to="/login"
+          state={{ from: returnPath }}
           className="inline-flex h-10 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700"
         >
           Đăng nhập để tiếp tục
@@ -391,7 +397,9 @@ function PaymentAuthorizationGate({ restoring }) {
 
 export function BookingFlowPage() {
   const [params] = useSearchParams();
+  const location = useLocation();
   const showtimeId = params.get('showtimeId');
+  const returnPath = `${location.pathname}${location.search}`;
   const { user, token, status } = useAuth();
   const customer = user?.role === 'customer' ? user : null;
   const customerToken = customer ? token : null;
@@ -409,7 +417,9 @@ export function BookingFlowPage() {
   const seatsQuery = useQuery({
     queryKey: ['showtime-seats', showtimeId],
     queryFn: () => getShowtimeSeats(showtimeId),
-    enabled: Boolean(showtimeId) && state.step === 'seats',
+    enabled: Boolean(showtimeId)
+      && (state.step === 'seats'
+        || (state.step === 'checkout' && state.selectedSeatIds.length > 0)),
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
@@ -464,11 +474,6 @@ export function BookingFlowPage() {
     }
   }, [customer, showtimeId, state.booking, state.draftOwnerUserId, state.selectedSeatIds, state.combos]);
 
-  useEffect(() => {
-    if (!showtimeId || state.step !== 'seats' || state.booking || state.selectedSeatIds.length || Object.keys(state.combos).length) return;
-    window.sessionStorage.removeItem(`${STORAGE_PREFIX}${showtimeId}`);
-  }, [showtimeId, state.booking, state.combos, state.selectedSeatIds.length, state.step]);
-
   const holdMutation = useMutation({
     mutationFn: (guestInfo) => {
       const idempotencyKey = bookingIdempotencyKey.current || (bookingIdempotencyKey.current = createIdempotencyKey());
@@ -506,6 +511,17 @@ export function BookingFlowPage() {
         bookingIdempotencyKey.current = null;
         removeDraft(showtimeId);
         dispatch({ type: 'conflict', message: 'Một hoặc nhiều ghế vừa được người khác giữ. Sơ đồ đã được cập nhật, hãy chọn lại.' });
+        queryClient.invalidateQueries({ queryKey: ['showtime-seats', showtimeId] });
+        return;
+      }
+      if (['BOOKING_HOLD_EXPIRED', 'BOOKING_NOT_PENDING', 'IDEMPOTENCY_CONFLICT'].includes(error.code)) {
+        bookingIdempotencyKey.current = null;
+        removeDraft(showtimeId);
+        if (error.code === 'IDEMPOTENCY_CONFLICT') {
+          dispatch({ type: 'terminal-request-error', message: error.message });
+        } else {
+          dispatch({ type: 'expired', force: true });
+        }
         queryClient.invalidateQueries({ queryKey: ['showtime-seats', showtimeId] });
         return;
       }
@@ -550,8 +566,7 @@ export function BookingFlowPage() {
     onSuccess: (payment) => {
       const confirmationComplete = payment.confirmationStatus === 'completed';
       const terminal = payment.status === 'refunded'
-        || (confirmationComplete && ['succeeded', 'failed'].includes(payment.status))
-        || (payment.status === 'cancelled' && payment.paymentStatus === 'failed');
+        || (confirmationComplete && ['succeeded', 'failed'].includes(payment.status));
       if (!terminal) {
         dispatch({ type: 'message', message: 'Thanh toán đã được ghi nhận. Booking đang chờ Core xác nhận; hãy thử lại bằng cùng giao dịch.' });
         return;
@@ -560,7 +575,7 @@ export function BookingFlowPage() {
       dispatch({ type: 'payment', payment });
     },
     onError: (error) => {
-      if (['BOOKING_HOLD_EXPIRED', 'SEAT_HOLD_LOST'].includes(error.code)) {
+      if (['BOOKING_HOLD_EXPIRED', 'SEAT_HOLD_LOST', 'BOOKING_NOT_PENDING'].includes(error.code)) {
         removeDraft(showtimeId);
         dispatch({ type: 'expired', force: true });
         queryClient.invalidateQueries({ queryKey: ['showtime-seats', showtimeId] });
@@ -574,22 +589,18 @@ export function BookingFlowPage() {
   const selected = seats.filter((seat) => state.selectedSeatIds.includes(seat.seatId));
   useEffect(() => {
     if (state.step !== 'seats' || state.selectedSeatIds.length === 0 || seats.length === 0) return;
-    if (state.bookingIdempotencyKey && state.draftOwnerUserId === customer?.id) return;
-    const seatsById = new Map(seats.map((seat) => [seat.seatId, seat]));
-    const availableIds = new Set(seats.filter((seat) => {
-      if (seat.status !== 'available' || !hasValidSeatPrice(seat)) return false;
-      if (!seat.couplePairId) return true;
-      const partner = seatsById.get(seat.couplePairId);
-      return Boolean(partner?.status === 'available'
-        && hasValidSeatPrice(partner)
-        && partner.couplePairId === seat.seatId);
-    }).map((seat) => seat.seatId));
-    const validSelection = state.selectedSeatIds.filter((seatId) => availableIds.has(seatId));
+    const recoveringCustomerDraft = Boolean(
+      state.bookingIdempotencyKey
+      && state.draftOwnerUserId
+      && (!customer || status === 'restoring' || customer.id === state.draftOwnerUserId),
+    );
+    if (recoveringCustomerDraft) return;
+    const validSelection = reconcileSelectedSeatIds(seats, state.selectedSeatIds);
     if (validSelection.length !== state.selectedSeatIds.length) {
       dispatch({ type: 'toggle-seat', selectedSeatIds: validSelection });
       dispatch({ type: 'message', message: 'Một số ghế đã đổi trạng thái và được bỏ khỏi lựa chọn.' });
     }
-  }, [customer?.id, seats, state.bookingIdempotencyKey, state.draftOwnerUserId, state.selectedSeatIds, state.step]);
+  }, [customer, seats, state.bookingIdempotencyKey, state.draftOwnerUserId, state.selectedSeatIds, state.step, status]);
   const updateSelectedSeats = (selectedSeatIds) => {
     bookingIdempotencyKey.current = null;
     dispatch({ type: 'toggle-seat', selectedSeatIds });
@@ -599,14 +610,18 @@ export function BookingFlowPage() {
     dispatch({ type: 'set-combo', productId, quantity });
   };
   const checkoutActions = (guestInfo) => holdMutation.mutate(guestInfo);
+  const resetGuestRequestKey = () => {
+    bookingIdempotencyKey.current = null;
+    dispatch({ type: 'reset-idempotency' });
+  };
 
   if (!showtimeId) return <EmptyState title="Chưa chọn suất chiếu" description="Hãy mở một phim và chọn suất chiếu để bắt đầu đặt vé." action={<Link to="/movies" className="inline-flex h-10 items-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white">Xem phim</Link>} />;
-  const privateCustomerBooking = Boolean(state.booking?.customerUserId);
-  const paymentOwnerVerified = privateCustomerBooking
-    && customer?.id === state.booking.customerUserId
+  const privateOwnerUserId = state.booking?.customerUserId || state.draftOwnerUserId;
+  const paymentOwnerVerified = privateOwnerUserId
+    && customer?.id === privateOwnerUserId
     && Boolean(customerToken);
-  if (privateCustomerBooking && !paymentOwnerVerified) {
-    return <PaymentAuthorizationGate restoring={status === 'restoring'} />;
+  if (privateOwnerUserId && !paymentOwnerVerified) {
+    return <PaymentAuthorizationGate restoring={status === 'restoring'} returnPath={returnPath} />;
   }
   if (state.step === 'result') return <PaymentResultPage booking={state.booking} payment={state.payment} />;
 
@@ -651,6 +666,7 @@ export function BookingFlowPage() {
               }}
               onSubmit={checkoutActions}
               onQuantityChange={changeCombo}
+              onGuestChange={resetGuestRequestKey}
             />
       )}
       {state.step === 'payment' && (
@@ -659,6 +675,7 @@ export function BookingFlowPage() {
           booking={state.booking}
           mutation={paymentMutation}
           customerToken={customerToken}
+          returnPath={returnPath}
           onPay={(outcome) => {
             const booking = { ...state.booking, paymentAttempted: true, paymentOutcome: outcome };
             if (booking.customerUserId) persistCustomerBookingDraft(showtimeId, booking);
