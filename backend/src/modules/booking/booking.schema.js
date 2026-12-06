@@ -29,15 +29,37 @@ const bookingListFilters = {
   limit: z.coerce.number().int().min(1).max(100).default(20),
 };
 
-export const customerBookingHistoryQuerySchema = z.object({
+function validateDateRange(schema) {
+  return schema.superRefine((filters, ctx) => {
+    if (filters.fromDate && filters.toDate && filters.fromDate > filters.toDate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['toDate'],
+        message: 'toDate phải bằng hoặc sau fromDate',
+      });
+    }
+  });
+}
+
+export const customerBookingHistoryQuerySchema = validateDateRange(z.object({
   status: bookingListFilters.status,
   fromDate: bookingListFilters.fromDate,
   toDate: bookingListFilters.toDate,
   page: bookingListFilters.page,
   limit: bookingListFilters.limit,
-}).strict();
+}).strict());
 
-export const adminBookingListQuerySchema = z.object(bookingListFilters).strict();
+export const adminBookingListQuerySchema = validateDateRange(z.object({
+  ...bookingListFilters,
+  sortBy: z.enum([
+    'createdAt',
+    'startsAt',
+    'status',
+    'totalAmountVnd',
+    'referenceCode',
+  ]).default('createdAt'),
+  sortOrder: z.enum(['asc', 'desc']).default('desc'),
+}).strict());
 
 export const createBookingSchema = z.object({
   showtimeId: z.uuid('ID suất chiếu phải là UUID hợp lệ'),

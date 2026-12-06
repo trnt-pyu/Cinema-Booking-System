@@ -4,9 +4,13 @@
 
 - Issue triển khai: `#31`.
 - Dependency A-07 Authorization/RBAC: `#12`.
-- Dependency/tích hợp B-07 Reports: `#21`.
+- Dependency C-05 Booking/Seat hold: `#28`.
+- Dependency C-06 Payment: `#29`.
+- Dependency C-07 Checkout integration: `#30`.
+- Tích hợp B-07 Reports: `#21`.
+- Related cancellation/security handoff: `#32`, `#46`.
 - API: customer history/detail và admin booking list.
-- UI: `/bookings/history` và `/admin/bookings`.
+- API handoff cho A-11 Customer UI và UI quản trị B-10 tại `/admin/bookings`.
 
 ## 04 - Authentication & Security
 
@@ -27,25 +31,29 @@ Tất cả response lịch sử/quản trị dùng `Cache-Control: no-store`. Ad
 ### Kiểm thử tự động
 
 - Backend: `backend/tests/booking.history.test.js`
-- Bao gồm xác thực route, role denial, manager cinema scope, non-owner lookup và kiểm tra không trả owner ID/PII.
+- Bao gồm xác thực route, role denial, Guest denial, manager cinema scope, non-owner lookup, sort allowlist, range validation, state consistency và không trả owner ID/PII.
+
+## 06 - Booking & Payment Flow
+
+- Booking read model không ghi hoặc chuyển trạng thái nghiệp vụ.
+- `booking.status` luôn là nguồn sự thật cho UI/report.
+- `payment.status` và `payment.confirmationStatus` được trả độc lập để tích hợp A-11/B-10 không suy luận sai rằng Payment succeeded đã hoàn tất confirmation.
+- `tickets.count/byStatus` phản ánh Ticket đã phát hành; API không trả QR/manual credentials.
+- Snapshot `booking_seats.unit_price_vnd` và `booking_items.unit_price_vnd` được đọc trực tiếp, không tính lại từ catalog hiện tại.
 
 ## 05 - Frontend Architecture & UI
 
-- Customer history:
-  - Route bảo vệ chỉ cho `customer`.
-  - Bộ lọc trạng thái và pagination.
-  - Hiển thị mã booking, phim, suất, rạp, ghế, tổng tiền và đủ bốn trạng thái.
 - Admin booking management:
   - Route chỉ cho `admin`, `manager`.
-  - Manager dùng đúng `assignedCinemaId` được Dashboard chọn từ A-07.
+  - Manager dùng các `assignedCinemaIds` live được Dashboard lấy từ A-07; có thể xem tổng hợp scope hoặc một rạp trong scope.
   - Admin có thể lọc `cinemaId`, trạng thái, khoảng ngày và một phần mã booking.
   - Summary status và confirmed revenue hỗ trợ đối soát với B-07.
-- Hai trang dùng chung `booking.api.js`, React Query và `LoadingState`/`EmptyState`/`ErrorState`.
+- Customer booking-history UI thuộc A-11 (`/account/bookings`) và chỉ tiêu thụ API đã bàn giao; C-08 không tạo route UI trùng lặp.
+- Admin page dùng `booking.api.js`, React Query và `LoadingState`/`EmptyState`/`ErrorState`.
 
-- [Ảnh Booking History](evidence/C-08/booking-history.png)
 - [Ảnh Admin Booking Management](evidence/C-08/admin-bookings.png)
 
-Ảnh được chụp từ hai route đã triển khai bằng fixture QA tổng hợp, không chứa dữ liệu production.
+Ảnh được chụp từ admin route đã triển khai bằng fixture QA tổng hợp, không chứa dữ liệu production.
 
 ## 08 - Testing & Coverage
 
@@ -56,10 +64,10 @@ cd backend
 npm test -- --run tests/booking.history.test.js
 ```
 
-Kết quả 05/12/2026:
+Kết quả local sau bổ sung C-08 (06/12/2026):
 
-- Targeted: 31/31 tests PASS (booking history, booking hold, reports).
-- Full backend suite: 266/266 tests PASS.
+- Targeted backend: 47/47 tests PASS (booking history, booking creation/hold, payment confirmation, reports).
+- Full backend suite: 362/362 tests PASS.
 
 ### Frontend
 
@@ -68,11 +76,11 @@ cd frontend
 npm test -- --run src/features/booking/booking.management.test.jsx
 ```
 
-Kết quả 05/12/2026:
-
-- Targeted: 35/35 tests PASS (booking management, admin modules, router).
-- Full frontend suite: 161/161 tests PASS.
+- Targeted frontend admin: 3/3 tests PASS.
+- Full frontend suite: 173/173 tests PASS.
 - Production build: PASS.
+
+HEAD đã push (`6d0563b`) hiện có 8/8 CI checks PASS. Các bổ sung sort/state/duplicate-UI removal ở working tree chưa được commit/push theo yêu cầu nên phải chạy lại CI sau khi được đồng bộ; kết quả local không thay thế nghiệm thu final HEAD.
 
 ### Contract
 
@@ -99,6 +107,15 @@ Report B-07 vẫn đọc booking confirmed qua repository hiện tại và áp d
 - [x] Admin xem dữ liệu toàn hệ thống.
 - [x] Manager bị giới hạn theo cinema scope.
 - [x] Pagination/filter.
+- [x] Sort allowlist và date range validation.
+- [x] Booking/Payment/Ticket state read model nhất quán.
 - [x] IDOR tests.
 - [x] UI và API dùng cùng response contract.
-- [ ] Gắn kết quả PR, test và ảnh Google Docs khi PR được tạo.
+- [ ] Gắn workflow CI và ảnh vào Google Docs Tabs 04/06/08/11 sau khi PR cập nhật.
+
+## Google Docs handoff
+
+- **Tab 04 – Authentication & Security:** dùng ma trận Contract IDOR ở trên.
+- **Tab 06 – Booking & Payment Flow:** dùng phần state read model, OpenAPI response examples và link handoff.
+- **Tab 08 – Testing & Coverage:** copy ma trận test và kết quả từ CI của PR #129.
+- **Tab 11 – Git History & Contributions:** liên kết Issue #31, PR #129 và các commit trên PR sau khi review hoàn tất.

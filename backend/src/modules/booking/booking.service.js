@@ -67,6 +67,12 @@ export class BookingService {
       quantity: Number(item.quantity || 0),
       unitPriceVnd: Number(item.unit_price_vnd || 0),
     }));
+    const ticketByStatus = { valid: 0, used: 0, cancelled: 0 };
+    for (const ticket of row.tickets || []) {
+      if (Object.hasOwn(ticketByStatus, ticket.status)) {
+        ticketByStatus[ticket.status] += 1;
+      }
+    }
     return {
       bookingId: row.booking_id,
       referenceCode: row.reference_code,
@@ -84,6 +90,16 @@ export class BookingService {
       seatCount: seats.length,
       seats,
       items,
+      payment: row.payment ? {
+        status: row.payment.payment_status,
+        confirmationStatus: row.payment.confirmation_status || (
+          row.payment.payment_status === 'refunded' ? 'refunded' : 'not_required'
+        ),
+      } : null,
+      tickets: {
+        count: (row.tickets || []).length,
+        byStatus: ticketByStatus,
+      },
       ...(includeContact ? {
         customer: {
           type: row.user_id ? 'registered' : 'guest',

@@ -306,7 +306,7 @@ Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tấ
 | `DELETE` | `/api/v1/bookings/:id/hold`      | Customer/Guest | Giải phóng nguyên tử toàn bộ ghế đang giữ của đúng booking; Customer dùng JWT, Guest dùng `X-Guest-Checkout-Token`                               |
 | `GET`  | `/api/v1/bookings/me`             | Customer       | Lịch sử booking của đúng tài khoản; lọc theo trạng thái/ngày và phân trang                                                                        |
 | `GET`  | `/api/v1/bookings/:referenceCode` | Customer       | Chi tiết booking; truy vấn luôn kèm `bookings.user_id = userId`, booking của người khác được trả như không tồn tại (`404`)                        |
-| `GET`  | `/api/v1/admin/bookings`          | Admin/Manager  | Danh sách quản trị; Admin toàn hệ thống, Manager chỉ cinema trong live `cinemaIds`; có trạng thái/cinema/ngày/mã booking và phân trang           |
+| `GET`  | `/api/v1/admin/bookings`          | Admin/Manager  | Danh sách quản trị; Admin toàn hệ thống, Manager chỉ cinema trong live `cinemaIds`; filter trạng thái/cinema/ngày/mã, pagination và sort allowlist |
 | `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Customer dùng JWT; Guest dùng OTP D-06; kiểm tra trước giờ chiếu $\ge 120$ phút, hoàn tiền và giải phóng ghế                                    |
 
 **SeatMap response:** API trả `data` là danh sách ghế của phòng thuộc suất chiếu, sắp xếp theo hàng và số ghế. Mỗi phần tử có `seatId`, `rowLabel`, `seatNumber`, `seatType`, `status`, `amountVnd` và `couplePairId`; `amountVnd` là đơn giá của một ghế lấy theo `seatType`, và là `null` nếu loại ghế chưa có giá. Với cặp `couple`, mỗi ghế trong cặp có đơn giá riêng trên record của mình; tổng tiền cộng đơn giá của cả hai ghế. Ghế `held` chỉ được trả về trạng thái `held` khi `hold_expires_at > clock_timestamp()`; tại đúng thời điểm hết hạn hoặc sau đó trả `available`. Ghế đã bán vẫn là `sold`. Thiếu record `showtime_seats` của bất kỳ ghế nào trong phòng là dữ liệu chưa hoàn chỉnh: API trả HTTP 500, không trả snapshot khả dụng sai. `couplePairId` chỉ được trả khi hai ghế đều là `couple`, cùng phòng và liên kết hai chiều; liên kết ngoài phòng, sai kiểu hoặc một chiều được trả `null`. Client không được chọn ghế `couple` với liên kết không hợp lệ. API không trả người dùng/booking đang giữ và không tạo giữ chỗ.
@@ -517,14 +517,48 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Combo:** tối đa 20 phần tử, mỗi `productId` chỉ xuất hiện một lần (không phân biệt chữ hoa/thường); `quantity` là số nguyên từ 1 đến 10. Product trùng trả `400 VALIDATION_ERROR`.
 - **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.
 - **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` yêu cầu JWT Customer; repository truy vấn trực tiếp với cả `reference_code` và `bookings.user_id = userId`. Booking của Customer khác trả `404 BOOKING_NOT_FOUND` để không cung cấp tín hiệu tồn tại; Guest dùng luồng OTP D-06 và không truy cập API này.
-- **Lịch sử và quản trị:** `GET /api/v1/bookings/me` chỉ áp dụng `userId` từ token đã xác minh, không nhận user ID qua query. `GET /api/v1/admin/bookings` dùng A-07 live assignments: Admin không bị giới hạn, Manager bị giới hạn theo tất cả `cinemaIds`; gửi `cinemaId` ngoài phạm vi trả `403 FORBIDDEN_CINEMA_SCOPE`. Hai endpoint có `page/limit`, lọc trạng thái/ngày và `Cache-Control: no-store`.
+- **Lịch sử và quản trị:** `GET /api/v1/bookings/me` chỉ áp dụng `userId` từ token đã xác minh, không nhận user ID qua query. `GET /api/v1/admin/bookings` dùng A-07 live assignments: Admin không bị giới hạn, Manager bị giới hạn theo tất cả `cinemaIds`; gửi `cinemaId` ngoài phạm vi trả `403 FORBIDDEN_CINEMA_SCOPE`. Hai endpoint có `page/limit`, lọc trạng thái/ngày và `Cache-Control: no-store`. Admin list hỗ trợ `sortBy=createdAt|startsAt|status|totalAmountVnd|referenceCode` và `sortOrder=asc|desc`; giá trị khác bị từ chối. `limit` tối đa 100, `toDate` phải bằng hoặc sau `fromDate`.
 - **Dữ liệu cá nhân tối thiểu:** history/detail Customer không trả `userId`, guest phone hoặc email. Admin list chỉ nhận `customer.displayName` của Guest và email đã che; không trả phone, JWT hoặc user ID. Chi tiết ghế/combo chỉ gồm nhãn, loại và snapshot đơn giá.
+- **Booking/Payment/Ticket read state:** `booking.status` là trạng thái nghiệp vụ có thẩm quyền. `payment.status` và `payment.confirmationStatus` được trả như tín hiệu độc lập; `payment.status = succeeded` không được client diễn giải thành `booking.status = confirmed` khi confirmation còn `pending/processing`. `tickets.count/byStatus` chỉ là dữ liệu phát hành/read-only, không cho phép quản trị sửa trạng thái.
 - **Tích hợp B-07 Reports:** summary của admin booking đếm cả bốn trạng thái và chỉ cộng doanh thu `confirmed`; endpoint Revenue của B-07 (#21) tiếp tục lấy dữ liệu confirmed với cùng cinema scope A-07 (#12).
 - **Trạng thái Booking:** `pending | confirmed | cancelled | expired`. `pending` không chứng minh hold còn hiệu lực: phải kiểm tra tất cả ghế đang được giữ bởi booking và chưa hết hạn, kể cả trong Payment.
 - **Trạng thái Seat:** `available | held | sold`.
 - **Giải phóng hold:** `DELETE /api/v1/bookings/:id/hold` chỉ cho Customer sở hữu booking hoặc Guest gửi đúng `X-Guest-Checkout-Token`. Request hợp lệ chuyển booking sang `cancelled`, giải phóng nguyên tử tất cả ghế; request khác chủ sở hữu trả `403`.
 - **Lỗi:** `400 VALIDATION_ERROR`, `403 FORBIDDEN_ROLE` / `BOOKING_FORBIDDEN`, `404 SHOWTIME_NOT_FOUND` / `SEAT_NOT_FOUND` / `PRODUCT_NOT_FOUND`, `409 SHOWTIME_NOT_OPEN` / `SEAT_ALREADY_HELD` / `SEAT_PRICE_NOT_CONFIGURED` / `PRICE_INVALID` / `BOOKING_AMOUNT_OUT_OF_RANGE` / `BOOKING_HOLD_EXPIRED` / `IDEMPOTENCY_CONFLICT`, `429 BOOKING_HOLD_LIMIT_EXCEEDED`, `503 BOOKING_ACCESS_UNAVAILABLE`.
 - **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` không công khai. Customer phải có Bearer JWT và repository luôn ràng buộc `bookings.user_id` với `userId` trong JWT. Guest không truy cập endpoint này; sử dụng luồng OTP D-06 để tra cứu vé.
+
+```json
+{
+  "data": {
+    "bookingId": "33333333-3333-4333-8333-333333333333",
+    "referenceCode": "BK-33333333",
+    "status": "pending",
+    "totalAmountVnd": 180000,
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "showtime": {
+      "showtimeId": "44444444-4444-4444-8444-444444444444",
+      "startsAt": "2026-12-05T13:00:00.000Z",
+      "movieTitle": "Mai",
+      "cinemaId": "11111111-1111-4111-8111-111111111111",
+      "cinemaName": "Cinema A",
+      "roomName": "Phòng 1"
+    },
+    "seatCount": 2,
+    "seats": [
+      { "label": "A1", "seatType": "standard", "unitPriceVnd": 90000 },
+      { "label": "A2", "seatType": "standard", "unitPriceVnd": 90000 }
+    ],
+    "items": [],
+    "payment": { "status": "succeeded", "confirmationStatus": "processing" },
+    "tickets": {
+      "count": 0,
+      "byStatus": { "valid": 0, "used": 0, "cancelled": 0 }
+    }
+  }
+}
+```
+
+Ví dụ `GET /api/v1/admin/bookings?page=1&limit=20&status=confirmed&sortBy=createdAt&sortOrder=desc` dùng cùng item trên, thêm object `customer` `{type, displayName, emailMasked}`, `pagination` và `summary.totalBookings/byStatus/confirmedRevenueVnd`. OpenAPI là source of truth cho schema chi tiết và response mẫu.
 
 ### 4.2. Thanh Toán Giả Lập (`POST /api/v1/payments/process`)
 

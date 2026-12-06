@@ -3,9 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
-import { BookingHistoryPage } from './BookingHistoryPage.jsx';
 import { AdminBookingsPage } from '../admin/AdminBookingsPage.jsx';
-import { getAdminBookings, getCustomerBookingHistory } from './booking.api.js';
+import { getAdminBookings } from './booking.api.js';
 
 const auth = vi.hoisted(() => ({
   token: 'current-access-token',
@@ -20,14 +19,12 @@ function providers(ui, routeContext) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[routeContext ? '/admin/bookings' : '/bookings/history']}>
-        {routeContext ? (
-          <Routes>
-            <Route path="/admin" element={<Outlet context={routeContext} />}>
-              <Route path="bookings" element={ui} />
-            </Route>
-          </Routes>
-        ) : ui}
+      <MemoryRouter initialEntries={['/admin/bookings']}>
+        <Routes>
+          <Route path="/admin" element={<Outlet context={routeContext} />}>
+            <Route path="bookings" element={ui} />
+          </Route>
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -69,19 +66,6 @@ afterEach(() => {
 });
 
 describe('C-08 booking API client', () => {
-  it('keeps the access token in headers and serializes customer filters', async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: [], pagination: { page: 2, limit: 8, total: 0, totalPages: 0 } }),
-    });
-    vi.stubGlobal('fetch', fetchMock);
-
-    await getCustomerBookingHistory({ status: 'confirmed', page: 2, limit: 8 }, 'token-123');
-    const [url, options] = fetchMock.mock.calls[0];
-    expect(String(url)).toContain('/bookings/me?status=confirmed&page=2&limit=8');
-    expect(options.headers.Authorization).toBe('Bearer token-123');
-  });
-
   it('uses the scoped admin endpoint and preserves pagination metadata', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -99,44 +83,6 @@ describe('C-08 booking API client', () => {
 });
 
 describe('C-08 booking pages', () => {
-  it('renders customer booking history with status, seats and amount', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        data: [booking],
-        pagination: { page: 1, limit: 8, total: 1, totalPages: 1 },
-      }),
-    }));
-    providers(<BookingHistoryPage />);
-    expect(await screen.findByText('BK-33333333')).toBeTruthy();
-    expect(screen.getByText('A1, A2')).toBeTruthy();
-    expect(screen.getAllByText('Đã xác nhận').length).toBeGreaterThan(0);
-    expect(screen.getByText((_, element) => element?.textContent?.replace(/\s/g, '') === '180.000₫')).toBeTruthy();
-  });
-
-  it('renders an explicit empty state for customer history', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        data: [],
-        pagination: { page: 1, limit: 8, total: 0, totalPages: 0 },
-      }),
-    }));
-    providers(<BookingHistoryPage />);
-    expect(await screen.findByText('Chưa có đơn đặt vé')).toBeTruthy();
-  });
-
-  it('renders the error state and retry action when history cannot be loaded', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: false,
-      status: 503,
-      json: async () => ({ error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ đặt vé tạm không khả dụng.' } }),
-    }));
-    providers(<BookingHistoryPage />);
-    expect((await screen.findByRole('alert')).textContent).toContain('Dịch vụ đặt vé tạm không khả dụng.');
-    expect(screen.getByRole('button', { name: 'Thử lại' })).toBeTruthy();
-  });
-
   it('renders the Admin booking table, masked contact and report summary', async () => {
     auth.user = { id: 'admin-1', role: 'admin', email: 'admin@example.com' };
     vi.stubGlobal('fetch', vi.fn(async (url) => {

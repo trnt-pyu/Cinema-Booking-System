@@ -1619,6 +1619,28 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/BookingPageResponse" }
+              example:
+                data:
+                  - bookingId: 33333333-3333-4333-8333-333333333333
+                    referenceCode: BK-33333333
+                    status: confirmed
+                    totalAmountVnd: 180000
+                    createdAt: 2026-12-01T10:00:00.000Z
+                    showtime:
+                      showtimeId: 44444444-4444-4444-8444-444444444444
+                      startsAt: 2026-12-05T13:00:00.000Z
+                      movieTitle: Mai
+                      cinemaId: 11111111-1111-4111-8111-111111111111
+                      cinemaName: Cinema A
+                      roomName: Phòng 1
+                    seatCount: 2
+                    seats:
+                      - { label: A1, seatType: standard, unitPriceVnd: 90000 }
+                      - { label: A2, seatType: standard, unitPriceVnd: 90000 }
+                    items: []
+                    payment: { status: succeeded, confirmationStatus: completed }
+                    tickets: { count: 2, byStatus: { valid: 2, used: 0, cancelled: 0 } }
+                pagination: { page: 1, limit: 20, total: 1, totalPages: 1 }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
@@ -1646,6 +1668,27 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/BookingDetail"
+              example:
+                data:
+                  bookingId: 33333333-3333-4333-8333-333333333333
+                  referenceCode: BK-33333333
+                  status: pending
+                  totalAmountVnd: 180000
+                  createdAt: 2026-12-01T10:00:00.000Z
+                  showtime:
+                    showtimeId: 44444444-4444-4444-8444-444444444444
+                    startsAt: 2026-12-05T13:00:00.000Z
+                    movieTitle: Mai
+                    cinemaId: 11111111-1111-4111-8111-111111111111
+                    cinemaName: Cinema A
+                    roomName: Phòng 1
+                  seatCount: 2
+                  seats:
+                    - { label: A1, seatType: standard, unitPriceVnd: 90000 }
+                    - { label: A2, seatType: standard, unitPriceVnd: 90000 }
+                  items: []
+                  payment: { status: succeeded, confirmationStatus: processing }
+                  tickets: { count: 0, byStatus: { valid: 0, used: 0, cancelled: 0 } }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "404":
           description: Booking không tồn tại hoặc không thuộc Customer hiện tại; không tiết lộ tồn tại đối tượng
@@ -1680,12 +1723,51 @@ paths:
         - name: limit
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [createdAt, startsAt, status, totalAmountVnd, referenceCode]
+            default: createdAt
+        - name: sortOrder
+          in: query
+          schema: { type: string, enum: [asc, desc], default: desc }
       responses:
         "200":
           description: Danh sách booking, pagination và summary theo trạng thái
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AdminBookingPageResponse" }
+              example:
+                data:
+                  - bookingId: 33333333-3333-4333-8333-333333333333
+                    referenceCode: BK-33333333
+                    status: confirmed
+                    totalAmountVnd: 180000
+                    createdAt: 2026-12-01T10:00:00.000Z
+                    showtime:
+                      showtimeId: 44444444-4444-4444-8444-444444444444
+                      startsAt: 2026-12-05T13:00:00.000Z
+                      movieTitle: Mai
+                      cinemaId: 11111111-1111-4111-8111-111111111111
+                      cinemaName: Cinema A
+                      roomName: Phòng 1
+                    seatCount: 2
+                    seats:
+                      - { label: A1, seatType: standard, unitPriceVnd: 90000 }
+                      - { label: A2, seatType: standard, unitPriceVnd: 90000 }
+                    items: []
+                    payment: { status: succeeded, confirmationStatus: completed }
+                    tickets: { count: 2, byStatus: { valid: 2, used: 0, cancelled: 0 } }
+                    customer:
+                      type: guest
+                      displayName: Nguyen Van A
+                      emailMasked: ng*****@example.com
+                pagination: { page: 1, limit: 20, total: 1, totalPages: 1 }
+                summary:
+                  totalBookings: 1
+                  byStatus: { pending: 0, confirmed: 1, cancelled: 0, expired: 0 }
+                  confirmedRevenueVnd: 180000
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
@@ -2829,7 +2911,7 @@ components:
 
     BookingListItem:
       type: object
-      required: [bookingId, referenceCode, status, totalAmountVnd, createdAt, showtime, seatCount, seats, items]
+      required: [bookingId, referenceCode, status, totalAmountVnd, createdAt, showtime, seatCount, seats, items, payment, tickets]
       properties:
         bookingId: { type: string, format: uuid }
         referenceCode: { type: string }
@@ -2853,6 +2935,29 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/BookingItemSnapshot" }
+        payment:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [status, confirmationStatus]
+              properties:
+                status: { type: string, enum: [pending, succeeded, failed, refunded] }
+                confirmationStatus:
+                  type: string
+                  enum: [not_required, pending, processing, completed, refund_pending, refunded, failed]
+                  description: Trạng thái callback vào Core; booking.status vẫn là nguồn sự thật nghiệp vụ.
+        tickets:
+          type: object
+          required: [count, byStatus]
+          properties:
+            count: { type: integer, minimum: 0 }
+            byStatus:
+              type: object
+              required: [valid, used, cancelled]
+              properties:
+                valid: { type: integer, minimum: 0 }
+                used: { type: integer, minimum: 0 }
+                cancelled: { type: integer, minimum: 0 }
         customer:
           description: Chỉ xuất hiện ở admin list; không chứa userId, phone hoặc email đầy đủ.
           type: object

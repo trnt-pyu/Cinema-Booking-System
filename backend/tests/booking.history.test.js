@@ -37,6 +37,8 @@ function bookingRow(overrides = {}) {
       unit_price_vnd: 180000,
     }],
     items: [],
+    payment: null,
+    tickets: [],
     ...overrides,
   };
 }
@@ -68,7 +70,21 @@ describe('C-08 booking history schemas', () => {
     expect(customerBookingHistoryQuerySchema.safeParse({ page: 0 }).success).toBe(false);
     expect(customerBookingHistoryQuerySchema.safeParse({ fromDate: '2026-02-29' }).success).toBe(false);
     expect(customerBookingHistoryQuerySchema.safeParse({ cinemaId: cinemaA }).success).toBe(false);
-    expect(adminBookingListQuerySchema.parse({ cinemaId: cinemaA, query: ' bk ' }).query).toBe('bk');
+    expect(adminBookingListQuerySchema.parse({
+      cinemaId: cinemaA,
+      query: ' bk ',
+      sortBy: 'totalAmountVnd',
+      sortOrder: 'asc',
+    })).toMatchObject({
+      query: 'bk',
+      sortBy: 'totalAmountVnd',
+      sortOrder: 'asc',
+    });
+    expect(adminBookingListQuerySchema.safeParse({ sortBy: 'guestEmail' }).success).toBe(false);
+    expect(adminBookingListQuerySchema.safeParse({
+      fromDate: '2026-12-10',
+      toDate: '2026-12-09',
+    }).success).toBe(false);
   });
 });
 
@@ -97,6 +113,11 @@ describe('C-08 BookingService authorization and serialization', () => {
     }));
     expect(response.data[0]).not.toHaveProperty('userId');
     expect(response.data[0]).not.toHaveProperty('customer');
+    expect(response.data[0].payment).toBeNull();
+    expect(response.data[0].tickets).toEqual({
+      count: 0,
+      byStatus: { valid: 0, used: 0, cancelled: 0 },
+    });
   });
 
   it('prevents IDOR on detail by requiring the owner in the repository lookup', async () => {
@@ -159,6 +180,29 @@ describe('C-08 BookingService authorization and serialization', () => {
       byStatus: { confirmed: 1 },
     });
   });
+
+  it('keeps Booking status authoritative while exposing independent payment confirmation state', async () => {
+    repository.listBookings.mockResolvedValueOnce(resultFor([
+      bookingRow({
+        status: 'pending',
+        payment: {
+          payment_status: 'succeeded',
+          confirmation_status: 'processing',
+        },
+      }),
+    ]));
+    const response = await service.getManagedBookings(
+      { page: 1, limit: 20 },
+      { role: 'admin' },
+    );
+    expect(response.data[0]).toMatchObject({
+      status: 'pending',
+      payment: {
+        status: 'succeeded',
+        confirmationStatus: 'processing',
+      },
+    });
+  });
 });
 
 describe('C-08 booking HTTP authorization', () => {
@@ -193,6 +237,8 @@ describe('C-08 booking HTTP authorization', () => {
   it('requires Customer authentication for history and hides booking details from non-owners', async () => {
     const unauthenticated = await request(app).get('/api/v1/bookings/me');
     expect(unauthenticated.status).toBe(401);
+    const guestDetail = await request(app).get('/api/v1/bookings/BK-33333333');
+    expect(guestDetail.status).toBe(401);
 
     const customer = await request(app)
       .get('/api/v1/bookings/me?status=confirmed')
@@ -208,6 +254,20 @@ describe('C-08 booking HTTP authorization', () => {
       .set('Authorization', bearer({ userId: customerB, role: 'customer' }));
     expect(nonOwner.status).toBe(404);
     expect(nonOwner.body.error.code).toBe('BOOKING_NOT_FOUND');
+  });
+
+  it('returns validation errors for unsupported sort, invalid ranges and excessive limits', async () => {
+    for (const url of [
+      '/api/v1/admin/bookings?sortBy=guest_email',
+      '/api/v1/admin/bookings?fromDate=2026-12-10&toDate=2026-12-09',
+      '/api/v1/admin/bookings?limit=101',
+    ]) {
+      const response = await request(app)
+        .get(url)
+        .set('Authorization', bearer({ role: 'admin' }));
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    }
   });
 
   it('allows Admin and Manager but rejects Staff and Customer on managed booking routes', async () => {

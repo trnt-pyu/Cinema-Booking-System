@@ -13,6 +13,13 @@ import { BookingError } from './booking.service.js';
 const HOLD_TTL_SECONDS = 10 * 60;
 const MAX_AMOUNT_VND = 2147483647;
 const MAX_ACTIVE_HOLD_SEATS_PER_OWNER = 20;
+const BOOKING_SORT_COLUMNS = Object.freeze({
+  createdAt: 'b.created_at',
+  startsAt: 'st.starts_at',
+  status: 'b.status',
+  totalAmountVnd: 'b.total_amount_vnd',
+  referenceCode: 'b.reference_code',
+});
 
 function fingerprintPayload(payload, customer) {
   const seatIds = [...new Set(payload.seatIds.map((id) => id.toLowerCase()))].sort();
@@ -482,7 +489,7 @@ export class BookingRepository {
   async hydrateBookingRows(rows) {
     if (rows.length === 0) return rows;
     const bookingIds = rows.map((row) => row.booking_id);
-    const [seatRows, itemRows] = await Promise.all([
+    const [seatRows, itemRows, paymentRows, ticketRows] = await Promise.all([
       this.db('booking_seats as bs')
         .join('showtime_seats as ss', 'ss.id', 'bs.showtime_seat_id')
         .join('seats as s', 's.id', 'ss.seat_id')
@@ -508,6 +515,22 @@ export class BookingRepository {
           'bi.quantity',
           'bi.unit_price_vnd',
         ),
+      this.db('payments as p')
+        .leftJoin('payment_confirmation_outbox as pco', 'pco.payment_id', 'p.id')
+        .whereIn('p.booking_id', bookingIds)
+        .orderBy('p.booking_id')
+        .orderBy('p.created_at', 'desc')
+        .orderBy('p.id', 'desc')
+        .select(
+          'p.booking_id',
+          'p.status as payment_status',
+          'pco.status as confirmation_status',
+        ),
+      this.db('tickets as t')
+        .whereIn('t.booking_id', bookingIds)
+        .orderBy('t.booking_id')
+        .orderBy('t.status')
+        .select('t.booking_id', 't.status'),
     ]);
 
     const seatsByBooking = new Map();
@@ -523,10 +546,25 @@ export class BookingRepository {
       itemsByBooking.set(item.booking_id, bookingItems);
     }
 
+    const paymentByBooking = new Map();
+    for (const payment of paymentRows) {
+      if (!paymentByBooking.has(payment.booking_id)) {
+        paymentByBooking.set(payment.booking_id, payment);
+      }
+    }
+    const ticketsByBooking = new Map();
+    for (const ticket of ticketRows) {
+      const bookingTickets = ticketsByBooking.get(ticket.booking_id) ?? [];
+      bookingTickets.push(ticket);
+      ticketsByBooking.set(ticket.booking_id, bookingTickets);
+    }
+
     return rows.map((row) => ({
       ...row,
       seats: seatsByBooking.get(row.booking_id) ?? [],
       items: itemsByBooking.get(row.booking_id) ?? [],
+      payment: paymentByBooking.get(row.booking_id) ?? null,
+      tickets: ticketsByBooking.get(row.booking_id) ?? [],
     }));
   }
 
@@ -534,6 +572,8 @@ export class BookingRepository {
     const page = filters.page ?? 1;
     const limit = filters.limit ?? 20;
     const baseQuery = this.bookingListQuery(filters);
+    const sortColumn = BOOKING_SORT_COLUMNS[filters.sortBy] ?? BOOKING_SORT_COLUMNS.createdAt;
+    const sortOrder = filters.sortOrder === 'asc' ? 'asc' : 'desc';
     const [countRow, statusRows] = await Promise.all([
       baseQuery.clone().count({ count: 'b.id' }).first(),
       baseQuery.clone()
@@ -560,8 +600,8 @@ export class BookingRepository {
         'c.id as cinema_id',
         'c.name as cinema_name',
       )
-      .orderBy('b.created_at', 'desc')
-      .orderBy('b.id', 'desc')
+      .orderBy(sortColumn, sortOrder)
+      .orderBy('b.id', sortOrder)
       .limit(limit)
       .offset((page - 1) * limit);
 
