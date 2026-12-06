@@ -4,10 +4,11 @@ import { randomUUID } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
 
 // Allowlist the HTTP metadata. Redaction is defense in depth, not permission to log bodies.
-export function createSecurityLogger(stream) {
+export function createSecurityLogger(stream, service = 'cinema-core') {
+  if (!['cinema-core', 'cinema-payment'].includes(service)) throw new Error('Unknown logger service');
   const options = {
     level: process.env.NODE_ENV === 'test' && !stream ? 'silent' : 'info',
-    base: { service: 'cinema-core' },
+    base: { service },
     redact: {
       paths: ['password', 'password_hash', 'token', 'accessToken', 'refreshToken', 'apiKey', 'secret', 'otp', 'code', 'email', 'qrCode', 'qrCodePayload', 'authorization', 'cookie', 'headers', 'body', 'query', 'req.headers', 'req.body', 'req.query', 'res.headers', 'res.body', '*.password', '*.password_hash', '*.accessToken', '*.refreshToken', '*.apiKey', '*.secret', '*.otp', '*.email', '*.qrCode', '*.qrCodePayload'],
       remove: true,
@@ -18,6 +19,7 @@ export function createSecurityLogger(stream) {
 }
 
 export const logger = createSecurityLogger();
+export const paymentLogger = createSecurityLogger(undefined, 'cinema-payment');
 // Enumerated metadata only: arbitrary error names/codes may contain sensitive values.
 const errorNames = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError', 'ReferenceError', 'AggregateError', 'ZodError', 'DatabaseError', 'InternalSecurityError']);
 const errorCodes = new Set(['EADDRINUSE', 'EACCES', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'ENOTFOUND', 'EPIPE', '23505', '23503', '23502', '23514', '22P02', '40001', '40P01', '57P01', '08006', 'INVALID_SIGNATURE', 'IDEMPOTENCY_CONFLICT', 'INTERNAL_AUTH_UNAVAILABLE']);
@@ -31,6 +33,11 @@ export function logModuleError(req, event) {
 const staticMounts = new Set(['', '/api/v1', '/api/v1/auth', '/internal/v1']);
 const errorRoutes = new WeakMap();
 const generatedRequestIds = new WeakMap();
+const verifiedParentIds = new WeakMap();
+// Call only after the internal envelope and its optional correlation proof are verified.
+export function setVerifiedParentRequestId(req, id) {
+  if (typeof id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)) verifiedParentIds.set(req, id);
+}
 // Use only locally generated request IDs. Never propagate caller-controlled headers.
 // A background job can create its own ID and retain the returned headers for that attempt.
 // This is correlation metadata, not authentication, an Event ID, or an Idempotency-Key.
@@ -83,6 +90,8 @@ export function requestLogging(parent = logger) {
       const route = errorRoutes.get(req) ?? routeTemplate(base, req.route);
       const aborted = !res.writableFinished;
       const fields = { event: 'http_request', method, route, statusCode: status, durationMs: Math.round(performance.now() - start), aborted };
+      const parentReqId = verifiedParentIds.get(req);
+      if (parentReqId) fields.parentReqId = parentReqId;
       const level = status >= 500 ? 'error' : status >= 400 || aborted ? 'warn' : 'info';
       req.log[level](fields, 'request completed');
     };

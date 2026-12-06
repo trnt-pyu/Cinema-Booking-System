@@ -1,3 +1,4 @@
+import { logModuleError } from '../../config/security-logger.js';
 import {
   revenueReportQuerySchema,
   occupancyReportQuerySchema,
@@ -100,4 +101,3 @@ export async function getOccupancyReportHandler(req, res) {
     return handleError(res, error);
   }
 }
-import { logModuleError } from '../../config/security-logger.js';

@@ -136,3 +136,20 @@ test('Role B: CORS preflight only authorizes exact-origin public reads', () => {
   for (const origin of [undefined,'null','https://untrusted.example.test']) assert.equal(previewPreflightAllowed(seat,origin,'GET',trusted),false);
   for (const path of ['/api/v1/auth/login','/api/v1/bookings','/api/v1/payments','/api/v1/showtimes/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa/attendees','/api/v1/d08-missing','/internal/v1/payments/refund']) assert.equal(previewPreflightAllowed(path,trusted,'GET',trusted),false);
 });
+
+
+test('D-09 bundle rejects configured HMAC secret without exposing it', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'd09-hmac-bundle-'));
+  const synthetic = 'd09-synthetic-hmac-secret-only-for-test-0123456789';
+  const scoped = { ...env, INTERNAL_HMAC_SECRET: synthetic };
+  try {
+    await writeFile(join(dir, 'index.html'), '<html>safe</html>');
+    assert.equal(await verifyPublicBundle(dir, scoped), 1);
+    await writeFile(join(dir, 'asset.js'), synthetic);
+    await assert.rejects(verifyPublicBundle(dir, scoped), error => {
+      assert.equal(error.message, 'Runtime secret detected in public output');
+      assert.ok(!error.message.includes(synthetic));
+      return true;
+    });
+  } finally { await rm(dir, { recursive: true, force: true }); }
+});

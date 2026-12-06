@@ -1,0 +1,54 @@
+{
+  "schema": "d09-local-qa-v1",
+  "timestamp": "2026-11-28T21:15:50.6580406+07:00",
+  "tree": "3e24ea59e0819f017ff4054e7a3abb52685a7622",
+  "head": "b99d852d8dce434fab8f7eebef0a60c1ec8a14ad",
+  "main": "b99d852d8dce434fab8f7eebef0a60c1ec8a14ad",
+  "checks": [
+    {
+      "name": "Ignored secret paths and locked dependencies",
+      "status": "PASS"
+    },
+    {
+      "name": "Compose configuration",
+      "status": "PASS"
+    },
+    {
+      "name": "Isolated image build and dependency install",
+      "status": "PASS"
+    },
+    {
+      "name": "Backend lint",
+      "status": "PASS"
+    },
+    {
+      "name": "D-09 HTTP and HMAC unit suites",
+      "status": "PASS"
+    },
+    {
+      "name": "Full backend unit tests",
+      "status": "PASS"
+    },
+    {
+      "name": "Isolated PostgreSQL startup and migrations",
+      "status": "PASS"
+    },
+    {
+      "name": "D-09 PostgreSQL replay regression",
+      "status": "PASS"
+    },
+    {
+      "name": "Full PostgreSQL integration",
+      "status": "PASS"
+    },
+    {
+      "name": "D-06 persistent OTP security regression",
+      "status": "PASS"
+    },
+    {
+      "name": "Frontend lint, unit tests and production build",
+      "status": "PASS"
+    }
+  ],
+  "completedAt": "2026-11-28T21:17:41.5457864+07:00"
+}
