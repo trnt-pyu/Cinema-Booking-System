@@ -1,0 +1,26 @@
+A-11 / #111 runtime check: Chrome headless (Playwright) -> Vite dev server (localhost:5173, same-origin proxy) -> Express backend -> PostgreSQL 17
+Source: branch feat/A-11-session-recovery on main 92900f6, commit 9780349, 2026-12-06. Account: one synthetic Customer in a throwaway database.
+Output of the first run (unedited):
+
+PASS  after login, a full page load of /profile still shows the account
+PASS  sessionStorage holds only the account UUID  -> ["cinema.session-user-id"]
+PASS  localStorage is empty  -> []
+PASS  no JWT-looking value in any browser storage
+PASS  reload on /profile stays on /profile with the account shown
+PASS  reload sent exactly one /auth/refresh and it succeeded  -> [200]
+PASS  a new tab is redirected to /login as Guest
+PASS  a new tab sends no /auth/refresh  -> 0
+PASS  a new tab stores nothing
+PASS  two tabs reloaded together both stay signed in
+PASS  each tab sent one refresh and none was rejected  -> ["A:200","C:200"]
+PASS  a further reload still works (cookie chain not broken)
+PASS  without a valid cookie the protected page ends on /login
+PASS  exactly one refresh was attempted and it was rejected, no retry loop  -> [400]
+PASS  the stored account id is removed after a failed restore
+PASS  logging in again stores the account id
+PASS  logout removes the stored account id
+PASS  after logout a reload is Guest and sends no refresh
+PASS  Guest browsing sends no /auth/refresh
+PASS  no unexpected console errors
+
+20/20 checks passed
