@@ -50,6 +50,29 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm run test:ci 2>&1 | tee ci-logs/backend-unit.log
+      - name: D11 isolated real SMTP and mixed-case recipient smoke
+        run: |
+          set -euo pipefail
+          mkdir -p ci-logs
+          image=axllent/mailpit:latest
+          docker pull "$image"
+          cid="$(docker run --rm -d --publish 127.0.0.1::1025 --publish 127.0.0.1::8025 "$image")"
+          cleanup() {
+            local result=$?
+            trap - EXIT
+            if ! docker rm -f "$cid" >/dev/null; then
+              echo 'D11 Mailpit cleanup failed'
+              exit 1
+            fi
+            echo 'D11 Mailpit cleanup PASS'
+            exit "$result"
+          }
+          trap cleanup EXIT
+          docker inspect --format='D11 Mailpit image: {{.Image}}' "$cid"
+          smtp="$(docker port "$cid" 1025/tcp)"
+          api="$(docker port "$cid" 8025/tcp)"
+          [[ "$smtp" =~ ^127\.0\.0\.1:[0-9]+$ && "$api" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+          node scripts/d11-mailpit-smoke.mjs "${smtp##*:}" "${api##*:}" 2>&1 | tee ci-logs/d11-mailpit.log
       - name: Upload backend test logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -153,6 +176,12 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm run test:d06:integration 2>&1 | tee ci-logs/d06-ticket-lookup-integration.log
+      - name: D11 real D06 ticket presentation compatibility
+        if: ${{ !cancelled() && steps.migrate.outcome == 'success' }}
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run test:d11:integration 2>&1 | tee ci-logs/d11-delivery-integration.log
       - name: Upload PostgreSQL integration logs
         if: always()
         uses: actions/upload-artifact@v4

@@ -246,6 +246,32 @@ Check results and artifacts in GitHub Actions. **Do not mark PASS without a link
 
 Debug instructions: `docs/ci-debugging.md`. GitHub PR and CI links: add after D-04 PR has run.
 
+## C-08: Booking management, ownership and cinema scope
+
+Chạy targeted backend suite:
+
+```bash
+cd backend
+npm test -- --run tests/booking.history.test.js
+```
+
+Ma trận tối thiểu:
+
+| Nhóm | Trường hợp | Kết quả |
+| --- | --- | --- |
+| Customer | History có dữ liệu/rỗng; detail booking của mình | `200`; response không có owner ID/PII |
+| Ownership | Customer đọc reference của người khác | `404 BOOKING_NOT_FOUND` |
+| Authentication | Guest gọi history/detail/admin list | `401` |
+| Role | Staff/Customer gọi admin list | `403 FORBIDDEN_ROLE` |
+| Cinema scope | Manager xem đúng scope / không truyền filter | Chỉ `cinemaIds` live; tổng hợp cho tất cả scope |
+| Cinema scope | Manager truyền rạp ngoài scope | `403 FORBIDDEN_CINEMA_SCOPE` |
+| Validation | limit > 100, sort ngoài allowlist, ngày đảo ngược | `400 VALIDATION_ERROR` |
+| State | Payment succeeded nhưng confirmation chưa hoàn tất | `booking.status` không bị suy ra thành confirmed |
+| Snapshots | Giá seat/combo | Trả `unit_price_vnd` đã lưu, không tính lại từ catalog |
+| DTO | Payment/Ticket state | Chỉ status/count; không lộ payment reference, idempotency key hoặc ticket credentials |
+
+Regression liên quan: chạy booking creation/hold, Auth/RBAC, Payment confirmation và Report suites trong full backend CI. A-11/B-10 dùng OpenAPI và client thật; authorization phải được kiểm chứng ở server, không thay bằng frontend filtering.
+
 ## C-05: Booking creation and server-side total calculation
 
 Chạy integration test với `TEST_DATABASE_URL` trỏ tới database PostgreSQL riêng tên `cinema_test`:

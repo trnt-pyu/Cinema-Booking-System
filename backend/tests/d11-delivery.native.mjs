@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
+import { createTicketQrCredential, createTicketManualCredential, hashTicketQr, hashTicketManualCode } from '../src/modules/ticket/ticket.crypto.js';
 import { renderVerification, renderTicket, renderCancellation, singleEmail } from '../src/modules/notification/delivery-templates.js';
 import { readDeliveryConfig, createDeliveryTransport, NotificationDeliveryError } from '../src/modules/notification/delivery-transport.js';
 const email='qa@example.invalid', expiresAt='2026-12-06T05:00:00Z';
@@ -30,3 +31,55 @@ test('transport does not retry on ambiguous SMTP result',async()=>{let calls=0;c
 test('SMTP verify errors and construction errors are sanitized',async()=>{const t=createDeliveryTransport(config,()=>({verify:async()=>{throw new Error('secret sentinel')}}));await assert.rejects(t.verify(),e=>!e.message.includes('sentinel'));assert.throws(()=>createDeliveryTransport(config,()=>{throw new Error('secret sentinel')}),e=>!e.message.includes('sentinel'))});
 test('QR provider error never exposes its original diagnostic',async()=>{await assert.rejects(renderTicket(booking,{toPng:async()=>{throw new Error('secret sentinel')}}),e=>e.message==='Notification QR rendering failed')});
 test('reject control characters inside email even if no CRLF',()=>{assert.throws(()=>singleEmail('a\u0000@b.invalid'));assert.throws(()=>singleEmail('a@b.invalid\u007f'))});
+
+test('PostgreSQL Date presentation matches timezone-aware ISO for all templates', async () => {
+  const date = new Date(expiresAt);
+  assert.deepEqual(renderVerification({...verification, expiresAt:date}), renderVerification(verification));
+  assert.deepEqual(renderCancellation({...cancellation, cancelledAt:date}), renderCancellation(cancellation));
+  const original = await renderTicket(booking,{toPng:async()=>png});
+  const converted = await renderTicket({...booking,tickets:[{...ticket,startsAt:date}]},{toPng:async()=>png});
+  assert.deepEqual(converted,original);
+  assert.throws(()=>renderVerification({...verification,expiresAt:new Date(NaN)}));
+});
+test('SMTP acknowledgement comparison is case-insensitive without rewriting envelope', async () => {
+  const to='Mixed.Case@Example.invalid';
+  let envelope;
+  const transport=createDeliveryTransport(config,()=>({sendMail:async m=>{envelope=m.envelope;return {accepted:[to.toLowerCase()],rejected:[]}}}));
+  assert.deepEqual(await transport.send(renderVerification({...verification,email:to})),{accepted:true});
+  assert.deepEqual(envelope.to,[to]);
+});
+test('SMTP acknowledgement still rejects different or nonstring recipients', async () => {
+  for(const accepted of [['different@example.invalid'],[null],[{address:email}]]){
+    const transport=createDeliveryTransport(config,()=>({sendMail:async()=>({accepted,rejected:[]})}));
+    await assert.rejects(transport.send(renderVerification(verification)),NotificationDeliveryError);
+  }
+});
+test('SMTP credentials reject control characters without leaking values', () => {
+  for(const value of ['sentinel\r\n','sentinel\u0000','sentinel\u007f','sentinel\u0085']){
+    for(const extra of [{SMTP_USER:value,SMTP_PASS:'synthetic'},{SMTP_USER:'synthetic',SMTP_PASS:value}]){
+      assert.throws(()=>readDeliveryConfig({...config,...extra}),e=>e.message==='Invalid notification configuration: SMTP_USER/SMTP_PASS');
+    }
+  }
+});
+test('transport refuses injected or invalid subject before SMTP', async () => {
+  const transport=createDeliveryTransport(config,()=>({sendMail:()=>assert.fail('SMTP must not be called')}));
+  for(const subject of ['test\r\nBcc: x@y.invalid','test\u0000','test\u007f','test\u0085',' ',null,'x'.repeat(257)]){
+    await assert.rejects(transport.send({...renderVerification(verification),subject}),{message:'Invalid notification subject'});
+  }
+});
+test('real Core-generated QR and manual credentials preserved for valid ticket only', async () => {
+  const q=createTicketQrCredential(), manual=createTicketManualCredential();
+  let count=0;
+  const m=await renderTicket({...booking,tickets:[
+    {...ticket,qrCode:q.qrCode,manualCode:manual.manualCode,startsAt:new Date(expiresAt)},
+    {...ticket,seatLabel:'A2',status:'used',qrCode:null,manualCode:null},
+    {...ticket,seatLabel:'A3',status:'cancelled',qrCode:null,manualCode:null},
+  ]},{toPng:async value=>{count++;assert.ok(hashTicketQr(value)===q.qrTokenHash,'QR credential unchanged');return png}});
+  assert.equal(count,1);
+  assert.equal(m.attachments.length,1);
+  assert.ok(hashTicketManualCode(manual.manualCode)===manual.manualCodeHash);
+  assert.ok(m.text.includes(manual.manualCode),'manual credential unchanged');
+  assert.ok(!m.text.includes(q.qrCode),'raw QR must not be in text');
+  assert.match(m.text,/Vé đã sử dụng/);
+  assert.match(m.text,/Vé đã hủy/);
+});

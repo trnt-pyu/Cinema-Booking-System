@@ -1,6 +1,7 @@
 // Local-only synthetic SMTP test; never accepts external hosts or real recipient input.
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { Buffer } from 'node:buffer';
 import { setTimeout as sleep } from 'node:timers/promises';
 import nodemailer from 'nodemailer';
 import QRCode from 'qrcode';
@@ -20,7 +21,7 @@ function get(path, binary = false) {
 }
 async function list(){const v=JSON.parse(await get('/api/v1/messages'));if(v.messages===null&&v.messages_count===0)return [];assert(Array.isArray(v.messages),'Unexpected Mailpit API shape');return v.messages;}
 async function waitFor(predicate){for(let i=0;i<30;i++){try{const messages=await list();if(predicate(messages))return messages;}catch{/* bounded readiness poll, never resend mail */}await sleep(1000)}throw new Error('Mailpit readiness or message inventory deadline exceeded');}
-const email='d11-fixture@example.invalid';
+const email='D11-Fixture@Example.invalid';
 const when=new Date(Date.now()+15*60*1000).toISOString();
 const transport=createDeliveryTransport({NODE_ENV:'test',SMTP_HOST:'127.0.0.1',SMTP_PORT:String(smtpPort),SMTP_FROM:'d11-sandbox@example.invalid',SMTP_SECURE:'false'},nodemailer.createTransport);
 let stage='readiness';
@@ -34,7 +35,7 @@ try {
   for(const [i,m] of msgs.entries()){
     const found=received.filter(x=>x.Subject===m.subject);
     assertSafe(found.length===1,`message ${i+1} unique subject`);
-    const row=found[0];assertSafe(Array.isArray(row.To)&&row.To.length===1&&row.To[0].Address===email,`message ${i+1} recipient`);
+    const row=found[0];assertSafe(Array.isArray(row.To)&&row.To.length===1&&typeof row.To[0].Address==='string'&&row.To[0].Address.toLowerCase()===email.toLowerCase(),`message ${i+1} recipient`);
     assertSafe(typeof row.ID==='string'&&/^[A-Za-z0-9_-]+$/.test(row.ID),`message ${i+1} id`);
     stage=`message ${i+1} detail`;const detail=JSON.parse(await get(`/api/v1/message/${encodeURIComponent(row.ID)}`));
     const text=detail.Text,html=detail.HTML;
@@ -44,5 +45,5 @@ try {
     assertSafe(!html.includes('<script>fixture</script>'),`message ${i+1} escaped html`);
     if(i===2){const attachments=[...(detail.Attachments??[]),...(detail.Inline??[])];const part=attachments.find(a=>a.ContentType==='image/png'&&a.FileName==='ticket-1.png');assertSafe(part&&typeof part.PartID==='string', 'ticket QR MIME attachment');const bytes=await get(`/api/v1/message/${encodeURIComponent(row.ID)}/part/${encodeURIComponent(part.PartID)}`,true);assertSafe(bytes.equals(m.attachments[0].content), 'ticket QR PNG bytes preserved');assertSafe(html.includes('cid:ticket-1@cinema-booking.local'), 'ticket QR inline reference');}
   }
-  console.log('D11_MAILPIT_PASS: 4 synthetic SMTP messages; OTP, lookup OTP, QR attachment and cancellation template checked.');
+  console.log('D11_MAILPIT_PASS: 4 synthetic SMTP messages; mixed-case recipient, OTP, lookup OTP, QR attachment and cancellation template checked.');
 } catch {console.error(`D11 Mailpit smoke failed at ${stage}; no message content or provider error printed.`);process.exitCode=1;} finally {transport.close();}
