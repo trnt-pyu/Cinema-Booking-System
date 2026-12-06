@@ -35,7 +35,10 @@ jobs:
       - run: npm --prefix backend ci --no-audit --no-fund
       - name: D11 review regression (rate limit, status mapping and HTTP drain)
         working-directory: backend
-        run: node --test tests/d11-review.native.mjs
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          node --test tests/d11-review.native.mjs 2>&1 | tee ci-logs/d11-review.log
       - name: D11 actual receiver/SMTP/receipt and security regressions
         working-directory: backend
         env:
@@ -59,7 +62,7 @@ jobs:
         if: always()
         with:
           name: d11-notification-integration
-          path: backend/ci-logs/d11-notification.log
+          path: backend/ci-logs/d11-*.log
           if-no-files-found: error
   notification-compose:
     runs-on: ubuntu-latest

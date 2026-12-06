@@ -1,4 +1,4 @@
-import { setTimeout, clearTimeout } from 'node:timers';
+import { setTimeout, clearTimeout, setInterval, clearInterval } from 'node:timers';
 
 export const NOTIFICATION_SHUTDOWN_GRACE_MS = 30000;
 export function validateNotificationRateLimit(value) {
@@ -24,12 +24,16 @@ export function drainNotificationServer(server, graceMs = NOTIFICATION_SHUTDOWN_
   }
   return new Promise((resolve, reject) => {
     let forced = false;
+    // A request may become an idle keep-alive socket after server.close().
+    // Sweep idle connections while draining rather than waiting for the force deadline.
+    const sweep = setInterval(() => server.closeIdleConnections?.(), 25);
     const timer = setTimeout(() => {
       forced = true;
       server.closeAllConnections();
     }, graceMs);
     server.close(error => {
       clearTimeout(timer);
+      clearInterval(sweep);
       if (error && error.code !== 'ERR_SERVER_NOT_RUNNING') reject(error);
       else resolve(Object.freeze({ forced }));
     });
