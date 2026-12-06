@@ -269,7 +269,7 @@ async function lockAndValidateSeats(
   return rows;
 }
 
-async function calculateLockedTotals(trx, payload, rows) {
+export async function calculateLockedTotals(trx, payload, rows) {
   const prices = await trx('prices')
     .where({ showtime_id: payload.showtimeId })
     .whereIn('seat_type', [...new Set(rows.map((row) => row.seat_type))])
@@ -292,6 +292,7 @@ async function calculateLockedTotals(trx, payload, rows) {
     ]));
     const products = await trx('products')
       .whereIn('id', [...quantities.keys()])
+      .where('is_active', true)
       .orderBy('id', 'asc')
       .forUpdate()
       .select(['id', 'price_vnd']);
@@ -751,6 +752,7 @@ export class BookingRepository {
 
   async listProducts() {
     return this.db('products')
+      .where({ is_active: true })
       .orderBy('name', 'asc')
       .select(['id', 'name', 'price_vnd', 'image_url']);
   }

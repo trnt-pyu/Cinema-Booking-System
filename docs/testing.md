@@ -451,6 +451,21 @@ The V4 local-verification gate above is complete on merge commit `595a63980beaf9
 
 Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đạt; `npx vitest run` 170/170 (thêm 16 test, trước là 154); `npm run build` thành công. Kiểm tra độ nhạy: đổi tên tham số `cinemaId` của liên kết hoặc bỏ việc về trang 1 khi tìm kiếm thì test tương ứng fail, đã khôi phục. Chạy với backend và PostgreSQL 17 thật (14 rạp, 2 trang) bằng Chrome headless: 29/31 kiểm tra đạt ở lần chạy đầu. Một kiểm tra lỗi do script đếm trước khi danh sách tải xong (kiểm tra lại đúng cách: đạt, 9 thẻ). Một kiểm tra lỗi thật nằm ngoài A-10: ô lọc "Cụm rạp" ở `/movies` chỉ có 10 rạp đầu, nên rạp từ thứ 11 trở đi hiển thị "Tất cả rạp" (code của Role B, issue follow-up #115). Chi tiết, ảnh 360/768/1280 và giới hạn: [docs/evidence/A-10](evidence/A-10/README.md).
 
+### A-12 — Trang chia sẻ phim (SSR)
+
+- Mở URL trực tiếp, tải lại, gửi HEAD và kiểm tra trang HTML tiếng Việt, thẻ Open Graph/Twitter, canonical, áp phích, thông tin công khai và liên kết đặt vé khi tắt JavaScript.
+- Kiểm tra mã hóa ký tự trong nội dung và thuộc tính, URL áp phích không hợp lệ, xử lý mô tả trống, gộp khoảng trắng và cắt mô tả ở ranh giới ký tự Unicode.
+- Kiểm tra UUID không hợp lệ, phim không tồn tại và lỗi dịch vụ trả HTML chung với `no-store`. Nhật ký lỗi không chứa ID phim, URL hoặc thông báo lỗi gốc.
+- Kiểm tra Host giả mạo, cấu hình origin, Helmet, CSP, cache, proxy Vite và việc phản hồi không đặt cookie. Kiểm tra HTML 429/503 cùng `Retry-After` và `no-store`. Kiểm tra phim đã ngừng chiếu, ngày công chiếu kiểu `Date` và truy vấn phim không đọc suất chiếu.
+
+### A-12 — Query key, loader, định dạng và schema
+
+- Kiểm tra khóa truy vấn công khai và quản trị khác nhau với cùng tham số, cùng việc vô hiệu hóa cache công khai sau khi lưu rạp.
+- Mở `/cinemas` với tham số trang và từ khóa, kiểm tra loader nạp cache để trang dùng lại kết quả mà không gửi thêm yêu cầu. Thử trang không hợp lệ và lỗi API có nút thử lại.
+- Kiểm tra helper định dạng VND và ngày giờ Việt Nam, cùng nhãn truy cập “Đóng” của dialog.
+- Đối chiếu schema frontend/backend cho email, mật khẩu, mã xác thực, trường bắt buộc và độ dài. Kiểm tra UUID tham số đường dẫn tại schema backend. Kiểm tra lỗi API xuất hiện cạnh trường tương ứng.
+- Hủy hoặc xác nhận xóa rạp, xóa phòng và thay sơ đồ ghế hiện có. Kiểm tra yêu cầu API và việc trả focus về nút đã mở dialog khi hủy.
+
 ### A-13 — Flow 02 chạy trong unit test (không cần PostgreSQL)
 
 `backend/tests/auth.flow02.test.js` dùng cơ sở dữ liệu giả trong bộ nhớ để kiểm tra các trường hợp lỗi của Flow 02 mà trước đây chỉ có script tích hợp: mã sai (tài khoản vẫn chưa xác thực, mã đúng vẫn dùng được), mã hết hạn, mã đã dùng, email lạ trả cùng `INVALID_CODE` như mã sai, mã của tài khoản này không xác thực tài khoản khác, đăng nhập bị từ chối đến khi xác thực email, sai mật khẩu và email lạ trả cùng `UNAUTHORIZED`, và tài khoản chưa xác thực không lộ ra khi sai mật khẩu.
@@ -489,3 +504,13 @@ Kết quả (local, ngày 2026-12-06): trên `main` `b0d033c` cộng mã khôi p
 Kết quả (local, 2026-12-06, trên `main` đã có C-08 #129): frontend lint đạt; `npx vitest run` 273/273; `npm run build` thành công. Hợp đồng dữ liệu được kiểm tra bằng `BookingService.serializeBooking` thật của backend rồi đưa qua `normalizeBooking`: mọi trường hiển thị (mã đặt vé, trạng thái, tổng tiền, số ghế, phim, rạp, phòng, giờ chiếu, ghế, combo, thanh toán) đều đọc đúng. Lưu ý: API không trả `holdExpiresAt`, nên đơn chờ thanh toán không hiện hạn giữ chỗ.
 
 Kết quả trên Chrome thật (2026-12-06, chạy khi backend C-08 chưa có, **chưa chạy lại** với API thật): 17/17 kiểm tra đạt với đăng nhập, khôi phục phiên và route guard thật nhưng dữ liệu đặt vé giả ở tầng trình duyệt. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/account](evidence/A-11/account/README.md).
+---
+
+### B-10 — Quản trị Catalog Combo, Booking UI, Reports & TimeSlot (Issue #119)
+
+- **Backend Combo CRUD & Snapshot (`tests/product.admin.test.js`):** kiểm tra phân quyền `admin`-only (`401`/`403`), validate input (`400`), `Cache-Control: no-store`, chặn xóa combo đã có trong `booking_items` (`409 RESOURCE_IN_USE`), và `GET /api/v1/products` chỉ trả combo đang `is_active = true` đúng 4 trường contract C-05.
+- **Movie `timeSlot` & FK Guard (`tests/movie.test.js`):** kiểm tra `timeSlot` (`morning`/`afternoon`/`evening` theo `Asia/Ho_Chi_Minh`) kết hợp `showtimes.status = 'on_sale'` và chặn xóa phim đang có suất chiếu với `409 RESOURCE_IN_USE`.
+- **Reports Edge Case (`tests/report.test.js`):** kiểm tra `fromDate <= toDate`, fallback `tickets_sold = 0` khi thiếu `booking_seats`, và phân quyền `manager` theo `cinemaIds`.
+- **PostgreSQL Integration (`tests/integration/b10.catalog-report-check.mjs`):** kiểm tra migration `20261206000200_b10_product_catalog_fields.cjs` (up/down), sửa giá combo không đổi `booking_items.unit_price_vnd`, ẩn combo tắt bán khỏi Checkout (`404 PRODUCT_NOT_FOUND`), lọc phim `timeSlot`, `DELETE /movies/:id` trả `409`, và báo cáo chỉ cộng đơn `confirmed` trong phạm vi rạp được phân công.
+- **Frontend (`AdminCombosPage.test.jsx`, `AdminBookingsPage.test.jsx`, `admin.test.jsx`, `movies.test.jsx`):** kiểm tra CRUD combo + xử lý `409`, `/admin/bookings` (summary, bộ lọc, validate ngày, modal Booking Detail chỉ đọc không lộ PII/credentials, phạm vi Manager), Recharts trên `AdminReportsPage`, và bộ lọc `timeSlot` ở `/movies` + `/movies/:id`.
+- **Chi tiết & bước kiểm chứng thủ công:** [docs/evidence/B-10](evidence/B-10/README.md).

@@ -4,16 +4,16 @@ export function MovieFilters({
   cinemas = [],
   genres = ['Hành động', 'Tâm lý', 'Khoa học viễn tưởng', 'Hoạt hình', 'Gia đình', 'Hài hước'],
 }) {
-  const { status = '', genre = '', format = '', cinemaId = '', date = '' } = filters;
+  const { status = '', genre = '', format = '', cinemaId = '', date = '', timeSlot = '' } = filters;
 
-  const hasActiveFilters = Boolean(status || genre || format || cinemaId || date);
+  const hasActiveFilters = Boolean(status || genre || format || cinemaId || date || timeSlot);
 
   const handleStatusChange = (newStatus) => {
     onChange({ ...filters, status: newStatus, page: 1 });
   };
 
   const handleClearFilters = () => {
-    onChange({ status: '', genre: '', format: '', cinemaId: '', date: '', search: '', page: 1 });
+    onChange({ status: '', genre: '', format: '', cinemaId: '', date: '', timeSlot: '', search: '', page: 1 });
   };
 
   return (
@@ -71,7 +71,7 @@ export function MovieFilters({
       </div>
 
       {/* Dropdown Filters Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
         {/* Genre Filter */}
         <div>
           <label htmlFor="filter-genre" className="block font-semibold text-slate-700 mb-1">
@@ -142,6 +142,24 @@ export function MovieFilters({
             onChange={(e) => onChange({ ...filters, date: e.target.value, page: 1 })}
             className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
           />
+        </div>
+
+        {/* Time Slot Filter */}
+        <div>
+          <label htmlFor="filter-time-slot" className="block font-semibold text-slate-700 mb-1">
+            Khung giờ
+          </label>
+          <select
+            id="filter-time-slot"
+            value={timeSlot}
+            onChange={(e) => onChange({ ...filters, timeSlot: e.target.value, page: 1 })}
+            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+          >
+            <option value="">Tất cả khung giờ</option>
+            <option value="morning">Sáng (&lt; 12h)</option>
+            <option value="afternoon">Chiều (12h - 18h)</option>
+            <option value="evening">Tối (&gt;= 18h)</option>
+          </select>
         </div>
       </div>
     </div>
