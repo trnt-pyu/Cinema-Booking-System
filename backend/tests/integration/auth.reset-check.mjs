@@ -42,7 +42,7 @@ test('A-09 forgot password -> reset -> old credentials die, on PostgreSQL', asyn
   });
 
   assert.equal((await api('register').send({ email, password: oldPassword })).status, 202);
-  assert.equal((await api('verify-email').send({ email, code: codes.at(-1).code })).status, 200);
+  assert.equal((await api('verify-email').send({ email, password: oldPassword, code: codes.at(-1).code })).status, 200);
   assert.equal((await api('register').send({ email: unverifiedEmail, password: oldPassword })).status, 202);
   const { id: userId } = await db('users').where({ email }).first('id');
 
