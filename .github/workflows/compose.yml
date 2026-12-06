@@ -93,12 +93,21 @@ jobs:
           test "$cinemas_after" = "$cinemas_before"
           test "$seats_after" = "$seats_before"
 
+      - name: Verify D12 runtime authentication and secret exposure
+        id: d12-runtime-review
+        env:
+          D12_REVIEW_LOG_OUTPUT: evidence/compose-logs.txt
+        run: node backend/scripts/d12-runtime-smoke.mjs
+
       - name: Save Docker evidence
         if: always()
         run: |
           mkdir -p evidence
           docker compose ps -a > evidence/compose-ps.txt 2>&1 || true
-          docker compose logs --no-color --tail=300 > evidence/compose-logs.txt 2>&1 || true
+          # The runtime gate saves the exact scanned log snapshot, not a later unscanned capture.
+          if [ "${{ steps.d12-runtime-review.outcome }}" != "success" ] || [ ! -f evidence/compose-logs.txt ]; then
+            printf '%s\n' 'Service logs withheld: runtime credential-exposure gate did not pass.' > evidence/compose-logs.txt
+          fi
 
       - name: Upload evidence
         if: always()
