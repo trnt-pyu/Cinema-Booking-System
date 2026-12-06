@@ -3,7 +3,7 @@
 Tài liệu đặc tả toàn bộ giao diện lập trình ứng dụng (API) của hệ thống **Cinema Ticket Booking System** theo kiến trúc 3 dịch vụ Express (Core, Payment, Notification) được thống nhất tại mốc S-02.
 
 - **Base URL Public:** `/api/v1` (Frontend gọi qua Reverse Proxy / Vite Dev Proxy).
-- **Base URL Internal:** `/internal/v1` (Giao tiếp liên dịch vụ nội bộ, bảo mật bằng header `X-Internal-Api-Key`).
+- **Base URL Internal:** `/internal/v1` (Giao tiếp liên dịch vụ nội bộ; các endpoint Core/Payment đã triển khai yêu cầu `X-Internal-Api-Key` và `X-Internal-Service-Token` theo D-12 Phase 1; xem §1.4 và §3).
 - **Múi giờ chuẩn:** `Asia/Ho_Chi_Minh` (định dạng ISO-8601, e.g. `2026-11-15T19:30:00+07:00`).
 - **Đơn vị tiền tệ:** `VND` (số nguyên, e.g. `95000`).
 - **Định dạng định danh:** `UUIDv4`.
@@ -73,6 +73,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `400 Bad Request`   | `INVALID_JSON`                | Payload JSON gửi lên sai cú pháp, không parse được.                              |
 | `400 Bad Request`   | `INVALID_CODE`                | Mã xác thực email không đúng, hết hạn hoặc đã sử dụng.                             |
 | `401 Unauthorized`  | `UNAUTHORIZED`                | Thiếu hoặc JWT token hết hạn / không hợp lệ.                                       |
+| `401 Unauthorized` | `INVALID_SERVICE_TOKEN` | Thiếu hoặc sai service JWT Ed25519 (với receiver đã cấu hình và API key hợp lệ). |
 | `403 Forbidden`     | `EMAIL_NOT_VERIFIED`          | Tài khoản phải xác thực email trước khi đăng nhập.                                 |
 | `403 Forbidden`     | `FORBIDDEN_ORIGIN`            | Header `Origin`/`Referer` không khớp `FRONTEND_ORIGIN` trên endpoint Auth cookie.  |
 | `403 Forbidden`     | `FORBIDDEN_CINEMA_SCOPE`      | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
@@ -111,6 +112,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
 | `503 Unavailable`   | `AUTH_NOT_CONFIGURED`         | Dịch vụ xác thực chưa được cấu hình `AUTH_JWT_SECRET` phía máy chủ.                |
 | `503 Unavailable`   | `AUTH_UNAVAILABLE`            | Dịch vụ xác thực không khả dụng (chưa kết nối cơ sở dữ liệu).                      |
+| `503 Unavailable` | `INTERNAL_AUTH_UNAVAILABLE` | Cấu hình xác thực nội bộ hoặc service identity phía nhận không khả dụng; fail closed. |
 | `503 Unavailable`   | `AUTH_DATABASE_UNAVAILABLE`   | Không thể xác minh quyền tài khoản từ database (fail-closed).                      |
 | `503 Unavailable`   | `ADMIN_USER_DATABASE_UNAVAILABLE` | Không thể truy cập dữ liệu quản lý tài khoản (`/admin/users`).                 |
 | `503 Unavailable`   | `LOOKUP_UNAVAILABLE`          | Dịch vụ tra cứu vé OTP chưa cấu hình secret hoặc mailer.                           |
@@ -129,7 +131,8 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
    - `GET /users/me`: Staff/Manager nhận `cinemaIds` là toàn bộ phân công; `cinemaId` chỉ có giá trị khi đúng một rạp, còn lại là `null`. `GET /users/me` và `/admin/users` trả `Cache-Control: no-store`.
    - Với API hỗ trợ Guest/Customer, `optionalAuthenticate` chỉ cho Guest khi không có header Authorization. Header có token không hợp lệ, role/version đã thu hồi phải bị từ chối; lỗi database trả 503. `verifyAccessToken` chỉ kiểm tra token, không thay thế authorization trực tiếp từ database. Việc áp dụng vào Booking/Payment cần phối hợp Role C.
 2. **Giao tiếp nội bộ (Service $\rightarrow$ Service):**
-   - Header: `X-Internal-Api-Key: <INTERNAL_API_SECRET>`
+   - Header: `X-Internal-Api-Key: <INTERNAL_API_SECRET>`.
+   - D-12 Phase 1: cả ba endpoint Core/Payment đang triển khai yêu cầu thêm `X-Internal-Service-Token` (Ed25519/EdDSA, signed TTL ≤ 60 giây, scope/issuer/audience cố định). HMAC vẫn bắt buộc trên signed callbacks; Notification là phạm vi D-11 chưa triển khai.
    - Chỉ cho phép các dịch vụ Express nội bộ trong cụm Docker trao đổi với nhau.
 
 ---
@@ -365,7 +368,7 @@ Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tấ
 
 ## 3. Danh Mục Internal APIs (`/internal/v1/*`)
 
-Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt buộc** header: `X-Internal-Api-Key: <SECRET>`.
+Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt buộc** `X-Internal-Api-Key` và, đối với ba endpoint Core/Payment đang triển khai (payment-result, payment-access, refund), `X-Internal-Service-Token` theo [D-12 Phase 1](d12-service-auth.md). Các yêu cầu HMAC, timestamp, replay receipt và Idempotency-Key hiện có vẫn độc lập. Các endpoint Notification bên dưới chỉ là contract cho D-11, chưa được triển khai trong Phase 1.
 
 ### 3.1. `PATCH /internal/v1/bookings/:id/payment-result`
 
@@ -397,7 +400,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 - **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `payment-service`
 - **Mục đích:** Yêu cầu hoàn tiền khi khách hủy vé hợp lệ trước giờ chiếu $\ge 120$ phút.
-- **Xác thực:** Header `X-Internal-Api-Key` hợp lệ.
+- **Xác thực:** Header `X-Internal-Api-Key` hợp lệ và `X-Internal-Service-Token` với scope `payment:refund` (Core → Payment).
 - **Idempotency:** Bắt buộc gửi `Idempotency-Key: refund:<paymentId>`; `paymentId` phải là payment thuộc `bookingId` trong request. Payment Service lưu kết quả theo key. Gửi lại cùng key và cùng `paymentId`, `bookingId`, `amountVnd` trả cùng `refundId` và trạng thái hiện tại, không tạo refund lần hai. Cùng key nhưng payload khác trả `409 IDEMPOTENCY_CONFLICT`.
 - **Request Body:**
   ```json
@@ -516,6 +519,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Điều kiện mở bán:** Tạo hold chỉ thành công khi suất `on_sale` và `starts_at` lớn hơn thời gian PostgreSQL lúc kiểm tra. Các trạng thái khác hoặc suất đã đến giờ trả `409 SHOWTIME_NOT_OPEN`.
 - **Giới hạn giữ ghế:** Một Customer hoặc một guest email (không phân biệt chữ hoa/thường) chỉ được giữ tối đa 20 ghế có hold còn hiệu lực trên tất cả suất chiếu. Request vượt giới hạn trả `429 BOOKING_HOLD_LIMIT_EXCEEDED` và rollback toàn bộ; idempotent replay không tiêu thêm quota. Owner được khóa bằng PostgreSQL advisory transaction lock để các request đồng thời không vượt giới hạn. Đây là quota nghiệp vụ, không phải anti-abuse hoàn chỉnh: Guest có thể đổi email để tạo identity mới. Production phải bổ sung rate limit theo IP/proxy cho `POST /bookings` trong #98; không được xem quota email như hàng rào chống giữ hết phòng.
 - **Guest checkout token:** Response luôn có `guestCheckoutToken`: Guest nhận token scope `payment:process` gắn với `bookingId` và hết hạn không muộn hơn `holdExpiresAt`; token này cũng được dùng để hủy hold của chính booking. Customer nhận `null`. Token HMAC-SHA256 chứa `bookingId`, scope và hạn dùng (không chứa PII), được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` cấu hình giống nhau ở Core/Payment; không ghi token vào log, URL hoặc localStorage. Response tạo/hủy hold có `Cache-Control: no-store`.
+- **Khôi phục checkout trên client:** Không lưu Guest checkout token, thông tin liên hệ Guest hoặc JWT vào `sessionStorage`/`localStorage`. Nếu Guest tải lại trang, capability checkout không được khôi phục; lượt giữ ghế tự hết hạn sau tối đa 10 phút và Guest cần bắt đầu lại. Customer có thể tiếp tục đơn của chính mình sau khi xác thực lại: client chỉ lưu booking metadata, user ID và idempotency key trong sessionStorage, còn API vẫn xác minh ownership bằng JWT.
 - **Ghế đôi:** Khi payload chọn một ghế `seatType = couple`, client phải gửi cả hai ghế trong cặp thông qua `couplePairId`; server đối chiếu trong transaction và từ chối nếu thiếu.
 - **Giá:** `prices.amountVnd` là đơn giá của một ghế theo `seatType` trong suất chiếu; tổng tiền ghế bằng tổng đơn giá từng `seatId` đã chọn (do đó cặp `couple` tính cả hai ghế), cộng `booking_items.unitPriceVnd * quantity`. Client không gửi số tiền. Các hàng giá và sản phẩm được khóa trong transaction trước khi chụp giá; giá không hợp lệ trả `409 PRICE_INVALID`, tổng vượt PostgreSQL `integer` trả `409 BOOKING_AMOUNT_OUT_OF_RANGE`.
 - **Combo:** tối đa 20 phần tử, mỗi `productId` chỉ xuất hiện một lần (không phân biệt chữ hoa/thường); `quantity` là số nguyên từ 1 đến 10. Product trùng trả `400 VALIDATION_ERROR`.
@@ -659,3 +663,8 @@ Ví dụ `GET /api/v1/admin/bookings?page=1&limit=20&status=confirmed&sortBy=cre
 ### D-09 internal request correlation (V4 candidate)
 
 Payment sends a locally generated `X-Request-Id` and optional `X-Internal-Request-Id-Proof` bound by HMAC to the already signed internal envelope. Core retains a separate server-generated response ID; on valid API key, envelope and correlation proof, it records the verified upstream ID as `parentReqId`. Invalid or absent proof does not alter business authentication or replay semantics. See `docs/d09-security.md` for the exact metadata contract. Payment limits may also return 503 when the D-09 limiter is full, with Retry-After. Internal and public parser errors use 415 as applicable.
+
+
+### D-12 Phase 1 — service authentication
+
+See [D-12 service authentication](d12-service-auth.md) for the additive Ed25519 header and scope matrix. Existing API key, HMAC, event IDs and refund Idempotency-Key remain mandatory where previously required.

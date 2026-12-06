@@ -10,7 +10,7 @@ export function createSecurityLogger(stream, service = 'cinema-core') {
     level: process.env.NODE_ENV === 'test' && !stream ? 'silent' : 'info',
     base: { service },
     redact: {
-      paths: ['password', 'password_hash', 'token', 'accessToken', 'refreshToken', 'apiKey', 'secret', 'otp', 'code', 'email', 'qrCode', 'qrCodePayload', 'authorization', 'cookie', 'headers', 'body', 'query', 'req.headers', 'req.body', 'req.query', 'res.headers', 'res.body', '*.password', '*.password_hash', '*.accessToken', '*.refreshToken', '*.apiKey', '*.secret', '*.otp', '*.email', '*.qrCode', '*.qrCodePayload'],
+      paths: ['serviceToken', 'privateKey', 'D12_CORE_PRIVATE_KEY', 'D12_PAYMENT_PRIVATE_KEY', 'x-internal-service-token', '*.serviceToken', '*.privateKey', '*.x-internal-service-token', 'password', 'password_hash', 'token', 'accessToken', 'refreshToken', 'apiKey', 'secret', 'otp', 'code', 'email', 'qrCode', 'qrCodePayload', 'authorization', 'cookie', 'headers', 'body', 'query', 'req.headers', 'req.body', 'req.query', 'res.headers', 'res.body', '*.password', '*.password_hash', '*.accessToken', '*.refreshToken', '*.apiKey', '*.secret', '*.otp', '*.email', '*.qrCode', '*.qrCodePayload'],
       remove: true,
     },
     serializers: { err: () => ({ type: 'Error' }) },
