@@ -9,17 +9,21 @@ import { createPasswordResetSender } from '../src/modules/notification/email.sen
 // Records every query. `rows` maps a table to the row `first()` returns for it.
 function recordingDatabase(rows = {}) {
   const ops = [];
-  const chain = (table, filters = []) => ({
-    where: (...args) => chain(table, [...filters, args]),
-    forUpdate: () => chain(table, filters),
-    whereNull: (column) => chain(table, [...filters, [column, null]]),
-    first: async () => rows[table],
+  const reads = [];
+  const chain = (table, inTransaction, filters = [], locked = false) => ({
+    where: (...args) => chain(table, inTransaction, [...filters, args], locked),
+    forUpdate: () => chain(table, inTransaction, filters, true),
+    whereNull: (column) => chain(table, inTransaction, [...filters, [column, null]], locked),
+    first: async () => {
+      reads.push({ table, inTransaction, locked, filters });
+      return rows[table];
+    },
     update: async (values) => { ops.push({ table, op: 'update', filters, values }); return 1; },
     insert: async (values) => { ops.push({ table, op: 'insert', values }); return [1]; },
   });
-  const database = (table) => chain(table);
-  database.transaction = async (callback) => callback(Object.assign((table) => chain(table), { raw: (sql) => ({ raw: sql }) }));
-  return { database, ops };
+  const database = (table) => chain(table, false);
+  database.transaction = async (callback) => callback(Object.assign((table) => chain(table, true), { raw: (sql) => ({ raw: sql }) }));
+  return { database, ops, reads };
 }
 const options = { jwtSecret: 'test-secret', verificationCodePepper: 'test-pepper' };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -57,8 +61,8 @@ describe('requestPasswordReset (#109)', () => {
     expect(ops).toEqual([]);
   });
 
-  it('sends no second email inside the cooldown window', async () => {
-    const { database, ops } = recordingDatabase({
+  it('locks the user row before checking the cooldown', async () => {
+    const { database, ops, reads } = recordingDatabase({
       users: { id: 'u1', email_verified: true },
       password_reset_tokens: { id: 'recent' },
     });
@@ -69,6 +73,12 @@ describe('requestPasswordReset (#109)', () => {
     await tick();
     expect(sendPasswordReset).not.toHaveBeenCalled();
     expect(ops).toEqual([]);
+    expect(reads.map(({ table, locked, inTransaction }) => [table, locked, inTransaction])).toEqual([
+      ['users', false, false],
+      ['users', true, true],
+      ['password_reset_tokens', false, true],
+    ]);
+    expect(reads[1].filters).toEqual([[{ id: 'u1' }]]);
   });
 
   it('does not let a failing mailer change the answer', async () => {
@@ -99,10 +109,20 @@ describe('resetPassword (#109)', () => {
   });
 
   it('changes the password, bumps the authorization version and revokes every session', async () => {
-    const { database, ops } = recordingDatabase({ password_reset_tokens: { id: 't1', user_id: 'u1' } });
+    const { database, ops, reads } = recordingDatabase({
+      users: { id: 'u1' },
+      password_reset_tokens: { id: 't1', user_id: 'u1' },
+    });
     const service = createAuthService(database, options);
 
     await expect(service.resetPassword({ token, password: 'NewPassw0rd' })).resolves.toEqual({ passwordReset: true });
+
+    expect(reads.map(({ table, locked, inTransaction }) => [table, locked, inTransaction])).toEqual([
+      ['password_reset_tokens', false, true],
+      ['users', true, true],
+      ['password_reset_tokens', true, true],
+    ]);
+    expect(reads[1].filters).toEqual([[{ id: 'u1' }]]);
 
     const byTable = (table) => ops.filter((op) => op.table === table && op.op === 'update');
     const userUpdate = byTable('users')[0].values;

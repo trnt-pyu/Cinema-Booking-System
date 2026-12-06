@@ -258,33 +258,44 @@ export function createAuthService(database, options = {}) {
     // shortcut: fire-and-forget SMTP with no retry, add a queue when delivery must be guaranteed.
     async requestPasswordReset({ email }) {
       if (!sendPasswordReset) return { error: 'NOTIFICATION_UNAVAILABLE' };
-      const user = await database('users').where({ email }).first('id', 'email_verified');
-      if (!user || !user.email_verified) return { accepted: true };
-      const token = crypto.randomBytes(32).toString('base64url');
-      const issued = await database.transaction(async (trx) => {
+      const candidate = await database('users').where({ email }).first('id', 'email_verified');
+      if (!candidate?.email_verified) return { accepted: true };
+      const token = await database.transaction(async (trx) => {
+        const user = await trx('users').where({ id: candidate.id }).forUpdate().first('id', 'email_verified');
+        if (!user?.email_verified) return null;
+        const issuedAt = Date.now();
         const recent = await trx('password_reset_tokens')
           .where({ user_id: user.id })
-          .where('created_at', '>', new Date(Date.now() - PASSWORD_RESET_COOLDOWN_MS))
+          .where('created_at', '>', new Date(issuedAt - PASSWORD_RESET_COOLDOWN_MS))
           .first('id');
-        if (recent) return false;
+        if (recent) return null;
+        const newToken = crypto.randomBytes(32).toString('base64url');
         // Only the newest link works.
         await trx('password_reset_tokens').where({ user_id: user.id, used: false }).update({ used: true });
         await trx('password_reset_tokens').insert({
           user_id: user.id,
-          token_hash: hashVerificationCode(token, getVerificationPepper()),
-          expires_at: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+          token_hash: hashVerificationCode(newToken, getVerificationPepper()),
+          created_at: new Date(issuedAt),
+          expires_at: new Date(issuedAt + PASSWORD_RESET_TTL_MS),
         });
-        return true;
+        return newToken;
       });
-      if (issued) Promise.resolve().then(() => sendPasswordReset({ email, token })).catch(() => {});
+      if (token) Promise.resolve().then(() => sendPasswordReset({ email, token })).catch(() => {});
       return { accepted: true };
     },
 
     async resetPassword({ token, password }) {
       const passwordHash = await hashPassword(password);
+      const tokenHash = hashVerificationCode(token, getVerificationPepper());
       return database.transaction(async (trx) => {
+        // The lookup takes no row lock. Lock the user before claiming any token,
+        // matching issuance, then recheck validity in case another request won.
+        const candidate = await trx('password_reset_tokens').where({ token_hash: tokenHash }).first('user_id');
+        if (!candidate) return { error: 'INVALID_RESET_TOKEN' };
+        const user = await trx('users').where({ id: candidate.user_id }).forUpdate().first('id');
+        if (!user) return { error: 'INVALID_RESET_TOKEN' };
         const row = await trx('password_reset_tokens')
-          .where({ token_hash: hashVerificationCode(token, getVerificationPepper()), used: false })
+          .where({ user_id: user.id, token_hash: tokenHash, used: false })
           .where('expires_at', '>', new Date())
           .forUpdate()
           .first();

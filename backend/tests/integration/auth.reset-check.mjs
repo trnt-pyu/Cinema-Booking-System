@@ -17,7 +17,8 @@ const resets = [];
 const origin = 'http://localhost:5173';
 const cookieOf = (res) => res.headers['set-cookie'][0].split(';')[0];
 const JWT_SECRET = 'a09-ci-secret-not-real';
-const app = createApp({ database: db });
+// Let the concurrency regression reach the database past the fixture's single IP.
+const app = createApp({ database: db, securityOptions: { forgotPassword: { limit: 20 } } });
 app.locals.jwtSecret = JWT_SECRET;
 app.locals.authService = createAuthService(db, {
   jwtSecret: JWT_SECRET,
@@ -51,12 +52,13 @@ test('A-09 forgot password -> reset -> old credentials die, on PostgreSQL', asyn
   const oldCookie = cookieOf(session);
   assert.equal((await request(app).get('/api/v1/users/me').set('Authorization', `Bearer ${oldAccess}`)).status, 200);
 
-  await t.test('every email gets one answer; only a verified account is emailed, once per minute', async () => {
-    const known = await api('forgot-password').send({ email });
+  await t.test('ten concurrent requests issue one link and answer like unknown and unverified emails', async () => {
+    const concurrent = await Promise.all(Array.from({ length: 10 }, () => api('forgot-password').send({ email })));
+    const [known] = concurrent;
     const unknown = await api('forgot-password').send({ email: `nobody-${randomUUID()}@example.test` });
     const unverified = await api('forgot-password').send({ email: unverifiedEmail });
     await settle();
-    for (const response of [unknown, unverified]) {
+    for (const response of [...concurrent, unknown, unverified]) {
       assert.equal(response.status, known.status);
       assert.deepEqual(response.body, known.body);
     }
@@ -71,6 +73,8 @@ test('A-09 forgot password -> reset -> old credentials die, on PostgreSQL', asyn
 
     const stored = await db('password_reset_tokens').where({ user_id: userId });
     assert.equal(stored.length, 1);
+    assert.equal(stored[0].used, false);
+    assert.ok(stored[0].expires_at.getTime() > Date.now());
     assert.notEqual(stored[0].token_hash, resets[0].token);
     assert.ok(!JSON.stringify(stored).includes(resets[0].token));
   });
@@ -78,7 +82,7 @@ test('A-09 forgot password -> reset -> old credentials die, on PostgreSQL', asyn
   await t.test('a newer link replaces the older one', async () => {
     const first = resets.at(-1).token;
     await db('password_reset_tokens').where({ user_id: userId }).update({ created_at: new Date(Date.now() - 5 * 60 * 1000) });
-    await api('forgot-password').send({ email });
+    assert.equal((await api('forgot-password').send({ email })).status, 202);
     await settle();
     assert.equal(resets.length, 2);
     const second = resets.at(-1).token;
