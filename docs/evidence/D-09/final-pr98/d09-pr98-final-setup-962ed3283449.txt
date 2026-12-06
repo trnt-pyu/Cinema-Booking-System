@@ -1,0 +1,11 @@
+PR98 INDEPENDENT SETUP - TEST-ONLY REPAIR
+Original PR: 06dee4a6267665c17c22dbba8834aa844f73545f
+Main: 494ee4ed554fcb2d5edaca6913aba78767c9ba0a
+Foundation: 959258e1c271f24312ff1b85adb0e6647bb864e9
+Snapshot: feef1076a10a6dc0fbc9a398b221610f1290eb74
+Previous candidate tree: b5bd5bbf74e2301c41ea1a712fb7a9a583e3eb84
+Candidate tree: 74af2b659a3234730e166aca6ebbd548fef580f7
+Original setup: d09-pr98-final-setup-fcad190347e4.txt
+Repair report: d09-pr98-router-repair-962ed3283449.txt
+Repair SHA256: 4b89ebfe1031bf99902ad180e4989afd6c2b50393d8e10c388f18787ee779136
+PASS: PR98 FINAL CANDIDATE PREPARED (QA pending).

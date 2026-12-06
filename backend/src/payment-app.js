@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import {
-  logger as defaultLogger,
+  paymentLogger as defaultLogger,
   captureRouterErrors,
   requestLogging,
   safeErrorMetadata,

@@ -13,7 +13,8 @@ import {
   requireInternalApiKey,
   verifySignedEvent,
 } from '../../security/internal-security.js';
-import { logModuleError } from '../../config/security-logger.js';
+import { logModuleError, setVerifiedParentRequestId } from '../../config/security-logger.js';
+import { verifyRequestCorrelation } from '../../security/request-correlation.js';
 
 const paymentResultSchema = z.object({
   paymentId: z.uuid(),
@@ -101,6 +102,9 @@ export function requireInternalSignature(req, res, next) {
     if (event.source !== 'payment-service') {
       return sendError(res, 401, 'INVALID_INTERNAL_SOURCE', 'Internal event source is invalid.');
     }
+    const parentId = verifyRequestCorrelation(secret, req.get('X-Internal-Signature'),
+      req.get('X-Request-Id'), req.get('X-Internal-Request-Id-Proof'));
+    if (parentId) setVerifiedParentRequestId(req, parentId);
     req.verifiedInternalEvent = event;
     return next();
   } catch (error) {

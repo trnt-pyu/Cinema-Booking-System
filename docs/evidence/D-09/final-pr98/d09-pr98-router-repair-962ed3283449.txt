@@ -1,0 +1,161 @@
+Original tested tree: b5bd5bbf74e2301c41ea1a712fb7a9a583e3eb84
+Prior failed diagnostic: d09-router-diagnostic-1796006668194.txt
+Original setup: d09-pr98-final-setup-fcad190347e4.txt
+Change: bounded asynchronous waits in one C03 router test only; no production source changes.
+
+=== Install locked frontend dependencies ===
+
+added 250 packages in 34s
+
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+PASS: Install locked frontend dependencies
+
+=== Router integration tests with explicit waits ===
+
+> cinema-frontend@0.1.0 test:ci
+> vitest run src/app/router.integration.test.jsx --reporter=verbose
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/src/frontend[39m
+
+ [32m✓[39m src/app/router.integration.test.jsx[2m > [22mkeeps a verified ticket and QR data between lazy routes and discards it on reload[33m 879[2mms[22m[39m
+ [32m✓[39m src/app/router.integration.test.jsx[2m > [22mopens the real seat snapshot for the showtime selected on the movie page[33m 1680[2mms[22m[39m
+ [32m✓[39m src/app/router.integration.test.jsx[2m > [22mblocks started showtimes at render and click time and does not invent a price[32m 51[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m   Start at [22m 02:56:21
+[2m   Duration [22m 33.87s[2m (transform 1.67s, setup 0ms, import 11.02s, tests 2.61s, environment 18.80s)[22m
+
+
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+PASS: Router integration tests with explicit waits
+
+=== Full frontend lint, unit and production build ===
+
+> cinema-frontend@0.1.0 lint
+> eslint .
+
+
+> cinema-frontend@0.1.0 test:ci
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/src/frontend[39m
+
+ [32m✓[39m src/features/checkin/QrScanner.test.jsx [2m([22m[2m6 tests[22m[2m)[22m[33m 593[2mms[22m[39m
+ [32m✓[39m src/features/booking/SeatMap.test.jsx [2m([22m[2m18 tests[22m[2m)[22m[33m 1231[2mms[22m[39m
+     [33m[2m✓[22m[39m renders the supplied availability contract and disables held and sold seats [33m 359[2mms[22m[39m
+ [32m✓[39m src/features/booking/ShowtimeSeatMapPage.test.jsx [2m([22m[2m10 tests[22m[2m)[22m[33m 1127[2mms[22m[39m
+     [33m[2m✓[22m[39m loads the selected showtime and reconciles a couple when a refresh changes availability [33m 439[2mms[22m[39m
+ [32m✓[39m src/features/checkin/checkin.review.test.jsx [2m([22m[2m12 tests[22m[2m)[22m[33m 1534[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps selection and attendee page on check-in and manual refresh [33m 431[2mms[22m[39m
+ [32m✓[39m src/components/design-system.test.jsx [2m([22m[2m4 tests[22m[2m)[22m[32m 49[2mms[22m[39m
+ [32m✓[39m src/components/dialog.test.jsx [2m([22m[2m6 tests[22m[2m)[22m[33m 570[2mms[22m[39m
+     [33m[2m✓[22m[39m names and describes the dialog, traps focus and restores it on Escape [33m 340[2mms[22m[39m
+ [32m✓[39m src/features/checkin/checkin.api.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.session.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[32m 58[2mms[22m[39m
+ [32m✓[39m src/features/movies/movies.test.jsx [2m([22m[2m18 tests[22m[2m)[22m[33m 777[2mms[22m[39m
+       [33m[2m✓[22m[39m preserves close button right padding and accessible description on Trailer dialog with long title [33m 628[2mms[22m[39m
+ [32m✓[39m src/app/router.integration.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 5043[2mms[22m[39m
+   [33m[2m✓[22m[39m keeps a verified ticket and QR data between lazy routes and discards it on reload [33m 1029[2mms[22m[39m
+   [33m[2m✓[22m[39m opens the real seat snapshot for the showtime selected on the movie page [33m 3892[2mms[22m[39m
+ [32m✓[39m src/features/tickets/ticket.api.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m src/lib/format.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 78[2mms[22m[39m
+ [32m✓[39m src/features/admin/admin.test.jsx [2m([22m[2m25 tests[22m[2m)[22m[33m 3172[2mms[22m[39m
+       [33m[2m✓[22m[39m renders accessible DialogDescription and dvh sizing on all 4 Role B admin modals without Radix warnings [33m 1144[2mms[22m[39m
+       [33m[2m✓[22m[39m renders inline validation errors on AdminMoviesPage releaseDate and AdminShowtimesPage invalid inputs without crashing [33m 843[2mms[22m[39m
+       [33m[2m✓[22m[39m submits showtime startsAt as Asia/Ho_Chi_Minh (UTC+7) ISO even when browser timezone is UTC [33m 449[2mms[22m[39m
+ [32m✓[39m src/features/cinema/cinema.api.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.api.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 36[2mms[22m[39m
+ [32m✓[39m src/features/cinema/cinema.ui.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1507[2mms[22m[39m
+     [33m[2m✓[22m[39m creates a cinema through the API with the logged in bearer token [33m 652[2mms[22m[39m
+     [33m[2m✓[22m[39m confirms cinema deletion through the shared dialog [33m 397[2mms[22m[39m
+     [33m[2m✓[22m[39m creates a reciprocal couple pair in the seat layout [33m 454[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.ui.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 952[2mms[22m[39m
+ [32m✓[39m src/layouts/layouts.test.js [2m([22m[2m4 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m src/features/checkin/checkin.ui.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[32m 39[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.cookie-session.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[32m 80[2mms[22m[39m
+ [32m✓[39m src/features/tickets/ticket.routes.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[32m 144[2mms[22m[39m
+ [32m✓[39m src/features/movies/search.keyboard.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1377[2mms[22m[39m
+   [33m[2m✓[22m[39m keeps the active option visible and reopens on ArrowDown after Escape [33m 639[2mms[22m[39m
+   [33m[2m✓[22m[39m shows an error alert instead of empty state when autocomplete search fails [33m 343[2mms[22m[39m
+   [33m[2m✓[22m[39m omits aria-controls when autocomplete dropdown has no listbox options [33m 392[2mms[22m[39m
+ [32m✓[39m src/app/AppProviders.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[32m 173[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m23 passed[39m[22m[90m (23)[39m
+[2m      Tests [22m [1m[32m143 passed[39m[22m[90m (143)[39m
+[2m   Start at [22m 02:57:07
+[2m   Duration [22m 60.87s[2m (transform 11.63s, setup 0ms, import 206.02s, tests 18.62s, environment 217.41s)[22m
+
+
+> cinema-frontend@0.1.0 build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 2423 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                1.57 kB │ gzip:   0.81 kB
+dist/assets/index-IMZ5i9ru.css                59.44 kB │ gzip:  10.81 kB
+dist/assets/jsx-runtime-BZi9cxqW.js            0.43 kB │ gzip:   0.30 kB
+dist/assets/QueryClientProvider-D6aYd6Tw.js    0.45 kB │ gzip:   0.31 kB
+dist/assets/CinemaPlaceholder-LVTAv7k0.js      0.46 kB │ gzip:   0.35 kB
+dist/assets/rolldown-runtime-WkwZ5CU-.js       0.59 kB │ gzip:   0.36 kB
+dist/assets/EmptyState-DyOTMM4e.js             0.97 kB │ gzip:   0.59 kB
+dist/assets/select-XG2pGxxn.js                 0.97 kB │ gzip:   0.56 kB
+dist/assets/input-DrzUAsRh.js                  0.97 kB │ gzip:   0.56 kB
+dist/assets/card-PyoHcVg9.js                   1.13 kB │ gzip:   0.45 kB
+dist/assets/format-Db7CbIeE.js                 1.46 kB │ gzip:   0.70 kB
+dist/assets/SeatMapPreview-2hW5Rv8V.js         1.88 kB │ gzip:   0.92 kB
+dist/assets/table-ClEGPt7Y.js                  2.02 kB │ gzip:   0.78 kB
+dist/assets/useMutation-Cq2cUMfa.js            2.41 kB │ gzip:   1.01 kB
+dist/assets/TicketDetailPage-BgTuJCj-.js       3.00 kB │ gzip:   1.39 kB
+dist/assets/ShowtimeSeatMapPage-9hmVtmJO.js    3.61 kB │ gzip:   1.74 kB
+dist/assets/AdminPlaceholder-BNRl4KQ0.js       3.73 kB │ gzip:   1.21 kB
+dist/assets/TicketLookupPage-C4rwqnRX.js       4.25 kB │ gzip:   1.80 kB
+dist/assets/AuthPages-DB7QXM6c.js              4.89 kB │ gzip:   2.09 kB
+dist/assets/SeatMap-Ch-JVarU.js                6.37 kB │ gzip:   2.56 kB
+dist/assets/DashboardLayout-z0kdwm6C.js        7.10 kB │ gzip:   2.41 kB
+dist/assets/react-BbggMMhK.js                  7.87 kB │ gzip:   3.01 kB
+dist/assets/movie.api-BkQ5c2M0.js              8.64 kB │ gzip:   2.88 kB
+dist/assets/AdminPricesPage-DeYmoSmY.js       11.18 kB │ gzip:   3.07 kB
+dist/assets/CheckinPage-BdmsWtjO.js           11.30 kB │ gzip:   4.40 kB
+dist/assets/AdminCinemaPages-OQ5HE2cN.js      11.38 kB │ gzip:   3.86 kB
+dist/assets/MovieListPage-DFmkQEKL.js         11.42 kB │ gzip:   3.56 kB
+dist/assets/MovieDetailPage-BrRURxKk.js       12.06 kB │ gzip:   4.14 kB
+dist/assets/UiShowcase-Ckg3yFi0.js            14.45 kB │ gzip:   4.37 kB
+dist/assets/AdminReportsPage-C1_e8sda.js      15.05 kB │ gzip:   3.75 kB
+dist/assets/AdminMoviesPage-CQU8FVsL.js       17.27 kB │ gzip:   4.51 kB
+dist/assets/AdminShowtimesPage-DzFPy7fR.js    18.17 kB │ gzip:   4.84 kB
+dist/assets/dialog-DO__LDb1.js                41.02 kB │ gzip:  13.90 kB
+dist/assets/hooks-C8UCDd19.js                 74.22 kB │ gzip:  24.46 kB
+dist/assets/schemas-AacwmihZ.js              116.89 kB │ gzip:  35.65 kB
+dist/assets/jsQR-kj7P88W3.js                 129.98 kB │ gzip:  47.51 kB
+dist/assets/index-gUPPktGA.js                345.26 kB │ gzip: 107.52 kB
+
+✓ built in 6.77s
+
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+PASS: Full frontend lint, unit and production build
+Candidate tree: 74af2b659a3234730e166aca6ebbd548fef580f7
+PASS: Test-only patch staged; production source unchanged.
+PASS: ROUTER REPAIR VERIFIED.

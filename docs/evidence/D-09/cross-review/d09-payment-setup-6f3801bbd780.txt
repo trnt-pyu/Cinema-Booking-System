@@ -1,0 +1,11 @@
+PROVISIONAL LOCAL C06 CANDIDATE
+Foundation tree: 959258e1c271f24312ff1b85adb0e6647bb864e9
+Foundation snapshot: 7a373cb4db492b71d3fd1d804d474b9aa2beea85
+Main: 6b820aeae569f4bead49c3a02ee20e29a4e4fa9f
+Latest main at setup: 6b820aeae569f4bead49c3a02ee20e29a4e4fa9f
+C06: 7ee7d69d9e22f24a7837cb24fa417daf0dec9a40
+Candidate tree: 388a971d0224b60bc8510c3e536ba2f363b29cbc
+Deferred candidate-only documentation/env conflicts: none
+Contract approval: NOT VERIFIED
+PASS: PAYMENT CANDIDATE PREPARED (runtime QA pending)
+Original PR98 preserved; no branch commit/push/redeploy.

@@ -1,0 +1,66 @@
+D09 dependency probes (individual merge simulation, not runtime QA)
+Foundation tree: 959258e1c271f24312ff1b85adb0e6647bb864e9
+
+C06: 7ee7d69d9e22f24a7837cb24fa417daf0dec9a40
+Exit: 1
+bb58ed555a750bd3b6073046aa38175b12aa869d
+100644 62e081087615e4e5e87652536c661c2131d6c465 1	backend/package.json
+100644 f1e48b86c2b9835d9e4d8eec5f30fbed6066078c 2	backend/package.json
+100644 82d986bb49e62d887848cdf6a7ae10ae56ff53c5 3	backend/package.json
+
+Auto-merging backend/.env.example
+Auto-merging backend/package.json
+CONFLICT (content): Merge conflict in backend/package.json
+Auto-merging backend/src/app.js
+Auto-merging docs/architecture.md
+Auto-merging docs/openapi.yaml
+Auto-merging docs/testing.md
+
+
+A07: 0f3bf39f52ce52ec79660c09e73bace4ca72a8e9
+Exit: 1
+e7086a0151e7554cf2e3f947e96c52a6d2f9714d
+100644 62e081087615e4e5e87652536c661c2131d6c465 1	backend/package.json
+100644 f1e48b86c2b9835d9e4d8eec5f30fbed6066078c 2	backend/package.json
+100644 8b30eb4f85005f130830267d97dc3d214f48d8e0 3	backend/package.json
+100644 4c6324f5032a18e8afa4cef07ab7aa390788294d 1	backend/src/app.js
+100644 50c6ef8cc313e55af21aece4dc6f75d393cdeafd 2	backend/src/app.js
+100644 d37475fdafa4045d6e2e99c473374a53cfbafded 3	backend/src/app.js
+100644 26e4c1a9a86607086d275061048489fe584bcb86 1	backend/src/modules/auth/auth.service.js
+100644 91f0a70f42a683df318416703a7691c3c6cd889f 2	backend/src/modules/auth/auth.service.js
+100644 dae55732348b5619921046df771f7d9b58bdabea 3	backend/src/modules/auth/auth.service.js
+100644 9c56653145fcc2a73d3832d0be815db2ec06feb6 1	docs/decisions.md
+100644 2ad94dd772966e7b5a863effd7f66e65e6ead50f 2	docs/decisions.md
+100644 ecbc039e794e6fd015485a941691f4faaca38b14 3	docs/decisions.md
+
+Auto-merging backend/package.json
+CONFLICT (content): Merge conflict in backend/package.json
+Auto-merging backend/src/app.js
+CONFLICT (content): Merge conflict in backend/src/app.js
+Auto-merging backend/src/modules/auth/auth.routes.js
+Auto-merging backend/src/modules/auth/auth.service.js
+CONFLICT (content): Merge conflict in backend/src/modules/auth/auth.service.js
+Auto-merging backend/src/modules/report/report.controller.js
+Auto-merging backend/src/modules/report/report.service.js
+Auto-merging backend/src/modules/user/user.routes.js
+Auto-merging backend/tests/report.test.js
+Auto-merging backend/tests/user.profile.test.js
+Auto-merging docs/api-contract.md
+Auto-merging docs/decisions.md
+CONFLICT (content): Merge conflict in docs/decisions.md
+Auto-merging docs/openapi.yaml
+
+
+D08: c59800061ccb1b8cfa920d29455c01baf937f0f9
+Exit: 1
+976c65a3d27f096d7e6b02a1be6b0ef6bd07dba5
+100644 4c6324f5032a18e8afa4cef07ab7aa390788294d 1	backend/src/app.js
+100644 50c6ef8cc313e55af21aece4dc6f75d393cdeafd 2	backend/src/app.js
+100644 302b593a8e4c48fcb619e8ed3bc373a81622379e 3	backend/src/app.js
+
+Auto-merging README.md
+Auto-merging backend/src/app.js
+CONFLICT (content): Merge conflict in backend/src/app.js
+
+
+No branch commit, push, or deploy. Conflict probes do not prove integrated runtime.
