@@ -112,7 +112,7 @@ export function createAuthService(database, options = {}) {
     };
   }
 
-  async function deliverVerificationCode(trx, userId, email, previousTokens = []) {
+  async function deliverVerificationCode(trx, userId, email, issuedAt, previousTokens = []) {
     let code;
     let codeHash;
     do {
@@ -123,7 +123,8 @@ export function createAuthService(database, options = {}) {
     await trx('email_verification_tokens').insert({
       user_id: userId,
       code_hash: codeHash,
-      expires_at: new Date(Date.now() + VERIFICATION_CODE_TTL_MS),
+      created_at: new Date(issuedAt),
+      expires_at: new Date(issuedAt + VERIFICATION_CODE_TTL_MS),
     });
     try {
       await sendVerificationCode({ email, code });
@@ -148,9 +149,10 @@ export function createAuthService(database, options = {}) {
         }
         // Public sign-up must never touch credentials of an admin-created Staff/Manager/Admin account.
         if (user.role !== 'customer') return;
+        const issuedAt = Date.now();
         const recentTokens = await trx('email_verification_tokens')
           .where({ user_id: user.id })
-          .where('created_at', '>', new Date(Date.now() - VERIFICATION_CODE_TTL_MS))
+          .where('created_at', '>', new Date(issuedAt - VERIFICATION_CODE_TTL_MS))
           .limit(VERIFICATION_EMAIL_LIMIT)
           .select('code_hash');
         if (recentTokens.length >= VERIFICATION_EMAIL_LIMIT) return;
@@ -163,7 +165,7 @@ export function createAuthService(database, options = {}) {
           .where({ user_id: user.id, used: false })
           .update({ used: true })
           .returning('code_hash');
-        await deliverVerificationCode(trx, user.id, email, [...recentTokens, ...invalidated]);
+        await deliverVerificationCode(trx, user.id, email, issuedAt, [...recentTokens, ...invalidated]);
       });
     } catch (error) {
       if (error?.code === 'NOTIFICATION_UNAVAILABLE') return { error: 'NOTIFICATION_UNAVAILABLE' };
@@ -192,7 +194,8 @@ export function createAuthService(database, options = {}) {
           }
           await trx('staff_assignments').insert(cinemaIds.map((cinemaId) => ({ user_id: user.id, cinema_id: cinemaId, role })));
         }
-        await deliverVerificationCode(trx, user.id, email);
+        const issuedAt = Date.now();
+        await deliverVerificationCode(trx, user.id, email, issuedAt);
         return { userId: user.id };
       });
     } catch (error) {

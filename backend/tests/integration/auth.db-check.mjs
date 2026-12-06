@@ -142,4 +142,50 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
     const [, salt, digest] = user.password_hash.split('$');
     assert.equal(crypto.scryptSync('Attempt2Password', salt, 64).toString('hex'), digest);
   });
+
+  await t.test('the verification quota counts recent tokens for the same user, including used tokens', async () => {
+    const limited = `a03-window-${randomUUID()}@example.test`;
+    const other = `a03-other-${randomUUID()}@example.test`;
+    cleanup.push(limited, other);
+    const initialPasswordHash = 'initial-hash';
+    await db('users').insert([limited, other].map((email) => ({
+      email,
+      password_hash: initialPasswordHash,
+      role: 'customer',
+      email_verified: false,
+    })));
+    const { id } = await db('users').where({ email: limited }).first('id');
+    const { id: otherId } = await db('users').where({ email: other }).first('id');
+
+    const now = Date.now();
+    const old = new Date(now - 16 * 60 * 1000);
+    const recent = new Date(now - 60 * 1000);
+    await db('email_verification_tokens').insert([
+      ...Array(3).fill({ user_id: id, created_at: old, used: false }),
+      ...Array(2).fill({ user_id: id, created_at: recent, used: true }),
+      ...Array(3).fill({ user_id: otherId, created_at: recent, used: false }),
+    ].map((token) => ({
+      ...token,
+      code_hash: crypto.createHash('sha256').update(randomUUID()).digest('hex'),
+      expires_at: new Date(now + 60 * 1000),
+    })));
+
+    const service = app.locals.authService;
+    const before = delivered.length;
+    const tokens = () => db('email_verification_tokens').where({ user_id: id });
+    assert.equal((await tokens()).length, 5);
+    assert.deepEqual(await service.register({ email: limited, password }), { accepted: true });
+    assert.equal(delivered.length, before + 1);
+    assert.equal(delivered.at(-1).email, limited);
+    const { password_hash: replacementHash } = await db('users').where({ id }).first('password_hash');
+    const [, salt, digest] = replacementHash.split('$');
+    assert.equal(crypto.scryptSync(password, salt, 64).toString('hex'), digest);
+    assert.equal((await tokens()).length, 6);
+    assert.equal((await tokens().where('created_at', '>', new Date(now - 15 * 60 * 1000))).length, 3);
+
+    assert.deepEqual(await service.register({ email: limited, password: attackerPassword }), { accepted: true });
+    assert.equal(delivered.length, before + 1);
+    assert.equal((await db('users').where({ id }).first('password_hash')).password_hash, replacementHash);
+    assert.equal((await tokens()).length, 6);
+  });
 });

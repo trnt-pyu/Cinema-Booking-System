@@ -179,6 +179,8 @@ paths:
         Phản hồi giống hệt nhau dù email đã có tài khoản hay chưa (#110), để không dò được email đã đăng ký.
         Email mới nhận mã xác thực. Đăng ký lại email chưa xác thực thay mật khẩu và vô hiệu mã cũ
         khi gửi mã mới, tối đa 3 mã mỗi 15 phút. Email đã xác thực nhận thông báo và tài khoản không đổi.
+        Tài khoản Staff, Manager hoặc Admin chưa xác thực do Admin tạo vẫn nhận phản hồi 202 khi đăng ký lại,
+        nhưng mật khẩu và mã xác thực giữ nguyên, và không có email nào được gửi.
       security: []
       requestBody:
         required: true
