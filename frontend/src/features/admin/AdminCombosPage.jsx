@@ -138,7 +138,8 @@ export function AdminCombosPage() {
   const validate = () => {
     const errors = {};
     const trimmedName = formData.name.trim();
-    const parsedPrice = Number(formData.priceVnd);
+    const trimmedPrice = String(formData.priceVnd).trim();
+    const parsedPrice = Number(trimmedPrice);
     const trimmedImage = formData.imageUrl.trim();
 
     if (!trimmedName) {
@@ -147,7 +148,7 @@ export function AdminCombosPage() {
       errors.name = 'Tên combo tối đa 255 ký tự';
     }
 
-    if (formData.priceVnd === '' || !Number.isInteger(parsedPrice) || parsedPrice < 0) {
+    if (trimmedPrice === '' || !Number.isInteger(parsedPrice) || parsedPrice < 0) {
       errors.priceVnd = 'Giá bán phải là số nguyên không âm';
     } else if (parsedPrice > 2147483647) {
       errors.priceVnd = 'Giá bán vượt giới hạn cho phép';
@@ -159,6 +160,8 @@ export function AdminCombosPage() {
 
     if (trimmedImage && !isValidHttpUrl(trimmedImage)) {
       errors.imageUrl = 'URL hình ảnh phải bắt đầu bằng http:// hoặc https://';
+    } else if (trimmedImage.length > 500) {
+      errors.imageUrl = 'URL hình ảnh tối đa 500 ký tự';
     }
 
     setFormErrors(errors);
@@ -297,7 +300,7 @@ export function AdminCombosPage() {
                   <tr key={combo.productId} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4 max-w-sm">
                       <div className="flex items-start gap-3">
-                        {combo.imageUrl ? (
+                        {isValidHttpUrl(combo.imageUrl) ? (
                           <img
                             src={combo.imageUrl}
                             alt={combo.name}

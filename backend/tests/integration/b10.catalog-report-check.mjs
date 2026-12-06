@@ -15,7 +15,7 @@ import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
 const require = createRequire(import.meta.url);
 const productCatalogMigration = require(
-  '../../db/migrations/20261206000100_b10_product_catalog_fields.cjs',
+  '../../db/migrations/20261206000200_b10_product_catalog_fields.cjs',
 );
 
 const connection = process.env.TEST_DATABASE_URL;

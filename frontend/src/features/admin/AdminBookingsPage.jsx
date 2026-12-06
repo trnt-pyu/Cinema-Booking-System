@@ -269,7 +269,7 @@ export function AdminBookingsPage() {
       </div>
 
       {/* Content */}
-      {isLoading ? (
+      {!datesValid ? null : isLoading ? (
         <LoadingState message="Đang tải danh sách đơn đặt vé..." />
       ) : isError ? (
         <ErrorState
@@ -397,7 +397,7 @@ export function AdminBookingsPage() {
               </div>
               <div>Suất chiếu: {formatVietnamDateTime(selectedBooking.showtime?.startsAt)}</div>
               <div>
-                Khách hàng: {selectedBooking.customer?.displayName || 'Khách'}
+                Khách hàng: {selectedBooking.customer?.displayName || (selectedBooking.customer?.type === 'guest' ? 'Khách vãng lai' : 'Thành viên')}
                 {selectedBooking.customer?.emailMasked ? ` (${selectedBooking.customer.emailMasked})` : ''}
               </div>
             </div>

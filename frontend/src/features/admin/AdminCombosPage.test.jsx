@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -232,5 +232,46 @@ describe('AdminCombosPage', () => {
 
     const modalAlert = await within(dialog).findByRole('alert');
     expect(modalAlert.textContent).toContain('Tên combo không hợp lệ từ server.');
+  });
+
+  it('rejects whitespace-only priceVnd, >500-char imageUrl, and ignores non-http imageUrl in table', async () => {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            productId: 'ffffffff-ffff-4fff-8fff-fffffffffff2',
+            name: 'Combo Safe Img',
+            priceVnd: 59000,
+            imageUrl: 'javascript:alert(1)',
+            description: null,
+            isActive: true,
+            usedInBookings: 0,
+          },
+        ],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const user = userEvent.setup();
+    renderCombosPage();
+
+    expect(await screen.findByText('Combo Safe Img')).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Combo Safe Img' })).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: /\+ Thêm Combo Mới/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Tên combo/i), 'Combo Test');
+    const priceInput = within(dialog).getByLabelText(/Giá bán/i);
+    await user.clear(priceInput);
+    await user.type(priceInput, '   ');
+    fireEvent.change(within(dialog).getByLabelText(/URL hình ảnh/i), {
+      target: { value: `https://example.com/${'a'.repeat(500)}` },
+    });
+    await user.click(within(dialog).getByRole('button', { name: /Lưu Combo/i }));
+
+    expect(within(dialog).getByText('Giá bán phải là số nguyên không âm')).toBeTruthy();
+    expect(within(dialog).getByText('URL hình ảnh tối đa 500 ký tự')).toBeTruthy();
   });
 });

@@ -8,7 +8,7 @@ import {
   productIdParamSchema,
 } from '../src/modules/product/product.schema.js';
 import { ProductService } from '../src/modules/product/product.service.js';
-import { BookingRepository } from '../src/modules/booking/booking.repository.js';
+import { BookingRepository, calculateLockedTotals } from '../src/modules/booking/booking.repository.js';
 import { authTestDatabase, TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
 
 const adminAuth = bearer({ role: 'admin' });
@@ -290,5 +290,43 @@ describe('BookingRepository active product filtering', () => {
     const result = await repo.listProducts();
     expect(result).toHaveLength(1);
     expect(calls).toContainEqual(['where', { is_active: true }]);
+  });
+
+  it('rejects inactive combos with 404 PRODUCT_NOT_FOUND in calculateLockedTotals', async () => {
+    const calls = [];
+    const trx = (table) => {
+      calls.push(['from', table]);
+      if (table === 'prices') {
+        return {
+          where() { return this; },
+          whereIn() { return this; },
+          orderBy() { return this; },
+          forUpdate() { return this; },
+          select: async () => [{ seat_type: 'standard', price_vnd: 90000 }],
+        };
+      }
+      if (table === 'products') {
+        return {
+          whereIn(col, vals) { calls.push(['whereIn', col, vals]); return this; },
+          where(col, val) { calls.push(['where', col, val]); return this; },
+          orderBy() { return this; },
+          forUpdate() { return this; },
+          select: async () => [],
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    };
+
+    const payload = {
+      showtimeId: 'st-1',
+      combos: [{ productId: '11111111-1111-4111-8111-111111111111', quantity: 1 }],
+    };
+    const rows = [{ seat_id: 's1', seat_type: 'standard' }];
+
+    await expect(calculateLockedTotals(trx, payload, rows)).rejects.toMatchObject({
+      status: 404,
+      code: 'PRODUCT_NOT_FOUND',
+    });
+    expect(calls).toContainEqual(['where', 'is_active', true]);
   });
 });

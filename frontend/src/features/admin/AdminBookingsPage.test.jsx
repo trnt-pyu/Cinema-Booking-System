@@ -239,4 +239,43 @@ describe('AdminBookingsPage', () => {
     expect(await screen.findByText('BK-MGR-B')).toBeTruthy();
     expect(screen.queryByText('BK-MGR-A')).toBeNull();
   });
+
+  it('suppresses EmptyState when fromDate > toDate and uses Thành viên fallback in modal for registered users', async () => {
+    authFixture.user = { id: 'admin-1', role: 'admin', email: 'admin@example.test' };
+    authFixture.outletContext = { currentRole: 'admin', assignedCinemaId: '', assignedCinemaIds: [] };
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            bookingId: 'bk-reg-1',
+            referenceCode: 'BK-REG-1',
+            status: 'confirmed',
+            totalAmountVnd: 100000,
+            createdAt: '2026-12-01T10:00:00.000Z',
+            showtime: { movieTitle: 'Mai', cinemaName: 'CGV Vincom', roomName: 'Phòng 1', startsAt: '2026-12-01T12:00:00.000Z' },
+            customer: { type: 'registered', displayName: null, emailMasked: 'u***@test.com' },
+            seats: ['A1'],
+          },
+        ],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+        summary: { totalBookings: 1, confirmedRevenueVnd: 100000, byStatus: { pending: 0, confirmed: 1, cancelled: 0, expired: 0 } },
+      }),
+    })));
+
+    const user = userEvent.setup();
+    renderBookingsPage();
+
+    expect(await screen.findByText('BK-REG-1')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Chi tiết' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Khách hàng: Thành viên/)).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+
+    await user.type(screen.getByLabelText('Từ ngày'), '2026-12-10');
+    await user.type(screen.getByLabelText('Đến ngày'), '2026-12-01');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(/Không có booking phù hợp/i)).toBeNull();
+  });
 });

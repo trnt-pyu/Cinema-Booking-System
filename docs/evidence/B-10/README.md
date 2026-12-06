@@ -2,7 +2,7 @@
 
 ## 1. Phạm vi triển khai
 - **Combo bắp nước (`products`):**
-  - Migration `backend/db/migrations/20261206000100_b10_product_catalog_fields.cjs` bổ sung `description`, `is_active` (default `true`), `created_at`, `updated_at`.
+  - Migration `backend/db/migrations/20261206000200_b10_product_catalog_fields.cjs` bổ sung `description`, `is_active` (default `true`), `created_at`, `updated_at`.
   - Backend module `/api/v1/admin/products` (`GET/POST/PATCH/DELETE`, `admin`-only, `Cache-Control: no-store`, `DELETE` chặn `409 RESOURCE_IN_USE` nếu combo đã có trong `booking_items`).
   - `GET /api/v1/products` và `BookingRepository.calculateLockedTotals()` chỉ lấy combo `is_active = true`; giữ nguyên contract 4 trường và price snapshot của `booking_items`.
   - Frontend `/admin/combos` (`AdminCombosPage.jsx`) và mục sidebar **Combo Bắp Nước**.

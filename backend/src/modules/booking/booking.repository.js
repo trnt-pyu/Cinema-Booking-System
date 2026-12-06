@@ -269,7 +269,7 @@ async function lockAndValidateSeats(
   return rows;
 }
 
-async function calculateLockedTotals(trx, payload, rows) {
+export async function calculateLockedTotals(trx, payload, rows) {
   const prices = await trx('prices')
     .where({ showtime_id: payload.showtimeId })
     .whereIn('seat_type', [...new Set(rows.map((row) => row.seat_type))])

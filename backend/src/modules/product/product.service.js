@@ -62,10 +62,6 @@ export class ProductService {
   }
 
   async updateProduct(id, payload) {
-    const existing = await this.repo.findById(id);
-    if (!existing) {
-      throw new ProductError(404, 'RESOURCE_NOT_FOUND', 'Combo không tồn tại.');
-    }
     const updated = await this.repo.update(id, toProductDb(payload));
     if (!updated) {
       throw new ProductError(404, 'RESOURCE_NOT_FOUND', 'Combo không tồn tại.');
