@@ -13,8 +13,6 @@ const UUID = '11111111-1111-4111-8111-111111111111';
 // Documented but not served by the Core Service on this commit. An entry that starts to work fails
 // the "still missing" test below, so the list cannot go stale.
 const KNOWN_GAPS = {
-  'GET /api/v1/bookings/me': 'C-08 (issue #31, PR #129) has not merged',
-  'GET /api/v1/bookings/{referenceCode}': 'C-08 (issue #31, PR #129) has not merged',
   'POST /api/v1/bookings/{id}/cancel': 'C-10 (issue #120) is not implemented',
 };
 
