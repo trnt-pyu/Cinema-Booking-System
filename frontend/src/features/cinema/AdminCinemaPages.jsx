@@ -140,6 +140,8 @@ export function AdminCinemasPage() {
         setPage(page - 1);
       setEditing(null);
       invalidateCinemaQueries(client, cinemaLookupKeys.cinemas);
+      void client.invalidateQueries({ queryKey: ["cinemas-all"], exact: true });
+      void client.invalidateQueries({ queryKey: ["admin-users-cinemas"], exact: true });
     },
   });
   return (
@@ -251,7 +253,7 @@ function SeatEditor({ roomId, roomName, initial }) {
       ),
     onSuccess: () => {
       setError("");
-      invalidateCinemaQueries(client);
+      void client.invalidateQueries({ queryKey: adminCinemaKeys.seats(roomId) });
     },
   });
   const add = (pair) => {

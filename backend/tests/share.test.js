@@ -22,14 +22,16 @@ function setup(overrides = {}, { frontendOrigin = origin, ...options } = {}) {
     proxyEnv: { FRONTEND_ORIGIN: frontendOrigin },
     ...options,
   });
-  const getMovieDetail = vi.fn().mockResolvedValue({ data: { ...movie, ...overrides } });
-  app.set('movieService', { getMovieDetail });
-  return { app, getMovieDetail };
+  const result = { data: { ...movie, ...overrides } };
+  const getMovieInfo = vi.fn().mockResolvedValue(result);
+  const getMovieDetail = vi.fn().mockResolvedValue(result);
+  app.set('movieService', { getMovieInfo, getMovieDetail });
+  return { app, getMovieInfo, getMovieDetail };
 }
 
 describe('GET /share/movies/:id', () => {
   it('serves complete Vietnamese HTML with metadata, public facts and a SPA link', async () => {
-    const { app, getMovieDetail } = setup();
+    const { app, getMovieInfo } = setup();
     const response = await request(app).get(path).set('Origin', origin).expect(200)
       .expect('Content-Type', 'text/html; charset=utf-8')
       .expect('Cache-Control', 'public, max-age=60')
@@ -62,7 +64,45 @@ describe('GET /share/movies/:id', () => {
     expect(headers['content-security-policy']).toContain("img-src 'self' data: https:");
     const api = await request(app).get('/api/v1/health').expect(200);
     expect(api.headers['content-security-policy']).toContain("img-src 'self' data:;");
-    expect(getMovieDetail).toHaveBeenCalledExactlyOnceWith(id);
+    expect(getMovieInfo).toHaveBeenCalledExactlyOnceWith(id);
+  });
+
+  it('loads an ended movie and formats its database Date without querying showtimes', async () => {
+    const first = vi.fn().mockResolvedValue({
+      id, title: movie.title, status: 'ended',
+      release_date: new Date('2026-12-05T18:00:00Z'),
+    });
+    const where = vi.fn().mockReturnValue({ first });
+    const database = vi.fn().mockReturnValue({ where });
+    const app = createApp({ database, proxyEnv: { FRONTEND_ORIGIN: origin } });
+
+    const { text } = await request(app).get(path).expect(200);
+    expect(text).toContain('<dd>Đã ngừng chiếu</dd>');
+    expect(text).toContain('<dd>2026-12-06</dd>');
+    expect(database).toHaveBeenCalledExactlyOnceWith('movies');
+    expect(where).toHaveBeenCalledExactlyOnceWith({ id });
+    expect(first).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds HTTPS posters to a custom share CSP and preserves the API policy', async () => {
+    const { app } = setup({}, {
+      helmetOptions: { contentSecurityPolicy: { directives: { 'img-src': ["'self'"], frameAncestors: ["'none'"] } } },
+    });
+    const share = await request(app).get(path).expect(200);
+    const api = await request(app).get('/api/v1/health').expect(200);
+    expect(share.headers['content-security-policy']).toContain("img-src 'self' https:");
+    expect(share.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(api.headers['content-security-policy']).toMatch(/img-src 'self'(?:;|$)/);
+  });
+
+  it('returns HTML with retry headers when the share limiter runs out of IP buckets', async () => {
+    const { app } = setup({}, { securityOptions: { share: { maxKeys: 1, now: () => 0 } } });
+    app.set('trust proxy', ['loopback']);
+    await request(app).get(path).set('X-Forwarded-For', '192.0.2.1').expect(200);
+    const { text } = await request(app).get(path).set('X-Forwarded-For', '192.0.2.2')
+      .expect(503).expect('Content-Type', 'text/html; charset=utf-8')
+      .expect('Cache-Control', 'no-store').expect('Retry-After', '1');
+    expect(text).toContain('Dịch vụ tạm thời quá tải.');
   });
 
   it('escapes movie text and quoted attributes without producing event handlers', async () => {
@@ -99,17 +139,17 @@ describe('GET /share/movies/:id', () => {
   });
 
   it.each(['invalid-id', '%ZZ'])('returns generic 400 HTML for %s', async invalid => {
-    const { app, getMovieDetail } = setup();
+    const { app, getMovieInfo } = setup();
     const { text } = await request(app).get(`/share/movies/${invalid}`)
       .expect(400).expect('Content-Type', 'text/html; charset=utf-8').expect('Cache-Control', 'no-store');
     expect(text).toContain('Mã phim không hợp lệ.');
     expect(text).not.toContain(invalid);
-    expect(getMovieDetail).not.toHaveBeenCalled();
+    expect(getMovieInfo).not.toHaveBeenCalled();
   });
 
   it('returns generic 404 HTML for a missing movie', async () => {
-    const { app, getMovieDetail } = setup();
-    getMovieDetail.mockRejectedValue(Object.assign(new Error('private missing movie detail'), { status: 404 }));
+    const { app, getMovieInfo } = setup();
+    getMovieInfo.mockRejectedValue(Object.assign(new Error('private missing movie detail'), { status: 404 }));
     const { text } = await request(app).get(path)
       .expect(404).expect('Content-Type', 'text/html; charset=utf-8').expect('Cache-Control', 'no-store');
     expect(text).toContain('Không tìm thấy phim.');
@@ -121,8 +161,8 @@ describe('GET /share/movies/:id', () => {
     const logger = createSecurityLogger(new Writable({
       write(chunk, _encoding, done) { lines.push(chunk.toString()); done(); },
     }));
-    const { app, getMovieDetail } = setup({}, { logger });
-    getMovieDetail.mockRejectedValue(new Error('private exception details'));
+    const { app, getMovieInfo } = setup({}, { logger });
+    getMovieInfo.mockRejectedValue(new Error('private exception details'));
     const { text } = await request(app).get(`${path}?private-query-marker=yes`)
       .set('X-Request-Id', 'private-request-marker')
       .expect(500).expect('Content-Type', 'text/html; charset=utf-8').expect('Cache-Control', 'no-store');
@@ -152,11 +192,17 @@ describe('GET /share/movies/:id', () => {
   });
 
   it('uses a separate share limit before the API middleware', async () => {
-    const { app, getMovieDetail } = setup({}, { securityOptions: { api: { limit: 1 }, share: { limit: 1 } } });
+    const { app, getMovieInfo, getMovieDetail } = setup({}, { securityOptions: { api: { limit: 1 }, share: { limit: 1 } } });
     await request(app).get(path).set('Content-Type', 'application/json').send('{').expect(200);
-    await request(app).get(path).expect(429).expect('Cache-Control', 'no-store');
+    for (const url of [path, '/share/health', '/share/ready']) {
+      const { text } = await request(app).get(url).expect(429)
+        .expect('Content-Type', 'text/html; charset=utf-8')
+        .expect('Cache-Control', 'no-store').expect('Retry-After', /^\d+$/);
+      expect(text).toContain('Quá nhiều yêu cầu');
+    }
     await request(app).get(`/api/v1/movies/${id}`).expect(200);
-    expect(getMovieDetail).toHaveBeenCalledTimes(2);
+    expect(getMovieInfo).toHaveBeenCalledExactlyOnceWith(id);
+    expect(getMovieDetail).toHaveBeenCalledExactlyOnceWith(id);
   });
 });
 

@@ -13,7 +13,7 @@ Kiểm tra thêm bằng `curl` trên cổng 3000: 200 có `Cache-Control: public
 Ảnh: [share-nojs-360.png](share-nojs-360.png), [share-hostile-360.png](share-hostile-360.png).
 
 ## Chưa kiểm tra
-Staging (cần Role D sửa deploy), HTTPS, Firefox/Safari, trình đọc màn hình, bộ xem trước của mạng xã hội, số đo CSR/SSR (script `scripts/perf/csr-ssr.mjs` mới được kiểm tra bằng `--self-test`, chưa chạy với máy chủ thật).
+Staging (cần Role D sửa deploy), HTTPS, Firefox/Safari, trình đọc màn hình, bộ xem trước của mạng xã hội.
 
 ## Đo CSR so với SSR (cùng một phim, cùng một máy)
 Chạy `scripts/perf/csr-ssr.mjs` (xem [scripts/perf/README.md](../../../../scripts/perf/README.md)) với bản build production của frontend (`vite preview`, proxy `/api` và `/share` tới backend local), Chrome mới cho mỗi lần chạy (không có cache). Số liệu thô: [csr-ssr-local.json](csr-ssr-local.json) (10 lần, không giới hạn) và [csr-ssr-local-throttled.json](csr-ssr-local-throttled.json) (5 lần, CPU chậm 4 lần, mạng Fast 3G).

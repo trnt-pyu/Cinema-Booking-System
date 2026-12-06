@@ -405,7 +405,7 @@ Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đ�
 - Mở URL trực tiếp, tải lại, gửi HEAD và kiểm tra trang HTML tiếng Việt, thẻ Open Graph/Twitter, canonical, áp phích, thông tin công khai và liên kết đặt vé khi tắt JavaScript.
 - Kiểm tra mã hóa ký tự trong nội dung và thuộc tính, URL áp phích không hợp lệ, xử lý mô tả trống, gộp khoảng trắng và cắt mô tả ở ranh giới ký tự Unicode.
 - Kiểm tra UUID không hợp lệ, phim không tồn tại và lỗi dịch vụ trả HTML chung với `no-store`. Nhật ký lỗi không chứa ID phim, URL hoặc thông báo lỗi gốc.
-- Kiểm tra header Host giả mạo, cấu hình origin, Helmet, CSP, cache, giới hạn lưu lượng, proxy Vite và việc phản hồi không đặt cookie.
+- Kiểm tra Host giả mạo, cấu hình origin, Helmet, CSP, cache, proxy Vite và việc phản hồi không đặt cookie. Kiểm tra HTML 429/503 cùng `Retry-After` và `no-store`. Kiểm tra phim đã ngừng chiếu, ngày công chiếu kiểu `Date` và truy vấn phim không đọc suất chiếu.
 
 ### A-12 — Query key, loader, định dạng và schema
 

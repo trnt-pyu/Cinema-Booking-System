@@ -63,7 +63,7 @@ const statusLabels = new Map([
 export function renderMovieSharePage(movie, { origin } = {}) {
   const title = escapeHtml(movie.title);
   const description = escapeHtml(truncateDescription(movie.description));
-  const id = escapeHtml(encodeURIComponent(movie.id));
+  const id = encodeURIComponent(movie.id);
   const poster = httpsUrl(movie.posterUrl);
   const trustedOrigin = shareOrigin(origin);
   const canonical = trustedOrigin && escapeHtml(`${trustedOrigin}/share/movies/${id}`);
@@ -102,7 +102,7 @@ ${description ? `<p>${description}</p>` : ''}
 <dl>
 ${facts}
 </dl>
-<a href="/movies/${id}">Xem phim và đặt vé</a>`);
+<a href="/movies/${escapeHtml(id)}">Xem phim và đặt vé</a>`);
 }
 
 export function renderShareErrorPage(message) {

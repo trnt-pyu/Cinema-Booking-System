@@ -1,5 +1,5 @@
 import { logModuleError } from '../../config/security-logger.js';
-import { getService } from '../movie/movie.controller.js';
+import { getMovieService } from '../movie/movie.service-provider.js';
 import { movieIdParamSchema } from '../movie/movie.schema.js';
 import { renderMovieSharePage, renderShareErrorPage } from './share.render.js';
 
@@ -15,7 +15,7 @@ export async function getMovieShareHandler(req, res) {
   const params = movieIdParamSchema.safeParse(req.params);
   if (!params.success) return invalidId(res);
 
-  const { data } = await getService(req).getMovieDetail(params.data.id);
+  const { data } = await getMovieService(req.app).getMovieInfo(params.data.id);
   const html = renderMovieSharePage(data, { origin: req.app.get('shareOrigin') });
   return res.set('Cache-Control', 'public, max-age=60').type('html').send(html);
 }

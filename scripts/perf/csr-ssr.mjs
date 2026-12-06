@@ -208,12 +208,17 @@ async function benchmark(options) {
     target.htmlContainsTitle = html.includes(title) || html.includes(escapeHtml(title));
   }
 
-  const modulePath = process.env.PLAYWRIGHT_CORE || '/home/than/node_modules/playwright-core/index.mjs';
-  const { chromium } = await import(pathToFileURL(resolve(modulePath)).href);
+  const modulePath = process.env.PLAYWRIGHT_CORE_PATH || process.env.PLAYWRIGHT_CORE;
+  const { chromium } = await import(modulePath ? pathToFileURL(resolve(modulePath)).href : 'playwright-core')
+    .catch(error => {
+      throw new Error('Could not load Playwright Core. Set PLAYWRIGHT_CORE_PATH to its entry point or make playwright-core available to Node.', { cause: error });
+    });
   const browser = await chromium.launch({
-    executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome',
+    executablePath: process.env.CHROME_PATH || undefined,
     headless: true,
     args: ['--no-sandbox'],
+  }).catch(error => {
+    throw new Error(`Could not launch Chromium. Set CHROME_PATH to a working Chrome executable or use Playwright-managed Chromium. ${error.message}`, { cause: error });
   });
   const environment = {
     nodeVersion: process.version,

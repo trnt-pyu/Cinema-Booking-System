@@ -9,6 +9,7 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { userRouter } from './modules/user/user.routes.js';
 import { adminUserRouter } from './modules/user/admin-user.routes.js';
 import { cinemaRouter } from './modules/cinema/cinema.routes.js';
+import { renderShareErrorPage } from './modules/share/share.render.js';
 import { createShareRouter } from './modules/share/share.routes.js';
 import { movieRouter } from './modules/movie/movie.routes.js';
 import { showtimeRouter } from './modules/showtime/showtime.routes.js';
@@ -33,11 +34,16 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   app.use(requestLogging(logger));
   // Staging supplies its own outer Helmet policy; all other callers retain defaults.
   if (helmetOptions !== false) app.use(helmet(helmetOptions));
-  app.set('shareOrigin', proxyEnv.FRONTEND_ORIGIN);
-  app.use('/share', coreApiLimiter(securityOptions.share));
-  const useDefaultCsp = helmetOptions !== false &&
-    (helmetOptions?.contentSecurityPolicy === undefined || helmetOptions.contentSecurityPolicy === true);
-  app.use(captureRouterErrors(createShareRouter({ useDefaultCsp }), ''));
+  const origin = trustedOrigin(proxyEnv);
+  app.set('shareOrigin', proxyEnv.FRONTEND_ORIGIN ? origin : undefined);
+  app.use('/share', createRateLimiter({
+    limit: 600,
+    windowMs: 60000,
+    ...securityOptions.share,
+    handler: (res, status, { message }) => res.status(status).type('html').send(renderShareErrorPage(message)),
+  }));
+  const contentSecurityPolicy = helmetOptions === false ? false : helmetOptions?.contentSecurityPolicy;
+  app.use(captureRouterErrors(createShareRouter({ contentSecurityPolicy }), ''));
   // D-07 cache policy must also cover requests rejected before route authentication.
   app.use([
     '/api/v1/tickets/check-in',
@@ -46,7 +52,7 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   ], checkinNoStore);
   app.use(['/api/v1/admin/users', '/api/v1/users/me'], (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   app.use((_req, res, next) => { res.vary('Origin'); next(); });
-  app.use(cors(corsOptions(trustedOrigin(proxyEnv))));
+  app.use(cors(corsOptions(origin)));
   app.use('/api/v1/auth', publicAuthGate(proxy));
   app.use('/api/v1', coreApiLimiter(securityOptions.api));
   const loginLimit = createRateLimiter({ limit: 30, windowMs: 15 * 60 * 1000, ...securityOptions.login });
