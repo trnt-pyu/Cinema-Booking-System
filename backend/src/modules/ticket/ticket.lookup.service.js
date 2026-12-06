@@ -54,7 +54,7 @@ export async function applyCancellationVerificationRateLimits(
 
 export async function verifyCancellationChallenge(
   trx,
-  { lookupId, code, bookingId, guestEmail, secret },
+  { lookupId, code, bookingId, guestEmail, secret, cancellationIntentId = null },
 ) {
   assertSecret(secret);
   const challenge = await trx('ticket_lookup_challenges')
@@ -64,10 +64,9 @@ export async function verifyCancellationChallenge(
   if (
     !challenge
     || challenge.booking_id !== bookingId
-    || challenge.used_at
     || challenge.attempts >= 5
     || challenge.delivery_email?.toLowerCase() !== String(guestEmail || '').toLowerCase()
-    || new Date(challenge.expires_at).getTime() <= Date.now()
+    || (!challenge.used_at && new Date(challenge.expires_at).getTime() <= Date.now())
   ) {
     return false;
   }
@@ -78,7 +77,11 @@ export async function verifyCancellationChallenge(
       .increment('attempts', 1);
     return false;
   }
-  return true;
+  if (!challenge.used_at) return true;
+  return Boolean(
+    cancellationIntentId
+    && challenge.cancellation_intent_id === cancellationIntentId,
+  );
 }
 
 async function loadBooking(db, referenceCode, email) {

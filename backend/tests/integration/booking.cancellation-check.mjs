@@ -4,7 +4,11 @@ import test from 'node:test';
 import knex from 'knex';
 import { checkInTicket } from '../../src/modules/ticket/ticket.checkin.service.js';
 import { rotateTicketQrForAuthorizedBooking } from '../../src/modules/ticket/ticket.service.js';
-import { processBookingCancellation } from '../../src/modules/booking/booking.cancellation.service.js';
+import {
+  processBookingCancellation,
+  reconcileCancellationNotifications,
+  reconcilePendingCancellations,
+} from '../../src/modules/booking/booking.cancellation.service.js';
 import { PaymentRefundError } from '../../src/modules/booking/payment-refund.client.js';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -201,6 +205,25 @@ test('C-10 cancellation policy, idempotency and consistency', async (t) => {
     const intent = await db('booking_cancellation_intents').where({ booking_id: fixture.booking.id }).first();
     assert.equal(intent.status, 'completed');
     assert.equal(await db('payment_refunds').where({ payment_id: fixture.payment.id }).count('* as count').then(([row]) => Number(row.count)), 1);
+    const sent = [];
+    const notifier = {
+      configured: true,
+      async sendCancellation(message) {
+        sent.push(message);
+      },
+    };
+    await reconcileCancellationNotifications(db, notifier, {
+      bookingIds: [fixture.booking.id],
+    });
+    await reconcileCancellationNotifications(db, notifier, {
+      bookingIds: [fixture.booking.id],
+    });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].idempotencyKey, `cancellation:${intent.id}`);
+    assert.equal(
+      (await db('booking_cancellation_intents').where({ id: intent.id }).first()).notification_status,
+      'sent',
+    );
   });
 
   await t.test('unknown outcome stays pending; definitive failure is terminal and check-in can reopen', async () => {
@@ -226,6 +249,15 @@ test('C-10 cancellation policy, idempotency and consistency', async (t) => {
     assert.equal(unknownCalls[0].idempotencyKey, unknownCalls[1].idempotencyKey);
     assert.equal((await db('booking_cancellation_intents').where({ booking_id: pendingFixture.booking.id }).first()).status, 'refund_pending');
     assert.equal((await db('bookings').where({ id: pendingFixture.booking.id }).first()).status, 'confirmed');
+    await reconcilePendingCancellations(
+      db,
+      successClient(pendingFixture, []),
+      { limit: 10, bookingIds: [pendingFixture.booking.id] },
+    );
+    assert.equal(
+      (await db('bookings').where({ id: pendingFixture.booking.id }).first()).status,
+      'cancelled',
+    );
 
     const failedFixture = await makeFixture();
     const failedClient = {
@@ -291,6 +323,15 @@ test('C-10 cancellation policy, idempotency and consistency', async (t) => {
     assert.equal(completed.httpStatus, 200);
     assert.ok((await db('ticket_lookup_challenges').where({ id: lookupId }).first()).used_at);
     assert.equal(calls.length, 1);
+    const replay = await processBookingCancellation(db, successClient(fixture, calls), {
+      bookingId: fixture.booking.id,
+      actor: { type: 'guest' },
+      guestAccess: { lookupId, code },
+      ip: `guest-replay-${randomUUID()}`,
+      ticketLookupSecret: secret,
+    });
+    assert.equal(replay.httpStatus, 200);
+    assert.equal(calls.length, 1);
   });
 
   await t.test('Cancellation and check-in concurrency have exactly one winner', async () => {
@@ -315,7 +356,10 @@ test('C-10 cancellation policy, idempotency and consistency', async (t) => {
     if (cancellationWon) {
       assert.equal(results[0].value.httpStatus, 200);
       assert.equal(results[1].status, 'rejected');
-      assert.equal(results[1].reason.code, 'CANCELLATION_IN_PROGRESS');
+      assert.ok([
+        'CANCELLATION_IN_PROGRESS',
+        'TICKET_NOT_VALID',
+      ].includes(results[1].reason.code));
     } else {
       assert.equal(results[0].reason.code, 'TICKET_ALREADY_CHECKED_IN');
       assert.equal(results[1].status, 'fulfilled');

@@ -87,11 +87,13 @@ Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, 
   node --test backend/tests/integration/booking.cancellation-check.mjs
   ```
 
-- **Evidence C-10 trên workspace hiện tại:** full backend Vitest **375/375 PASS**;
-  full frontend Vitest **181/181 PASS**; production frontend build **PASS**; ESLint của
+- **Evidence C-10 trên workspace hiện tại:** full backend Vitest **417/417 PASS**;
+  full frontend Vitest **227/227 PASS**; production frontend build **PASS**; ESLint của
   backend/frontend cancellation files **PASS**. PostgreSQL integration chưa được chạy
   vì workspace này không có `TEST_DATABASE_URL`; Docker daemon cũng không khả dụng.
   Playwright E2E và Mailpit nhận mail chưa được claim là PASS.
+- PostgreSQL suite còn kiểm tra reconciliation/refund recovery, notification retry
+  và Guest replay cùng challenge đã được bind với cancellation intent.
 
 ### 2.5. Kiểm Thử Xung Đột Lịch Chiếu Phòng (Showtime Overlap Conflict)
 

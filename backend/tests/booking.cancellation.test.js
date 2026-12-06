@@ -3,8 +3,15 @@ import { cancelBookingBodySchema } from '../src/modules/booking/booking.schema.j
 import {
   createPaymentRefundClient,
 } from '../src/modules/booking/payment-refund.client.js';
+import { testServiceIdentities } from './helpers/service-identities.js';
+import {
+  SERVICE_SCOPES,
+  SERVICE_TOKEN_HEADER,
+} from '../src/security/service-token.js';
 
 afterEach(() => vi.unstubAllGlobals());
+const identities = testServiceIdentities();
+const serviceIdentity = identities.core;
 
 describe('booking cancellation contract', () => {
   it('accepts only Customer empty-body or complete Guest OTP input', () => {
@@ -34,6 +41,7 @@ describe('booking cancellation contract', () => {
     const client = createPaymentRefundClient({
       baseUrl: 'http://payment-service:3001',
       internalApiKey: 'cancellation-test-internal-key-at-least-32-bytes',
+      serviceIdentity,
       fetchImpl,
     });
     const result = await client.refund({
@@ -49,12 +57,17 @@ describe('booking cancellation contract', () => {
     expect(options.headers['Idempotency-Key']).toBe(
       'refund:22222222-2222-4222-8222-222222222222',
     );
+    expect(identities.payment.verify(
+      options.headers[SERVICE_TOKEN_HEADER],
+      SERVICE_SCOPES.refund,
+    ).scope).toBe(SERVICE_SCOPES.refund);
   });
 
   it('only treats an explicit REFUND_FAILED rejection as definitive', async () => {
     const client = createPaymentRefundClient({
       baseUrl: 'http://payment-service:3001',
       internalApiKey: 'cancellation-test-internal-key-at-least-32-bytes',
+      serviceIdentity,
       fetchImpl: vi.fn().mockResolvedValue({
         ok: false,
         status: 422,
@@ -76,6 +89,7 @@ describe('booking cancellation contract', () => {
     const client = createPaymentRefundClient({
       baseUrl: 'http://payment-service:3001',
       internalApiKey: 'cancellation-test-internal-key-at-least-32-bytes',
+      serviceIdentity,
       fetchImpl: vi.fn().mockRejectedValue(new Error('timeout')),
     });
     await expect(client.refund({

@@ -1,3 +1,5 @@
+import { createPaymentRefundClient as createRefundTransport } from '../../security/refund-client.js';
+
 export class PaymentRefundError extends Error {
   constructor(code, message, { status = 503, definitive = false } = {}) {
     super(message);
@@ -11,41 +13,38 @@ export class PaymentRefundError extends Error {
 export function createPaymentRefundClient({
   baseUrl = process.env.PAYMENT_SERVICE_URL,
   internalApiKey = process.env.INTERNAL_API_KEY,
+  serviceIdentity,
   fetchImpl = globalThis.fetch,
   timeoutMs = 5000,
 } = {}) {
-  if (typeof fetchImpl !== 'function') {
-    throw new TypeError('fetchImpl must be a function');
+  let transport;
+  try {
+    transport = createRefundTransport({
+      baseUrl,
+      internalApiKey,
+      serviceIdentity,
+      fetchImpl,
+      timeoutMs,
+    });
+  } catch {
+    throw new PaymentRefundError(
+      'CANCELLATION_UNAVAILABLE',
+      'Payment refund transport is not configured',
+    );
   }
 
   return {
     async refund({ paymentId, bookingId, amountVnd, idempotencyKey }) {
-      if (!baseUrl || !internalApiKey) {
-        throw new PaymentRefundError(
-          'CANCELLATION_UNAVAILABLE',
-          'Payment refund service is not configured',
-        );
-      }
-
       let response;
       try {
-        response = await fetchImpl(
-          `${baseUrl.replace(/\/$/, '')}/internal/v1/payments/refund`,
+        response = await transport.requestRefund(
           {
-            method: 'POST',
-            signal: globalThis.AbortSignal.timeout(timeoutMs),
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Internal-Api-Key': internalApiKey,
-              'Idempotency-Key': idempotencyKey,
-            },
-            body: JSON.stringify({
-              paymentId,
-              bookingId,
-              amountVnd,
-              reason: 'customer_cancellation',
-            }),
+            paymentId,
+            bookingId,
+            amountVnd,
+            reason: 'customer_cancellation',
           },
+          idempotencyKey,
         );
       } catch {
         throw new PaymentRefundError(

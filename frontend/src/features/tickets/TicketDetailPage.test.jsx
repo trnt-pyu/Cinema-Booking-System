@@ -72,7 +72,7 @@ it('keeps a 202 Guest cancellation pending instead of showing refund success', a
   await user.type(await screen.findByLabelText('Mã xác minh hủy gồm 6 chữ số'), '123456');
   await user.click(screen.getByRole('button', { name: 'Xác nhận hủy và hoàn tiền' }));
 
-  expect(await screen.findByText(/Chưa được xem là hủy thành công/)).toBeTruthy();
+  expect(await screen.findByText(/Đang chờ hoàn tiền được xác nhận/)).toBeTruthy();
   expect(screen.queryByText(/hủy vé và xác nhận hoàn tiền thành công/i)).toBeNull();
   expect(screen.getByAltText('Mã QR cho ghế A1')).toBeTruthy();
 });

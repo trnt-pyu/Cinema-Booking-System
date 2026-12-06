@@ -19,8 +19,11 @@
    `booking_cancellation_intents` với key ổn định `refund:<paymentId>`.
 3. OTP Guest hợp lệ chỉ được consume cùng commit intent. Transaction network không được mở.
 4. Core gọi internal refund của Payment Service ngoài transaction bằng chính key đó.
+   Request dùng adapter D-12 Ed25519 (`X-Internal-Service-Token`, scope
+   `payment:refund`) đồng thời với internal API key.
 5. `202 refund_pending` không đổi Booking/Payment/Ticket/Seat trong Core. Timeout/lost
-   response không được hiểu là refund failure.
+   response không được hiểu là refund failure. Core worker retry cùng key mỗi 5 giây
+   và hoàn tất khi Payment xác nhận refund.
 6. Chỉ explicit `422 REFUND_FAILED` mới đánh dấu intent `failed`; trạng thái này terminal,
    Booking/Payment/Ticket giữ nguyên và check-in được mở lại.
 7. Refund `refunded` được xác nhận rồi mới khóa lại Booking → Ticket → Seat và commit
@@ -44,7 +47,8 @@ Core ưu tiên `POST /internal/v1/notifications/send-cancellation` tới
 `NOTIFICATION_SERVICE_URL`, gửi `Idempotency-Key: cancellation:<intentId>`. Nếu URL
 Notification chưa được cấu hình, triển khai hiện tại dùng SMTP module local của Core
 với cùng stable Message-ID. SMTP/Notification lỗi chỉ giữ pending để request hoàn tất
-tiếp theo retry; không đảo trạng thái hủy/refund.
+tiếp theo retry. Core worker duyệt notification pending mỗi 5 giây và không đảo trạng
+thái hủy/refund.
 
 ## Frontend
 
@@ -52,7 +56,8 @@ tiếp theo retry; không đảo trạng thái hủy/refund.
   xác nhận, trạng thái 202 và retry.
 - Guest: sau lookup OTP để xem vé, Ticket detail yêu cầu một challenge OTP mới dành riêng
   cho hủy và gửi trực tiếp tới cancellation endpoint. 202 vẫn giữ QR hợp lệ và thông báo
-  "đang chờ"; giao diện chỉ bỏ QR sau phản hồi 200 đã xác nhận refund.
+  "đang chờ"; giao diện giữ form để nhập lại đúng OTP đã được bind với intent và chỉ
+  bỏ QR sau phản hồi 200 đã xác nhận refund.
 
 ## Nội dung cập nhật Google Docs
 
@@ -202,6 +207,7 @@ tất cancellation.
 - **Trạng thái Git:** implementation đã thay đổi trên working tree; theo yêu cầu
   issue, phiên làm việc này **không commit/push**.
 - **PR status:** chưa tạo; nội dung PR template đã được chuẩn bị trong cuộc bàn giao.
+- **PR:** #143, cần cập nhật evidence theo HEAD mới nhất sau khi toàn bộ CI PASS.
 
 ## Kết quả validation
 

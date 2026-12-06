@@ -11,7 +11,7 @@ import {
 } from './booking.schema.js';
 import { validationDetails } from '../../utils/validation.js';
 import { logModuleError } from '../../config/security-logger.js';
-import { createPaymentRefundClient } from './payment-refund.client.js';
+import { createPaymentRefundClient, PaymentRefundError } from './payment-refund.client.js';
 import {
   markCancellationNotificationSent,
   processBookingCancellation,
@@ -82,6 +82,15 @@ async function executeBookingRead(req, res, event, action) {
   try {
     return res.json(await action(getService(req)));
   } catch (error) {
+    if (error instanceof PaymentRefundError && error.code === 'CANCELLATION_UNAVAILABLE') {
+      return res.status(503).json({
+        error: {
+          code: 'CANCELLATION_UNAVAILABLE',
+          message: 'Dịch vụ hoàn tiền tạm không khả dụng.',
+          details: null,
+        },
+      });
+    }
     const handled = sendBookingError(res, error);
     if (handled) return handled;
     logUnexpectedBookingError(event, error, req);
@@ -214,7 +223,9 @@ export async function cancelBookingHandler(req, res) {
   }
 
   try {
-    const refundClient = req.app.get('paymentRefundClient') || createPaymentRefundClient();
+    const refundClient = req.app.get('paymentRefundClient') || createPaymentRefundClient({
+      serviceIdentity: req.app.locals.serviceIdentity,
+    });
     const processCancellation = req.app.get('cancellationProcessor')
       || processBookingCancellation;
     const result = await processCancellation(db, refundClient, {

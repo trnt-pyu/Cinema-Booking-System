@@ -352,6 +352,11 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Không sửa migration intent đã áp dụng; bổ sung durable notification state trên `booking_cancellation_intents`.
    - `notification_idempotency_key = cancellation:<intentId>` duy nhất một phần; `notification_status` (`pending | sent`), `notification_attempts` và `notification_sent_at` cho retry mà không thay đổi Booking/Payment/Ticket/Seat sau completion.
 
+13. **`20261206000200_c10_cancellation_challenge_replay.cjs` (Role C):**
+   - Gắn OTP challenge đã consume với đúng `booking_cancellation_intents.id`.
+   - Cho phép Guest retry lost response bằng cùng challenge đã bind nhưng không cho challenge
+     khác hoặc đã bind sang intent khác tái sử dụng.
+
 ---
 
 ## 4. Thiết Kế Migration Mở Rộng (lịch sử)

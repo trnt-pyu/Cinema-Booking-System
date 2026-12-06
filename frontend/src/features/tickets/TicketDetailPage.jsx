@@ -59,8 +59,7 @@ export function TicketDetailPage() {
         });
         setCancelOpen(false);
       } else {
-        setLookupId('');
-        setCancelOpen(false);
+        setStatus('Đang chờ hoàn tiền được xác nhận. Bạn có thể nhập lại cùng mã để kiểm tra kết quả.');
       }
       setCode('');
     } catch (requestError) {

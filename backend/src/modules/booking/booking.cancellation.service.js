@@ -126,6 +126,24 @@ async function selectPayment(trx, bookingId) {
     .first(['id', 'status', 'amount_vnd', 'refunded_at']);
 }
 
+async function bindGuestCancellationChallenge(trx, guestAccess, bookingId, intentId, {
+  requireFresh = false,
+} = {}) {
+  const consumed = await trx('ticket_lookup_challenges')
+    .where({
+      id: guestAccess.lookupId,
+      booking_id: bookingId,
+      used_at: null,
+    })
+    .update({
+      used_at: trx.fn.now(),
+      cancellation_intent_id: intentId,
+    });
+  if (requireFresh && consumed !== 1) {
+    cancellationError(400, 'INVALID_OR_EXPIRED_CODE', 'Mã xác minh không đúng hoặc đã hết hạn.');
+  }
+}
+
 export async function createCancellationIntentForBooking(database, {
   bookingId,
   actor,
@@ -169,6 +187,7 @@ export async function createCancellationIntentForBooking(database, {
 
     assertActorAccess(booking, actor);
 
+    const existing = await loadIntent(trx, booking.id);
     if (actor.type === 'guest') {
       let verified;
       try {
@@ -178,6 +197,7 @@ export async function createCancellationIntentForBooking(database, {
           bookingId: booking.id,
           guestEmail: booking.guest_email,
           secret: ticketLookupSecret,
+          cancellationIntentId: existing?.id,
         });
       } catch (error) {
         if (error instanceof TicketLookupError) {
@@ -193,10 +213,12 @@ export async function createCancellationIntentForBooking(database, {
       if (!verified) return { invalidCode: true };
     }
 
-    const existing = await loadIntent(trx, booking.id);
     if (existing?.status === CANCELLATION_INTENT_STATUS.COMPLETED) {
       if (!existing.refunded_at) {
         cancellationError(503, 'CANCELLATION_UNAVAILABLE', 'Trạng thái hủy không nhất quán.');
+      }
+      if (actor.type === 'guest') {
+        await bindGuestCancellationChallenge(trx, guestAccess, booking.id, existing.id);
       }
       return {
         completed: true,
@@ -206,9 +228,15 @@ export async function createCancellationIntentForBooking(database, {
       };
     }
     if (existing?.status === CANCELLATION_INTENT_STATUS.FAILED) {
+      if (actor.type === 'guest') {
+        await bindGuestCancellationChallenge(trx, guestAccess, booking.id, existing.id);
+      }
       return { failed: true, booking, intent: existing };
     }
     if (existing) {
+      if (actor.type === 'guest') {
+        await bindGuestCancellationChallenge(trx, guestAccess, booking.id, existing.id);
+      }
       return { booking, intent: existing, alreadyPending: true };
     }
     if (booking.status === 'cancelled') {
@@ -241,16 +269,13 @@ export async function createCancellationIntentForBooking(database, {
       throw normalizeTicketError(error);
     }
     if (actor.type === 'guest') {
-      const consumed = await trx('ticket_lookup_challenges')
-        .where({
-          id: guestAccess.lookupId,
-          booking_id: booking.id,
-          used_at: null,
-        })
-        .update({ used_at: trx.fn.now() });
-      if (consumed !== 1) {
-        cancellationError(400, 'INVALID_OR_EXPIRED_CODE', 'Mã xác minh không đúng hoặc đã hết hạn.');
-      }
+      await bindGuestCancellationChallenge(
+        trx,
+        guestAccess,
+        booking.id,
+        intent.id,
+        { requireFresh: true },
+      );
     }
     return { booking, intent, payment };
   });
@@ -388,8 +413,7 @@ export async function completeCancellation(database, {
   });
 }
 
-export async function processBookingCancellation(database, refundClient, options) {
-  const started = await createCancellationIntentForBooking(database, options);
+async function continueCancellation(database, refundClient, started) {
   if (started.failed) {
     cancellationError(
       422,
@@ -447,6 +471,86 @@ export async function processBookingCancellation(database, refundClient, options
   };
 }
 
+export async function processBookingCancellation(database, refundClient, options) {
+  const started = await createCancellationIntentForBooking(database, options);
+  return continueCancellation(database, refundClient, started);
+}
+
+export async function reconcilePendingCancellations(
+  database,
+  refundClient,
+  { limit = 20, bookingIds = null } = {},
+) {
+  const query = database('booking_cancellation_intents as ci')
+    .join('bookings as b', 'b.id', 'ci.booking_id')
+    .join('showtimes as sh', 'sh.id', 'b.showtime_id')
+    .join('movies as m', 'm.id', 'sh.movie_id')
+    .leftJoin('users as u', 'u.id', 'b.user_id')
+    .whereIn('ci.status', [
+      CANCELLATION_INTENT_STATUS.REFUND_PENDING,
+      CANCELLATION_INTENT_STATUS.REFUNDED,
+    ]);
+  if (bookingIds) query.whereIn('ci.booking_id', bookingIds);
+  const intents = await query
+    .orderBy('ci.created_at', 'asc')
+    .limit(limit)
+    .select({
+      intentId: 'ci.id',
+      bookingId: 'ci.booking_id',
+      paymentId: 'ci.payment_id',
+      refundIdempotencyKey: 'ci.refund_idempotency_key',
+      intentStatus: 'ci.status',
+      refundId: 'ci.refund_id',
+      refundedAt: 'ci.refunded_at',
+      createdAt: 'ci.created_at',
+      completedAt: 'ci.completed_at',
+      notificationIdempotencyKey: 'ci.notification_idempotency_key',
+      notificationStatus: 'ci.notification_status',
+      notificationAttempts: 'ci.notification_attempts',
+      notificationSentAt: 'ci.notification_sent_at',
+      userId: 'b.user_id',
+      guestEmail: 'b.guest_email',
+      userEmail: 'u.email',
+      referenceCode: 'b.reference_code',
+      bookingStatus: 'b.status',
+      totalAmountVnd: 'b.total_amount_vnd',
+      movieTitle: 'm.title',
+    });
+
+  const results = [];
+  for (const row of intents) {
+    const started = {
+      booking: {
+        id: row.bookingId,
+        user_id: row.userId,
+        guest_email: row.guestEmail,
+        user_email: row.userEmail,
+        reference_code: row.referenceCode,
+        status: row.bookingStatus,
+        total_amount_vnd: row.totalAmountVnd,
+        movie_title: row.movieTitle,
+      },
+      intent: {
+        id: row.intentId,
+        booking_id: row.bookingId,
+        payment_id: row.paymentId,
+        refund_idempotency_key: row.refundIdempotencyKey,
+        status: row.intentStatus,
+        refund_id: row.refundId,
+        refunded_at: row.refundedAt,
+        created_at: row.createdAt,
+        completed_at: row.completedAt,
+        notification_idempotency_key: row.notificationIdempotencyKey,
+        notification_status: row.notificationStatus,
+        notification_attempts: row.notificationAttempts,
+        notification_sent_at: row.notificationSentAt,
+      },
+    };
+    results.push(await continueCancellation(database, refundClient, started));
+  }
+  return results;
+}
+
 export async function markCancellationNotificationSent(database, {
   bookingId,
   intentId,
@@ -474,4 +578,56 @@ export async function recordCancellationNotificationAttempt(database, {
     .where({ id: intentId, booking_id: bookingId, status: 'completed' })
     .whereNotNull('notification_idempotency_key')
     .increment('notification_attempts', 1);
+}
+
+export async function reconcileCancellationNotifications(
+  database,
+  notifier,
+  { limit = 20, bookingIds = null } = {},
+) {
+  if (!notifier?.configured || typeof notifier.sendCancellation !== 'function') {
+    return [];
+  }
+  const query = database('booking_cancellation_intents as ci')
+    .join('bookings as b', 'b.id', 'ci.booking_id')
+    .join('showtimes as sh', 'sh.id', 'b.showtime_id')
+    .join('movies as m', 'm.id', 'sh.movie_id')
+    .leftJoin('users as u', 'u.id', 'b.user_id')
+    .where({
+      'ci.status': CANCELLATION_INTENT_STATUS.COMPLETED,
+      'ci.notification_status': 'pending',
+    })
+    .whereNotNull('ci.notification_idempotency_key');
+  if (bookingIds) query.whereIn('ci.booking_id', bookingIds);
+  const rows = await query
+    .orderBy('ci.completed_at', 'asc')
+    .limit(limit)
+    .select({
+      intentId: 'ci.id',
+      bookingId: 'ci.booking_id',
+      email: database.raw('COALESCE(??, ??)', ['u.email', 'b.guest_email']),
+      referenceCode: 'b.reference_code',
+      movieTitle: 'm.title',
+      refundAmountVnd: 'b.total_amount_vnd',
+      cancelledAt: 'ci.completed_at',
+      idempotencyKey: 'ci.notification_idempotency_key',
+    });
+
+  const delivered = [];
+  for (const row of rows) {
+    await recordCancellationNotificationAttempt(database, {
+      bookingId: row.bookingId,
+      intentId: row.intentId,
+    });
+    await notifier.sendCancellation({
+      ...row,
+      refundAmountVnd: Number(row.refundAmountVnd),
+    });
+    await markCancellationNotificationSent(database, {
+      bookingId: row.bookingId,
+      intentId: row.intentId,
+    });
+    delivered.push(row.intentId);
+  }
+  return delivered;
 }
