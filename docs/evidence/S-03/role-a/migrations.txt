@@ -1,0 +1,2 @@
+Using environment: development
+Batch 1 run: 11 migrations
