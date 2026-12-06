@@ -10,6 +10,9 @@ const VERIFICATION_CODE_TTL_MS = 15 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 // A second request inside this window sends no new email (limits mail flooding of one inbox).
 const PASSWORD_RESET_COOLDOWN_MS = 60 * 1000;
+// At most this many reset emails per account per window, so forgot-password cannot mail-bomb a victim.
+const PASSWORD_RESET_EMAIL_LIMIT = 3;
+const PASSWORD_RESET_EMAIL_WINDOW_MS = 60 * 60 * 1000;
 const VERIFICATION_EMAIL_LIMIT = 3;
 
 class NotificationUnavailableError extends Error {
@@ -146,6 +149,20 @@ export function createAuthService(database, options = {}) {
     return true;
   }
 
+  // Delivery failed: drop the unsent link and revive the links it replaced, but only while it is still the
+  // newest unused link. A later request or a redemption means the state moved on and must not be rolled back.
+  async function withdrawUndeliveredLink({ userId, tokenId, supersededIds }) {
+    await database.transaction(async (trx) => {
+      await trx('users').where({ id: userId }).forUpdate().first('id');
+      const newest = await trx('password_reset_tokens').where({ user_id: userId }).orderBy('created_at', 'desc').first('id', 'used');
+      if (!newest || newest.id !== tokenId || newest.used) return;
+      await trx('password_reset_tokens').where({ id: tokenId }).del();
+      if (supersededIds.length > 0) {
+        await trx('password_reset_tokens').whereIn('id', supersededIds).where('expires_at', '>', new Date()).update({ used: false });
+      }
+    });
+  }
+
   // Serialize replacements and verification on the user row before touching tokens.
   async function answerExistingAccount({ email, passwordHash }) {
     let sendNotice = false;
@@ -277,12 +294,15 @@ export function createAuthService(database, options = {}) {
     // Always answers { accepted: true } so the caller cannot tell whether the email has an account.
     // Only verified accounts get a link. The email is sent after the answer is decided and its failure is
     // swallowed on purpose: awaiting or reporting it would make existing and unknown emails distinguishable.
-    // shortcut: fire-and-forget SMTP with no retry, add a queue when delivery must be guaranteed.
+    // If delivery fails, the unsent link is withdrawn and the links it replaced work again.
+    // shortcut: fire-and-forget SMTP with no retry, add a queue when delivery must be guaranteed (D-11).
     async requestPasswordReset({ email }) {
+      // Misconfiguration must look the same for every email, so check it before touching the database.
       if (!sendPasswordReset) return { error: 'NOTIFICATION_UNAVAILABLE' };
+      if (!getVerificationPepper()) return { error: 'AUTH_NOT_CONFIGURED' };
       const candidate = await database('users').where({ email }).first('id', 'email_verified');
       if (!candidate?.email_verified) return { accepted: true };
-      const token = await database.transaction(async (trx) => {
+      const issued = await database.transaction(async (trx) => {
         const user = await trx('users').where({ id: candidate.id }).forUpdate().first('id', 'email_verified');
         if (!user?.email_verified) return null;
         const issuedAt = Date.now();
@@ -291,22 +311,36 @@ export function createAuthService(database, options = {}) {
           .where('created_at', '>', new Date(issuedAt - PASSWORD_RESET_COOLDOWN_MS))
           .first('id');
         if (recent) return null;
+        const quota = await trx('password_reset_tokens')
+          .where({ user_id: user.id })
+          .where('created_at', '>', new Date(issuedAt - PASSWORD_RESET_EMAIL_WINDOW_MS))
+          .count({ count: '*' })
+          .first();
+        if (Number(quota?.count || 0) >= PASSWORD_RESET_EMAIL_LIMIT) return null;
         const newToken = crypto.randomBytes(32).toString('base64url');
         // Only the newest link works.
-        await trx('password_reset_tokens').where({ user_id: user.id, used: false }).update({ used: true });
-        await trx('password_reset_tokens').insert({
+        const superseded = await trx('password_reset_tokens')
+          .where({ user_id: user.id, used: false })
+          .update({ used: true })
+          .returning('id');
+        const [inserted] = await trx('password_reset_tokens').insert({
           user_id: user.id,
           token_hash: hashVerificationCode(newToken, getVerificationPepper()),
           created_at: new Date(issuedAt),
           expires_at: new Date(issuedAt + PASSWORD_RESET_TTL_MS),
-        });
-        return newToken;
+        }).returning('id');
+        return { userId: user.id, token: newToken, tokenId: inserted.id, supersededIds: superseded.map((row) => row.id) };
       });
-      if (token) Promise.resolve().then(() => sendPasswordReset({ email, token })).catch(() => {});
+      if (issued) {
+        Promise.resolve()
+          .then(() => sendPasswordReset({ email, token: issued.token }))
+          .catch(() => withdrawUndeliveredLink(issued).catch(() => {}));
+      }
       return { accepted: true };
     },
 
     async resetPassword({ token, password }) {
+      if (!getVerificationPepper()) return { error: 'AUTH_NOT_CONFIGURED' };
       const passwordHash = await hashPassword(password);
       const tokenHash = hashVerificationCode(token, getVerificationPepper());
       return database.transaction(async (trx) => {

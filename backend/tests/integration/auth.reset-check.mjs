@@ -38,7 +38,6 @@ test('A-09 forgot password -> reset -> old credentials die, on PostgreSQL', asyn
   const newPassword = 'NewPassw0rd2';
   t.after(async () => {
     await db('users').whereIn('email', [email, unverifiedEmail]).del();
-    await db.destroy();
   });
 
   assert.equal((await api('register').send({ email, password: oldPassword })).status, 202);
@@ -116,4 +115,51 @@ test('A-09 forgot password -> reset -> old credentials die, on PostgreSQL', asyn
     assert.equal((await api('reset-password').send({ token, password: 'Another1Pass' })).status, 400, 'a link is single use');
     assert.equal((await db('password_reset_tokens').where({ user_id: userId, used: false })).length, 0);
   });
+});
+
+test('A-09 hourly quota and withdrawal of an undelivered link, on PostgreSQL', async (t) => {
+  const email = `a09q-${randomUUID()}@example.test`;
+  const password = 'Password1';
+  t.after(async () => {
+    await db('users').where({ email }).del();
+    await db.destroy();
+  });
+  assert.equal((await api('register').send({ email, password })).status, 202);
+  assert.equal((await api('verify-email').send({ email, password, code: codes.at(-1).code })).status, 200);
+  const { id: userId } = await db('users').where({ email }).first('id');
+  const sent = [];
+  let failing = false;
+  const service = createAuthService(db, {
+    jwtSecret: JWT_SECRET,
+    verificationCodePepper: 'a09-ci-pepper-not-real',
+    sendPasswordReset: async (message) => {
+      if (failing) throw new Error('SMTP down');
+      sent.push(message);
+    },
+  });
+  const outcome = { accepted: true };
+  // The 60-second cooldown is not under test here, so age the tokens past it between requests.
+  const ageTokens = (minutes) => db('password_reset_tokens').where({ user_id: userId })
+    .update({ created_at: db.raw(`created_at - interval '${minutes} minutes'`) });
+
+  for (let i = 0; i < 3; i += 1) {
+    assert.deepEqual(await service.requestPasswordReset({ email }), outcome);
+    await settle();
+    await ageTokens(2);
+  }
+  assert.equal(sent.length, 3);
+  assert.deepEqual(await service.requestPasswordReset({ email }), outcome);
+  await settle();
+  assert.equal(sent.length, 3, 'the fourth request inside the hour must not send an email');
+  assert.equal((await db('password_reset_tokens').where({ user_id: userId }).count({ n: '*' }).first()).n, '3');
+
+  // An hour later the quota is free again; a failed delivery then restores the previous link.
+  await ageTokens(61);
+  const previous = sent.at(-1).token;
+  failing = true;
+  assert.deepEqual(await service.requestPasswordReset({ email }), outcome);
+  await settle();
+  await settle();
+  assert.equal((await db('password_reset_tokens').where({ user_id: userId }).count({ n: '*' }).first()).n, '3', 'the undelivered link is withdrawn');
+  assert.deepEqual(await service.resetPassword({ token: previous, password: 'NewPassw0rd2' }), { passwordReset: true });
 });

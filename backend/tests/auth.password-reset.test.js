@@ -10,16 +10,22 @@ import { createPasswordResetSender } from '../src/modules/notification/email.sen
 function recordingDatabase(rows = {}) {
   const ops = [];
   const reads = [];
-  const chain = (table, inTransaction, filters = [], locked = false) => ({
-    where: (...args) => chain(table, inTransaction, [...filters, args], locked),
-    forUpdate: () => chain(table, inTransaction, filters, true),
-    whereNull: (column) => chain(table, inTransaction, [...filters, [column, null]], locked),
+  // update() and insert() are awaitable and also support .returning(), like knex.
+  const writable = (value, returned) => Object.assign(Promise.resolve(value), { returning: async () => returned });
+  const chain = (table, inTransaction, filters = [], locked = false, ordered = false) => ({
+    where: (...args) => chain(table, inTransaction, [...filters, args], locked, ordered),
+    whereIn: (...args) => chain(table, inTransaction, [...filters, args], locked, ordered),
+    forUpdate: () => chain(table, inTransaction, filters, true, ordered),
+    orderBy: () => chain(table, inTransaction, filters, locked, true),
+    count: () => ({ first: async () => rows.quota ?? { count: '0' } }),
+    whereNull: (column) => chain(table, inTransaction, [...filters, [column, null]], locked, ordered),
     first: async () => {
       reads.push({ table, inTransaction, locked, filters });
-      return rows[table];
+      return ordered ? rows.newestToken : rows[table];
     },
-    update: async (values) => { ops.push({ table, op: 'update', filters, values }); return 1; },
-    insert: async (values) => { ops.push({ table, op: 'insert', values }); return [1]; },
+    update: (values) => { ops.push({ table, op: 'update', filters, values }); return writable(1, rows.superseded ?? []); },
+    insert: (values) => { ops.push({ table, op: 'insert', values }); return writable([1], [{ id: 'token-new' }]); },
+    del: async () => { ops.push({ table, op: 'delete', filters }); return 1; },
   });
   const database = (table) => chain(table, false);
   database.transaction = async (callback) => callback(Object.assign((table) => chain(table, true), { raw: (sql) => ({ raw: sql }) }));
@@ -87,6 +93,71 @@ describe('requestPasswordReset (#109)', () => {
 
     await expect(service.requestPasswordReset({ email: 'a@example.com' })).resolves.toEqual({ accepted: true });
     await tick();
+  });
+
+  it('sends nothing and changes nothing once the recipient has used the hourly quota', async () => {
+    const { database, ops } = recordingDatabase({ users: { id: 'u1', email_verified: true }, quota: { count: '3' } });
+    const sendPasswordReset = vi.fn();
+    const service = createAuthService(database, { ...options, sendPasswordReset });
+
+    await expect(service.requestPasswordReset({ email: 'a@example.com' })).resolves.toEqual({ accepted: true });
+    await tick();
+    expect(sendPasswordReset).not.toHaveBeenCalled();
+    expect(ops).toEqual([]);
+  });
+
+  it('withdraws the unsent link and revives the replaced ones when delivery fails', async () => {
+    const { database, ops } = recordingDatabase({
+      users: { id: 'u1', email_verified: true },
+      superseded: [{ id: 'old-1' }, { id: 'old-2' }],
+      newestToken: { id: 'token-new', used: false },
+    });
+    const service = createAuthService(database, { ...options, sendPasswordReset: async () => { throw new Error('SMTP down'); } });
+
+    await expect(service.requestPasswordReset({ email: 'a@example.com' })).resolves.toEqual({ accepted: true });
+    await tick();
+    await tick();
+    const removed = ops.find((op) => op.op === 'delete');
+    expect(removed.filters).toEqual([[{ id: 'token-new' }]]);
+    const revived = ops.filter((op) => op.op === 'update').at(-1);
+    expect(revived.values).toEqual({ used: false });
+    expect(revived.filters[0]).toEqual(['id', ['old-1', 'old-2']]);
+  });
+
+  it.each([
+    ['a newer link exists', { id: 'later', used: false }],
+    ['the link was already redeemed', { id: 'token-new', used: true }],
+  ])('leaves the links alone when delivery fails but %s', async (_name, newestToken) => {
+    const { database, ops } = recordingDatabase({
+      users: { id: 'u1', email_verified: true },
+      superseded: [{ id: 'old-1' }],
+      newestToken,
+    });
+    const service = createAuthService(database, { ...options, sendPasswordReset: async () => { throw new Error('SMTP down'); } });
+
+    await service.requestPasswordReset({ email: 'a@example.com' });
+    await tick();
+    await tick();
+    expect(ops.some((op) => op.op === 'delete')).toBe(false);
+    expect(ops.filter((op) => op.op === 'update').every((op) => op.values.used === true)).toBe(true);
+  });
+
+  it('fails closed the same way for every email when no pepper or JWT secret is configured', async () => {
+    vi.stubEnv('AUTH_VERIFICATION_PEPPER', '');
+    vi.stubEnv('AUTH_JWT_SECRET', '');
+    try {
+      const sendPasswordReset = vi.fn();
+      for (const user of [undefined, { id: 'u2', email_verified: false }, { id: 'u1', email_verified: true }]) {
+        const { database, ops } = recordingDatabase({ users: user });
+        const service = createAuthService(database, { jwtSecret: '', sendPasswordReset });
+        await expect(service.requestPasswordReset({ email: 'a@example.com' })).resolves.toEqual({ error: 'AUTH_NOT_CONFIGURED' });
+        await expect(service.resetPassword({ token: 'x'.repeat(43), password: 'Password1' })).resolves.toEqual({ error: 'AUTH_NOT_CONFIGURED' });
+        expect(ops).toEqual([]);
+      }
+      expect(sendPasswordReset).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('reports a missing mailer the same way for every email', async () => {
