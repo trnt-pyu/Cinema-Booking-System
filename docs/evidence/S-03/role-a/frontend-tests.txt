@@ -1,0 +1,9 @@
+
+ RUN  v4.1.12 /tmp/claude-1000/s/186813867691/scratchpad/wt-s03/frontend
+
+
+ Test Files  25 passed (25)
+      Tests  154 passed (154)
+   Start at  22:27:44
+   Duration  27.08s (transform 9.29s, setup 0ms, import 26.32s, tests 23.81s, environment 19.31s)
+
