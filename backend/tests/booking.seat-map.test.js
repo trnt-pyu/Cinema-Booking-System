@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../src/app.js';
 import { Writable } from 'node:stream';
+import { createApp } from '../src/app.js';
 import { createSecurityLogger } from '../src/config/security-logger.js';
 
 function appWith(seatMapService) {
@@ -72,16 +72,31 @@ describe('Showtime seat map API', () => {
     const error = new Error('SELECT * FROM bookings; password=secret');
     error.code = 'secret-connection-detail';
     const app = createApp({ logger });
-    app.set('seatMapService', {
-      getByShowtimeId: vi.fn().mockRejectedValue(error),
-    });
+    app.set('seatMapService', { getByShowtimeId: vi.fn().mockRejectedValue(error) });
     const response = await request(app)
       .get('/api/v1/showtimes/22222222-2222-4222-8222-222222222222/seats');
     expect(response.status).toBe(500);
     expect(response.body.error.code).toBe('INTERNAL_SERVER_ERROR');
-    expect(JSON.stringify(response.body)).not.toContain(error.message);
-    expect(lines.join('')).toContain('"event":"seat_map_unexpected_error"');
-    expect(lines.join('')).not.toContain('secret');
-    expect(lines.join('')).not.toContain('SELECT');
+    expect(response.headers['cache-control']).toBe('no-store');
+    const requestId = response.headers['x-request-id'];
+    expect(requestId).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i);
+    const raw = lines.join('');
+    const records = raw.trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
+    const moduleErrors = records.filter(record => record.event === 'seat_map_unexpected_error');
+    expect(moduleErrors).toHaveLength(1);
+    expect(moduleErrors[0]).toMatchObject({ reqId: requestId, level: 50 });
+    const httpLogs = records.filter(record => record.event === 'http_request');
+    expect(httpLogs).toHaveLength(1);
+    expect(httpLogs[0]).toMatchObject({
+      reqId: requestId,
+      route: '/api/v1/showtimes/:id/seats',
+      statusCode: 500,
+    });
+    const body = JSON.stringify(response.body);
+    expect(body).not.toContain(error.message);
+    for (const sensitive of ['secret', 'SELECT', error.code]) {
+      expect(raw).not.toContain(sensitive);
+      expect(body).not.toContain(sensitive);
+    }
   });
 });

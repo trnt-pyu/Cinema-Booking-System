@@ -1,0 +1,1658 @@
+Tested tree: b5bd5bbf74e2301c41ea1a712fb7a9a583e3eb84
+Exit code: 1
+
+added 250 packages in 35s
+
+> cinema-frontend@0.1.0 test:ci
+> vitest run src/app/router.integration.test.jsx --reporter=verbose
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/src/frontend[39m
+
+ [32m✓[39m src/app/router.integration.test.jsx[2m > [22mkeeps a verified ticket and QR data between lazy routes and discards it on reload[33m 836[2mms[22m[39m
+ [31m×[39m src/app/router.integration.test.jsx[2m > [22mopens the real seat snapshot for the showtime selected on the movie page[33m 1266[2mms[22m[39m
+[31m   → Unable to find an element by: [data-testid="showtime-slot-22222222-2222-4222-8222-222222222222"]
+
+Ignored nodes: comments, script, style
+[36m<body>[31m
+  [36m<div>[31m
+    [36m<div[31m
+      [33mclass[31m=[32m"min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans"[31m
+    [36m>[31m
+      [36m<a[31m
+        [33mclass[31m=[32m"sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-blue-700 focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"[31m
+        [33mhref[31m=[32m"#main-content"[31m
+      [36m>[31m
+        [0mChuyển tới nội dung chính[0m
+      [36m</a>[31m
+      [36m<div[31m
+        [33mclass[31m=[32m"bg-slate-900 text-slate-300 text-xs py-1.5 px-4 text-center"[31m
+      [36m>[31m
+        [36m<span>[31m
+          [0m🎬 Hệ thống đặt vé Cinema Ticket Booking – Trải nghiệm điện ảnh đỉnh cao[0m
+        [36m</span>[31m
+      [36m</div>[31m
+      [36m<header[31m
+        [33mclass[31m=[32m"sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200"[31m
+      [36m>[31m
+        [36m<div[31m
+          [33mclass[31m=[32m"max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"[31m
+        [36m>[31m
+          [36m<div[31m
+            [33mclass[31m=[32m"flex items-center justify-between h-16"[31m
+          [36m>[31m
+            [36m<a[31m
+              [33mclass[31m=[32m"flex items-center gap-2.5 group"[31m
+              [33mdata-discover[31m=[32m"true"[31m
+              [33mhref[31m=[32m"/"[31m
+            [36m>[31m
+              [36m<div[31m
+                [33mclass[31m=[32m"w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:bg-blue-700 transition"[31m
+              [36m>[31m
+                [36m<svg[31m
+                  [33mclass[31m=[32m"w-6 h-6"[31m
+                  [33mfill[31m=[32m"none"[31m
+                  [33mstroke[31m=[32m"currentColor"[31m
+                  [33mviewBox[31m=[32m"0 0 24 24"[31m
+                [36m>[31m
+                  [36m<path[31m
+                    [33md[31m=[32m"M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"[31m
+                    [33mstroke-linecap[31m=[32m"round"[31m
+                    [33mstroke-linejoin[31m=[32m"round"[31m
+                    [33mstroke-width[31m=[32m"2"[31m
+                  [36m/>[31m
+                [36m</svg>[31m
+              [36m</div>[31m
+              [36m<div[31m
+                [33mclass[31m=[32m"flex flex-col"[31m
+              [36m>[31m
+                [36m<span[31m
+                  [33mclass[31m=[32m"font-bold text-lg leading-tight tracking-tight text-slate-900"[31m
+                [36m>[31m
+                  [0mCinemaBooking[0m
+                [36m</span>[31m
+                [36m<span[31m
+                  [33mclass[31m=[32m"text-[10px] text-slate-500 font-medium tracking-wider uppercase"[31m
+                [36m>[31m
+                  [0mHệ Thống Rạp Chiếu[0m
+                [36m</span>[31m
+              [36m</div>[31m
+            [36m</a>[31m
+            [36m<nav[31m
+              [33maria-label[31m=[32m"Điều hướng chính"[31m
+              [33mclass[31m=[32m"hidden lg:flex items-center gap-1"[31m
+            [36m>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/"[31m
+              [36m>[31m
+                [0mTrang chủ[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33maria-current[31m=[32m"page"[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition bg-blue-50 text-blue-600 font-semibold"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/movies"[31m
+              [36m>[31m
+                [0mPhim[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/cinemas"[31m
+              [36m>[31m
+                [0mCụm Rạp[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/booking/demo"[31m
+              [36m>[31m
+                [0mĐặt vé[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/tickets"[31m
+              [36m>[31m
+                [0mTra cứu vé[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/ui-showcase"[31m
+              [36m>[31m
+                [0mUI Showcase[0m
+              [36m</a>[31m
+            [36m</nav>[31m
+            [36m<div[31m
+              [33mclass[31m=[32m"hidden lg:flex items-center gap-3"[31m
+            [36m>[31m
+              [36m<form[31m
+                [33mclass[31m=[32m"relative"[31m
+              [36m>[31m
+                [36m<input[31m
+                  [33maria-label[31m=[32m"Tìm kiếm nhanh phim và rạp"[31m
+                  [33mclass[31m=[32m"w-48 pl-8 pr-3 py-1.5 text-xs bg-slate-100 rounded-full border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition"[31m
+                  [33mplaceholder[31m=[32m"Tìm phim, rạp..."[31m
+                  [33mtype[31m=[32m"text"[31m
+                  [33mvalue[31m=[32m""[31m
+                [36m/>[31m
+                [36m<svg[31m
+                  [33maria-hidden[31m=[32m"true"[31m
+                  [33mclass[31m=[32m"w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400"[31m
+                  [33mfill[31m=[32m"none"[31m
+                  [33mstroke[31m=[32m"currentColor"[31m
+                  [33mviewBox[31m=[32m"0 0 24 24"[31m
+                [36m>[31m
+                  [36m<path[31m
+                    [33md[31m=[32m"M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"[31m
+                    [33mstroke-linecap[31m=[32m"round"[31m
+                    [33mstroke-linejoin[31m=[32m"round"[31m
+                    [33mstroke-width[31m=[32m"2"[31m
+                  [36m/>[31m
+                [36m</svg>[31m
+              [36m</form>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"text-sm text-blue-700 underline"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/login"[31m
+              [36m>[31m
+                [0mĐăng nhập[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/admin"[31m
+              [36m>[31m
+                [36m<svg[31m
+                  [33mclass[31m=[32m"w-3.5 h-3.5 text-slate-500"[31m
+                  [33mfill[31m=[32m"none"[31m
+                  [33mstroke[31m=[32m"currentColor"[31m
+                  [33mviewBox[31m=[32m"0 0 24 24"[31m
+                [36m>[31m
+                  [36m<path[31m
+                    [33md[31m=[32m"M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"[31m
+                    [33mstroke-linecap[31m=[32m"round"[31m
+                    [33mstroke-linejoin[31m=[32m"round"[31m
+                    [33mstroke-width[31m=[32m"2"[31m
+                  [36m/>[31m
+                  [36m<path[31m
+                    [33md[31m=[32m"M15 12a3 3 0 11-6 0 3 3 0 016 0z"[31m
+                    [33mstroke-linecap[31m=[32m"round"[31m
+                    [33mstroke-linejoin[31m=[32m"round"[31m
+                    [33mstroke-width[31m=[32m"2"[31m
+                  [36m/>[31m
+                [36m</svg>[31m
+                [0mQuản trị[0m
+              [36m</a>[31m
+            [36m</div>[31m
+            [36m<div[31m
+              [33mclass[31m=[32m"flex lg:hidden items-center gap-2"[31m
+            [36m>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-2.5 py-1 text-xs font-semibold rounded bg-slate-100 text-slate-700"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/admin"[31m
+              [36m>[31m
+                [0mAdmin[0m
+              [36m</a>[31m
+              [36m<button[31m
+                [33maria-expanded[31m=[32m"false"[31m
+                [33maria-label[31m=[32m"Mở menu"[31m
+                [33mclass[31m=[32m"p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"[31m
+                [33mtype[31m=[32m"button"[31m
+              [36m>[31m
+                [36m<svg[31m
+                  [33mclass[31m=[32m"w-6 h-6"[31m
+                  [33mfill[31m=[32m"none"[31m
+                  [33mstroke[31m=[32m"currentColor"[31m
+                  [33mviewBox[31m=[32m"0 0 24 24"[31m
+                [36m>[31m
+                  [36m<path[31m
+                    [33md[31m=[32m"M4 6h16M4 12h16M4 18h16"[31m
+                    [33mstroke-linecap[31m=[32m"round"[31m
+                    [33mstroke-linejoin[31m=[32m"round"[31m
+                    [33mstroke-width[31m=[32m"2"[31m
+                  [36m/>[31m
+                [36m</svg>[31m
+              [36m</button>[31m
+            [36m</div>[31m
+          [36m</div>[31m
+        [36m</div>[31m
+      [36m</header>[31m
+      [36m<main[31m
+        [33mclass[31m=[32m"flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8"[31m
+        [33mid[31m=[32m"main-content"[31m
+      [36m>[31m
+        [36m<div[31m
+          [33maria-live[31m=[32m"polite"[31m
+          [33mclass[31m=[32m"flex flex-col items-center justify-center gap-3 py-12 text-slate-500"[31m
+          [33mrole[31m=[32m"status"[31m
+        [36m>[31m
+          [36m<svg[31m
+            [33maria-hidden[31m=[32m"true"[31m
+            [33mclass[31m=[32m"lucide lucide-loader-circle lucide-loader-2 h-8 w-8 animate-spin text-brand"[31m
+            [33mfill[31m=[32m"none"[31m
+            [33mheight[31m=[32m"24"[31m
+            [33mstroke[31m=[32m"currentColor"[31m
+            [33mstroke-linecap[31m=[32m"round"[31m
+            [33mstroke-linejoin[31m=[32m"round"[31m
+            [33mstroke-width[31m=[32m"2"[31m
+            [33mviewBox[31m=[32m"0 0 24 24"[31m
+            [33mwidth[31m=[32m"24"[31m
+            [33mxmlns[31m=[32m"http://www.w3.org/2000/svg"[31m
+          [36m>[31m
+            [36m<path[31m
+              [33md[31m=[32m"M21 12a9 9 0 1 1-6.219-8.56"[31m
+            [36m/>[31m
+          [36m</svg>[31m
+          [36m<p[31m
+            [33mclass[31m=[32m"text-sm"[31m
+          [36m>[31m
+            [0mĐang tải trang...[0m
+          [36m</p>[31m
+        [36m</div>[31m
+      [36m</main>[31m
+      [36m<footer[31m
+        [33mclass[31m=[32m"bg-slate-900 text-slate-400 mt-auto border-t border-slate-800"[31m
+      [36m>[31m
+        [36m<div[31m
+          [33mclass[31m=[32m"max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10"[31m
+        [36m>[31m
+          [36m<div[31m
+            [33mclass[31m=[32m"grid grid-cols-1 md:grid-cols-4 gap-8"[31m
+          [36m>[31m
+            [36m<div[31m
+              [33mclass[31m=[32m"space-y-3"[31m
+            [36m>[31m
+              [36m<div[31m
+                [33mclass[31m=[32m"flex items-center gap-2 text-white font-bold text-base"[31m
+              [36m>[31m
+                [36m<span[31m
+                  [33mclass[31m=[32m"w-6 h-6 rounded bg-blue-600 flex items-center justify-center text-xs"[31m
+                [36m>[31m
+                  [0m🎬[0m
+                [36m</span>[31m
+                [36m<span>[31m
+                  [0mCinema Booking System[0m
+                [36m</span>[31m
+              [36m</div>[31m
+              [36m<p[31m
+                [33mclass[31m=[32m"text-xs text-slate-400 leading-relaxed"[31m
+              [36m>[31m
+                [0mNền tảng đặt vé xem phim trực tuyến tiện lợi, nhanh chóng và an toàn. Phục vụ khán giả điện ảnh trên toàn quốc.[0m
+              [36m</p>[31m
+            [36m</div>[31m
+            [36m<div>[31m
+              [36m<h2[31m
+                [33mclass[31m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[31m
+              [36m>[31m
+                [0mKhám Phá[0m
+              [36m</h2>[31m
+              [36m<ul[31m
+                [33mclass[31m=[32m"space-y-2 text-xs"[31m
+              [36m>[31m
+                [36m<li>[31m
+                  [36m<a[31m
+                    [33mclass[31m=[32m"hover:text-white transition"[31m
+                    [33mdata-discover[31m=[32m"true"[31m
+                    [33mhref[31m=[32m"/movies"[31m
+                  [36m>[31m
+                    [0mPhim đang chiếu[0m
+                  [36m</a>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<a[31m
+                    [33mclass[31m=[32m"hover:text-white transition"[31m
+                    [33mdata-discover[31m=[32m"true"[31m
+                    [33mhref[31m=[32m"/movies"[31m
+                  [36m>[31m
+                    [0mPhim sắp chiếu[0m
+                  [36m</a>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<a[31m
+                    [33mclass[31m=[32m"hover:text-white transition"[31m
+                    [33mdata-discover[31m=[32m"true"[31m
+                    [33mhref[31m=[32m"/cinemas"[31m
+                  [36m>[31m
+                    [0mHệ thống cụm rạp[0m
+                  [36m</a>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<a[31m
+                    [33mclass[31m=[32m"hover:text-white transition"[31m
+                    [33mdata-discover[31m=[32m"true"[31m
+                    [33mhref[31m=[32m"/tickets"[31m
+                  [36m>[31m
+                    [0mTra cứu vé đặt[0m
+                  [36m</a>[31m
+                [36m</li>[31m
+              [36m</ul>[31m
+            [36m</div>[31m
+            [36m<div>[31m
+              [36m<h2[31m
+                [33mclass[31m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[31m
+              [36m>[31m
+                [0mQuy Định & Hỗ Trợ[0m
+              [36m</h2>[31m
+              [36m<ul[31m
+                [33mclass[31m=[32m"space-y-2 text-xs"[31m
+              [36m>[31m
+                [36m<li>[31m
+                  [36m<span[31m
+                    [33mclass[31m=[32m"hover:text-white transition cursor-pointer"[31m
+                  [36m>[31m
+                    [0mĐiều khoản sử dụng[0m
+                  [36m</span>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<span[31m
+                    [33mclass[31m=[32m"hover:text-white transition cursor-pointer"[31m
+                  [36m>[31m
+                    [0mChính sách thanh toán[0m
+                  [36m</span>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<span[31m
+                    [33mclass[31m=[32m"hover:text-white transition cursor-pointer"[31m
+                  [36m>[31m
+                    [0mChính sách đổi trả & hoàn tiền[0m
+                  [36m</span>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<span[31m
+                    [33mclass[31m=[32m"hover:text-white transition cursor-pointer"[31m
+                  [36m>[31m
+                    [0mBảo mật thông tin[0m
+                  [36m</span>[31m
+                [36m</li>[31m
+              [36m</ul>[31m
+            [36m</div>[31m
+            [36m<div>[31m
+              [36m<h2[31m
+                [33mclass[31m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[31m
+              [36m>[31m
+                [0mThông Tin Dự Án[0m
+              [36m</h2>[31m
+              [36m<p[31m
+                [33mclass[31m=[32m"text-xs text-slate-300 mb-2"[31m
+              [36m>[31m
+                [0mĐồ án môn học · Nhóm 4 thành viên[0m
+              [36m</p>[31m
+              [36m<div[31m
+                [33mclass[31m=[32m"text-[11px] text-slate-300 space-y-1"[31m
+              [36m>[31m
+                [36m<p>[31m
+                  [0m• Role A: Authentication & Cinema[0m
+                [36m</p>[31m
+                [36m<p>[31m
+                  [0m• Role B: Movie, Showtime & Layout[0m
+                [36m</p>[31m
+                [36m<p>[31m
+                  [0m• Role C: Booking & Payment[0m
+                [36m</p>[31m
+                [36m<p>[31m
+                  [0m• Role D: Ticket, Check-in & DevOps[0m
+                [36m</p>[31m
+              [36m</div>[31m
+            [36m</div>[31m
+          [36m</div>[31m
+          [36m<div[31m
+            [33mclass[31m=[32m"mt-8 pt-6 border-t border-slate-800 text-center text-xs text-slate-300 flex flex-col sm:flex-row items-center justify-between gap-2"[31m
+          [36m>[31m
+            [36m<span>[31m
+              [0m© 2026 Cinema Ticket Booking System. Mọi quyền được bảo lưu.[0m
+            [36m</span>[31m
+            [36m<span>[31m
+              [0mMúi giờ: Asia/Ho_Chi_Minh · Tiền tệ: VND[0m
+            [36m</span>[31m
+          [36m</div>[31m
+        [36m</div>[31m
+      [36m</footer>[31m
+    [36m</div>[31m
+  [36m</div>[31m
+[36m</body>[31m
+
+Ignored nodes: comments, script, style
+[36m<body>[31m
+  [36m<div>[31m
+    [36m<div[31m
+      [33mclass[31m=[32m"min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans"[31m
+    [36m>[31m
+      [36m<a[31m
+        [33mclass[31m=[32m"sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-blue-700 focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"[31m
+        [33mhref[31m=[32m"#main-content"[31m
+      [36m>[31m
+        [0mChuyển tới nội dung chính[0m
+      [36m</a>[31m
+      [36m<div[31m
+        [33mclass[31m=[32m"bg-slate-900 text-slate-300 text-xs py-1.5 px-4 text-center"[31m
+      [36m>[31m
+        [36m<span>[31m
+          [0m🎬 Hệ thống đặt vé Cinema Ticket Booking – Trải nghiệm điện ảnh đỉnh cao[0m
+        [36m</span>[31m
+      [36m</div>[31m
+      [36m<header[31m
+        [33mclass[31m=[32m"sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200"[31m
+      [36m>[31m
+        [36m<div[31m
+          [33mclass[31m=[32m"max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"[31m
+        [36m>[31m
+          [36m<div[31m
+            [33mclass[31m=[32m"flex items-center justify-between h-16"[31m
+          [36m>[31m
+            [36m<a[31m
+              [33mclass[31m=[32m"flex items-center gap-2.5 group"[31m
+              [33mdata-discover[31m=[32m"true"[31m
+              [33mhref[31m=[32m"/"[31m
+            [36m>[31m
+              [36m<div[31m
+                [33mclass[31m=[32m"w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:bg-blue-700 transition"[31m
+              [36m>[31m
+                [36m<svg[31m
+                  [33mclass[31m=[32m"w-6 h-6"[31m
+                  [33mfill[31m=[32m"none"[31m
+                  [33mstroke[31m=[32m"currentColor"[31m
+                  [33mviewBox[31m=[32m"0 0 24 24"[31m
+                [36m>[31m
+                  [36m<path[31m
+                    [33md[31m=[32m"M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"[31m
+                    [33mstroke-linecap[31m=[32m"round"[31m
+                    [33mstroke-linejoin[31m=[32m"round"[31m
+                    [33mstroke-width[31m=[32m"2"[31m
+                  [36m/>[31m
+                [36m</svg>[31m
+              [36m</div>[31m
+              [36m<div[31m
+                [33mclass[31m=[32m"flex flex-col"[31m
+              [36m>[31m
+                [36m<span[31m
+                  [33mclass[31m=[32m"font-bold text-lg leading-tight tracking-tight text-slate-900"[31m
+                [36m>[31m
+                  [0mCinemaBooking[0m
+                [36m</span>[31m
+                [36m<span[31m
+                  [33mclass[31m=[32m"text-[10px] text-slate-500 font-medium tracking-wider uppercase"[31m
+                [36m>[31m
+                  [0mHệ Thống Rạp Chiếu[0m
+                [36m</span>[31m
+              [36m</div>[31m
+            [36m</a>[31m
+            [36m<nav[31m
+              [33maria-label[31m=[32m"Điều hướng chính"[31m
+              [33mclass[31m=[32m"hidden lg:flex items-center gap-1"[31m
+            [36m>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/"[31m
+              [36m>[31m
+                [0mTrang chủ[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33maria-current[31m=[32m"page"[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition bg-blue-50 text-blue-600 font-semibold"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/movies"[31m
+              [36m>[31m
+                [0mPhim[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/cinemas"[31m
+              [36m>[31m
+                [0mCụm Rạp[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/booking/demo"[31m
+              [36m>[31m
+                [0mĐặt vé[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/tickets"[31m
+              [36m>[31m
+                [0mTra cứu vé[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/ui-showcase"[31m
+              [36m>[31m
+                [0mUI Showcase[0m
+              [36m</a>[31m
+            [36m</nav>[31m
+            [36m<div[31m
+              [33mclass[31m=[32m"hidden lg:flex items-center gap-3"[31m
+            [36m>[31m
+              [36m<form[31m
+                [33mclass[31m=[32m"relative"[31m
+              [36m>[31m
+                [36m<input[31m
+                  [33maria-label[31m=[32m"Tìm kiếm nhanh phim và rạp"[31m
+                  [33mclass[31m=[32m"w-48 pl-8 pr-3 py-1.5 text-xs bg-slate-100 rounded-full border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition"[31m
+                  [33mplaceholder[31m=[32m"Tìm phim, rạp..."[31m
+                  [33mtype[31m=[32m"text"[31m
+                  [33mvalue[31m=[32m""[31m
+                [36m/>[31m
+                [36m<svg[31m
+                  [33maria-hidden[31m=[32m"true"[31m
+                  [33mclass[31m=[32m"w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400"[31m
+                  [33mfill[31m=[32m"none"[31m
+                  [33mstroke[31m=[32m"currentColor"[31m
+                  [33mviewBox[31m=[32m"0 0 24 24"[31m
+                [36m>[31m
+                  [36m<path[31m
+                    [33md[31m=[32m"M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"[31m
+                    [33mstroke-linecap[31m=[32m"round"[31m
+                    [33mstroke-linejoin[31m=[32m"round"[31m
+                    [33mstroke-width[31m=[32m"2"[31m
+                  [36m/>[31m
+                [36m</svg>[31m
+              [36m</form>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"text-sm text-blue-700 underline"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/login"[31m
+              [36m>[31m
+                [0mĐăng nhập[0m
+              [36m</a>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/admin"[31m
+              [36m>[31m
+                [36m<svg[31m
+                  [33mclass[31m=[32m"w-3.5 h-3.5 text-slate-500"[31m
+                  [33mfill[31m=[32m"none"[31m
+                  [33mstroke[31m=[32m"currentColor"[31m
+                  [33mviewBox[31m=[32m"0 0 24 24"[31m
+                [36m>[31m
+                  [36m<path[31m
+                    [33md[31m=[32m"M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"[31m
+                    [33mstroke-linecap[31m=[32m"round"[31m
+                    [33mstroke-linejoin[31m=[32m"round"[31m
+                    [33mstroke-width[31m=[32m"2"[31m
+                  [36m/>[31m
+                  [36m<path[31m
+                    [33md[31m=[32m"M15 12a3 3 0 11-6 0 3 3 0 016 0z"[31m
+                    [33mstroke-linecap[31m=[32m"round"[31m
+                    [33mstroke-linejoin[31m=[32m"round"[31m
+                    [33mstroke-width[31m=[32m"2"[31m
+                  [36m/>[31m
+                [36m</svg>[31m
+                [0mQuản trị[0m
+              [36m</a>[31m
+            [36m</div>[31m
+            [36m<div[31m
+              [33mclass[31m=[32m"flex lg:hidden items-center gap-2"[31m
+            [36m>[31m
+              [36m<a[31m
+                [33mclass[31m=[32m"px-2.5 py-1 text-xs font-semibold rounded bg-slate-100 text-slate-700"[31m
+                [33mdata-discover[31m=[32m"true"[31m
+                [33mhref[31m=[32m"/admin"[31m
+              [36m>[31m
+                [0mAdmin[0m
+              [36m</a>[31m
+              [36m<button[31m
+                [33maria-expanded[31m=[32m"false"[31m
+                [33maria-label[31m=[32m"Mở menu"[31m
+                [33mclass[31m=[32m"p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"[31m
+                [33mtype[31m=[32m"button"[31m
+              [36m>[31m
+                [36m<svg[31m
+                  [33mclass[31m=[32m"w-6 h-6"[31m
+                  [33mfill[31m=[32m"none"[31m
+                  [33mstroke[31m=[32m"currentColor"[31m
+                  [33mviewBox[31m=[32m"0 0 24 24"[31m
+                [36m>[31m
+                  [36m<path[31m
+                    [33md[31m=[32m"M4 6h16M4 12h16M4 18h16"[31m
+                    [33mstroke-linecap[31m=[32m"round"[31m
+                    [33mstroke-linejoin[31m=[32m"round"[31m
+                    [33mstroke-width[31m=[32m"2"[31m
+                  [36m/>[31m
+                [36m</svg>[31m
+              [36m</button>[31m
+            [36m</div>[31m
+          [36m</div>[31m
+        [36m</div>[31m
+      [36m</header>[31m
+      [36m<main[31m
+        [33mclass[31m=[32m"flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8"[31m
+        [33mid[31m=[32m"main-content"[31m
+      [36m>[31m
+        [36m<div[31m
+          [33maria-live[31m=[32m"polite"[31m
+          [33mclass[31m=[32m"flex flex-col items-center justify-center gap-3 py-12 text-slate-500"[31m
+          [33mrole[31m=[32m"status"[31m
+        [36m>[31m
+          [36m<svg[31m
+            [33maria-hidden[31m=[32m"true"[31m
+            [33mclass[31m=[32m"lucide lucide-loader-circle lucide-loader-2 h-8 w-8 animate-spin text-brand"[31m
+            [33mfill[31m=[32m"none"[31m
+            [33mheight[31m=[32m"24"[31m
+            [33mstroke[31m=[32m"currentColor"[31m
+            [33mstroke-linecap[31m=[32m"round"[31m
+            [33mstroke-linejoin[31m=[32m"round"[31m
+            [33mstroke-width[31m=[32m"2"[31m
+            [33mviewBox[31m=[32m"0 0 24 24"[31m
+            [33mwidth[31m=[32m"24"[31m
+            [33mxmlns[31m=[32m"http://www.w3.org/2000/svg"[31m
+          [36m>[31m
+            [36m<path[31m
+              [33md[31m=[32m"M21 12a9 9 0 1 1-6.219-8.56"[31m
+            [36m/>[31m
+          [36m</svg>[31m
+          [36m<p[31m
+            [33mclass[31m=[32m"text-sm"[31m
+          [36m>[31m
+            [0mĐang tải trang...[0m
+          [36m</p>[31m
+        [36m</div>[31m
+      [36m</main>[31m
+      [36m<footer[31m
+        [33mclass[31m=[32m"bg-slate-900 text-slate-400 mt-auto border-t border-slate-800"[31m
+      [36m>[31m
+        [36m<div[31m
+          [33mclass[31m=[32m"max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10"[31m
+        [36m>[31m
+          [36m<div[31m
+            [33mclass[31m=[32m"grid grid-cols-1 md:grid-cols-4 gap-8"[31m
+          [36m>[31m
+            [36m<div[31m
+              [33mclass[31m=[32m"space-y-3"[31m
+            [36m>[31m
+              [36m<div[31m
+                [33mclass[31m=[32m"flex items-center gap-2 text-white font-bold text-base"[31m
+              [36m>[31m
+                [36m<span[31m
+                  [33mclass[31m=[32m"w-6 h-6 rounded bg-blue-600 flex items-center justify-center text-xs"[31m
+                [36m>[31m
+                  [0m🎬[0m
+                [36m</span>[31m
+                [36m<span>[31m
+                  [0mCinema Booking System[0m
+                [36m</span>[31m
+              [36m</div>[31m
+              [36m<p[31m
+                [33mclass[31m=[32m"text-xs text-slate-400 leading-relaxed"[31m
+              [36m>[31m
+                [0mNền tảng đặt vé xem phim trực tuyến tiện lợi, nhanh chóng và an toàn. Phục vụ khán giả điện ảnh trên toàn quốc.[0m
+              [36m</p>[31m
+            [36m</div>[31m
+            [36m<div>[31m
+              [36m<h2[31m
+                [33mclass[31m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[31m
+              [36m>[31m
+                [0mKhám Phá[0m
+              [36m</h2>[31m
+              [36m<ul[31m
+                [33mclass[31m=[32m"space-y-2 text-xs"[31m
+              [36m>[31m
+                [36m<li>[31m
+                  [36m<a[31m
+                    [33mclass[31m=[32m"hover:text-white transition"[31m
+                    [33mdata-discover[31m=[32m"true"[31m
+                    [33mhref[31m=[32m"/movies"[31m
+                  [36m>[31m
+                    [0mPhim đang chiếu[0m
+                  [36m</a>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<a[31m
+                    [33mclass[31m=[32m"hover:text-white transition"[31m
+                    [33mdata-discover[31m=[32m"true"[31m
+                    [33mhref[31m=[32m"/movies"[31m
+                  [36m>[31m
+                    [0mPhim sắp chiếu[0m
+                  [36m</a>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<a[31m
+                    [33mclass[31m=[32m"hover:text-white transition"[31m
+                    [33mdata-discover[31m=[32m"true"[31m
+                    [33mhref[31m=[32m"/cinemas"[31m
+                  [36m>[31m
+                    [0mHệ thống cụm rạp[0m
+                  [36m</a>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<a[31m
+                    [33mclass[31m=[32m"hover:text-white transition"[31m
+                    [33mdata-discover[31m=[32m"true"[31m
+                    [33mhref[31m=[32m"/tickets"[31m
+                  [36m>[31m
+                    [0mTra cứu vé đặt[0m
+                  [36m</a>[31m
+                [36m</li>[31m
+              [36m</ul>[31m
+            [36m</div>[31m
+            [36m<div>[31m
+              [36m<h2[31m
+                [33mclass[31m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[31m
+              [36m>[31m
+                [0mQuy Định & Hỗ Trợ[0m
+              [36m</h2>[31m
+              [36m<ul[31m
+                [33mclass[31m=[32m"space-y-2 text-xs"[31m
+              [36m>[31m
+                [36m<li>[31m
+                  [36m<span[31m
+                    [33mclass[31m=[32m"hover:text-white transition cursor-pointer"[31m
+                  [36m>[31m
+                    [0mĐiều khoản sử dụng[0m
+                  [36m</span>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<span[31m
+                    [33mclass[31m=[32m"hover:text-white transition cursor-pointer"[31m
+                  [36m>[31m
+                    [0mChính sách thanh toán[0m
+                  [36m</span>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<span[31m
+                    [33mclass[31m=[32m"hover:text-white transition cursor-pointer"[31m
+                  [36m>[31m
+                    [0mChính sách đổi trả & hoàn tiền[0m
+                  [36m</span>[31m
+                [36m</li>[31m
+                [36m<li>[31m
+                  [36m<span[31m
+                    [33mclass[31m=[32m"hover:text-white transition cursor-pointer"[31m
+                  [36m>[31m
+                    [0mBảo mật thông tin[0m
+                  [36m</span>[31m
+                [36m</li>[31m
+              [36m</ul>[31m
+            [36m</div>[31m
+            [36m<div>[31m
+              [36m<h2[31m
+                [33mclass[31m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[31m
+              [36m>[31m
+                [0mThông Tin Dự Án[0m
+              [36m</h2>[31m
+              [36m<p[31m
+                [33mclass[31m=[32m"text-xs text-slate-300 mb-2"[31m
+              [36m>[31m
+                [0mĐồ án môn học · Nhóm 4 thành viên[0m
+              [36m</p>[31m
+              [36m<div[31m
+                [33mclass[31m=[32m"text-[11px] text-slate-300 space-y-1"[31m
+              [36m>[31m
+                [36m<p>[31m
+                  [0m• Role A: Authentication & Cinema[0m
+                [36m</p>[31m
+                [36m<p>[31m
+                  [0m• Role B: Movie, Showtime & Layout[0m
+                [36m</p>[31m
+                [36m<p>[31m
+                  [0m• Role C: Booking & Payment[0m
+                [36m</p>[31m
+                [36m<p>[31m
+                  [0m• Role D: Ticket, Check-in & DevOps[0m
+                [36m</p>[31m
+              [36m</div>[31m
+            [36m</div>[31m
+          [36m</div>[31m
+          [36m<div[31m
+            [33mclass[31m=[32m"mt-8 pt-6 border-t border-slate-800 text-center text-xs text-slate-300 flex flex-col sm:flex-row items-center justify-between gap-2"[31m
+          [36m>[31m
+            [36m<span>[31m
+              [0m© 2026 Cinema Ticket Booking System. Mọi quyền được bảo lưu.[0m
+            [36m</span>[31m
+            [36m<span>[31m
+              [0mMúi giờ: Asia/Ho_Chi_Minh · Tiền tệ: VND[0m
+            [36m</span>[31m
+          [36m</div>[31m
+        [36m</div>[31m
+      [36m</footer>[31m
+    [36m</div>[31m
+  [36m</div>[31m
+[36m</body>[31m[39m
+ [32m✓[39m src/app/router.integration.test.jsx[2m > [22mblocks started showtimes at render and click time and does not invent a price[32m 77[2mms[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m2 passed[39m[22m[90m (3)[39m
+[2m   Start at [22m 02:45:07
+[2m   Duration [22m 32.90s[2m (transform 1.37s, setup 0ms, import 10.62s, tests 2.18s, environment 18.57s)[22m
+
+
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m src/app/router.integration.test.jsx[2m > [22mopens the real seat snapshot for the showtime selected on the movie page
+[31m[1mTestingLibraryElementError[22m[39m: Unable to find an element by: [data-testid="showtime-slot-22222222-2222-4222-8222-222222222222"]
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33mclass[39m=[32m"sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-blue-700 focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"[39m
+        [33mhref[39m=[32m"#main-content"[39m
+      [36m>[39m
+        [0mChuyển tới nội dung chính[0m
+      [36m</a>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"bg-slate-900 text-slate-300 text-xs py-1.5 px-4 text-center"[39m
+      [36m>[39m
+        [36m<span>[39m
+          [0m🎬 Hệ thống đặt vé Cinema Ticket Booking – Trải nghiệm điện ảnh đỉnh cao[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex items-center justify-between h-16"[39m
+          [36m>[39m
+            [36m<a[39m
+              [33mclass[39m=[32m"flex items-center gap-2.5 group"[39m
+              [33mdata-discover[39m=[32m"true"[39m
+              [33mhref[39m=[32m"/"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:bg-blue-700 transition"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33mclass[39m=[32m"w-6 h-6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex flex-col"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"font-bold text-lg leading-tight tracking-tight text-slate-900"[39m
+                [36m>[39m
+                  [0mCinemaBooking[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"text-[10px] text-slate-500 font-medium tracking-wider uppercase"[39m
+                [36m>[39m
+                  [0mHệ Thống Rạp Chiếu[0m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</a>[39m
+            [36m<nav[39m
+              [33maria-label[39m=[32m"Điều hướng chính"[39m
+              [33mclass[39m=[32m"hidden lg:flex items-center gap-1"[39m
+            [36m>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/"[39m
+              [36m>[39m
+                [0mTrang chủ[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33maria-current[39m=[32m"page"[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition bg-blue-50 text-blue-600 font-semibold"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/movies"[39m
+              [36m>[39m
+                [0mPhim[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/cinemas"[39m
+              [36m>[39m
+                [0mCụm Rạp[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/booking/demo"[39m
+              [36m>[39m
+                [0mĐặt vé[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/tickets"[39m
+              [36m>[39m
+                [0mTra cứu vé[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/ui-showcase"[39m
+              [36m>[39m
+                [0mUI Showcase[0m
+              [36m</a>[39m
+            [36m</nav>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"hidden lg:flex items-center gap-3"[39m
+            [36m>[39m
+              [36m<form[39m
+                [33mclass[39m=[32m"relative"[39m
+              [36m>[39m
+                [36m<input[39m
+                  [33maria-label[39m=[32m"Tìm kiếm nhanh phim và rạp"[39m
+                  [33mclass[39m=[32m"w-48 pl-8 pr-3 py-1.5 text-xs bg-slate-100 rounded-full border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition"[39m
+                  [33mplaceholder[39m=[32m"Tìm phim, rạp..."[39m
+                  [33mtype[39m=[32m"text"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</form>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"text-sm text-blue-700 underline"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/login"[39m
+              [36m>[39m
+                [0mĐăng nhập[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/admin"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33mclass[39m=[32m"w-3.5 h-3.5 text-slate-500"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M15 12a3 3 0 11-6 0 3 3 0 016 0z"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [0mQuản trị[0m
+              [36m</a>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"flex lg:hidden items-center gap-2"[39m
+            [36m>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-2.5 py-1 text-xs font-semibold rounded bg-slate-100 text-slate-700"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/admin"[39m
+              [36m>[39m
+                [0mAdmin[0m
+              [36m</a>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-label[39m=[32m"Mở menu"[39m
+                [33mclass[39m=[32m"p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33mclass[39m=[32m"w-6 h-6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M4 6h16M4 12h16M4 18h16"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</header>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8"[39m
+        [33mid[39m=[32m"main-content"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mclass[39m=[32m"flex flex-col items-center justify-center gap-3 py-12 text-slate-500"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-loader-circle lucide-loader-2 h-8 w-8 animate-spin text-brand"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"24"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"24"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M21 12a9 9 0 1 1-6.219-8.56"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"text-sm"[39m
+          [36m>[39m
+            [0mĐang tải trang...[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</main>[39m
+      [36m<footer[39m
+        [33mclass[39m=[32m"bg-slate-900 text-slate-400 mt-auto border-t border-slate-800"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"grid grid-cols-1 md:grid-cols-4 gap-8"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"space-y-3"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-2 text-white font-bold text-base"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"w-6 h-6 rounded bg-blue-600 flex items-center justify-center text-xs"[39m
+                [36m>[39m
+                  [0m🎬[0m
+                [36m</span>[39m
+                [36m<span>[39m
+                  [0mCinema Booking System[0m
+                [36m</span>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"text-xs text-slate-400 leading-relaxed"[39m
+              [36m>[39m
+                [0mNền tảng đặt vé xem phim trực tuyến tiện lợi, nhanh chóng và an toàn. Phục vụ khán giả điện ảnh trên toàn quốc.[0m
+              [36m</p>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<h2[39m
+                [33mclass[39m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[39m
+              [36m>[39m
+                [0mKhám Phá[0m
+              [36m</h2>[39m
+              [36m<ul[39m
+                [33mclass[39m=[32m"space-y-2 text-xs"[39m
+              [36m>[39m
+                [36m<li>[39m
+                  [36m<a[39m
+                    [33mclass[39m=[32m"hover:text-white transition"[39m
+                    [33mdata-discover[39m=[32m"true"[39m
+                    [33mhref[39m=[32m"/movies"[39m
+                  [36m>[39m
+                    [0mPhim đang chiếu[0m
+                  [36m</a>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<a[39m
+                    [33mclass[39m=[32m"hover:text-white transition"[39m
+                    [33mdata-discover[39m=[32m"true"[39m
+                    [33mhref[39m=[32m"/movies"[39m
+                  [36m>[39m
+                    [0mPhim sắp chiếu[0m
+                  [36m</a>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<a[39m
+                    [33mclass[39m=[32m"hover:text-white transition"[39m
+                    [33mdata-discover[39m=[32m"true"[39m
+                    [33mhref[39m=[32m"/cinemas"[39m
+                  [36m>[39m
+                    [0mHệ thống cụm rạp[0m
+                  [36m</a>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<a[39m
+                    [33mclass[39m=[32m"hover:text-white transition"[39m
+                    [33mdata-discover[39m=[32m"true"[39m
+                    [33mhref[39m=[32m"/tickets"[39m
+                  [36m>[39m
+                    [0mTra cứu vé đặt[0m
+                  [36m</a>[39m
+                [36m</li>[39m
+              [36m</ul>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<h2[39m
+                [33mclass[39m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[39m
+              [36m>[39m
+                [0mQuy Định & Hỗ Trợ[0m
+              [36m</h2>[39m
+              [36m<ul[39m
+                [33mclass[39m=[32m"space-y-2 text-xs"[39m
+              [36m>[39m
+                [36m<li>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"hover:text-white transition cursor-pointer"[39m
+                  [36m>[39m
+                    [0mĐiều khoản sử dụng[0m
+                  [36m</span>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"hover:text-white transition cursor-pointer"[39m
+                  [36m>[39m
+                    [0mChính sách thanh toán[0m
+                  [36m</span>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"hover:text-white transition cursor-pointer"[39m
+                  [36m>[39m
+                    [0mChính sách đổi trả & hoàn tiền[0m
+                  [36m</span>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"hover:text-white transition cursor-pointer"[39m
+                  [36m>[39m
+                    [0mBảo mật thông tin[0m
+                  [36m</span>[39m
+                [36m</li>[39m
+              [36m</ul>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<h2[39m
+                [33mclass[39m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[39m
+              [36m>[39m
+                [0mThông Tin Dự Án[0m
+              [36m</h2>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"text-xs text-slate-300 mb-2"[39m
+              [36m>[39m
+                [0mĐồ án môn học · Nhóm 4 thành viên[0m
+              [36m</p>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"text-[11px] text-slate-300 space-y-1"[39m
+              [36m>[39m
+                [36m<p>[39m
+                  [0m• Role A: Authentication & Cinema[0m
+                [36m</p>[39m
+                [36m<p>[39m
+                  [0m• Role B: Movie, Showtime & Layout[0m
+                [36m</p>[39m
+                [36m<p>[39m
+                  [0m• Role C: Booking & Payment[0m
+                [36m</p>[39m
+                [36m<p>[39m
+                  [0m• Role D: Ticket, Check-in & DevOps[0m
+                [36m</p>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"mt-8 pt-6 border-t border-slate-800 text-center text-xs text-slate-300 flex flex-col sm:flex-row items-center justify-between gap-2"[39m
+          [36m>[39m
+            [36m<span>[39m
+              [0m© 2026 Cinema Ticket Booking System. Mọi quyền được bảo lưu.[0m
+            [36m</span>[39m
+            [36m<span>[39m
+              [0mMúi giờ: Asia/Ho_Chi_Minh · Tiền tệ: VND[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</footer>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<div[39m
+      [33mclass[39m=[32m"min-h-screen flex flex-col bg-slate-50 text-slate-900 font-sans"[39m
+    [36m>[39m
+      [36m<a[39m
+        [33mclass[39m=[32m"sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-blue-700 focus:text-white focus:text-xs focus:font-semibold focus:shadow-lg"[39m
+        [33mhref[39m=[32m"#main-content"[39m
+      [36m>[39m
+        [0mChuyển tới nội dung chính[0m
+      [36m</a>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"bg-slate-900 text-slate-300 text-xs py-1.5 px-4 text-center"[39m
+      [36m>[39m
+        [36m<span>[39m
+          [0m🎬 Hệ thống đặt vé Cinema Ticket Booking – Trải nghiệm điện ảnh đỉnh cao[0m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<header[39m
+        [33mclass[39m=[32m"sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"flex items-center justify-between h-16"[39m
+          [36m>[39m
+            [36m<a[39m
+              [33mclass[39m=[32m"flex items-center gap-2.5 group"[39m
+              [33mdata-discover[39m=[32m"true"[39m
+              [33mhref[39m=[32m"/"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:bg-blue-700 transition"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33mclass[39m=[32m"w-6 h-6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</div>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex flex-col"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"font-bold text-lg leading-tight tracking-tight text-slate-900"[39m
+                [36m>[39m
+                  [0mCinemaBooking[0m
+                [36m</span>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"text-[10px] text-slate-500 font-medium tracking-wider uppercase"[39m
+                [36m>[39m
+                  [0mHệ Thống Rạp Chiếu[0m
+                [36m</span>[39m
+              [36m</div>[39m
+            [36m</a>[39m
+            [36m<nav[39m
+              [33maria-label[39m=[32m"Điều hướng chính"[39m
+              [33mclass[39m=[32m"hidden lg:flex items-center gap-1"[39m
+            [36m>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/"[39m
+              [36m>[39m
+                [0mTrang chủ[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33maria-current[39m=[32m"page"[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition bg-blue-50 text-blue-600 font-semibold"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/movies"[39m
+              [36m>[39m
+                [0mPhim[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/cinemas"[39m
+              [36m>[39m
+                [0mCụm Rạp[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/booking/demo"[39m
+              [36m>[39m
+                [0mĐặt vé[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/tickets"[39m
+              [36m>[39m
+                [0mTra cứu vé[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-3 py-2 rounded-lg text-sm font-medium transition text-slate-600 hover:text-slate-900 hover:bg-slate-100"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/ui-showcase"[39m
+              [36m>[39m
+                [0mUI Showcase[0m
+              [36m</a>[39m
+            [36m</nav>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"hidden lg:flex items-center gap-3"[39m
+            [36m>[39m
+              [36m<form[39m
+                [33mclass[39m=[32m"relative"[39m
+              [36m>[39m
+                [36m<input[39m
+                  [33maria-label[39m=[32m"Tìm kiếm nhanh phim và rạp"[39m
+                  [33mclass[39m=[32m"w-48 pl-8 pr-3 py-1.5 text-xs bg-slate-100 rounded-full border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition"[39m
+                  [33mplaceholder[39m=[32m"Tìm phim, rạp..."[39m
+                  [33mtype[39m=[32m"text"[39m
+                  [33mvalue[39m=[32m""[39m
+                [36m/>[39m
+                [36m<svg[39m
+                  [33maria-hidden[39m=[32m"true"[39m
+                  [33mclass[39m=[32m"w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</form>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"text-sm text-blue-700 underline"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/login"[39m
+              [36m>[39m
+                [0mĐăng nhập[0m
+              [36m</a>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/admin"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33mclass[39m=[32m"w-3.5 h-3.5 text-slate-500"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                  [36m/>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M15 12a3 3 0 11-6 0 3 3 0 016 0z"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+                [0mQuản trị[0m
+              [36m</a>[39m
+            [36m</div>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"flex lg:hidden items-center gap-2"[39m
+            [36m>[39m
+              [36m<a[39m
+                [33mclass[39m=[32m"px-2.5 py-1 text-xs font-semibold rounded bg-slate-100 text-slate-700"[39m
+                [33mdata-discover[39m=[32m"true"[39m
+                [33mhref[39m=[32m"/admin"[39m
+              [36m>[39m
+                [0mAdmin[0m
+              [36m</a>[39m
+              [36m<button[39m
+                [33maria-expanded[39m=[32m"false"[39m
+                [33maria-label[39m=[32m"Mở menu"[39m
+                [33mclass[39m=[32m"p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"[39m
+                [33mtype[39m=[32m"button"[39m
+              [36m>[39m
+                [36m<svg[39m
+                  [33mclass[39m=[32m"w-6 h-6"[39m
+                  [33mfill[39m=[32m"none"[39m
+                  [33mstroke[39m=[32m"currentColor"[39m
+                  [33mviewBox[39m=[32m"0 0 24 24"[39m
+                [36m>[39m
+                  [36m<path[39m
+                    [33md[39m=[32m"M4 6h16M4 12h16M4 18h16"[39m
+                    [33mstroke-linecap[39m=[32m"round"[39m
+                    [33mstroke-linejoin[39m=[32m"round"[39m
+                    [33mstroke-width[39m=[32m"2"[39m
+                  [36m/>[39m
+                [36m</svg>[39m
+              [36m</button>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</header>[39m
+      [36m<main[39m
+        [33mclass[39m=[32m"flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8"[39m
+        [33mid[39m=[32m"main-content"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33maria-live[39m=[32m"polite"[39m
+          [33mclass[39m=[32m"flex flex-col items-center justify-center gap-3 py-12 text-slate-500"[39m
+          [33mrole[39m=[32m"status"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"lucide lucide-loader-circle lucide-loader-2 h-8 w-8 animate-spin text-brand"[39m
+            [33mfill[39m=[32m"none"[39m
+            [33mheight[39m=[32m"24"[39m
+            [33mstroke[39m=[32m"currentColor"[39m
+            [33mstroke-linecap[39m=[32m"round"[39m
+            [33mstroke-linejoin[39m=[32m"round"[39m
+            [33mstroke-width[39m=[32m"2"[39m
+            [33mviewBox[39m=[32m"0 0 24 24"[39m
+            [33mwidth[39m=[32m"24"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M21 12a9 9 0 1 1-6.219-8.56"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+          [36m<p[39m
+            [33mclass[39m=[32m"text-sm"[39m
+          [36m>[39m
+            [0mĐang tải trang...[0m
+          [36m</p>[39m
+        [36m</div>[39m
+      [36m</main>[39m
+      [36m<footer[39m
+        [33mclass[39m=[32m"bg-slate-900 text-slate-400 mt-auto border-t border-slate-800"[39m
+      [36m>[39m
+        [36m<div[39m
+          [33mclass[39m=[32m"max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10"[39m
+        [36m>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"grid grid-cols-1 md:grid-cols-4 gap-8"[39m
+          [36m>[39m
+            [36m<div[39m
+              [33mclass[39m=[32m"space-y-3"[39m
+            [36m>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"flex items-center gap-2 text-white font-bold text-base"[39m
+              [36m>[39m
+                [36m<span[39m
+                  [33mclass[39m=[32m"w-6 h-6 rounded bg-blue-600 flex items-center justify-center text-xs"[39m
+                [36m>[39m
+                  [0m🎬[0m
+                [36m</span>[39m
+                [36m<span>[39m
+                  [0mCinema Booking System[0m
+                [36m</span>[39m
+              [36m</div>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"text-xs text-slate-400 leading-relaxed"[39m
+              [36m>[39m
+                [0mNền tảng đặt vé xem phim trực tuyến tiện lợi, nhanh chóng và an toàn. Phục vụ khán giả điện ảnh trên toàn quốc.[0m
+              [36m</p>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<h2[39m
+                [33mclass[39m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[39m
+              [36m>[39m
+                [0mKhám Phá[0m
+              [36m</h2>[39m
+              [36m<ul[39m
+                [33mclass[39m=[32m"space-y-2 text-xs"[39m
+              [36m>[39m
+                [36m<li>[39m
+                  [36m<a[39m
+                    [33mclass[39m=[32m"hover:text-white transition"[39m
+                    [33mdata-discover[39m=[32m"true"[39m
+                    [33mhref[39m=[32m"/movies"[39m
+                  [36m>[39m
+                    [0mPhim đang chiếu[0m
+                  [36m</a>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<a[39m
+                    [33mclass[39m=[32m"hover:text-white transition"[39m
+                    [33mdata-discover[39m=[32m"true"[39m
+                    [33mhref[39m=[32m"/movies"[39m
+                  [36m>[39m
+                    [0mPhim sắp chiếu[0m
+                  [36m</a>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<a[39m
+                    [33mclass[39m=[32m"hover:text-white transition"[39m
+                    [33mdata-discover[39m=[32m"true"[39m
+                    [33mhref[39m=[32m"/cinemas"[39m
+                  [36m>[39m
+                    [0mHệ thống cụm rạp[0m
+                  [36m</a>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<a[39m
+                    [33mclass[39m=[32m"hover:text-white transition"[39m
+                    [33mdata-discover[39m=[32m"true"[39m
+                    [33mhref[39m=[32m"/tickets"[39m
+                  [36m>[39m
+                    [0mTra cứu vé đặt[0m
+                  [36m</a>[39m
+                [36m</li>[39m
+              [36m</ul>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<h2[39m
+                [33mclass[39m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[39m
+              [36m>[39m
+                [0mQuy Định & Hỗ Trợ[0m
+              [36m</h2>[39m
+              [36m<ul[39m
+                [33mclass[39m=[32m"space-y-2 text-xs"[39m
+              [36m>[39m
+                [36m<li>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"hover:text-white transition cursor-pointer"[39m
+                  [36m>[39m
+                    [0mĐiều khoản sử dụng[0m
+                  [36m</span>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"hover:text-white transition cursor-pointer"[39m
+                  [36m>[39m
+                    [0mChính sách thanh toán[0m
+                  [36m</span>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"hover:text-white transition cursor-pointer"[39m
+                  [36m>[39m
+                    [0mChính sách đổi trả & hoàn tiền[0m
+                  [36m</span>[39m
+                [36m</li>[39m
+                [36m<li>[39m
+                  [36m<span[39m
+                    [33mclass[39m=[32m"hover:text-white transition cursor-pointer"[39m
+                  [36m>[39m
+                    [0mBảo mật thông tin[0m
+                  [36m</span>[39m
+                [36m</li>[39m
+              [36m</ul>[39m
+            [36m</div>[39m
+            [36m<div>[39m
+              [36m<h2[39m
+                [33mclass[39m=[32m"text-xs font-semibold text-white uppercase tracking-wider mb-3"[39m
+              [36m>[39m
+                [0mThông Tin Dự Án[0m
+              [36m</h2>[39m
+              [36m<p[39m
+                [33mclass[39m=[32m"text-xs text-slate-300 mb-2"[39m
+              [36m>[39m
+                [0mĐồ án môn học · Nhóm 4 thành viên[0m
+              [36m</p>[39m
+              [36m<div[39m
+                [33mclass[39m=[32m"text-[11px] text-slate-300 space-y-1"[39m
+              [36m>[39m
+                [36m<p>[39m
+                  [0m• Role A: Authentication & Cinema[0m
+                [36m</p>[39m
+                [36m<p>[39m
+                  [0m• Role B: Movie, Showtime & Layout[0m
+                [36m</p>[39m
+                [36m<p>[39m
+                  [0m• Role C: Booking & Payment[0m
+                [36m</p>[39m
+                [36m<p>[39m
+                  [0m• Role D: Ticket, Check-in & DevOps[0m
+                [36m</p>[39m
+              [36m</div>[39m
+            [36m</div>[39m
+          [36m</div>[39m
+          [36m<div[39m
+            [33mclass[39m=[32m"mt-8 pt-6 border-t border-slate-800 text-center text-xs text-slate-300 flex flex-col sm:flex-row items-center justify-between gap-2"[39m
+          [36m>[39m
+            [36m<span>[39m
+              [0m© 2026 Cinema Ticket Booking System. Mọi quyền được bảo lưu.[0m
+            [36m</span>[39m
+            [36m<span>[39m
+              [0mMúi giờ: Asia/Ho_Chi_Minh · Tiền tệ: VND[0m
+            [36m</span>[39m
+          [36m</div>[39m
+        [36m</div>[39m
+      [36m</footer>[39m
+    [36m</div>[39m
+  [36m</div>[39m
+[36m</body>[39m
+[90m [2m❯[22m waitForWrapper node_modules/@testing-library/dom/dist/wait-for.js:[2m163:27[22m[39m
+[90m [2m❯[22m node_modules/@testing-library/dom/dist/query-helpers.js:[2m86:33[22m[39m
+[36m [2m❯[22m src/app/router.integration.test.jsx:[2m87:33[22m[39m
+    [90m 85|[39m   [34msetup[39m([32m`/movies/[39m[36m${[39mmovieId[36m}[39m[32m`[39m)[33m;[39m
+    [90m 86|[39m
+    [90m 87|[39m   await user.click(await screen.findByTestId(`showtime-slot-${showtime…
+    [90m   |[39m                                 [31m^[39m
+    [90m 88|[39m   expect(await screen.findByRole('button', { name: /Ghế thường A1, Còn…
+    [90m 89|[39m   [34mexpect[39m(fetchMock)[33m.[39m[34mtoHaveBeenCalledWith[39m(
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+

@@ -1,0 +1,113 @@
+{
+  "baseline": "92900f6e39b6490254f4c0fbdcc06f26403285da",
+  "pr": "bd4ac38dd34760d2390a5675fc5932c635cc377d",
+  "expectedTree": "0ffa377bdd96f202555ec3b8d3b29e30c7b2b857",
+  "pass": true,
+  "results": [
+    {
+      "name": "Exact staged merge candidate",
+      "status": "PASS"
+    },
+    {
+      "name": "Strict OpenAPI and full operation audit",
+      "status": "PASS"
+    },
+    {
+      "name": "Disposable PostgreSQL startup",
+      "status": "PASS"
+    },
+    {
+      "name": "Backend locked dependencies",
+      "status": "PASS"
+    },
+    {
+      "name": "Backend lint",
+      "status": "PASS"
+    },
+    {
+      "name": "All backend unit and contract tests",
+      "status": "PASS"
+    },
+    {
+      "name": "All D09 targeted suites including correlation",
+      "status": "PASS"
+    },
+    {
+      "name": "Migration upgrade preserves existing receipt and replay index",
+      "status": "PASS"
+    },
+    {
+      "name": "Fresh DB focused real Payment, signed callback, replay and correlation",
+      "status": "PASS"
+    },
+    {
+      "name": "Fresh DB full registered backend integration",
+      "status": "PASS"
+    },
+    {
+      "name": "Fresh DB independent D06 integration",
+      "status": "PASS"
+    },
+    {
+      "name": "Frontend locked dependencies",
+      "status": "PASS"
+    },
+    {
+      "name": "Frontend lint",
+      "status": "PASS"
+    },
+    {
+      "name": "Frontend unit tests",
+      "status": "PASS"
+    },
+    {
+      "name": "Frontend production build",
+      "status": "PASS"
+    },
+    {
+      "name": "D08 staging config and bundle secret canary tests",
+      "status": "PASS"
+    },
+    {
+      "name": "Docker Compose config and isolated startup",
+      "status": "PASS"
+    },
+    {
+      "name": "Compose Core/Payment/Frontend health",
+      "status": "PASS"
+    },
+    {
+      "name": "Compose migrations and seed idempotency",
+      "status": "PASS"
+    },
+    {
+      "name": "Compose isolated cleanup",
+      "status": "PASS"
+    },
+    {
+      "name": "D08 production-image and restart regression",
+      "status": "PASS"
+    },
+    {
+      "name": "Exact QA source and V4 staged integrity",
+      "status": "PASS"
+    },
+    {
+      "name": "QA database cleanup",
+      "status": "PASS"
+    },
+    {
+      "name": "QA network cleanup",
+      "status": "PASS"
+    },
+    {
+      "name": "Original V2 and V3 integrity",
+      "status": "PASS"
+    }
+  ],
+  "limitations": [
+    "No external provider or cloud acceptance claimed",
+    "Notification HTTP receiver not mounted in baseline",
+    "No approval or merge claimed"
+  ]
+}
