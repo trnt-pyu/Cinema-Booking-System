@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import crypto, { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import request from 'supertest';
 import knex from 'knex';
@@ -13,6 +13,7 @@ if (!connection || new URL(connection).pathname !== '/cinema_test') {
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 4 } });
 const delivered = [];
 const notices = [];
+const cleanup = [];
 const origin = 'http://localhost:5173';
 const cookieOf = (res) => res.headers['set-cookie'][0].split(';')[0];
 const app = createApp({ database: db });
@@ -28,7 +29,7 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   const attackerPassword = 'Password1';
   const password = 'Different1Password';
   t.after(async () => {
-    await db('users').where({ email }).del();
+    await db('users').whereIn('email', [email, ...cleanup]).del();
     await db.destroy();
   });
 
@@ -112,4 +113,33 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
 
   const reuse = await request(app).post('/api/v1/auth/refresh').set('Origin', origin).set('Cookie', cookieOf(login)).set('X-Session-User', login.body.data.userId);
   assert.equal(reuse.status, 401);
+
+  // Calls the service directly: five HTTP registers from one IP would hit the D-09 rate limit.
+  await t.test('public register never changes an unverified privileged account', async () => {
+    for (const role of ['staff', 'manager', 'admin']) {
+      const privileged = `a03-${role}-${randomUUID()}@example.test`;
+      cleanup.push(privileged);
+      const [{ id }] = await db('users').insert({ email: privileged, password_hash: 'admin-set-hash', role, email_verified: false }).returning('id');
+      const before = delivered.length;
+      assert.deepEqual(await app.locals.authService.register({ email: privileged, password: 'Attacker1Password' }), { accepted: true });
+      assert.equal(delivered.length, before);
+      assert.equal((await db('users').where({ id }).first()).password_hash, 'admin-set-hash');
+      assert.equal((await db('email_verification_tokens').where({ user_id: id })).length, 0);
+    }
+  });
+
+  await t.test('an unverified email gets at most three codes per 15 minutes', async () => {
+    const limited = `a03-limit-${randomUUID()}@example.test`;
+    cleanup.push(limited);
+    const service = app.locals.authService;
+    for (let i = 0; i < 5; i += 1) {
+      assert.deepEqual(await service.register({ email: limited, password: `Attempt${i}Password` }), { accepted: true });
+    }
+    const user = await db('users').where({ email: limited }).first();
+    assert.equal((await db('email_verification_tokens').where({ user_id: user.id })).length, 3);
+    assert.equal(delivered.filter((message) => message.email === limited).length, 3);
+    // The fourth and fifth calls changed nothing, so the last accepted password is the third one.
+    const [, salt, digest] = user.password_hash.split('$');
+    assert.equal(crypto.scryptSync('Attempt2Password', salt, 64).toString('hex'), digest);
+  });
 });

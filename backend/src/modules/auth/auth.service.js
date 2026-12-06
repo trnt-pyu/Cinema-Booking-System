@@ -130,7 +130,7 @@ export function createAuthService(database, options = {}) {
   async function answerExistingAccount({ email, passwordHash }) {
     try {
       await database.transaction(async (trx) => {
-        const user = await trx('users').where({ email }).forUpdate().first('id', 'email_verified');
+        const user = await trx('users').where({ email }).forUpdate().first('id', 'email_verified', 'role');
         if (!user) return;
         if (user.email_verified) {
           try {
@@ -140,6 +140,8 @@ export function createAuthService(database, options = {}) {
           }
           return;
         }
+        // Public sign-up must never touch credentials of an admin-created Staff/Manager/Admin account.
+        if (user.role !== 'customer') return;
         const recentTokens = await trx('email_verification_tokens')
           .where({ user_id: user.id })
           .where('created_at', '>', new Date(Date.now() - VERIFICATION_CODE_TTL_MS))

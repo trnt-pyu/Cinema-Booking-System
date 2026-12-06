@@ -1,5 +1,5 @@
 export function duplicateRegistrationDatabase(existing, tokens = []) {
-  const state = { user: { password_hash: 'original-hash', ...existing }, tokens };
+  const state = { user: { password_hash: 'original-hash', role: 'customer', ...existing }, tokens };
   const database = () => { throw new Error('unexpected query outside transaction'); };
   database.transaction = async (callback) => {
     const user = { ...state.user };
