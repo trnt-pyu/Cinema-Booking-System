@@ -50,7 +50,7 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   assert.deepEqual(repeatUnverified.body, register.body);
   assert.equal(delivered.length, 2);
   assert.equal((await db('email_verification_tokens').where({ user_id: userId })).length, 2);
-  const oldCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code: delivered[0].code });
+  const oldCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code: delivered[0].code, password });
   assert.equal(oldCode.status, 400);
   assert.equal(oldCode.body.error.code, 'INVALID_CODE');
 
@@ -59,15 +59,15 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   assert.equal(earlyLogin.body.error.code, 'EMAIL_NOT_VERIFIED');
 
   const code = delivered.at(-1).code;
-  const badCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code: code === '000000' ? '000001' : '000000' });
+  const badCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code: code === '000000' ? '000001' : '000000', password });
   assert.equal(badCode.status, 400);
 
   await db('email_verification_tokens').where({ user_id: userId }).update({ expires_at: new Date(Date.now() - 1000) });
-  const expired = await request(app).post('/api/v1/auth/verify-email').send({ email, code });
+  const expired = await request(app).post('/api/v1/auth/verify-email').send({ email, code, password });
   assert.equal(expired.status, 400);
   assert.equal(expired.body.error.code, 'INVALID_CODE');
   await db('email_verification_tokens').where({ user_id: userId }).update({ expires_at: new Date(Date.now() + 60000) });
-  const verify = await request(app).post('/api/v1/auth/verify-email').send({ email, code });
+  const verify = await request(app).post('/api/v1/auth/verify-email').send({ email, code, password });
   assert.equal(verify.status, 200);
   assert.equal(verify.body.data.emailVerified, true);
 
@@ -87,7 +87,7 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   assert.equal((await db('users').where({ email })).length, 1);
   assert.deepEqual(await db('users').where({ id: userId }).first(), verifiedAccount);
   assert.equal((await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password: 'Another1Password' })).status, 401);
-  const reusedCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code });
+  const reusedCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code, password });
   assert.equal(reusedCode.status, 400);
   assert.equal(reusedCode.body.error.code, 'INVALID_CODE');
 
@@ -126,6 +126,53 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
       assert.equal((await db('users').where({ id }).first()).password_hash, 'admin-set-hash');
       assert.equal((await db('email_verification_tokens').where({ user_id: id })).length, 0);
     }
+  });
+
+  await t.test('verification requires the mailbox code and the current registration password', async () => {
+    const service = app.locals.authService;
+    const registerBoth = async () => {
+      const target = `a03-replaced-${randomUUID()}@example.test`;
+      cleanup.push(target);
+      assert.deepEqual(await service.register({ email: target, password }), { accepted: true });
+      assert.deepEqual(await service.register({ email: target, password: attackerPassword }), { accepted: true });
+      const message = delivered.at(-1);
+      assert.equal(message.email, target);
+      return { target, code: message.code };
+    };
+    const verifyTarget = (target, code, password) => request(app).post('/api/v1/auth/verify-email')
+      .send({ email: target, code, password });
+
+    const { target, code } = await registerBoth();
+    const user = await db('users').where({ email: target }).first();
+    const unusedToken = () => db('email_verification_tokens').where({ user_id: user.id, used: false }).first();
+    const pending = await unusedToken();
+    assert.ok(pending);
+    const badPassword = await verifyTarget(target, code, password);
+    const badCode = await verifyTarget(target, code === '000000' ? '000001' : '000000', attackerPassword);
+    assert.equal(badPassword.status, 400);
+    assert.equal(badCode.status, 400);
+    assert.equal(badCode.body.error.code, 'INVALID_CODE');
+    assert.deepEqual(badPassword.body, badCode.body);
+    assert.deepEqual(await unusedToken(), pending);
+    assert.equal((await db('users').where({ id: user.id }).first()).email_verified, false);
+
+    // A separate account demonstrates the positive case. This test supplies the
+    // mailbox code to the attacker, whose password matches the current hash.
+    // Successful verification would prevent another public password replacement.
+    const control = await registerBoth();
+    assert.equal((await verifyTarget(control.target, control.code, attackerPassword)).status, 200);
+
+    assert.deepEqual(await service.register({ email: target, password }), { accepted: true });
+    assert.equal(delivered.at(-1).email, target);
+    const recoveryCode = delivered.at(-1).code;
+    const replacedPassword = await verifyTarget(target, recoveryCode, attackerPassword);
+    assert.equal(replacedPassword.status, 400);
+    assert.deepEqual(replacedPassword.body, badCode.body);
+    const recovered = await verifyTarget(target, recoveryCode, password);
+    assert.equal(recovered.status, 200);
+    assert.equal(recovered.body.data.emailVerified, true);
+    assert.deepEqual(await service.login({ email: target, password: attackerPassword }), { error: 'UNAUTHORIZED' });
+    assert.ok((await service.login({ email: target, password })).accessToken);
   });
 
   await t.test('an unverified email gets at most three codes per 15 minutes', async () => {

@@ -227,17 +227,17 @@ export function createAuthService(database, options = {}) {
       });
     },
 
-    async verifyEmail({ email, code }) {
+    async verifyEmail({ email, code, password }) {
       const codeHash = hashVerificationCode(code, getVerificationPepper());
       const updated = await database.transaction(async (trx) => {
-        const user = await trx('users').where({ email }).forUpdate().first('id');
+        const user = await trx('users').where({ email }).forUpdate().first('id', 'password_hash');
         if (!user) return false;
         const token = await trx('email_verification_tokens')
           .where({ user_id: user.id, code_hash: codeHash, used: false })
           .where('expires_at', '>', new Date())
           .orderBy('created_at', 'desc')
           .first();
-        if (!token) return false;
+        if (!token || !(await verifyPassword(password, user.password_hash))) return false;
         const count = await trx('email_verification_tokens')
           .where({ id: token.id, used: false })
           .update({ used: true });

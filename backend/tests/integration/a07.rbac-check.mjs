@@ -69,7 +69,7 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
   assert.equal((await app.locals.authService.login(staffInput)).error, 'EMAIL_NOT_VERIFIED');
   assert.deepEqual(new Set((await db('staff_assignments').where({ user_id: createdStaff.body.data.userId }).pluck('cinema_id'))), new Set([a, b]));
   assert.equal((await request(app).post(api).set('Authorization', adminToken).send(staffInput)).status, 409);
-  assert.equal((await app.locals.authService.verifyEmail({ email: staffEmail, code: verificationCode })).emailVerified, true);
+  assert.equal((await app.locals.authService.verifyEmail({ email: staffEmail, code: verificationCode, password: staffInput.password })).emailVerified, true);
   assert.ok((await app.locals.authService.login(staffInput)).refreshToken);
 
   assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'manager', cinemaIds: [a, b] })).status, 200);

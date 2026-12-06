@@ -36,20 +36,42 @@ function registrationDatabase() {
   return { database, state };
 }
 
-function verificationDatabase(whereCalls, token) {
-  const trx = (table) => ({
-    where(criteria) {
-      if (table === 'email_verification_tokens') whereCalls.push(criteria);
-      return this;
-    },
-    forUpdate() { return this; },
-    orderBy() { return this; },
-    first: async () => table === 'users' ? { id: 'user-1' } : token,
-    update: async () => 1,
-  });
+function verificationDatabase(whereCalls) {
+  const salt = 'test-salt';
+  const hash = crypto.scryptSync('Password1', salt, 64).toString('hex');
+  const token = { id: 'token-1', used: false };
+  const codeHash = crypto.createHmac('sha256', 'test-pepper').update('123456').digest('hex');
+  const updateUser = vi.fn(async () => 1);
+  const trx = (table) => {
+    if (table === 'users') {
+      return {
+        where: () => ({
+          forUpdate: () => ({ first: async () => ({ id: 'user-1', password_hash: `scrypt$${salt}$${hash}` }) }),
+          update: updateUser,
+        }),
+      };
+    }
+    return {
+      where(criteria) {
+        whereCalls.push(criteria);
+        return {
+          where: () => ({
+            orderBy: () => ({
+              first: async () => criteria.code_hash === codeHash && !token.used ? token : undefined,
+            }),
+          }),
+          update: async (patch) => {
+            Object.assign(token, patch);
+            return 1;
+          },
+        };
+      },
+    };
+  };
   const database = () => { throw new Error('unexpected query outside transaction'); };
   database.transaction = async (callback) => callback(trx);
-  return database;
+  const service = createAuthService(database, { verificationCodePepper: 'test-pepper' });
+  return { service, token, updateUser };
 }
 
 describe('authentication service', () => {
@@ -211,17 +233,15 @@ describe('authentication service', () => {
     expect(state.committed).toBe(false);
   });
 
-  it('verifies email by comparing the hash of the submitted code', async () => {
+  it('verifies email with the correct code hash and password', async () => {
     const whereCalls = [];
-    const database = verificationDatabase(whereCalls, { id: 'token-1' });
-    const service = createAuthService(database, {
-      jwtSecret: 'test-secret',
-      verificationCodePepper: 'test-pepper',
-    });
+    const { service, token, updateUser } = verificationDatabase(whereCalls);
 
     await expect(
-      service.verifyEmail({ email: 'customer@example.com', code: '123456' }),
+      service.verifyEmail({ email: 'customer@example.com', code: '123456', password: 'Password1' }),
     ).resolves.toEqual({ email: 'customer@example.com', emailVerified: true });
+    expect(token.used).toBe(true);
+    expect(updateUser).toHaveBeenCalledWith(expect.objectContaining({ email_verified: true }));
 
     expect(whereCalls[0]).toEqual({
       user_id: 'user-1',
@@ -229,6 +249,18 @@ describe('authentication service', () => {
       used: false,
     });
     expect(whereCalls[0]).not.toHaveProperty('code');
+  });
+
+  it.each([
+    ['correct code and different password', '123456', 'Different1Password'],
+    ['wrong code and correct password', '654321', 'Password1'],
+  ])('rejects %s without using the token', async (_scenario, code, password) => {
+    const { service, token, updateUser } = verificationDatabase([]);
+
+    await expect(service.verifyEmail({ email: 'customer@example.com', code, password }))
+      .resolves.toEqual({ error: 'INVALID_CODE' });
+    expect(token.used).toBe(false);
+    expect(updateUser).not.toHaveBeenCalled();
   });
 
   it('returns AUTH_NOT_CONFIGURED without inserting a refresh session when AUTH_JWT_SECRET is missing', async () => {

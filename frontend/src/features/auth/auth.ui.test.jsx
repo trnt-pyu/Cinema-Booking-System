@@ -54,9 +54,31 @@ describe('authentication UI', () => {
     await userEvent.type(screen.getByLabelText('Mật khẩu'), 'Password1');
     await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
     expect(await screen.findByRole('status')).toHaveProperty('textContent', expect.stringMatching(/email hướng dẫn tiếp theo/));
+    expect(screen.getByRole('status').textContent).toContain('mật khẩu bạn vừa chọn');
     expect(screen.getByRole('link', { name: 'đăng nhập' }).getAttribute('href')).toBe('/login');
     expect(screen.queryByText(/đã được đăng ký/)).toBeNull();
     expect(fetch).toHaveBeenCalledOnce();
+  });
+  it('requires a password for email verification and sends it with the code', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ data: { emailVerified: true } }) }));
+    vi.stubGlobal('fetch', fetch);
+    setup('/verify-email');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@example.com');
+    await userEvent.type(screen.getByLabelText('Mã xác thực'), '123456');
+    const password = screen.getByLabelText('Mật khẩu');
+    expect(password.getAttribute('autocomplete')).toBe('current-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Xác thực email' }));
+    expect(await screen.findByText('Mật khẩu cần ít nhất 8 ký tự')).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
+
+    await userEvent.type(password, 'Password1');
+    await userEvent.click(screen.getByRole('button', { name: 'Xác thực email' }));
+    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeTruthy();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledWith('/api/v1/auth/verify-email', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ email: 'a@example.com', code: '123456', password: 'Password1' }),
+    }));
   });
   it('revokes the new refresh session if loading the profile fails', async () => {
     const fetch = vi.fn(async (url) => {

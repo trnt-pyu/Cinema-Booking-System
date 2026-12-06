@@ -144,7 +144,7 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
 | Method   | Endpoint                          | Quyền hạn              | Mô tả                                                         |
 | -------- | --------------------------------- | ---------------------- | ------------------------------------------------------------- |
 | `POST`   | `/api/v1/auth/register`           | Public                 | Đăng ký tài khoản Customer                                    |
-| `POST`   | `/api/v1/auth/verify-email`       | Public                 | Xác thực email bằng mã OTP / Token                            |
+| `POST`   | `/api/v1/auth/verify-email`       | Public                 | Xác thực email bằng mã OTP và mật khẩu                            |
 | `POST`   | `/api/v1/auth/login`              | Public                 | Đăng nhập lấy Access Token và cookie refresh                      |
 | `POST`   | `/api/v1/auth/refresh`            | Public                 | Đổi Refresh Token lấy Access Token mới                        |
 | `POST`   | `/api/v1/auth/logout`             | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB                   |
@@ -203,10 +203,12 @@ Quyết định bảo mật (#110): `register` không bao giờ trả `409` cho 
 
 ```json
 // request
-{ "email": "customer@example.com", "code": "849201" }
+{ "email": "customer@example.com", "code": "849201", "password": "P@ssw0rd123" }
 // 200 response
 { "data": { "email": "customer@example.com", "emailVerified": true } }
 ```
+
+Mật khẩu tuân theo cùng quy tắc với đăng ký và phải khớp mật khẩu hiện tại. Mã sai, hết hạn, đã dùng hoặc mật khẩu không khớp đều trả `400 INVALID_CODE` với cùng nội dung. Mật khẩu không khớp không làm mất hiệu lực mã. Tài khoản do Admin tạo dùng mật khẩu Admin đã đặt.
 
 `POST /api/v1/auth/login`
 

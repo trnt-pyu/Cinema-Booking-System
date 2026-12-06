@@ -46,7 +46,7 @@ test('A-08 secret leakage, injection and stored XSS on PostgreSQL', async (t) =>
     assert.ok(!stored.password_hash.includes(password));
     const verification = await db('email_verification_tokens').where({ user_id: stored.id }).first();
     assert.notEqual(verification.code_hash, code);
-    assert.equal((await request(app).post('/api/v1/auth/verify-email').send({ email, code })).status, 200);
+    assert.equal((await request(app).post('/api/v1/auth/verify-email').send({ email, code, password })).status, 200);
 
     const login = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password });
     assert.equal(login.status, 200);
