@@ -11,6 +11,7 @@ export async function request(path, { method = 'GET', body, token, raw = false, 
   if (!response.ok) {
     const error = new Error(result.error?.message || `HTTP ${response.status}`);
     error.code = result.error?.code;
+    error.details = result.error?.details;
     error.status = response.status;
     throw error;
   }

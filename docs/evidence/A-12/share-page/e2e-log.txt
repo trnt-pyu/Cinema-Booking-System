@@ -1,0 +1,17 @@
+PASS  JS off 360px: status 200 via Vite proxy
+PASS  JS off 360px: h1 shows title
+PASS  JS off 360px: link to SPA movie page
+PASS  JS off 1280px: status 200 via Vite proxy
+PASS  JS off 1280px: h1 shows title
+PASS  JS off 1280px: link to SPA movie page
+PASS  JS on: poster image loaded under CSP
+PASS  no horizontal overflow at 360px  -> 360/360
+PASS  page has zero script elements
+PASS  no console errors (incl. CSP)
+PASS  hostile title shown as literal text  -> <script>alert(1)</script> "Evil" & 'Q'
+PASS  no injected img/script elements, no alert dialog
+PASS  link opens the SPA movie page
+PASS  404 HTML for unknown movie
+PASS  400 HTML for invalid id
+
+15/15 checks passed

@@ -162,3 +162,24 @@ describe('authentication UI', () => {
     expect(screen.queryByText('Quản trị bí mật')).toBeNull();
   });
 });
+
+it('shows backend validation details alongside the matching auth field', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+    ok: false,
+    status: 400,
+    json: async () => ({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Invalid input',
+        details: [{ field: 'password', message: 'Password must be at most 128 characters' }],
+      },
+    }),
+  }));
+  setup('/register');
+  await userEvent.type(screen.getByLabelText('Email'), 'user@example.com');
+  await userEvent.type(screen.getByLabelText('Mật khẩu'), 'Password1');
+  await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
+  const error = await screen.findByText('Mật khẩu không được dài quá 128 ký tự.');
+  expect(screen.getByLabelText('Mật khẩu').getAttribute('aria-describedby')).toBe(error.id);
+  expect(screen.getByLabelText('Email').hasAttribute('aria-invalid')).toBe(false);
+});

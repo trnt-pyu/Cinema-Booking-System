@@ -6,17 +6,7 @@ import {
   createMovieSchema,
   updateMovieSchema,
 } from './movie.schema.js';
-import { MovieRepository } from './movie.repository.js';
-import { MovieService } from './movie.service.js';
-
-function getService(req) {
-  if (req.app && req.app.get('movieService')) {
-    return req.app.get('movieService');
-  }
-  const db = req.app?.get('database');
-  const repo = new MovieRepository(db);
-  return new MovieService(repo);
-}
+import { getMovieService } from './movie.service-provider.js';
 
 function handleZodError(res, error) {
   const details = error.issues?.map((issue) => ({
@@ -44,6 +34,16 @@ function handleError(res, error) {
     });
   }
 
+  if (error.code === 'RESOURCE_IN_USE' || error.status === 409) {
+    return res.status(409).json({
+      error: {
+        code: 'RESOURCE_IN_USE',
+        message: error.message || 'Tài nguyên đang được sử dụng.',
+        details: null,
+      },
+    });
+  }
+
   logModuleError(res.req, 'movie_module_failure');
   return res.status(500).json({
     error: {
@@ -61,7 +61,7 @@ export async function listMoviesHandler(req, res) {
   }
 
   try {
-    const service = getService(req);
+    const service = getMovieService(req.app);
     const result = await service.listMovies(parseResult.data);
     return res.status(200).json(result);
   } catch (error) {
@@ -76,7 +76,7 @@ export async function searchMoviesHandler(req, res) {
   }
 
   try {
-    const service = getService(req);
+    const service = getMovieService(req.app);
     const result = await service.searchMovies(parseResult.data);
     return res.status(200).json(result);
   } catch (error) {
@@ -91,7 +91,7 @@ export async function getMovieByIdHandler(req, res) {
   }
 
   try {
-    const service = getService(req);
+    const service = getMovieService(req.app);
     const result = await service.getMovieDetail(paramResult.data.id);
     return res.status(200).json(result);
   } catch (error) {
@@ -106,7 +106,7 @@ export async function createMovieHandler(req, res) {
   }
 
   try {
-    const service = getService(req);
+    const service = getMovieService(req.app);
     const result = await service.createMovie(bodyResult.data);
     return res.status(201).json(result);
   } catch (error) {
@@ -136,7 +136,7 @@ export async function updateMovieHandler(req, res) {
   }
 
   try {
-    const service = getService(req);
+    const service = getMovieService(req.app);
     const result = await service.updateMovie(paramResult.data.id, bodyResult.data);
     return res.status(200).json(result);
   } catch (error) {
@@ -151,7 +151,7 @@ export async function deleteMovieHandler(req, res) {
   }
 
   try {
-    const service = getService(req);
+    const service = getMovieService(req.app);
     const result = await service.deleteMovie(paramResult.data.id);
     return res.status(200).json(result);
   } catch (error) {
