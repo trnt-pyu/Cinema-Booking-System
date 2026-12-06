@@ -29,6 +29,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
     bookings: [],
     bookingSeats: [],
     payments: [],
+    products: [],
   };
 
   t.after(async () => {
@@ -42,6 +43,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       const paymentIds = db('payments').whereIn('booking_id', bookingIds).select('id');
       await db('payment_confirmation_outbox').whereIn('payment_id', paymentIds).del();
       await db('payments').whereIn('booking_id', bookingIds).del();
+      await db('booking_items').whereIn('booking_id', bookingIds).del();
       await db('booking_seats').whereIn('booking_id', bookingIds).del();
       await db('bookings').whereIn('id', bookingIds).del();
     }
@@ -57,6 +59,9 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
     if (created.movies.length) {
       await db('movies').whereIn('id', created.movies.map((row) => row.id)).del();
     }
+    if (created.products.length) {
+      await db('products').whereIn('id', created.products.map((row) => row.id)).del();
+    }
     if (cinemaIds.length) await db('cinemas').whereIn('id', cinemaIds).del();
     await db.destroy();
   });
@@ -71,6 +76,9 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
     paymentStatus = 'succeeded',
     confirmationStatus = 'completed',
     issueTicket = false,
+    guestInfo = null,
+    item = null,
+    createdAt = new Date(),
   }) => {
     const [room] = await db('rooms').insert({
       cinema_id: cinema.id,
@@ -100,11 +108,16 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       hold_expires_at: status === 'confirmed' ? null : new Date(Date.now() + 600000),
     }).returning(['id']);
     const [booking] = await db('bookings').insert({
-      user_id: customer.id,
+      user_id: customer?.id || null,
       showtime_id: showtime.id,
       reference_code: referenceCode,
+      guest_email: customer ? null : guestInfo.email,
+      guest_full_name: customer ? null : guestInfo.fullName,
+      guest_phone: customer ? null : guestInfo.phone,
       status,
       total_amount_vnd: amountVnd,
+      created_at: createdAt,
+      updated_at: createdAt,
     }).returning(['id', 'reference_code']);
     const [bookingSeat] = await db('booking_seats').insert({
       booking_id: booking.id,
@@ -125,6 +138,14 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       payload: { bookingId: booking.id, paymentId: payment.id },
       status: confirmationStatus,
     });
+    if (item) {
+      await db('booking_items').insert({
+        booking_id: booking.id,
+        product_id: item.productId,
+        quantity: item.quantity,
+        unit_price_vnd: item.unitPriceVnd,
+      });
+    }
     if (issueTicket) {
       await db('tickets').insert({
         booking_id: booking.id,
@@ -154,6 +175,11 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
     name: `C08 Cinema B ${tag}`,
     address: 'Synthetic C08 cinema B',
   }).returning(['id']);
+  const [product] = await db('products').insert({
+    name: `C08 combo ${tag}`,
+    price_vnd: 50000,
+  }).returning(['id', 'name']);
+  created.products.push(product);
   const users = await db('users').insert([
     {
       email: `c08-customer-a-${tag}@example.invalid`,
@@ -179,9 +205,21 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       role: 'admin',
       email_verified: true,
     },
+    {
+      email: `c08-customer-empty-${tag}@example.invalid`,
+      password_hash: 'integration-test-only',
+      role: 'customer',
+      email_verified: true,
+    },
+    {
+      email: `c08-manager-empty-${tag}@example.invalid`,
+      password_hash: 'integration-test-only',
+      role: 'manager',
+      email_verified: true,
+    },
   ]).returning(['id', 'role']);
   created.users.push(...users);
-  const [customerA, customerB, manager, adminUser] = users;
+  const [customerA, customerB, manager, adminUser, emptyCustomer, unassignedManager] = users;
   await db('staff_assignments').insert({
     user_id: manager.id,
     cinema_id: cinemaA.id,
@@ -196,6 +234,12 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
     status: 'pending',
     referenceCode: `BK-C08-A-${tag}`,
     confirmationStatus: 'processing',
+    item: {
+      productId: product.id,
+      quantity: 1,
+      unitPriceVnd: 50000,
+    },
+    createdAt: new Date('2026-02-01T03:00:00.000Z'),
   });
   const bookingB = await createBookingFixture({
     customer: customerB,
@@ -205,6 +249,23 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
     status: 'confirmed',
     referenceCode: `BK-C08-B-${tag}`,
     issueTicket: true,
+    createdAt: new Date('2026-01-01T03:00:00.000Z'),
+  });
+  const guestBooking = await createBookingFixture({
+    customer: null,
+    cinema: cinemaA,
+    roomName: 'Room Guest',
+    amountVnd: 100000,
+    status: 'pending',
+    referenceCode: `BK-C08-GUEST-${tag}`,
+    paymentStatus: 'pending',
+    confirmationStatus: 'pending',
+    guestInfo: {
+      email: 'ab@example.com',
+      fullName: 'C08 Guest',
+      phone: '0901234567',
+    },
+    createdAt: new Date('2026-03-01T03:00:00.000Z'),
   });
   created.cinemas = created.cinemas.filter(
     (value, index, values) => values.findIndex((item) => item.id === value.id) === index,
@@ -212,10 +273,13 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
 
   const customerToken = signTestToken({ userId: customerA.id, role: 'customer' });
   const managerToken = signTestToken({ userId: manager.id, role: 'manager', cinemaId: cinemaA.id });
+  const adminToken = signTestToken({ userId: adminUser.id, role: 'admin' });
+  const assertNoStore = (response) => assert.equal(response.headers['cache-control'], 'no-store');
   const customerHistory = await request(app)
-    .get('/api/v1/bookings/me?limit=100')
+    .get('/api/v1/bookings/me?status=pending&fromDate=2026-02-01&toDate=2026-02-01&page=1&limit=1')
     .set('Authorization', `Bearer ${customerToken}`);
   assert.equal(customerHistory.status, 200);
+  assertNoStore(customerHistory);
   assert.equal(customerHistory.body.data.length, 1);
   assert.equal(customerHistory.body.data[0].bookingId, bookingA.id);
   assert.equal(customerHistory.body.data[0].status, 'pending');
@@ -223,49 +287,120 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
     status: 'succeeded',
     confirmationStatus: 'processing',
   });
+  assert.deepEqual(customerHistory.body.data[0].items, [{
+    name: product.name,
+    quantity: 1,
+    unitPriceVnd: 50000,
+  }]);
   assert.equal(customerHistory.body.data[0].customer, undefined);
+
+  const ownerDetail = await request(app)
+    .get(`/api/v1/bookings/${bookingA.reference_code}`)
+    .set('Authorization', `Bearer ${customerToken}`);
+  assert.equal(ownerDetail.status, 200);
+  assertNoStore(ownerDetail);
+  assert.equal(ownerDetail.body.data.bookingId, bookingA.id);
+
+  const emptyHistory = await request(app)
+    .get('/api/v1/bookings/me')
+    .set('Authorization', `Bearer ${signTestToken({
+      userId: emptyCustomer.id,
+      role: 'customer',
+    })}`);
+  assert.equal(emptyHistory.status, 200);
+  assertNoStore(emptyHistory);
+  assert.deepEqual(emptyHistory.body.data, []);
+  assert.equal(emptyHistory.body.pagination.total, 0);
 
   const otherBooking = await request(app)
     .get(`/api/v1/bookings/${bookingB.reference_code}`)
     .set('Authorization', `Bearer ${customerToken}`);
   assert.equal(otherBooking.status, 404);
+  assertNoStore(otherBooking);
   assert.equal(otherBooking.body.error.code, 'BOOKING_NOT_FOUND');
 
   const guest = await request(app).get(`/api/v1/bookings/${bookingA.reference_code}`);
   assert.equal(guest.status, 401);
+  assertNoStore(guest);
+  const guestAdmin = await request(app).get('/api/v1/admin/bookings');
+  assert.equal(guestAdmin.status, 401);
+  assertNoStore(guestAdmin);
 
   const scoped = await request(app)
     .get('/api/v1/admin/bookings?sortBy=totalAmountVnd&sortOrder=asc&limit=100')
     .set('Authorization', `Bearer ${managerToken}`);
   assert.equal(scoped.status, 200);
-  assert.equal(scoped.body.data.length, 1);
-  assert.equal(scoped.body.data[0].bookingId, bookingA.id);
-  assert.equal(scoped.body.summary.totalBookings, 1);
+  assertNoStore(scoped);
+  assert.deepEqual(
+    scoped.body.data.map((booking) => booking.bookingId),
+    [guestBooking.id, bookingA.id],
+  );
+  assert.equal(scoped.body.summary.totalBookings, 2);
 
   const outOfScope = await request(app)
     .get(`/api/v1/admin/bookings?cinemaId=${cinemaB.id}`)
     .set('Authorization', `Bearer ${managerToken}`);
   assert.equal(outOfScope.status, 403);
+  assertNoStore(outOfScope);
   assert.equal(outOfScope.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
+
+  const unassigned = await request(app)
+    .get('/api/v1/admin/bookings')
+    .set('Authorization', `Bearer ${signTestToken({
+      userId: unassignedManager.id,
+      role: 'manager',
+      cinemaId: null,
+    })}`);
+  assert.equal(unassigned.status, 403);
+  assertNoStore(unassigned);
+  assert.equal(unassigned.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
 
   const admin = await request(app)
     .get('/api/v1/admin/bookings?sortBy=totalAmountVnd&sortOrder=asc&limit=100')
-    .set('Authorization', `Bearer ${signTestToken({ userId: adminUser.id, role: 'admin' })}`);
+    .set('Authorization', `Bearer ${adminToken}`);
   assert.equal(admin.status, 200);
+  assertNoStore(admin);
   assert.deepEqual(
     admin.body.data.map((booking) => booking.totalAmountVnd),
-    [180000, 240000],
+    [100000, 180000, 240000],
   );
-  assert.deepEqual(admin.body.data[1].tickets, {
+  assert.deepEqual(admin.body.data[2].tickets, {
     count: 1,
     byStatus: { valid: 1, used: 0, cancelled: 0 },
   });
   assert.equal(admin.body.data[0].userId, undefined);
-  assert.equal(admin.body.data[0].customer.emailMasked, null);
+  assert.equal(admin.body.data[0].customer.emailMasked, 'a*@example.com');
+  assert.equal(admin.body.data[1].customer.emailMasked, null);
+  assert.equal(admin.body.data[1].payment.providerReference, undefined);
+  assert.equal(admin.body.data[1].payment.idempotencyKey, undefined);
+
+  const filtered = await request(app)
+    .get('/api/v1/admin/bookings?status=confirmed&fromDate=2026-01-01&toDate=2026-01-31&query=C08-B')
+    .set('Authorization', `Bearer ${adminToken}`);
+  assert.equal(filtered.status, 200);
+  assertNoStore(filtered);
+  assert.deepEqual(filtered.body.data.map((booking) => booking.bookingId), [bookingB.id]);
+
+  const paginated = await request(app)
+    .get('/api/v1/admin/bookings?page=2&limit=1')
+    .set('Authorization', `Bearer ${adminToken}`);
+  assert.equal(paginated.status, 200);
+  assertNoStore(paginated);
+  assert.equal(paginated.body.pagination.total, 3);
+  assert.equal(paginated.body.pagination.totalPages, 3);
+  assert.equal(paginated.body.data.length, 1);
+  assert.equal(paginated.body.data[0].bookingId, bookingA.id);
+
+  const literalWildcard = await request(app)
+    .get('/api/v1/admin/bookings?query=%25')
+    .set('Authorization', `Bearer ${adminToken}`);
+  assert.equal(literalWildcard.status, 200);
+  assert.equal(literalWildcard.body.data.length, 0);
 
   const invalidSort = await request(app)
     .get('/api/v1/admin/bookings?sortBy=guestEmail')
-    .set('Authorization', `Bearer ${signTestToken({ userId: adminUser.id, role: 'admin' })}`);
+    .set('Authorization', `Bearer ${adminToken}`);
   assert.equal(invalidSort.status, 400);
+  assertNoStore(invalidSort);
   assert.equal(invalidSort.body.error.code, 'VALIDATION_ERROR');
 });

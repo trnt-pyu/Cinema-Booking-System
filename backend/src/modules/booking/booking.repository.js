@@ -21,6 +21,13 @@ const BOOKING_SORT_COLUMNS = Object.freeze({
   referenceCode: 'b.reference_code',
 });
 
+function escapeLikePattern(value) {
+  return String(value)
+    .replaceAll('!', '!!')
+    .replaceAll('%', '!%')
+    .replaceAll('_', '!_');
+}
+
 function fingerprintPayload(payload, customer) {
   const seatIds = [...new Set(payload.seatIds.map((id) => id.toLowerCase()))].sort();
   const combos = [...(payload.combos || [])]
@@ -473,7 +480,8 @@ export class BookingRepository {
     if (filters.cinemaIds?.length) query.whereIn('c.id', filters.cinemaIds);
     if (filters.status) query.where('b.status', filters.status);
     if (filters.query) {
-      query.whereRaw('LOWER(b.reference_code) LIKE ?', [`%${filters.query.toLowerCase()}%`]);
+      const pattern = `%${escapeLikePattern(filters.query.toLowerCase())}%`;
+      query.whereRaw("LOWER(b.reference_code) LIKE ? ESCAPE '!'", [pattern]);
     }
     if (filters.fromDate) {
       const bounds = requireVietnamDayBounds(filters.fromDate, 'fromDate');
@@ -576,11 +584,11 @@ export class BookingRepository {
     const sortOrder = filters.sortOrder === 'asc' ? 'asc' : 'desc';
     const [countRow, statusRows] = await Promise.all([
       baseQuery.clone().count({ count: 'b.id' }).first(),
-      baseQuery.clone()
+      filters.includeSummary ? baseQuery.clone()
         .select('b.status')
         .sum({ total_amount_vnd: 'b.total_amount_vnd' })
         .count({ count: 'b.id' })
-        .groupBy('b.status'),
+        .groupBy('b.status') : Promise.resolve([]),
     ]);
     const rows = await baseQuery
       .clone()

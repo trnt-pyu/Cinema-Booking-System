@@ -1,15 +1,13 @@
-# C-08 UI evidence
+# C-08 verification evidence
 
-- `admin-bookings.png`: Admin Booking Management, captured from the implemented route with synthetic QA data.
+C-08 owns the Booking Management API, ownership/RBAC rules, contract and backend tests. Customer UI is owned by A-11; Administrative Booking UI is owned by B-10 PR #134.
 
-The fixtures contain no production customer data or credentials.
+The database fixtures in `backend/tests/integration/booking.history-check.mjs` contain no production customer data or credentials.
 
 Verification on 2026-12-06:
 
-- Backend booking/payment/report regression: 47/47 passed; full backend suite: 362/362.
-- Frontend admin booking regression: 3/3 passed; full frontend suite: 173/173.
-- Frontend production build: passed.
+- Backend booking/payment/report regression and full backend suite: update from final candidate CI.
 - Backend/frontend targeted ESLint: passed.
 - Strict OpenAPI YAML parse: passed.
 
-These are local results for the uncommitted C-08 completion update. The currently pushed PR HEAD has 8/8 GitHub checks passed; rerun CI after synchronizing the local changes.
+PostgreSQL ownership/cinema-scope/no-store coverage is registered in `npm run test:integration`. Use the final PR workflow run as acceptance evidence; local results do not replace final HEAD CI.

@@ -120,6 +120,13 @@ describe('C-08 BookingService authorization and serialization', () => {
     });
   });
 
+  it('masks short guest email local parts without exposing the full username', () => {
+    expect(BookingService.maskEmail('a@example.com')).toBe('*@example.com');
+    expect(BookingService.maskEmail('ab@example.com')).toBe('a*@example.com');
+    expect(BookingService.maskEmail('abc@example.com')).toBe('a**@example.com');
+    expect(BookingService.maskEmail('long@example.com')).toBe('lo**@example.com');
+  });
+
   it('prevents IDOR on detail by requiring the owner in the repository lookup', async () => {
     await expect(service.getCustomerBooking('BK-33333333', {
       role: 'customer',
@@ -171,6 +178,7 @@ describe('C-08 BookingService authorization and serialization', () => {
     );
     expect(repository.listBookings).toHaveBeenCalledWith(expect.objectContaining({
       cinemaIds: undefined,
+      includeSummary: true,
     }));
     expect(response.data[0].customer.emailMasked).toBe('pr*****@example.com');
     expect(response.data[0].customer).not.toHaveProperty('phone');
@@ -202,6 +210,13 @@ describe('C-08 BookingService authorization and serialization', () => {
         confirmationStatus: 'processing',
       },
     });
+  });
+
+  it('fails closed when managed-booking actor context is missing', async () => {
+    await expect(service.getManagedBookings(
+      { page: 1, limit: 20 },
+      undefined,
+    )).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN_ROLE' });
   });
 });
 
@@ -237,13 +252,16 @@ describe('C-08 booking HTTP authorization', () => {
   it('requires Customer authentication for history and hides booking details from non-owners', async () => {
     const unauthenticated = await request(app).get('/api/v1/bookings/me');
     expect(unauthenticated.status).toBe(401);
+    expect(unauthenticated.headers['cache-control']).toBe('no-store');
     const guestDetail = await request(app).get('/api/v1/bookings/BK-33333333');
     expect(guestDetail.status).toBe(401);
+    expect(guestDetail.headers['cache-control']).toBe('no-store');
 
     const customer = await request(app)
       .get('/api/v1/bookings/me?status=confirmed')
       .set('Authorization', bearer({ userId: customerA, role: 'customer' }));
     expect(customer.status).toBe(200);
+    expect(customer.headers['cache-control']).toBe('no-store');
     expect(service.getCustomerHistory).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'confirmed' }),
       expect.objectContaining({ userId: customerA, role: 'customer' }),
@@ -253,6 +271,7 @@ describe('C-08 booking HTTP authorization', () => {
       .get('/api/v1/bookings/BK-33333333')
       .set('Authorization', bearer({ userId: customerB, role: 'customer' }));
     expect(nonOwner.status).toBe(404);
+    expect(nonOwner.headers['cache-control']).toBe('no-store');
     expect(nonOwner.body.error.code).toBe('BOOKING_NOT_FOUND');
   });
 
@@ -266,6 +285,7 @@ describe('C-08 booking HTTP authorization', () => {
         .get(url)
         .set('Authorization', bearer({ role: 'admin' }));
       expect(response.status).toBe(400);
+      expect(response.headers['cache-control']).toBe('no-store');
       expect(response.body.error.code).toBe('VALIDATION_ERROR');
     }
   });
@@ -276,6 +296,7 @@ describe('C-08 booking HTTP authorization', () => {
         .get('/api/v1/admin/bookings')
         .set('Authorization', bearer({ role, cinemaId: role === 'manager' ? cinemaA : null }));
       expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
     }
     for (const role of ['staff', 'customer']) {
       const response = await request(app)

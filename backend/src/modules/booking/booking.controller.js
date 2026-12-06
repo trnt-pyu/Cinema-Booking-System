@@ -64,6 +64,25 @@ function parseQuery(req, res, schema) {
   return parsed.data;
 }
 
+async function executeBookingRead(req, res, event, action) {
+  const injected = req.app?.get('bookingService');
+  if (!req.app.locals.db && !injected) {
+    return res.status(503).json({
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ đặt vé tạm không khả dụng.', details: null },
+    });
+  }
+  try {
+    return res.json(await action(getService(req)));
+  } catch (error) {
+    const handled = sendBookingError(res, error);
+    if (handled) return handled;
+    logUnexpectedBookingError(event, error, req);
+    return res.status(500).json({
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
+    });
+  }
+}
+
 export async function createBookingHandler(req, res) {
   res.set('Cache-Control', 'no-store');
   const db = req.app.locals.db;
@@ -162,23 +181,12 @@ export async function listProductsHandler(req, res) {
 export async function getCustomerBookingHistoryHandler(req, res) {
   const filters = parseQuery(req, res, customerBookingHistoryQuerySchema);
   if (!filters) return undefined;
-  const db = req.app.locals.db;
-  if (!db && !req.app?.get('bookingService')) {
-    return res.status(503).json({
-      error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ đặt vé tạm không khả dụng.', details: null },
-    });
-  }
-  try {
-    const body = await getService(req).getCustomerHistory(filters, req.user);
-    return res.json(body);
-  } catch (error) {
-    const handled = sendBookingError(res, error);
-    if (handled) return handled;
-    logUnexpectedBookingError('BOOKING_HISTORY_ERROR', error, req);
-    return res.status(500).json({
-      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
-    });
-  }
+  return executeBookingRead(
+    req,
+    res,
+    'BOOKING_HISTORY_ERROR',
+    (service) => service.getCustomerHistory(filters, req.user),
+  );
 }
 
 export async function getCustomerBookingDetailHandler(req, res) {
@@ -188,43 +196,21 @@ export async function getCustomerBookingDetailHandler(req, res) {
       error: { code: 'VALIDATION_ERROR', message: 'Mã booking không hợp lệ.', details: null },
     });
   }
-  const db = req.app.locals.db;
-  if (!db && !req.app?.get('bookingService')) {
-    return res.status(503).json({
-      error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ đặt vé tạm không khả dụng.', details: null },
-    });
-  }
-  try {
-    const body = await getService(req).getCustomerBooking(parsed.data.referenceCode, req.user);
-    return res.json(body);
-  } catch (error) {
-    const handled = sendBookingError(res, error);
-    if (handled) return handled;
-    logUnexpectedBookingError('BOOKING_DETAIL_ERROR', error, req);
-    return res.status(500).json({
-      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
-    });
-  }
+  return executeBookingRead(
+    req,
+    res,
+    'BOOKING_DETAIL_ERROR',
+    (service) => service.getCustomerBooking(parsed.data.referenceCode, req.user),
+  );
 }
 
 export async function getAdminBookingsHandler(req, res) {
   const filters = parseQuery(req, res, adminBookingListQuerySchema);
   if (!filters) return undefined;
-  const db = req.app.locals.db;
-  if (!db && !req.app?.get('bookingService')) {
-    return res.status(503).json({
-      error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ đặt vé tạm không khả dụng.', details: null },
-    });
-  }
-  try {
-    const body = await getService(req).getManagedBookings(filters, req.user);
-    return res.json(body);
-  } catch (error) {
-    const handled = sendBookingError(res, error);
-    if (handled) return handled;
-    logUnexpectedBookingError('BOOKING_ADMIN_LIST_ERROR', error, req);
-    return res.status(500).json({
-      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
-    });
-  }
+  return executeBookingRead(
+    req,
+    res,
+    'BOOKING_ADMIN_LIST_ERROR',
+    (service) => service.getManagedBookings(filters, req.user),
+  );
 }

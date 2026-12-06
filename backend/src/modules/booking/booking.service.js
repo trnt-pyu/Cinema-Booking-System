@@ -52,8 +52,9 @@ export class BookingService {
   static maskEmail(email) {
     if (!email || !email.includes('@')) return null;
     const [local, domain] = email.split('@');
-    const visible = local.slice(0, Math.min(2, local.length));
-    return `${visible}${'*'.repeat(Math.max(1, local.length - visible.length))}@${domain}`;
+    const visibleLength = local.length <= 1 ? 0 : local.length <= 3 ? 1 : 2;
+    const visible = local.slice(0, visibleLength);
+    return `${visible}${'*'.repeat(Math.max(1, local.length - visibleLength))}@${domain}`;
   }
 
   serializeBooking(row, { includeContact = false } = {}) {
@@ -111,10 +112,10 @@ export class BookingService {
   }
 
   resolveCinemaScope(requestedCinemaId, actor) {
-    if (actor.role === 'admin') {
+    if (actor?.role === 'admin') {
       return requestedCinemaId ? [requestedCinemaId] : undefined;
     }
-    if (actor.role !== 'manager') {
+    if (actor?.role !== 'manager') {
       throw new BookingError(403, 'FORBIDDEN_ROLE', 'Vai trò không được phép xem booking.');
     }
     const allowedCinemaIds = actor.cinemaIds ?? (actor.cinemaId ? [actor.cinemaId] : []);
@@ -167,6 +168,7 @@ export class BookingService {
       ...filters,
       cinemaId: undefined,
       cinemaIds,
+      includeSummary: true,
     });
     const summary = {
       totalBookings: result.pagination.total,

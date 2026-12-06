@@ -1653,7 +1653,7 @@ paths:
         - name: referenceCode
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, pattern: "^[A-Za-z0-9-]{1,80}$", maxLength: 80 }
       responses:
         '503':
           $ref: '#/components/responses/ServiceUnavailableError'
@@ -1689,9 +1689,14 @@ paths:
                   items: []
                   payment: { status: succeeded, confirmationStatus: processing }
                   tickets: { count: 0, byStatus: { valid: 0, used: 0, cancelled: 0 } }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
         "404":
           description: Booking không tồn tại hoặc không thuộc Customer hiện tại; không tiết lộ tồn tại đối tượng
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   /api/v1/admin/bookings:
     get:
@@ -1771,6 +1776,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        '429': { $ref: "#/components/responses/TooManyRequests" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/bookings/{id}/cancel:
@@ -2891,7 +2897,7 @@ components:
               description: Guest-only payment:process token also usable to release this booking's hold; null for authenticated Customer.
 
     BookingDetail:
-      $ref: "#/components/schemas/BookingListItem"
+      $ref: "#/components/schemas/CustomerBookingItem"
 
     BookingSeatSnapshot:
       type: object
@@ -2909,7 +2915,7 @@ components:
         quantity: { type: integer, minimum: 1 }
         unitPriceVnd: { type: integer, minimum: 0 }
 
-    BookingListItem:
+    BookingItemBase:
       type: object
       required: [bookingId, referenceCode, status, totalAmountVnd, createdAt, showtime, seatCount, seats, items, payment, tickets]
       properties:
@@ -2944,7 +2950,7 @@ components:
                 status: { type: string, enum: [pending, succeeded, failed, refunded] }
                 confirmationStatus:
                   type: string
-                  enum: [not_required, pending, processing, completed, refund_pending, refunded, failed]
+                  enum: [not_required, pending, processing, completed, refund_pending, refunded]
                   description: Trạng thái callback vào Core; booking.status vẫn là nguồn sự thật nghiệp vụ.
         tickets:
           type: object
@@ -2958,13 +2964,24 @@ components:
                 valid: { type: integer, minimum: 0 }
                 used: { type: integer, minimum: 0 }
                 cancelled: { type: integer, minimum: 0 }
-        customer:
-          description: Chỉ xuất hiện ở admin list; không chứa userId, phone hoặc email đầy đủ.
-          type: object
+
+    CustomerBookingItem:
+      $ref: "#/components/schemas/BookingItemBase"
+
+    AdminBookingItem:
+      allOf:
+        - $ref: "#/components/schemas/BookingItemBase"
+        - type: object
+          required: [customer]
           properties:
-            type: { type: string, enum: [registered, guest] }
-            displayName: { type: [string, "null"] }
-            emailMasked: { type: [string, "null"], example: "ng*****@example.com" }
+            customer:
+              description: Chỉ xuất hiện ở admin list; không chứa userId, phone hoặc email đầy đủ.
+              type: object
+              required: [type, displayName, emailMasked]
+              properties:
+                type: { type: string, enum: [registered, guest] }
+                displayName: { type: [string, "null"] }
+                emailMasked: { type: [string, "null"], example: "ng*****@example.com" }
 
     BookingPageResponse:
       type: object
@@ -2972,29 +2989,31 @@ components:
       properties:
         data:
           type: array
-          items: { $ref: "#/components/schemas/BookingListItem" }
+          items: { $ref: "#/components/schemas/CustomerBookingItem" }
         pagination: { $ref: "#/components/schemas/Pagination" }
 
     AdminBookingPageResponse:
-      allOf:
-        - $ref: "#/components/schemas/BookingPageResponse"
-        - type: object
-          required: [summary]
+      type: object
+      required: [data, pagination, summary]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/AdminBookingItem" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+        summary:
+          type: object
+          required: [totalBookings, byStatus, confirmedRevenueVnd]
           properties:
-            summary:
+            totalBookings: { type: integer, minimum: 0 }
+            confirmedRevenueVnd: { type: integer, minimum: 0 }
+            byStatus:
               type: object
-              required: [totalBookings, byStatus, confirmedRevenueVnd]
+              required: [pending, confirmed, cancelled, expired]
               properties:
-                totalBookings: { type: integer, minimum: 0 }
-                confirmedRevenueVnd: { type: integer, minimum: 0 }
-                byStatus:
-                  type: object
-                  required: [pending, confirmed, cancelled, expired]
-                  properties:
-                    pending: { type: integer, minimum: 0 }
-                    confirmed: { type: integer, minimum: 0 }
-                    cancelled: { type: integer, minimum: 0 }
-                    expired: { type: integer, minimum: 0 }
+                pending: { type: integer, minimum: 0 }
+                confirmed: { type: integer, minimum: 0 }
+                cancelled: { type: integer, minimum: 0 }
+                expired: { type: integer, minimum: 0 }
 
     PaymentResult:
       type: object

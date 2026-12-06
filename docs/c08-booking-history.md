@@ -10,7 +10,7 @@
 - Tích hợp B-07 Reports: `#21`.
 - Related cancellation/security handoff: `#32`, `#46`.
 - API: customer history/detail và admin booking list.
-- API handoff cho A-11 Customer UI và UI quản trị B-10 tại `/admin/bookings`.
+- API handoff cho A-11 Customer UI và B-10 Administrative Booking UI tại `/admin/bookings`.
 
 ## 04 - Authentication & Security
 
@@ -31,7 +31,9 @@ Tất cả response lịch sử/quản trị dùng `Cache-Control: no-store`. Ad
 ### Kiểm thử tự động
 
 - Backend: `backend/tests/booking.history.test.js`
+- PostgreSQL: `backend/tests/integration/booking.history-check.mjs` (đã đăng ký trong `npm run test:integration`)
 - Bao gồm xác thực route, role denial, Guest denial, manager cinema scope, non-owner lookup, sort allowlist, range validation, state consistency và không trả owner ID/PII.
+- PostgreSQL matrix kiểm chứng owner/non-owner, history rỗng, Guest denial, unassigned/out-of-scope Manager, date/status/query/pagination, item snapshot, Payment/Ticket state, masked PII và `Cache-Control: no-store`.
 
 ## 06 - Booking & Payment Flow
 
@@ -41,19 +43,12 @@ Tất cả response lịch sử/quản trị dùng `Cache-Control: no-store`. Ad
 - `tickets.count/byStatus` phản ánh Ticket đã phát hành; API không trả QR/manual credentials.
 - Snapshot `booking_seats.unit_price_vnd` và `booking_items.unit_price_vnd` được đọc trực tiếp, không tính lại từ catalog hiện tại.
 
-## 05 - Frontend Architecture & UI
+## 05 - Frontend Ownership & Integration
 
-- Admin booking management:
-  - Route chỉ cho `admin`, `manager`.
-  - Manager dùng các `assignedCinemaIds` live được Dashboard lấy từ A-07; có thể xem tổng hợp scope hoặc một rạp trong scope.
-  - Admin có thể lọc `cinemaId`, trạng thái, khoảng ngày và một phần mã booking.
-  - Summary status và confirmed revenue hỗ trợ đối soát với B-07.
-- Customer booking-history UI thuộc A-11 (`/account/bookings`) và chỉ tiêu thụ API đã bàn giao; C-08 không tạo route UI trùng lặp.
-- Admin page dùng `booking.api.js`, React Query và `LoadingState`/`EmptyState`/`ErrorState`.
-
-- [Ảnh Admin Booking Management](evidence/C-08/admin-bookings.png)
-
-Ảnh được chụp từ admin route đã triển khai bằng fixture QA tổng hợp, không chứa dữ liệu production.
+- Customer booking-history UI thuộc A-11 (`/account/bookings`).
+- Administrative Booking Management UI thuộc B-10 PR #134 (`/admin/bookings`).
+- C-08 chỉ bàn giao endpoint, DTO, pagination/error contract, test API và dữ liệu QA; không giữ `AdminBookingsPage`, `booking.api.js` hoặc route UI trùng lặp trong PR này.
+- Role A/B được phép integrate cache/UI theo scope; authorization vẫn được thực thi server-side bằng JWT, live `staff_assignments` và IDOR lookup.
 
 ## 08 - Testing & Coverage
 
@@ -69,18 +64,11 @@ Kết quả local sau bổ sung C-08 (06/12/2026):
 - Targeted backend: 47/47 tests PASS (booking history, booking creation/hold, payment confirmation, reports).
 - Full backend suite: 362/362 tests PASS.
 
-### Frontend
+### Integration / CI
 
-```text
-cd frontend
-npm test -- --run src/features/booking/booking.management.test.jsx
-```
-
-- Targeted frontend admin: 3/3 tests PASS.
-- Full frontend suite: 173/173 tests PASS.
-- Production build: PASS.
-
-HEAD đã push (`6d0563b`) hiện có 8/8 CI checks PASS. Các bổ sung sort/state/duplicate-UI removal ở working tree chưa được commit/push theo yêu cầu nên phải chạy lại CI sau khi được đồng bộ; kết quả local không thay thế nghiệm thu final HEAD.
+- PostgreSQL suite chạy qua `npm run test:integration` trên database `cinema_test`.
+- Kết quả local và workflow của final candidate phải được cập nhật sau khi các thay đổi review được đồng bộ.
+- Không dùng kết quả local thay cho GitHub Actions final HEAD.
 
 ### Contract
 
@@ -89,7 +77,7 @@ OpenAPI đã bổ sung:
 - `GET /api/v1/bookings/me`
 - `GET /api/v1/bookings/{referenceCode}`
 - `GET /api/v1/admin/bookings`
-- schema `BookingListItem`, `BookingPageResponse`, `AdminBookingPageResponse`
+- schema `CustomerBookingItem`, `AdminBookingItem`, `BookingPageResponse`, `AdminBookingPageResponse`
 
 ## Dữ liệu tổng hợp cho B-07
 
@@ -110,7 +98,7 @@ Report B-07 vẫn đọc booking confirmed qua repository hiện tại và áp d
 - [x] Sort allowlist và date range validation.
 - [x] Booking/Payment/Ticket state read model nhất quán.
 - [x] IDOR tests.
-- [x] UI và API dùng cùng response contract.
+- [x] API contract bàn giao cho A-11/B-10.
 - [ ] Gắn workflow CI và ảnh vào Google Docs Tabs 04/06/08/11 sau khi PR cập nhật.
 
 ## Google Docs handoff
