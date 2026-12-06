@@ -183,7 +183,7 @@ function getInitialState(showtimeId, preselectedSeatIds = []) {
         step: 'payment',
         booking,
         holdSeconds: Math.ceil((new Date(saved.booking.holdExpiresAt).getTime() - Date.now()) / 1000),
-        message: `Đã khôi phục đơn ${saved.booking.referenceCode}. Ghế vẫn được giữ để bạn tiếp tục thanh toán.`,
+        message: 'Đã khôi phục phiên thanh toán cục bộ. Vui lòng xác minh tài khoản Customer trước khi tiếp tục.',
       };
     }
     if (saved.holdExpiresAt) {
@@ -360,6 +360,27 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken }) {
             <Button type="button" disabled={mutation.isPending || holdSeconds === 0 || sessionRequired} onClick={() => onPay('succeeded')}>{mutation.isPending ? 'Đang xác nhận...' : 'Thanh toán thành công'}</Button>
           </div>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function PaymentAuthorizationGate() {
+  return (
+    <Card className="mx-auto max-w-xl">
+      <CardHeader>
+        <CardTitle>Xác minh tài khoản để tiếp tục thanh toán</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm text-slate-600">
+          Thông tin đơn được lưu tạm trong trình duyệt. Hãy đăng nhập bằng đúng tài khoản Customer trước khi xem hoặc tiếp tục giao dịch.
+        </p>
+        <Link
+          to="/login"
+          className="inline-flex h-10 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700"
+        >
+          Đăng nhập để tiếp tục
+        </Link>
       </CardContent>
     </Card>
   );
@@ -577,6 +598,13 @@ export function BookingFlowPage() {
   const checkoutActions = (guestInfo) => holdMutation.mutate(guestInfo);
 
   if (!showtimeId) return <EmptyState title="Chưa chọn suất chiếu" description="Hãy mở một phim và chọn suất chiếu để bắt đầu đặt vé." action={<Link to="/movies" className="inline-flex h-10 items-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white">Xem phim</Link>} />;
+  const privateCustomerBooking = Boolean(state.booking?.customerUserId);
+  const paymentOwnerVerified = privateCustomerBooking
+    && customer?.id === state.booking.customerUserId
+    && Boolean(customerToken);
+  if (privateCustomerBooking && !paymentOwnerVerified) {
+    return <PaymentAuthorizationGate />;
+  }
   if (state.step === 'result') return <PaymentResultPage booking={state.booking} payment={state.payment} />;
 
   return (

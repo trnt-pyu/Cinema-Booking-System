@@ -295,7 +295,8 @@ describe('Booking and payment UI', () => {
     }));
     renderFlow();
 
-    expect(await screen.findByText(/Đã khôi phục đơn BK-RESTORED/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Thanh toán giả lập' })).toBeTruthy();
+    expect(screen.getByText('BK-RESTORED')).toBeTruthy();
     expect(window.sessionStorage.getItem('cinema-booking-draft:showtime-1')).not.toContain('customer-token');
     await user.click(screen.getByRole('button', { name: 'Thanh toán thành công' }));
     expect(processPayment).toHaveBeenCalledWith(expect.objectContaining({
@@ -322,8 +323,38 @@ describe('Booking and payment UI', () => {
 
     renderFlow();
 
-    expect(await screen.findByRole('link', { name: 'Đăng nhập lại' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Thanh toán thành công' }).disabled).toBe(true);
+    expect(await screen.findByRole('heading', { name: 'Xác minh tài khoản để tiếp tục thanh toán' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Đăng nhập để tiếp tục' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Thanh toán giả lập' })).toBeNull();
+    expect(screen.queryByText('BK-AUTH')).toBeNull();
+    expect(screen.queryByText('440.000')).toBeNull();
+    expect(processPayment).not.toHaveBeenCalled();
+  });
+
+  it('clears restored Customer metadata when a different account is active', async () => {
+    mockUseAuth.mockReturnValue({
+      user: { id: 'customer-2', role: 'customer', email: 'other@example.com' },
+      token: 'other-token',
+    });
+    window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+      booking: {
+        bookingId: 'booking-private',
+        customerUserId: 'customer-1',
+        referenceCode: 'BK-PRIVATE',
+        status: 'pending',
+        totalAmountVnd: 440000,
+        holdExpiresAt: new Date(Date.now() + 300000).toISOString(),
+        guestCheckoutToken: null,
+        paymentIdempotencyKey: '66666666-6666-4666-8666-666666666666',
+      },
+    }));
+
+    renderFlow();
+
+    expect(screen.queryByText('BK-PRIVATE')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Thanh toán giả lập' })).toBeNull();
+    await waitFor(() => expect(window.sessionStorage.getItem('cinema-booking-draft:showtime-1')).toBeNull());
+    expect(await screen.findByRole('heading', { name: 'Sơ đồ ghế' })).toBeTruthy();
     expect(processPayment).not.toHaveBeenCalled();
   });
 
