@@ -1,0 +1,772 @@
+[
+  {
+    "path": "/api/v1/admin/users",
+    "method": "get",
+    "responses": [
+      "200",
+      "401",
+      "403",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/admin/users",
+    "method": "post",
+    "responses": [
+      "201",
+      "400",
+      "401",
+      "403",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/admin/users/{id}",
+    "method": "put",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/admin/users/{id}",
+    "method": "patch",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/health",
+    "method": "get",
+    "responses": [
+      "200"
+    ]
+  },
+  {
+    "path": "/api/v1/ready",
+    "method": "get",
+    "responses": [
+      "200",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/auth/register",
+    "method": "post",
+    "responses": [
+      "201",
+      "400",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/auth/verify-email",
+    "method": "post",
+    "responses": [
+      "200",
+      "400",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/auth/login",
+    "method": "post",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/auth/refresh",
+    "method": "post",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/auth/logout",
+    "method": "post",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/users/me",
+    "method": "get",
+    "responses": [
+      "200",
+      "401",
+      "404",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/cinemas",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/cinemas",
+    "method": "post",
+    "responses": [
+      "201",
+      "400",
+      "401",
+      "403",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/cinemas/{cinemaId}",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "404",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/cinemas/{cinemaId}",
+    "method": "patch",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/cinemas/{cinemaId}",
+    "method": "delete",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/cinemas/{cinemaId}/rooms",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "404",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/cinemas/{cinemaId}/rooms",
+    "method": "post",
+    "responses": [
+      "201",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/rooms",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "404",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/rooms/{roomId}",
+    "method": "patch",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/rooms/{roomId}",
+    "method": "delete",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/rooms/{roomId}/seats",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "404",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/rooms/{roomId}/seats",
+    "method": "put",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/rooms/{roomId}/seats",
+    "method": "post",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/movies",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/movies",
+    "method": "post",
+    "responses": [
+      "201",
+      "400",
+      "401",
+      "403",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/movies/search",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/movies/{id}",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "404",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/movies/{id}",
+    "method": "patch",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/movies/{id}",
+    "method": "delete",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/showtimes",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/showtimes",
+    "method": "post",
+    "responses": [
+      "201",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/showtimes/{id}",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "404",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/showtimes/{id}",
+    "method": "patch",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "415",
+      "422",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/showtimes/{id}/status",
+    "method": "patch",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "415",
+      "422",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/prices",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/prices",
+    "method": "post",
+    "responses": [
+      "201",
+      "400",
+      "401",
+      "403",
+      "404",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/prices/{id}",
+    "method": "patch",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/showtimes/{id}/attendees",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/reports/revenue",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/reports/occupancy",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/showtimes/{id}/seats",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "404",
+      "429",
+      "500",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/products",
+    "method": "get",
+    "responses": [
+      "200",
+      "429",
+      "500",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/bookings",
+    "method": "post",
+    "responses": [
+      "201",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/bookings/{id}/hold",
+    "method": "delete",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/bookings/me",
+    "method": "get",
+    "responses": [
+      "200",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/bookings/{referenceCode}",
+    "method": "get",
+    "responses": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/bookings/{id}/cancel",
+    "method": "post",
+    "responses": [
+      "200",
+      "202",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "415",
+      "422",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/payments/process",
+    "method": "post",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "409",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/payments/{bookingId}",
+    "method": "get",
+    "responses": [
+      "200",
+      "401",
+      "403",
+      "404",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/tickets/lookup",
+    "method": "get",
+    "responses": [
+      "410",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/tickets/lookup/request",
+    "method": "post",
+    "responses": [
+      "202",
+      "400",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/tickets/lookup/verify",
+    "method": "post",
+    "responses": [
+      "200",
+      "400",
+      "415",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/tickets/check-in",
+    "method": "post",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "413",
+      "415",
+      "429",
+      "500",
+      "503"
+    ]
+  },
+  {
+    "path": "/api/v1/check-in/showtimes",
+    "method": "get",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "429",
+      "503"
+    ]
+  },
+  {
+    "path": "/internal/v1/bookings/{id}/payment-result",
+    "method": "patch",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "409",
+      "413",
+      "415",
+      "500",
+      "503"
+    ]
+  },
+  {
+    "path": "/internal/v1/bookings/{id}/payment-access",
+    "method": "post",
+    "responses": [
+      "200",
+      "400",
+      "401",
+      "403",
+      "404",
+      "409",
+      "413",
+      "415",
+      "500",
+      "503"
+    ]
+  },
+  {
+    "path": "/internal/v1/payments/refund",
+    "method": "post",
+    "responses": [
+      "200",
+      "202",
+      "400",
+      "401",
+      "404",
+      "409",
+      "413",
+      "415",
+      "422",
+      "500",
+      "503"
+    ]
+  },
+  {
+    "path": "/internal/v1/notifications/send-verification",
+    "method": "post",
+    "responses": [
+      "202"
+    ]
+  },
+  {
+    "path": "/internal/v1/notifications/send-ticket",
+    "method": "post",
+    "responses": [
+      "202"
+    ]
+  },
+  {
+    "path": "/internal/v1/notifications/send-cancellation",
+    "method": "post",
+    "responses": [
+      "202"
+    ]
+  }
+]

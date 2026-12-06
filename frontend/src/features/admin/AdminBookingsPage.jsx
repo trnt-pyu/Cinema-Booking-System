@@ -74,7 +74,18 @@ export function AdminBookingsPage() {
     error,
     refetch,
   } = useQuery({
-    queryKey: ['admin-bookings', status, effectiveCinemaId, fromDate, toDate, searchQuery, page, currentRole],
+    queryKey: [
+      'admin-bookings',
+      user?.id || user?.userId || '',
+      currentRole,
+      assignedCinemaIds.join(','),
+      status,
+      effectiveCinemaId,
+      fromDate,
+      toDate,
+      searchQuery,
+      page,
+    ],
     enabled: datesValid && !managerMissingScope,
     queryFn: () =>
       getAdminBookings(

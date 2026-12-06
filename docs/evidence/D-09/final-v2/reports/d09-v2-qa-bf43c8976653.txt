@@ -1,0 +1,67 @@
+UTC: 2026-12-04T07:13:44.643Z
+Tested tree: 3d38f133967c4f9c4e5f29a5e0093b804a215880
+Main: 457103764998ad9b32747b1a88afa608d3d72586
+PR: 5251c7cb09be8da8974e4efdc032536e2b57ed29
+
+=== PostgreSQL readiness ===
+
+PASS: PostgreSQL readiness
+
+=== Locked dependencies, lint and focused security ===
+added 310 packages in 18s
+
+> cinema-backend@0.1.0 lint
+> eslint .
+
+
+> cinema-backend@0.1.0 test:d09
+> vitest run tests/d09-security.test.js tests/d09-hmac.test.js tests/d09-proxy.test.js tests/d09-review-v2.test.js
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/src/backend[39m
+
+ [32m✓[39m tests/d09-hmac.test.js [2m([22m[2m14 tests[22m[2m)[22m[32m 22[2mms[22m[39m
+ [32m✓[39m tests/d09-proxy.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 167[2mms[22m[39m
+ [32m✓[39m tests/d09-security.test.js [2m([22m[2m11 tests[22m[2m)[22m[32m 244[2mms[22m[39m
+ [31m❯[39m tests/d09-review-v2.test.js [2m([22m[2m7 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 220[2mms[22m[39m
+[31m     [31m×[31m logs a full mounted route and only enumerated error metadata[39m[32m 161[2mms[22m[39m
+     [32m✓[39m returns 415 for unsupported charset and encoding[32m 13[2mms[22m[39m
+     [32m✓[39m does not consume the exact login quota on an unmatched nested path[32m 14[2mms[22m[39m
+     [32m✓[39m dedicates a budget to register[32m 8[2mms[22m[39m
+     [32m✓[39m dedicates a budget to verifyEmail[32m 9[2mms[22m[39m
+     [32m✓[39m dedicates a budget to booking[32m 6[2mms[22m[39m
+     [32m✓[39m keeps production login closed but passes logout to existing Origin checks[32m 6[2mms[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m3 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m34 passed[39m[22m[90m (35)[39m
+[2m   Start at [22m 07:14:18
+[2m   Duration [22m 11.04s[2m (transform 2.26s, setup 0ms, import 23.70s, tests 653ms, environment 1ms)[22m
+
+
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/d09-review-v2.test.js[2m > [22mD-09 reviewer regressions V2[2m > [22mlogs a full mounted route and only enumerated error metadata
+[31m[1mAssertionError[22m: expected '/login' to be '/api/v1/auth/login' // Object.is equality[39m
+
+Expected: [32m"[7m/api/v1/auth[27m/login"[39m
+Received: [31m"/login"[39m
+
+[36m [2m❯[22m tests/d09-review-v2.test.js:[2m18:65[22m[39m
+    [90m 16|[39m     expect((await request(app).post('/api/v1/auth/login').set('Origin'…
+    [90m 17|[39m     const entries = lines.flatMap(s => s.trim().split('\n').map(JSON.p…
+    [90m 18|[39m     expect(entries.find(e => e.event === 'http_request').route).toBe('…
+    [90m   |[39m                                                                 [31m^[39m
+    [90m 19|[39m     expect(entries.find(e => e.event === 'request_failed')).toMatchObj…
+    [90m 20|[39m     [34mexpect[39m(lines[33m.[39m[34mjoin[39m([32m''[39m)[33m.[39m[34mincludes[39m([32m'secret-canary'[39m))[33m.[39m[34mtoBe[39m([35mfalse[39m)[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+Disposable DB cleanup: exit 0
+Disposable network cleanup: exit 0
+STOP: Locked dependencies, lint and focused security failed (report preserved)

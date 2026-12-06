@@ -190,6 +190,36 @@ describe('ReportService Domain Logic & RBAC', () => {
     ]);
   });
 
+  it('sorts revenue byDate chronologically even if repository returns unordered rows', async () => {
+    mockRepo.revenueData = [
+      {
+        booking_id: 'b-later',
+        total_amount_vnd: 200000,
+        tickets_sold: 2,
+        booking_created_at: '2026-11-22T10:00:00.000Z',
+        showtime_id: 'st-02',
+        movie_id: movieMai,
+        movie_title: 'Mai',
+        cinema_id: cinema1,
+        cinema_name: 'CGV Vincom',
+      },
+      {
+        booking_id: 'b-earlier',
+        total_amount_vnd: 100000,
+        tickets_sold: 1,
+        booking_created_at: '2026-11-20T10:00:00.000Z',
+        showtime_id: 'st-01',
+        movie_id: movieMai,
+        movie_title: 'Mai',
+        cinema_id: cinema1,
+        cinema_name: 'CGV Vincom',
+      },
+    ];
+
+    const res = await service.getRevenueReport({}, { role: 'admin' });
+    expect(res.data.byDate.map((entry) => entry.date)).toEqual(['2026-11-20', '2026-11-22']);
+  });
+
   it('calculates occupancy percentage correctly across showtimes, cinema and movie', async () => {
     const res = await service.getOccupancyReport({}, { role: 'admin' });
     expect(res.data.summary.totalSeats).toBe(150);
@@ -398,11 +428,16 @@ describe('Report HTTP API (Integration via Supertest)', () => {
 
   it('applies UTC+7 boundaries in ReportRepository and rejects invalid dates on direct calls', async () => {
     const revCalls = [];
+    const orderCalls = [];
     const revChain = {
       join() { return this; },
       select() { return this; },
       where(col, op, val) {
         if (op !== undefined && val !== undefined) revCalls.push([col, op, val]);
+        return this;
+      },
+      orderBy(...args) {
+        orderCalls.push(args);
         return this;
       },
       then(resolve) { return Promise.resolve([]).then(resolve); },
@@ -413,6 +448,7 @@ describe('Report HTTP API (Integration via Supertest)', () => {
       ['bookings.created_at', '>=', '2026-11-24T17:00:00.000Z'],
       ['bookings.created_at', '<', '2026-11-26T17:00:00.000Z'],
     ]);
+    expect(orderCalls).toEqual([['bookings.created_at', 'asc']]);
     await expect(repo.getRevenueData({ fromDate: '2026-99-99' })).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
       status: 400,
@@ -430,6 +466,7 @@ describe('Report HTTP API (Integration via Supertest)', () => {
           join() { return chain; },
           where() { return chain; },
           select() { return chain; },
+          orderBy() { return chain; },
           then(resolve) {
             return Promise.resolve([{
               booking_id: 'b-empty-seats',

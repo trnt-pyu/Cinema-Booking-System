@@ -1,0 +1,135 @@
+UTC: 2026-12-04T07:12:59.404Z
+PASS: Reusing clean, unchanged V2 worktree after aborted merge.
+Git core.autocrlf: true
+PASS: Consistent Git configuration for checkout, merge and staging.
+Auto-merging README.md
+Auto-merging backend/package.json
+CONFLICT (content): Merge conflict in backend/package.json
+Auto-merging backend/src/app.js
+CONFLICT (content): Merge conflict in backend/src/app.js
+Auto-merging backend/src/modules/report/report.controller.js
+Auto-merging docs/openapi.yaml
+Auto-merging docs/testing.md
+CONFLICT (content): Merge conflict in docs/testing.md
+Automatic merge failed; fix conflicts and then commit the result.
+
+Main: 457103764998ad9b32747b1a88afa608d3d72586
+Original PR: 5251c7cb09be8da8974e4efdc032536e2b57ed29
+C06 pinned: 0def39cbcb7fc85447b174cffba9d78b39bd927e
+Candidate tree: 3d38f133967c4f9c4e5f29a5e0093b804a215880
+README.md                                          |   4 +
+ backend/.env.example                               |  10 ++
+ .../20261128000100_d09_internal_event_receipts.cjs |  12 ++
+ backend/package-lock.json                          | 133 +++++++++++++++++++++
+ backend/package.json                               |  10 +-
+ backend/src/app.js                                 |  28 +++--
+ backend/src/config/db.js                           |   2 +
+ backend/src/config/security-logger.js              |  66 ++++++++++
+ backend/src/middleware/api-hardening.js            |  55 +++++++++
+ backend/src/middleware/auth.middleware.js          |   4 +-
+ backend/src/middleware/proxy-policy.js             |  22 ++++
+ backend/src/modules/cinema/cinema.controller.js    |   4 +-
+ backend/src/modules/movie/movie.controller.js      |   3 +-
+ backend/src/modules/report/report.controller.js    |   3 +-
+ .../src/modules/showtime/showtime.controller.js    |   3 +-
+ .../src/modules/ticket/ticket.lookup.controller.js |   4 +-
+ backend/src/security/internal-security.js          |  52 ++++++++
+ backend/src/server.js                              |  14 ++-
+ backend/tests/d09-hmac.test.js                     |  25 ++++
+ backend/tests/d09-proxy.test.js                    |  47 ++++++++
+ backend/tests/d09-review-v2.test.js                |  49 ++++++++
+ backend/tests/d09-security.test.js                 | 124 +++++++++++++++++++
+ backend/tests/integration/d09-replay-check.mjs     |  32 +++++
+ docs/architecture.md                               |   4 +
+ docs/d09-security.md                               |  52 ++++++++
+ docs/evidence/D-09/01-local-qa-report.json         |  54 +++++++++
+ docs/evidence/D-09/02-tested-git-tree.png          | Bin 0 -> 62096 bytes
+ docs/evidence/D-09/README.md                       |  51 ++++++++
+ docs/evidence/D-09/cross-review/.gitattributes     |   2 +
+ .../cross-review/01-d09-security-hmac-proxy.png    | Bin 0 -> 44002 bytes
+ .../cross-review/02-d09-postgresql-regression.png  | Bin 0 -> 23438 bytes
+ .../cross-review/03-d09-payment-integration.png    | Bin 0 -> 86640 bytes
+ .../04-d09-a07-integrated-regression.png           | Bin 0 -> 50443 bytes
+ .../05-d09-d08-staging-integration.png             | Bin 0 -> 65082 bytes
+ docs/evidence/D-09/cross-review/README.md          |  14 +++
+ docs/evidence/D-09/cross-review/SHA256SUMS.txt     | Bin 0 -> 2406 bytes
+ .../d09-a07-final-20261130-090622-875.txt          | Bin 0 -> 1050 bytes
+ .../D-09/cross-review/d09-a07-qa-4de0069e7bc8.txt  | Bin 0 -> 87582 bytes
+ .../D-09/cross-review/d09-a07-qa-c576d907c83e.txt  | Bin 0 -> 6502 bytes
+ .../D-09/cross-review/d09-a07-qa-e827339e3a2b.txt  | Bin 0 -> 86619 bytes
+ .../cross-review/d09-a07-setup-b228eddfca63.txt    | Bin 0 -> 892 bytes
+ .../cross-review/d09-a07-setup-f303e1d01aef.txt    | Bin 0 -> 585 bytes
+ .../cross-review/d09-d08-console-ac92e06e82cf.txt  | Bin 0 -> 19518 bytes
+ .../cross-review/d09-d08-final-ac92e06e82cf.txt    | Bin 0 -> 822 bytes
+ .../D-09/cross-review/d09-d08-qa-ac92e06e82cf.txt  | Bin 0 -> 19475 bytes
+ .../cross-review/d09-d08-setup-928051d06221.txt    | Bin 0 -> 616 bytes
+ .../d09-dependency-probe-d9355560f70f.txt          | Bin 0 -> 2968 bytes
+ .../D-09/cross-review/d09-final-4ed9a144a149.txt   | Bin 0 -> 441 bytes
+ .../cross-review/d09-foundation-0b959ba7f627.txt   | Bin 0 -> 56079 bytes
+ .../cross-review/d09-payment-qa-9cf67ed3aa80.txt   | Bin 0 -> 7135 bytes
+ .../cross-review/d09-payment-qa-a24b45c691ca.txt   | Bin 0 -> 68287 bytes
+ .../d09-payment-repair-7a9f54f3f771.txt            | Bin 0 -> 637 bytes
+ .../d09-payment-setup-6f3801bbd780.txt             | Bin 0 -> 565 bytes
+ .../D-09/cross-review/d09-step11-preflight.txt     | Bin 0 -> 1975 bytes
+ docs/evidence/D-09/final-pr98/.gitattributes       |   2 +
+ .../06-d09-final-independent-regression.png        | Bin 0 -> 57076 bytes
+ docs/evidence/D-09/final-pr98/README.md            |  26 ++++
+ docs/evidence/D-09/final-pr98/SHA256SUMS.txt       | Bin 0 -> 1070 bytes
+ .../final-pr98/d09-pr98-final-qa-552702c17332.txt  | Bin 0 -> 59144 bytes
+ .../final-pr98/d09-pr98-final-qa-7917b3030107.txt  | Bin 0 -> 71472 bytes
+ .../final-pr98/d09-pr98-final-qa-a0628625bf72.txt  | Bin 0 -> 59477 bytes
+ .../d09-pr98-final-setup-962ed3283449.txt          | Bin 0 -> 609 bytes
+ .../d09-pr98-final-setup-fcad190347e4.txt          | Bin 0 -> 422 bytes
+ .../d09-pr98-router-repair-962ed3283449.txt        | Bin 0 -> 10793 bytes
+ .../d09-router-diagnostic-1796006668194.txt        | Bin 0 -> 81008 bytes
+ docs/evidence/D-09/final-pr98/verification.json    |  13 ++
+ docs/openapi.yaml                                  | 123 +++++++++++++++++++
+ docs/testing.md                                    |   4 +
+ frontend/src/app/router.integration.test.jsx       |   9 +-
+ 69 files changed, 1035 insertions(+), 25 deletions(-)
+PASS: PR98 V2 candidate prepared. No branch commit, push or deploy.
+C06 probe synthetic object: c118ad4a700c007e87fe055be2461ae91c00e50c
+C06 probe exit: 1
+7dd60c98e5b2dce8efebad34605734606aa237ab
+100644 558b22c84dda5fc9e801fd3c7ba298487eaa894a 2	backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+100644 246b2ab3b6808ad5d58a224e89701c927efadbf2 3	backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+100644 10c27c55de33910737287d061d6934433ea7df66 1	backend/package.json
+100644 9987a784e90a049537be89c5ab408a5a7ee0ae30 2	backend/package.json
+100644 b563d238de245ff040d809b74da6d1e2431e1ee5 3	backend/package.json
+100644 c06e35f86a09d7c468d0ad3e27a6d8b74c02f5fe 1	backend/src/app.js
+100644 3d34baee08cc137556503a512dc0b45556c2b309 2	backend/src/app.js
+100644 a8d144bbc67760e57168ceed539d7b489dffee87 3	backend/src/app.js
+100644 aa798b4184d7349beb12a2fa5572cd647c0058da 1	backend/src/middleware/auth.middleware.js
+100644 68e0444405f01c5dc24d5465a9b91449d7588120 2	backend/src/middleware/auth.middleware.js
+100644 8fc4c315f162aa0eb3f02027f9dee24ea0b14630 3	backend/src/middleware/auth.middleware.js
+100644 bf4b6575b525983f42693a1395cabd6b678aff6b 2	backend/src/security/internal-security.js
+100644 63d7b7e4a9a40858ad5c48700162d934f0493c52 3	backend/src/security/internal-security.js
+100644 e7eeced2f643076485189b1d0961eb16f31c73bd 1	docs/deployment.md
+100644 4427d1fbb7bb79209d15cb83b62d04502c717d7c 2	docs/deployment.md
+100644 e173a62e669c0e57c2a4512c69404dbfd78e5382 3	docs/deployment.md
+100644 b00b4cf6fe34f0569a90faaf7d4f2d5af23bd6e1 1	docs/testing.md
+100644 f7f9a66f084b4c03f081a155af48a06cb44cbb24 2	docs/testing.md
+100644 1494230f32761bcf7c3fac2fd9a9b428f4461b26 3	docs/testing.md
+
+Auto-merging backend/.env.example
+Auto-merging backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+CONFLICT (add/add): Merge conflict in backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+Auto-merging backend/package.json
+CONFLICT (content): Merge conflict in backend/package.json
+Auto-merging backend/src/app.js
+CONFLICT (content): Merge conflict in backend/src/app.js
+Auto-merging backend/src/middleware/auth.middleware.js
+CONFLICT (content): Merge conflict in backend/src/middleware/auth.middleware.js
+Auto-merging backend/src/security/internal-security.js
+CONFLICT (add/add): Merge conflict in backend/src/security/internal-security.js
+Auto-merging backend/tests/auth.security.test.js
+Auto-merging backend/tests/cinema.test.js
+Auto-merging docs/api-contract.md
+Auto-merging docs/architecture.md
+Auto-merging docs/deployment.md
+CONFLICT (content): Merge conflict in docs/deployment.md
+Auto-merging docs/openapi.yaml
+Auto-merging docs/testing.md
+CONFLICT (content): Merge conflict in docs/testing.md
+
+C06 runtime compatibility pending; no branch updated.

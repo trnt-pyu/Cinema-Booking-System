@@ -39,7 +39,7 @@ export class ReportRepository {
       query.where('bookings.created_at', '<', toBounds.nextStartIso);
     }
 
-    const bookingRows = await query;
+    const bookingRows = await query.orderBy('bookings.created_at', 'asc');
     const bookingIds = bookingRows.map((b) => b.booking_id);
 
     // Get ticket count per booking from booking_seats

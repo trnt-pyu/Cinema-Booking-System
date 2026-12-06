@@ -1,0 +1,49 @@
+UTC: 2026-12-04T07:05:23.493Z
+error: Your local changes to the following files would be overwritten by merge:
+	README.md
+	backend/package.json
+	backend/src/app.js
+	backend/src/middleware/auth.middleware.js
+	backend/src/modules/auth/auth.routes.js
+	backend/src/modules/auth/auth.service.js
+	backend/src/modules/auth/auth.validation.js
+	backend/src/modules/report/report.controller.js
+	backend/src/modules/report/report.repository.js
+	backend/src/modules/report/report.service.js
+	backend/src/modules/showtime/showtime.service.js
+	backend/src/modules/user/user.routes.js
+	backend/tests/auth.security.test.js
+	backend/tests/cinema.test.js
+	backend/tests/helpers/auth-token.js
+	backend/tests/integration/auth.security-check.mjs
+	backend/tests/integration/cinema.db-check.mjs
+	backend/tests/integration/showtime.concurrency-check.mjs
+	backend/tests/movie.test.js
+	backend/tests/report.test.js
+	backend/tests/showtime.test.js
+	backend/tests/ticket.checkin.test.js
+	backend/tests/user.profile.test.js
+	docs/a06-auth-cinema.md
+	docs/api-contract.md
+	docs/database.md
+	docs/decisions.md
+	docs/deployment.md
+	docs/openapi.yaml
+	docs/requirements.md
+	docs/roles.md
+	docs/testing.md
+	frontend/src/app/router.jsx
+	frontend/src/features/admin/AdminPricesPage.jsx
+	frontend/src/features/admin/AdminReportsPage.jsx
+	frontend/src/features/admin/AdminShowtimesPage.jsx
+	frontend/src/features/auth/AuthProvider.jsx
+	frontend/src/features/auth/auth.cookie-session.test.jsx
+	frontend/src/features/checkin/checkin.review.test.jsx
+	frontend/src/features/cinema/cinema.api.js
+	frontend/src/features/cinema/cinema.ui.test.jsx
+	frontend/src/layouts/DashboardLayout.jsx
+Please commit your changes or stash them before you merge.
+Aborting
+Merge with strategy ort failed.
+
+STOP: Merge failed

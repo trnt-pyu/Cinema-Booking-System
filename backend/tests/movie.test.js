@@ -370,6 +370,12 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
     expect(res.body.data[0].title).toBe('Mai');
   });
 
+  it('GET /api/v1/movies returns 400 VALIDATION_ERROR for invalid cinemaId UUID', async () => {
+    const res = await request(app).get('/api/v1/movies?cinemaId=not-a-uuid');
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('GET /api/v1/movies returns 400 VALIDATION_ERROR for invalid query', async () => {
     const res = await request(app).get('/api/v1/movies?limit=999');
     expect(res.status).toBe(400);
@@ -566,8 +572,8 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
       }
     });
 
-    it('applies UTC+7 day boundaries when filtering movies by showtime date', async () => {
-      const rangeCalls = [];
+    it('applies UTC+7 day boundaries and on_sale status when filtering movies by showtime date', async () => {
+      const whereCalls = [];
       const countChain = { first: () => Promise.resolve({ count: '0' }) };
       const rowsChain = {
         select() { return this; },
@@ -581,12 +587,8 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
             select() { return this; },
             from() { return this; },
             whereRaw() { return this; },
-            where(col, op, val) {
-              if (op !== undefined && val !== undefined) rangeCalls.push([col, op, val]);
-              return this;
-            },
-            andWhere(col, op, val) { rangeCalls.push([col, op, val]); return this; },
-            whereRaw() { return this; },
+            where(...args) { whereCalls.push(args); return this; },
+            andWhere(...args) { whereCalls.push(args); return this; },
           };
           fn.call(sub);
           return this;
@@ -600,10 +602,146 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
       };
       const repo = new MovieRepository(() => queryBuilder);
       await repo.findMany({ date: '2026-11-25' });
-      expect(rangeCalls).toEqual([
-        ['showtimes.starts_at', '>=', '2026-11-24T17:00:00.000Z'],
-        ['showtimes.starts_at', '<', '2026-11-25T17:00:00.000Z'],
-      ]);
+      expect(whereCalls).toContainEqual(['showtimes.status', 'on_sale']);
+      expect(whereCalls).toContainEqual(['showtimes.starts_at', '>=', '2026-11-24T17:00:00.000Z']);
+      expect(whereCalls).toContainEqual(['showtimes.starts_at', '<', '2026-11-25T17:00:00.000Z']);
+    });
+
+    it('filters showtimes by on_sale status when filtering movies by cinemaId', async () => {
+      const cinemaId = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+      const joinCalls = [];
+      const whereCalls = [];
+      const countChain = { first: () => Promise.resolve({ count: '0' }) };
+      const rowsChain = {
+        select() { return this; },
+        orderBy() { return this; },
+        offset() { return this; },
+        limit() { return Promise.resolve([]); },
+      };
+      const queryBuilder = {
+        whereExists(fn) {
+          const sub = {
+            select() { return this; },
+            from() { return this; },
+            join(...args) { joinCalls.push(args); return this; },
+            whereRaw() { return this; },
+            where(...args) { whereCalls.push(args); return this; },
+            andWhere(...args) { whereCalls.push(args); return this; },
+          };
+          fn.call(sub);
+          return this;
+        },
+        clone() {
+          return {
+            count() { return countChain; },
+            ...rowsChain,
+          };
+        },
+      };
+      const repo = new MovieRepository(() => queryBuilder);
+      await repo.findMany({ cinemaId });
+      expect(joinCalls).toEqual([['rooms', 'rooms.id', 'showtimes.room_id']]);
+      expect(whereCalls).toContainEqual(['showtimes.status', 'on_sale']);
+      expect(whereCalls).toContainEqual(['rooms.cinema_id', cinemaId]);
+    });
+
+    it('excludes movies that only have draft, started, or completed showtimes when filtering by cinemaId or date', async () => {
+      const cinemaA = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+      const roomA = 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb';
+      const moviesTable = [
+        { id: 'm-draft', title: 'Phim demo', created_at: '2026-01-01T00:00:00Z' },
+        { id: 'm-started', title: 'Phim đã chiếu', created_at: '2026-01-02T00:00:00Z' },
+        { id: 'm-mixed', title: 'Phim đang mở bán', created_at: '2026-01-03T00:00:00Z' },
+      ];
+      const roomsTable = [{ id: roomA, cinema_id: cinemaA }];
+      const showtimesTable = [
+        { id: 's-1', movie_id: 'm-draft', room_id: roomA, status: 'draft', starts_at: '2027-01-01T05:00:00.000Z' },
+        { id: 's-2', movie_id: 'm-started', room_id: roomA, status: 'started', starts_at: '2027-01-01T06:00:00.000Z' },
+        { id: 's-3', movie_id: 'm-mixed', room_id: roomA, status: 'draft', starts_at: '2027-01-01T07:00:00.000Z' },
+        { id: 's-4', movie_id: 'm-mixed', room_id: roomA, status: 'on_sale', starts_at: '2027-01-01T08:00:00.000Z' },
+        { id: 's-5', movie_id: 'm-mixed', room_id: roomA, status: 'on_sale', starts_at: '2027-01-01T10:00:00.000Z' },
+      ];
+
+      const makeSubBuilder = () => {
+        let joinedRooms = false;
+        const predicates = [];
+        const sub = {
+          select() { return this; },
+          from() { return this; },
+          join(table) {
+            if (table === 'rooms') joinedRooms = true;
+            return this;
+          },
+          whereRaw(raw) {
+            if (raw.includes('showtimes.movie_id = movies.id')) {
+              predicates.push((st, movie) => st.movie_id === movie.id);
+            }
+            return this;
+          },
+          where(col, opOrVal, maybeVal) {
+            const hasOp = maybeVal !== undefined;
+            const op = hasOp ? opOrVal : '=';
+            const val = hasOp ? maybeVal : opOrVal;
+            predicates.push((st) => {
+              if (col === 'showtimes.status' && op === '=') return st.status === val;
+              if (col === 'rooms.cinema_id' && op === '=') {
+                if (!joinedRooms) return false;
+                const room = roomsTable.find((r) => r.id === st.room_id);
+                return room?.cinema_id === val;
+              }
+              if (col === 'showtimes.starts_at' && op === '>=') return st.starts_at >= val;
+              return true;
+            });
+            return this;
+          },
+          andWhere(col, op, val) {
+            predicates.push((st) => {
+              if (col === 'showtimes.starts_at' && op === '<') return st.starts_at < val;
+              return true;
+            });
+            return this;
+          },
+          matches(movie) {
+            return showtimesTable.some((st) => predicates.every((fn) => fn(st, movie)));
+          },
+        };
+        return sub;
+      };
+
+      const makeMainBuilder = (initialRows = [...moviesTable]) => {
+        let currentRows = [...initialRows];
+        const builder = {
+          whereExists(fn) {
+            const sub = makeSubBuilder();
+            fn.call(sub);
+            currentRows = currentRows.filter((m) => sub.matches(m));
+            return this;
+          },
+          clone() {
+            const snapshot = [...currentRows];
+            return {
+              count() {
+                return { first: () => Promise.resolve({ count: String(snapshot.length) }) };
+              },
+              select() { return this; },
+              orderBy() { return this; },
+              offset(n) { currentRows = snapshot.slice(n); return this; },
+              limit(n) { return Promise.resolve(currentRows.slice(0, n)); },
+            };
+          },
+        };
+        return builder;
+      };
+
+      const repo = new MovieRepository(() => makeMainBuilder());
+
+      const byCinema = await repo.findMany({ cinemaId: cinemaA });
+      expect(byCinema.total).toBe(1);
+      expect(byCinema.rows.map((m) => m.id)).toEqual(['m-mixed']);
+
+      const byDate = await repo.findMany({ date: '2027-01-01' });
+      expect(byDate.total).toBe(1);
+      expect(byDate.rows.map((m) => m.id)).toEqual(['m-mixed']);
     });
 
     it('filters on_sale showtimes by Vietnam timeSlot (morning/afternoon/evening)', async () => {

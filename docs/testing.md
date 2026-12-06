@@ -246,6 +246,32 @@ Check results and artifacts in GitHub Actions. **Do not mark PASS without a link
 
 Debug instructions: `docs/ci-debugging.md`. GitHub PR and CI links: add after D-04 PR has run.
 
+## C-08: Booking management, ownership and cinema scope
+
+Chạy targeted backend suite:
+
+```bash
+cd backend
+npm test -- --run tests/booking.history.test.js
+```
+
+Ma trận tối thiểu:
+
+| Nhóm | Trường hợp | Kết quả |
+| --- | --- | --- |
+| Customer | History có dữ liệu/rỗng; detail booking của mình | `200`; response không có owner ID/PII |
+| Ownership | Customer đọc reference của người khác | `404 BOOKING_NOT_FOUND` |
+| Authentication | Guest gọi history/detail/admin list | `401` |
+| Role | Staff/Customer gọi admin list | `403 FORBIDDEN_ROLE` |
+| Cinema scope | Manager xem đúng scope / không truyền filter | Chỉ `cinemaIds` live; tổng hợp cho tất cả scope |
+| Cinema scope | Manager truyền rạp ngoài scope | `403 FORBIDDEN_CINEMA_SCOPE` |
+| Validation | limit > 100, sort ngoài allowlist, ngày đảo ngược | `400 VALIDATION_ERROR` |
+| State | Payment succeeded nhưng confirmation chưa hoàn tất | `booking.status` không bị suy ra thành confirmed |
+| Snapshots | Giá seat/combo | Trả `unit_price_vnd` đã lưu, không tính lại từ catalog |
+| DTO | Payment/Ticket state | Chỉ status/count; không lộ payment reference, idempotency key hoặc ticket credentials |
+
+Regression liên quan: chạy booking creation/hold, Auth/RBAC, Payment confirmation và Report suites trong full backend CI. A-11/B-10 dùng OpenAPI và client thật; authorization phải được kiểm chứng ở server, không thay bằng frontend filtering.
+
 ## C-05: Booking creation and server-side total calculation
 
 Chạy integration test với `TEST_DATABASE_URL` trỏ tới database PostgreSQL riêng tên `cinema_test`:
@@ -367,6 +393,30 @@ Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_OR
 - Kiểm tra stored XSS chỉ bao phủ tên/địa chỉ rạp; đây không phải penetration test.
 - Chưa kiểm chứng trên môi trường staging; Booking/Payment chưa được tích hợp.
 
+## D-09 — Security verification
+
+Run `npm run test:d09` and `npm run test:d09:integration` against a dedicated `cinema_test` database after migrations; the replay suite is also included in `test:integration`. Verify full regression and D-06 separately. See [D-09 security matrix](d09-security.md) and [evidence index](evidence/D-09/README.md). Local QA on 28/11/2026: 11/11 command groups PASS. See [QA report](evidence/D-09/01-local-qa-report.json). Final PR CI and real endpoint/cloud verification remain pending.
+
+## D-09 V2 — Current verification (2026-12-04)
+
+The current review candidate integrates main `457103764998ad9b32747b1a88afa608d3d72586`. The earlier verification sections are historical; this update supersedes their pending local-verification status.
+
+Independent tested source tree: `14b5afa2681a244e61c6c119a0c5418763d657b1`. Targeted D-09 36/36, Auth/CORS/Helmet 26/26, clean migrations (12), durable replay 1/1, backend lint and OpenAPI validation passed. Full GitHub CI on the pushed candidate remains a separate verification gate.
+
+Pinned C-06 compatibility tree: `ba045e0a0c26de4f3ed5f646940e6613679152b6` (PR #104 at `0def39cbcb7fc85447b174cffba9d78b39bd927e`). Actual signed Payment callback and simulator reconciliation 25/25 and cross-role unit tests 84/84 passed. The original combined Booking/Auth/Ticket/replay group was 20/30; C-04 passed 19/19 only after per-scenario app fixture isolation in a temporary copy. Default Booking quota 20/21 and D-08 policy checks 12/12 passed separately. The original failed runs are retained. No C-06 implementation is imported into the official candidate.
+
+Public Auth remains fail-closed in production except the existing exact POST logout policy; D-08 Preview continues to block private and internal routes. Production ingress attribution, distributed rate limiting, actual payment provider acceptance and latest cross-PR runtime acceptance remain pending. No new cloud deployment or reviewer approval is claimed.
+
+Evidence: [D-09 V2 verification](evidence/D-09/final-v2/README.md).
+
+## D-09 V4 — final integration candidate
+
+Main `92900f6` includes C-05/C-06. The full registered PostgreSQL suite, separate D-06 suite, all backend/frontend tests, correlation tests, migration upgrade, strict OpenAPI audit and Docker/D-08 smoke must pass on the exact staged V4 tree. Prior reports are historical. No V4 acceptance is claimed until evidence is collected and reviewed.
+
+
+## D-09 V4 — verified local integration (2026-12-05)
+
+The V4 local-verification gate above is complete on merge commit `595a63980beaf9c8844536892c80efa045812b91`, exact tree `0ffa377bdd96f202555ec3b8d3b29e30c7b2b857`. All 25 local QA groups passed. See [final integration evidence](evidence/D-09/final-integration/README.md) for results and limitations. Final HEAD CI, formal reviews and applicable cloud/deployment acceptance remain separate. Earlier reports are historical.
 ### A-10 — Danh sách cụm rạp công khai
 
 - Mở `/cinemas` khi chưa đăng nhập và khi đăng nhập bằng tài khoản khách hàng, xem tên và địa chỉ rạp, rồi theo liên kết đến `/movies?cinemaId=<uuid>`.

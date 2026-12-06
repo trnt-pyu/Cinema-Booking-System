@@ -188,4 +188,55 @@ describe('AdminBookingsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
     expect(await screen.findByText(/Không có booking phù hợp/i)).toBeTruthy();
   });
+
+  it('isolates TanStack Query cache across different manager accounts and assigned cinema scopes', async () => {
+    const fetchMock = vi.fn(async () => {
+      const currentId = authFixture.user.id;
+      const refCode = currentId === 'mgr-a' ? 'BK-MGR-A' : 'BK-MGR-B';
+      return {
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              id: `bk-${currentId}`,
+              referenceCode: refCode,
+              status: 'confirmed',
+              totalAmountVnd: 100000,
+              createdAt: '2026-12-01T10:00:00.000Z',
+              cinema: { id: currentId === 'mgr-a' ? 'c-1' : 'c-2', name: currentId === 'mgr-a' ? 'CGV Vincom' : 'BHD Bitexco' },
+              movie: { id: 'm-1', title: 'Mai' },
+              showtime: { id: 'st-1', startsAt: '2026-12-01T12:00:00.000Z', format: '2D' },
+              customer: { type: 'registered', displayName: currentId },
+              seats: ['A1'],
+            },
+          ],
+          pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+          summary: { totalBookings: 1, confirmedRevenueVnd: 100000, byStatus: { pending: 0, confirmed: 1, cancelled: 0, expired: 0 } },
+        }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const renderWithSharedClient = () =>
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <AdminBookingsPage />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+    authFixture.user = { id: 'mgr-a', role: 'manager', cinemaIds: ['c-1'] };
+    authFixture.outletContext = { currentRole: 'manager', assignedCinemaId: 'c-1', assignedCinemaIds: ['c-1'] };
+    renderWithSharedClient();
+    expect(await screen.findByText('BK-MGR-A')).toBeTruthy();
+
+    cleanup();
+    authFixture.user = { id: 'mgr-b', role: 'manager', cinemaIds: ['c-2'] };
+    authFixture.outletContext = { currentRole: 'manager', assignedCinemaId: 'c-2', assignedCinemaIds: ['c-2'] };
+    renderWithSharedClient();
+    expect(await screen.findByText('BK-MGR-B')).toBeTruthy();
+    expect(screen.queryByText('BK-MGR-A')).toBeNull();
+  });
 });
