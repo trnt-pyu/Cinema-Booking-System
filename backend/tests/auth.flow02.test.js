@@ -59,31 +59,31 @@ describe('Flow 02: verify email', () => {
     const { service, tables, code } = await registered();
     const wrong = code === '000000' ? '111111' : '000000';
 
-    await expect(service.verifyEmail({ email: EMAIL, code: wrong })).resolves.toEqual({ error: 'INVALID_CODE' });
+    await expect(service.verifyEmail({ email: EMAIL, password: PASSWORD, code: wrong })).resolves.toEqual({ error: 'INVALID_CODE' });
     expect(tables.users[0].email_verified).toBe(false);
     expect(tables.email_verification_tokens[0].used).toBe(false);
-    await expect(service.verifyEmail({ email: EMAIL, code })).resolves.toEqual({ email: EMAIL, emailVerified: true });
+    await expect(service.verifyEmail({ email: EMAIL, password: PASSWORD, code })).resolves.toEqual({ email: EMAIL, emailVerified: true });
   });
 
   it('rejects an expired code', async () => {
     const { service, tables, code } = await registered();
     tables.email_verification_tokens[0].expires_at = new Date(Date.now() - 1000);
 
-    await expect(service.verifyEmail({ email: EMAIL, code })).resolves.toEqual({ error: 'INVALID_CODE' });
+    await expect(service.verifyEmail({ email: EMAIL, password: PASSWORD, code })).resolves.toEqual({ error: 'INVALID_CODE' });
     expect(tables.users[0].email_verified).toBe(false);
   });
 
   it('rejects a code that was already used', async () => {
     const { service, code } = await registered();
 
-    await expect(service.verifyEmail({ email: EMAIL, code })).resolves.toEqual({ email: EMAIL, emailVerified: true });
-    await expect(service.verifyEmail({ email: EMAIL, code })).resolves.toEqual({ error: 'INVALID_CODE' });
+    await expect(service.verifyEmail({ email: EMAIL, password: PASSWORD, code })).resolves.toEqual({ email: EMAIL, emailVerified: true });
+    await expect(service.verifyEmail({ email: EMAIL, password: PASSWORD, code })).resolves.toEqual({ error: 'INVALID_CODE' });
   });
 
   it('answers an unknown email exactly like a wrong code', async () => {
     const { service, code } = await registered();
 
-    await expect(service.verifyEmail({ email: 'nobody@example.com', code })).resolves.toEqual({ error: 'INVALID_CODE' });
+    await expect(service.verifyEmail({ email: 'nobody@example.com', password: PASSWORD, code })).resolves.toEqual({ error: 'INVALID_CODE' });
   });
 
   it('does not let a code issued to one account verify another', async () => {
@@ -93,7 +93,7 @@ describe('Flow 02: verify email', () => {
     await service.register({ email: EMAIL, password: PASSWORD });
     await service.register({ email: 'other@example.com', password: PASSWORD });
 
-    await expect(service.verifyEmail({ email: 'other@example.com', code: sent[0].code })).resolves.toEqual(
+    await expect(service.verifyEmail({ email: 'other@example.com', password: PASSWORD, code: sent[0].code })).resolves.toEqual(
       sent[0].code === sent[1].code ? { email: 'other@example.com', emailVerified: true } : { error: 'INVALID_CODE' },
     );
     expect(tables.users.find((user) => user.email === EMAIL).email_verified).toBe(false);
@@ -107,7 +107,7 @@ describe('Flow 02: log in', () => {
     await expect(service.login({ email: EMAIL, password: PASSWORD })).resolves.toEqual({ error: 'EMAIL_NOT_VERIFIED' });
     expect(tables.refresh_sessions).toHaveLength(0);
 
-    await service.verifyEmail({ email: EMAIL, code });
+    await service.verifyEmail({ email: EMAIL, password: PASSWORD, code });
     const session = await service.login({ email: EMAIL, password: PASSWORD });
 
     expect(session.accessToken).toEqual(expect.any(String));
@@ -117,7 +117,7 @@ describe('Flow 02: log in', () => {
 
   it('answers a wrong password and an unknown email the same way, before any email-verified hint', async () => {
     const { service, tables, code } = await registered();
-    await service.verifyEmail({ email: EMAIL, code });
+    await service.verifyEmail({ email: EMAIL, password: PASSWORD, code });
 
     const wrongPassword = await service.login({ email: EMAIL, password: 'Wrong-Password1' });
     const unknownEmail = await service.login({ email: 'nobody@example.com', password: PASSWORD });
