@@ -43,6 +43,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22.22.0'
+      - name: Install locked frontend dependencies for bundle review
+        run: npm --prefix frontend ci --no-audit --no-fund
       - name: Generate ephemeral D12 service keys
         run: node backend/scripts/d12-generate-keys.mjs --github-env
 
@@ -93,10 +95,14 @@ jobs:
           test "$cinemas_after" = "$cinemas_before"
           test "$seats_after" = "$seats_before"
 
+      - name: Build production frontend for D12 secret exposure review
+        run: npm --prefix frontend run build
+
       - name: Verify D12 runtime authentication and secret exposure
         id: d12-runtime-review
         env:
           D12_REVIEW_LOG_OUTPUT: evidence/compose-logs.txt
+          D12_REVIEW_SCAN_BUNDLE: 'true'
         run: node backend/scripts/d12-runtime-smoke.mjs
 
       - name: Save Docker evidence
