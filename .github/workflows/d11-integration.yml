@@ -33,6 +33,9 @@ jobs:
         with:
           node-version: '22.22.0'
       - run: npm --prefix backend ci --no-audit --no-fund
+      - name: D11 review regression (rate limit, status mapping and HTTP drain)
+        working-directory: backend
+        run: node --test tests/d11-review.native.mjs
       - name: D11 actual receiver/SMTP/receipt and security regressions
         working-directory: backend
         env:
@@ -90,6 +93,15 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Start real Core, Payment and Notification processes
         run: docker compose -f docker-compose.yml -f docker-compose.notification.yml up --build -d --wait --wait-timeout 240
+      - name: Verify Mailpit readiness and shutdown policy
+        run: |
+          set -euo pipefail
+          compose=(docker compose -f docker-compose.yml -f docker-compose.notification.yml)
+          mailpit_id="$("${compose[@]}" ps -q mailpit)"
+          notification_id="$("${compose[@]}" ps -q notification-service)"
+          test "$(docker inspect --format '{{.State.Health.Status}}' "$mailpit_id")" = healthy
+          test "$(docker inspect --format '{{.Config.StopTimeout}}' "$notification_id")" = 45
+          echo "D11 Mailpit readiness and stop grace PASS"
       - name: Verify isolated Notification networks and credentials
         run: |
           set -euo pipefail

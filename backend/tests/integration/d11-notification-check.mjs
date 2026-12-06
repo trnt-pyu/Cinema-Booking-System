@@ -69,7 +69,7 @@ test('D11 actual HTTP, PostgreSQL receipts and Mailpit delivery',{timeout:120000
   let ready=false;
   for(let i=0;i<25;i++){try{safe((await mailbox()).length===0,'isolated mailbox empty');await transport.verify();ready=true;break}catch{await sleep(1000)}}
   safe(ready,'Mailpit readiness');
-  const makeApp=(adapter=transport)=>createNotificationApp({identity,apiKey,hmacSecret,store,transport:adapter,toPng:QRCode.toBuffer,logger});
+  const makeApp=(adapter=transport,rateLimitPerMinute=600)=>createNotificationApp({identity,apiKey,hmacSecret,store,transport:adapter,toPng:QRCode.toBuffer,logger,rateLimitPerMinute});
   let runtime=await start(makeApp());t.after(()=>runtime.close());
   const body=JSON.stringify(data());
   await t.test('unauthorized, wrong scope/audience, expiry, HMAC, raw bytes and correlation are rejected',async()=>{
@@ -90,6 +90,20 @@ test('D11 actual HTTP, PostgreSQL receipts and Mailpit delivery',{timeout:120000
     assert.equal((await signed(runtime.origin,JSON.stringify({...data(),expiresAt:new Date(Date.now()-1000).toISOString()}))).status,400);
     assert.equal(Number((await db('notification_receipts').count('* as n'))[0].n),0);
   });
+  await t.test('aggregate quota is configurable and shared across operations',async()=>{
+    const limited=await start(makeApp(transport,2));
+    try{
+      const c=createNotificationClient({baseUrl:limited.origin,apiKey,hmacSecret,identity:sender});
+      const expired={...data(),expiresAt:new Date(Date.now()-1000).toISOString()};
+      const bad={code:'NOTIFICATION_VALIDATION_ERROR',status:400};
+      await assert.rejects(c.sendVerification(expired,{eventId:randomUUID()}),bad);
+      await assert.rejects(c.sendVerification(expired,{eventId:randomUUID()}),bad);
+      const cancellation={email,referenceCode:'D11-LIMIT',movieTitle:'Sandbox',refundAmountVnd:10000,cancelledAt:new Date().toISOString()};
+      await assert.rejects(c.sendCancellation(cancellation,{eventId:randomUUID()}),{code:'NOTIFICATION_RATE_LIMITED',status:429});
+      assert.equal(Number((await db('notification_receipts').count('* as n'))[0].n),0);
+      assert.equal((await mailbox()).length,0);
+    }finally{await limited.close()}
+  });
   let client=createNotificationClient({baseUrl:runtime.origin,apiKey,hmacSecret,identity:sender});
   const eventId=randomUUID(),payload=data();
   await t.test('concurrent exact replay and conflict persist one receipt',async()=>{
@@ -98,6 +112,7 @@ test('D11 actual HTTP, PostgreSQL receipts and Mailpit delivery',{timeout:120000
     await client.sendVerification(payload,{eventId});
     const conflict=await signed(runtime.origin,JSON.stringify({...payload,verificationCode:'999999',purpose:'registration'}),{eventId});
     assert.equal(conflict.status,409);
+    await assert.rejects(client.sendVerification({...payload,verificationCode:'999999'},{eventId}),{code:'IDEMPOTENCY_CONFLICT',status:409});
     const rows=await db('notification_receipts').where({event_id:eventId});
     safe(rows.length===1&&rows[0].status==='sent','exactly one sent receipt');
     safe(!JSON.stringify(rows).includes(otp)&&!JSON.stringify(rows).includes(email),'receipt stores no OTP or email');
@@ -109,7 +124,7 @@ test('D11 actual HTTP, PostgreSQL receipts and Mailpit delivery',{timeout:120000
     await client.sendVerification({...data(),verificationCode:'067890',purpose:'ticket-lookup'},{eventId:randomUUID()});
     const qr=createTicketQrCredential().qrCode,manual=createTicketManualCredential().manualCode;
     const ticket={email,referenceCode:'D11-INTEGRATION',movieTitle:'<script>fixture</script>',cinemaName:'Sandbox',roomName:'Room 1',startsAt:date(),tickets:[{ticketId:randomUUID(),seatLabel:'A1',status:'valid',qrCodePayload:qr,manualCode:manual},{ticketId:randomUUID(),seatLabel:'A2',status:'used'},{ticketId:randomUUID(),seatLabel:'A3',status:'cancelled'}]};
-    await assert.rejects(client.sendTicket({...ticket,tickets:[{...ticket.tickets[0],status:'used'}]},{eventId:randomUUID()}),{message:'Invalid Notification payload'});
+    await assert.rejects(client.sendTicket({...ticket,tickets:[{...ticket.tickets[0],status:'used'}]},{eventId:randomUUID()}),{code:'NOTIFICATION_VALIDATION_ERROR'});
     await client.sendTicket(ticket,{eventId:randomUUID()});
     await client.sendCancellation({email,referenceCode:'D11-INTEGRATION',movieTitle:'<script>fixture</script>',refundAmountVnd:255000,cancelledAt:new Date().toISOString()},{eventId:randomUUID()});
     let messages=[];for(let i=0;i<25;i++){messages=await mailbox();if(messages.length>=4)break;await sleep(500)}

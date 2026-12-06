@@ -7,11 +7,12 @@ import { requireServiceToken } from './security/service-token.middleware.js';
 import { verifyRequestCorrelation, isLocalRequestId } from './security/request-correlation.js';
 import { createSecurityLogger, requestLogging, setVerifiedParentRequestId } from './config/security-logger.js';
 import { createRateLimiter } from './middleware/api-hardening.js';
+import { readNotificationRateLimit, validateNotificationRateLimit } from './modules/notification/notification-runtime.js';
 import { notificationContracts, renderNotification } from './modules/notification/notification-contract.js';
 import { validNotificationSecret } from './modules/notification/notification-receipts.js';
 
 const sendError=(res,status,code)=>res.status(status).json({error:{code,message:'Notification request could not be completed.',details:null}});
-export function createNotificationApp({identity,apiKey,hmacSecret,store,transport,toPng,logger=createSecurityLogger(undefined,'cinema-notification')}={}){
+export function createNotificationApp({identity,apiKey,hmacSecret,store,transport,toPng,rateLimitPerMinute=readNotificationRateLimit(),logger=createSecurityLogger(undefined,'cinema-notification')}={}){
   if(typeof identity?.verify!=='function'||!validNotificationSecret(apiKey)||!validNotificationSecret(hmacSecret)
     ||apiKey===hmacSecret||typeof store?.reserve!=='function'||typeof store?.finish!=='function'
     ||typeof store?.ping!=='function'||typeof transport?.send!=='function'||typeof toPng!=='function')throw new Error('Invalid notification service configuration');
@@ -23,7 +24,7 @@ export function createNotificationApp({identity,apiKey,hmacSecret,store,transpor
   app.use((_req,res,next)=>{res.set('Cache-Control','no-store');next()});
   app.get('/api/v1/health',(_req,res)=>res.json({status:'ok'}));
   app.get('/api/v1/ready',async(_req,res)=>{try{await store.ping();res.json({status:'ready'})}catch{sendError(res,503,'NOTIFICATION_UNAVAILABLE')}});
-  const limiter=createRateLimiter({limit:120,windowMs:60000});
+  const limiter=createRateLimiter({limit:validateNotificationRateLimit(rateLimitPerMinute),windowMs:60000});
   const raw=express.raw({type:'application/json',limit:'100kb',inflate:false});
   function read(req,res,next){
     if(!/^application\/json(?:\s*;.*)?$/i.test(req.get('Content-Type')||'')||(req.get('Content-Encoding')||'identity').toLowerCase()!=='identity')return sendError(res,415,'UNSUPPORTED_MEDIA_TYPE');
