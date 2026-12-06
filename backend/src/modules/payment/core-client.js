@@ -1,3 +1,4 @@
+import { SERVICE_SCOPES, SERVICE_TOKEN_HEADER } from '../../security/service-token.js';
 import { PaymentServiceError } from './payment.service.js';
 import { signInternalRequest } from './internal-signing.js';
 import { randomUUID } from 'node:crypto';
@@ -8,6 +9,7 @@ export function createCorePaymentClient({
   baseUrl = process.env.CORE_SERVICE_URL,
   internalApiKey = process.env.INTERNAL_API_KEY,
   internalSigningSecret = process.env.INTERNAL_HMAC_SECRET,
+  serviceIdentity,
   fetchImpl = globalThis.fetch,
   timeoutMs = 5000,
   logger = paymentLogger,
@@ -15,11 +17,12 @@ export function createCorePaymentClient({
   async function signedRequest(
     method,
     path,
+    scope,
     eventId,
     payload,
     requestHeaders = outboundRequestIdHeaders(),
   ) {
-    if (!baseUrl || !internalApiKey || !internalSigningSecret) {
+    if (!baseUrl || !internalApiKey || !internalSigningSecret || !serviceIdentity) {
       throw new PaymentServiceError(
         'CORE_CONFIRMATION_UNAVAILABLE',
         'Core Service confirmation is not configured',
@@ -47,10 +50,12 @@ export function createCorePaymentClient({
     try {
       response = await fetchImpl(baseUrl.replace(/\/$/, '') + path, {
         method,
+        redirect: 'error',
         signal: globalThis.AbortSignal.timeout(timeoutMs),
         headers: {
           'Content-Type': 'application/json',
           'X-Internal-Api-Key': internalApiKey,
+          [SERVICE_TOKEN_HEADER]: serviceIdentity.issue(scope),
           'X-Internal-Source': source,
           'X-Internal-Event-Id': eventId,
           'X-Internal-Timestamp': timestamp,
@@ -104,6 +109,7 @@ export function createCorePaymentClient({
       return signedRequest(
         'PATCH',
         path,
+        SERVICE_SCOPES.paymentResult,
         eventId,
         paymentResult,
         options.outboundHeaders,
@@ -115,6 +121,7 @@ export function createCorePaymentClient({
       return signedRequest(
         'POST',
         path,
+        SERVICE_SCOPES.paymentAccess,
         randomUUID(),
         access,
         options.outboundHeaders,

@@ -39,6 +39,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Node.js for D12
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Install locked frontend dependencies for bundle review
+        run: npm --prefix frontend ci --no-audit --no-fund
+      - name: Generate ephemeral D12 service keys
+        run: node backend/scripts/d12-generate-keys.mjs --github-env
+
       - name: Validate Compose configuration
         run: docker compose config --quiet
 
@@ -86,12 +95,25 @@ jobs:
           test "$cinemas_after" = "$cinemas_before"
           test "$seats_after" = "$seats_before"
 
+      - name: Build production frontend for D12 secret exposure review
+        run: npm --prefix frontend run build
+
+      - name: Verify D12 runtime authentication and secret exposure
+        id: d12-runtime-review
+        env:
+          D12_REVIEW_LOG_OUTPUT: evidence/compose-logs.txt
+          D12_REVIEW_SCAN_BUNDLE: 'true'
+        run: node backend/scripts/d12-runtime-smoke.mjs
+
       - name: Save Docker evidence
         if: always()
         run: |
           mkdir -p evidence
           docker compose ps -a > evidence/compose-ps.txt 2>&1 || true
-          docker compose logs --no-color --tail=300 > evidence/compose-logs.txt 2>&1 || true
+          # The runtime gate saves the exact scanned log snapshot, not a later unscanned capture.
+          if [ "${{ steps.d12-runtime-review.outcome }}" != "success" ] || [ ! -f evidence/compose-logs.txt ]; then
+            printf '%s\n' 'Service logs withheld: runtime credential-exposure gate did not pass.' > evidence/compose-logs.txt
+          fi
 
       - name: Upload evidence
         if: always()

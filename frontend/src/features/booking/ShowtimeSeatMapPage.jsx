@@ -67,6 +67,19 @@ function ShowtimeSeatMap({ showtimeId }) {
             </div>
             <SelectedSeatsSummary seats={seats} selectedSeatIds={selectedSeatIds} />
           </div>
+          {selectedSeatIds.length > 0 && (
+            <div className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-blue-900">
+                Lựa chọn này chưa giữ ghế. Bước đặt vé sẽ kiểm tra lại trạng thái và xác nhận giá trên máy chủ.
+              </p>
+              <Link
+                to={`/booking/checkout?showtimeId=${encodeURIComponent(showtimeId)}&seatIds=${selectedSeatIds.join(',')}`}
+                className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"
+              >
+                Tiếp tục đặt vé
+              </Link>
+            </div>
+          )}
         </>
       )}
     </section>
