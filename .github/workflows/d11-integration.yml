@@ -58,3 +58,76 @@ jobs:
           name: d11-notification-integration
           path: backend/ci-logs/d11-notification.log
           if-no-files-found: error
+  notification-compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      AUTH_JWT_SECRET: ci-d11-auth-secret-not-for-production
+      INTERNAL_API_KEY: ci-d11-internal-api-key-not-for-production
+      INTERNAL_HMAC_SECRET: ci-d11-internal-hmac-secret-not-for-production
+      BOOKING_ACCESS_TOKEN_SECRET: ci-d11-booking-secret-not-for-production
+      PAYMENT_SIMULATOR_ENABLED: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Generate isolated D12 and Notification credentials
+        run: |
+          set -euo pipefail
+          node backend/scripts/d12-generate-keys.mjs --github-env
+          dbpass="$(openssl rand -hex 32)"
+          apikey="$(openssl rand -hex 32)"
+          hmac="$(openssl rand -hex 32)"
+          receipt="$(openssl rand -hex 32)"
+          for value in "$dbpass" "$apikey" "$hmac" "$receipt"; do echo "::add-mask::$value"; done
+          {
+            printf 'D11_DB_PASSWORD=%s\n' "$dbpass"
+            printf 'D11_DATABASE_URL=postgres://notification:%s@notification-db:5432/cinema_notification\n' "$dbpass"
+            printf 'D11_INTERNAL_API_KEY=%s\n' "$apikey"
+            printf 'D11_INTERNAL_HMAC_SECRET=%s\n' "$hmac"
+            printf 'D11_RECEIPT_SECRET=%s\n' "$receipt"
+          } >> "$GITHUB_ENV"
+      - name: Start real Core, Payment and Notification processes
+        run: docker compose -f docker-compose.yml -f docker-compose.notification.yml up --build -d --wait --wait-timeout 240
+      - name: Verify isolated Notification networks and credentials
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          const compose=['compose','-f','docker-compose.yml','-f','docker-compose.notification.yml'];
+          const inspect=name=>{
+            const id=execFileSync('docker',[...compose,'ps','-q',name],{encoding:'utf8'}).trim();
+            assert.ok(id,'service running');
+            return JSON.parse(execFileSync('docker',['inspect',id],{encoding:'utf8'}))[0];
+          };
+          const core=inspect('backend'),payment=inspect('payment-service'),businessDb=inspect('db'),notification=inspect('notification-service'),receiptDb=inspect('notification-db');
+          const envNames=c=>new Set(c.Config.Env.map(v=>v.split('=')[0]));
+          const keys=envNames(notification);
+          for(const k of ['D12_CORE_PUBLIC_KEY','D11_INTERNAL_API_KEY','D11_INTERNAL_HMAC_SECRET','D11_RECEIPT_SECRET','NOTIFICATION_DATABASE_URL'])assert.ok(keys.has(k),'Notification config present');
+          for(const k of ['D12_CORE_PRIVATE_KEY','D12_PAYMENT_PRIVATE_KEY','DATABASE_URL','AUTH_JWT_SECRET','BOOKING_ACCESS_TOKEN_SECRET'])assert.ok(!keys.has(k),'Notification must not receive business credentials');
+          for(const c of [core,payment])for(const k of ['D11_RECEIPT_SECRET','NOTIFICATION_DATABASE_URL','D11_DB_PASSWORD'])assert.ok(!envNames(c).has(k),'receipt credentials isolated');
+          const nets=c=>Object.keys(c.NetworkSettings.Networks);
+          assert.ok(nets(notification).some(n=>nets(receiptDb).includes(n)),'receipt network shared with receiver');
+          for(const c of [core,payment,businessDb])assert.ok(!nets(c).some(n=>nets(receiptDb).includes(n)),'receipt DB network isolated');
+          assert.ok(!nets(notification).some(n=>nets(businessDb).includes(n)),'Notification cannot directly reach business DB network');
+          for(const c of [notification,receiptDb])assert.ok(Object.values(c.NetworkSettings.Ports||{}).every(v=>v===null),'no published internal ports');
+          console.log('D11 isolation PASS');
+          NODE
+      - name: Real Core container to Notification and Mailpit
+        run: |
+          set -o pipefail
+          mkdir -p evidence-d11
+          docker compose -f docker-compose.yml -f docker-compose.notification.yml exec -T backend node scripts/d11-compose-smoke.mjs 2>&1 | tee evidence-d11/compose-summary.txt
+          test "$(docker compose -f docker-compose.yml -f docker-compose.notification.yml exec -T notification-db psql -U notification -d cinema_notification -tAc "SELECT COUNT(*) FROM notification_receipts WHERE status = 'sent'")" = "1"
+      - name: Upload sanitized D11 runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d11-compose-evidence
+          path: evidence-d11/
+          if-no-files-found: ignore
+      - name: Cleanup isolated containers and volumes
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.notification.yml down -v

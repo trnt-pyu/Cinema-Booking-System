@@ -31,3 +31,7 @@ Opt-in overlay: docker compose -f docker-compose.yml -f docker-compose.notificat
 - Full Core business flows, actual three-service runtime, durable retry/reconciliation and final acceptance still required. Dedicated CI exercises actual receiver HTTP, isolated DB receipts and Mailpit, not C10 or Auth business flow. Do not close #121.
 
 Related #109 #110 #132 #133 #143 #135 #141. No modifications to other roles' PRs.
+
+## Network isolation and Compose acceptance
+
+The opt-in overlay attaches Core and Notification to an internal request network, and only Notification plus its own PostgreSQL to a distinct internal receipt network. Notification does not join the business DB network; neither Core nor Payment receives receipt DB credentials. The dedicated Compose job generates ephemeral credentials, starts the actual Core/Payment/Notification server processes, checks container environment names/network isolation and unpublished receiver/receipt ports, then sends a synthetic verification from the Core container, verifies exact replay creates a single Mailpit message and a single sent receipt, and cleans up volumes. This is transport-level runtime acceptance, not the public registration or cancellation business flow.

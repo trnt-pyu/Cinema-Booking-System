@@ -1,6 +1,13 @@
 # Opt-in receiver sandbox; combine with docker-compose.yml. No Core caller is switched.
 services:
+  backend:
+    networks: [default, notification-requests]
+    environment:
+      D11_NOTIFICATION_URL: http://notification-service:3002
+      D11_INTERNAL_API_KEY: ${D11_INTERNAL_API_KEY:?Set dedicated API key}
+      D11_INTERNAL_HMAC_SECRET: ${D11_INTERNAL_HMAC_SECRET:?Set dedicated HMAC secret}
   notification-db:
+    networks: [notification-store]
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: cinema_notification
@@ -15,10 +22,12 @@ services:
       timeout: 3s
       retries: 15
   mailpit:
+    networks: [notification-requests]
     image: axllent/mailpit:latest
     ports:
       - "127.0.0.1:${D11_MAILPIT_PORT:-8025}:8025"
   notification-service:
+    networks: [notification-requests, notification-store]
     build:
       context: ./backend
     environment:
@@ -47,3 +56,8 @@ services:
     restart: on-failure:3
 volumes:
   notification_data:
+networks:
+  notification-requests:
+    internal: true
+  notification-store:
+    internal: true
