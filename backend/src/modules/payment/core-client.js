@@ -1,7 +1,8 @@
 import { PaymentServiceError } from './payment.service.js';
 import { signInternalRequest } from './internal-signing.js';
 import { randomUUID } from 'node:crypto';
-import { outboundRequestIdHeaders } from '../../config/security-logger.js';
+import { outboundRequestIdHeaders, paymentLogger } from '../../config/security-logger.js';
+import { isLocalRequestId, signRequestCorrelation } from '../../security/request-correlation.js';
 
 export function createCorePaymentClient({
   baseUrl = process.env.CORE_SERVICE_URL,
@@ -9,6 +10,7 @@ export function createCorePaymentClient({
   internalSigningSecret = process.env.INTERNAL_HMAC_SECRET,
   fetchImpl = globalThis.fetch,
   timeoutMs = 5000,
+  logger = paymentLogger,
 } = {}) {
   async function signedRequest(
     method,
@@ -36,6 +38,11 @@ export function createCorePaymentClient({
       path,
     }, internalSigningSecret);
 
+    const suppliedId = requestHeaders?.['X-Request-Id'];
+    const requestId = isLocalRequestId(suppliedId) ? suppliedId : randomUUID();
+    const proof = signRequestCorrelation(internalSigningSecret, signature, requestId);
+    // Only allowlisted metadata: never spread arbitrary headers or log signatures/body.
+    logger.info({ event: 'payment_core_request', reqId: requestId, method }, 'signed Core request');
     let response;
     try {
       response = await fetchImpl(baseUrl.replace(/\/$/, '') + path, {
@@ -48,7 +55,8 @@ export function createCorePaymentClient({
           'X-Internal-Event-Id': eventId,
           'X-Internal-Timestamp': timestamp,
           'X-Internal-Signature': signature,
-          ...requestHeaders,
+          'X-Request-Id': requestId,
+          'X-Internal-Request-Id-Proof': proof,
         },
         body,
       });

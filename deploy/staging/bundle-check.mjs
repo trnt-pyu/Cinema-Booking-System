@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 // This check uses runtime values in memory. No values or filenames are logged on failure.
 export async function verifyPublicBundle(directory, env = process.env) {
-  const keys = ['DATABASE_URL', 'AUTH_JWT_SECRET', 'AUTH_VERIFICATION_PEPPER', 'TICKET_LOOKUP_SECRET', 'SMTP_PASS', 'INTERNAL_API_KEY', 'INTERNAL_SERVICE_SECRET', 'BOOKING_ACCESS_TOKEN_SECRET'];
+  const keys = ['DATABASE_URL', 'AUTH_JWT_SECRET', 'AUTH_VERIFICATION_PEPPER', 'TICKET_LOOKUP_SECRET', 'SMTP_PASS', 'INTERNAL_API_KEY', 'INTERNAL_HMAC_SECRET', 'INTERNAL_SERVICE_SECRET', 'BOOKING_ACCESS_TOKEN_SECRET'];
   const secrets = keys.map(key => env[key]).filter(value => typeof value === 'string' && value.length >= 8);
   try {
     const pass = decodeURIComponent(new URL(env.DATABASE_URL).password);

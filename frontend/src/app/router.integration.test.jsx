@@ -84,8 +84,10 @@ it('opens the real seat snapshot for the showtime selected on the movie page', a
   const user = userEvent.setup();
   setup(`/movies/${movieId}`);
 
-  await user.click(await screen.findByTestId(`showtime-slot-${showtimeId}`));
-  const seat = await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ });
+  const slot = await screen.findByTestId(`showtime-slot-${showtimeId}`, {}, { timeout: 5000 });
+  expect(slot.disabled).toBe(false);
+  await user.click(slot);
+  const seat = await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ }, { timeout: 5000 });
   expect(seat).toBeTruthy();
   await user.click(seat);
   expect(screen.getByRole('link', { name: 'Tiếp tục đặt vé' }).getAttribute('href'))
@@ -95,7 +97,7 @@ it('opens the real seat snapshot for the showtime selected on the movie page', a
     expect.objectContaining({ cache: 'no-store' }),
   );
   expect(screen.getByText(/chưa giữ ghế hoặc tạo đơn đặt vé/)).toBeTruthy();
-});
+}, 20000);
 
 it('keeps /booking/demo as a local selectable preview without starting checkout', async () => {
   const fetchMock = vi.fn();

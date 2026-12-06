@@ -1,0 +1,13 @@
+{
+  "testedTree": "74af2b659a3234730e166aca6ebbd548fef580f7",
+  "main": "494ee4ed554fcb2d5edaca6913aba78767c9ba0a",
+  "originalPR": "06dee4a6267665c17c22dbba8834aa844f73545f",
+  "report": "d09-pr98-final-qa-552702c17332.txt",
+  "sha256": "eeaaef13ecef66ef13a91b1de37ce4f459dd9f7648ba25802f340f8e94975a7a",
+  "setupReport": "d09-pr98-final-setup-962ed3283449.txt",
+  "setupSha256": "462e1200c3ac26e2dfb0af3eecc16e0a67374a89b1a7d39013791420ae44e608",
+  "repairReport": "d09-pr98-router-repair-962ed3283449.txt",
+  "repairSha256": "4b89ebfe1031bf99902ad180e4989afd6c2b50393d8e10c388f18787ee779136",
+  "sourceArchiveSha256": "bdb226ed82c19494c8f0e4226c18b75f6ec0d30ed881b436b2a0ff328cd74d6d",
+  "scope": "Independent PR98 + reviewed main only; latest A07/C06/D08, cloud and reviewer acceptance pending"
+}

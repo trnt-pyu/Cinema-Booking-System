@@ -1,0 +1,104 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+const MAIN='457103764998ad9b32747b1a88afa608d3d72586', PR='5251c7cb09be8da8974e4efdc032536e2b57ed29', C06='0def39cbcb7fc85447b174cffba9d78b39bd927e';
+const TREE='14b5afa2681a244e61c6c119a0c5418763d657b1', PROBE='221a4167739c1ac4d12afed1056b472b7cdf36cb';
+const BR='fix/pr98-final-v2-local', NAME='Cinema-Booking-System-PR98-Final-v2', QNAME='Cinema-Booking-System-PR98-C06QA-v2';
+const STAGES={
+ 'backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs':['','558b22c84dda5fc9e801fd3c7ba298487eaa894a','246b2ab3b6808ad5d58a224e89701c927efadbf2'],
+ 'backend/package.json':['10c27c55de33910737287d061d6934433ea7df66','9987a784e90a049537be89c5ab408a5a7ee0ae30','b563d238de245ff040d809b74da6d1e2431e1ee5'],
+ 'backend/src/app.js':['c06e35f86a09d7c468d0ad3e27a6d8b74c02f5fe','cda4bb82939d902a1de454ecc9cf4e7d62d5eddc','a8d144bbc67760e57168ceed539d7b489dffee87'],
+ 'backend/src/middleware/auth.middleware.js':['aa798b4184d7349beb12a2fa5572cd647c0058da','68e0444405f01c5dc24d5465a9b91449d7588120','8fc4c315f162aa0eb3f02027f9dee24ea0b14630'],
+ 'backend/src/security/internal-security.js':['','bf4b6575b525983f42693a1395cabd6b678aff6b','63d7b7e4a9a40858ad5c48700162d934f0493c52'],
+ 'docs/deployment.md':['e7eeced2f643076485189b1d0961eb16f31c73bd','4427d1fbb7bb79209d15cb83b62d04502c717d7c','e173a62e669c0e57c2a4512c69404dbfd78e5382'],
+ 'docs/testing.md':['b00b4cf6fe34f0569a90faaf7d4f2d5af23bd6e1','f7f9a66f084b4c03f081a155af48a06cb44cbb24','1494230f32761bcf7c3fac2fd9a9b428f4461b26'],
+};
+const stop=m=>{throw new Error(m)};
+const eq=(a,b,m)=>{if(a!==b)stop(`${m}: ${a} != ${b}`)};
+const hash=b=>createHash('sha256').update(b).digest('hex');
+function replace(s,a,b){const i=s.indexOf(a);if(i<0||s.indexOf(a,i+a.length)>=0)stop('Unexpected patch anchor: '+a);return s.slice(0,i)+b+s.slice(i+a.length)}
+function packageMerge(a,b){const p=JSON.parse(a),c=JSON.parse(b);for(const k of ['dependencies','devDependencies','engines'])for(const [name,value] of Object.entries(c[k]||{}))eq(p[k]?.[name],value,'Unexpected dependency change '+name);for(const [k,v] of Object.entries(c.scripts)){if(k==='test:integration'){const t=p.scripts[k].split(' ');eq(t.slice(0,2).join(' '),'node --test','Integration command');eq(v.split(' ').slice(0,2).join(' '),'node --test','C06 integration command');for(const f of v.split(' ').slice(2))if(!t.includes(f))t.push(f);p.scripts[k]=t.join(' ')}else if(p.scripts[k]===undefined)p.scripts[k]=v;else eq(p.scripts[k],v,'Unexpected script delta '+k)}return JSON.stringify(p,null,2)+'\n'}
+function appMerge(s){s=replace(s,"import { bookingRouter } from './modules/booking/booking.routes.js';","import { bookingRouter } from './modules/booking/booking.routes.js';\nimport { paymentConfirmationRouter } from './modules/booking/payment-confirmation.routes.js';");return replace(s,"  app.use(express.json({ limit: '100kb' }));","  // C-06 actual signed routes must receive raw bytes before the global JSON parser.\n  app.use(paymentConfirmationRouter);\n  app.use(express.json({ limit: '100kb' }));")}
+function authMerge(s){s=replace(s,"import { JWT_AUDIENCE, JWT_ISSUER } from '../config/auth.js';","import { JWT_AUDIENCE, JWT_ISSUER } from '../config/auth.js';\nimport { logModuleError } from '../config/security-logger.js';");return replace(s,"    const logError = req.log?.error ? req.log.error.bind(req.log) : console.error;\n    logError('AUTH_JWT_SECRET is not configured; rejecting protected request.');","    logModuleError(req, 'auth_not_configured');")}
+if(process.argv[2]==='--self-test'){
+ const a={dependencies:{pino:'1',express:'5'},devDependencies:{},engines:{node:'22'},scripts:{'test:integration':'node --test a replay','test:d09':'vitest run'}},b={dependencies:{express:'5'},devDependencies:{},engines:{node:'22'},scripts:{'test:integration':'node --test a payment','start:payment':'node pay'}};
+ const p=JSON.parse(packageMerge(JSON.stringify(a),JSON.stringify(b)));eq(p.scripts['test:integration'],'node --test a replay payment','Union');eq(p.dependencies.pino,'1','Preserve pino');eq(p.scripts['start:payment'],'node pay','Payment script');
+ const s=appMerge("import { bookingRouter } from './modules/booking/booking.routes.js';\n  app.use(express.json({ limit: '100kb' }));");if(s.indexOf('app.use(paymentConfirmationRouter)')>s.indexOf('app.use(express.json'))stop('Parser order');
+ let rejected=false;try{appMerge('wrong')}catch{rejected=true}if(!rejected)stop('Missing anchor accepted');
+ const auth=authMerge("import { JWT_AUDIENCE, JWT_ISSUER } from '../config/auth.js';\n    const logError = req.log?.error ? req.log.error.bind(req.log) : console.error;\n    logError('AUTH_JWT_SECRET is not configured; rejecting protected request.');\n    if (user.sessionId) check();");if(!auth.includes('if (user.sessionId) check();')||!auth.includes('logModuleError'))stop('Auth merge');
+ console.log('PASS: package union, callback parser ordering, auth preservation and missing anchor rejection.');process.exit(0);
+}
+const dir=path.resolve(process.argv[2]||'.'), start=process.cwd(), target=path.join(path.dirname(start),QNAME);let cwd=start;
+fs.mkdirSync(dir,{recursive:true});const report=path.join(dir,'d09-v2-c06qa-'+randomBytes(6).toString('hex')+'.txt');
+function log(s){console.log(s);fs.appendFileSync(report,s+'\n','utf8')}
+function run(cmd,args,opts={}){const r=spawnSync(cmd,args,{cwd,encoding:'utf8',maxBuffer:64*1024*1024,...opts});if(r.error)throw r.error;return r}
+function checked(cmd,args,opts={}){const r=run(cmd,args,opts);if(r.status!==0)stop(`${cmd} ${args[0]} exit ${r.status}: ${r.stderr||r.stdout}`);return r.stdout.trim()}
+const git=(...args)=>checked('git',args);
+function show(ref,p){const r=run('git',['show',`${ref}:${p}`]);if(r.status!==0)stop('Cannot read '+ref+':'+p);return r.stdout.replace(/\r\n/g,'\n')}
+const list=s=>s?s.split(/\r?\n/).filter(Boolean):[];
+function clean(){eq(git('diff','--name-only'),'','Unstaged changes');eq(git('ls-files','--others','--exclude-standard'),'','Untracked files');eq(git('ls-files','-u'),'','Unresolved conflicts')}
+function verifyOfficial(){const old=cwd;cwd=start;try{eq(path.basename(cwd),NAME,'Wrong official worktree');eq(git('branch','--show-current'),BR,'Wrong branch');eq(git('rev-parse','HEAD'),PR,'Wrong official HEAD');eq(git('rev-parse','MERGE_HEAD'),MAIN,'Wrong official merge parent');eq(git('write-tree'),TREE,'Official tree changed');clean()}finally{cwd=old}}
+function verifyRemote(){const old=cwd;cwd=start;try{const s=git('ls-remote','--refs','origin','refs/heads/main','refs/heads/feat/D-09-security-hardening','refs/heads/feat/C-06-payment-service');const m=new Map(list(s).map(l=>{const [sha,ref]=l.split(/\s+/);return [ref,sha]}));for(const [ref,expected] of [['refs/heads/main',MAIN],['refs/heads/feat/D-09-security-hardening',PR],['refs/heads/feat/C-06-payment-service',C06]]){const actual=m.get(ref);if(!actual)stop('Missing remote ref '+ref);log(`Remote ${ref}: ${actual}${actual===expected?' (pinned match)':' (ADVANCED; QA remains pinned, re-review before official push)'}`)}}finally{cwd=old}}
+function reportCheck(n,h){const f=path.join(dir,n);eq(hash(fs.readFileSync(f)),h,'Evidence checksum '+n)}
+function stageMap(){const m={};for(const l of list(git('ls-files','-u'))){const x=/^100644 ([0-9a-f]{40}) ([123])\t(.+)$/.exec(l);if(!x)stop('Unexpected conflict index entry '+l);(m[x[3]]??=['','',''])[Number(x[2])-1]=x[1]}return m}
+function prepare(){
+ verifyOfficial();if(!/github\.com[:/]trnt-pyu\/Cinema-Booking-System(?:\.git)?$/i.test(git('remote','get-url','origin')))stop('Unexpected origin');
+ reportCheck('d09-v2-prepare-23bc80e8bc2a.txt','d4eb8e6577b2fb60505d3109108372354eea627469b39e30d016a5d188274a7e');reportCheck('d09-v2-qa-7cdd18513538.txt','8ab9228042e2c7f93ffd59b7ee8259410ec150525e67350cfcc3051a83ea0c3a');
+ eq(git('rev-parse',PROBE+'^{tree}'),TREE,'Synthetic probe tree');eq(git('show','-s','--format=%P',PROBE),PR+' '+MAIN,'Synthetic probe parents');eq(git('rev-parse',C06+'^{commit}'),C06,'C06 object');verifyRemote();
+ if(fs.existsSync(target))stop('QA worktree already exists. Preserve it; do not overwrite.');
+ git('worktree','add','--detach',target,PROBE);cwd=target;clean();eq(git('write-tree'),TREE,'QA initial tree');
+ log('QA worktree: '+target+'\nCheckout tree: '+TREE+'\nUsing existing Git autocrlf policy for all operations.');
+ const merge=run('git',['merge','--no-commit','--no-ff',C06]);log(merge.stdout+'\n'+merge.stderr);eq(merge.status,1,'Expected pinned conflict merge exit');eq(git('rev-parse','MERGE_HEAD'),C06,'QA merge parent');
+ const actual=stageMap();eq(Object.keys(actual).sort().join('\n'),Object.keys(STAGES).sort().join('\n'),'Conflict file set');for(const [p,shas] of Object.entries(STAGES))eq(actual[p].join(','),shas.join(','),'Conflict blobs '+p);
+ log('PASS: All seven conflicts match reviewed preflight blob hashes.');
+ const app='backend/src/app.js', auth='backend/src/middleware/auth.middleware.js', pkg='backend/package.json';
+ // Prepare content before mutating the conflict index. Keep the already verified D09 implementation.
+ const changes=[[app,appMerge(show(PROBE,app))],[auth,authMerge(show(C06,auth))],[pkg,packageMerge(show(PROBE,pkg),show(C06,pkg))]];
+ const retained=Object.keys(STAGES).filter(p=>![app,auth,pkg].includes(p));
+ git('checkout','--ours','--',...retained);git('add','--',...retained);
+ for(const [p,s] of changes)fs.writeFileSync(path.join(cwd,p),s);
+ git('add','--',...changes.map(x=>x[0]));
+ for(const p of retained)eq(git('rev-parse',':'+p),STAGES[p][1],'Preserved candidate blob '+p);
+ eq(git('rev-parse',':backend/package-lock.json'),git('rev-parse',PROBE+':backend/package-lock.json'),'Lockfile preserved');
+ // Ensure actual Payment business code and the tests from Role C are unchanged.
+ const preserve=list(git('ls-tree','-r','--name-only',C06,'backend/src/modules/payment','backend/tests')).filter(p=>p.startsWith('backend/src/modules/payment/')||/^backend\/tests\/(?:payment\.|integration\/payment\.)/.test(p));
+ preserve.push('backend/src/payment-app.js','backend/src/modules/booking/payment-confirmation.routes.js','backend/src/modules/booking/payment-confirmation.controller.js','backend/src/modules/booking/payment-confirmation.service.js');
+ for(const p of preserve)eq(git('rev-parse',':'+p),git('rev-parse',C06+':'+p),'Unmodified C06 source/test '+p);
+ for(const p of list(git('ls-tree','-r','--name-only',PROBE,'deploy/staging')))eq(git('rev-parse',':'+p),git('rev-parse',PROBE+':'+p),'D08 staging file '+p);
+ for(const p of [app,auth])checked('node',['--check',p]);
+ // All historical evidence stays in the original worktree. QA docs resolve in favour of candidate; not for merge/push.
+ clean();git('diff','--cached','--check',PROBE,'--',app,auth,pkg);const t=git('write-tree');
+ log('Integrated QA tree: '+t+'\nOfficial tested tree: '+TREE+'\nC06 pinned: '+C06+'\nSynthetic QA parent: '+PROBE);
+ log('Resolution: candidate migration/helper and docs; union package scripts; mount actual C06 receiver before JSON; C06 auth session checks with D09 structured logging. No business code or C06 tests rewritten.');
+ log('PASS: Integrated QA candidate prepared. Detached worktree only.');verifyOfficial();return t;
+}
+function qa(tree){
+ eq(git('write-tree'),tree,'QA tree changed');clean();eq(checked('docker',['info','--format','{{.OSType}}']),'linux','Docker Linux containers required');
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'pr98c06v2-')), net='pr98c06v2-'+randomBytes(6).toString('hex'), db=net+'-db',pw=randomBytes(24).toString('hex');let madeNet=false,madeDb=false,cleanup=true;
+ const task=(label,cmd,args)=>{log('\n=== '+label+' ===');const r=run(cmd,args);log((r.stdout+'\n'+r.stderr).replaceAll(pw,'[REDACTED]').trim());if(r.status!==0)stop(label+' failed; exit '+r.status);log('PASS: '+label)};
+ try{
+  const source=path.join(temp,'source'),archive=path.join(temp,'source.tar');fs.mkdirSync(source);git('archive','--format=tar','-o',archive,tree);checked('tar',['-xf',archive,'-C',source]);
+  checked('docker',['network','create',net]);madeNet=true;checked('docker',['run','-d','--name',db,'--network',net,'-e','POSTGRES_USER=cinema_ci','-e','POSTGRES_PASSWORD='+pw,'-e','POSTGRES_DB=cinema_test','postgres:17-alpine']);madeDb=true;
+  task('PostgreSQL readiness','docker',['exec',db,'sh','-ec','for i in $(seq 1 60); do pg_isready -U cinema_ci -d cinema_test >/dev/null && exit 0; sleep 1; done; exit 1']);
+  const url=`postgres://cinema_ci:${pw}@${db}:5432/cinema_test`, mount=`type=bind,source=${source},target=/src`,base=['run','--rm','--network',net,'--mount',mount,'-e','DATABASE_URL='+url,'-e','TEST_DATABASE_URL='+url,'-w','/src/backend','node:22.22.0-alpine'];
+  const shell=(label,s)=>task(label,'docker',[...base,'sh','-ec',s]);
+  shell('Locked dependencies and lint','npm ci --no-audit --no-fund && npm run lint');
+  shell('D09 targeted and actual C06 HTTP/unit tests','npm run test:d09 && npm run test:ci -- tests/payment.confirmation.test.js tests/payment.core-client.test.js tests/payment.guest-checkout-token.test.js tests/payment.internal-signing.test.js tests/payment.routes.test.js tests/booking.creation.test.js tests/booking.hold.test.js tests/booking.seats.test.js tests/auth.security.test.js tests/auth.cors.test.js tests/auth.validation.test.js tests/d08.helmet.test.js');
+  shell('Clean PostgreSQL migrations','npm run db:migrate');
+  shell('Actual Payment callback and simulator reconciliation','node --test --test-concurrency=1 tests/integration/payment.confirmation-check.mjs tests/integration/payment.process-check.mjs');
+  shell('Booking, replay, live Auth and Ticket regression','node --test --test-concurrency=1 tests/integration/booking.hold-check.mjs tests/integration/booking.seats-check.mjs tests/integration/booking.creation-check.mjs tests/integration/d09-replay-check.mjs tests/integration/a07.rbac-check.mjs tests/integration/a07.scope-check.mjs tests/integration/a07-d07.combined-check.mjs tests/integration/a08.security-check.mjs tests/integration/ticket.lookup-check.mjs');
+  task('D08 configuration and both internal payment paths (policy only)','docker',['run','--rm','--mount',mount,'-w','/src','node:22.22.0-alpine','sh','-ec',`node --test deploy/staging/config.test.mjs && node --input-type=module -e 'import assert from "node:assert/strict"; import {previewDisposition} from "./deploy/staging/config.mjs"; for (const [method,suffix] of [["PATCH","payment-result"],["POST","payment-access"]]) assert.equal(previewDisposition(method,"/internal/v1/bookings/11111111-1111-4111-8111-111111111111/"+suffix),"not-found"); console.log("Both internal paths denied by Preview policy")'`]);
+  eq(git('write-tree'),tree,'QA tree changed during execution');clean();verifyOfficial();verifyRemote();
+ } finally {
+  if(madeDb){const r=run('docker',['rm','-f','-v',db]);log('Disposable DB cleanup: exit '+r.status);cleanup&&=r.status===0;}
+  if(madeNet){const r=run('docker',['network','rm',net]);log('Disposable network cleanup: exit '+r.status);cleanup&&=r.status===0;}
+  try{fs.rmSync(temp,{recursive:true,force:true})}catch(e){log('Temporary archive cleanup failed: '+e.message);cleanup=false;}
+  if(!cleanup){process.exitCode=1;log('STOP: Cleanup incomplete; do not claim complete PASS.');}
+ }
+ if(!cleanup)stop('Cleanup failed');
+ log('PASS: D09 V2 PINNED C06 COMPATIBILITY QA. No full CI, production image HTTP or cloud acceptance claimed.');
+}
+try{log('UTC: '+new Date().toISOString());log('Main: '+MAIN+'\nPR98: '+PR+'\nC06: '+C06);const tree=prepare();qa(tree);}catch(e){log('STOP: '+e.message);process.exitCode=1;}finally{try{verifyOfficial();log('PASS: Official PR98 HEAD, index tree, merge parent and worktree unchanged.');}catch(e){log('STOP: Official candidate verification: '+e.message);process.exitCode=1;}log('No branch commit, push or deploy performed.');console.log('Report: '+report);}

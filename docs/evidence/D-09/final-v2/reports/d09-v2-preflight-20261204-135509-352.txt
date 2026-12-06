@@ -1,0 +1,398 @@
+
+=== D09 V2 PREFLIGHT ===
+UTC: 2026-12-04T06:55:10.044Z
+Git version: git version 2.56.0.windows.2
+
+=== ORIGINAL WORKTREE ===
+Branch: fix/pr98-final-scope-local
+HEAD: 5251c7cb09be8da8974e4efdc032536e2b57ed29
+Index tree: 11c5028c89f3d8b1dda9be9e6fd295fd43d55f39
+Status: clean
+worktree E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System
+HEAD dbe4b18a2436e88cfbfc074dd7eaef8b634c05ca
+branch refs/heads/feat/D-10-e2e-testing
+
+worktree E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System-PR88
+HEAD d09a717708f046c8dd85f3a2147f16bd1a61b20a
+branch refs/heads/fix/pr88-review-local
+
+worktree E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System-PR88-Integrated
+HEAD 02caf717e47ffc05cd7dbc0d819566e602ff0082
+branch refs/heads/fix/pr88-integration-local
+
+worktree E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System-PR97
+HEAD e49a8c5879e9473afade6b2eab4cbce3e7f11839
+branch refs/heads/fix/pr97-review-local
+
+worktree E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System-PR97-Final
+HEAD 62e8b86b86711ae339d532655317f223aef31b42
+branch refs/heads/fix/pr97-final-preview-local
+
+worktree E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System-PR97-RoleB
+HEAD c59800061ccb1b8cfa920d29455c01baf937f0f9
+branch refs/heads/fix/pr97-role-b-local
+
+worktree E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System-PR98
+HEAD 06dee4a6267665c17c22dbba8834aa844f73545f
+branch refs/heads/fix/pr98-security-review-local
+
+worktree E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System-PR98-Final
+HEAD 5251c7cb09be8da8974e4efdc032536e2b57ed29
+branch refs/heads/fix/pr98-final-scope-local
+
+worktree E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System-PR98-IntegratedQA
+HEAD 66e24dfeefa86378cb7fa2c0d1dd5b6b5f906f1d
+detached
+
+worktree E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System-PR98-PaymentQA
+HEAD 7a373cb4db492b71d3fd1d804d474b9aa2beea85
+detached
+
+worktree E:/CODE/CINEMA-BOOKING-SYSTEM/Cinema-Booking-System-PR98-StagingQA
+HEAD 89c9141a68b6ae91db6eb7b4dea9d2b12ddf2bd5
+detached
+
+=== FETCH REVIEWED REFS ===
+Main: 457103764998ad9b32747b1a88afa608d3d72586
+PR98: 5251c7cb09be8da8974e4efdc032536e2b57ed29
+C06 pinned: 0def39cbcb7fc85447b174cffba9d78b39bd927e
+
+=== MAIN CHANGES SINCE PREVIOUS D09 BASELINE ===
+A	.dockerignore
+A	.github/workflows/staging.yml
+M	README.md
+A	backend/db/migrations/20261129000200_a07_authorization_version.cjs
+M	backend/package.json
+M	backend/src/app.js
+M	backend/src/middleware/auth.middleware.js
+M	backend/src/modules/auth/auth.routes.js
+M	backend/src/modules/auth/auth.service.js
+M	backend/src/modules/auth/auth.validation.js
+M	backend/src/modules/report/report.controller.js
+M	backend/src/modules/report/report.repository.js
+M	backend/src/modules/report/report.service.js
+M	backend/src/modules/showtime/showtime.service.js
+A	backend/src/modules/user/admin-user.routes.js
+M	backend/src/modules/user/user.routes.js
+A	backend/tests/admin-user.routes.test.js
+A	backend/tests/auth.cors.test.js
+M	backend/tests/auth.security.test.js
+A	backend/tests/auth.validation.test.js
+A	backend/tests/cinema.service.test.js
+M	backend/tests/cinema.test.js
+A	backend/tests/d08.helmet.test.js
+A	backend/tests/helpers/auth-database.js
+M	backend/tests/helpers/auth-token.js
+A	backend/tests/integration/a07-d07.combined-check.mjs
+A	backend/tests/integration/a07.rbac-check.mjs
+A	backend/tests/integration/a07.scope-check.mjs
+A	backend/tests/integration/a08.security-check.mjs
+M	backend/tests/integration/auth.security-check.mjs
+M	backend/tests/integration/cinema.db-check.mjs
+M	backend/tests/integration/showtime.concurrency-check.mjs
+M	backend/tests/movie.test.js
+M	backend/tests/report.test.js
+M	backend/tests/showtime.test.js
+M	backend/tests/ticket.checkin.test.js
+M	backend/tests/user.profile.test.js
+A	deploy/staging/.env.example
+A	deploy/staging/Dockerfile
+A	deploy/staging/New-D08LocalEnv.ps1
+A	deploy/staging/bundle-check.mjs
+A	deploy/staging/config.mjs
+A	deploy/staging/config.test.mjs
+A	deploy/staging/db-maintenance.mjs
+A	deploy/staging/db-qa.mjs
+A	deploy/staging/local-qa.mjs
+A	deploy/staging/prepare-docs.mjs
+A	deploy/staging/seat-preview-qa.mjs
+A	deploy/staging/server.mjs
+A	deploy/staging/smoke.mjs
+A	deploy/staging/swagger-deps/package-lock.json
+A	deploy/staging/swagger-deps/package.json
+A	deploy/staging/swagger-index.html
+A	deploy/staging/swagger-init.js
+A	docker-compose.staging.yml
+M	docs/a06-auth-cinema.md
+A	docs/a07-auth-version-migration.md
+M	docs/api-contract.md
+M	docs/database.md
+M	docs/decisions.md
+M	docs/deployment.md
+A	docs/evidence/A-09/README.md
+A	docs/evidence/A-09/admin-cinemas-1280.png
+A	docs/evidence/A-09/admin-cinemas-360.png
+A	docs/evidence/A-09/admin-cinemas-768.png
+A	docs/evidence/A-09/admin-rooms-1280.png
+A	docs/evidence/A-09/admin-rooms-360.png
+A	docs/evidence/A-09/admin-rooms-768.png
+A	docs/evidence/A-09/admin-rooms-seats-1280.png
+A	docs/evidence/A-09/admin-rooms-seats-360.png
+A	docs/evidence/A-09/admin-rooms-seats-768.png
+A	docs/evidence/A-09/admin-rooms-validation-1280.png
+A	docs/evidence/A-09/admin-rooms-validation-360.png
+A	docs/evidence/A-09/admin-rooms-validation-768.png
+A	docs/evidence/A-09/admin-users-1280.png
+A	docs/evidence/A-09/admin-users-360.png
+A	docs/evidence/A-09/admin-users-768.png
+A	docs/evidence/A-09/login-1280.png
+A	docs/evidence/A-09/login-360.png
+A	docs/evidence/A-09/login-768.png
+A	docs/evidence/A-09/manager-reports-1280.png
+A	docs/evidence/A-09/manager-reports-360.png
+A	docs/evidence/A-09/manager-reports-768.png
+A	docs/evidence/A-09/profile-1280.png
+A	docs/evidence/A-09/profile-360.png
+A	docs/evidence/A-09/profile-768.png
+A	docs/evidence/A-09/register-1280.png
+A	docs/evidence/A-09/register-360.png
+A	docs/evidence/A-09/register-768.png
+A	docs/evidence/A-09/verify-email-1280.png
+A	docs/evidence/A-09/verify-email-360.png
+A	docs/evidence/A-09/verify-email-768.png
+A	docs/evidence/D-08/README.md
+A	docs/evidence/D-08/final-preview/.gitattributes
+A	docs/evidence/D-08/final-preview/01-02-d08-final-render-deployment-and-logs.webp
+A	docs/evidence/D-08/final-preview/README.md
+A	docs/evidence/D-08/final-preview/SHA256SUMS.txt
+A	docs/evidence/D-08/final-preview/ci-verification.txt
+A	docs/evidence/D-08/final-preview/d08-final-cloud-smoke-20261204-001142-028.txt
+A	docs/evidence/D-08/final-preview/d08-pr97-prepare-5bca167751e2.txt
+A	docs/evidence/D-08/role-b-review/.gitattributes
+A	docs/evidence/D-08/role-b-review/00-role-b-source.txt
+A	docs/evidence/D-08/role-b-review/01-role-b-config-security.png
+A	docs/evidence/D-08/role-b-review/01-role-b-config.txt
+A	docs/evidence/D-08/role-b-review/02-role-b-api-and-cache.png
+A	docs/evidence/D-08/role-b-review/02-role-b-db-smoke.txt
+A	docs/evidence/D-08/role-b-review/03-role-b-backend-regression.txt
+A	docs/evidence/D-08/role-b-review/03-role-b-integrated-db-persistence.png
+A	docs/evidence/D-08/role-b-review/04-role-b-backend-regression.png
+A	docs/evidence/D-08/role-b-review/04-role-b-frontend-regression.txt
+A	docs/evidence/D-08/role-b-review/05-role-b-frontend-regression.png
+A	docs/evidence/D-08/role-b-review/05-role-b-regression-summary.txt
+A	docs/evidence/D-08/role-b-review/06-role-b-final-verification.png
+A	docs/evidence/D-08/role-b-review/06-role-b-final.txt
+A	docs/evidence/D-08/role-b-review/README.md
+A	docs/evidence/D-08/role-b-review/SHA256SUMS.txt
+A	docs/evidence/D-08/role-b-review/cloud-final/.gitattributes
+A	docs/evidence/D-08/role-b-review/cloud-final/07-role-b-post-push-verification.png
+A	docs/evidence/D-08/role-b-review/cloud-final/08-role-b-ci-verification.txt
+A	docs/evidence/D-08/role-b-review/cloud-final/09-cloud-catalog-before.json
+A	docs/evidence/D-08/role-b-review/cloud-final/10-role-b-render-deployed-sha.png
+A	docs/evidence/D-08/role-b-review/cloud-final/11-role-b-render-runtime-logs.png
+A	docs/evidence/D-08/role-b-review/cloud-final/12-role-b-cloud-smoke-20261129-213222-638.txt
+A	docs/evidence/D-08/role-b-review/cloud-final/12-role-b-cloud-smoke.png
+A	docs/evidence/D-08/role-b-review/cloud-final/13-role-b-cloud-headers-20261129-213349-754.txt
+A	docs/evidence/D-08/role-b-review/cloud-final/14-cloud-catalog-after.json
+A	docs/evidence/D-08/role-b-review/cloud-final/14-role-b-cloud-catalog-persistence.png
+A	docs/evidence/D-08/role-b-review/cloud-final/15-role-b-cloud-spa-network.png
+A	docs/evidence/D-08/role-b-review/cloud-final/16-role-b-cloud-swagger.png
+A	docs/evidence/D-08/role-b-review/cloud-final/17-role-b-db-private-access.png
+A	docs/evidence/D-08/role-b-review/cloud-final/18-role-b-db-resource.png
+A	docs/evidence/D-08/role-b-review/cloud-final/README.md
+A	docs/evidence/D-08/role-b-review/cloud-final/SHA256SUMS.txt
+A	docs/evidence/D-08/role-c-review/.gitattributes
+A	docs/evidence/D-08/role-c-review/00-static-validation.txt
+A	docs/evidence/D-08/role-c-review/01-config-and-scope.png
+A	docs/evidence/D-08/role-c-review/02-local-db-qa.png
+A	docs/evidence/D-08/role-c-review/03-db-integration.png
+A	docs/evidence/D-08/role-c-review/04-db-persistence.png
+A	docs/evidence/D-08/role-c-review/05-full-regression.png
+A	docs/evidence/D-08/role-c-review/06-cloud-initial-503.png
+A	docs/evidence/D-08/role-c-review/07-render-runtime-logs.png
+A	docs/evidence/D-08/role-c-review/08-render-deployed-commit.png
+A	docs/evidence/D-08/role-c-review/09-cloud-readonly-pass.png
+A	docs/evidence/D-08/role-c-review/10-cloud-summary.png
+A	docs/evidence/D-08/role-c-review/11-final-merge-simulation.png
+A	docs/evidence/D-08/role-c-review/12-role-c-db-review-local.txt
+A	docs/evidence/D-08/role-c-review/13-role-c-regression.txt
+A	docs/evidence/D-08/role-c-review/16-role-c-final-verification.txt
+A	docs/evidence/D-08/role-c-review/18-cloud-preview-readonly-previous-20261129-194940-020.txt
+A	docs/evidence/D-08/role-c-review/18-cloud-preview-readonly.txt
+A	docs/evidence/D-08/role-c-review/19-cloud-verification-summary.txt
+A	docs/evidence/D-08/role-c-review/README.md
+M	docs/openapi.yaml
+M	docs/requirements.md
+M	docs/roles.md
+M	docs/testing.md
+M	frontend/src/app/router.jsx
+M	frontend/src/features/admin/AdminPricesPage.jsx
+M	frontend/src/features/admin/AdminReportsPage.jsx
+M	frontend/src/features/admin/AdminShowtimesPage.jsx
+A	frontend/src/features/admin/AdminUsersPage.jsx
+A	frontend/src/features/admin/AdminUsersPage.test.jsx
+A	frontend/src/features/admin/admin.scope.test.jsx
+M	frontend/src/features/auth/AuthProvider.jsx
+M	frontend/src/features/auth/auth.cookie-session.test.jsx
+M	frontend/src/features/checkin/checkin.review.test.jsx
+M	frontend/src/features/cinema/cinema.api.js
+M	frontend/src/features/cinema/cinema.ui.test.jsx
+M	frontend/src/layouts/DashboardLayout.jsx
+
+=== D09 CHANGES AGAINST COMMON ANCESTOR ===
+Merge base: 494ee4ed554fcb2d5edaca6913aba78767c9ba0a
+M	README.md
+M	backend/.env.example
+A	backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+M	backend/package-lock.json
+M	backend/package.json
+M	backend/src/app.js
+M	backend/src/config/db.js
+A	backend/src/config/security-logger.js
+A	backend/src/middleware/api-hardening.js
+A	backend/src/middleware/proxy-policy.js
+M	backend/src/modules/cinema/cinema.controller.js
+M	backend/src/modules/movie/movie.controller.js
+M	backend/src/modules/report/report.controller.js
+M	backend/src/modules/showtime/showtime.controller.js
+M	backend/src/modules/ticket/ticket.lookup.controller.js
+A	backend/src/security/internal-security.js
+M	backend/src/server.js
+A	backend/tests/d09-hmac.test.js
+A	backend/tests/d09-proxy.test.js
+A	backend/tests/d09-security.test.js
+A	backend/tests/integration/d09-replay-check.mjs
+M	docs/architecture.md
+A	docs/d09-security.md
+A	docs/evidence/D-09/01-local-qa-report.json
+A	docs/evidence/D-09/02-tested-git-tree.png
+A	docs/evidence/D-09/README.md
+A	docs/evidence/D-09/cross-review/.gitattributes
+A	docs/evidence/D-09/cross-review/01-d09-security-hmac-proxy.png
+A	docs/evidence/D-09/cross-review/02-d09-postgresql-regression.png
+A	docs/evidence/D-09/cross-review/03-d09-payment-integration.png
+A	docs/evidence/D-09/cross-review/04-d09-a07-integrated-regression.png
+A	docs/evidence/D-09/cross-review/05-d09-d08-staging-integration.png
+A	docs/evidence/D-09/cross-review/README.md
+A	docs/evidence/D-09/cross-review/SHA256SUMS.txt
+A	docs/evidence/D-09/cross-review/d09-a07-final-20261130-090622-875.txt
+A	docs/evidence/D-09/cross-review/d09-a07-qa-4de0069e7bc8.txt
+A	docs/evidence/D-09/cross-review/d09-a07-qa-c576d907c83e.txt
+A	docs/evidence/D-09/cross-review/d09-a07-qa-e827339e3a2b.txt
+A	docs/evidence/D-09/cross-review/d09-a07-setup-b228eddfca63.txt
+A	docs/evidence/D-09/cross-review/d09-a07-setup-f303e1d01aef.txt
+A	docs/evidence/D-09/cross-review/d09-d08-console-ac92e06e82cf.txt
+A	docs/evidence/D-09/cross-review/d09-d08-final-ac92e06e82cf.txt
+A	docs/evidence/D-09/cross-review/d09-d08-qa-ac92e06e82cf.txt
+A	docs/evidence/D-09/cross-review/d09-d08-setup-928051d06221.txt
+A	docs/evidence/D-09/cross-review/d09-dependency-probe-d9355560f70f.txt
+A	docs/evidence/D-09/cross-review/d09-final-4ed9a144a149.txt
+A	docs/evidence/D-09/cross-review/d09-foundation-0b959ba7f627.txt
+A	docs/evidence/D-09/cross-review/d09-payment-qa-9cf67ed3aa80.txt
+A	docs/evidence/D-09/cross-review/d09-payment-qa-a24b45c691ca.txt
+A	docs/evidence/D-09/cross-review/d09-payment-repair-7a9f54f3f771.txt
+A	docs/evidence/D-09/cross-review/d09-payment-setup-6f3801bbd780.txt
+A	docs/evidence/D-09/cross-review/d09-step11-preflight.txt
+A	docs/evidence/D-09/final-pr98/.gitattributes
+A	docs/evidence/D-09/final-pr98/06-d09-final-independent-regression.png
+A	docs/evidence/D-09/final-pr98/README.md
+A	docs/evidence/D-09/final-pr98/SHA256SUMS.txt
+A	docs/evidence/D-09/final-pr98/d09-pr98-final-qa-552702c17332.txt
+A	docs/evidence/D-09/final-pr98/d09-pr98-final-qa-7917b3030107.txt
+A	docs/evidence/D-09/final-pr98/d09-pr98-final-qa-a0628625bf72.txt
+A	docs/evidence/D-09/final-pr98/d09-pr98-final-setup-962ed3283449.txt
+A	docs/evidence/D-09/final-pr98/d09-pr98-final-setup-fcad190347e4.txt
+A	docs/evidence/D-09/final-pr98/d09-pr98-router-repair-962ed3283449.txt
+A	docs/evidence/D-09/final-pr98/d09-router-diagnostic-1796006668194.txt
+A	docs/evidence/D-09/final-pr98/verification.json
+M	docs/openapi.yaml
+M	docs/testing.md
+M	frontend/src/app/router.integration.test.jsx
+
+=== PR98 + MAIN ===
+Exit code: 1
+c539c55b29f05d618fd5bb3c2b41ec214d0689e3
+backend/package.json
+backend/src/app.js
+docs/testing.md
+
+Auto-merging README.md
+Auto-merging backend/package.json
+CONFLICT (content): Merge conflict in backend/package.json
+Auto-merging backend/src/app.js
+CONFLICT (content): Merge conflict in backend/src/app.js
+Auto-merging backend/src/modules/report/report.controller.js
+Auto-merging docs/openapi.yaml
+Auto-merging docs/testing.md
+CONFLICT (content): Merge conflict in docs/testing.md
+MERGE SIMULATION: CONFLICTS DETECTED
+
+=== C06 + MAIN ===
+Exit code: 1
+ebaba54f74dc5bc4ebe62608582b45dd1f5e0151
+backend/package.json
+backend/src/middleware/auth.middleware.js
+docs/deployment.md
+docs/testing.md
+
+Auto-merging backend/package.json
+CONFLICT (content): Merge conflict in backend/package.json
+Auto-merging backend/src/app.js
+Auto-merging backend/src/middleware/auth.middleware.js
+CONFLICT (content): Merge conflict in backend/src/middleware/auth.middleware.js
+Auto-merging backend/tests/auth.security.test.js
+Auto-merging backend/tests/cinema.test.js
+Auto-merging docs/api-contract.md
+Auto-merging docs/deployment.md
+CONFLICT (content): Merge conflict in docs/deployment.md
+Auto-merging docs/openapi.yaml
+Auto-merging docs/testing.md
+CONFLICT (content): Merge conflict in docs/testing.md
+MERGE SIMULATION: CONFLICTS DETECTED
+
+=== C06 + PR98 ===
+Exit code: 1
+4b90b3aa78368cb773d0fb5f0dd8a4fcfe95ddd4
+backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+backend/package.json
+backend/src/app.js
+backend/src/security/internal-security.js
+docs/testing.md
+
+Auto-merging backend/.env.example
+Auto-merging backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+CONFLICT (add/add): Merge conflict in backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+Auto-merging backend/package.json
+CONFLICT (content): Merge conflict in backend/package.json
+Auto-merging backend/src/app.js
+CONFLICT (content): Merge conflict in backend/src/app.js
+Auto-merging backend/src/modules/report/report.controller.js
+Auto-merging backend/src/security/internal-security.js
+CONFLICT (add/add): Merge conflict in backend/src/security/internal-security.js
+Auto-merging docs/architecture.md
+Auto-merging docs/openapi.yaml
+Auto-merging docs/testing.md
+CONFLICT (content): Merge conflict in docs/testing.md
+MERGE SIMULATION: CONFLICTS DETECTED
+
+=== PAYMENT CONTRACT BLOB COMPARISON ===
+
+backend/src/security/internal-security.js
+MAIN: ABSENT
+D09: edebd6bd456d5e268fdeb31cd06dfb6a7646fd6a
+C06: 63d7b7e4a9a40858ad5c48700162d934f0493c52
+
+backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+MAIN: ABSENT
+D09: 558b22c84dda5fc9e801fd3c7ba298487eaa894a
+C06: 246b2ab3b6808ad5d58a224e89701c927efadbf2
+
+backend/src/app.js
+MAIN: 57664c0179a37cc47b9278d3e479be0bac25d9d3
+D09: 50c6ef8cc313e55af21aece4dc6f75d393cdeafd
+C06: a8d144bbc67760e57168ceed539d7b489dffee87
+
+backend/package.json
+MAIN: b3b8f2f2ff4f7a66764b4b24d0da3b82acf3c7fa
+D09: ec789f434a4707375246b1bd6af1706d03098e21
+C06: b563d238de245ff040d809b74da6d1e2431e1ee5
+
+backend/package-lock.json
+MAIN: b4f0fdca02e4dace0817a786a6cf60791ed12d8e
+D09: 6d379392f7abff1d1720fdf32cccffd7ac16d0f4
+C06: b4f0fdca02e4dace0817a786a6cf60791ed12d8e
+
+=== WORKTREE PRESERVATION ===
+PASS: Original HEAD, staged tree and status unchanged.
+PASS: D09 V2 PREFLIGHT COMPLETE.
+No branch commit, push, checkout or deployment performed.
