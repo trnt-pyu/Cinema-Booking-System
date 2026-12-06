@@ -45,6 +45,8 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm run lint 2>&1 | tee ci-logs/backend-lint.log
+      - name: D12 native Ed25519 tests
+        run: node --test tests/service-token.native.mjs
       - name: Unit and contract tests
         run: |
           mkdir -p ci-logs

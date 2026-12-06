@@ -145,3 +145,8 @@ Booking/Payment, tích hợp A-07 trên cloud, E2E và triển khai production c
 ## D-09 — Security hardening
 
 Core logging, request limits, CORS/error handling and internal-auth primitives: [security design](docs/d09-security.md). Test with `npm run test:d09` in `backend/`; replay verification uses PostgreSQL `cinema_test` and `npm run test:d09:integration`. See [verification evidence](docs/evidence/D-09/README.md). Local QA (28/11/2026): 11/11 command groups PASS. Historical evidence only; V4 integrates the official C-06 Payment routes from main. Final V4 runtime and cloud verification remain pending.
+
+
+### D-12 service authentication
+
+See [D-12 Phase 1](docs/d12-service-auth.md) for key provisioning, internal service scopes and verification.

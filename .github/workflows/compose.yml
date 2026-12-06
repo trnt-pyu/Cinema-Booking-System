@@ -39,6 +39,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Setup Node.js for D12
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Generate ephemeral D12 service keys
+        run: node backend/scripts/d12-generate-keys.mjs --github-env
+
       - name: Validate Compose configuration
         run: docker compose config --quiet
 

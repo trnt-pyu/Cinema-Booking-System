@@ -617,3 +617,8 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 ### D-09 internal request correlation (V4 candidate)
 
 Payment sends a locally generated `X-Request-Id` and optional `X-Internal-Request-Id-Proof` bound by HMAC to the already signed internal envelope. Core retains a separate server-generated response ID; on valid API key, envelope and correlation proof, it records the verified upstream ID as `parentReqId`. Invalid or absent proof does not alter business authentication or replay semantics. See `docs/d09-security.md` for the exact metadata contract. Payment limits may also return 503 when the D-09 limiter is full, with Retry-After. Internal and public parser errors use 415 as applicable.
+
+
+### D-12 Phase 1 — service authentication
+
+See [D-12 service authentication](d12-service-auth.md) for the additive Ed25519 header and scope matrix. Existing API key, HMAC, event IDs and refund Idempotency-Key remain mandatory where previously required.

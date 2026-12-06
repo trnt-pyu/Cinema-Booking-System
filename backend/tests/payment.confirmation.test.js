@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
+import { testServiceIdentities } from './helpers/service-identities.js';
+import { SERVICE_SCOPES as D12_SCOPES, SERVICE_TOKEN_HEADER as D12_HEADER } from '../src/security/service-token.js';
 import { createApp } from '../src/app.js';
 import { signInternalRequest } from '../src/modules/payment/internal-signing.js';
 
+const d12Keys = testServiceIdentities();
 describe('internal Payment Service confirmation endpoint', () => {
   let app;
   const signingSecret = 'test-only-internal-signing-secret-at-least-32-bytes';
@@ -12,6 +15,7 @@ describe('internal Payment Service confirmation endpoint', () => {
     app = createApp();
     app.locals.internalApiKey = internalApiKey;
     app.locals.internalHmacSecret = signingSecret;
+    app.locals.serviceIdentity = d12Keys.core;
   });
 
   it('rejects requests without the internal API key', async () => {
@@ -30,6 +34,7 @@ describe('internal Payment Service confirmation endpoint', () => {
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const response = await request(app)
       .patch(path)
+      .set(D12_HEADER, d12Keys.payment.issue(D12_SCOPES.paymentResult))
       .set('X-Internal-Api-Key', internalApiKey)
       .set('X-Internal-Source', 'payment-service')
       .set('X-Internal-Event-Id', eventId)
@@ -51,6 +56,7 @@ describe('internal Payment Service confirmation endpoint', () => {
       .set('X-Internal-Source', 'payment-service')
       .set('X-Internal-Event-Id', '55555555-5555-4555-8555-555555555555')
       .set('X-Internal-Timestamp', Math.floor(Date.now() / 1000).toString())
+      .set(D12_HEADER, d12Keys.payment.issue(D12_SCOPES.paymentResult))
       .set('X-Internal-Signature', '0'.repeat(64))
       .set('Content-Type', 'application/json')
       .send('{"status":');
@@ -66,6 +72,7 @@ describe('internal Payment Service confirmation endpoint', () => {
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const response = await request(app)
       .patch(path)
+      .set(D12_HEADER, d12Keys.payment.issue(D12_SCOPES.paymentResult))
       .set('X-Internal-Api-Key', internalApiKey)
       .set('X-Internal-Source', 'payment-service')
       .set('X-Internal-Event-Id', eventId)
@@ -105,6 +112,7 @@ describe('internal Payment Service confirmation endpoint', () => {
     const timestamp = Math.floor(Date.now() / 1000).toString();
     const response = await request(app)
       .post(path)
+      .set(D12_HEADER, d12Keys.payment.issue(D12_SCOPES.paymentAccess))
       .set('X-Internal-Api-Key', internalApiKey)
       .set('X-Internal-Source', 'payment-service')
       .set('X-Internal-Event-Id', eventId)

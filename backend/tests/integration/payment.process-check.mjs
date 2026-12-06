@@ -9,6 +9,8 @@ import { createSecurityLogger } from '../../src/config/security-logger.js';
 import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
+import { testServiceIdentities } from '../helpers/service-identities.js';
+import { SERVICE_SCOPES as D12_SCOPES, SERVICE_TOKEN_HEADER as D12_HEADER } from '../../src/security/service-token.js';
 import { createApp } from '../../src/app.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { createCorePaymentClient } from '../../src/modules/payment/core-client.js';
@@ -30,6 +32,7 @@ if (decodeURIComponent(new URL(connection).pathname.substring(1)) !== 'cinema_te
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 8 } });
 const guestSecret = 'c06-integration-guest-checkout-secret-at-least-32-bytes';
 const signingSecret = 'c06-integration-internal-signing-secret-at-least-32-bytes';
+const d12Keys = testServiceIdentities();
 
 async function insertId(trx, table, row) {
   const [result] = await trx(table).insert(row).returning('id');
@@ -140,6 +143,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   coreApp.locals.jwtSecret = TEST_JWT_SECRET;
   coreApp.locals.internalApiKey = 'c06-integration-internal-api-key-for-ci-only';
   coreApp.locals.internalHmacSecret = signingSecret;
+  coreApp.locals.serviceIdentity = d12Keys.core;
   coreServer = coreApp.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {
     coreServer.once('listening', resolve);
@@ -149,6 +153,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     baseUrl: `http://127.0.0.1:${coreServer.address().port}`,
     internalApiKey: 'c06-integration-internal-api-key-for-ci-only',
     internalSigningSecret: signingSecret,
+    serviceIdentity: d12Keys.payment,
     logger: paymentLogger,
   });
   app = createPaymentApp({
@@ -274,6 +279,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   const expiredFailedBooking = await createBooking();
   const customerAuth = bearer({ userId: customerId, role: 'customer' });
   app.locals.internalApiKey = 'c06-integration-internal-api-key-for-ci-only';
+  app.locals.serviceIdentity = d12Keys.payment;
 
   function processPayment(bookingId, {
     key = randomUUID(),
@@ -348,6 +354,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     };
     const send = () => request(app)
       .post('/internal/v1/payments/refund')
+      .set(D12_HEADER, d12Keys.core.issue(D12_SCOPES.refund))
       .set('X-Internal-Api-Key', 'c06-integration-internal-api-key-for-ci-only')
       .set('Idempotency-Key', `refund:${paymentId}`)
       .send(body);
@@ -362,6 +369,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
 
     const conflicting = await request(app)
       .post('/internal/v1/payments/refund')
+      .set(D12_HEADER, d12Keys.core.issue(D12_SCOPES.refund))
       .set('X-Internal-Api-Key', 'c06-integration-internal-api-key-for-ci-only')
       .set('Idempotency-Key', `refund:${paymentId}`)
       .send({ ...body, amountVnd: body.amountVnd - 1 });

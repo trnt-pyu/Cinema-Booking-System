@@ -1,0 +1,85 @@
+import { Buffer } from 'node:buffer';
+import { createPrivateKey, createPublicKey, randomUUID, sign, verify } from 'node:crypto';
+
+export const SERVICE_TOKEN_HEADER = 'X-Internal-Service-Token';
+export const SERVICE_TOKEN_TTL = 60;
+export const SERVICE_SCOPES = Object.freeze({
+  paymentResult: 'booking:payment-result',
+  paymentAccess: 'booking:payment-access',
+  refund: 'payment:refund',
+});
+const policies = Object.freeze({
+  'payment-service': Object.freeze({ 'core-service': Object.freeze([SERVICE_SCOPES.paymentResult, SERVICE_SCOPES.paymentAccess]) }),
+  'core-service': Object.freeze({ 'payment-service': Object.freeze([SERVICE_SCOPES.refund]) }),
+});
+const names = Object.freeze({ 'core-service': 'CORE', 'payment-service': 'PAYMENT' });
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const fields = (object, expected) => object && typeof object === 'object' && !Array.isArray(object)
+  && Object.keys(object).length === expected.length && expected.every(key => Object.hasOwn(object, key));
+function allowed(issuer, audience, scope) {
+  return Object.hasOwn(policies, issuer) && Object.hasOwn(policies[issuer], audience)
+    && policies[issuer][audience].includes(scope);
+}
+function invalid() { return new Error('Invalid service token'); }
+function unavailable() { return new Error('Invalid service key configuration'); }
+function decode(value, encoding = 'base64url') {
+  if (typeof value !== 'string' || !value || value.length > 4096) throw invalid();
+  const bytes = Buffer.from(value, encoding);
+  if (!bytes.length || bytes.toString(encoding) !== value) throw invalid();
+  return bytes;
+}
+function parsePart(value) { return JSON.parse(decode(value).toString('utf8')); }
+function encode(value) { return Buffer.from(JSON.stringify(value)).toString('base64url'); }
+function readKey(value, kind) {
+  try {
+    const key = kind === 'private'
+      ? createPrivateKey({ key: decode(value, 'base64'), format: 'der', type: 'pkcs8' })
+      : createPublicKey({ key: decode(value, 'base64'), format: 'der', type: 'spki' });
+    if (key.type !== kind || key.asymmetricKeyType !== 'ed25519') throw unavailable();
+    return key;
+  } catch { throw unavailable(); }
+}
+function checkKey(key, type) {
+  if (!key || key.type !== type || key.asymmetricKeyType !== 'ed25519') throw unavailable();
+}
+export function createServiceIdentity({ service, privateKey, peerPublicKey }) {
+  if (!Object.hasOwn(names, service)) throw unavailable();
+  checkKey(privateKey, 'private');
+  checkKey(peerPublicKey, 'public');
+  if (createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).equals(peerPublicKey.export({ format: 'der', type: 'spki' }))) throw unavailable();
+  const peer = service === 'core-service' ? 'payment-service' : 'core-service';
+  return Object.freeze({
+    issue(scope, { now = Math.floor(Date.now() / 1000), ttl = SERVICE_TOKEN_TTL } = {}) {
+      if (!allowed(service, peer, scope) || !Number.isSafeInteger(now) || now < 0 || !Number.isSafeInteger(ttl) || ttl < 1 || ttl > SERVICE_TOKEN_TTL || !Number.isSafeInteger(now + ttl)) throw invalid();
+      const input = `${encode({ alg: 'EdDSA', typ: 'service+jwt' })}.${encode({ iss: service, sub: service, aud: peer, scope, iat: now, exp: now + ttl, jti: randomUUID() })}`;
+      return `${input}.${sign(null, Buffer.from(input), privateKey).toString('base64url')}`;
+    },
+    verify(token, scope, { now = Math.floor(Date.now() / 1000) } = {}) {
+      try {
+        if (!allowed(peer, service, scope) || typeof token !== 'string' || token.length > 2048 || !Number.isSafeInteger(now) || now < 0) throw invalid();
+        const parts = token.split('.');
+        if (parts.length !== 3) throw invalid();
+        const [header, payload, signature] = parts;
+        const h = parsePart(header);
+        if (!fields(h, ['alg', 'typ']) || h.alg !== 'EdDSA' || h.typ !== 'service+jwt') throw invalid();
+        const sig = decode(signature);
+        if (sig.length !== 64 || !verify(null, Buffer.from(`${header}.${payload}`), peerPublicKey, sig)) throw invalid();
+        const p = parsePart(payload);
+        if (!fields(p, ['iss', 'sub', 'aud', 'scope', 'iat', 'exp', 'jti'])
+          || p.iss !== peer || p.sub !== peer || p.aud !== service || p.scope !== scope
+          || !Number.isSafeInteger(p.iat) || !Number.isSafeInteger(p.exp) || p.iat < 0
+          || p.iat > now || p.exp <= now || p.exp <= p.iat || p.exp - p.iat > SERVICE_TOKEN_TTL
+          || typeof p.jti !== 'string' || !uuid.test(p.jti)) throw invalid();
+        return Object.freeze({ issuer: p.iss, audience: p.aud, scope: p.scope });
+      } catch { throw invalid(); }
+    },
+  });
+}
+export function loadServiceIdentity(service, env = process.env) {
+  if (!Object.hasOwn(names, service)) throw unavailable();
+  const peer = service === 'core-service' ? 'payment-service' : 'core-service';
+  return createServiceIdentity({ service,
+    privateKey: readKey(env[`D12_${names[service]}_PRIVATE_KEY`], 'private'),
+    peerPublicKey: readKey(env[`D12_${names[peer]}_PUBLIC_KEY`], 'public'),
+  });
+}
