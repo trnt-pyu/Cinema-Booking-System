@@ -2258,7 +2258,7 @@ paths:
                   description: Thời điểm Payment Service xác nhận thành công; null khi thanh toán thất bại.
       responses:
         '503':
-          $ref: '#/components/responses/ServiceUnavailableError'
+          $ref: '#/components/responses/InternalServiceUnavailableError'
         '500':
           $ref: '#/components/responses/InternalServerError'
         '415':
@@ -2266,7 +2266,7 @@ paths:
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '401':
-          $ref: '#/components/responses/UnauthorizedError'
+          $ref: '#/components/responses/InternalServiceUnauthorizedError'
         '400':
           $ref: '#/components/responses/ValidationError'
         "200":
@@ -2382,7 +2382,7 @@ paths:
                         bookingId: { type: string, format: uuid }
       responses:
         '503':
-          $ref: '#/components/responses/ServiceUnavailableError'
+          $ref: '#/components/responses/InternalServiceUnavailableError'
         '500':
           $ref: '#/components/responses/InternalServerError'
         '415':
@@ -2390,7 +2390,7 @@ paths:
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '401':
-          $ref: '#/components/responses/UnauthorizedError'
+          $ref: '#/components/responses/InternalServiceUnauthorizedError'
         '400':
           $ref: '#/components/responses/ValidationError'
         "200":
@@ -2449,7 +2449,7 @@ paths:
                 reason: { type: string }
       responses:
         '503':
-          $ref: '#/components/responses/ServiceUnavailableError'
+          $ref: '#/components/responses/InternalServiceUnavailableError'
         '500':
           $ref: '#/components/responses/InternalServerError'
         '415':
@@ -2457,7 +2457,7 @@ paths:
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '401':
-          $ref: '#/components/responses/UnauthorizedError'
+          $ref: '#/components/responses/InternalServiceUnauthorizedError'
         '400':
           $ref: '#/components/responses/ValidationError'
         "200":
@@ -3162,6 +3162,30 @@ components:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
       description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống chưa sẵn sàng, gồm cả public Auth gate hoặc limiter D-09 đạt dung lượng.
+      headers:
+        Retry-After:
+          description: Có khi lỗi phát sinh từ limiter D-09 đạt dung lượng.
+          schema: { type: integer, minimum: 1 }
+        Cache-Control:
+          schema: { type: string, example: no-store }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    InternalServiceUnauthorizedError:
+      description: >-
+        Xác thực nội bộ thất bại (UNAUTHORIZED khi API key thiếu hoặc sai;
+        INVALID_SERVICE_TOKEN khi service JWT thiếu, không hợp lệ hoặc không đúng scope;
+        INVALID_SIGNATURE khi HMAC của signed callback không hợp lệ, chỉ áp dụng cho payment-result và payment-access).
+      headers:
+        Cache-Control:
+          schema: { type: string, example: no-store }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    InternalServiceUnavailableError:
+      description: >-
+        INTERNAL_AUTH_UNAVAILABLE khi cấu hình xác thực nội bộ không khả dụng (fail closed),
+        hoặc dịch vụ phụ thuộc chưa sẵn sàng.
       headers:
         Retry-After:
           description: Có khi lỗi phát sinh từ limiter D-09 đạt dung lượng.
