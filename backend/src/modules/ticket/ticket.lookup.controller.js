@@ -1,3 +1,4 @@
+import { logger, logModuleError } from '../../config/security-logger.js';
 import { createTicketLookupService, TicketLookupError } from './ticket.lookup.service.js';
 import { createTicketMailer } from '../notification/ticket.mailer.js';
 
@@ -49,4 +50,3 @@ export async function verifyTicketLookup(req, res) {
     return res.json({ data });
   } catch (err) { return errorReply(res, err); }
 }
-import { logger, logModuleError } from '../../config/security-logger.js';

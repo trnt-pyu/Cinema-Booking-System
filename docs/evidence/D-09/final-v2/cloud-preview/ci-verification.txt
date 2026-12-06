@@ -1,0 +1,17 @@
+D-09 final runtime verification, 2026-12-04
+Reviewed main: 457103764998ad9b32747b1a88afa608d3d72586
+Runtime head: 5bd548ffc34817b50ac113d5a4a34a5d0a1f6454
+CI synthetic merge: 50872208959c7268dd3dc749c15ba0a33db3153b
+CI staging index tree: ef8a07cba731037204d762b1f59885fcb4e4d6bb
+Verified via GitHub workflow job metadata and selected log lines; this is a summary, not raw CI output.
+CI 47348686869: success
+145095059140 Backend lint and unit tests: success; 28 files, 282 tests passed
+145095059449 Frontend lint, unit tests and build: success; 25 files, 154 tests passed
+145095059492 PostgreSQL integration tests: success; 12 migrations; 41 tests passed, 1 D-06 test passed
+145095059580 Docker Compose config validation: success
+145095059606 OpenAPI YAML syntax and required endpoints: success
+Compose smoke 47348686804 / 145095058084: success
+D-08 staging image 47348686835 / 145095057161: success
+13 configuration tests passed including D-09 bundle rejects configured HMAC secret without exposing it.
+40/40 HTTP smoke passed three times, including actual C-03 SeatMap HTTP 200 each time.
+12 unique applied migrations; no pending migration. Tracked row snapshot preserved after web and database recreation.
