@@ -221,7 +221,9 @@ Kết quả kiểm thử chi tiết được lưu tại:
 
 Các file log, ảnh chụp và kết quả test nằm trong `docs/evidence/S-03/`.
 
-**Phần chưa hoàn thiện:** Full Cinema/Room management, RBAC/cinema scope, Booking/Payment integration và các chức năng Ticket/Check-in.
+**Cập nhật Role A (2026-12-04, `main` `4571037`):** Cinema/Room/Seat, RBAC và phạm vi rạp đã được tích hợp. Luồng Admin tạo Cinema, Room, Seat, Movie, Showtime kèm giá, rồi Guest xem, kèm kiểm tra 401/403 và phạm vi Manager, được kiểm bởi `backend/tests/integration/s03.core-flow-check.mjs` (PostgreSQL integration 41/41). Chi tiết và giới hạn: `docs/evidence/S-03/role-a/README.md`.
+
+**Phần chưa hoàn thiện:** Booking/Payment integration và các chức năng Ticket/Check-in (thuộc S-04), nghiệm thu OpenAPI từng endpoint, kiểm thử trên cloud.
 
 S-03 chỉ được đánh dấu Done khi toàn bộ Acceptance Criteria trong Issue #45 được nghiệm thu.
 
@@ -245,6 +247,32 @@ The PostgreSQL job starts a **separate database named `cinema_test`**. The D-04 
 Check results and artifacts in GitHub Actions. **Do not mark PASS without a link to a successful workflow run**. The CI failure-propagation test uses a separate temporary PR that must **never be merged**; record its red workflow URL as negative-case evidence.
 
 Debug instructions: `docs/ci-debugging.md`. GitHub PR and CI links: add after D-04 PR has run.
+
+## C-08: Booking management, ownership and cinema scope
+
+Chạy targeted backend suite:
+
+```bash
+cd backend
+npm test -- --run tests/booking.history.test.js
+```
+
+Ma trận tối thiểu:
+
+| Nhóm | Trường hợp | Kết quả |
+| --- | --- | --- |
+| Customer | History có dữ liệu/rỗng; detail booking của mình | `200`; response không có owner ID/PII |
+| Ownership | Customer đọc reference của người khác | `404 BOOKING_NOT_FOUND` |
+| Authentication | Guest gọi history/detail/admin list | `401` |
+| Role | Staff/Customer gọi admin list | `403 FORBIDDEN_ROLE` |
+| Cinema scope | Manager xem đúng scope / không truyền filter | Chỉ `cinemaIds` live; tổng hợp cho tất cả scope |
+| Cinema scope | Manager truyền rạp ngoài scope | `403 FORBIDDEN_CINEMA_SCOPE` |
+| Validation | limit > 100, sort ngoài allowlist, ngày đảo ngược | `400 VALIDATION_ERROR` |
+| State | Payment succeeded nhưng confirmation chưa hoàn tất | `booking.status` không bị suy ra thành confirmed |
+| Snapshots | Giá seat/combo | Trả `unit_price_vnd` đã lưu, không tính lại từ catalog |
+| DTO | Payment/Ticket state | Chỉ status/count; không lộ payment reference, idempotency key hoặc ticket credentials |
+
+Regression liên quan: chạy booking creation/hold, Auth/RBAC, Payment confirmation và Report suites trong full backend CI. A-11/B-10 dùng OpenAPI và client thật; authorization phải được kiểm chứng ở server, không thay bằng frontend filtering.
 
 ## C-05: Booking creation and server-side total calculation
 
@@ -414,3 +442,14 @@ Kết quả (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 t
 
 **Không kiểm tra:** schema request/response, mã trạng thái, tham số, và chiều ngược lại (route có trong code nhưng thiếu trong OpenAPI). Chỉ kiểm tra Core Service; Payment Service và `/internal/v1` chưa được kiểm tra.
 
+### A-11 / #111 — Khôi phục phiên
+
+- Cookie còn hiệu lực và UUID hợp lệ khôi phục phiên sau khi tải lại, kể cả với React StrictMode.
+- Thiếu UUID hoặc UUID không hợp lệ đưa ứng dụng về Guest ngay, không gọi API. UUID không hợp lệ bị xóa.
+- Cookie hết hạn, bị thu hồi hoặc lỗi tải hồ sơ khiến ứng dụng xóa UUID và trở về Guest mà không thử lại.
+- Đăng nhập trong lúc khôi phục ưu tiên phiên mới. Đăng xuất hủy kết quả khôi phục, xóa UUID và dọn bộ nhớ đệm truy vấn.
+- Khi làm mới định kỳ thất bại và phiên bị hủy, UUID cũng bị xóa.
+- Sau khi đăng nhập hoặc khôi phục, sessionStorage chỉ chứa UUID tài khoản và cả hai loại bộ nhớ trình duyệt đều không chứa access token.
+- Trang được bảo vệ hiển thị trạng thái chờ khi khôi phục. Nếu phiên hợp lệ, URL vẫn giữ nguyên. Nếu trở về Guest, trang đăng nhập nhận đường dẫn ban đầu qua `state.from`.
+
+Kết quả (local, ngày 2026-12-06): trên `main` `b0d033c` cộng mã khôi phục phiên, frontend lint đạt; `npx vitest run` 181/181 (thêm 11 test, trước là 170); `npm run build` thành công. Chạy với backend và PostgreSQL 17 thật bằng Chrome headless (trên `main` `92900f6` cộng mã khôi phục phiên, chưa chạy lại sau khi cập nhật `main`): 20/20 kiểm tra đạt, gồm reload giữ phiên với đúng một lần refresh, cookie hết hạn về Guest không lặp request, hai tab reload cùng lúc không làm hỏng chuỗi xoay vòng, và không có token trong `sessionStorage`/`localStorage`. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/session-recovery](evidence/A-11/session-recovery/README.md).
