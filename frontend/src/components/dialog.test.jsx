@@ -31,7 +31,7 @@ describe('Dialog accessibility', () => {
     const last = within(dialog).getByRole('button', { name: 'Continue' });
     last.focus();
     await user.tab();
-    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Đóng' }));
     await user.tab({ shift: true });
     expect(document.activeElement).toBe(last);
     await user.keyboard('{Escape}');

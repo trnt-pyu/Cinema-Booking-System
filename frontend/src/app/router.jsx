@@ -29,12 +29,20 @@ const AdminReportsPage = lazyNamed(() => import('../features/admin/AdminReportsP
 const CheckinPage = lazyNamed(() => import('../features/checkin/CheckinPage.jsx'), 'CheckinPage');
 function withSuspense(element) { return <Suspense fallback={<LoadingState message="Đang tải trang..." />}>{element}</Suspense>; }
 
-export const routes = [
+export const createAppRoutes = (queryClient) => [
   {
     element: <PublicLayout />,
     children: [
       { path: '/', element: <HomePage /> },
-      { path: '/cinemas', element: withSuspense(<CinemaListPage />) },
+      {
+        path: '/cinemas',
+        element: withSuspense(<CinemaListPage />),
+        hydrateFallbackElement: <LoadingState message="Đang tải trang..." />,
+        loader: queryClient ? async (args) => {
+          const { createCinemaListLoader } = await import('../features/cinema/cinema-list.query.js');
+          return createCinemaListLoader(queryClient)(args);
+        } : undefined,
+      },
       { path: '/login', element: withSuspense(<AuthForm key="login" mode="login" />) },
       { path: '/register', element: withSuspense(<AuthForm key="register" mode="register" />) },
       { path: '/verify-email', element: withSuspense(<AuthForm key="verify" mode="verify" />) },
@@ -81,4 +89,8 @@ export const routes = [
   },
 ];
 
-export const router = typeof window !== 'undefined' ? createBrowserRouter(routes) : null;
+export const routes = createAppRoutes();
+
+export function createAppRouter(queryClient) {
+  return createBrowserRouter(createAppRoutes(queryClient));
+}

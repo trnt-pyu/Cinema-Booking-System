@@ -38,7 +38,7 @@ export class MovieService {
     };
   }
 
-  async getMovieDetail(id) {
+  async getMovieInfo(id) {
     const movieRow = await this.repo.findById(id);
     if (!movieRow) {
       const error = new Error('Phim không tồn tại.');
@@ -47,6 +47,11 @@ export class MovieService {
       throw error;
     }
 
+    return { data: toMovieDto(movieRow) };
+  }
+
+  async getMovieDetail(id) {
+    const { data } = await this.getMovieInfo(id);
     const showtimesRows = await this.repo.findShowtimesByMovieId(id);
     const showtimes = (showtimesRows || []).map((s) => ({
       showtimeId: s.showtime_id,
@@ -61,7 +66,7 @@ export class MovieService {
 
     return {
       data: {
-        ...toMovieDto(movieRow),
+        ...data,
         showtimes,
       },
     };
