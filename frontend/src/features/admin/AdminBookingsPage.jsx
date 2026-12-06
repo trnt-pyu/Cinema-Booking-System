@@ -19,6 +19,22 @@ const STATUS_META = {
   expired: { label: 'Hết hạn', variant: 'secondary', className: '' },
 };
 
+const PAYMENT_STATUS_LABELS = {
+  initiated: 'Khởi tạo',
+  pending: 'Đang xử lý',
+  succeeded: 'Thành công',
+  failed: 'Thất bại',
+  refunded: 'Đã hoàn tiền',
+};
+
+const CONFIRMATION_STATUS_LABELS = {
+  not_required: 'Không cần xác nhận',
+  pending: 'Đang chờ xác nhận',
+  confirmed: 'Đã đồng bộ',
+  failed: 'Đồng bộ lỗi',
+  refunded: 'Đã hoàn tiền',
+};
+
 export function AdminBookingsPage() {
   const { token, user } = useAuth() || {};
   const context = useOutletContext() || {};
@@ -406,8 +422,8 @@ export function AdminBookingsPage() {
               <h4 className="font-bold text-slate-900 mb-1.5">Danh sách ghế</h4>
               {selectedBooking.seats?.length ? (
                 <ul className="space-y-1">
-                  {selectedBooking.seats.map((seat) => (
-                    <li key={seat.label} className="flex justify-between border-b border-slate-100 pb-1">
+                  {selectedBooking.seats.map((seat, idx) => (
+                    <li key={seat.label || idx} className="flex justify-between border-b border-slate-100 pb-1">
                       <span>
                         Ghế {seat.label} ({seat.seatType})
                       </span>
@@ -438,6 +454,42 @@ export function AdminBookingsPage() {
               ) : (
                 <p className="text-slate-500">Không kèm combo.</p>
               )}
+            </div>
+
+            <div>
+              <h4 className="font-bold text-slate-900 mb-1.5">Thanh toán &amp; Vé điện tử</h4>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-slate-600">Thanh toán:</span>
+                  {selectedBooking.payment ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="outline" className="border-slate-300 bg-white text-slate-800">
+                        {PAYMENT_STATUS_LABELS[selectedBooking.payment.status] || selectedBooking.payment.status}
+                      </Badge>
+                      {selectedBooking.payment.confirmationStatus && (
+                        <Badge variant="secondary">
+                          {CONFIRMATION_STATUS_LABELS[selectedBooking.payment.confirmationStatus] || selectedBooking.payment.confirmationStatus}
+                        </Badge>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-slate-500">Chưa có giao dịch</span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-slate-600">Vé đã phát hành:</span>
+                  {selectedBooking.tickets ? (
+                    <span className="font-medium text-slate-900">
+                      {selectedBooking.tickets.count ?? 0} vé (
+                      {selectedBooking.tickets.byStatus?.valid ?? 0} hợp lệ ·{' '}
+                      {selectedBooking.tickets.byStatus?.used ?? 0} đã dùng ·{' '}
+                      {selectedBooking.tickets.byStatus?.cancelled ?? 0} đã hủy)
+                    </span>
+                  ) : (
+                    <span className="text-slate-500">Chưa phát hành</span>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-slate-200 text-sm font-bold text-slate-900">

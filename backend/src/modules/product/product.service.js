@@ -74,8 +74,7 @@ export class ProductService {
     if (!existing) {
       throw new ProductError(404, 'RESOURCE_NOT_FOUND', 'Combo không tồn tại.');
     }
-    const refs = await this.repo.countBookingReferences(id);
-    if (refs > 0) {
+    if (Number(existing.used_in_bookings || 0) > 0) {
       throw new ProductError(
         409,
         'RESOURCE_IN_USE',

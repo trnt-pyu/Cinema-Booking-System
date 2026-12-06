@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts';
 import { getCinemas, getMovies } from '../movies/movie.api.js';
+import { useAuth } from '../auth/AuthProvider.jsx';
 import { getRevenueReport, getOccupancyReport } from './admin.api.js';
 import { formatVnd, formatVietnamTime, formatVietnamDate } from '../../lib/format.js';
 import { EmptyState } from '@/components/common/EmptyState.jsx';
@@ -28,9 +29,12 @@ function vietnamDate(date) {
 }
 
 export function AdminReportsPage() {
+  const { user } = useAuth() || {};
   const context = useOutletContext() || {};
   const currentRole = context.currentRole || 'admin';
   const assignedCinemaIds = context.assignedCinemaIds || (context.assignedCinemaId ? [context.assignedCinemaId] : []);
+  const scopeKey = assignedCinemaIds.join(',');
+  const userKey = user?.id || user?.userId || '';
   const isManager = currentRole === 'manager';
 
   // Filters State (không hardcode cinemaId; Manager lấy từ JWT scope trên server)
@@ -70,7 +74,7 @@ export function AdminReportsPage() {
     error: revenueError,
     refetch: refetchRevenue,
   } = useQuery({
-    queryKey: ['report-revenue', effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
+    queryKey: ['report-revenue', userKey, scopeKey, effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
     enabled: datesValid && !managerMissingScope,
     queryFn: () =>
       getRevenueReport(
@@ -92,7 +96,7 @@ export function AdminReportsPage() {
     error: occupancyError,
     refetch: refetchOccupancy,
   } = useQuery({
-    queryKey: ['report-occupancy', effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
+    queryKey: ['report-occupancy', userKey, scopeKey, effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
     enabled: datesValid && !managerMissingScope,
     queryFn: () =>
       getOccupancyReport({

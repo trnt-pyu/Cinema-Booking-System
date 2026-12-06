@@ -8,6 +8,7 @@ import {
   productIdParamSchema,
 } from '../src/modules/product/product.schema.js';
 import { ProductService } from '../src/modules/product/product.service.js';
+import { ProductRepository } from '../src/modules/product/product.repository.js';
 import { BookingRepository, calculateLockedTotals } from '../src/modules/booking/booking.repository.js';
 import { authTestDatabase, TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
 
@@ -49,6 +50,19 @@ describe('Product/Combo Admin Schemas', () => {
       isActive: true,
     });
 
+    expect(createProductSchema.parse({
+      name: 'Combo Không Ảnh',
+      priceVnd: 50000,
+      imageUrl: '   ',
+      description: '',
+    })).toEqual({
+      name: 'Combo Không Ảnh',
+      priceVnd: 50000,
+      imageUrl: null,
+      description: null,
+      isActive: true,
+    });
+
     expect(createProductSchema.safeParse({ name: '   ', priceVnd: 50000 }).success).toBe(false);
     expect(createProductSchema.safeParse({ name: 'Combo', priceVnd: -1 }).success).toBe(false);
     expect(createProductSchema.safeParse({ name: 'Combo', priceVnd: 50000.5 }).success).toBe(false);
@@ -69,6 +83,10 @@ describe('Product/Combo Admin Schemas', () => {
     expect(updateProductSchema.parse({ priceVnd: 85000, isActive: false })).toEqual({
       priceVnd: 85000,
       isActive: false,
+    });
+    expect(updateProductSchema.parse({ imageUrl: '', description: '  ' })).toEqual({
+      imageUrl: null,
+      description: null,
     });
     expect(updateProductSchema.safeParse({ priceVnd: -10 }).success).toBe(false);
     expect(updateProductSchema.safeParse({ unknown: 1 }).success).toBe(false);
@@ -237,6 +255,59 @@ describe('Admin Product HTTP API (/api/v1/admin/products)', () => {
       .set('Authorization', adminAuth);
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe('RESOURCE_IN_USE');
+  });
+
+  it('maps PostgreSQL 23503 FK race error to 409 RESOURCE_IN_USE without extra count query', async () => {
+    let countCalled = false;
+    mockRepo.countBookingReferences = async () => {
+      countCalled = true;
+      return 0;
+    };
+    mockRepo.delete = async () => {
+      const err = new Error('foreign key violation');
+      err.code = '23503';
+      throw err;
+    };
+
+    const res = await request(app)
+      .delete(`/api/v1/admin/products/${unusedId}`)
+      .set('Authorization', adminAuth);
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('RESOURCE_IN_USE');
+    expect(countCalled).toBe(false);
+  });
+
+  it('escapes LIKE wildcard characters in ProductRepository.findMany search', async () => {
+    const patterns = [];
+    const subQuery = {
+      whereILike(_col, pattern) {
+        patterns.push(pattern);
+        return subQuery;
+      },
+      orWhereILike(_col, pattern) {
+        patterns.push(pattern);
+        return subQuery;
+      },
+    };
+    const chain = {
+      where(fn) {
+        if (typeof fn === 'function') fn.call(subQuery);
+        return chain;
+      },
+      clone() { return chain; },
+      count() { return chain; },
+      first: async () => ({ count: 0 }),
+      select() { return chain; },
+      orderBy() { return chain; },
+      offset() { return chain; },
+      limit: async () => [],
+    };
+    const db = () => chain;
+    db.raw = (sql) => sql;
+
+    const repo = new ProductRepository(db);
+    await repo.findMany({ q: '50%_off\\x' });
+    expect(patterns).toEqual(['%50\\%\\_off\\\\x%', '%50\\%\\_off\\\\x%']);
   });
 
   it('returns 400 VALIDATION_ERROR and 404 RESOURCE_NOT_FOUND for invalid inputs', async () => {

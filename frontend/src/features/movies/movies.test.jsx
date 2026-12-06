@@ -4,7 +4,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient } from '@tanstack/react-query';
 import { AppProviders } from '../../app/AppProviders.jsx';
 import { PublicLayout } from '../../layouts/PublicLayout.jsx';
@@ -520,6 +520,52 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       await screen.findByRole('option', { name: targetCinema.name });
       expect(cinemaSelect.value).toBe(lowercaseId);
       expect(fetchMock.mock.calls.some(([u]) => String(u).includes(`/cinemas/${uppercaseId}`))).toBe(false);
+    });
+
+    it('syncs Khung giờ (timeSlot) filter to URL ?timeSlot= and GET /api/v1/movies', async () => {
+      const fetchMock = vi.fn(async (url) => {
+        const target = String(url);
+        if (target.includes('/cinemas')) {
+          return { ok: true, json: async () => ({ data: FALLBACK_CINEMAS, pagination: { page: 1, limit: 50, total: FALLBACK_CINEMAS.length, totalPages: 1 } }) };
+        }
+        if (target.includes('/movies')) {
+          return { ok: true, json: async () => ({ data: [FALLBACK_MOVIES[0]], pagination: { page: 1, limit: 8, total: 1, totalPages: 1 } }) };
+        }
+        return { ok: false, status: 404 };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      function LocationProbe() {
+        const location = useLocation();
+        return <div data-testid="location-search">{location.search}</div>;
+      }
+
+      const user = userEvent.setup();
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={queryClient}>
+          <MemoryRouter initialEntries={['/movies']}>
+            <Routes>
+              <Route
+                path="/movies"
+                element={
+                  <>
+                    <MovieListPage />
+                    <LocationProbe />
+                  </>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      const timeSlotSelect = await screen.findByLabelText('Khung giờ');
+      await user.selectOptions(timeSlotSelect, 'evening');
+
+      expect(screen.getByTestId('location-search').textContent).toContain('timeSlot=evening');
+      await screen.findByText(FALLBACK_MOVIES[0].title);
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/movies?') && String(u).includes('timeSlot=evening'))).toBe(true);
     });
   });
 

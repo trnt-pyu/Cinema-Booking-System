@@ -85,6 +85,14 @@ describe('AdminBookingsPage', () => {
             items: [
               { name: 'Combo đơn', quantity: 1, unitPriceVnd: 79000 },
             ],
+            payment: {
+              status: 'succeeded',
+              confirmationStatus: 'confirmed',
+            },
+            tickets: {
+              count: 2,
+              byStatus: { valid: 2, used: 0, cancelled: 0 },
+            },
             customer: {
               type: 'guest',
               displayName: 'Nguyễn Khách',
@@ -118,6 +126,9 @@ describe('AdminBookingsPage', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/A1/)).toBeTruthy();
     expect(within(dialog).getByText(/Combo đơn/)).toBeTruthy();
+    expect(within(dialog).getByText('Thành công')).toBeTruthy();
+    expect(within(dialog).getByText('Đã đồng bộ')).toBeTruthy();
+    expect(within(dialog).getByText(/2 vé \(2 hợp lệ · 0 đã dùng · 0 đã hủy\)/)).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: /Xác nhận|Hoàn tiền|Hủy đơn/i })).toBeNull();
     await user.keyboard('{Escape}');
 
@@ -198,7 +209,7 @@ describe('AdminBookingsPage', () => {
         json: async () => ({
           data: [
             {
-              id: `bk-${currentId}`,
+              bookingId: `bk-${currentId}`,
               referenceCode: refCode,
               status: 'confirmed',
               totalAmountVnd: 100000,
@@ -207,7 +218,7 @@ describe('AdminBookingsPage', () => {
               movie: { id: 'm-1', title: 'Mai' },
               showtime: { id: 'st-1', startsAt: '2026-12-01T12:00:00.000Z', format: '2D' },
               customer: { type: 'registered', displayName: currentId },
-              seats: ['A1'],
+              seats: [{ label: 'A1', seatType: 'standard', unitPriceVnd: 100000 }],
             },
           ],
           pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
@@ -256,7 +267,7 @@ describe('AdminBookingsPage', () => {
             createdAt: '2026-12-01T10:00:00.000Z',
             showtime: { movieTitle: 'Mai', cinemaName: 'CGV Vincom', roomName: 'Phòng 1', startsAt: '2026-12-01T12:00:00.000Z' },
             customer: { type: 'registered', displayName: null, emailMasked: 'u***@test.com' },
-            seats: ['A1'],
+            seats: [{ label: 'A1', seatType: 'standard', unitPriceVnd: 100000 }],
           },
         ],
         pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
@@ -277,5 +288,59 @@ describe('AdminBookingsPage', () => {
     await user.type(screen.getByLabelText('Đến ngày'), '2026-12-01');
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.queryByText(/Không có booking phù hợp/i)).toBeNull();
+  });
+
+  it('sends query, status, cinemaId filter params and paginates with Trang sau / Trang trước', async () => {
+    authFixture.user = { id: 'admin-1', role: 'admin', email: 'admin@example.test' };
+    authFixture.outletContext = { currentRole: 'admin', assignedCinemaId: '', assignedCinemaIds: [] };
+
+    const fetchMock = vi.fn(async (url) => {
+      const parsed = new URL(String(url), 'http://localhost');
+      const currentPage = Number(parsed.searchParams.get('page') || '1');
+      return {
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              bookingId: `bk-page-${currentPage}`,
+              referenceCode: `BK-PAGE-${currentPage}`,
+              status: parsed.searchParams.get('status') || 'confirmed',
+              totalAmountVnd: 120000,
+              createdAt: '2026-12-06T03:00:00.000Z',
+              showtime: { movieTitle: 'Mai', cinemaName: 'CGV Vincom', roomName: 'Phòng 1', startsAt: '2026-12-06T12:00:00.000Z' },
+              customer: { type: 'guest', displayName: 'Khách', emailMasked: 'k***@test.com' },
+              seats: [{ label: 'B1', seatType: 'standard', unitPriceVnd: 120000 }],
+            },
+          ],
+          pagination: { page: currentPage, limit: 20, total: 35, totalPages: 2 },
+          summary: { totalBookings: 35, confirmedRevenueVnd: 120000, byStatus: { pending: 0, confirmed: 35, cancelled: 0, expired: 0 } },
+        }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const user = userEvent.setup();
+    renderBookingsPage();
+
+    expect(await screen.findByText('BK-PAGE-1')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Trang sau' }));
+    expect(await screen.findByText('BK-PAGE-2')).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('page=2'))).toBe(true);
+
+    await user.click(screen.getByRole('button', { name: 'Trang trước' }));
+    expect(await screen.findByText('BK-PAGE-1')).toBeTruthy();
+
+    await user.selectOptions(screen.getByLabelText('Trạng thái'), 'pending');
+    await user.selectOptions(screen.getByLabelText('Cụm rạp'), 'c-2');
+    await user.type(screen.getByLabelText('Mã đặt vé'), 'BK-99');
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([u]) => {
+          const s = String(u);
+          return s.includes('status=pending') && s.includes('cinemaId=c-2') && s.includes('query=BK-99');
+        }),
+      ).toBe(true);
+    });
   });
 });

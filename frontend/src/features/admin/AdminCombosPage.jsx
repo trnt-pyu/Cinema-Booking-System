@@ -24,7 +24,7 @@ const INITIAL_FORM = {
 };
 
 function isValidHttpUrl(value) {
-  if (!value) return true;
+  if (!value) return false;
   try {
     const parsed = new URL(value);
     return parsed.protocol === 'http:' || parsed.protocol === 'https:';
@@ -34,7 +34,7 @@ function isValidHttpUrl(value) {
 }
 
 export function AdminCombosPage() {
-  const { token } = useAuth() || {};
+  const { token, user } = useAuth() || {};
   const queryClient = useQueryClient();
 
   const [page, setPage] = useState(1);
@@ -49,7 +49,7 @@ export function AdminCombosPage() {
   const [feedback, setFeedback] = useState(null);
 
   const { data: response, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['admin-products', page, searchTerm, activeFilter],
+    queryKey: ['admin-products', user?.id || user?.userId || '', page, searchTerm, activeFilter],
     queryFn: () =>
       getAdminProducts(
         {
@@ -91,13 +91,19 @@ export function AdminCombosPage() {
       setEditingCombo(null);
       setFeedback({ type: 'success', message: 'Đã cập nhật combo thành công.' });
     },
-    onError: (err) => {
-      if (isModalOpen) {
-        setModalError(err.message);
-      } else {
-        setFeedback({ type: 'error', message: err.message });
-      }
+    onError: (err) => setModalError(err.message),
+  });
+
+  const toggleActiveMutation = useMutation({
+    mutationFn: ({ id, isActive }) => updateAdminProduct(id, { isActive }, token),
+    onSuccess: (_data, variables) => {
+      invalidateProducts();
+      setFeedback({
+        type: 'success',
+        message: variables.isActive ? 'Đã mở bán lại combo.' : 'Đã tạm ngưng bán combo.',
+      });
     },
+    onError: (err) => setFeedback({ type: 'error', message: err.message }),
   });
 
   const deleteMutation = useMutation({
@@ -300,7 +306,7 @@ export function AdminCombosPage() {
                   <tr key={combo.productId} className="hover:bg-slate-50/70">
                     <td className="py-3 px-4 max-w-sm">
                       <div className="flex items-start gap-3">
-                        {isValidHttpUrl(combo.imageUrl) ? (
+                        {combo.imageUrl && isValidHttpUrl(combo.imageUrl) ? (
                           <img
                             src={combo.imageUrl}
                             alt={combo.name}
@@ -347,11 +353,11 @@ export function AdminCombosPage() {
                           type="button"
                           variant="secondary"
                           size="sm"
-                          disabled={updateMutation.isPending}
+                          disabled={toggleActiveMutation.isPending}
                           onClick={() =>
-                            updateMutation.mutate({
+                            toggleActiveMutation.mutate({
                               id: combo.productId,
-                              payload: { isActive: !combo.isActive },
+                              isActive: !combo.isActive,
                             })
                           }
                         >

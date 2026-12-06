@@ -23,7 +23,8 @@ export class ProductRepository {
     const query = this.db('products as p');
 
     if (q) {
-      const pattern = `%${q}%`;
+      const escaped = q.replace(/[\\%_]/g, '\\$&');
+      const pattern = `%${escaped}%`;
       query.where(function () {
         this.whereILike('p.name', pattern).orWhereILike('p.description', pattern);
       });

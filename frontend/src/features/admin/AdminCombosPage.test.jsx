@@ -234,7 +234,7 @@ describe('AdminCombosPage', () => {
     expect(modalAlert.textContent).toContain('Tên combo không hợp lệ từ server.');
   });
 
-  it('rejects whitespace-only priceVnd, >500-char imageUrl, and ignores non-http imageUrl in table', async () => {
+  it('rejects whitespace-only priceVnd, >500-char imageUrl, and ignores non-http or empty imageUrl in table', async () => {
     const fetchMock = vi.fn(async () => ({
       ok: true,
       json: async () => ({
@@ -248,8 +248,35 @@ describe('AdminCombosPage', () => {
             isActive: true,
             usedInBookings: 0,
           },
+          {
+            productId: 'ffffffff-ffff-4fff-8fff-fffffffffff3',
+            name: 'Combo No Img',
+            priceVnd: 69000,
+            imageUrl: null,
+            description: null,
+            isActive: true,
+            usedInBookings: 0,
+          },
+          {
+            productId: 'ffffffff-ffff-4fff-8fff-fffffffffff4',
+            name: 'Combo Empty Img',
+            priceVnd: 79000,
+            imageUrl: '',
+            description: null,
+            isActive: true,
+            usedInBookings: 0,
+          },
+          {
+            productId: 'ffffffff-ffff-4fff-8fff-fffffffffff5',
+            name: 'Combo Valid Img',
+            priceVnd: 89000,
+            imageUrl: 'https://cdn.example.com/valid.png',
+            description: null,
+            isActive: true,
+            usedInBookings: 0,
+          },
         ],
-        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+        pagination: { page: 1, limit: 20, total: 4, totalPages: 1 },
       }),
     }));
     vi.stubGlobal('fetch', fetchMock);
@@ -259,6 +286,12 @@ describe('AdminCombosPage', () => {
 
     expect(await screen.findByText('Combo Safe Img')).toBeTruthy();
     expect(screen.queryByRole('img', { name: 'Combo Safe Img' })).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Combo No Img' })).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Combo Empty Img' })).toBeNull();
+    expect(within(screen.getByText('Combo No Img').closest('tr')).getByText('🍿')).toBeTruthy();
+    expect(within(screen.getByText('Combo Empty Img').closest('tr')).getByText('🍿')).toBeTruthy();
+    const validImg = screen.getByRole('img', { name: 'Combo Valid Img' });
+    expect(validImg.getAttribute('src')).toBe('https://cdn.example.com/valid.png');
 
     await user.click(screen.getByRole('button', { name: /\+ Thêm Combo Mới/i }));
     const dialog = await screen.findByRole('dialog');
@@ -273,5 +306,95 @@ describe('AdminCombosPage', () => {
 
     expect(within(dialog).getByText('Giá bán phải là số nguyên không âm')).toBeTruthy();
     expect(within(dialog).getByText('URL hình ảnh tối đa 500 ký tự')).toBeTruthy();
+  });
+
+  it('edits an existing combo via PATCH and filters list by search query and active status', async () => {
+    const combos = [
+      {
+        productId: 'ffffffff-ffff-4fff-8fff-fffffffffff1',
+        name: 'Combo Đơn',
+        priceVnd: 79000,
+        imageUrl: null,
+        description: 'Mô tả cũ',
+        isActive: true,
+        usedInBookings: 0,
+      },
+      {
+        productId: 'ffffffff-ffff-4fff-8fff-fffffffffff2',
+        name: 'Combo Tạm Ngưng',
+        priceVnd: 99000,
+        imageUrl: null,
+        description: null,
+        isActive: false,
+        usedInBookings: 0,
+      },
+    ];
+
+    const fetchMock = vi.fn(async (url, init = {}) => {
+      const target = String(url);
+      const method = (init.method || 'GET').toUpperCase();
+      if (target.includes('/admin/products') && method === 'GET') {
+        const parsed = new URL(target, 'http://localhost');
+        const q = parsed.searchParams.get('q') || '';
+        const isActive = parsed.searchParams.get('isActive');
+        let list = [...combos];
+        if (q) list = list.filter((c) => c.name.toLowerCase().includes(q.toLowerCase()));
+        if (isActive === 'true') list = list.filter((c) => c.isActive);
+        if (isActive === 'false') list = list.filter((c) => !c.isActive);
+        return {
+          ok: true,
+          json: async () => ({
+            data: list,
+            pagination: { page: 1, limit: 20, total: list.length, totalPages: list.length ? 1 : 0 },
+          }),
+        };
+      }
+      if (target.includes('/admin/products/') && method === 'PATCH') {
+        const id = target.split('/').pop();
+        const body = JSON.parse(init.body);
+        const idx = combos.findIndex((c) => c.productId === id);
+        combos[idx] = { ...combos[idx], ...body };
+        return { ok: true, json: async () => ({ data: combos[idx] }) };
+      }
+      return { ok: false, status: 404, json: async () => ({ error: { message: 'Not found' } }) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const user = userEvent.setup();
+    renderCombosPage();
+
+    const firstRow = (await screen.findByText('Combo Đơn')).closest('tr');
+    await user.click(within(firstRow).getByRole('button', { name: 'Sửa' }));
+    const dialog = await screen.findByRole('dialog');
+    const nameInput = within(dialog).getByLabelText(/Tên combo/i);
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Combo Đơn Premium');
+    const priceInput = within(dialog).getByLabelText(/Giá bán/i);
+    await user.clear(priceInput);
+    await user.type(priceInput, '89000');
+    await user.click(within(dialog).getByRole('button', { name: /Lưu Combo/i }));
+
+    expect(await screen.findByText('Combo Đơn Premium')).toBeTruthy();
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/admin/products/ffffffff-ffff-4fff-8fff-fffffffffff1',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: expect.stringContaining('"priceVnd":89000'),
+        }),
+      );
+    });
+
+    await user.selectOptions(screen.getByLabelText('Trạng thái bán'), 'false');
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes('isActive=false'))).toBe(true);
+    });
+    expect(screen.getByText('Combo Tạm Ngưng')).toBeTruthy();
+    expect(screen.queryByText('Combo Đơn Premium')).toBeNull();
+
+    await user.type(screen.getByLabelText('Tìm kiếm combo'), 'Tạm');
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes('q=T%E1%BA%A1m') && String(u).includes('isActive=false'))).toBe(true);
+    });
   });
 });
