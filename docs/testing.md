@@ -221,7 +221,9 @@ Kết quả kiểm thử chi tiết được lưu tại:
 
 Các file log, ảnh chụp và kết quả test nằm trong `docs/evidence/S-03/`.
 
-**Phần chưa hoàn thiện:** Full Cinema/Room management, RBAC/cinema scope, Booking/Payment integration và các chức năng Ticket/Check-in.
+**Cập nhật Role A (2026-12-04, `main` `4571037`):** Cinema/Room/Seat, RBAC và phạm vi rạp đã được tích hợp. Luồng Admin tạo Cinema, Room, Seat, Movie, Showtime kèm giá, rồi Guest xem, kèm kiểm tra 401/403 và phạm vi Manager, được kiểm bởi `backend/tests/integration/s03.core-flow-check.mjs` (PostgreSQL integration 41/41). Chi tiết và giới hạn: `docs/evidence/S-03/role-a/README.md`.
+
+**Phần chưa hoàn thiện:** Booking/Payment integration và các chức năng Ticket/Check-in (thuộc S-04), nghiệm thu OpenAPI từng endpoint, kiểm thử trên cloud.
 
 S-03 chỉ được đánh dấu Done khi toàn bộ Acceptance Criteria trong Issue #45 được nghiệm thu.
 
