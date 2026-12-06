@@ -425,3 +425,15 @@ The V4 local-verification gate above is complete on merge commit `595a63980beaf9
 - Dùng Tab và Enter để tìm kiếm và truy cập liên kết. Kiểm tra văn bản chứa HTML hiển thị nguyên dạng, giao diện không có nút quản trị và tên hoặc địa chỉ dài xuống dòng ở chiều rộng 360 px.
 
 Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đạt; `npx vitest run` 170/170 (thêm 16 test, trước là 154); `npm run build` thành công. Kiểm tra độ nhạy: đổi tên tham số `cinemaId` của liên kết hoặc bỏ việc về trang 1 khi tìm kiếm thì test tương ứng fail, đã khôi phục. Chạy với backend và PostgreSQL 17 thật (14 rạp, 2 trang) bằng Chrome headless: 29/31 kiểm tra đạt ở lần chạy đầu. Một kiểm tra lỗi do script đếm trước khi danh sách tải xong (kiểm tra lại đúng cách: đạt, 9 thẻ). Một kiểm tra lỗi thật nằm ngoài A-10: ô lọc "Cụm rạp" ở `/movies` chỉ có 10 rạp đầu, nên rạp từ thứ 11 trở đi hiển thị "Tất cả rạp" (code của Role B, issue follow-up #115). Chi tiết, ảnh 360/768/1280 và giới hạn: [docs/evidence/A-10](evidence/A-10/README.md).
+
+### A-11 / #111 — Khôi phục phiên
+
+- Cookie còn hiệu lực và UUID hợp lệ khôi phục phiên sau khi tải lại, kể cả với React StrictMode.
+- Thiếu UUID hoặc UUID không hợp lệ đưa ứng dụng về Guest ngay, không gọi API. UUID không hợp lệ bị xóa.
+- Cookie hết hạn, bị thu hồi hoặc lỗi tải hồ sơ khiến ứng dụng xóa UUID và trở về Guest mà không thử lại.
+- Đăng nhập trong lúc khôi phục ưu tiên phiên mới. Đăng xuất hủy kết quả khôi phục, xóa UUID và dọn bộ nhớ đệm truy vấn.
+- Khi làm mới định kỳ thất bại và phiên bị hủy, UUID cũng bị xóa.
+- Sau khi đăng nhập hoặc khôi phục, sessionStorage chỉ chứa UUID tài khoản và cả hai loại bộ nhớ trình duyệt đều không chứa access token.
+- Trang được bảo vệ hiển thị trạng thái chờ khi khôi phục. Nếu phiên hợp lệ, URL vẫn giữ nguyên. Nếu trở về Guest, trang đăng nhập nhận đường dẫn ban đầu qua `state.from`.
+
+Kết quả (local, ngày 2026-12-06): trên `main` `b0d033c` cộng mã khôi phục phiên, frontend lint đạt; `npx vitest run` 181/181 (thêm 11 test, trước là 170); `npm run build` thành công. Chạy với backend và PostgreSQL 17 thật bằng Chrome headless (trên `main` `92900f6` cộng mã khôi phục phiên, chưa chạy lại sau khi cập nhật `main`): 20/20 kiểm tra đạt, gồm reload giữ phiên với đúng một lần refresh, cookie hết hạn về Guest không lặp request, hai tab reload cùng lúc không làm hỏng chuỗi xoay vòng, và không có token trong `sessionStorage`/`localStorage`. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/session-recovery](evidence/A-11/session-recovery/README.md).
