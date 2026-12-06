@@ -54,15 +54,154 @@ tiếp theo retry; không đảo trạng thái hủy/refund.
   cho hủy và gửi trực tiếp tới cancellation endpoint. 202 vẫn giữ QR hợp lệ và thông báo
   "đang chờ"; giao diện chỉ bỏ QR sau phản hồi 200 đã xác nhận refund.
 
-## Tài liệu bàn giao Google Docs
+## Nội dung cập nhật Google Docs
 
-Nội dung cần cập nhật:
+Copy phần dưới đây vào cuối tab tương ứng. Không ghi PASS cho PostgreSQL/Playwright/
+Mailpit cho đến khi có evidence thật.
 
-- **Tab 04 – Authentication & Security:** ownership, Guest OTP, no-store, rate limits.
-- **Tab 06 – Booking & Payment Flow:** 120-minute policy, durable intent, refund outcomes.
-- **Tab 07 – Ticketing & Check-in:** shared lock order, Ticket/Seat cancellation race.
-- **Tab 08 – Testing & Coverage:** các case và kết quả trong `docs/testing.md`.
-- **Tab 11 – Git History & Contributions:** PR, các issue liên quan và commit cuối.
+### Tab 04 — Authentication & Security
+
+#### C-10 — Phân quyền Customer/Guest khi hủy booking
+
+- Endpoint: `POST /api/v1/bookings/:id/cancel`; mọi response áp dụng
+  `Cache-Control: no-store`.
+- **Customer:** bắt buộc Bearer JWT. Backend xác minh trực tiếp
+  `bookings.user_id = authenticated userId`; không tin booking ID client gửi làm
+  bằng chứng sở hữu. JWT sai/hết hạn trả `401`.
+- **Guest:** chỉ hủy được booking có `user_id IS NULL`. Client gửi trực tiếp
+  `{ lookupId, code }`; `referenceCode` hoặc email đơn lẻ không cấp quyền.
+- Guest OTP tái sử dụng hợp đồng D-06: challenge phải khớp booking và
+  `guest_email`, dùng HMAC-SHA256/constant-time comparison, tối đa 5 lần thử,
+  chưa dùng và chưa hết hạn. OTP sai vẫn được ghi bền vững trong DB.
+- OTP hợp lệ chỉ được tiêu thụ cùng transaction tạo cancellation intent. OTP đã dùng
+  cho `/tickets/lookup/verify` không thể tái sử dụng để hủy.
+- Rate limit: 25 lần xác minh/IP và 7 lần/challenge trong 15 phút; key lưu dưới dạng
+  HMAC hash, không lưu IP/email thô.
+- Các mã lỗi bảo mật chính: `400 VALIDATION_ERROR`/`INVALID_OR_EXPIRED_CODE`,
+  `403 INVALID_BOOKING_ACCESS`, `429 RATE_LIMITED`, `503 CANCELLATION_UNAVAILABLE`.
+- Không ghi log body, OTP, JWT, internal key hoặc payment provider response thô.
+
+### Tab 06 — Booking & Payment Flow
+
+#### C-10 — Customer/Guest Cancellation và Idempotent Refund
+
+**Điều kiện hủy**
+
+- Booking phải `confirmed`.
+- Mọi Ticket của booking phải `valid`; Ticket `used` hoặc `cancelled` bị từ chối.
+- Suất chiếu còn ít nhất 120 phút: nhỏ hơn 120 phút trả
+  `422 CANCELLATION_TOO_CLOSE`.
+- Chính sách hiện tại hoàn 100% số tiền booking, không áp dụng rule mới ngoài hợp
+  đồng đã thống nhất.
+
+**Luồng xử lý**
+
+1. Khóa Booking, kiểm tra quyền/OTP/policy và khóa Ticket theo `ticket.id`.
+2. Lưu durable cancellation intent trước network call với
+   `refund:<paymentId>` là idempotency key ổn định.
+3. Commit transaction rồi gọi
+   `POST /internal/v1/payments/refund` ngoài transaction.
+4. Timeout/lost response/HTTP chưa xác định giữ intent `refund_pending` và trả
+   `202`; không suy luận refund thất bại.
+5. Retry/reconciliation luôn dùng cùng key. Payment Service chịu trách nhiệm không
+   tạo refund thứ hai.
+6. Chỉ explicit `422 REFUND_FAILED` chuyển intent sang terminal `failed`; Booking
+   `confirmed`, Payment `succeeded`, Ticket `valid`, Seat `sold`.
+7. Chỉ sau khi refund được xác nhận mới khóa lại Booking → Ticket → Seat và commit
+   Booking `cancelled`, Ticket `cancelled`, Seat `available`, intent `completed`.
+
+**Response**
+
+- `202 refund_pending`: chưa hủy Booking/giải phóng ghế; UI không báo thành công.
+- `200 cancelled`: refund đã được xác nhận, Core resources đã hoàn tất atomically.
+
+**Data ownership**
+
+Payment Service là service sở hữu bảng `payments` và commit `payments.refunded`
+trước phản hồi. Core không sửa trực tiếp Payment-owned state trong transaction hoàn
+tất cancellation.
+
+### Tab 07 — Ticketing & Check-in
+
+#### C-10 — Tích hợp Cancellation Guard với D-07
+
+- Cancellation và Check-in dùng cùng thứ tự khóa: **Booking trước, sau đó Ticket
+  theo `ticket.id` tăng dần**.
+- Không sử dụng trạng thái Ticket đọc trước lock để quyết định; service đọc lại
+  trạng thái sau khi lấy lock.
+- Nếu cancellation thắng: intent `refund_pending`/`refunded` chặn check-in bằng
+  `409 CANCELLATION_IN_PROGRESS`.
+- Nếu check-in thắng: Ticket chuyển `valid -> used`; cancellation sau đó trả
+  `409 TICKET_ALREADY_CHECKED_IN`, không tạo intent.
+- Intent `failed` không chặn check-in vì refund đã được provider từ chối dứt khoát.
+- Intent `completed` không thể check-in qua Booking/Ticket đã `cancelled`.
+- Completion hủy mọi Ticket hợp lệ và giải phóng đúng các `showtime_seats` thuộc
+  booking. Không tạo ticket mới/duplicate và không để cùng một Ticket vừa `used`
+  vừa `cancelled`.
+- Guest lookup/QR rotation không tự động bỏ guard; guard chỉ thuộc check-in và
+  cancellation transaction theo D-07 contract.
+
+#### Notification sau cancellation
+
+- Chỉ gửi sau khi completion transaction thành công.
+- Durable notification key: `cancellation:<intentId>`.
+- Gửi `Idempotency-Key: cancellation:<intentId>` tới Notification Service; local
+  SMTP fallback dùng cùng stable Message-ID.
+- SMTP/Notification lỗi không đổi trạng thái cancellation/refund; intent giữ
+  notification `pending` để retry.
+
+### Tab 08 — Testing & Coverage
+
+#### C-10 — Ma trận kiểm thử và evidence
+
+| Phạm vi | Kết quả hiện tại |
+|---|---|
+| Customer hủy booking của mình | Có unit/route coverage; PostgreSQL scenario đã bổ sung |
+| Customer hủy booking của người khác | Có test contract `403 INVALID_BOOKING_ACCESS` |
+| Guest OTP đúng/sai/hết hạn/đã dùng | Có service/integration scenario và policy test |
+| Trước 120 phút / dưới 120 phút | Có integration scenario |
+| Ticket đã check-in | Có integration scenario |
+| Request lặp/concurrent cancellation | Có integration scenario dùng cùng refund key |
+| Cancellation vs Staff check-in | Có PostgreSQL concurrency test: đúng một bên thắng |
+| Refund success/pending/failure | Có unit/integration scenario |
+| Lost response | Giữ `refund_pending`, retry cùng idempotency key |
+| Booking/Payment/Ticket/Seat consistency | Có integration assertion |
+| Notification/Mailpit | Implementation có retry/outbox; Mailpit chưa chạy trong environment này |
+| Playwright E2E | Chưa chạy |
+
+**Evidence đã chạy**
+
+- Backend Vitest: **375/375 PASS**.
+- Frontend Vitest: **181/181 PASS**.
+- Backend lint: **0 errors**, 3 warnings có sẵn trong `backend/coverage/`.
+- Frontend lint: **PASS**.
+- Frontend production build: **PASS**.
+
+**Chưa được kết luận PASS**
+
+- PostgreSQL integration chưa thực thi vì workspace hiện tại không có
+  `TEST_DATABASE_URL` và Docker daemon không khả dụng.
+- Playwright Customer/Guest E2E và Mailpit receipt chưa thực thi.
+- File kiểm thử đã tạo:
+  `backend/tests/integration/booking.cancellation-check.mjs`.
+
+### Tab 11 — Git History & Contributions
+
+#### C-10 — Booking Cancellation with Idempotent Refund
+
+- **Issue:** #120.
+- **Branch:** `feat/C-10-booking-cancellation-refund`.
+- **Commit title đề xuất:**
+  `feat(C-10): implement idempotent booking cancellation and refund`
+- **PR title đề xuất:**
+  `feat(C-10): implement customer and guest booking cancellation with idempotent refund`
+- **Dependencies/related:** #27, #28, #29, #31, #32, #37, #38, #39, #41, #42, #46.
+- **Phạm vi đóng góp:** backend cancellation API/service, refund client, notification
+  retry state, migration, regression/integration tests, Customer/Guest UI, OpenAPI,
+  API Contract, Database/Deployment/Testing docs.
+- **Trạng thái Git:** implementation đã thay đổi trên working tree; theo yêu cầu
+  issue, phiên làm việc này **không commit/push**.
+- **PR status:** chưa tạo; nội dung PR template đã được chuẩn bị trong cuộc bàn giao.
 
 ## Kết quả validation
 

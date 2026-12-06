@@ -141,6 +141,7 @@ Booking/Payment, tích hợp A-07 trên cloud, E2E và triển khai production c
 ## Project Documentation
 
 - [Google Docs – Cinema Booking Project Website](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing)
+- [C-10 Google Docs handoff — Tabs 04, 06, 07, 08, 11](docs/c10-booking-cancellation.md#nội-dung-cập-nhật-google-docs)
 
 ## D-09 — Security hardening
 
