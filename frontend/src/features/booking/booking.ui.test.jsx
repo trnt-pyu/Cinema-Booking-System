@@ -37,7 +37,7 @@ function renderFlow(path = '/booking/checkout?showtimeId=showtime-1') {
 
 beforeEach(() => {
   window.sessionStorage.clear();
-  mockUseAuth.mockReturnValue({ user: null, token: null });
+  mockUseAuth.mockReturnValue({ user: null, token: null, status: 'guest' });
   getShowtimeSeats.mockResolvedValue(seats);
   getProducts.mockResolvedValue([{ productId: 'combo-1', name: 'Combo bắp nước', priceVnd: 85000 }]);
   createBooking.mockResolvedValue({
@@ -328,6 +328,30 @@ describe('Booking and payment UI', () => {
     expect(screen.queryByRole('heading', { name: 'Thanh toán giả lập' })).toBeNull();
     expect(screen.queryByText('BK-AUTH')).toBeNull();
     expect(screen.queryByText('440.000')).toBeNull();
+    expect(processPayment).not.toHaveBeenCalled();
+  });
+
+  it('keeps restored Customer metadata hidden while the shared auth lifecycle is restoring', async () => {
+    mockUseAuth.mockReturnValue({ user: null, token: null, status: 'restoring' });
+    window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+      booking: {
+        bookingId: 'booking-restoring',
+        customerUserId: 'customer-1',
+        referenceCode: 'BK-RESTORING',
+        status: 'pending',
+        totalAmountVnd: 440000,
+        holdExpiresAt: new Date(Date.now() + 300000).toISOString(),
+        guestCheckoutToken: null,
+        paymentIdempotencyKey: '77777777-7777-4777-8777-777777777777',
+      },
+    }));
+
+    renderFlow();
+
+    expect(await screen.findByText('Đang khôi phục phiên Customer...')).toBeTruthy();
+    expect(screen.queryByText('BK-RESTORING')).toBeNull();
+    expect(screen.queryByText('440.000')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Đăng nhập để tiếp tục' })).toBeNull();
     expect(processPayment).not.toHaveBeenCalled();
   });
 

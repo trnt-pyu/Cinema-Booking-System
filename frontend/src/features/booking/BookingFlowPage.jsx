@@ -365,7 +365,10 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken }) {
   );
 }
 
-function PaymentAuthorizationGate() {
+function PaymentAuthorizationGate({ restoring }) {
+  if (restoring) {
+    return <LoadingState message="Đang khôi phục phiên Customer..." />;
+  }
   return (
     <Card className="mx-auto max-w-xl">
       <CardHeader>
@@ -389,7 +392,7 @@ function PaymentAuthorizationGate() {
 export function BookingFlowPage() {
   const [params] = useSearchParams();
   const showtimeId = params.get('showtimeId');
-  const { user, token } = useAuth();
+  const { user, token, status } = useAuth();
   const customer = user?.role === 'customer' ? user : null;
   const customerToken = customer ? token : null;
   const queryClient = useQueryClient();
@@ -603,7 +606,7 @@ export function BookingFlowPage() {
     && customer?.id === state.booking.customerUserId
     && Boolean(customerToken);
   if (privateCustomerBooking && !paymentOwnerVerified) {
-    return <PaymentAuthorizationGate />;
+    return <PaymentAuthorizationGate restoring={status === 'restoring'} />;
   }
   if (state.step === 'result') return <PaymentResultPage booking={state.booking} payment={state.payment} />;
 
