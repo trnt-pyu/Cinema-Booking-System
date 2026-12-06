@@ -1,0 +1,16 @@
+D09 STEP 11 PINNED D08 LOCAL VERIFICATION
+Tested tree: 8fbf5236ad6a6ee187846349b8787ece64e5763f
+D08: c59800061ccb1b8cfa920d29455c01baf937f0f9
+Main baseline: 6b820aeae569f4bead49c3a02ee20e29a4e4fa9f
+C06 baseline: 7ee7d69d9e22f24a7837cb24fa417daf0dec9a40
+A07 baseline: 0f3bf39f52ce52ec79660c09e73bace4ca72a8e9
+QA report: d09-d08-qa-ac92e06e82cf.txt
+QA SHA256: 63a6559ea4240c5c16bc1ddb9429a7ca2b488c68a0de504644fb34ac29c48d58
+Console report: d09-d08-console-ac92e06e82cf.txt
+Console SHA256: 8899fbdea5912ded481c9d1a5cfea170fcb86a4ef866feefc0f59204903ac821
+PASS: D08 smoke 29/29 x 3.
+PASS: Actual internal Payment callback blocked.
+PASS: D08 database review and cleanup.
+PASS: Three original staged trees preserved.
+PASS: PINNED D08 LOCAL QA COMPLETE.
+Latest dependencies, HTTPS deployment and reviewer approval not verified.

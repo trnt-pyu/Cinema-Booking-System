@@ -1,0 +1,98 @@
+UTC: 2026-12-04T07:28:50.870Z
+Tested tree: 14b5afa2681a244e61c6c119a0c5418763d657b1
+Main: 457103764998ad9b32747b1a88afa608d3d72586
+PR: 5251c7cb09be8da8974e4efdc032536e2b57ed29
+
+=== PostgreSQL readiness ===
+
+PASS: PostgreSQL readiness
+
+=== Locked dependencies, lint and focused security ===
+added 310 packages in 15s
+
+> cinema-backend@0.1.0 lint
+> eslint .
+
+
+> cinema-backend@0.1.0 test:d09
+> vitest run tests/d09-security.test.js tests/d09-hmac.test.js tests/d09-proxy.test.js tests/d09-review-v2.test.js
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/src/backend[39m
+
+ [32m✓[39m tests/d09-hmac.test.js [2m([22m[2m14 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m tests/d09-review-v2.test.js [2m([22m[2m8 tests[22m[2m)[22m[32m 198[2mms[22m[39m
+ [32m✓[39m tests/d09-security.test.js [2m([22m[2m11 tests[22m[2m)[22m[32m 227[2mms[22m[39m
+ [32m✓[39m tests/d09-proxy.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 167[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m36 passed[39m[22m[90m (36)[39m
+[2m   Start at [22m 07:29:19
+[2m   Duration [22m 10.88s[2m (transform 2.35s, setup 0ms, import 22.55s, tests 618ms, environment 1ms)[22m
+
+
+> cinema-backend@0.1.0 test:ci
+> vitest run tests/d08.helmet.test.js tests/auth.security.test.js tests/auth.cors.test.js
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/src/backend[39m
+
+ [32m✓[39m tests/auth.security.test.js [2m([22m[2m19 tests[22m[2m)[22m[32m 128[2mms[22m[39m
+ [32m✓[39m tests/d08.helmet.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 38[2mms[22m[39m
+ [32m✓[39m tests/auth.cors.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 72[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+[2m      Tests [22m [1m[32m26 passed[39m[22m[90m (26)[39m
+[2m   Start at [22m 07:29:32
+[2m   Duration [22m 8.11s[2m (transform 1.96s, setup 0ms, import 17.65s, tests 237ms, environment 1ms)[22m
+
+
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+PASS: Locked dependencies, lint and focused security
+
+=== Migrations and replay regression ===
+> cinema-backend@0.1.0 db:migrate
+> knex migrate:latest --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+Using environment: development
+Batch 1 run: 12 migrations
+
+> cinema-backend@0.1.0 test:d09:integration
+> node --test tests/integration/d09-replay-check.mjs
+
+TAP version 13
+# Subtest: D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+ok 1 - D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+  ---
+  duration_ms: 944.853629
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4770.827643
+
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+PASS: Migrations and replay regression
+
+=== OpenAPI syntax and rate limit references ===
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+PASS: OpenAPI syntax and rate limit references
+PASS: PR98 V2 targeted QA. Full CI and C06 compatibility pending.
+Disposable DB cleanup: exit 0
+Disposable network cleanup: exit 0

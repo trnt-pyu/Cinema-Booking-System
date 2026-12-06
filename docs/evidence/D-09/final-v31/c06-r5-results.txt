@@ -1,0 +1,301 @@
+Selected verbatim result lines from uploaded local QA report (ANSI stripped; not complete raw log).
+Source ZIP: PR98-D09-V31-C06-IsolatedQA-R5-20261205-020411-821.zip
+
+=== Repair all three reviewed duplicate HTTP responses (429/503) ===
+PASS: all 624 tracked files match repaired integrated Git tree before runtime QA.
+=== Integrated OpenAPI strict YAML and contract audit ===
+PASS: strict YAML, local refs, union of 62 operations, D09 response codes retained
+AUDIT GAP: DELETE /api/v1/bookings/{id}/hold missing ['415', '429']
+PASS: R5 Core JWT fixture configured; one test-only line added, all production files unchanged.
+R5 integrated QA tree: 06e83b1a86016e7242255c0ccaeb829ae90c6a6f
+=== Disposable PostgreSQL readiness ===
+=== Locked dependencies, backend lint and all unit tests ===
+ Test Files  37 passed (37)
+      Tests  331 passed (331)
+=== Official C06 callback route, raw HMAC and Request ID audit (no DB) ===
+# CORRELATION AUDIT: {"paymentHealthLocallyGeneratedId":false,"outboundPaymentResultIdPresent":false,"outboundPaymentAccessIdPresent":false,"coreLocalIdsValid":true}
+# NOTE: local Core Request ID verified; no end-to-end correlation PASS is inferred.
+# Subtest: actual C06 router verifies raw HMAC before parsing; Core logs safe local IDs
+ok 1 - actual C06 router verifies raw HMAC before parsing; Core logs safe local IDs
+# tests 1
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+=== Fresh migrations and idempotency ===
+=== Focused C06 payment and D09 replay PostgreSQL integration ===
+# Subtest: D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+ok 1 - D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+# Subtest: D-09 receipt retention index is present without changing the replay key
+ok 2 - D-09 receipt retention index is present without changing the replay key
+# Subtest: C-06/D-05: trusted payment result confirms or cancels Booking atomically with Tickets
+    # Subtest: payment amount must match both persisted Payment and Booking totals
+    ok 1 - payment amount must match both persisted Payment and Booking totals
+    # Subtest: successful payment sells held seats and issues a QR Ticket
+    ok 2 - successful payment sells held seats and issues a QR Ticket
+    # Subtest: a reused Event ID with a conflicting payload is rejected
+    ok 3 - a reused Event ID with a conflicting payload is rejected
+    # Subtest: an invalid internal HMAC signature is rejected before database mutation
+    ok 4 - an invalid internal HMAC signature is rejected before database mutation
+    # Subtest: a repeated successful callback is acknowledged by the D-09 replay receipt
+    ok 5 - a repeated successful callback is acknowledged by the D-09 replay receipt
+    # Subtest: a new Payment Event ID cannot reconfirm an already confirmed Booking
+    ok 6 - a new Payment Event ID cannot reconfirm an already confirmed Booking
+    # Subtest: failed payment cancels the Booking, releases held seats, and issues no Ticket
+    ok 7 - failed payment cancels the Booking, releases held seats, and issues no Ticket
+    # Subtest: expired hold rejects successful confirmation and creates no Ticket
+    ok 8 - expired hold rejects successful confirmation and creates no Ticket
+    # Subtest: failed payment is terminally acknowledged after Booking expiry
+    ok 9 - failed payment is terminally acknowledged after Booking expiry
+    # Subtest: concurrent callbacks consume one D-09 receipt and issue one Ticket
+    ok 10 - concurrent callbacks consume one D-09 receipt and issue one Ticket
+ok 3 - C-06/D-05: trusted payment result confirms or cancels Booking atomically with Tickets
+# Subtest: C-06: simulator ownership, idempotency and Ticket integration
+    # Subtest: successful payment confirms booking and issues one Ticket
+    ok 1 - successful payment confirms booking and issues one Ticket
+    # Subtest: failed simulation cancels the booking and releases seats without Tickets
+    ok 2 - failed simulation cancels the booking and releases seats without Tickets
+    # Subtest: internal refund is idempotent and reuses refund:<paymentId>
+    ok 3 - internal refund is idempotent and reuses refund:<paymentId>
+    # Subtest: failed Payment completes its outbox when the Booking expired before confirmation
+    ok 4 - failed Payment completes its outbox when the Booking expired before confirmation
+    # Subtest: expired hold cannot be paid or confirmed
+    ok 5 - expired hold cannot be paid or confirmed
+    # Subtest: hold expiring after simulated capture is compensated as refunded
+    ok 6 - hold expiring after simulated capture is compensated as refunded
+    # Subtest: owner release racing confirmation is compensated as refunded
+    ok 7 - owner release racing confirmation is compensated as refunded
+    # Subtest: durable reconciliation confirms a payment after a Core outage without client retry
+    ok 8 - durable reconciliation confirms a payment after a Core outage without client retry
+    # Subtest: lost callback response replays the event without another Payment or Ticket
+    ok 9 - lost callback response replays the event without another Payment or Ticket
+    # Subtest: same idempotency key sent concurrently creates one Payment and one Ticket
+    ok 10 - same idempotency key sent concurrently creates one Payment and one Ticket
+    # Subtest: idempotency key cannot be reused for a different booking
+    ok 11 - idempotency key cannot be reused for a different booking
+    # Subtest: customer cannot pay a booking owned by another account
+    ok 12 - customer cannot pay a booking owned by another account
+    # Subtest: a stale customer token is rejected after the live account role changes
+    ok 13 - a stale customer token is rejected after the live account role changes
+    # Subtest: a stale customer token is rejected after authorization version changes
+    ok 14 - a stale customer token is rejected after authorization version changes
+    # Subtest: guest capability is booking-scoped and can process a guest booking
+    ok 15 - guest capability is booking-scoped and can process a guest booking
+    # Subtest: customer can read only an owned booking payment result
+    ok 16 - customer can read only an owned booking payment result
+ok 4 - C-06: simulator ownership, idempotency and Ticket integration
+# tests 30
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+=== Fresh DB full registered integration (21 files) ===
+# Subtest: A-07 + D-07: live assignments, role change and check-in
+ok 1 - A-07 + D-07: live assignments, role change and check-in
+# Subtest: A-07 assignments, forged scopes and revoked roles
+ok 2 - A-07 assignments, forged scopes and revoked roles
+# Subtest: A-07 scopes reports, showtime updates and prices to live assignments
+ok 3 - A-07 scopes reports, showtime updates and prices to live assignments
+# Subtest: A-08 secret leakage, injection and stored XSS on PostgreSQL
+    # Subtest: auth and user responses expose no secrets and storage holds only hashes
+    ok 1 - auth and user responses expose no secrets and storage holds only hashes
+    # Subtest: injection payloads are treated as data
+    ok 2 - injection payloads are treated as data
+    # Subtest: stored markup is returned as inert JSON
+    ok 3 - stored markup is returned as inert JSON
+ok 4 - A-08 secret leakage, injection and stored XSS on PostgreSQL
+# Subtest: A-03 register -> verify -> login -> refresh -> logout on PostgreSQL
+ok 5 - A-03 register -> verify -> login -> refresh -> logout on PostgreSQL
+# Subtest: registration rolls back user and verification token when email delivery fails
+ok 6 - registration rolls back user and verification token when email delivery fails
+# Subtest: A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL
+ok 7 - A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL
+# Subtest: C-01: constraints, legacy sold migration, idempotency, FK and rollback
+ok 8 - C-01: constraints, legacy sold migration, idempotency, FK and rollback
+# Subtest: C-05: product catalog, guest/customer booking and server-calculated snapshots
+    # Subtest: product price migration accepts existing valid data and blocks negative prices
+    ok 1 - product price migration accepts existing valid data and blocks negative prices
+ok 9 - C-05: product catalog, guest/customer booking and server-calculated snapshots
+# Subtest: C-04: atomic seat hold concurrency and lifecycle on PostgreSQL
+    # Subtest: only one of two concurrent requests can hold the same seat
+    ok 1 - only one of two concurrent requests can hold the same seat
+    # Subtest: multi-seat hold is all-or-nothing when one seat is sold
+    ok 2 - multi-seat hold is all-or-nothing when one seat is sold
+    # Subtest: caps active holds at 20 seats per Guest email
+    ok 3 - caps active holds at 20 seats per Guest email
+    # Subtest: a held seat prevents holding any other seat in the request
+    ok 4 - a held seat prevents holding any other seat in the request
+    # Subtest: expired holds are released and rebooking succeeds
+    ok 5 - expired holds are released and rebooking succeeds
+    # Subtest: only the guest capability owner can cancel a hold
+    ok 6 - only the guest capability owner can cancel a hold
+    # Subtest: rejects invalid guest capabilities and invalid Bearer without guest fallback
+    ok 7 - rejects invalid guest capabilities and invalid Bearer without guest fallback
+    # Subtest: expired release and replay retain pending state until successful rebooking
+    ok 8 - expired release and replay retain pending state until successful rebooking
+    # Subtest: duplicate requests replay and conflicting requests reject
+    ok 9 - duplicate requests replay and conflicting requests reject
+    # Subtest: enforces current customer role, verification and user lookup state
+    ok 10 - enforces current customer role, verification and user lookup state
+    # Subtest: rejects restored-role tokens when A-07 authorization version is present
+    ok 11 - rejects restored-role tokens when A-07 authorization version is present
+    # Subtest: optional auth allows Guest only without Authorization and rejects wrong roles
+    ok 12 - optional auth allows Guest only without Authorization and rejects wrong roles
+    # Subtest: enforces shared live authorization on create and release without mutating holds
+    ok 13 - enforces shared live authorization on create and release without mutating holds
+    # Subtest: returns 503 without guest fallback when authorization database fails
+    ok 14 - returns 503 without guest fallback when authorization database fails
+    # Subtest: guest capability cannot release a customer booking
+    ok 15 - guest capability cannot release a customer booking
+    # Subtest: rejects duplicate combos and invalid booking amounts
+    ok 16 - rejects duplicate combos and invalid booking amounts
+    # Subtest: uses the committed seat price while a concurrent update waits
+    ok 17 - uses the committed seat price while a concurrent update waits
+    # Subtest: validation failure rolls back the entire transaction
+    ok 18 - validation failure rolls back the entire transaction
+    # Subtest: failure after writing the booking and holds rolls back all writes
+    ok 19 - failure after writing the booking and holds rolls back all writes
+ok 10 - C-04: atomic seat hold concurrency and lifecycle on PostgreSQL
+# Subtest: C-03: seat availability API exposes real states without mutating expired holds
+ok 11 - C-03: seat availability API exposes real states without mutating expired holds
+# Subtest: C-02: cancellation intent helper distinguishes blocking and terminal states
+ok 12 - C-02: cancellation intent helper distinguishes blocking and terminal states
+# Subtest: A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL
+ok 13 - A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL
+# Subtest: D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+ok 14 - D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+# Subtest: D-09 receipt retention index is present without changing the replay key
+ok 15 - D-09 receipt retention index is present without changing the replay key
+# Subtest: C-06/D-05: trusted payment result confirms or cancels Booking atomically with Tickets
+    # Subtest: payment amount must match both persisted Payment and Booking totals
+    ok 1 - payment amount must match both persisted Payment and Booking totals
+    # Subtest: successful payment sells held seats and issues a QR Ticket
+    ok 2 - successful payment sells held seats and issues a QR Ticket
+    # Subtest: a reused Event ID with a conflicting payload is rejected
+    ok 3 - a reused Event ID with a conflicting payload is rejected
+    # Subtest: an invalid internal HMAC signature is rejected before database mutation
+    ok 4 - an invalid internal HMAC signature is rejected before database mutation
+    # Subtest: a repeated successful callback is acknowledged by the D-09 replay receipt
+    ok 5 - a repeated successful callback is acknowledged by the D-09 replay receipt
+    # Subtest: a new Payment Event ID cannot reconfirm an already confirmed Booking
+    ok 6 - a new Payment Event ID cannot reconfirm an already confirmed Booking
+    # Subtest: failed payment cancels the Booking, releases held seats, and issues no Ticket
+    ok 7 - failed payment cancels the Booking, releases held seats, and issues no Ticket
+    # Subtest: expired hold rejects successful confirmation and creates no Ticket
+    ok 8 - expired hold rejects successful confirmation and creates no Ticket
+    # Subtest: failed payment is terminally acknowledged after Booking expiry
+    ok 9 - failed payment is terminally acknowledged after Booking expiry
+    # Subtest: concurrent callbacks consume one D-09 receipt and issue one Ticket
+    ok 10 - concurrent callbacks consume one D-09 receipt and issue one Ticket
+ok 16 - C-06/D-05: trusted payment result confirms or cancels Booking atomically with Tickets
+# Subtest: C-06: simulator ownership, idempotency and Ticket integration
+    # Subtest: successful payment confirms booking and issues one Ticket
+    ok 1 - successful payment confirms booking and issues one Ticket
+    # Subtest: failed simulation cancels the booking and releases seats without Tickets
+    ok 2 - failed simulation cancels the booking and releases seats without Tickets
+    # Subtest: internal refund is idempotent and reuses refund:<paymentId>
+    ok 3 - internal refund is idempotent and reuses refund:<paymentId>
+    # Subtest: failed Payment completes its outbox when the Booking expired before confirmation
+    ok 4 - failed Payment completes its outbox when the Booking expired before confirmation
+    # Subtest: expired hold cannot be paid or confirmed
+    ok 5 - expired hold cannot be paid or confirmed
+    # Subtest: hold expiring after simulated capture is compensated as refunded
+    ok 6 - hold expiring after simulated capture is compensated as refunded
+    # Subtest: owner release racing confirmation is compensated as refunded
+    ok 7 - owner release racing confirmation is compensated as refunded
+    # Subtest: durable reconciliation confirms a payment after a Core outage without client retry
+    ok 8 - durable reconciliation confirms a payment after a Core outage without client retry
+    # Subtest: lost callback response replays the event without another Payment or Ticket
+    ok 9 - lost callback response replays the event without another Payment or Ticket
+    # Subtest: same idempotency key sent concurrently creates one Payment and one Ticket
+    ok 10 - same idempotency key sent concurrently creates one Payment and one Ticket
+    # Subtest: idempotency key cannot be reused for a different booking
+    ok 11 - idempotency key cannot be reused for a different booking
+    # Subtest: customer cannot pay a booking owned by another account
+    ok 12 - customer cannot pay a booking owned by another account
+    # Subtest: a stale customer token is rejected after the live account role changes
+    ok 13 - a stale customer token is rejected after the live account role changes
+    # Subtest: a stale customer token is rejected after authorization version changes
+    ok 14 - a stale customer token is rejected after authorization version changes
+    # Subtest: guest capability is booking-scoped and can process a guest booking
+    ok 15 - guest capability is booking-scoped and can process a guest booking
+    # Subtest: customer can read only an owned booking payment result
+    ok 16 - customer can read only an owned booking payment result
+ok 17 - C-06: simulator ownership, idempotency and Ticket integration
+# Subtest: C-03: public seat-map API scopes seats and computes active, expired, and sold status
+ok 18 - C-03: public seat-map API scopes seats and computes active, expired, and sold status
+# Subtest: Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects sold/held seats on room change
+ok 19 - Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects sold/held seats on room change
+# Subtest: D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audience
+    # Subtest: actual Staff cookie login, refresh, check-in and logout preserve authorization
+    ok 1 - actual Staff cookie login, refresh, check-in and logout preserve authorization
+    # Subtest: missing/foreign assignment and customer are denied without side effects
+    ok 2 - missing/foreign assignment and customer are denied without side effects
+    # Subtest: showtime eligibility filters selector and rejects QR/manual without mutation
+    ok 3 - showtime eligibility filters selector and rejects QR/manual without mutation
+    # Subtest: manual code succeeds, records exactly one audit, retry is 409
+    ok 4 - manual code succeeds, records exactly one audit, retry is 409
+    # Subtest: parallel QR/manual requests produce one success and one conflict
+    ok 5 - parallel QR/manual requests produce one success and one conflict
+    # Subtest: cancelled, unknown, malformed, and non-confirmed booking rejected
+    ok 6 - cancelled, unknown, malformed, and non-confirmed booking rejected
+    # Subtest: rotated QR and manual code are rejected; current QR is accepted by assigned Manager
+    ok 7 - rotated QR and manual code are rejected; current QR is accepted by assigned Manager
+    # Subtest: audience is paginated, scoped and contains no PII or QR
+    ok 8 - audience is paginated, scoped and contains no PII or QR
+    # Subtest: legacy ticket without manual hash rejects UUID and can obtain a new manual code
+    ok 9 - legacy ticket without manual hash rejects UUID and can obtain a new manual code
+    # Subtest: concurrent rotation and old manual check-in serialize on Booking lock
+    ok 10 - concurrent rotation and old manual check-in serialize on Booking lock
+    # Subtest: pending and refunded intents reject manual/QR, without leaking state to foreign staff
+    ok 11 - pending and refunded intents reject manual/QR, without leaking state to foreign staff
+    # Subtest: definitive failed refund permits valid check-in; completed cancellation does not
+    ok 12 - definitive failed refund permits valid check-in; completed cancellation does not
+    # Subtest: check-in first prevents creation of a cancellation intent for a used ticket
+    ok 13 - check-in first prevents creation of a cancellation intent for a used ticket
+    # Subtest: concurrent cancellation-intent creation and API check-in have exactly one winner
+    ok 14 - concurrent cancellation-intent creation and API check-in have exactly one winner
+    # Subtest: D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure
+    ok 15 - D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure
+    # Subtest: revoking assignment takes effect even with an existing valid JWT
+    ok 16 - revoking assignment takes effect even with an existing valid JWT
+ok 20 - D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audience
+# Subtest: D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in schema
+ok 21 - D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in schema
+# Subtest: D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+    # Subtest: confirmed Booking creates exactly one Ticket per BookingSeat
+    ok 1 - confirmed Booking creates exactly one Ticket per BookingSeat
+    # Subtest: repeated confirmation is idempotent and never exposes old QR
+    ok 2 - repeated confirmation is idempotent and never exposes old QR
+    # Subtest: pending Booking and missing Booking cannot issue Tickets
+    ok 3 - pending Booking and missing Booking cannot issue Tickets
+    # Subtest: concurrent requests serialize on the same Booking row
+    ok 4 - concurrent requests serialize on the same Booking row
+    # Subtest: invalid QR fails; authorized rotation invalidates the old token
+    ok 5 - invalid QR fails; authorized rotation invalidates the old token
+    # Subtest: outer transaction rollback removes all issued Tickets
+    ok 6 - outer transaction rollback removes all issued Tickets
+ok 22 - D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+# tests 93
+# pass 93
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+=== Fresh DB D06 independent security regression ===
+# Subtest: D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email
+ok 1 - D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email
+# tests 1
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+=== Frontend locked dependencies, lint, tests and build ===
+ Test Files  25 passed (25)
+      Tests  154 passed (154)
+PASS: all 624 tracked files preserved after runtime QA.
+PASS: C06 ISOLATED RUNTIME QA COMPLETE.
+PASS: V3.1 staged tree and V2 snapshot preserved.

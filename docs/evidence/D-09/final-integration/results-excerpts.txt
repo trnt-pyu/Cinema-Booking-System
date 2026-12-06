@@ -1,0 +1,244 @@
+Selected output lines from the original V4 local QA report; not a complete log.
+
+PASS: 7 reviewed conflicts resolved; merge parent retained; exact staged tree 0ffa377bdd96f202555ec3b8d3b29e30c7b2b857
+PASS: 633 exact Git blobs materialized without archive conversion.
+=== Strict OpenAPI and full operation audit ===
+PASS: 62 operations, strict explicit keys, local refs, limiter/media and signed callback contracts; YAML alias inherited safely.
+PASS: Strict OpenAPI and full operation audit
+=== Disposable PostgreSQL startup ===
+PASS: Disposable PostgreSQL startup
+=== Backend locked dependencies ===
+PASS: Backend locked dependencies
+=== Backend lint ===
+PASS: Backend lint
+=== All backend unit and contract tests ===
+ Test Files  39 passed (39)
+      Tests  347 passed (347)
+PASS: All backend unit and contract tests
+=== All D09 targeted suites including correlation ===
+ Test Files  7 passed (7)
+      Tests  51 passed (51)
+PASS: All D09 targeted suites including correlation
+=== Migration upgrade preserves existing receipt and replay index ===
+PASS: 19 migrations; existing receipt preserved, index unique, replay key unchanged, second migration run empty.
+PASS: Migration upgrade preserves existing receipt and replay index
+=== Fresh DB focused real Payment, signed callback, replay and correlation ===
+# Subtest: D-09 durable replay receipt and atomic rollback
+ok 1 - D-09 durable replay receipt and atomic rollback
+# Subtest: D-09 receipt retention index preserves the replay key
+ok 2 - D-09 receipt retention index preserves the replay key
+# Subtest: C-06/D-05: trusted payment result confirms or cancels Booking atomically with Tickets
+    # Subtest: payment amount must match both persisted Payment and Booking totals
+    ok 1 - payment amount must match both persisted Payment and Booking totals
+    # Subtest: successful payment sells held seats and issues a QR Ticket
+    ok 2 - successful payment sells held seats and issues a QR Ticket
+    # Subtest: an invalid internal HMAC signature is rejected before database mutation
+    ok 4 - an invalid internal HMAC signature is rejected before database mutation
+    # Subtest: a repeated successful callback is acknowledged by the D-09 replay receipt
+    ok 5 - a repeated successful callback is acknowledged by the D-09 replay receipt
+    # Subtest: a new Payment Event ID cannot reconfirm an already confirmed Booking
+    ok 6 - a new Payment Event ID cannot reconfirm an already confirmed Booking
+    # Subtest: failed payment cancels the Booking, releases held seats, and issues no Ticket
+    ok 7 - failed payment cancels the Booking, releases held seats, and issues no Ticket
+    # Subtest: failed payment is terminally acknowledged after Booking expiry
+    ok 9 - failed payment is terminally acknowledged after Booking expiry
+    # Subtest: concurrent callbacks consume one D-09 receipt and issue one Ticket
+    ok 10 - concurrent callbacks consume one D-09 receipt and issue one Ticket
+ok 3 - C-06/D-05: trusted payment result confirms or cancels Booking atomically with Tickets
+# Subtest: C-06: simulator ownership, idempotency and Ticket integration
+    # Subtest: successful payment confirms booking and issues one Ticket
+    ok 1 - successful payment confirms booking and issues one Ticket
+    # Subtest: internal refund is idempotent and reuses refund:<paymentId>
+    ok 3 - internal refund is idempotent and reuses refund:<paymentId>
+    # Subtest: failed Payment completes its outbox when the Booking expired before confirmation
+    ok 4 - failed Payment completes its outbox when the Booking expired before confirmation
+    # Subtest: hold expiring after simulated capture is compensated as refunded
+    ok 6 - hold expiring after simulated capture is compensated as refunded
+    # Subtest: owner release racing confirmation is compensated as refunded
+    ok 7 - owner release racing confirmation is compensated as refunded
+    # Subtest: durable reconciliation confirms a payment after a Core outage without client retry
+    ok 8 - durable reconciliation confirms a payment after a Core outage without client retry
+    # Subtest: unknown outcome remains retryable after the configured backoff threshold
+    ok 9 - unknown outcome remains retryable after the configured backoff threshold
+    # Subtest: lost callback response replays the event without another Payment or Ticket
+    ok 10 - lost callback response replays the event without another Payment or Ticket
+    # Subtest: same idempotency key sent concurrently creates one Payment and one Ticket
+    ok 11 - same idempotency key sent concurrently creates one Payment and one Ticket
+    # Subtest: different idempotency keys cannot create concurrent attempts for one Booking
+    ok 12 - different idempotency keys cannot create concurrent attempts for one Booking
+    # Subtest: idempotency key cannot be reused for a different booking
+    ok 13 - idempotency key cannot be reused for a different booking
+    # Subtest: customer can read only an owned booking payment result
+    ok 18 - customer can read only an owned booking payment result
+ok 4 - C-06: simulator ownership, idempotency and Ticket integration
+# tests 32
+# pass 32
+# fail 0
+PASS: Fresh DB focused real Payment, signed callback, replay and correlation
+=== Fresh DB full registered backend integration ===
+# Subtest: A-08 secret leakage, injection and stored XSS on PostgreSQL
+    # Subtest: auth and user responses expose no secrets and storage holds only hashes
+    ok 1 - auth and user responses expose no secrets and storage holds only hashes
+ok 4 - A-08 secret leakage, injection and stored XSS on PostgreSQL
+# Subtest: C-01: constraints, legacy sold migration, idempotency, FK and rollback
+ok 8 - C-01: constraints, legacy sold migration, idempotency, FK and rollback
+    # Subtest: expired release and replay retain pending state until successful rebooking
+    ok 11 - expired release and replay retain pending state until successful rebooking
+    # Subtest: duplicate requests replay and conflicting requests reject
+    ok 12 - duplicate requests replay and conflicting requests reject
+    # Subtest: replay rejects a showtime that is no longer open without replacing the hold
+    ok 15 - replay rejects a showtime that is no longer open without replacing the hold
+# Subtest: D-09 durable replay receipt and atomic rollback
+ok 14 - D-09 durable replay receipt and atomic rollback
+# Subtest: D-09 receipt retention index preserves the replay key
+ok 15 - D-09 receipt retention index preserves the replay key
+# Subtest: C-06/D-05: trusted payment result confirms or cancels Booking atomically with Tickets
+    # Subtest: payment amount must match both persisted Payment and Booking totals
+    ok 1 - payment amount must match both persisted Payment and Booking totals
+    # Subtest: successful payment sells held seats and issues a QR Ticket
+    ok 2 - successful payment sells held seats and issues a QR Ticket
+    # Subtest: an invalid internal HMAC signature is rejected before database mutation
+    ok 4 - an invalid internal HMAC signature is rejected before database mutation
+    # Subtest: a repeated successful callback is acknowledged by the D-09 replay receipt
+    ok 5 - a repeated successful callback is acknowledged by the D-09 replay receipt
+    # Subtest: a new Payment Event ID cannot reconfirm an already confirmed Booking
+    ok 6 - a new Payment Event ID cannot reconfirm an already confirmed Booking
+    # Subtest: failed payment cancels the Booking, releases held seats, and issues no Ticket
+    ok 7 - failed payment cancels the Booking, releases held seats, and issues no Ticket
+    # Subtest: failed payment is terminally acknowledged after Booking expiry
+    ok 9 - failed payment is terminally acknowledged after Booking expiry
+    # Subtest: concurrent callbacks consume one D-09 receipt and issue one Ticket
+    ok 10 - concurrent callbacks consume one D-09 receipt and issue one Ticket
+ok 16 - C-06/D-05: trusted payment result confirms or cancels Booking atomically with Tickets
+# Subtest: C-06: simulator ownership, idempotency and Ticket integration
+    # Subtest: successful payment confirms booking and issues one Ticket
+    ok 1 - successful payment confirms booking and issues one Ticket
+    # Subtest: internal refund is idempotent and reuses refund:<paymentId>
+    ok 3 - internal refund is idempotent and reuses refund:<paymentId>
+    # Subtest: failed Payment completes its outbox when the Booking expired before confirmation
+    ok 4 - failed Payment completes its outbox when the Booking expired before confirmation
+    # Subtest: hold expiring after simulated capture is compensated as refunded
+    ok 6 - hold expiring after simulated capture is compensated as refunded
+    # Subtest: owner release racing confirmation is compensated as refunded
+    ok 7 - owner release racing confirmation is compensated as refunded
+    # Subtest: durable reconciliation confirms a payment after a Core outage without client retry
+    ok 8 - durable reconciliation confirms a payment after a Core outage without client retry
+    # Subtest: unknown outcome remains retryable after the configured backoff threshold
+    ok 9 - unknown outcome remains retryable after the configured backoff threshold
+    # Subtest: lost callback response replays the event without another Payment or Ticket
+    ok 10 - lost callback response replays the event without another Payment or Ticket
+    # Subtest: same idempotency key sent concurrently creates one Payment and one Ticket
+    ok 11 - same idempotency key sent concurrently creates one Payment and one Ticket
+    # Subtest: different idempotency keys cannot create concurrent attempts for one Booking
+    ok 12 - different idempotency keys cannot create concurrent attempts for one Booking
+    # Subtest: idempotency key cannot be reused for a different booking
+    ok 13 - idempotency key cannot be reused for a different booking
+    # Subtest: customer can read only an owned booking payment result
+    ok 18 - customer can read only an owned booking payment result
+ok 17 - C-06: simulator ownership, idempotency and Ticket integration
+    # Subtest: manual code succeeds, records exactly one audit, retry is 409
+    ok 4 - manual code succeeds, records exactly one audit, retry is 409
+    # Subtest: pending and refunded intents reject manual/QR, without leaking state to foreign staff
+    ok 11 - pending and refunded intents reject manual/QR, without leaking state to foreign staff
+    # Subtest: definitive failed refund permits valid check-in; completed cancellation does not
+    ok 12 - definitive failed refund permits valid check-in; completed cancellation does not
+    # Subtest: D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure
+    ok 15 - D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure
+# Subtest: D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+    # Subtest: repeated confirmation is idempotent and never exposes old QR
+    ok 2 - repeated confirmation is idempotent and never exposes old QR
+    # Subtest: outer transaction rollback removes all issued Tickets
+    ok 6 - outer transaction rollback removes all issued Tickets
+ok 22 - D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+# tests 99
+# pass 99
+# fail 0
+PASS: Fresh DB full registered backend integration
+=== Fresh DB independent D06 integration ===
+# tests 1
+# pass 1
+# fail 0
+PASS: Fresh DB independent D06 integration
+=== Frontend locked dependencies ===
+PASS: Frontend locked dependencies
+=== Frontend lint ===
+PASS: Frontend lint
+=== Frontend unit tests ===
+ Test Files  25 passed (25)
+      Tests  154 passed (154)
+PASS: Frontend unit tests
+=== Frontend production build ===
+PASS: Frontend production build
+=== D08 staging config and bundle secret canary tests ===
+# Subtest: Role A cloud origin and separate secrets validation fail closed
+ok 5 - Role A cloud origin and separate secrets validation fail closed
+# Subtest: public bundle check rejects exact runtime secrets and forbidden files
+ok 7 - public bundle check rejects exact runtime secrets and forbidden files
+# Subtest: D-09 bundle rejects configured HMAC secret without exposing it
+ok 13 - D-09 bundle rejects configured HMAC secret without exposing it
+# tests 13
+# pass 13
+# fail 0
+PASS: D08 staging config and bundle secret canary tests
+=== Docker Compose config and isolated startup ===
+PASS: Docker Compose config and isolated startup
+PASS HTTP http://127.0.0.1:61670/api/v1/health 200
+PASS HTTP http://127.0.0.1:61670/api/v1/ready 200
+PASS HTTP http://127.0.0.1:61671/api/v1/health 200
+PASS HTTP http://127.0.0.1:61671/api/v1/ready 200
+PASS HTTP http://127.0.0.1:61672/ 200
+PASS HTTP http://127.0.0.1:61672/api/v1/health 200
+=== Compose migrations and seed idempotency ===
+PASS: Compose migrations and seed idempotency
+=== Compose isolated cleanup ===
+PASS: Compose isolated cleanup
+=== D08 production-image and restart regression ===
+PASS SPA home: HTTP 200
+PASS SPA direct route: HTTP 200
+PASS API health: HTTP 200
+PASS PostgreSQL readiness: HTTP 200
+PASS Internal route blocked: HTTP 404
+PASS Preview blocks login/write: HTTP 403
+PASS C03 unknown showtime reaches Core: HTTP 404
+PASS C03 seat mutation blocked: HTTP 403
+PASS Internal Payment callback blocked: HTTP 404
+PASS C03 public SeatMap: HTTP 200
+PASS explicit migration command after initial startup
+PASS migration idempotency; 19 unique applied migrations, no pending migrations
+PASS failed transactional migration rolled back; no applied history entry (intentional failure)
+PASS seed rerun 1/2: all tracked rows unchanged, including edited demo movie and booking/payment
+PASS seed rerun 2/2: all tracked rows unchanged, including edited demo movie and booking/payment
+PASS after-web: seed disabled, no pending migration, complete tracked row snapshot preserved
+PASS SPA home: HTTP 200
+PASS SPA direct route: HTTP 200
+PASS API health: HTTP 200
+PASS PostgreSQL readiness: HTTP 200
+PASS Internal route blocked: HTTP 404
+PASS Preview blocks login/write: HTTP 403
+PASS C03 unknown showtime reaches Core: HTTP 404
+PASS C03 seat mutation blocked: HTTP 403
+PASS Internal Payment callback blocked: HTTP 404
+PASS C03 public SeatMap: HTTP 200
+PASS after-db: seed disabled, no pending migration, complete tracked row snapshot preserved
+PASS SPA home: HTTP 200
+PASS SPA direct route: HTTP 200
+PASS API health: HTTP 200
+PASS PostgreSQL readiness: HTTP 200
+PASS Internal route blocked: HTTP 404
+PASS Preview blocks login/write: HTTP 403
+PASS C03 unknown showtime reaches Core: HTTP 404
+PASS C03 seat mutation blocked: HTTP 403
+PASS Internal Payment callback blocked: HTTP 404
+PASS C03 public SeatMap: HTTP 200
+PASS web and database container recreation with same named volume
+PASS disposable QA project cleanup
+PASS: D08 production-image and restart regression
+=== Exact QA source and V4 staged integrity ===
+PASS: Exact QA source and V4 staged integrity
+=== QA database cleanup ===
+PASS: QA database cleanup
+=== QA network cleanup ===
+PASS: QA network cleanup
+=== Original V2 and V3 integrity ===
+PASS: Original V2 and V3 integrity
+PASS: V4 LOCAL QA COMPLETE — REVIEW EVIDENCE BEFORE COMMIT.
