@@ -143,3 +143,7 @@ Booking/Payment, tích hợp A-07 trên cloud, E2E và triển khai production c
 ## Project Documentation
 
 - [Google Docs – Cinema Booking Project Website](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing)
+
+## D-09 — Security hardening
+
+Core logging, request limits, CORS/error handling and internal-auth primitives: [security design](docs/d09-security.md). Test with `npm run test:d09` in `backend/`; replay verification uses PostgreSQL `cinema_test` and `npm run test:d09:integration`. See [verification evidence](docs/evidence/D-09/README.md). Local QA (28/11/2026): 11/11 command groups PASS. Historical evidence only; V4 integrates the official C-06 Payment routes from main. Final V4 runtime and cloud verification remain pending.

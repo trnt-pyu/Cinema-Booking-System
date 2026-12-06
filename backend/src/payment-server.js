@@ -1,11 +1,12 @@
 import { clearInterval, setInterval } from 'node:timers';
 import { createPaymentApp } from './payment-app.js';
-import { db } from './config/db.js';
+import { createDatabase } from './config/db.js';
 import { createCorePaymentClient } from './modules/payment/core-client.js';
 import { reconcilePendingPaymentConfirmations } from './modules/payment/payment.service.js';
-import { logger, safeErrorMetadata } from './config/security-logger.js';
+import { paymentLogger as logger, safeErrorMetadata } from './config/security-logger.js';
 
-const coreClient = createCorePaymentClient();
+const db = createDatabase(logger);
+const coreClient = createCorePaymentClient({ logger });
 const app = createPaymentApp({
   database: db,
   coreClient,

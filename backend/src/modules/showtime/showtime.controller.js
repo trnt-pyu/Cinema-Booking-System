@@ -1,3 +1,4 @@
+import { logModuleError } from '../../config/security-logger.js';
 import {
   listShowtimesQuerySchema,
   showtimeIdParamSchema,
@@ -241,4 +242,3 @@ export async function updatePriceHandler(req, res) {
     return handleError(res, error);
   }
 }
-import { logModuleError } from '../../config/security-logger.js';

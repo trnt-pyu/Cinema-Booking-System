@@ -1,0 +1,94 @@
+D09 STEP 10 A07+C06 QA — PROVISIONAL
+C06: 7ee7d69d9e22f24a7837cb24fa417daf0dec9a40
+A07: 0f3bf39f52ce52ec79660c09e73bace4ca72a8e9
+Main: 6b820aeae569f4bead49c3a02ee20e29a4e4fa9f
+Tested tree: 7e433df6ece484dbb7583a0cd37327ba158eecdb
+UTC: 2026-11-29T18:17:09.190Z
+
+=== PostgreSQL readiness ===
+
+PASS: PostgreSQL readiness
+
+=== Backend lint and unit ===
+
+added 310 packages in 20s
+
+> cinema-backend@0.1.0 lint
+> eslint .
+
+
+> cinema-backend@0.1.0 test:ci
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/src/backend[39m
+
+ [32m✓[39m tests/auth.refresh.test.js [2m([22m[2m6 tests[22m[2m)[22m[32m 246[2mms[22m[39m
+ [32m✓[39m tests/auth.service.test.js [2m([22m[2m6 tests[22m[2m)[22m[33m 789[2mms[22m[39m
+     [33m[2m✓[22m[39m rejects login after valid credentials when email is unverified [33m 348[2mms[22m[39m
+ [32m✓[39m tests/auth.controller.test.js [2m([22m[2m8 tests[22m[2m)[22m[32m 24[2mms[22m[39m
+ [32m✓[39m tests/auth.security.test.js [2m([22m[2m18 tests[22m[2m)[22m[32m 191[2mms[22m[39m
+ [32m✓[39m tests/payment.core-client.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m tests/report.test.js [2m([22m[2m18 tests[22m[2m)[22m[32m 189[2mms[22m[39m
+ [32m✓[39m tests/d09-security.test.js [2m([22m[2m11 tests[22m[2m)[22m[33m 459[2mms[22m[39m
+     [33m[2m✓[22m[39m never logs raw unexpected errors, returns a generic 500 [33m 311[2mms[22m[39m
+ [32m✓[39m tests/movie.test.js [2m([22m[2m37 tests[22m[2m)[22m[33m 578[2mms[22m[39m
+ [32m✓[39m tests/auth.cookie.test.js [2m([22m[2m6 tests[22m[2m)[22m[33m 414[2mms[22m[39m
+     [33m[2m✓[22m[39m sets an HttpOnly strict cookie, rotates it and clears it on logout [33m 318[2mms[22m[39m
+ [32m✓[39m tests/cinema.test.js [2m([22m[2m11 tests[22m[2m)[22m[33m 483[2mms[22m[39m
+     [33m[2m✓[22m[39m accepts both POST and PUT seat replacement for admins [33m 362[2mms[22m[39m
+ [32m✓[39m tests/showtime.test.js [2m([22m[2m27 tests[22m[2m)[22m[33m 607[2mms[22m[39m
+     [33m[2m✓[22m[39m POST /api/v1/showtimes returns 409 SHOWTIME_OVERLAP when time conflicts with 15min buffer [33m 340[2mms[22m[39m
+ [32m✓[39m tests/ticket.contract.test.js [2m([22m[2m8 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/payment.routes.test.js [2m([22m[2m6 tests[22m[2m)[22m[33m 304[2mms[22m[39m
+ [32m✓[39m tests/payment.guest-checkout-token.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m✓[39m tests/auth.routes.test.js [2m([22m[2m9 tests[22m[2m)[22m[33m 526[2mms[22m[39m
+ [32m✓[39m tests/d09-hmac.test.js [2m([22m[2m13 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/ticket.issuance.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 17[2mms[22m[39m
+ [32m✓[39m tests/booking.hold.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m tests/ticket.checkin.parser.test.js [2m([22m[2m7 tests[22m[2m)[22m[33m 379[2mms[22m[39m
+     [33m[2m✓[22m[39m malformed JSON returns 400 without logging credentials: /api/v1/tickets/check-in [33m 317[2mms[22m[39m
+ [32m✓[39m tests/health.test.js [2m([22m[2m7 tests[22m[2m)[22m[33m 351[2mms[22m[39m
+ [32m✓[39m tests/booking.seats.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/email.sender.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m tests/d09-proxy.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 282[2mms[22m[39m
+ [32m✓[39m tests/ticket.lookup.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 246[2mms[22m[39m
+ [32m✓[39m tests/admin-user.routes.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 245[2mms[22m[39m
+ [32m✓[39m tests/ticket.checkin.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 208[2mms[22m[39m
+ [32m✓[39m tests/payment.confirmation.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 180[2mms[22m[39m
+ [31m❯[39m tests/user.profile.test.js [2m([22m[2m2 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[32m 63[2mms[22m[39m
+     [32m✓[39m requires authentication and returns only the signed-in user profile[32m 51[2mms[22m[39m
+[31m     [31m×[31m returns 503 when the database is not configured[39m[32m 11[2mms[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m27 passed[39m[22m[90m (28)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m236 passed[39m[22m[90m (237)[39m
+[2m   Start at [22m 18:17:42
+[2m   Duration [22m 37.43s[2m (transform 8.72s, setup 0ms, import 265.42s, tests 6.91s, environment 10ms)[22m
+
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/user.profile.test.js[2m > [22mcurrent user profile[2m > [22mreturns 503 when the database is not configured
+[31m[1mAssertionError[22m: expected 'AUTH_DATABASE_UNAVAILABLE' to be 'SERVICE_UNAVAILABLE' // Object.is equality[39m
+
+Expected: [32m"[7mSERVIC[27mE_UNAVAILABLE"[39m
+Received: [31m"[7mAUTH_DATABAS[27mE_UNAVAILABLE"[39m
+
+[36m [2m❯[22m tests/user.profile.test.js:[2m25:33[22m[39m
+    [90m 23|[39m     const res = await request(app).get('/api/v1/users/me').set('Author…
+    [90m 24|[39m     [34mexpect[39m(res[33m.[39mstatus)[33m.[39m[34mtoBe[39m([34m503[39m)[33m;[39m
+    [90m 25|[39m     [34mexpect[39m(res[33m.[39mbody[33m.[39merror[33m.[39mcode)[33m.[39m[34mtoBe[39m([32m'SERVICE_UNAVAILABLE'[39m)[33m;[39m
+    [90m   |[39m                                 [31m^[39m
+    [90m 26|[39m     [34mexpect[39m(res[33m.[39mbody[33m.[39merror[33m.[39mdetails)[33m.[39m[34mtoBeNull[39m()[33m;[39m
+    [90m 27|[39m   })[33m;[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+FAIL: Backend lint and unit failed (1)
+Disposable DB cleanup: exit 0
+Disposable network cleanup: exit 0
