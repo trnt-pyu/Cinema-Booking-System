@@ -2,7 +2,6 @@ import { BookingRepository } from './booking.repository.js';
 import { BookingService, BookingError } from './booking.service.js';
 import {
   bookingIdParamSchema,
-  customerBookingsQuerySchema,
   createBookingSchema,
   idempotencyKeySchema,
 } from './booking.schema.js';
@@ -30,8 +29,8 @@ function sendBookingError(res, error) {
   return null;
 }
 
-function logUnexpectedBookingError(event, error, req) {
-  logModuleError(req, event, error);
+function logUnexpectedBookingError(event, _error, req) {
+  logModuleError(req, event);
 }
 
 function createBookingRepository(req) {
@@ -132,38 +131,6 @@ export async function listProductsHandler(req, res) {
     logUnexpectedBookingError('PRODUCT_LIST_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể tải danh mục sản phẩm.', details: null },
-    });
-  }
-}
-
-
-export async function getCustomerBookingsHandler(req, res) {
-  res.set('Cache-Control', 'no-store');
-  const parsed = customerBookingsQuerySchema.safeParse(req.query);
-  if (!parsed.success) {
-    return res.status(400).json({
-      error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Tham số phân trang không hợp lệ.',
-        details: validationDetails(parsed.error),
-      },
-    });
-  }
-
-  const db = req.app.locals.db;
-  if (!db) {
-    return res.status(503).json({
-      error: { code: 'DATABASE_UNAVAILABLE', message: 'Booking service is unavailable.', details: null },
-    });
-  }
-
-  try {
-    const service = new BookingService(new BookingRepository(db));
-    return res.status(200).json(await service.listCustomerBookings(req.user.userId, parsed.data));
-  } catch (error) {
-    logUnexpectedBookingError('CUSTOMER_BOOKING_HISTORY_ERROR', error, req);
-    return res.status(500).json({
-      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Booking history could not be loaded.', details: null },
     });
   }
 }

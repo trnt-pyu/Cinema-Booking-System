@@ -16,7 +16,6 @@ vi.mock('./booking.api.js', () => ({
   getProducts: vi.fn(),
   getShowtimeSeats: vi.fn(),
   processPayment: vi.fn(),
-  getCustomerBookings: vi.fn(),
 }));
 
 const seats = [
@@ -38,7 +37,7 @@ function renderFlow(path = '/booking/checkout?showtimeId=showtime-1') {
 
 beforeEach(() => {
   window.sessionStorage.clear();
-  mockUseAuth.mockReturnValue({ user: null, token: null, restoring: false });
+  mockUseAuth.mockReturnValue({ user: null, token: null });
   getShowtimeSeats.mockResolvedValue(seats);
   getProducts.mockResolvedValue([{ productId: 'combo-1', name: 'Combo bắp nước', priceVnd: 85000 }]);
   createBooking.mockResolvedValue({
@@ -200,7 +199,6 @@ describe('Booking and payment UI', () => {
     mockUseAuth.mockReturnValue({
       user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
       token: 'customer-token',
-      restoring: false,
     });
     renderFlow();
 
@@ -226,7 +224,6 @@ describe('Booking and payment UI', () => {
     mockUseAuth.mockReturnValue({
       user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
       token: 'customer-token',
-      restoring: false,
     });
     createBooking.mockResolvedValueOnce({
       bookingId: 'booking-recovered',
@@ -283,7 +280,6 @@ describe('Booking and payment UI', () => {
     mockUseAuth.mockReturnValue({
       user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
       token: 'customer-token',
-      restoring: false,
     });
     window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
       booking: {
@@ -310,6 +306,27 @@ describe('Booking and payment UI', () => {
     }));
   });
 
+  it('waits for the shared auth flow before resuming a restored Customer payment', async () => {
+    window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+      booking: {
+        bookingId: 'booking-auth-required',
+        customerUserId: 'customer-1',
+        referenceCode: 'BK-AUTH',
+        status: 'pending',
+        totalAmountVnd: 440000,
+        holdExpiresAt: new Date(Date.now() + 300000).toISOString(),
+        guestCheckoutToken: null,
+        paymentIdempotencyKey: '55555555-5555-4555-8555-555555555555',
+      },
+    }));
+
+    renderFlow();
+
+    expect(await screen.findByRole('link', { name: 'Đăng nhập lại' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Thanh toán thành công' }).disabled).toBe(true);
+    expect(processPayment).not.toHaveBeenCalled();
+  });
+
   it('clears an expired restored booking and requires a fresh seat selection', async () => {
     window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
       booking: {
@@ -323,7 +340,6 @@ describe('Booking and payment UI', () => {
     mockUseAuth.mockReturnValue({
       user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
       token: 'customer-token',
-      restoring: false,
     });
     renderFlow();
 
@@ -353,7 +369,6 @@ describe('Booking and payment UI', () => {
     mockUseAuth.mockReturnValue({
       user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
       token: 'customer-token',
-      restoring: false,
     });
     renderFlow();
 

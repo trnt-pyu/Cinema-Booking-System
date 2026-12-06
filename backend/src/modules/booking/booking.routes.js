@@ -1,12 +1,11 @@
 import { Router } from 'express';
 import {
   createBookingHandler,
-  getCustomerBookingsHandler,
   listProductsHandler,
   releaseBookingHoldHandler,
 } from './booking.controller.js';
 import { getShowtimeSeatsHandler } from './seat-map.controller.js';
-import { authenticate, optionalAuthenticate, requireRole } from '../../middleware/auth.middleware.js';
+import { optionalAuthenticate } from '../../middleware/auth.middleware.js';
 
 export const bookingRouter = Router();
 
@@ -24,7 +23,6 @@ function strictAuthorization(req, res, next) {
 }
 
 bookingRouter.get('/showtimes/:id/seats', getShowtimeSeatsHandler);
-bookingRouter.get('/bookings/me', noStore, authenticate, requireRole('customer'), getCustomerBookingsHandler);
 bookingRouter.post('/bookings', noStore, strictAuthorization, optionalAuthenticate, createBookingHandler);
 bookingRouter.delete('/bookings/:id/hold', noStore, strictAuthorization, optionalAuthenticate, releaseBookingHoldHandler);
 bookingRouter.get('/products', listProductsHandler);

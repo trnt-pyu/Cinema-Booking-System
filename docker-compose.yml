@@ -28,10 +28,10 @@ services:
       PORT: 3000
       DATABASE_URL: postgres://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_local_only}@db:5432/${POSTGRES_DB:-cinema_dev}
       FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
-      BOOKING_ACCESS_TOKEN_SECRET: ${BOOKING_ACCESS_TOKEN_SECRET:-replace-with-a-separate-long-random-secret}
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
       INTERNAL_HMAC_SECRET: ${INTERNAL_HMAC_SECRET:-}
+      BOOKING_ACCESS_TOKEN_SECRET: ${BOOKING_ACCESS_TOKEN_SECRET:-}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-3000}:3000"
     volumes:

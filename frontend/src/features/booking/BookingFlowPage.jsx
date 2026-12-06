@@ -320,7 +320,7 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
   );
 }
 
-function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken, restoringSession }) {
+function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken }) {
   const sessionRequired = !booking.guestCheckoutToken && !customerToken;
   const canCheckPendingPayment = booking.paymentAttempted
     && ['succeeded', 'failed'].includes(booking.paymentOutcome);
@@ -343,9 +343,7 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken, res
         </div>
         {sessionRequired && (
           <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-            {restoringSession
-              ? 'Đang khôi phục phiên Customer để tiếp tục thanh toán...'
-              : 'Phiên Customer đã hết hạn. Hãy đăng nhập lại, sau đó mở lại suất chiếu này trước khi phiên giữ ghế kết thúc.'}
+            Phiên Customer không còn trong trình duyệt. <Link to="/login" className="font-semibold underline">Đăng nhập lại</Link> rồi mở lại suất chiếu này trước khi phiên giữ ghế kết thúc.
           </div>
         )}
         <p className="text-sm text-slate-600">Trang này mô phỏng hai kết quả từ cổng thanh toán. Chỉ kết quả thành công được backend xác nhận mới hiển thị vé đã phát hành.</p>
@@ -370,7 +368,7 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken, res
 export function BookingFlowPage() {
   const [params] = useSearchParams();
   const showtimeId = params.get('showtimeId');
-  const { user, token, restoring = false } = useAuth();
+  const { user, token } = useAuth();
   const customer = user?.role === 'customer' ? user : null;
   const customerToken = customer ? token : null;
   const queryClient = useQueryClient();
@@ -380,6 +378,7 @@ export function BookingFlowPage() {
   const restored = useRef(getInitialState(showtimeId, preselectedSeatIds));
   const bookingIdempotencyKey = useRef(restored.current.bookingIdempotencyKey);
   const bookingRecoveryStarted = useRef(false);
+  const previousCustomerId = useRef(customer?.id || null);
   const [state, dispatch] = useReducer(reducer, restored.current);
   useBookingTimer(state.booking, state.step === 'payment', dispatch, showtimeId);
 
@@ -395,11 +394,22 @@ export function BookingFlowPage() {
 
   useEffect(() => {
     const ownerUserId = state.booking?.customerUserId || state.draftOwnerUserId;
-    if (!ownerUserId || restoring || customer?.id === ownerUserId) return;
-    removeDraft(showtimeId);
-    bookingIdempotencyKey.current = null;
-    dispatch({ type: 'clear-session' });
-  }, [customer?.id, restoring, showtimeId, state.booking?.customerUserId, state.draftOwnerUserId]);
+    const previousId = previousCustomerId.current;
+    const currentId = customer?.id || null;
+    previousCustomerId.current = currentId;
+    if (
+      ownerUserId
+      && (
+        (previousId && !currentId)
+        || (currentId && currentId !== ownerUserId)
+        || (previousId && currentId && previousId !== currentId)
+      )
+    ) {
+      removeDraft(showtimeId);
+      bookingIdempotencyKey.current = null;
+      dispatch({ type: 'clear-session' });
+    }
+  }, [customer?.id, showtimeId, state.booking?.customerUserId, state.draftOwnerUserId]);
 
   useEffect(() => {
     if (!showtimeId || state.booking) return;
@@ -482,7 +492,6 @@ export function BookingFlowPage() {
   useEffect(() => {
     if (
       bookingRecoveryStarted.current
-      || restoring
       || !customer
       || !customerToken
       || !state.draftOwnerUserId
@@ -499,7 +508,6 @@ export function BookingFlowPage() {
     customer,
     customerToken,
     holdMutation,
-    restoring,
     state.booking,
     state.bookingIdempotencyKey,
     state.draftOwnerUserId,
@@ -620,7 +628,6 @@ export function BookingFlowPage() {
           booking={state.booking}
           mutation={paymentMutation}
           customerToken={customerToken}
-          restoringSession={restoring}
           onPay={(outcome) => {
             const booking = { ...state.booking, paymentAttempted: true, paymentOutcome: outcome };
             if (booking.customerUserId) persistCustomerBookingDraft(showtimeId, booking);

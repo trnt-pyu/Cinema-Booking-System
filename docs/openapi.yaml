@@ -1205,7 +1205,7 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
         - name: limit
           in: query
-          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
         '429':
           $ref: '#/components/responses/TooManyRequests'
@@ -1590,60 +1590,13 @@ paths:
   /api/v1/bookings/me:
     get:
       summary: Lịch sử đặt vé của khách hàng
-      description: Requires a valid Customer JWT. Results are scoped to the authenticated user and are not cached.
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: page
-          in: query
-          schema: { type: integer, minimum: 1, default: 1 }
-        - name: limit
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
         '503':
           $ref: '#/components/responses/ServiceUnavailableError'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         "200":
-          description: Trang lịch sử booking của tài khoản
-          headers:
-            Cache-Control:
-              schema: { type: string, const: no-store }
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [data, pagination]
-                properties:
-                  data:
-                    type: array
-                    items:
-                      type: object
-                      required: [bookingId, referenceCode, status, totalAmountVnd, showtimeId, startsAt, movieTitle, cinemaName, roomName, seats]
-                      properties:
-                        bookingId: { type: string, format: uuid }
-                        referenceCode: { type: string }
-                        status: { type: string, enum: [pending, confirmed, cancelled, expired] }
-                        totalAmountVnd: { type: integer, minimum: 0 }
-                        showtimeId: { type: string, format: uuid }
-                        startsAt: { type: string, format: date-time }
-                        movieTitle: { type: string }
-                        cinemaName: { type: string }
-                        roomName: { type: string }
-                        seats: { type: array, items: { type: string } }
-                  pagination:
-                    type: object
-                    required: [page, limit, total, totalPages]
-                    properties:
-                      page: { type: integer }
-                      limit: { type: integer }
-                      total: { type: integer }
-                      totalPages: { type: integer }
-        "400": { $ref: "#/components/responses/ValidationError" }
-        "401": { $ref: "#/components/responses/UnauthorizedError" }
-        "403": { $ref: "#/components/responses/ForbiddenError" }
-        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+          description: Danh sách booking của tài khoản
 
   /api/v1/bookings/{referenceCode}:
     get:

@@ -14,11 +14,11 @@ The booking experience is implemented in:
 
 State is split by responsibility:
 
-- TanStack Query owns server data: seat availability, products and customer booking history.
+- TanStack Query owns server data: seat availability and products.
 - `useReducer` owns the checkout state machine: `seats -> checkout -> payment -> result`.
 - React Hook Form and Zod validate guest identity fields only when the active user is not a Customer.
 - Guest checkout credentials and contact details are never stored in browser storage. Customer drafts and pending bookings may be restored from `sessionStorage` using only the account ID, booking metadata and idempotency keys.
-- Authentication access tokens remain in React memory. Only the user ID needed to rotate the HttpOnly refresh cookie is stored for the browser session.
+- Authentication access tokens remain in React memory and continue to use the shared AuthProvider lifecycle; C-07 does not add a separate auth-recovery implementation.
 
 ### Availability and selection
 
@@ -45,14 +45,12 @@ State is split by responsibility:
 3. Optionally choose popcorn/combo quantities.
 4. Guest enters name, email and phone. Customer skips guest fields and uses the bearer token.
 5. `POST /api/v1/bookings` atomically validates seat availability, calculates prices on the server and holds the seats for 10 minutes.
-6. The response starts the visible countdown. Customer reloads can restore a booking using the signed-in account; Guest checkout tokens are memory-only, so Guest reloads cannot resume payment and the hold expires within 10 minutes.
+6. The response starts the visible countdown. Customer reloads can restore booking metadata after signing in again through the shared auth flow; Guest checkout tokens are memory-only, so Guest reloads cannot resume payment and the hold expires within 10 minutes.
 7. `POST /api/v1/payments/process` sends a stable Idempotency-Key and the Guest checkout token or Customer bearer token.
 8. The result page treats payment as successful only when the backend confirms:
-   - booking `status = confirmed`;
-   - `paymentStatus = succeeded`;
-   - `ticketsIssued > 0`.
+   - payment `status = succeeded`;
+   - `confirmationStatus = completed`.
 9. Failed payment cancels the booking and releases seats. Hold expiry also clears the draft and returns the user to selection.
-10. Authenticated Customers can open `/bookings` to see their server-backed, ownership-scoped, paginated booking history.
 
 ### Checkout evidence
 
@@ -62,7 +60,7 @@ State is split by responsibility:
 
 ### Configuration
 
-Guest checkout requires `BOOKING_ACCESS_TOKEN_SECRET` in the backend environment. Docker Compose has a local-development fallback, while real environments must provide a separate long random value. Never expose this secret to Vite or client code.
+Guest checkout requires `BOOKING_ACCESS_TOKEN_SECRET` in the backend environment. Provide a separate long random value for local and production deployments. Never expose this secret to Vite or client code.
 
 ### Validation
 
@@ -70,11 +68,11 @@ Component coverage is in:
 
 - `frontend/src/features/booking/booking.ui.test.jsx`
 - `frontend/src/features/booking/SeatMap.test.jsx`
-- `frontend/src/features/auth/auth.session.test.jsx`
 
 Validated locally:
 
-- 28 focused Vitest tests passed.
+- Full frontend suite: 184 Vitest tests passed.
+- Full backend suite: 352 Vitest tests passed.
 - `npm run lint` passed.
 - `npm run build` passed.
 
