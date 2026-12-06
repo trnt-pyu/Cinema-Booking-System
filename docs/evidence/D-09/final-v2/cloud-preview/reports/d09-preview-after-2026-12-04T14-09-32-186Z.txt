@@ -1,0 +1,56 @@
+D09 Preview after 2026-12-04T14:09:32.187Z
+Local/remote PR98 HEAD: 5bd548ffc34817b50ac113d5a4a34a5d0a1f6454
+Target origin: https://cinema-booking-staging.onrender.com
+HTTP does not attest deployed SHA; dashboard evidence required.
+D08 smoke: https://cinema-booking-staging.onrender.com (preview) 2026-12-04T14:09:34.419Z
+PASS SPA home: HTTP 200
+PASS SPA direct route: HTTP 200
+PASS API health: HTTP 200
+PASS PostgreSQL readiness: HTTP 200
+PASS Movie catalog from API: HTTP 200
+PASS Swagger UI: HTTP 200
+PASS Swagger bundle: HTTP 200
+PASS Swagger same-origin contract: HTTP 200
+PASS Missing asset not HTML: HTTP 404
+PASS Environment file not public: HTTP 404
+PASS Internal route blocked: HTTP 404
+PASS Preview blocks login/write: HTTP 403
+PASS Unknown API not SPA: HTTP 404
+PASS Public asset served: HTTP 200
+PASS Trusted origin configured: HTTP 200
+PASS Foreign origin not granted: HTTP 200
+PASS Public catalog /api/v1/movies/search?q=demo: HTTP 200
+PASS Public catalog /api/v1/cinemas: HTTP 200
+PASS Public catalog /api/v1/showtimes: HTTP 200
+PASS Public catalog /api/v1/prices: HTTP 200
+PASS Public catalog /api/v1/rooms?cinemaId=aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa: HTTP 200
+PASS Public catalog /api/v1/rooms/bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb/seats: HTTP 200
+PASS Case-insensitive health: HTTP 200
+PASS Private check-in protected: HTTP 403
+PASS Private attendees protected: HTTP 403
+PASS Unknown API mutation not dispatched: HTTP 404
+PASS Known catalog mutation blocked: HTTP 403
+PASS Missing asset no-store: HTTP 404
+PASS Trusted CORS on preview 403: HTTP 403
+PASS Trusted CORS on unknown API 404: HTTP 404
+PASS Foreign CORS on denied API: HTTP 403
+PASS Allowed public read preflight: HTTP 204
+PASS Denied public mutation preflight: HTTP 403
+PASS Denied private read preflight: HTTP 403
+PASS Unknown API preflight remains 404: HTTP 404
+PASS Foreign preflight remains denied: HTTP 403
+PASS C03 unknown showtime reaches Core: HTTP 404
+PASS C03 seat mutation blocked: HTTP 403
+PASS Internal Payment callback blocked: HTTP 404
+SKIP C03 positive SeatMap: no future on_sale showtime; read-only cloud data preserved
+D08 smoke PASS (39/39)
+
+Public movie page count: 6; SHA256: 8df41fdd6e0c11e1bb27f5ed1115f9a86b1e796e6fcba4bc7e08e0a7b11aa5bd
+PASS: public movie page unchanged (not full database).
+Synthetic marker: D09-PREVIEW-QA-bda9d18e-105c-42c5-b2d1-2e9aee625d3f
+Core request ID: 68e7825c-d545-4f23-b9b0-53e1d3b80930
+Core request ID: e5e3a7b7-3958-41f9-acfb-79f85f284a12
+PASS: unique generated request IDs; correlate these IDs in Render logs (no raw marker expected).
+PASS: deployed OpenAPI login inline 429 and reusable 429 for refresh/logout
+PASS: internal payment-access blocked HTTP 404
+PASS: HTTPS PREVIEW HTTP CHECKS. Dashboard SHA/startup logs and correlated Pino logs pending manual verification.

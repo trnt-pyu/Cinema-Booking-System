@@ -4,6 +4,8 @@
  */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { Writable } from 'node:stream';
+import { createSecurityLogger } from '../../src/config/security-logger.js';
 import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
@@ -124,7 +126,18 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   });
   fixtures.userIds.push(otherCustomerId);
 
-  const coreApp = createApp({ database: db });
+  const coreLogs = []; const paymentLogs = [];
+  const capture = (records, service) => createSecurityLogger(new Writable({ write(chunk, _encoding, done) {
+    for (const line of String(chunk).trim().split('\n').filter(Boolean)) {
+      const record = JSON.parse(line);
+      if (record.event === 'http_request' || record.event === 'payment_core_request') records.push(record);
+    }
+    done();
+  } }), service);
+  const coreLogger = capture(coreLogs, 'cinema-core');
+  const paymentLogger = capture(paymentLogs, 'cinema-payment');
+  const coreApp = createApp({ database: db, logger: coreLogger });
+  coreApp.locals.jwtSecret = TEST_JWT_SECRET;
   coreApp.locals.internalApiKey = 'c06-integration-internal-api-key-for-ci-only';
   coreApp.locals.internalHmacSecret = signingSecret;
   coreServer = coreApp.listen(0, '127.0.0.1');
@@ -136,16 +149,18 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     baseUrl: `http://127.0.0.1:${coreServer.address().port}`,
     internalApiKey: 'c06-integration-internal-api-key-for-ci-only',
     internalSigningSecret: signingSecret,
+    logger: paymentLogger,
   });
   app = createPaymentApp({
     database: db,
+    logger: paymentLogger,
     jwtSecret: TEST_JWT_SECRET,
     bookingAccessTokenSecret: guestSecret,
     coreClient: {
-      async checkBookingPaymentAccess(access) {
-        return coreClient.checkBookingPaymentAccess(access);
+      async checkBookingPaymentAccess(access, options) {
+        return coreClient.checkBookingPaymentAccess(access, options);
       },
-      async confirmPayment(paymentResult) {
+      async confirmPayment(paymentResult, options) {
         if (paymentResult.bookingId === releaseBeforeCoreBookingId) {
           const released = await request(coreServer)
             .delete(`/api/v1/bookings/${paymentResult.bookingId}/hold`)
@@ -191,7 +206,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
             502,
           );
         }
-        const result = await coreClient.confirmPayment(paymentResult);
+        const result = await coreClient.confirmPayment(paymentResult, options);
         if (paymentResult.bookingId === lostCoreResponseBookingId) {
           throw new PaymentServiceError(
             'CORE_CONFIRMATION_UNAVAILABLE',
@@ -202,8 +217,6 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
         return result;
       },
     },
-    jwtSecret: TEST_JWT_SECRET,
-    bookingAccessTokenSecret: guestSecret,
     paymentSimulatorEnabled: true,
   });
 
@@ -282,6 +295,15 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     const response = await processPayment(successfulBooking, { key });
     assert.equal(response.status, 200);
     assert.equal(response.body.data.status, 'succeeded');
+    const localId = response.headers['x-request-id'];
+    assert.match(localId, /^[a-f0-9-]{36}$/);
+    assert.ok(paymentLogs.some(log => log.event === 'http_request' && log.reqId === localId && log.service === 'cinema-payment'));
+    for (const route of ['/internal/v1/bookings/:id/payment-access', '/internal/v1/bookings/:id/payment-result']) {
+      const record = coreLogs.find(log => log.route === route && log.parentReqId === localId && log.statusCode === 200);
+      assert.ok(record, `Missing authenticated correlation for ${route}`);
+      assert.equal(record.service, 'cinema-core');
+      assert.notEqual(record.reqId, localId);
+    }
     assert.ok(response.body.data.paidAt);
     assert.equal((await db('bookings').where({ id: successfulBooking }).first()).status, 'confirmed');
     assert.equal((await db('tickets').where({ booking_id: successfulBooking })).length, 1);

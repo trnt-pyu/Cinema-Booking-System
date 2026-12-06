@@ -30,6 +30,8 @@ paths:
           name: page
           schema: { type: integer, minimum: 1, default: 1 }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Tối đa 50 tài khoản trên mỗi trang
           content:
@@ -72,6 +74,10 @@ paths:
                 password: { type: string, minLength: 8, maxLength: 128, format: password }
                 cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "201": { description: Tài khoản Staff chưa xác thực đã được tạo và mã OTP đã được gửi }
         "400": { description: Dữ liệu hoặc rạp không hợp lệ }
         "401": { description: Token không hợp lệ }
@@ -98,6 +104,10 @@ paths:
                 role: { type: string, enum: [customer, staff, manager, admin] }
                 cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200": { description: Đã cập nhật vai trò và phân công }
         "400": { description: Dữ liệu hoặc rạp không hợp lệ }
         "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
@@ -123,6 +133,10 @@ paths:
                 role: { type: string, enum: [customer, staff, manager, admin] }
                 cinemaIds: { type: array, maxItems: 100, uniqueItems: true, items: { type: string, format: uuid } }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200": { description: Đã cập nhật quyền hoặc phân công }
         "400": { description: Dữ liệu không hợp lệ }
         "401": { description: Token không hợp lệ }
@@ -163,8 +177,8 @@ paths:
       summary: Đăng ký tài khoản Customer
       description: >-
         Phản hồi giống hệt nhau dù email đã có tài khoản hay chưa (#110), để không dò được email đã đăng ký.
-        Email mới hoặc chưa xác thực nhận mã xác thực; email đã xác thực nhận email thông báo đã có tài khoản,
-        và tài khoản hiện có không bị thay đổi.
+        Email mới nhận mã xác thực. Đăng ký lại email chưa xác thực thay mật khẩu và vô hiệu mã cũ
+        khi gửi mã mới, tối đa 3 mã mỗi 15 phút. Email đã xác thực nhận thông báo và tài khoản không đổi.
       security: []
       requestBody:
         required: true
@@ -178,8 +192,12 @@ paths:
                   { type: string, format: email, maxLength: 254, example: customer@example.com }
                 password: { type: string, minLength: 8, maxLength: 128, description: "Có ít nhất một chữ hoa, một chữ thường và một chữ số", example: P@ssw0rd123 }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "202":
-          description: Yêu cầu đã được tiếp nhận; hướng dẫn tiếp theo được gửi tới email
+          description: Yêu cầu đã được tiếp nhận; hướng dẫn tiếp theo được gửi tới email nếu trong giới hạn
           content:
             application/json:
               schema:
@@ -210,6 +228,10 @@ paths:
                 email: { type: string, format: email, maxLength: 254 }
                 code: { type: string, pattern: '^\d{6}$', example: "849201" }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Email đã được xác thực thành công
           content:
@@ -320,6 +342,10 @@ paths:
                 email: { type: string, format: email, maxLength: 254 }
                 password: { type: string, minLength: 1, maxLength: 128 }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Đăng nhập thành công; Set-Cookie chứa refresh token HttpOnly, SameSite=Strict.
           content:
@@ -345,6 +371,10 @@ paths:
         Gửi cookie cinema_refresh cùng Origin hoặc Referer khớp FRONTEND_ORIGIN.
         Mỗi lần đổi cấp cookie mới và thu hồi token cũ; dùng lại thu hồi chuỗi kế thừa.
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Cấp access token và Set-Cookie refresh token mới.
           content:
@@ -368,6 +398,10 @@ paths:
       parameters:
         - { in: header, name: X-Session-User, required: true, schema: { type: string, format: uuid } }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Đăng xuất thành công
           content:
@@ -391,6 +425,8 @@ paths:
       summary: Lấy hồ sơ tài khoản hiện tại
       description: Staff/Manager nhận cinemaIds theo phân công hiện tại; cinemaId chỉ có giá trị khi đúng một phân công. Response có Cache-Control no-store.
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Thông tin người dùng
           content:
@@ -418,6 +454,10 @@ paths:
           in: query
           schema: { type: string }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Danh sách cụm rạp
           content:
@@ -443,6 +483,12 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 255 }
                 address: { type: string, minLength: 1, maxLength: 500 }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '201':
           description: Tạo cụm rạp thành công
           content:
@@ -465,6 +511,10 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Thông tin cụm rạp
           content:
@@ -493,6 +543,12 @@ paths:
                 name: { type: string, minLength: 1, maxLength: 255 }
                 address: { type: string, minLength: 1, maxLength: 500 }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '200':
           description: Cập nhật thành công
           content:
@@ -513,6 +569,12 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '200':
           description: Xóa thành công
           content:
@@ -540,6 +602,10 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Danh sách phòng chiếu
           content:
@@ -569,6 +635,12 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 80 }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '201':
           description: Tạo phòng thành công
           content:
@@ -593,6 +665,10 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Danh sách phòng chiếu
           content:
@@ -624,6 +700,12 @@ paths:
               properties:
                 name: { type: string, minLength: 1, maxLength: 80 }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '200':
           description: Cập nhật thành công
           content:
@@ -645,6 +727,12 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '200':
           description: Xóa thành công
           content:
@@ -672,6 +760,10 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Sơ đồ ghế cấu hình
           content:
@@ -714,6 +806,12 @@ paths:
                       seatNumber: { type: integer, minimum: 1, maximum: 2147483647 }
                       seatType: { type: string, enum: [standard, vip, couple], default: standard }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '200':
           description: Cập nhật sơ đồ ghế thành công
           content:
@@ -766,6 +864,10 @@ paths:
           in: query
           schema: { type: string }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh sách phim
           content:
@@ -786,6 +888,10 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MovieInput" }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "201":
           description: Phim tạo thành công
           content:
@@ -812,6 +918,10 @@ paths:
           in: query
           schema: { type: integer, default: 5 }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Gợi ý phim phù hợp
           content:
@@ -845,6 +955,10 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Chi tiết phim đầy đủ
           content:
@@ -868,6 +982,10 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MovieUpdateInput" }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Cập nhật phim thành công
           content:
@@ -889,6 +1007,10 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Xóa phim thành công
           content:
@@ -924,6 +1046,10 @@ paths:
             enum: [draft, on_sale, started, completed]
             default: on_sale
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh sách suất chiếu
           content:
@@ -943,6 +1069,10 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ShowtimeCreateInput" }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "201":
           description: Tạo suất chiếu thành công
           content:
@@ -968,6 +1098,10 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Chi tiết suất chiếu
           content:
@@ -991,6 +1125,10 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ShowtimeUpdateInput" }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Cập nhật suất chiếu thành công
           content:
@@ -1026,6 +1164,10 @@ paths:
                 status:
                   { type: string, enum: [draft, on_sale, started, completed] }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Đổi trạng thái thành công
           content:
@@ -1050,6 +1192,10 @@ paths:
           in: query
           schema: { type: string, format: uuid }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh sách bảng giá
           content:
@@ -1069,6 +1215,10 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PriceCreateInput" }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "201":
           description: Thiết lập bảng giá thành công
           content:
@@ -1097,6 +1247,10 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PriceUpdateInput" }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Cập nhật giá vé thành công
           content:
@@ -1129,6 +1283,8 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Danh sách vé và phân trang; Cache-Control no-store
           content:
@@ -1170,6 +1326,8 @@ paths:
           in: query
           schema: { type: string, format: date }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Số liệu doanh thu
           content:
@@ -1237,6 +1395,8 @@ paths:
           in: query
           schema: { type: string, format: date }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Thống kê tỷ lệ lấp đầy
           content:
@@ -1308,6 +1468,10 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh sách trạng thái ghế của suất chiếu
           headers:
@@ -1347,6 +1511,8 @@ paths:
       summary: Lấy danh mục bắp nước, combo
       security: []
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh mục bắp nước
           content:
@@ -1358,11 +1524,18 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/Product" }
-        "503":
-          description: Database chưa sẵn sàng
+        '503':
+          description: Database chưa sẵn sàng; cũng có thể do D-09 limiter đạt dung lượng (SERVICE_UNAVAILABLE).
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Có khi D-09 limiter đạt dung lượng; không bắt buộc cho lỗi 503 khác.
+              schema:
+                type: integer
+                minimum: 1
         "500":
           description: Không thể tải danh mục sản phẩm
           content:
@@ -1419,15 +1592,22 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
-        "415": { $ref: "#/components/responses/UnsupportedMediaTypeError" }
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "429":
           $ref: "#/components/responses/RateLimitedError"
-        "503":
-          description: Database/Guest capability chưa cấu hình hoặc không thể kiểm tra tài khoản Customer hiện tại (AUTH_DATABASE_UNAVAILABLE)
+        '503':
+          description: Database/Guest capability chưa cấu hình hoặc không thể kiểm tra tài khoản Customer hiện tại (AUTH_DATABASE_UNAVAILABLE); cũng có thể do D-09 limiter đạt dung lượng (SERVICE_UNAVAILABLE).
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Có khi D-09 limiter đạt dung lượng; không bắt buộc cho lỗi 503 khác.
+              schema:
+                type: integer
+                minimum: 1
   /api/v1/bookings/{id}/hold:
     delete:
       summary: Giải phóng toàn bộ ghế đang giữ của booking
@@ -1467,18 +1647,30 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "415": { $ref: "#/components/responses/UnsupportedMediaTypeError" }
-        "429": { $ref: "#/components/responses/RateLimitedError" }
-        "503":
-          description: Database chưa sẵn sàng hoặc không thể kiểm tra tài khoản Customer hiện tại
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: Database chưa sẵn sàng hoặc không thể kiểm tra tài khoản Customer hiện tại; cũng có thể do D-09 limiter đạt dung lượng (SERVICE_UNAVAILABLE).
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Có khi D-09 limiter đạt dung lượng; không bắt buộc cho lỗi 503 khác.
+              schema:
+                type: integer
+                minimum: 1
   /api/v1/bookings/me:
     get:
       summary: Lịch sử đặt vé của khách hàng
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh sách booking của tài khoản
 
@@ -1492,6 +1684,10 @@ paths:
           required: true
           schema: { type: string }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Thông tin booking của chính Customer
           content:
@@ -1543,6 +1739,8 @@ paths:
                   additionalProperties: false
                   maxProperties: 0
       responses:
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Hủy vé và kích hoạt hoàn tiền thành công
           content:
@@ -1603,20 +1801,20 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "429":
-          description: RATE_LIMITED theo D-06 OTP policy
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: CANCELLATION_UNAVAILABLE; không thể lưu intent nên không gửi refund hoặc giải phóng ghế; cũng có thể do D-09 limiter đạt dung lượng (SERVICE_UNAVAILABLE).
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "503":
-          description: CANCELLATION_UNAVAILABLE; không thể lưu intent nên không gửi refund hoặc giải phóng ghế
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-
-  # ==========================================
-  # Role C - Payment Simulator (Payment:3001)
-  # ==========================================
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            Retry-After:
+              description: Có khi D-09 limiter đạt dung lượng; không bắt buộc cho lỗi 503 khác.
+              schema:
+                type: integer
+                minimum: 1
   /api/v1/payments/process:
     post:
       summary: Xử lý thanh toán giả lập với Idempotency-Key
@@ -1646,6 +1844,8 @@ paths:
                     default: succeeded,
                   }
       responses:
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Thanh toán simulator thành công hoặc kết quả failed đã được xử lý
           content:
@@ -1669,7 +1869,8 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
           description: Xung đột Idempotency-Key
-        "429": { $ref: "#/components/responses/RateLimitedError" }
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/payments/{bookingId}:
@@ -1696,7 +1897,8 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
-        "429": { $ref: "#/components/responses/RateLimitedError" }
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   # ==========================================
@@ -1709,6 +1911,10 @@ paths:
       summary: Legacy unauthenticated lookup disabled for privacy
       description: QR and ticket details cannot be disclosed from referenceCode/email alone. Use secure POST verification workflow.
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         "410":
           description: Email verification is required
 
@@ -1734,12 +1940,14 @@ paths:
                 referenceCode: { type: string, minLength: 4, maxLength: 80 }
                 email: { type: string, format: email, maxLength: 255 }
       responses:
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "202":
           description: Generic response with lookupId; does not confirm booking existence or OTP delivery
         "400":
           description: Invalid input
-        "429":
-          description: Request IP rate limit exceeded
+        '429':
+          $ref: '#/components/responses/RateLimitedError'
         "503":
           description: SMTP or verification service unavailable
 
@@ -1762,12 +1970,14 @@ paths:
                 lookupId: { type: string, format: uuid }
                 code: { type: string, pattern: '^[0-9]{6}$' }
       responses:
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Verified booking, tickets, new QR images, manualCode (null for non-valid tickets) and emailSent status
         "400":
           description: Invalid or expired code
-        "429":
-          description: Rate limited
+        '429':
+          $ref: '#/components/responses/RateLimitedError'
         "503":
           description: Verification unavailable
 
@@ -1799,6 +2009,10 @@ paths:
                 - required: [qrCode]
                 - required: [ticketCode]
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '200':
           description: Check-in thành công; Cache-Control no-store
           content:
@@ -1860,6 +2074,8 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '200':
           description: Danh sách suất chiếu và phân trang
           content:
@@ -1910,6 +2126,20 @@ paths:
       security:
         - internalApiKey: []
       parameters:
+        - name: X-Request-Id
+          in: header
+          required: false
+          description: Locally generated Payment request ID; accepted for correlation only with valid proof.
+          schema:
+            type: string
+            format: uuid
+        - name: X-Internal-Request-Id-Proof
+          in: header
+          required: false
+          description: Optional domain-separated HMAC bound to the signed envelope and request ID; invalid proof is ignored for correlation.
+          schema:
+            type: string
+            pattern: ^[a-f0-9]{64}$
         - name: id
           in: path
           required: true
@@ -1947,6 +2177,18 @@ paths:
                   format: date-time
                   description: Thời điểm Payment Service xác nhận thành công; null khi thanh toán thất bại.
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         "200":
           description: Booking được xác nhận hoặc hủy; không phát hành vé nếu hold không còn hợp lệ
           content:
@@ -1996,6 +2238,20 @@ paths:
       security:
         - internalApiKey: []
       parameters:
+        - name: X-Request-Id
+          in: header
+          required: false
+          description: Locally generated Payment request ID; accepted for correlation only with valid proof.
+          schema:
+            type: string
+            format: uuid
+        - name: X-Internal-Request-Id-Proof
+          in: header
+          required: false
+          description: Optional domain-separated HMAC bound to the signed envelope and request ID; invalid proof is ignored for correlation.
+          schema:
+            type: string
+            pattern: ^[a-f0-9]{64}$
         - name: id
           in: path
           required: true
@@ -2043,6 +2299,18 @@ paths:
                         type: { type: string, const: guest }
                         bookingId: { type: string, format: uuid }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         "200":
           description: Booking hợp lệ và actor được phép truy cập
           content:
@@ -2096,6 +2364,18 @@ paths:
                 amountVnd: { type: integer, minimum: 0 }
                 reason: { type: string }
       responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '400':
+          $ref: '#/components/responses/ValidationError'
         "200":
           description: Refund đã được xác nhận; retry trả lại cùng refundId
           content:
@@ -2613,21 +2893,69 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
-    UnsupportedMediaTypeError:
-      description: Charset hoặc Content-Encoding không được hỗ trợ.
+    UnsupportedMediaType:
+      description: Unsupported JSON charset/content encoding or internal callback media type (UNSUPPORTED_MEDIA_TYPE / UNSUPPORTED_CONTENT_ENCODING).
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/ErrorResponse" }
-    RateLimitedError:
-      description: Vượt quota D-09 hoặc quota nghiệp vụ/Module riêng; client phải chờ theo Retry-After.
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: Vượt hạn mức theo client D-09 hoặc D-06 (RATE_LIMITED).
       headers:
         Retry-After:
-          schema: { type: integer, minimum: 1 }
-        Cache-Control:
-          schema: { type: string, example: no-store }
+          description: Seconds until retry for D-09 limiter; independent D-06 limits may omit it.
+          schema:
+            type: integer
+            minimum: 1
       content:
         application/json:
-          schema: { $ref: "#/components/schemas/ErrorResponse" }
+          schema:
+            type: object
+            required:
+            - error
+            properties:
+              error:
+                type: object
+                required:
+                - code
+                - message
+                - details
+                properties:
+                  code:
+                    type: string
+                    const: RATE_LIMITED
+                  message:
+                    type: string
+                  details:
+                    type: 'null'
+    PayloadTooLarge:
+      description: PAYLOAD_TOO_LARGE (100 KiB parser limit).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalServerError:
+      description: Generic INTERNAL_SERVER_ERROR; no internal exception details.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimitedError:
+      description: Vượt quota D-09 (RATE_LIMITED), quota D-06 hoặc quota nghiệp vụ giữ ghế (BOOKING_HOLD_LIMIT_EXCEEDED).
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+            minimum: 1
+          description: Có với D-09; có thể không có ở quota nghiệp vụ hoặc D-06 độc lập.
+        Cache-Control:
+          schema:
+            type: string
+            example: no-store
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     UnprocessableEntityError:
       description: Vi phạm quy tắc nghiệp vụ hoặc chuyển trạng thái không hợp lệ (ví dụ `INVALID_STATUS_TRANSITION`, `CANCELLATION_WINDOW_EXPIRED` và các mã lỗi nghiệp vụ riêng của từng module)
       content:

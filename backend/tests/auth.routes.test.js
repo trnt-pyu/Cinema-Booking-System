@@ -1,3 +1,4 @@
+import { duplicateRegistrationDatabase } from './helpers/registration-database.js';
 import crypto from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
@@ -56,14 +57,7 @@ describe('authentication API contract', () => {
       database.transaction = async (callback) => callback(trx);
       return database;
     };
-    const existing = (verified) => {
-      const trx = (table) => ({ insert: () => (table === 'users'
-        ? { returning: async () => { throw Object.assign(new Error('duplicate'), { code: '23505' }); } }
-        : Promise.resolve()) });
-      const database = () => ({ where: () => ({ first: async () => ({ id: 'user-1', email_verified: verified }) }) });
-      database.transaction = async (callback) => callback(trx);
-      return database;
-    };
+    const existing = (verified) => duplicateRegistrationDatabase({ id: 'user-1', email_verified: verified }).database;
 
     const created = await send(fresh());
     const repeatedUnverified = await send(existing(false));
@@ -103,6 +97,24 @@ describe('authentication API contract', () => {
     expect(response.body.error.code).toBe('NOTIFICATION_UNAVAILABLE');
     expect(saved).toEqual({ users: [], email_verification_tokens: [] });
     expect(sendMail).toHaveBeenCalledTimes(scenario === 'failure' ? 1 : 0);
+  });
+
+  it.each([true, false])('returns the same SMTP failure and preserves registration state (verified=%s)', async (verified) => {
+    vi.stubEnv('SMTP_HOST', 'smtp.test');
+    vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
+    vi.stubEnv('AUTH_JWT_SECRET', 'test-secret');
+    const sendMail = vi.fn().mockRejectedValue(new Error('SMTP unavailable'));
+    vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
+    const tokens = [{ used: false, code_hash: 'original-code' }];
+    const { database, state } = duplicateRegistrationDatabase({ id: 'user-1', email_verified: verified }, tokens);
+    const response = await request(createApp({ database })).post('/api/v1/auth/register')
+      .send({ email: 'customer@example.com', password: 'Password1' });
+
+    expect(response.status).toBe(503);
+    expect(response.body.error.code).toBe('NOTIFICATION_UNAVAILABLE');
+    expect(state.user.password_hash).toBe('original-hash');
+    expect(state.tokens).toEqual(tokens);
+    expect(sendMail).toHaveBeenCalledOnce();
   });
 
   it('returns 503 AUTH_NOT_CONFIGURED over HTTP on login and refresh without mutating refresh_sessions when AUTH_JWT_SECRET is missing', async () => {

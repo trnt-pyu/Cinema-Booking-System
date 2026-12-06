@@ -25,13 +25,14 @@ app.locals.authService = createAuthService(db, {
 
 test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', async (t) => {
   const email = `a03-${randomUUID()}@example.test`;
-  const password = 'Password1';
+  const attackerPassword = 'Password1';
+  const password = 'Different1Password';
   t.after(async () => {
     await db('users').where({ email }).del();
     await db.destroy();
   });
 
-  const register = await request(app).post('/api/v1/auth/register').send({ email, password });
+  const register = await request(app).post('/api/v1/auth/register').send({ email, password: attackerPassword });
   assert.equal(register.status, 202);
   assert.ok(!('userId' in register.body.data));
   assert.ok(!('emailVerified' in register.body.data));
@@ -42,13 +43,15 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   const { id: userId } = await db('users').where({ email }).first('id');
 
   // #110: registering an unverified email again answers exactly like the first call,
-  // sends a fresh code and keeps the original password.
-  const repeatUnverified = await request(app).post('/api/v1/auth/register').send({ email, password: 'Different1Password' });
+  // replaces the password and invalidates the original code.
+  const repeatUnverified = await request(app).post('/api/v1/auth/register').send({ email, password });
   assert.equal(repeatUnverified.status, 202);
   assert.deepEqual(repeatUnverified.body, register.body);
   assert.equal(delivered.length, 2);
   assert.equal((await db('email_verification_tokens').where({ user_id: userId })).length, 2);
-  assert.equal((await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password: 'Different1Password' })).status, 401);
+  const oldCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code: delivered[0].code });
+  assert.equal(oldCode.status, 400);
+  assert.equal(oldCode.body.error.code, 'INVALID_CODE');
 
   const earlyLogin = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password });
   assert.equal(earlyLogin.status, 403);
@@ -67,6 +70,11 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   assert.equal(verify.status, 200);
   assert.equal(verify.body.data.emailVerified, true);
 
+  const attackerLogin = await request(app).post('/api/v1/auth/login').set('Origin', origin)
+    .send({ email, password: attackerPassword });
+  assert.equal(attackerLogin.status, 401);
+
+  const verifiedAccount = await db('users').where({ id: userId }).first();
   // #110: a verified owner gets a notice instead of a code; the response is unchanged and nothing is created or reset.
   const tokenCount = (await db('email_verification_tokens').where({ user_id: userId })).length;
   const repeatVerified = await request(app).post('/api/v1/auth/register').send({ email, password: 'Another1Password' });
@@ -76,6 +84,7 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   assert.equal(delivered.length, 2);
   assert.equal((await db('email_verification_tokens').where({ user_id: userId })).length, tokenCount);
   assert.equal((await db('users').where({ email })).length, 1);
+  assert.deepEqual(await db('users').where({ id: userId }).first(), verifiedAccount);
   assert.equal((await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password: 'Another1Password' })).status, 401);
   const reusedCode = await request(app).post('/api/v1/auth/verify-email').send({ email, code });
   assert.equal(reusedCode.status, 400);
