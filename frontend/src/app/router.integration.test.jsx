@@ -84,14 +84,17 @@ it('opens the real seat snapshot for the showtime selected on the movie page', a
   const user = userEvent.setup();
   setup(`/movies/${movieId}`);
 
-  await user.click(await screen.findByTestId(`showtime-slot-${showtimeId}`));
-  expect(await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ })).toBeTruthy();
+  // The movie and seat routes load asynchronously; retain the real interaction assertions.
+  const slot = await screen.findByTestId(`showtime-slot-${showtimeId}`, {}, { timeout: 5000 });
+  expect(slot.disabled).toBe(false);
+  await user.click(slot);
+  expect(await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ }, { timeout: 5000 })).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledWith(
     `/api/v1/showtimes/${showtimeId}/seats`,
     expect.objectContaining({ cache: 'no-store' }),
   );
   expect(screen.getByText(/chưa giữ ghế hoặc tạo đơn đặt vé/)).toBeTruthy();
-});
+}, 20000);
 
 it('blocks started showtimes at render and click time and does not invent a price', async () => {
   const now = Date.now();
@@ -125,4 +128,39 @@ it('blocks started showtimes at render and click time and does not invent a pric
   fireEvent.click(future);
   expect(future.disabled).toBe(true);
   expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/seats'))).toBe(false);
+});
+
+it.each(['guest', 'customer'])('opens the public cinema list through the lazy app route as a %s', async (role) => {
+  const email = 'customer@example.test';
+  const fetch = vi.fn(async (url) => {
+    if (url === '/api/v1/auth/login') {
+      return { ok: true, json: async () => ({ data: { accessToken: 'test-access', userId: 'customer', expiresIn: 900 } }) };
+    }
+    if (url === '/api/v1/users/me') {
+      return { ok: true, json: async () => ({ data: { id: 'customer', email, role: 'customer', emailVerified: true } }) };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        data: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Rạp công khai', address: 'Hà Nội' }],
+        pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      }),
+    };
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  if (role === 'customer') {
+    setup('/login');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Email'), email);
+    await user.type(screen.getByLabelText('Mật khẩu'), 'Password1');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    await screen.findByRole('button', { name: 'Đăng xuất' });
+    await user.click(screen.getByRole('link', { name: 'Hệ thống cụm rạp' }));
+  } else {
+    setup('/cinemas');
+  }
+
+  expect(await screen.findByRole('heading', { name: 'Rạp công khai' })).toBeTruthy();
+  expect(screen.queryByText(/Trang mẫu/)).toBeNull();
 });

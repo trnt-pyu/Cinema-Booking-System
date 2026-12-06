@@ -1,6 +1,7 @@
 import { jwtVerify } from 'jose';
 import { TextEncoder } from 'node:util';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../config/auth.js';
+import { logModuleError } from '../config/security-logger.js';
 
 /**
  * JWT authentication & role-based authorization middleware.
@@ -21,7 +22,7 @@ function getSecret(req) {
 
 /**
  * Xác minh chữ ký + iss/aud/exp của access token.
- * @returns {Promise<{ userId: string, role: string, cinemaId: string|null } | null>}
+ * @returns {Promise<{ userId: string, role: string, cinemaId: string|null, authVersion: number } | null>}
  */
 export async function verifyAccessToken(token, secret) {
   if (!token || !secret) return null;
@@ -52,8 +53,7 @@ export async function verifyAccessToken(token, secret) {
 export async function authenticate(req, res, next) {
   const secret = getSecret(req);
   if (!secret) {
-    const logError = req.log?.error ? req.log.error.bind(req.log) : console.error;
-    logError('AUTH_JWT_SECRET is not configured; rejecting protected request.');
+    logModuleError(req, 'auth_not_configured');
     return sendError(res, 503, 'AUTH_NOT_CONFIGURED', 'Dịch vụ xác thực chưa được cấu hình.');
   }
 
@@ -74,7 +74,7 @@ export async function authenticate(req, res, next) {
   try {
     const current = await db('users')
       .where({ id: user.userId })
-      .first('role', 'email_verified', 'authorization_version');
+      .first('role', 'authorization_version', 'email_verified');
     if (
       !current
       || current.role !== user.role

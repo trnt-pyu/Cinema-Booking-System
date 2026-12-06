@@ -7,7 +7,7 @@ import { LoadingState } from '@/components/common/LoadingState';
 
 function lazyNamed(loader, name) { return lazy(() => loader().then(module => ({ default: module[name] }))); }
 const DashboardLayoutLazy = lazyNamed(() => import('../layouts/DashboardLayout.jsx'), 'DashboardLayout');
-const CinemaPlaceholder = lazyNamed(() => import('../features/auth/CinemaPlaceholder.jsx'), 'CinemaPlaceholder');
+const CinemaListPage = lazyNamed(() => import('../features/cinema/CinemaListPage.jsx'), 'CinemaListPage');
 const AuthForm = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'AuthForm');
 const ProfilePage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ProfilePage');
 const AdminCinemasPage = lazyNamed(() => import('../features/cinema/AdminCinemaPages.jsx'), 'AdminCinemasPage');
@@ -35,7 +35,7 @@ export const routes = [
     element: <PublicLayout />,
     children: [
       { path: '/', element: <HomePage /> },
-      { path: '/cinemas', element: withSuspense(<CinemaPlaceholder />) },
+      { path: '/cinemas', element: withSuspense(<CinemaListPage />) },
       { path: '/login', element: withSuspense(<AuthForm key="login" mode="login" />) },
       { path: '/register', element: withSuspense(<AuthForm key="register" mode="register" />) },
       { path: '/verify-email', element: withSuspense(<AuthForm key="verify" mode="verify" />) },

@@ -267,6 +267,22 @@ Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nh
 - _Quyền hạn độc quyền:_ Chỉ có `payment-service` mới được phép ghi vào bảng `payments`.
 - `core-service` không can thiệp trực tiếp vào bảng `payments` mà nhận kết quả thanh toán thông qua API nội bộ `/internal/v1/bookings/:id/payment-result`.
 
+### 2.2.1. C-06 internal service boundary
+
+- `payment-service` chỉ đọc/ghi `payments`, `payment_confirmation_outbox` và `payment_refunds`.
+- Trước khi tạo Payment hoặc trả lịch sử Payment, Payment gọi
+  `POST /internal/v1/bookings/:id/payment-access`. Core xác thực API key/HMAC,
+  ownership, tổng tiền, trạng thái Booking và hold còn hiệu lực rồi trả DTO
+  allowlist.
+- Core giữ quyền đọc/lock độc quyền `bookings`, `booking_seats`,
+  `showtime_seats` và `internal_event_receipts`. Core callback
+  `/internal/v1/bookings/:id/payment-result` tin payload Payment đã được HMAC
+  xác thực; callback chỉ đối chiếu amount với Booking và không đọc bảng
+  `payments`.
+- Final confirmation vẫn recheck hold, chuyển `held -> sold` và phát hành
+  Ticket trong một transaction của Core. Payment không được sửa hoặc khóa trực
+  tiếp các bảng Booking/Seat.
+
 ---
 
 ## 3. Lịch Sử & Đặc Tả Migration Nền Tảng (Foundation)
@@ -294,7 +310,8 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khởi tạo bảng `bookings` (`id`, `user_id`, `showtime_id`, `reference_code`, `guest_email`, `status`, `total_amount_vnd`, timestamps).
    - Khởi tạo bảng `booking_seats` (`id`, `booking_id`, `showtime_seat_id`, `unit_price_vnd`, `UNIQUE(booking_id, showtime_seat_id)`).
    - Khởi tạo bảng `payments` (`id`, `booking_id`, `amount_vnd`, `status`, `provider_reference`, timestamps).
-   - Khởi tạo bảng `products` (`id`, `name`, `price_vnd`) và `booking_items` (`id`, `booking_id`, `product_id`, `quantity`, `unit_price_vnd`).
+   - Khởi tạo bảng `products` (`id`, `name`, `price_vnd`) và `booking_items` (`id`, `booking_id`, `product_id`, `quantity`, `unit_price_vnd`). C-05 bổ sung `CHECK (price_vnd >= 0)` cho Product; `price_vnd` không được null và âm bị database từ chối.
+   - Migration C-05 kiểm tra dữ liệu hiện hữu trước khi thêm constraint. Nếu đã có `price_vnd < 0`, migration dừng với thông báo yêu cầu remediation thủ công; không tự sửa hoặc xóa dữ liệu nghiệp vụ.
 
 5. **`20261111000400_ticket.cjs` (Role D):**
    - Khởi tạo bảng `tickets` (`id`, `booking_id`, `booking_seat_id`, `qr_token_hash`, `status`, `issued_at`, `checked_in_at`).
@@ -462,7 +479,7 @@ exports.down = async function (knex) {
   FOR UPDATE;
   ```
 - Với request giữ mới, transaction khóa dòng `showtimes` trước, xác nhận `on_sale` và `starts_at > clock_timestamp()`, sau đó khóa Booking hết hạn và các `showtime_seats`. Idempotent replay khóa Booking theo `hold_idempotency_key` và kiểm tra fingerprint trước khi tra cứu hoặc khóa `showtimes`, nên retry cùng key nhưng payload khác trả `409 IDEMPOTENCY_CONFLICT`. Cleanup, tạo hold, replay và release sắp xếp các hàng `showtime_seats` theo ID; cleanup cũng sắp xếp Booking theo ID. Hai request giữ cùng suất/ghế được tuần tự hóa; transaction thắng giữ ghế, transaction sau quan sát trạng thái `held` và trả `409 SEAT_ALREADY_HELD`.
-- Transaction khóa các hàng `prices` và `products` liên quan theo ID trước khi chụp giá và ghi Booking. Việc cập nhật giá hàng đó phải chờ transaction; nếu cập nhật hoàn tất trước, hold dùng giá mới. Tổng tiền phải là số nguyên không âm trong giới hạn PostgreSQL `integer`; combo không được lặp product ID. Bất kỳ lỗi nào cũng rollback Booking, `booking_seats`, `booking_items` và trạng thái ghế.
+- Transaction khóa các hàng `prices` và `products` liên quan theo ID trước khi chụp giá và ghi Booking. Việc cập nhật giá hàng đó phải chờ transaction; nếu cập nhật hoàn tất trước, hold dùng giá mới. Tổng tiền phải là số nguyên không âm trong giới hạn PostgreSQL `integer`; combo không được lặp product ID. Database bảo toàn `products.price_vnd >= 0`, còn application kiểm tra tổng và giá Seat trước khi ghi. Bất kỳ lỗi nào cũng rollback Booking, `booking_seats`, `booking_items` và trạng thái ghế.
 - `Idempotency-Key` được lưu duy nhất cùng SHA-256 fingerprint của payload/owner. Retry cùng key và payload trả lại booking; key tái sử dụng cho payload khác trả `409 IDEMPOTENCY_CONFLICT`.
 - Customer Bearer chỉ được dùng sau khi JWT được xác minh và `users` hiện tại vẫn tồn tại, `email_verified = true`, `role = customer` và `authorization_version` khớp token. Không dùng role claim cũ làm quyền truy cập; lỗi lookup authorization trả `503`.
 - **Điều kiện hợp lệ để giữ ghế:**

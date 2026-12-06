@@ -2,13 +2,20 @@ name: CI
 
 'on':
   pull_request:
-    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# Ephemeral CI-only credentials. Never used by deployment workflows.
+env:
+  AUTH_JWT_SECRET: test-only-jwt-secret-for-role-b
+  INTERNAL_API_KEY: ci-only-internal-api-key-not-for-production
+  INTERNAL_HMAC_SECRET: ci-only-internal-hmac-secret-not-for-production
+  BOOKING_ACCESS_TOKEN_SECRET: ci-only-booking-capability-secret-not-for-production
+  PAYMENT_SIMULATOR_ENABLED: 'true'
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}

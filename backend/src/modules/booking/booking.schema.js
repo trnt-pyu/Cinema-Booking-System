@@ -52,6 +52,19 @@ export const createBookingSchema = z.object({
     phone: z.string().trim().min(8).max(20),
   }).strict().optional(),
 }).strict().superRefine((booking, ctx) => {
+  const seatIds = new Set();
+  for (const [index, seatId] of booking.seatIds.entries()) {
+    const normalizedSeatId = seatId.toLowerCase();
+    if (seatIds.has(normalizedSeatId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['seatIds', index],
+        message: 'Ghế không được xuất hiện nhiều lần.',
+      });
+    }
+    seatIds.add(normalizedSeatId);
+  }
+
   const productIds = new Set();
   for (const [index, combo] of booking.combos.entries()) {
     const productId = combo.productId.toLowerCase();

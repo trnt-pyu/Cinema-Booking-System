@@ -31,20 +31,23 @@ export function AdminBookingsPage() {
   const { token } = useAuth();
   const context = useOutletContext() || {};
   const currentRole = context.currentRole || 'admin';
-  const assignedCinemaId = context.assignedCinemaId || '';
-  const managerMissingScope = currentRole === 'manager' && !assignedCinemaId;
+  const assignedCinemaIds = context.assignedCinemaIds
+    || (context.assignedCinemaId ? [context.assignedCinemaId] : []);
+  const managerMissingScope = currentRole === 'manager' && assignedCinemaIds.length === 0;
   const [status, setStatus] = useState('');
   const [cinemaId, setCinemaId] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
-  const effectiveCinemaId = currentRole === 'manager' ? assignedCinemaId : cinemaId;
+  const effectiveCinemaId = currentRole === 'manager'
+    ? (assignedCinemaIds.includes(cinemaId) ? cinemaId : '')
+    : cinemaId;
 
   const cinemasQuery = useQuery({
     queryKey: ['booking-cinemas'],
     queryFn: allCinemas,
-    enabled: currentRole === 'admin',
+    enabled: currentRole === 'admin' || !managerMissingScope,
   });
   const query = useQuery({
     queryKey: ['admin-bookings', effectiveCinemaId, status, fromDate, toDate, search, page],
@@ -120,21 +123,14 @@ export function AdminBookingsPage() {
         <Select label="Trạng thái" value={status} onChange={resetPage(setStatus)}>
           {STATUS_OPTIONS.map(([value, label]) => <option key={value || 'all'} value={value}>{label}</option>)}
         </Select>
-        {currentRole === 'admin' ? (
-          <Select label="Cụm rạp" value={cinemaId} onChange={resetPage(setCinemaId)}>
-            <option value="">Toàn hệ thống</option>
-            {(cinemasQuery.data || []).map((cinema) => (
+        <Select label="Cụm rạp" value={effectiveCinemaId} onChange={resetPage(setCinemaId)}>
+          <option value="">{currentRole === 'manager' ? 'Tất cả rạp được phân công' : 'Toàn hệ thống'}</option>
+          {(cinemasQuery.data || [])
+            .filter((cinema) => currentRole !== 'manager' || assignedCinemaIds.includes(cinema.id))
+            .map((cinema) => (
               <option key={cinema.id} value={cinema.id}>{cinema.name}</option>
             ))}
-          </Select>
-        ) : (
-          <div>
-            <p className="mb-1 text-xs font-semibold text-slate-700">Cụm rạp đang xem</p>
-            <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">
-              {assignedCinemaId}
-            </p>
-          </div>
-        )}
+        </Select>
         <div>
           <label className="mb-1 block text-xs font-semibold text-slate-700" htmlFor="booking-from">Từ ngày</label>
           <Input id="booking-from" type="date" value={fromDate} onChange={resetPage(setFromDate)} />

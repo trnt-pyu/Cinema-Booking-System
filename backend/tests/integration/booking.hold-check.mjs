@@ -14,10 +14,9 @@ if (decodeURIComponent(new URL(connection).pathname.slice(1)) !== 'cinema_test')
 }
 
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 8 } });
-const app = createApp({ database: db });
-app.locals.jwtSecret = TEST_JWT_SECRET;
 const originalBookingSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
-process.env.BOOKING_ACCESS_TOKEN_SECRET = 'c04-integration-secret';
+process.env.BOOKING_ACCESS_TOKEN_SECRET = 'c04-integration-secret-at-least-32-bytes';
+let app;
 
 async function fixture(seatCount = 3) {
   const tag = randomUUID();
@@ -141,6 +140,11 @@ function bearerWithAuthVersion(userId, authVersion) {
 }
 
 test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t) => {
+  t.beforeEach(() => {
+    app = createApp({ database: db });
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+  });
+
   t.after(async () => {
     if (originalBookingSecret === undefined) delete process.env.BOOKING_ACCESS_TOKEN_SECRET;
     else process.env.BOOKING_ACCESS_TOKEN_SECRET = originalBookingSecret;
@@ -365,6 +369,18 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
         .delete(`/api/v1/bookings/${bookingId}/hold`);
       assert.equal(forbidden.status, 403);
 
+      const configuredSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET;
+      try {
+        delete process.env.BOOKING_ACCESS_TOKEN_SECRET;
+        const unavailable = await request(app)
+          .delete(`/api/v1/bookings/${bookingId}/hold`)
+          .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
+        assert.equal(unavailable.status, 503);
+        assert.equal(unavailable.body.error.code, 'BOOKING_ACCESS_UNAVAILABLE');
+      } finally {
+        process.env.BOOKING_ACCESS_TOKEN_SECRET = configuredSecret;
+      }
+
       const released = await request(app)
         .delete(`/api/v1/bookings/${bookingId}/hold`)
         .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
@@ -409,6 +425,31 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
       assert.equal(created.headers['cache-control'], 'no-store');
       const bookingId = created.body.data.bookingId;
       const url = `/api/v1/bookings/${bookingId}/hold`;
+
+      const emptyBearerOnRelease = await request(app).delete(url)
+        .set('Authorization', '')
+        .set('X-Guest-Checkout-Token', created.body.data.guestCheckoutToken);
+      assert.equal(emptyBearerOnRelease.status, 401);
+      assert.equal(emptyBearerOnRelease.headers['cache-control'], 'no-store');
+
+      const emptyBearerOnCreate = await request(app).post('/api/v1/bookings')
+        .set('Authorization', '')
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          showtimeId: data.showtime.id,
+          seatIds: data.seats,
+          guestInfo: { fullName: 'C05 Guest', email: 'empty-auth@example.invalid', phone: '0901234567' },
+        });
+      assert.equal(emptyBearerOnCreate.status, 401);
+      assert.equal(emptyBearerOnCreate.headers['cache-control'], 'no-store');
+
+      const malformedBearer = await request(app).post('/api/v1/bookings')
+        .set('Authorization', 'Basic not-a-bearer')
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(malformedBearer.status, 401);
+      assert.equal(malformedBearer.headers['cache-control'], 'no-store');
+
       const future = Math.floor(Date.now() / 1000) + 600;
       const tokens = [
         guestToken(randomUUID(), future),
@@ -515,6 +556,120 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
     }
   });
 
+  await t.test('enforces current customer role, verification and user lookup state', async () => {
+    const data = await fixture(1);
+    const userIds = [randomUUID(), randomUUID(), randomUUID()];
+    try {
+      await db('users').insert([
+        {
+          id: userIds[0],
+          email: `${userIds[0]}@example.invalid`,
+          password_hash: 'test-only',
+          role: 'staff',
+          email_verified: true,
+        },
+        {
+          id: userIds[1],
+          email: `${userIds[1]}@example.invalid`,
+          password_hash: 'test-only',
+          role: 'customer',
+          email_verified: false,
+        },
+        {
+          id: userIds[2],
+          email: `${userIds[2]}@example.invalid`,
+          password_hash: 'test-only',
+          role: 'customer',
+          email_verified: true,
+        },
+      ]);
+
+      for (const authorization of [
+        bearer({ userId: userIds[0], role: 'customer' }),
+        bearer({ userId: userIds[1], role: 'customer' }),
+        bearer({ userId: randomUUID(), role: 'customer' }),
+      ]) {
+        const response = await request(app)
+          .post('/api/v1/bookings')
+          .set('Authorization', authorization)
+          .set('Idempotency-Key', randomUUID())
+          .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+        assert.equal(response.status, 401);
+        assert.equal(response.body.error.code, 'UNAUTHORIZED');
+        assert.equal(response.headers['cache-control'], 'no-store');
+      }
+
+      const authenticatedStaff = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', bearer({ userId: userIds[0], role: 'staff' }))
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(authenticatedStaff.status, 403);
+      assert.equal(authenticatedStaff.body.error.code, 'FORBIDDEN_ROLE');
+      assert.equal(authenticatedStaff.headers['cache-control'], 'no-store');
+
+      const versioned = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', bearer({ userId: userIds[2], role: 'customer', authVersion: 0 }))
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      const hasAuthorizationVersion = await db.schema.hasColumn('users', 'authorization_version');
+      assert.equal(versioned.status, hasAuthorizationVersion ? 201 : 503);
+      if (!hasAuthorizationVersion) {
+        assert.equal(versioned.body.error.code, 'AUTHORIZATION_UNAVAILABLE');
+        assert.equal(versioned.headers['cache-control'], 'no-store');
+      }
+      assert.equal(Number((
+        await db('bookings').where({ showtime_id: data.showtime.id }).count('* as n').first()
+      ).n), hasAuthorizationVersion ? 1 : 0);
+    } finally {
+      await cleanup(data);
+      await db('users').whereIn('id', userIds).del();
+    }
+  });
+
+  await t.test('rejects restored-role tokens when A-07 authorization version is present', async () => {
+    const data = await fixture(1);
+    const userId = randomUUID();
+    try {
+      const hasAuthorizationVersion = await db.schema.hasColumn('users', 'authorization_version');
+      await db('users').insert({
+        id: userId,
+        email: `${userId}@example.invalid`,
+        password_hash: 'test-only',
+        role: 'customer',
+        email_verified: true,
+        ...(hasAuthorizationVersion ? { authorization_version: 0 } : {}),
+      });
+
+      const staleCustomerToken = bearer({ userId, role: 'customer', authVersion: 0 });
+      await db('users').where({ id: userId }).update({
+        role: 'staff',
+        ...(hasAuthorizationVersion ? { authorization_version: 1 } : {}),
+      });
+      await db('users').where({ id: userId }).update({
+        role: 'customer',
+        ...(hasAuthorizationVersion ? { authorization_version: 2 } : {}),
+      });
+
+      const restored = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', staleCustomerToken)
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(restored.status, hasAuthorizationVersion ? 401 : 503);
+      assert.equal(
+        restored.body.error.code,
+        hasAuthorizationVersion ? 'UNAUTHORIZED' : 'AUTHORIZATION_UNAVAILABLE',
+      );
+      assert.equal(restored.headers['cache-control'], 'no-store');
+      assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'available');
+    } finally {
+      await cleanup(data);
+      await db('users').where({ id: userId }).del();
+    }
+  });
+
   await t.test('replay rejects a showtime that is no longer open without replacing the hold', async () => {
     for (const showtimeUpdate of [
       { status: 'cancelled' },
@@ -578,34 +733,6 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
     } finally {
       await cleanup(data);
       await db('users').where({ id: staffId }).del();
-    }
-  });
-
-  await t.test('rejects an unverified Customer token without creating a hold', async () => {
-    const data = await fixture(1);
-    const customerId = randomUUID();
-    try {
-      await db('users').insert({
-        id: customerId,
-        email: `${customerId}@example.invalid`,
-        password_hash: 'test-only',
-        role: 'customer',
-        email_verified: false,
-        authorization_version: 0,
-      });
-      const response = await request(app)
-        .post('/api/v1/bookings')
-        .set('Authorization', bearer({ userId: customerId, role: 'customer', authVersion: 0 }))
-        .set('Idempotency-Key', randomUUID())
-        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
-      assert.equal(response.status, 401);
-      assert.equal(response.body.error.code, 'UNAUTHORIZED');
-      assert.equal(response.headers['cache-control'], 'no-store');
-      assert.equal((await db('bookings').where({ showtime_id: data.showtime.id }).count('* as n').first()).n, '0');
-      assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'available');
-    } finally {
-      await cleanup(data);
-      await db('users').where({ id: customerId }).del();
     }
   });
 
@@ -781,10 +908,10 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
       assert.equal(negativeSeat.body.error.code, 'PRICE_INVALID');
       await db('prices').where({ showtime_id: data.showtime.id }).update({ amount_vnd: 85000 });
 
-      await db('products').where({ id: productIds[0] }).update({ price_vnd: -1 });
-      const negative = await send([{ productId: productIds[0], quantity: 1 }]);
-      assert.equal(negative.status, 409);
-      assert.equal(negative.body.error.code, 'PRICE_INVALID');
+      await assert.rejects(
+        () => db('products').where({ id: productIds[0] }).update({ price_vnd: -1 }),
+        (error) => error.code === '23514',
+      );
 
       const overflow = await send([{ productId: productIds[1], quantity: 1 }]);
       assert.equal(overflow.status, 409);

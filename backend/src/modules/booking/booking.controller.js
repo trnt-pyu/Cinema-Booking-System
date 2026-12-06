@@ -8,6 +8,8 @@ import {
   customerBookingHistoryQuerySchema,
   idempotencyKeySchema,
 } from './booking.schema.js';
+import { validationDetails } from '../../utils/validation.js';
+import { logModuleError } from '../../config/security-logger.js';
 
 function getCustomer(req) {
   if (!req.user) return null;
@@ -30,19 +32,21 @@ function sendBookingError(res, error) {
   return null;
 }
 
-function logUnexpectedBookingError(event, error, req) {
-  const details = { event, errorName: error?.name, errorCode: error?.code };
-  if (req.log?.error) {
-    req.log.error(details, 'Unexpected booking failure');
-  } else {
-    console.error(event, details);
-  }
+function logUnexpectedBookingError(event, _error, req) {
+  logModuleError(req, event);
+}
+
+function createBookingRepository(req) {
+  return new BookingRepository(req.app.locals.db, {
+    bookingAccessTokenSecret: req.app.locals.bookingAccessTokenSecret
+      || process.env.BOOKING_ACCESS_TOKEN_SECRET,
+  });
 }
 
 function getService(req) {
   const injected = req.app?.get('bookingService');
   if (injected) return injected;
-  return new BookingService(new BookingRepository(req.app.locals.db));
+  return new BookingService(createBookingRepository(req));
 }
 
 function parseQuery(req, res, schema) {
@@ -52,10 +56,7 @@ function parseQuery(req, res, schema) {
       error: {
         code: 'VALIDATION_ERROR',
         message: 'Bộ lọc booking không hợp lệ.',
-        details: parsed.error.issues.map((issue) => ({
-          field: issue.path.join('.'),
-          message: issue.message,
-        })),
+        details: validationDetails(parsed.error),
       },
     });
     return null;
@@ -80,10 +81,7 @@ export async function createBookingHandler(req, res) {
         error: {
           code: 'VALIDATION_ERROR',
           message: 'Dữ liệu đặt vé không hợp lệ.',
-          details: parsed.error.issues.map((issue) => ({
-            field: issue.path.join('.'),
-            message: issue.message,
-          })),
+          details: validationDetails(parsed.error),
         },
       });
     }
@@ -139,6 +137,24 @@ export async function releaseBookingHoldHandler(req, res) {
     logUnexpectedBookingError('BOOKING_HOLD_RELEASE_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
+    });
+  }
+}
+
+export async function listProductsHandler(req, res) {
+  const db = req.app.locals.db;
+  if (!db && !req.app?.get('bookingService')) {
+    return res.status(503).json({
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ đặt vé tạm không khả dụng.', details: null },
+    });
+  }
+  try {
+    const service = getService(req);
+    return res.json(await service.listProducts());
+  } catch (error) {
+    logUnexpectedBookingError('PRODUCT_LIST_ERROR', error, req);
+    return res.status(500).json({
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể tải danh mục sản phẩm.', details: null },
     });
   }
 }
