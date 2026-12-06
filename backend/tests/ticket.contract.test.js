@@ -90,3 +90,57 @@ describe('D-03 Ticket contract', () => {
     ]);
   });
 });
+
+describe('Ticket contract regressions #77 and #78', () => {
+  const seatId = 'abcdefab-1234-4abc-8def-abcdefabcdef';
+  const anotherSeatId = 'abcdefab-1234-4abc-8def-abcdefabcdea';
+
+  it('rejects case-insensitive duplicate bookingSeatIds (#77)', () => {
+    for (const ids of [
+      [seatId, seatId.toUpperCase()],
+      [seatId.toUpperCase(), seatId],
+      [seatId, anotherSeatId, seatId.toUpperCase()],
+    ]) {
+      expect(isConfirmedBookingPayload({
+        ...sampleConfirmedBooking,
+        bookingSeatIds: ids,
+      })).toBe(false);
+    }
+  });
+
+  it('accepts distinct UUIDs regardless of case', () => {
+    expect(isConfirmedBookingPayload({
+      ...sampleConfirmedBooking,
+      bookingSeatIds: [seatId.toUpperCase(), anotherSeatId],
+    })).toBe(true);
+  });
+
+  it('rejects malformed UUIDs without throwing', () => {
+    expect(isConfirmedBookingPayload({
+      ...sampleConfirmedBooking,
+      bookingSeatIds: [seatId, 'invalid-uuid'],
+    })).toBe(false);
+  });
+
+  it('returns false for inherited or non-string source states (#78)', () => {
+    for (const from of [
+      'constructor', '__proto__', 'toString', 'hasOwnProperty',
+      'unknown', '', null, undefined, 0, ['valid'], { toString: () => 'valid' },
+    ]) {
+      expect(canTransitionTicket(from, TICKET_STATUS.USED)).toBe(false);
+    }
+  });
+
+  it('rejects invalid targets and preserves terminal states', () => {
+    for (const to of [null, undefined, 'constructor', '__proto__', 'unknown', ['used']]) {
+      expect(canTransitionTicket(TICKET_STATUS.VALID, to)).toBe(false);
+    }
+    for (const from of [TICKET_STATUS.USED, TICKET_STATUS.CANCELLED]) {
+      for (const to of Object.values(TICKET_STATUS)) {
+        expect(canTransitionTicket(from, to)).toBe(false);
+      }
+    }
+    expect(canTransitionTicket(TICKET_STATUS.VALID, TICKET_STATUS.USED)).toBe(true);
+    expect(canTransitionTicket(TICKET_STATUS.VALID, TICKET_STATUS.CANCELLED)).toBe(true);
+  });
+});
