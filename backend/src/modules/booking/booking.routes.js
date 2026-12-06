@@ -1,11 +1,14 @@
 import { Router } from 'express';
 import {
   createBookingHandler,
+  getAdminBookingsHandler,
+  getCustomerBookingDetailHandler,
+  getCustomerBookingHistoryHandler,
   listProductsHandler,
   releaseBookingHoldHandler,
 } from './booking.controller.js';
 import { getShowtimeSeatsHandler } from './seat-map.controller.js';
-import { optionalAuthenticate } from '../../middleware/auth.middleware.js';
+import { authenticate, optionalAuthenticate, requireRole } from '../../middleware/auth.middleware.js';
 
 export const bookingRouter = Router();
 
@@ -26,3 +29,24 @@ bookingRouter.get('/showtimes/:id/seats', getShowtimeSeatsHandler);
 bookingRouter.post('/bookings', noStore, strictAuthorization, optionalAuthenticate, createBookingHandler);
 bookingRouter.delete('/bookings/:id/hold', noStore, strictAuthorization, optionalAuthenticate, releaseBookingHoldHandler);
 bookingRouter.get('/products', listProductsHandler);
+bookingRouter.get(
+  '/bookings/me',
+  noStore,
+  authenticate,
+  requireRole('customer'),
+  getCustomerBookingHistoryHandler,
+);
+bookingRouter.get(
+  '/bookings/:referenceCode',
+  noStore,
+  authenticate,
+  requireRole('customer'),
+  getCustomerBookingDetailHandler,
+);
+bookingRouter.get(
+  '/admin/bookings',
+  noStore,
+  authenticate,
+  requireRole('admin', 'manager'),
+  getAdminBookingsHandler,
+);

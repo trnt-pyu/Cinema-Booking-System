@@ -116,3 +116,9 @@ test('Compose local key file retains four keys, interoperation and no overwrite'
   const dir=mkdtempSync(join(tmpdir(),'d12-compose-test-'));
   try{const r=generate(dir,'--local');assert.equal(r.status,0);const p=join(dir,'.env.d12.local'),before=readFileSync(p,'utf8'),env=parseEnv(before);assert.equal(Object.keys(env).length,4);verifyPair(env,env);for(const v of Object.values(env))assert.equal((r.stdout+r.stderr).includes(v),false);assert.notEqual(generate(dir,'--local').status,0);assert.equal(readFileSync(p,'utf8'),before);}finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test('refund transport rejects invalid service identity at factory construction', () => {
+  for (const serviceIdentity of [undefined, null, {}, { issue: true }, { issue: 'invalid' }]) {
+    assert.throws(() => createPaymentRefundClient({ baseUrl: 'http://payment.test', internalApiKey: 'synthetic', serviceIdentity, fetchImpl: () => assert.fail('fetch called') }), /Payment refund transport configuration is invalid/);
+  }
+});

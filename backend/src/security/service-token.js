@@ -40,7 +40,7 @@ function readKey(value, kind, name) {
     const key = kind === 'private'
       ? createPrivateKey({ key: decode(value, 'base64'), format: 'der', type: 'pkcs8' })
       : createPublicKey({ key: decode(value, 'base64'), format: 'der', type: 'spki' });
-    if (key.type !== kind || key.asymmetricKeyType !== 'ed25519') throw unavailable();
+    checkKey(key, kind);
     return key;
   } catch { throw new Error(`Invalid service key configuration: ${name}`); }
 }

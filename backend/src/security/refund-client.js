@@ -4,7 +4,7 @@ import { SERVICE_SCOPES, SERVICE_TOKEN_HEADER } from './service-token.js';
 // persistence, retries and reconciliation. Never generate a different idempotency key.
 export function createPaymentRefundClient({ baseUrl, internalApiKey, serviceIdentity,
   fetchImpl = globalThis.fetch, timeoutMs = 5000 } = {}) {
-  if (!baseUrl || !internalApiKey || !serviceIdentity || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000) {
+  if (!baseUrl || !internalApiKey || typeof serviceIdentity?.issue !== 'function' || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000) {
     throw new Error('Payment refund transport configuration is invalid');
   }
   const url = new URL(baseUrl);
