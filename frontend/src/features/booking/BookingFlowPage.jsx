@@ -31,8 +31,8 @@ function createIdempotencyKey() {
 }
 
 const guestSchema = z.object({
-  fullName: z.string().trim().min(2, 'Họ tên phải có ít nhất 2 ký tự.'),
-  email: z.email('Email không hợp lệ.'),
+  fullName: z.string().trim().min(2, 'Họ tên phải có ít nhất 2 ký tự.').max(255, 'Họ tên tối đa 255 ký tự.'),
+  email: z.string().trim().max(255, 'Email tối đa 255 ký tự.').email('Email không hợp lệ.'),
   phone: z.string().trim().regex(/^0\d{8,10}$/, 'Số điện thoại không hợp lệ.'),
 });
 
@@ -95,6 +95,8 @@ function reducer(state, action) {
       return { ...initialState, message: action.message };
     case 'reset-idempotency':
       return { ...state, bookingIdempotencyKey: null };
+    case 'detach-stale-draft-owner':
+      return { ...state, draftOwnerUserId: null };
     default:
       return state;
   }
@@ -416,7 +418,7 @@ export function BookingFlowPage() {
 
   const seatsQuery = useQuery({
     queryKey: ['showtime-seats', showtimeId],
-    queryFn: () => getShowtimeSeats(showtimeId),
+    queryFn: ({ signal }) => getShowtimeSeats(showtimeId, signal),
     enabled: Boolean(showtimeId)
       && (state.step === 'seats'
         || (state.step === 'checkout' && state.selectedSeatIds.length > 0)),
@@ -444,6 +446,19 @@ export function BookingFlowPage() {
       dispatch({ type: 'clear-session' });
     }
   }, [customer?.id, showtimeId, state.booking?.customerUserId, state.draftOwnerUserId]);
+
+  useEffect(() => {
+    if (
+      state.draftOwnerUserId
+      && !state.bookingIdempotencyKey
+      && !state.booking
+      && status !== 'restoring'
+      && !customer
+    ) {
+      removeDraft(showtimeId);
+      dispatch({ type: 'detach-stale-draft-owner' });
+    }
+  }, [customer, showtimeId, state.booking, state.bookingIdempotencyKey, state.draftOwnerUserId, status]);
 
   useEffect(() => {
     if (!showtimeId || state.booking) return;
@@ -616,7 +631,8 @@ export function BookingFlowPage() {
   };
 
   if (!showtimeId) return <EmptyState title="Chưa chọn suất chiếu" description="Hãy mở một phim và chọn suất chiếu để bắt đầu đặt vé." action={<Link to="/movies" className="inline-flex h-10 items-center rounded-lg bg-blue-600 px-4 text-sm font-medium text-white">Xem phim</Link>} />;
-  const privateOwnerUserId = state.booking?.customerUserId || state.draftOwnerUserId;
+  const privateOwnerUserId = state.booking?.customerUserId
+    || (state.bookingIdempotencyKey ? state.draftOwnerUserId : null);
   const paymentOwnerVerified = privateOwnerUserId
     && customer?.id === privateOwnerUserId
     && Boolean(customerToken);
@@ -652,7 +668,9 @@ export function BookingFlowPage() {
             />
       )}
       {state.step === 'checkout' && (
-        productsQuery.isLoading ? <LoadingState message="Đang tải combo..." />
+        seatsQuery.isPending && selected.length === 0 && state.selectedSeatIds.length > 0
+          ? <LoadingState message="Đang khôi phục ghế đã chọn..." />
+          : productsQuery.isLoading ? <LoadingState message="Đang tải combo..." />
           : productsQuery.isError ? <ErrorState message={productsQuery.error.message} onRetry={productsQuery.refetch} />
             : <CheckoutStep
               products={productsQuery.data || []}

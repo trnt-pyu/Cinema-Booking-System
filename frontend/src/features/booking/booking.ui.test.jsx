@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
@@ -364,6 +364,45 @@ describe('Booking and payment UI', () => {
     expect(await screen.findByRole('heading', { name: 'Thanh toán giả lập' })).toBeTruthy();
   });
 
+  it('shows a recovery loading state instead of a zero-value checkout while seat data is unavailable', async () => {
+    mockUseAuth.mockReturnValue({
+      user: { id: 'customer-1', role: 'customer', email: 'member@example.com' },
+      token: 'customer-token',
+      status: 'authenticated',
+    });
+    getShowtimeSeats.mockImplementation(() => new Promise(() => {}));
+    createBooking.mockImplementation(() => new Promise(() => {}));
+    window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+      customerUserId: 'customer-1',
+      selectedSeatIds: ['seat-a1', 'seat-a2'],
+      combos: {},
+      bookingIdempotencyKey: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    }));
+
+    renderFlow();
+
+    expect(await screen.findByText('Đang khôi phục ghế đã chọn...')).toBeTruthy();
+    expect(screen.queryByText('Vé (0)')).toBeNull();
+    expect(screen.queryByText('0 ₫')).toBeNull();
+  });
+
+  it('allows a Guest to continue a stale Customer seat-only draft without private booking metadata', async () => {
+    window.sessionStorage.setItem('cinema-booking-draft:showtime-1', JSON.stringify({
+      customerUserId: 'customer-1',
+      selectedSeatIds: ['seat-a1', 'seat-a2'],
+      combos: {},
+    }));
+
+    renderFlow();
+
+    expect(await screen.findByRole('button', { name: 'Chọn combo & thông tin' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Xác minh tài khoản để tiếp tục thanh toán' })).toBeNull();
+    await waitFor(() => {
+      const draft = JSON.parse(window.sessionStorage.getItem('cinema-booking-draft:showtime-1'));
+      expect(draft.customerUserId).toBeUndefined();
+    });
+  });
+
   it('reconciles an entire couple pair when either seat is no longer available', async () => {
     const user = userEvent.setup();
     const view = renderFlow();
@@ -586,6 +625,22 @@ describe('Booking and payment UI', () => {
     expect(await screen.findByText('Họ tên phải có ít nhất 2 ký tự.')).toBeTruthy();
     expect(screen.getByText('Email không hợp lệ.')).toBeTruthy();
     expect(screen.getByText('Số điện thoại không hợp lệ.')).toBeTruthy();
+    expect(createBooking).not.toHaveBeenCalled();
+  });
+
+  it('rejects Guest contact fields longer than the backend contract', async () => {
+    const user = userEvent.setup();
+    renderFlow();
+
+    await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
+    await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
+    fireEvent.change(await screen.findByLabelText('Họ và tên'), { target: { value: 'A'.repeat(256) } });
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: `${'a'.repeat(250)}@test.vn` } });
+    await user.type(screen.getByLabelText('Số điện thoại'), '0901234567');
+    await user.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }));
+
+    expect(await screen.findByText('Họ tên tối đa 255 ký tự.')).toBeTruthy();
+    expect(screen.getByText('Email tối đa 255 ký tự.')).toBeTruthy();
     expect(createBooking).not.toHaveBeenCalled();
   });
 

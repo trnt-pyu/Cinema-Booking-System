@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createBooking, getProducts, processPayment } from './checkout.api.js';
+import { createBooking, getProducts, getShowtimeSeats, processPayment } from './checkout.api.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -54,6 +54,28 @@ describe('checkout API adapter', () => {
       bookingId: 'booking-1',
       paymentMethod: 'simulator_card',
       simulateOutcome: 'succeeded',
+    });
+  });
+
+  it('forwards TanStack Query cancellation to Seat Availability requests', async () => {
+    const seat = {
+      seatId: 'seat-1',
+      rowLabel: 'A',
+      seatNumber: 1,
+      seatType: 'standard',
+      status: 'available',
+      amountVnd: 90000,
+      couplePairId: null,
+    };
+    const fetchMock = vi.fn().mockResolvedValue(response({ data: [seat] }));
+    vi.stubGlobal('fetch', fetchMock);
+    const controller = new AbortController();
+
+    await getShowtimeSeats('showtime-1', controller.signal);
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/showtimes/showtime-1/seats', {
+      signal: controller.signal,
+      cache: 'no-store',
     });
   });
 

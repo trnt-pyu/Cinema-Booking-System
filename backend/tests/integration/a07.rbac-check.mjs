@@ -135,8 +135,6 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
     request(app).put(`${api}/${secondAdmin}`).set('Authorization', adminToken).send({ role: 'customer', cinemaIds: [] }),
     request(app).put(`${api}/${admin}`).set('Authorization', secondAdminToken).send({ role: 'customer', cinemaIds: [] }),
   ]);
-  const concurrentStatuses = concurrent.map((response) => response.status).sort();
-  assert.equal(concurrentStatuses[0], 200);
-  assert.ok([401, 403].includes(concurrentStatuses[1]));
+  assert.deepEqual(concurrent.map((response) => response.status).sort(), [200, 403]);
   assert.equal(Number((await db('users').whereIn('id', [admin, secondAdmin]).where({ role: 'admin' }).count('* as count').first()).count), 1);
 });
