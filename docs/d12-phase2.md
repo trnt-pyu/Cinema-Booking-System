@@ -1,0 +1,36 @@
+# D-12 Phase 2 — Mandatory security compliance candidate
+
+Refs #122, #47, #123. Baseline `ca9b7872da167306e93fce8f808e48b29013171d` includes D-12 Phase 1 #135 and D-11 Foundation #141. Main CI, Compose and staging passed on this baseline, not proof of the new candidate. Do not close #122 before Phase 3.
+
+## Scope and findings register
+
+Status "existing" means implementation/evidence located, not a new audit PASS. "open" requires owner action or additional evidence. Results of the new CI audit must be read from artifacts, not assumed.
+
+| #122 requirement | Observed implementation / test path | Status and remaining action | Owner |
+|---|---|---|---|
+| Access JWT 15min, iss/aud/exp/HS256, signature | src/config/auth.js; middleware/auth.middleware.js; auth.security.test.js | Existing; re-run CI. Audit minimum signing-key length against lecturer requirement and startup enforcement; no unreviewed Auth changes | A/D |
+| Frontend memory-only access JWT | frontend/src/features/auth/AuthProvider.jsx; auth.restore.test.jsx, auth.cookie-session.test.jsx | React state; sessionStorage holds user ID, not access JWT in this provider. Full storage review and #111 closure pending | A |
+| Refresh random/hash, rotation/reuse, logout | auth.service.js; auth.refresh.test.js; integration/auth.security-check.mjs | Existing; logout/lock/password reset semantics and #109 require separate verification | A |
+| Cookie flags, CSRF | auth.cookie.js; auth.cookie.test.js, auth.cors.test.js | HttpOnly, strict, restricted path; Secure conditional on HTTPS origin. Cloud HTTPS and all cookie routes pending | A/D |
+| Account enumeration & OTP attempts | #110 / PR #132, #109 / PR #133, #139, #140 | Open. Role A has proposed password + OTP and lock-order fixes; do not alter unmerged Auth contract. Timing not measured | A |
+| RBAC/IDOR | auth.middleware.js live DB role/assignment/version checks; integration/a07.scope-check.mjs, s05.idor-check.mjs | Existing regression; all route ownership/404 matrix and new C-10/B-10 still pending | A/B/C |
+| SQL injection, sort allowlist, Zod | movie.test.js, report.test.js, route schemas | Open: enumerate raw/dynamic queries and test every affected input, no claim of full injection coverage | B/C/D |
+| XSS | D11 delivery-templates.js escaping and native tests; React UI | Existing email checks; full SSR review after #125/#142, browser sinks and malicious input tests pending | A/B/D |
+| CORS, rate limiting | middleware/api-hardening.js exact origin, bounded capacity; d09-security.test.js, d09-review-v*.test.js | Existing 429/503 regression; distributed rate store/trusted ingress, OTP/reset quotas and all route limits pending | A/C/D |
+| Body limit, pagination <=100 | D09 tests; per-module Zod schemas | Open: exhaustive endpoint coverage and 413/limit matrix | B/C/D |
+| DB timeout | config/db.js runtime pool startup statement_timeout; integration/d12-db-timeout-check.mjs | Implemented in candidate; CI must prove actual PG cancellation and recovery. Default 10000ms, range 100..60000; migration CLI intentionally separate, no changes to lock order | D |
+| Internal timeout, HMAC/replay and Ed25519 | refund-client.test.js; service-token.native.mjs; d12-service-token.test.js; integration/payment.process-check.mjs | Phase 1 merged; verify both D11 and C10 integration in Phase 3 | C/D |
+| DTO/PII/no-store/HTTP headers | D06 lookup, D09 logging & hardening, staging preview | Existing scoped tests; full response/log/header matrix and actual HTTPS acceptance pending | A/B/C/D |
+| History/source credentials | scripts/d12-compliance-audit.py | New gate scans all reachable blobs in fetched refs + HEAD up to 8 MiB, reports oversize omissions and historical nonexample .env path hashes. Any hit/omission blocks gate for triage; no secrets printed. Not a complete secret detector or unreachable-object audit | D |
+| Dependencies | same audit script + standalone workflow | npm audit all tracked npm lockfiles including dev dependencies; high/critical or unavailable audit fails; lower findings reported for owner triage. No auto audit fix | A/B/C/D |
+| Runtime/bundle secrets | existing Compose D12 runtime scanner | Existing scoped canaries; verify new HEAD, expand full matrix after Notification/C10 | D |
+| Service data ownership | docker-compose.yml uses same DATABASE_URL for Core/Payment | Open: logical ownership is not database privilege isolation. Inventory SQL access and agree DB roles with C/A/B; notification owns separate store; no unreviewed privilege revocations | C/D |
+| Final security acceptance | #47, #42, #121, #120 | Open until integrated flows, security findings, real cloud and E2E evidence complete | All |
+
+## Configuration
+
+`DB_STATEMENT_TIMEOUT_MS` optional, decimal integer 100..60000 milliseconds (default 10000). Runtime Core and Payment use the same validated factory. PostgreSQL applies the timeout on each runtime connection, including transactions; timeout does not establish business outcome for remote calls. Long migrations/seeds use the existing separate CLI config. Tune only with measured workload and concurrency evidence.
+
+## Verification
+
+The dedicated Phase 2 workflow adds a real PostgreSQL timeout test and dependency/reachable-history audit. Existing CI, Compose and D08 remain unchanged. Artifacts record actual tested commit and audit summaries. No high/critical finding is silently suppressed; a failing gate needs explicit triage. Full security matrix, data-role implementation and coordinated fixes remain pending. No production certification or claim of Phase 2 complete.
