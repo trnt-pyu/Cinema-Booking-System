@@ -1,0 +1,53 @@
+✔ A-07 + D-07: live assignments, role change and check-in (2156.4004ms)
+✔ A-07 assignments, forged scopes and revoked roles (2269.610389ms)
+✔ A-07 scopes reports, showtime updates and prices to live assignments (536.823893ms)
+▶ A-08 secret leakage, injection and stored XSS on PostgreSQL
+  ✔ auth and user responses expose no secrets and storage holds only hashes (613.768261ms)
+  ✔ injection payloads are treated as data (187.688917ms)
+  ✔ stored markup is returned as inert JSON (34.74713ms)
+✔ A-08 secret leakage, injection and stored XSS on PostgreSQL (953.140641ms)
+✔ A-03 register -> verify -> login -> refresh -> logout on PostgreSQL (1151.766363ms)
+✔ registration rolls back user and verification token when email delivery fails (336.071413ms)
+✔ A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL (1550.89739ms)
+✔ C-01: constraints, legacy sold migration, idempotency, FK and rollback (929.075099ms)
+✔ C-02: cancellation intent helper distinguishes blocking and terminal states (396.051071ms)
+✔ A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL (717.510412ms)
+✔ S-03 Auth -> Cinema -> Movie -> Showtime -> Guest read, with role denials (907.433577ms)
+seat_map_unexpected_error
+✔ C-03: public seat-map API scopes seats and computes active, expired, and sold status (731.653433ms)
+✔ Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects sold/held seats on room change (1079.230339ms)
+▶ D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audience
+  ✔ actual Staff cookie login, refresh, check-in and logout preserve authorization (727.061713ms)
+  ✔ missing/foreign assignment and customer are denied without side effects (215.181342ms)
+  ✔ showtime eligibility filters selector and rejects QR/manual without mutation (424.72771ms)
+  ✔ manual code succeeds, records exactly one audit, retry is 409 (175.884321ms)
+  ✔ parallel QR/manual requests produce one success and one conflict (133.444429ms)
+  ✔ cancelled, unknown, malformed, and non-confirmed booking rejected (177.873767ms)
+  ✔ rotated QR and manual code are rejected; current QR is accepted by assigned Manager (161.281555ms)
+  ✔ audience is paginated, scoped and contains no PII or QR (102.561015ms)
+  ✔ legacy ticket without manual hash rejects UUID and can obtain a new manual code (530.452218ms)
+  ✔ concurrent rotation and old manual check-in serialize on Booking lock (353.993209ms)
+  ✔ pending and refunded intents reject manual/QR, without leaking state to foreign staff (707.294005ms)
+  ✔ definitive failed refund permits valid check-in; completed cancellation does not (774.935663ms)
+  ✔ check-in first prevents creation of a cancellation intent for a used ticket (333.830672ms)
+  ✔ concurrent cancellation-intent creation and API check-in have exactly one winner (342.859521ms)
+  ✔ D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure (686.07495ms)
+  ✔ revoking assignment takes effect even with an existing valid JWT (45.839237ms)
+✔ D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audience (6392.519013ms)
+✔ D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in schema (207.990791ms)
+▶ D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+  ✔ confirmed Booking creates exactly one Ticket per BookingSeat (59.843923ms)
+  ✔ repeated confirmation is idempotent and never exposes old QR (16.954462ms)
+  ✔ pending Booking and missing Booking cannot issue Tickets (11.684264ms)
+  ✔ concurrent requests serialize on the same Booking row (53.271202ms)
+  ✔ invalid QR fails; authorized rotation invalidates the old token (48.443021ms)
+  ✔ outer transaction rollback removes all issued Tickets (13.153177ms)
+✔ D-05: confirmed booking, idempotent retry, concurrency, QR, rollback (869.562852ms)
+ℹ tests 41
+ℹ suites 0
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17122.278726

@@ -29,7 +29,7 @@ Nhóm ưu tiên bảo mật hơn việc báo "email trùng" ở màn hình đăn
 
 ## Trạng thái phiên
 
-Access token chỉ ở bộ nhớ tab; refresh token trong cookie HttpOnly, SameSite=Strict, Path=/api/v1/auth, Secure khi frontend dùng HTTPS. Refresh/logout yêu cầu Origin hoặc Referer khớp FRONTEND_ORIGIN và X-Session-User; browser gửi credentials. Tải lại trang vẫn cần đăng nhập lại. Cookie được chia sẻ giữa các tab: Web Locks tuần tự hóa thao tác nếu trình duyệt hỗ trợ; backend từ chối refresh/logout nếu cookie thuộc tài khoản khác. Nếu Web Locks không khả dụng, hai tab refresh đồng thời có thể kích hoạt cơ chế phát hiện tái sử dụng và buộc đăng nhập lại.
+Access token chỉ ở bộ nhớ tab; refresh token trong cookie HttpOnly, SameSite=Strict, Path=/api/v1/auth, Secure khi frontend dùng HTTPS. Refresh/logout yêu cầu Origin hoặc Referer khớp FRONTEND_ORIGIN và X-Session-User; browser gửi credentials. Khi tải lại trang, ứng dụng khôi phục phiên bằng cookie còn hiệu lực và chỉ lưu UUID tài khoản trong sessionStorage của tab hiện tại; tab mới bắt đầu ở trạng thái Guest. Cookie được chia sẻ giữa các tab: Web Locks tuần tự hóa thao tác nếu trình duyệt hỗ trợ; backend từ chối refresh/logout nếu cookie thuộc tài khoản khác. Nếu Web Locks không khả dụng, hai tab refresh đồng thời có thể kích hoạt cơ chế phát hiện tái sử dụng và buộc đăng nhập lại.
 
 ## Sơ đồ ghế
 
