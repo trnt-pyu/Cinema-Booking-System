@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { Input } from "@/components/ui/input.jsx";
 import { Button } from "@/components/ui/button.jsx";
 import { authRequest, request } from "./auth.api.js";
@@ -11,33 +10,24 @@ import { useQuery } from "@tanstack/react-query";
 import { LoadingState } from "@/components/common/LoadingState.jsx";
 import { ErrorState } from "@/components/common/ErrorState.jsx";
 
-const email = z.string().trim().email("Email không hợp lệ");
-const loginSchema = z.object({
-  email,
-  password: z.string().min(1, "Vui lòng nhập mật khẩu"),
-});
-const registerSchema = z.object({
-  email,
-  password: z
-    .string()
-    .min(8, "Mật khẩu cần ít nhất 8 ký tự")
-    .max(128, "Mật khẩu tối đa 128 ký tự")
-    .regex(
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/,
-      "Cần chữ hoa, chữ thường và chữ số",
-    ),
-});
-const verifySchema = z.object({
-  email,
-  password: registerSchema.shape.password,
-  code: z.string().regex(/^\d{6}$/, "Mã xác thực gồm 6 chữ số"),
-});
+import { applyServerFieldErrors } from "@/lib/form-errors.js";
+import { loginSchema, registerSchema, verifySchema } from "./auth.schemas.js";
+
 const errorsText = {
   EMAIL_NOT_VERIFIED: "Email chưa được xác thực.",
   UNAUTHORIZED: "Email hoặc mật khẩu không đúng.",
   INVALID_CODE: "Mã xác thực hoặc mật khẩu không đúng, hoặc mã đã hết hạn.",
   NOTIFICATION_UNAVAILABLE:
     "Không thể gửi email xác thực. Vui lòng thử lại sau.",
+};
+const authFieldMessages = {
+  "Email must be at most 254 characters": "Email không được dài quá 254 ký tự.",
+  "Invalid email format": "Email không hợp lệ.",
+  "Password must be at most 128 characters": "Mật khẩu không được dài quá 128 ký tự.",
+  "Password must be at least 8 characters": "Mật khẩu cần ít nhất 8 ký tự.",
+  "Password must contain at least 1 uppercase, 1 lowercase, and 1 digit": "Cần chữ hoa, chữ thường và chữ số.",
+  "Password is required": "Vui lòng nhập mật khẩu.",
+  "Verification code must be 6 digits": "Mã xác thực gồm 6 chữ số.",
 };
 function Shell({ title, children }) {
   return (
@@ -68,6 +58,7 @@ export function AuthForm({ mode }) {
   const {
     register,
     handleSubmit,
+    setError: setFieldError,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(schema),
@@ -109,6 +100,7 @@ export function AuthForm({ mode }) {
         navigate("/login", { state: { email: values.email, verified: true } });
       }
     } catch (e) {
+      applyServerFieldErrors(e, Object.keys(schema.shape), setFieldError, authFieldMessages);
       setError(e);
     }
   });

@@ -22,6 +22,7 @@ export function MovieListPage() {
     format: searchParams.get('format') || '',
     cinemaId: normalizeCinemaId(searchParams.get('cinemaId')),
     date: searchParams.get('date') || '',
+    timeSlot: searchParams.get('timeSlot') || '',
     search: searchParams.get('search') || '',
     page: Number(searchParams.get('page')) || 1,
     limit: 8,
@@ -35,6 +36,7 @@ export function MovieListPage() {
     const nextFormat = searchParams.get('format') || '';
     const nextCinemaId = normalizeCinemaId(searchParams.get('cinemaId'));
     const nextDate = searchParams.get('date') || '';
+    const nextTimeSlot = searchParams.get('timeSlot') || '';
     const nextPage = Number(searchParams.get('page')) || 1;
 
     setFilters((prev) => {
@@ -45,6 +47,7 @@ export function MovieListPage() {
         prev.format === nextFormat &&
         prev.cinemaId === nextCinemaId &&
         prev.date === nextDate &&
+        prev.timeSlot === nextTimeSlot &&
         prev.page === nextPage
       ) {
         return prev;
@@ -57,6 +60,7 @@ export function MovieListPage() {
         format: nextFormat,
         cinemaId: nextCinemaId,
         date: nextDate,
+        timeSlot: nextTimeSlot,
         page: nextPage,
       };
     });
@@ -70,6 +74,7 @@ export function MovieListPage() {
     if (filters.format) nextParams.set('format', filters.format);
     if (filters.cinemaId) nextParams.set('cinemaId', filters.cinemaId);
     if (filters.date) nextParams.set('date', filters.date);
+    if (filters.timeSlot) nextParams.set('timeSlot', filters.timeSlot);
     if (filters.search) nextParams.set('search', filters.search);
     if (filters.page > 1) nextParams.set('page', String(filters.page));
     setSearchParams(nextParams, { replace: true });
@@ -229,7 +234,7 @@ export function MovieListPage() {
           </p>
           <button
             type="button"
-            onClick={() => setFilters({ status: '', genre: '', format: '', cinemaId: '', date: '', search: '', page: 1, limit: 8 })}
+            onClick={() => setFilters({ status: '', genre: '', format: '', cinemaId: '', date: '', timeSlot: '', search: '', page: 1, limit: 8 })}
             className="mt-5 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-700 transition shadow-xs"
           >
             Xóa tất cả bộ lọc
