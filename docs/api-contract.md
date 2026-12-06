@@ -3,7 +3,7 @@
 Tài liệu đặc tả toàn bộ giao diện lập trình ứng dụng (API) của hệ thống **Cinema Ticket Booking System** theo kiến trúc 3 dịch vụ Express (Core, Payment, Notification) được thống nhất tại mốc S-02.
 
 - **Base URL Public:** `/api/v1` (Frontend gọi qua Reverse Proxy / Vite Dev Proxy).
-- **Base URL Internal:** `/internal/v1` (Giao tiếp liên dịch vụ nội bộ, bảo mật bằng header `X-Internal-Api-Key`).
+- **Base URL Internal:** `/internal/v1` (Giao tiếp liên dịch vụ nội bộ; các endpoint Core/Payment đã triển khai yêu cầu `X-Internal-Api-Key` và `X-Internal-Service-Token` theo D-12 Phase 1; xem §1.4 và §3).
 - **Múi giờ chuẩn:** `Asia/Ho_Chi_Minh` (định dạng ISO-8601, e.g. `2026-11-15T19:30:00+07:00`).
 - **Đơn vị tiền tệ:** `VND` (số nguyên, e.g. `95000`).
 - **Định dạng định danh:** `UUIDv4`.
@@ -73,6 +73,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `400 Bad Request`   | `INVALID_JSON`                | Payload JSON gửi lên sai cú pháp, không parse được.                              |
 | `400 Bad Request`   | `INVALID_CODE`                | Mã xác thực email không đúng, hết hạn hoặc đã sử dụng.                             |
 | `401 Unauthorized`  | `UNAUTHORIZED`                | Thiếu hoặc JWT token hết hạn / không hợp lệ.                                       |
+| `401 Unauthorized` | `INVALID_SERVICE_TOKEN` | Thiếu hoặc sai service JWT Ed25519 (với receiver đã cấu hình và API key hợp lệ). |
 | `403 Forbidden`     | `EMAIL_NOT_VERIFIED`          | Tài khoản phải xác thực email trước khi đăng nhập.                                 |
 | `403 Forbidden`     | `FORBIDDEN_ORIGIN`            | Header `Origin`/`Referer` không khớp `FRONTEND_ORIGIN` trên endpoint Auth cookie.  |
 | `403 Forbidden`     | `FORBIDDEN_CINEMA_SCOPE`      | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
@@ -111,6 +112,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
 | `503 Unavailable`   | `AUTH_NOT_CONFIGURED`         | Dịch vụ xác thực chưa được cấu hình `AUTH_JWT_SECRET` phía máy chủ.                |
 | `503 Unavailable`   | `AUTH_UNAVAILABLE`            | Dịch vụ xác thực không khả dụng (chưa kết nối cơ sở dữ liệu).                      |
+| `503 Unavailable` | `INTERNAL_AUTH_UNAVAILABLE` | Cấu hình xác thực nội bộ hoặc service identity phía nhận không khả dụng; fail closed. |
 | `503 Unavailable`   | `AUTH_DATABASE_UNAVAILABLE`   | Không thể xác minh quyền tài khoản từ database (fail-closed).                      |
 | `503 Unavailable`   | `ADMIN_USER_DATABASE_UNAVAILABLE` | Không thể truy cập dữ liệu quản lý tài khoản (`/admin/users`).                 |
 | `503 Unavailable`   | `LOOKUP_UNAVAILABLE`          | Dịch vụ tra cứu vé OTP chưa cấu hình secret hoặc mailer.                           |
@@ -129,7 +131,8 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
    - `GET /users/me`: Staff/Manager nhận `cinemaIds` là toàn bộ phân công; `cinemaId` chỉ có giá trị khi đúng một rạp, còn lại là `null`. `GET /users/me` và `/admin/users` trả `Cache-Control: no-store`.
    - Với API hỗ trợ Guest/Customer, `optionalAuthenticate` chỉ cho Guest khi không có header Authorization. Header có token không hợp lệ, role/version đã thu hồi phải bị từ chối; lỗi database trả 503. `verifyAccessToken` chỉ kiểm tra token, không thay thế authorization trực tiếp từ database. Việc áp dụng vào Booking/Payment cần phối hợp Role C.
 2. **Giao tiếp nội bộ (Service $\rightarrow$ Service):**
-   - Header: `X-Internal-Api-Key: <INTERNAL_API_SECRET>`
+   - Header: `X-Internal-Api-Key: <INTERNAL_API_SECRET>`.
+   - D-12 Phase 1: cả ba endpoint Core/Payment đang triển khai yêu cầu thêm `X-Internal-Service-Token` (Ed25519/EdDSA, signed TTL ≤ 60 giây, scope/issuer/audience cố định). HMAC vẫn bắt buộc trên signed callbacks; Notification là phạm vi D-11 chưa triển khai.
    - Chỉ cho phép các dịch vụ Express nội bộ trong cụm Docker trao đổi với nhau.
 
 ---
@@ -273,12 +276,12 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 
 | Method   | Endpoint                       | Quyền hạn     | Mô tả                                                                                                            |
 | -------- | ------------------------------ | ------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/api/v1/movies`               | Public        | Lấy danh sách phim (phân trang, lọc theo `status`, `genre`, `format`, `cinemaId`, `date`)                        |
+| `GET`    | `/api/v1/movies`               | Public        | Lấy danh sách phim (phân trang, lọc theo `status`, `genre`, `format`, `cinemaId`, `date`, `timeSlot`) |
 | `GET`    | `/api/v1/movies/search`        | Public        | Tìm kiếm phim theo từ khóa `q` và gợi ý autocomplete (`limit`)                                                   |
 | `GET`    | `/api/v1/movies/:id`           | Public        | Lấy chi tiết phim, diễn viên, đạo diễn, trailer và suất chiếu liên quan                                          |
 | `POST`   | `/api/v1/movies`               | Admin         | Thêm phim mới vào danh mục                                                                                       |
 | `PATCH`  | `/api/v1/movies/:id`           | Admin         | Cập nhật thông tin hoặc trạng thái phim (`now_showing`, `coming_soon`, `ended`)                                  |
-| `DELETE` | `/api/v1/movies/:id`           | Admin         | Xóa hoặc ẩn phim                                                                                                 |
+| `DELETE` | `/api/v1/movies/:id`           | Admin         | Xóa phim (chặn `409 RESOURCE_IN_USE` nếu phim đang có suất chiếu)                                               |
 | `GET`    | `/api/v1/showtimes`            | Public        | Lấy danh sách suất chiếu (lọc theo `cinemaId`, `movieId`, `date`, `status`)                                      |
 | `GET`    | `/api/v1/showtimes/:id`        | Public        | Chi tiết suất chiếu kèm bảng giá theo loại ghế                                                                   |
 | `POST`   | `/api/v1/showtimes`            | Admin/Manager | Tạo suất chiếu mới kèm bảng giá (kiểm tra chống trùng phòng $\ge 15$ phút dọn phòng)                             |
@@ -289,6 +292,10 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp 
 | `PATCH`  | `/api/v1/prices/:id`           | Admin/Manager | Điều chỉnh mức giá vé                                                                                            |
 | `GET`    | `/api/v1/reports/revenue`      | Admin/Manager | Báo cáo doanh thu (theo rạp, phim, khoảng thời gian; Manager bị giới hạn theo `cinemaId`)                        |
 | `GET`    | `/api/v1/reports/occupancy`    | Admin/Manager | Báo cáo tỷ lệ lấp đầy ghế theo suất chiếu và theo rạp                                                            |
+| `GET`    | `/api/v1/admin/products`       | Admin         | Danh sách combo bắp nước quản trị (`?page=&limit=&q=&isActive=`, `Cache-Control: no-store`)                      |
+| `POST`   | `/api/v1/admin/products`       | Admin         | Tạo mới combo bắp nước (`name`, `priceVnd`, `imageUrl`, `description`, `isActive`)                               |
+| `PATCH`  | `/api/v1/admin/products/:id`   | Admin         | Cập nhật combo hoặc bật/tắt `isActive` (không ảnh hưởng price snapshot đơn cũ)                                   |
+| `DELETE` | `/api/v1/admin/products/:id`   | Admin         | Xóa combo nếu chưa có trong `booking_items` (đã dùng trả `409 RESOURCE_IN_USE`)                                  |
 
 Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tất cả rạp đang được phân công; khi truyền `cinemaId`, rạp đó phải thuộc phạm vi phân công. Manager chưa được phân công bị từ chối với `403 FORBIDDEN_CINEMA_SCOPE`.
 
@@ -303,9 +310,10 @@ Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tấ
 | `GET`  | `/api/v1/showtimes/:id/seats`     | Public         | Lấy sơ đồ ghế suất chiếu và trạng thái thời gian thực (`available`, `held`, `sold`)                                                           |
 | `GET`  | `/api/v1/products`                | Public         | Lấy danh mục bắp nước, combo đính kèm đơn đặt vé                                                                                                |
 | `POST` | `/api/v1/bookings`                | Public/Auth    | Tạo đơn đặt vé Customer hoặc Guest; Guest nhận checkout token ngắn hạn, khóa ghế nguyên tử **10 phút**                                          |
-| `DELETE` | `/api/v1/bookings/:id/hold`      | Customer/Guest | Giải phóng nguyên tử toàn bộ ghế đang giữ của đúng booking; Customer dùng JWT, Guest dùng `X-Guest-Checkout-Token`                            |
-| `GET`  | `/api/v1/bookings/me`             | Customer       | Lấy lịch sử các đơn đặt vé của người dùng đăng nhập                                                                                             |
-| `GET`  | `/api/v1/bookings/:referenceCode` | Customer       | Customer tra cứu booking theo referenceCode; server xác minh JWT và `bookings.user_id = userId`                                                   |
+| `DELETE` | `/api/v1/bookings/:id/hold`      | Customer/Guest | Giải phóng nguyên tử toàn bộ ghế đang giữ của đúng booking; Customer dùng JWT, Guest dùng `X-Guest-Checkout-Token`                               |
+| `GET`  | `/api/v1/bookings/me`             | Customer       | Lịch sử booking của đúng tài khoản; lọc theo trạng thái/ngày và phân trang                                                                        |
+| `GET`  | `/api/v1/bookings/:referenceCode` | Customer       | Chi tiết booking; truy vấn luôn kèm `bookings.user_id = userId`, booking của người khác được trả như không tồn tại (`404`)                        |
+| `GET`  | `/api/v1/admin/bookings`          | Admin/Manager  | Danh sách quản trị; Admin toàn hệ thống, Manager chỉ cinema trong live `cinemaIds`; filter trạng thái/cinema/ngày/mã, pagination và sort allowlist; UI thuộc B-10 |
 | `POST` | `/api/v1/bookings/:id/cancel`     | Customer/Guest | Customer dùng JWT; Guest dùng OTP D-06; kiểm tra trước giờ chiếu $\ge 120$ phút, hoàn tiền và giải phóng ghế                                    |
 
 **SeatMap response:** API trả `data` là danh sách ghế của phòng thuộc suất chiếu, sắp xếp theo hàng và số ghế. Mỗi phần tử có `seatId`, `rowLabel`, `seatNumber`, `seatType`, `status`, `amountVnd` và `couplePairId`; `amountVnd` là đơn giá của một ghế lấy theo `seatType`, và là `null` nếu loại ghế chưa có giá. Với cặp `couple`, mỗi ghế trong cặp có đơn giá riêng trên record của mình; tổng tiền cộng đơn giá của cả hai ghế. Ghế `held` chỉ được trả về trạng thái `held` khi `hold_expires_at > clock_timestamp()`; tại đúng thời điểm hết hạn hoặc sau đó trả `available`. Ghế đã bán vẫn là `sold`. Thiếu record `showtime_seats` của bất kỳ ghế nào trong phòng là dữ liệu chưa hoàn chỉnh: API trả HTTP 500, không trả snapshot khả dụng sai. `couplePairId` chỉ được trả khi hai ghế đều là `couple`, cùng phòng và liên kết hai chiều; liên kết ngoài phòng, sai kiểu hoặc một chiều được trả `null`. Client không được chọn ghế `couple` với liên kết không hợp lệ. API không trả người dùng/booking đang giữ và không tạo giữ chỗ.
@@ -360,7 +368,7 @@ Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tấ
 
 ## 3. Danh Mục Internal APIs (`/internal/v1/*`)
 
-Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt buộc** header: `X-Internal-Api-Key: <SECRET>`.
+Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt buộc** `X-Internal-Api-Key` và, đối với ba endpoint Core/Payment đang triển khai (payment-result, payment-access, refund), `X-Internal-Service-Token` theo [D-12 Phase 1](d12-service-auth.md). Các yêu cầu HMAC, timestamp, replay receipt và Idempotency-Key hiện có vẫn độc lập. Các endpoint Notification bên dưới chỉ là contract cho D-11, chưa được triển khai trong Phase 1.
 
 ### 3.1. `PATCH /internal/v1/bookings/:id/payment-result`
 
@@ -392,7 +400,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 - **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `payment-service`
 - **Mục đích:** Yêu cầu hoàn tiền khi khách hủy vé hợp lệ trước giờ chiếu $\ge 120$ phút.
-- **Xác thực:** Header `X-Internal-Api-Key` hợp lệ.
+- **Xác thực:** Header `X-Internal-Api-Key` hợp lệ và `X-Internal-Service-Token` với scope `payment:refund` (Core → Payment).
 - **Idempotency:** Bắt buộc gửi `Idempotency-Key: refund:<paymentId>`; `paymentId` phải là payment thuộc `bookingId` trong request. Payment Service lưu kết quả theo key. Gửi lại cùng key và cùng `paymentId`, `bookingId`, `amountVnd` trả cùng `refundId` và trạng thái hiện tại, không tạo refund lần hai. Cùng key nhưng payload khác trả `409 IDEMPOTENCY_CONFLICT`.
 - **Request Body:**
   ```json
@@ -511,16 +519,54 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Điều kiện mở bán:** Tạo hold chỉ thành công khi suất `on_sale` và `starts_at` lớn hơn thời gian PostgreSQL lúc kiểm tra. Các trạng thái khác hoặc suất đã đến giờ trả `409 SHOWTIME_NOT_OPEN`.
 - **Giới hạn giữ ghế:** Một Customer hoặc một guest email (không phân biệt chữ hoa/thường) chỉ được giữ tối đa 20 ghế có hold còn hiệu lực trên tất cả suất chiếu. Request vượt giới hạn trả `429 BOOKING_HOLD_LIMIT_EXCEEDED` và rollback toàn bộ; idempotent replay không tiêu thêm quota. Owner được khóa bằng PostgreSQL advisory transaction lock để các request đồng thời không vượt giới hạn. Đây là quota nghiệp vụ, không phải anti-abuse hoàn chỉnh: Guest có thể đổi email để tạo identity mới. Production phải bổ sung rate limit theo IP/proxy cho `POST /bookings` trong #98; không được xem quota email như hàng rào chống giữ hết phòng.
 - **Guest checkout token:** Response luôn có `guestCheckoutToken`: Guest nhận token scope `payment:process` gắn với `bookingId` và hết hạn không muộn hơn `holdExpiresAt`; token này cũng được dùng để hủy hold của chính booking. Customer nhận `null`. Token HMAC-SHA256 chứa `bookingId`, scope và hạn dùng (không chứa PII), được ký bằng `BOOKING_ACCESS_TOKEN_SECRET` cấu hình giống nhau ở Core/Payment; không ghi token vào log, URL hoặc localStorage. Response tạo/hủy hold có `Cache-Control: no-store`.
+- **Khôi phục checkout trên client:** Không lưu Guest checkout token, thông tin liên hệ Guest hoặc JWT vào `sessionStorage`/`localStorage`. Nếu Guest tải lại trang, capability checkout không được khôi phục; lượt giữ ghế tự hết hạn sau tối đa 10 phút và Guest cần bắt đầu lại. Customer có thể tiếp tục đơn của chính mình sau khi xác thực lại: client chỉ lưu booking metadata, user ID và idempotency key trong sessionStorage, còn API vẫn xác minh ownership bằng JWT.
 - **Ghế đôi:** Khi payload chọn một ghế `seatType = couple`, client phải gửi cả hai ghế trong cặp thông qua `couplePairId`; server đối chiếu trong transaction và từ chối nếu thiếu.
 - **Giá:** `prices.amountVnd` là đơn giá của một ghế theo `seatType` trong suất chiếu; tổng tiền ghế bằng tổng đơn giá từng `seatId` đã chọn (do đó cặp `couple` tính cả hai ghế), cộng `booking_items.unitPriceVnd * quantity`. Client không gửi số tiền. Các hàng giá và sản phẩm được khóa trong transaction trước khi chụp giá; giá không hợp lệ trả `409 PRICE_INVALID`, tổng vượt PostgreSQL `integer` trả `409 BOOKING_AMOUNT_OUT_OF_RANGE`.
 - **Combo:** tối đa 20 phần tử, mỗi `productId` chỉ xuất hiện một lần (không phân biệt chữ hoa/thường); `quantity` là số nguyên từ 1 đến 10. Product trùng trả `400 VALIDATION_ERROR`.
 - **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.
-- **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` yêu cầu JWT Customer; server chỉ trả dữ liệu khi `bookings.user_id` bằng `userId` trong JWT. Guest dùng luồng OTP D-06, không truy cập API này và không nhận PII qua mã tham chiếu.
+- **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` yêu cầu JWT Customer; repository truy vấn trực tiếp với cả `reference_code` và `bookings.user_id = userId`. Booking của Customer khác trả `404 BOOKING_NOT_FOUND` để không cung cấp tín hiệu tồn tại; Guest dùng luồng OTP D-06 và không truy cập API này.
+- **Lịch sử và quản trị:** `GET /api/v1/bookings/me` chỉ áp dụng `userId` từ token đã xác minh, không nhận user ID qua query. `GET /api/v1/admin/bookings` dùng A-07 live assignments: Admin không bị giới hạn, Manager bị giới hạn theo tất cả `cinemaIds`; gửi `cinemaId` ngoài phạm vi trả `403 FORBIDDEN_CINEMA_SCOPE`. Hai endpoint có `page/limit`, lọc trạng thái/ngày và `Cache-Control: no-store`. Admin list hỗ trợ `sortBy=createdAt|startsAt|status|totalAmountVnd|referenceCode` và `sortOrder=asc|desc`; giá trị khác bị từ chối. `limit` tối đa 100, `toDate` phải bằng hoặc sau `fromDate`.
+- **Dữ liệu cá nhân tối thiểu:** history/detail Customer không trả `userId`, guest phone hoặc email. Admin list chỉ nhận `customer.displayName` của Guest và email đã che; không trả phone, JWT hoặc user ID. Chi tiết ghế/combo chỉ gồm nhãn, loại và snapshot đơn giá.
+- **Booking/Payment/Ticket read state:** `booking.status` là trạng thái nghiệp vụ có thẩm quyền. `payment.status` và `payment.confirmationStatus` được trả như tín hiệu độc lập; `payment.status = succeeded` không được client diễn giải thành `booking.status = confirmed` khi confirmation còn `pending/processing`. `tickets.count/byStatus` chỉ là dữ liệu phát hành/read-only, không cho phép quản trị sửa trạng thái.
+- **Tích hợp B-07 Reports:** summary của admin booking đếm cả bốn trạng thái và chỉ cộng doanh thu `confirmed`; endpoint Revenue của B-07 (#21) tiếp tục lấy dữ liệu confirmed với cùng cinema scope A-07 (#12).
 - **Trạng thái Booking:** `pending | confirmed | cancelled | expired`. `pending` không chứng minh hold còn hiệu lực: phải kiểm tra tất cả ghế đang được giữ bởi booking và chưa hết hạn, kể cả trong Payment.
 - **Trạng thái Seat:** `available | held | sold`.
 - **Giải phóng hold:** `DELETE /api/v1/bookings/:id/hold` chỉ cho Customer sở hữu booking hoặc Guest gửi đúng `X-Guest-Checkout-Token`. Request hợp lệ chuyển booking sang `cancelled`, giải phóng nguyên tử tất cả ghế; request khác chủ sở hữu trả `403`.
 - **Lỗi:** `400 VALIDATION_ERROR`, `403 FORBIDDEN_ROLE` / `BOOKING_FORBIDDEN`, `404 SHOWTIME_NOT_FOUND` / `SEAT_NOT_FOUND` / `PRODUCT_NOT_FOUND`, `409 SHOWTIME_NOT_OPEN` / `SEAT_ALREADY_HELD` / `SEAT_PRICE_NOT_CONFIGURED` / `PRICE_INVALID` / `BOOKING_AMOUNT_OUT_OF_RANGE` / `BOOKING_HOLD_EXPIRED` / `IDEMPOTENCY_CONFLICT`, `429 BOOKING_HOLD_LIMIT_EXCEEDED`, `503 BOOKING_ACCESS_UNAVAILABLE`.
-- **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` không công khai. Customer phải có Bearer JWT và `bookings.user_id` phải khớp `userId` trong JWT. Guest không truy cập endpoint này; sử dụng luồng OTP D-06 để tra cứu vé.
+- **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` không công khai. Customer phải có Bearer JWT và repository luôn ràng buộc `bookings.user_id` với `userId` trong JWT. Guest không truy cập endpoint này; sử dụng luồng OTP D-06 để tra cứu vé.
+
+```json
+{
+  "data": {
+    "bookingId": "33333333-3333-4333-8333-333333333333",
+    "referenceCode": "BK-33333333",
+    "status": "pending",
+    "totalAmountVnd": 180000,
+    "createdAt": "2026-12-01T10:00:00.000Z",
+    "showtime": {
+      "showtimeId": "44444444-4444-4444-8444-444444444444",
+      "startsAt": "2026-12-05T13:00:00.000Z",
+      "movieTitle": "Mai",
+      "cinemaId": "11111111-1111-4111-8111-111111111111",
+      "cinemaName": "Cinema A",
+      "roomName": "Phòng 1"
+    },
+    "seatCount": 2,
+    "seats": [
+      { "label": "A1", "seatType": "standard", "unitPriceVnd": 90000 },
+      { "label": "A2", "seatType": "standard", "unitPriceVnd": 90000 }
+    ],
+    "items": [],
+    "payment": { "status": "succeeded", "confirmationStatus": "processing" },
+    "tickets": {
+      "count": 0,
+      "byStatus": { "valid": 0, "used": 0, "cancelled": 0 }
+    }
+  }
+}
+```
+
+Ví dụ `GET /api/v1/admin/bookings?page=1&limit=20&status=confirmed&sortBy=createdAt&sortOrder=desc` dùng cùng item trên, thêm object `customer` `{type, displayName, emailMasked}`, `pagination` và `summary.totalBookings/byStatus/confirmedRevenueVnd`. OpenAPI là source of truth cho schema chi tiết và response mẫu.
 
 ### 4.2. Thanh Toán Giả Lập (`POST /api/v1/payments/process`)
 
@@ -617,3 +663,8 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 ### D-09 internal request correlation (V4 candidate)
 
 Payment sends a locally generated `X-Request-Id` and optional `X-Internal-Request-Id-Proof` bound by HMAC to the already signed internal envelope. Core retains a separate server-generated response ID; on valid API key, envelope and correlation proof, it records the verified upstream ID as `parentReqId`. Invalid or absent proof does not alter business authentication or replay semantics. See `docs/d09-security.md` for the exact metadata contract. Payment limits may also return 503 when the D-09 limiter is full, with Retry-After. Internal and public parser errors use 415 as applicable.
+
+
+### D-12 Phase 1 — service authentication
+
+See [D-12 service authentication](d12-service-auth.md) for the additive Ed25519 header and scope matrix. Existing API key, HMAC, event IDs and refund Idempotency-Key remain mandatory where previously required.

@@ -5,12 +5,16 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
+import { publicCinemaKeys } from '../features/cinema/cinema.keys.js';
 import { AppProviders } from './AppProviders.jsx';
-import { routes } from './router.jsx';
+import { createAppRoutes } from './router.jsx';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup(path) {
-  return render(<AppProviders queryClient={new QueryClient()}><RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} /></AppProviders>);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter(createAppRoutes(client), { initialEntries: [path] });
+  const view = render(<AppProviders queryClient={client}><RouterProvider router={router} /></AppProviders>);
+  return { ...view, client };
 }
 it('keeps a verified ticket and QR data between lazy routes and discards it on reload', async () => {
   const qrDataUrl = 'data:image/png;base64,iVBORw0KGgo=';
@@ -37,14 +41,15 @@ it('keeps a verified ticket and QR data between lazy routes and discards it on r
           },
     }),
   })));
+  // Lazy routes may resolve slowly under parallel Vitest workers.
   const user = userEvent.setup();
   const first = setup('/tickets');
-  await user.type(await screen.findByLabelText('Mã đặt vé'), 'ABC123');
+  await user.type(await screen.findByLabelText('Mã đặt vé', {}, { timeout: 5000 }), 'ABC123');
   await user.type(screen.getByLabelText('Email nhận vé'), 'test@example.test');
   await user.click(screen.getByRole('button', { name: 'Gửi mã xác minh' }));
-  await user.type(await screen.findByLabelText('Mã xác minh gồm 6 chữ số'), '123456');
+  await user.type(await screen.findByLabelText('Mã xác minh gồm 6 chữ số', {}, { timeout: 5000 }), '123456');
   await user.click(screen.getByRole('button', { name: 'Xác minh và xem vé' }));
-  expect(await screen.findByRole('heading', { name: 'Vé điện tử' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Vé điện tử' }, { timeout: 5000 })).toBeTruthy();
   expect(screen.getByText('ABC123')).toBeTruthy();
   expect(screen.getByText('Mai')).toBeTruthy();
   expect(screen.getByText(/Ghế:\s*A4/)).toBeTruthy();
@@ -52,10 +57,10 @@ it('keeps a verified ticket and QR data between lazy routes and discards it on r
   expect(qrImg.getAttribute('src')).toBe(qrDataUrl);
   first.unmount();
   setup('/tickets/detail');
-  expect(await screen.findByRole('heading', { name: 'Tra cứu vé điện tử' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Tra cứu vé điện tử' }, { timeout: 5000 })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Vé điện tử' })).toBeNull();
   expect(screen.queryByAltText('Mã QR cho ghế A4')).toBeNull();
-});
+}, 20000);
 
 it('opens the real seat snapshot for the showtime selected on the movie page', async () => {
   const movieId = '11111111-1111-4111-8111-111111111111';
@@ -84,17 +89,33 @@ it('opens the real seat snapshot for the showtime selected on the movie page', a
   const user = userEvent.setup();
   setup(`/movies/${movieId}`);
 
-  // The movie and seat routes load asynchronously; retain the real interaction assertions.
   const slot = await screen.findByTestId(`showtime-slot-${showtimeId}`, {}, { timeout: 5000 });
   expect(slot.disabled).toBe(false);
   await user.click(slot);
-  expect(await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ }, { timeout: 5000 })).toBeTruthy();
+  const seat = await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ }, { timeout: 5000 });
+  expect(seat).toBeTruthy();
+  await user.click(seat);
+  expect(screen.getByRole('link', { name: 'Tiếp tục đặt vé' }).getAttribute('href'))
+    .toBe(`/booking/checkout?showtimeId=${showtimeId}&seatIds=seat-a1`);
   expect(fetchMock).toHaveBeenCalledWith(
     `/api/v1/showtimes/${showtimeId}/seats`,
     expect.objectContaining({ cache: 'no-store' }),
   );
   expect(screen.getByText(/chưa giữ ghế hoặc tạo đơn đặt vé/)).toBeTruthy();
 }, 20000);
+
+it('keeps /booking/demo as a local selectable preview without starting checkout', async () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  setup('/booking/demo?showtimeId=ignored');
+
+  expect(await screen.findByRole('heading', { name: 'Sơ đồ ghế mẫu' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: /Ghế thường A1, Còn trống/ }));
+  expect(screen.getByText('A1')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Đặt vé xem phim' })).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
 
 it('blocks started showtimes at render and click time and does not invent a price', async () => {
   const now = Date.now();
@@ -163,4 +184,33 @@ it.each(['guest', 'customer'])('opens the public cinema list through the lazy ap
 
   expect(await screen.findByRole('heading', { name: 'Rạp công khai' })).toBeTruthy();
   expect(screen.queryByText(/Trang mẫu/)).toBeNull();
+});
+
+it.each([
+  ['/cinemas?page=2&q=%20Hanoi%20', 2],
+  ['/cinemas?page=2.5&q=%20Hanoi%20', 1],
+])('renders %s from the loader cache without a second request', async (path, page) => {
+  const data = [{ id: 'c1', name: 'Rạp từ bộ nhớ đệm', address: 'Hà Nội' }];
+  const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data }) });
+  vi.stubGlobal('fetch', fetch);
+  const { client } = setup(path);
+  expect(await screen.findByRole('heading', { name: data[0].name })).toBeTruthy();
+  expect(client.getQueryData(publicCinemaKeys.list({ page, limit: 10, q: 'Hanoi' }))).toEqual({ data });
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(
+    `/api/v1/cinemas?page=${page}&limit=10&q=Hanoi`,
+    expect.objectContaining({ headers: {} }),
+  );
+});
+
+it('shows the cinema query retry UI when its loader request fails', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({ error: { message: 'Đang bảo trì' } }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ data: [{ id: 'c1', name: 'Rạp đã tải lại' }] }) });
+  vi.stubGlobal('fetch', fetch);
+  setup('/cinemas');
+  expect((await screen.findByRole('alert')).textContent).toContain('Đang bảo trì');
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+  expect(await screen.findByRole('heading', { name: 'Rạp đã tải lại' })).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

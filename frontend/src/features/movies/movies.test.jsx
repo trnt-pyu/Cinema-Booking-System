@@ -4,17 +4,19 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient } from '@tanstack/react-query';
 import { AppProviders } from '../../app/AppProviders.jsx';
 import { PublicLayout } from '../../layouts/PublicLayout.jsx';
 import { MovieDetailPage } from './MovieDetailPage.jsx';
+import { MovieListPage } from './MovieListPage.jsx';
 import {
   getMovies,
   searchMovies,
   getMovieById,
   getShowtimes,
   getCinemas,
+  getCinemaById,
   FALLBACK_MOVIES,
   FALLBACK_CINEMAS,
 } from './movie.api.js';
@@ -40,6 +42,7 @@ function renderWithProviders(ui) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
 
@@ -111,6 +114,97 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       expect(cinemas.length).toBeGreaterThanOrEqual(3);
       expect(cinemas[0].name).toContain('CGV');
     });
+
+    it('paginates through all pages when fetching cinemas and deduplicates by id', async () => {
+      const makeCinema = (n) => ({
+        id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+        name: `Rạp số ${String(n).padStart(2, '0')}`,
+        address: `Địa chỉ ${n}`,
+      });
+      const page1 = Array.from({ length: 50 }, (_, i) => makeCinema(i + 1));
+      const page2 = [makeCinema(50), ...Array.from({ length: 15 }, (_, i) => makeCinema(51 + i))];
+
+      const fetchMock = vi.fn(async (url) => {
+        const target = String(url);
+        expect(target).toContain('limit=50');
+        if (target.includes('page=2')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: page2,
+              pagination: { page: 2, limit: 50, total: 65, totalPages: 2 },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            data: page1,
+            pagination: { page: 1, limit: 50, total: 65, totalPages: 2 },
+          }),
+        };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const cinemas = await getCinemas();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(cinemas).toHaveLength(65);
+      expect(cinemas[0].name).toBe('Rạp số 01');
+      expect(cinemas[64].name).toBe('Rạp số 65');
+    });
+
+    it('stops after first page when response has no pagination metadata', async () => {
+      const fetchMock = vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ data: FALLBACK_CINEMAS }),
+      }));
+      vi.stubGlobal('fetch', fetchMock);
+
+      const cinemas = await getCinemas();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(cinemas).toHaveLength(FALLBACK_CINEMAS.length);
+    });
+
+    it('throws instead of returning FALLBACK_CINEMAS when USE_MOCK is false and API fails', async () => {
+      vi.stubEnv('MODE', 'production');
+      vi.stubEnv('VITE_DEMO_FALLBACK', 'false');
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500 })));
+
+      await expect(getCinemas()).rejects.toThrow(/500/);
+    });
+
+    it('fetches single cinema by id and returns null on 404', async () => {
+      const targetId = '00000000-0000-4000-8000-000000000014';
+      vi.stubGlobal('fetch', vi.fn(async (url) => {
+        if (String(url).endsWith(`/cinemas/${targetId}`)) {
+          return {
+            ok: true,
+            json: async () => ({ data: { id: targetId, name: 'Rạp Thứ 14', address: 'TP.HCM' } }),
+          };
+        }
+        return { ok: false, status: 404 };
+      }));
+
+      const found = await getCinemaById(targetId);
+      expect(found).toEqual({ id: targetId, name: 'Rạp Thứ 14', address: 'TP.HCM' });
+
+      const missing = await getCinemaById('00000000-0000-4000-8000-000000000099');
+      expect(missing).toBeNull();
+    });
+
+    it('throws from getCinemaById on 500 or network error when mock mode is disabled', async () => {
+      vi.stubEnv('MODE', 'production');
+      vi.stubEnv('VITE_DEMO_FALLBACK', 'false');
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500 })));
+
+      await expect(getCinemaById('00000000-0000-4000-8000-000000000014')).rejects.toThrow(/500/);
+
+      vi.stubGlobal('fetch', vi.fn(async () => {
+        throw new Error('Network down');
+      }));
+
+      await expect(getCinemaById('00000000-0000-4000-8000-000000000014')).rejects.toThrow(/Network down/);
+    });
   });
 
   describe('MovieBadges Component', () => {
@@ -180,6 +274,8 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       expect(html).toContain('Định dạng');
       expect(html).toContain('Cụm rạp');
       expect(html).toContain('Ngày chiếu');
+      expect(html).toContain('Khung giờ');
+      expect(html).toContain('Tất cả khung giờ');
       expect(html).toContain('CGV Vincom Đồng Khởi');
     });
   });
@@ -217,6 +313,259 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       expect(cardHtml).toContain('width="300"');
       expect(cardHtml).toContain('height="450"');
       expect(cardHtml).toContain('loading="lazy"');
+    });
+  });
+
+  describe('MovieListPage Cinema Filter (Issue #115)', () => {
+    it('selects the 12th cinema from URL ?cinemaId= when backend returns 14 cinemas', async () => {
+      const cinemas14 = Array.from({ length: 14 }, (_, i) => ({
+        id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+        name: `Rạp Chiếu ${String(i + 1).padStart(2, '0')}`,
+        address: `Địa chỉ ${i + 1}`,
+      }));
+      const targetCinema = cinemas14[11];
+      const movieRequests = [];
+
+      vi.stubGlobal('fetch', vi.fn(async (url) => {
+        const target = String(url);
+        if (target.includes('/cinemas')) {
+          const parsedUrl = new URL(target, 'http://localhost');
+          const limit = Number(parsedUrl.searchParams.get('limit') || 10);
+          const page = Number(parsedUrl.searchParams.get('page') || 1);
+          const start = (page - 1) * limit;
+          return {
+            ok: true,
+            json: async () => ({
+              data: cinemas14.slice(start, start + limit),
+              pagination: { page, limit, total: 14, totalPages: Math.ceil(14 / limit) },
+            }),
+          };
+        }
+        if (target.includes('/movies')) {
+          movieRequests.push(target);
+          return {
+            ok: true,
+            json: async () => ({
+              data: [FALLBACK_MOVIES[0]],
+              pagination: { page: 1, limit: 8, total: 1, totalPages: 1 },
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ data: [] }) };
+      }));
+
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={queryClient}>
+          <MemoryRouter initialEntries={[`/movies?cinemaId=${targetCinema.id}`]}>
+            <Routes>
+              <Route path="/movies" element={<MovieListPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      const cinemaSelect = await screen.findByLabelText('Cụm rạp');
+      await screen.findByRole('option', { name: targetCinema.name });
+      expect(cinemaSelect.value).toBe(targetCinema.id);
+      expect(cinemaSelect.querySelectorAll('option')).toHaveLength(15);
+      expect(movieRequests.some((u) => u.includes(`cinemaId=${targetCinema.id}`))).toBe(true);
+    });
+
+    it('falls back to "Tất cả rạp" without calling GET /cinemas/:id when URL cinemaId is invalid UUID or 404', async () => {
+      const notFoundId = '00000000-0000-4000-8000-000000000404';
+      const fetchMock = vi.fn(async (url) => {
+        const target = String(url);
+        if (target.endsWith(`/cinemas/${notFoundId}`)) {
+          return { ok: false, status: 404 };
+        }
+        if (target.includes('/cinemas')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: FALLBACK_CINEMAS,
+              pagination: { page: 1, limit: 50, total: 3, totalPages: 1 },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({ data: [], pagination: { page: 1, limit: 8, total: 0, totalPages: 0 } }),
+        };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const qcInvalid = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={qcInvalid}>
+          <MemoryRouter initialEntries={['/movies?cinemaId=not-a-uuid']}>
+            <Routes>
+              <Route path="/movies" element={<MovieListPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      const selectInvalid = await screen.findByLabelText('Cụm rạp');
+      await screen.findByRole('option', { name: FALLBACK_CINEMAS[0].name });
+      expect(selectInvalid.value).toBe('');
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/cinemas/not-a-uuid'))).toBe(false);
+
+      cleanup();
+
+      const qcMissing = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={qcMissing}>
+          <MemoryRouter initialEntries={[`/movies?cinemaId=${notFoundId}`]}>
+            <Routes>
+              <Route path="/movies" element={<MovieListPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      const selectMissing = await screen.findByLabelText('Cụm rạp');
+      await screen.findByRole('option', { name: FALLBACK_CINEMAS[0].name });
+      expect(selectMissing.value).toBe('');
+      expect(selectMissing.querySelectorAll('option')).toHaveLength(FALLBACK_CINEMAS.length + 1);
+      expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith(`/cinemas/${notFoundId}`))).toBe(true);
+    });
+
+    it('fetches GET /cinemas/:id when URL cinemaId is missing from cached cinemas list', async () => {
+      const missingCinema = {
+        id: '00000000-0000-4000-8000-000000000099',
+        name: 'Rạp Mới Tạo Ngoài Cache',
+        address: 'Quận 7',
+      };
+
+      vi.stubGlobal('fetch', vi.fn(async (url) => {
+        const target = String(url);
+        if (target.endsWith(`/cinemas/${missingCinema.id}`)) {
+          return { ok: true, json: async () => ({ data: missingCinema }) };
+        }
+        if (target.includes('/cinemas')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: FALLBACK_CINEMAS,
+              pagination: { page: 1, limit: 50, total: 3, totalPages: 1 },
+            }),
+          };
+        }
+        if (target.includes('/movies')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: [],
+              pagination: { page: 1, limit: 8, total: 0, totalPages: 0 },
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ data: [] }) };
+      }));
+
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={queryClient}>
+          <MemoryRouter initialEntries={[`/movies?cinemaId=${missingCinema.id}`]}>
+            <Routes>
+              <Route path="/movies" element={<MovieListPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      const cinemaSelect = await screen.findByLabelText('Cụm rạp');
+      await screen.findByRole('option', { name: missingCinema.name });
+      expect(cinemaSelect.value).toBe(missingCinema.id);
+    });
+
+    it('normalizes uppercase URL ?cinemaId= UUID without extra GET /cinemas/:id call', async () => {
+      const lowercaseId = '00000000-0000-4000-8000-00000000000a';
+      const uppercaseId = lowercaseId.toUpperCase();
+      const targetCinema = { id: lowercaseId, name: 'Rạp Chữ Hoa', address: 'Quận 1' };
+      const fetchMock = vi.fn(async (url) => {
+        const target = String(url);
+        if (target.includes('/cinemas?')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: [targetCinema],
+              pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+            }),
+          };
+        }
+        if (target.includes('/movies')) {
+          return {
+            ok: true,
+            json: async () => ({ data: [], pagination: { page: 1, limit: 8, total: 0, totalPages: 0 } }),
+          };
+        }
+        return { ok: false, status: 404 };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={queryClient}>
+          <MemoryRouter initialEntries={[`/movies?cinemaId=${uppercaseId}`]}>
+            <Routes>
+              <Route path="/movies" element={<MovieListPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      const cinemaSelect = await screen.findByLabelText('Cụm rạp');
+      await screen.findByRole('option', { name: targetCinema.name });
+      expect(cinemaSelect.value).toBe(lowercaseId);
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes(`/cinemas/${uppercaseId}`))).toBe(false);
+    });
+
+    it('syncs Khung giờ (timeSlot) filter to URL ?timeSlot= and GET /api/v1/movies', async () => {
+      const fetchMock = vi.fn(async (url) => {
+        const target = String(url);
+        if (target.includes('/cinemas')) {
+          return { ok: true, json: async () => ({ data: FALLBACK_CINEMAS, pagination: { page: 1, limit: 50, total: FALLBACK_CINEMAS.length, totalPages: 1 } }) };
+        }
+        if (target.includes('/movies')) {
+          return { ok: true, json: async () => ({ data: [FALLBACK_MOVIES[0]], pagination: { page: 1, limit: 8, total: 1, totalPages: 1 } }) };
+        }
+        return { ok: false, status: 404 };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      function LocationProbe() {
+        const location = useLocation();
+        return <div data-testid="location-search">{location.search}</div>;
+      }
+
+      const user = userEvent.setup();
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={queryClient}>
+          <MemoryRouter initialEntries={['/movies']}>
+            <Routes>
+              <Route
+                path="/movies"
+                element={
+                  <>
+                    <MovieListPage />
+                    <LocationProbe />
+                  </>
+                }
+              />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      const timeSlotSelect = await screen.findByLabelText('Khung giờ');
+      await user.selectOptions(timeSlotSelect, 'evening');
+
+      expect(screen.getByTestId('location-search').textContent).toContain('timeSlot=evening');
+      await screen.findByText(FALLBACK_MOVIES[0].title);
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/movies?') && String(u).includes('timeSlot=evening'))).toBe(true);
     });
   });
 
@@ -325,6 +674,77 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       expect(priceLabels.length).toBeGreaterThan(0);
       expect(priceLabels[0].className).toContain('text-emerald-700');
       expect(priceLabels[0].className).not.toContain('text-emerald-600');
+    });
+
+    it('filters showtimes by Vietnam timeSlot (morning / afternoon / evening) on MovieDetailPage', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url) => {
+        const target = String(url);
+        if (target.includes('/movies/')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: {
+                ...FALLBACK_MOVIES[0],
+                id: '11111111-1111-4111-8111-111111111111',
+              },
+            }),
+          };
+        }
+        if (target.includes('/cinemas')) {
+          return { ok: true, json: async () => ({ data: FALLBACK_CINEMAS }) };
+        }
+        if (target.includes('/showtimes')) {
+          return {
+            ok: true,
+            json: async () => ({
+              data: [
+                {
+                  id: 'st-morning',
+                  movieId: '11111111-1111-4111-8111-111111111111',
+                  cinemaId: FALLBACK_CINEMAS[0].id,
+                  cinemaName: FALLBACK_CINEMAS[0].name,
+                  roomName: 'Phòng Sáng',
+                  startsAt: '2027-01-10T02:30:00.000Z', // 09:30 +07:00
+                  endsAt: '2027-01-10T04:30:00.000Z',
+                  status: 'on_sale',
+                  prices: [{ seatType: 'standard', amountVnd: 80000 }],
+                },
+                {
+                  id: 'st-evening',
+                  movieId: '11111111-1111-4111-8111-111111111111',
+                  cinemaId: FALLBACK_CINEMAS[0].id,
+                  cinemaName: FALLBACK_CINEMAS[0].name,
+                  roomName: 'Phòng Tối',
+                  startsAt: '2027-01-10T12:00:00.000Z', // 19:00 +07:00
+                  endsAt: '2027-01-10T14:00:00.000Z',
+                  status: 'on_sale',
+                  prices: [{ seatType: 'standard', amountVnd: 100000 }],
+                },
+              ],
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ data: [] }) };
+      }));
+
+      const user = userEvent.setup();
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <AppProviders queryClient={queryClient}>
+          <MemoryRouter initialEntries={['/movies/11111111-1111-4111-8111-111111111111']}>
+            <Routes>
+              <Route path="/movies/:id" element={<MovieDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </AppProviders>
+      );
+
+      expect(await screen.findByTestId('showtime-slot-st-morning')).toBeTruthy();
+      expect(screen.getByTestId('showtime-slot-st-evening')).toBeTruthy();
+
+      await user.selectOptions(screen.getByLabelText('Khung giờ:'), 'evening');
+      expect(screen.queryByTestId('showtime-slot-st-morning')).toBeNull();
+      expect(screen.getByTestId('showtime-slot-st-evening')).toBeTruthy();
     });
   });
 });

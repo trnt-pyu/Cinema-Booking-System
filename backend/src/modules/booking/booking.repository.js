@@ -2,6 +2,7 @@ import {
   createHash,
   randomUUID,
 } from 'node:crypto';
+import { requireVietnamDayBounds } from '../../utils/vietnam-time.js';
 import {
   createGuestCheckoutToken,
   isGuestCheckoutTokenSecretConfigured,
@@ -12,6 +13,20 @@ import { BookingError } from './booking.service.js';
 const HOLD_TTL_SECONDS = 10 * 60;
 const MAX_AMOUNT_VND = 2147483647;
 const MAX_ACTIVE_HOLD_SEATS_PER_OWNER = 20;
+const BOOKING_SORT_COLUMNS = Object.freeze({
+  createdAt: 'b.created_at',
+  startsAt: 'st.starts_at',
+  status: 'b.status',
+  totalAmountVnd: 'b.total_amount_vnd',
+  referenceCode: 'b.reference_code',
+});
+
+function escapeLikePattern(value) {
+  return String(value)
+    .replaceAll('!', '!!')
+    .replaceAll('%', '!%')
+    .replaceAll('_', '!_');
+}
 
 function fingerprintPayload(payload, customer) {
   const seatIds = [...new Set(payload.seatIds.map((id) => id.toLowerCase()))].sort();
@@ -254,7 +269,7 @@ async function lockAndValidateSeats(
   return rows;
 }
 
-async function calculateLockedTotals(trx, payload, rows) {
+export async function calculateLockedTotals(trx, payload, rows) {
   const prices = await trx('prices')
     .where({ showtime_id: payload.showtimeId })
     .whereIn('seat_type', [...new Set(rows.map((row) => row.seat_type))])
@@ -277,6 +292,7 @@ async function calculateLockedTotals(trx, payload, rows) {
     ]));
     const products = await trx('products')
       .whereIn('id', [...quantities.keys()])
+      .where('is_active', true)
       .orderBy('id', 'asc')
       .forUpdate()
       .select(['id', 'price_vnd']);
@@ -454,6 +470,189 @@ export class BookingRepository {
     return expired.length;
   }
 
+  bookingListQuery(filters = {}) {
+    const query = this.db('bookings as b')
+      .join('showtimes as st', 'st.id', 'b.showtime_id')
+      .join('movies as m', 'm.id', 'st.movie_id')
+      .join('rooms as r', 'r.id', 'st.room_id')
+      .join('cinemas as c', 'c.id', 'r.cinema_id');
+
+    if (filters.userId) query.where('b.user_id', filters.userId);
+    if (filters.cinemaIds?.length) query.whereIn('c.id', filters.cinemaIds);
+    if (filters.status) query.where('b.status', filters.status);
+    if (filters.query) {
+      const pattern = `%${escapeLikePattern(filters.query.toLowerCase())}%`;
+      query.whereRaw("LOWER(b.reference_code) LIKE ? ESCAPE '!'", [pattern]);
+    }
+    if (filters.fromDate) {
+      const bounds = requireVietnamDayBounds(filters.fromDate, 'fromDate');
+      query.where('b.created_at', '>=', bounds.startIso);
+    }
+    if (filters.toDate) {
+      const bounds = requireVietnamDayBounds(filters.toDate, 'toDate');
+      query.where('b.created_at', '<', bounds.nextStartIso);
+    }
+    return query;
+  }
+
+  async hydrateBookingRows(rows) {
+    if (rows.length === 0) return rows;
+    const bookingIds = rows.map((row) => row.booking_id);
+    const [seatRows, itemRows, paymentRows, ticketRows] = await Promise.all([
+      this.db('booking_seats as bs')
+        .join('showtime_seats as ss', 'ss.id', 'bs.showtime_seat_id')
+        .join('seats as s', 's.id', 'ss.seat_id')
+        .whereIn('bs.booking_id', bookingIds)
+        .orderBy('bs.booking_id')
+        .orderBy('s.row_label')
+        .orderBy('s.seat_number')
+        .select(
+          'bs.booking_id',
+          's.row_label',
+          's.seat_number',
+          's.seat_type',
+          'bs.unit_price_vnd',
+        ),
+      this.db('booking_items as bi')
+        .join('products as p', 'p.id', 'bi.product_id')
+        .whereIn('bi.booking_id', bookingIds)
+        .orderBy('bi.booking_id')
+        .orderBy('p.name')
+        .select(
+          'bi.booking_id',
+          'p.name as product_name',
+          'bi.quantity',
+          'bi.unit_price_vnd',
+        ),
+      this.db('payments as p')
+        .leftJoin('payment_confirmation_outbox as pco', 'pco.payment_id', 'p.id')
+        .whereIn('p.booking_id', bookingIds)
+        .orderBy('p.booking_id')
+        .orderBy('p.created_at', 'desc')
+        .orderBy('p.id', 'desc')
+        .select(
+          'p.booking_id',
+          'p.status as payment_status',
+          'pco.status as confirmation_status',
+        ),
+      this.db('tickets as t')
+        .whereIn('t.booking_id', bookingIds)
+        .orderBy('t.booking_id')
+        .orderBy('t.status')
+        .select('t.booking_id', 't.status'),
+    ]);
+
+    const seatsByBooking = new Map();
+    for (const seat of seatRows) {
+      const bookingSeats = seatsByBooking.get(seat.booking_id) ?? [];
+      bookingSeats.push(seat);
+      seatsByBooking.set(seat.booking_id, bookingSeats);
+    }
+    const itemsByBooking = new Map();
+    for (const item of itemRows) {
+      const bookingItems = itemsByBooking.get(item.booking_id) ?? [];
+      bookingItems.push(item);
+      itemsByBooking.set(item.booking_id, bookingItems);
+    }
+
+    const paymentByBooking = new Map();
+    for (const payment of paymentRows) {
+      if (!paymentByBooking.has(payment.booking_id)) {
+        paymentByBooking.set(payment.booking_id, payment);
+      }
+    }
+    const ticketsByBooking = new Map();
+    for (const ticket of ticketRows) {
+      const bookingTickets = ticketsByBooking.get(ticket.booking_id) ?? [];
+      bookingTickets.push(ticket);
+      ticketsByBooking.set(ticket.booking_id, bookingTickets);
+    }
+
+    return rows.map((row) => ({
+      ...row,
+      seats: seatsByBooking.get(row.booking_id) ?? [],
+      items: itemsByBooking.get(row.booking_id) ?? [],
+      payment: paymentByBooking.get(row.booking_id) ?? null,
+      tickets: ticketsByBooking.get(row.booking_id) ?? [],
+    }));
+  }
+
+  async listBookings(filters = {}) {
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 20;
+    const baseQuery = this.bookingListQuery(filters);
+    const sortColumn = BOOKING_SORT_COLUMNS[filters.sortBy] ?? BOOKING_SORT_COLUMNS.createdAt;
+    const sortOrder = filters.sortOrder === 'asc' ? 'asc' : 'desc';
+    const [countRow, statusRows] = await Promise.all([
+      baseQuery.clone().count({ count: 'b.id' }).first(),
+      filters.includeSummary ? baseQuery.clone()
+        .select('b.status')
+        .sum({ total_amount_vnd: 'b.total_amount_vnd' })
+        .count({ count: 'b.id' })
+        .groupBy('b.status') : Promise.resolve([]),
+    ]);
+    const rows = await baseQuery
+      .clone()
+      .select(
+        'b.id as booking_id',
+        'b.reference_code',
+        'b.status',
+        'b.total_amount_vnd',
+        'b.created_at',
+        'b.user_id',
+        'b.guest_email',
+        'b.guest_full_name',
+        'st.id as showtime_id',
+        'st.starts_at',
+        'm.title as movie_title',
+        'r.name as room_name',
+        'c.id as cinema_id',
+        'c.name as cinema_name',
+      )
+      .orderBy(sortColumn, sortOrder)
+      .orderBy('b.id', sortOrder)
+      .limit(limit)
+      .offset((page - 1) * limit);
+
+    const data = await this.hydrateBookingRows(rows);
+    return {
+      rows: data,
+      pagination: {
+        page,
+        limit,
+        total: Number(countRow?.count || 0),
+        totalPages: Math.ceil(Number(countRow?.count || 0) / limit),
+      },
+      statusRows: statusRows.map((row) => ({
+        status: row.status,
+        count: Number(row.count || 0),
+        totalAmountVnd: Number(row.total_amount_vnd || 0),
+      })),
+    };
+  }
+
+  async findCustomerBooking(referenceCode, userId) {
+    const rows = await this.bookingListQuery()
+      .whereRaw('LOWER(b.reference_code) = ?', [referenceCode.toLowerCase()])
+      .where('b.user_id', userId)
+      .select(
+        'b.id as booking_id',
+        'b.reference_code',
+        'b.status',
+        'b.total_amount_vnd',
+        'b.created_at',
+        'b.user_id',
+        'st.id as showtime_id',
+        'st.starts_at',
+        'm.title as movie_title',
+        'r.name as room_name',
+        'c.id as cinema_id',
+        'c.name as cinema_name',
+      );
+    const [booking] = await this.hydrateBookingRows(rows);
+    return booking || null;
+  }
+
   async createSeatHold(payload, customer) {
     return this.db.transaction(async (trx) => {
       const idempotencyKey = payload.idempotencyKey || null;
@@ -553,6 +752,7 @@ export class BookingRepository {
 
   async listProducts() {
     return this.db('products')
+      .where({ is_active: true })
       .orderBy('name', 'asc')
       .select(['id', 'name', 'price_vnd', 'image_url']);
   }

@@ -7,6 +7,8 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
+import { testServiceIdentities } from '../helpers/service-identities.js';
+import { SERVICE_SCOPES as D12_SCOPES, SERVICE_TOKEN_HEADER as D12_HEADER } from '../../src/security/service-token.js';
 import { createApp } from '../../src/app.js';
 import { isConfirmedBookingPayload } from '../../src/modules/ticket/ticket.contract.js';
 import { signInternalRequest } from '../../src/modules/payment/internal-signing.js';
@@ -21,7 +23,9 @@ const db = knex({ client: 'pg', connection, pool: { min: 0, max: 6 } });
 const app = createApp({ database: db });
 app.locals.internalApiKey = 'c06-test-internal-api-key-at-least-32-bytes';
 const signingSecret = 'c06-integration-internal-signing-secret-at-least-32-bytes';
+const d12Keys = testServiceIdentities();
 app.locals.internalHmacSecret = signingSecret;
+app.locals.serviceIdentity = d12Keys.core;
 const id = (row) => row.id;
 
 async function insertId(trx, table, row) {
@@ -175,6 +179,7 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     return request(app)
       .patch(path)
       .set('X-Internal-Api-Key', 'c06-test-internal-api-key-at-least-32-bytes')
+      .set(D12_HEADER, d12Keys.payment.issue(D12_SCOPES.paymentResult))
       .set('X-Internal-Source', 'payment-service')
       .set('X-Internal-Event-Id', fixture.paymentId)
       .set('X-Internal-Timestamp', timestamp)
@@ -224,6 +229,7 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     const response = await request(app)
       .patch(`/internal/v1/bookings/${failed.bookingId}/payment-result`)
       .set('X-Internal-Api-Key', 'c06-test-internal-api-key-at-least-32-bytes')
+      .set(D12_HEADER, d12Keys.payment.issue(D12_SCOPES.paymentResult))
       .set('X-Internal-Source', 'payment-service')
       .set('X-Internal-Event-Id', failed.paymentId)
       .set('X-Internal-Timestamp', Math.floor(Date.now() / 1000).toString())
@@ -267,6 +273,7 @@ test('C-06/D-05: trusted payment result confirms or cancels Booking atomically w
     const response = await request(app)
       .patch(path)
       .set('X-Internal-Api-Key', 'c06-test-internal-api-key-at-least-32-bytes')
+      .set(D12_HEADER, d12Keys.payment.issue(D12_SCOPES.paymentResult))
       .set('X-Internal-Source', 'payment-service')
       .set('X-Internal-Event-Id', differentPaymentId)
       .set('X-Internal-Timestamp', timestamp)

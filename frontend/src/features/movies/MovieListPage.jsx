@@ -1,10 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { getMovies, getCinemas } from './movie.api.js';
+import { getMovies, getCinemas, getCinemaById } from './movie.api.js';
 import { MovieCard } from './MovieCard.jsx';
 import { MovieFilters } from './MovieFilters.jsx';
 import { MovieSearchBar } from './MovieSearchBar.jsx';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function normalizeCinemaId(value) {
+  if (!value) return '';
+  return UUID_REGEX.test(value) ? value.toLowerCase() : value;
+}
 
 export function MovieListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -13,8 +20,9 @@ export function MovieListPage() {
     status: searchParams.get('status') || '',
     genre: searchParams.get('genre') || '',
     format: searchParams.get('format') || '',
-    cinemaId: searchParams.get('cinemaId') || '',
+    cinemaId: normalizeCinemaId(searchParams.get('cinemaId')),
     date: searchParams.get('date') || '',
+    timeSlot: searchParams.get('timeSlot') || '',
     search: searchParams.get('search') || '',
     page: Number(searchParams.get('page')) || 1,
     limit: 8,
@@ -26,8 +34,9 @@ export function MovieListPage() {
     const nextSearch = searchParams.get('search') || searchParams.get('q') || '';
     const nextGenre = searchParams.get('genre') || '';
     const nextFormat = searchParams.get('format') || '';
-    const nextCinemaId = searchParams.get('cinemaId') || '';
+    const nextCinemaId = normalizeCinemaId(searchParams.get('cinemaId'));
     const nextDate = searchParams.get('date') || '';
+    const nextTimeSlot = searchParams.get('timeSlot') || '';
     const nextPage = Number(searchParams.get('page')) || 1;
 
     setFilters((prev) => {
@@ -38,6 +47,7 @@ export function MovieListPage() {
         prev.format === nextFormat &&
         prev.cinemaId === nextCinemaId &&
         prev.date === nextDate &&
+        prev.timeSlot === nextTimeSlot &&
         prev.page === nextPage
       ) {
         return prev;
@@ -50,6 +60,7 @@ export function MovieListPage() {
         format: nextFormat,
         cinemaId: nextCinemaId,
         date: nextDate,
+        timeSlot: nextTimeSlot,
         page: nextPage,
       };
     });
@@ -63,6 +74,7 @@ export function MovieListPage() {
     if (filters.format) nextParams.set('format', filters.format);
     if (filters.cinemaId) nextParams.set('cinemaId', filters.cinemaId);
     if (filters.date) nextParams.set('date', filters.date);
+    if (filters.timeSlot) nextParams.set('timeSlot', filters.timeSlot);
     if (filters.search) nextParams.set('search', filters.search);
     if (filters.page > 1) nextParams.set('page', String(filters.page));
     setSearchParams(nextParams, { replace: true });
@@ -82,11 +94,33 @@ export function MovieListPage() {
   });
 
   // Query Cinemas
-  const { data: cinemas = [] } = useQuery({
+  const { data: cinemas = [], isLoading: isCinemasLoading } = useQuery({
     queryKey: ['cinemas'],
     queryFn: getCinemas,
     staleTime: 5 * 60 * 1000,
   });
+
+  const hasValidCinemaId = UUID_REGEX.test(filters.cinemaId);
+  const normalizedCinemaId = hasValidCinemaId ? filters.cinemaId.toLowerCase() : '';
+  const missingCinemaFromList = Boolean(
+    hasValidCinemaId
+    && !isCinemasLoading
+    && !cinemas.some((c) => c.id?.toLowerCase() === normalizedCinemaId)
+  );
+
+  const { data: extraCinema } = useQuery({
+    queryKey: ['cinema', normalizedCinemaId],
+    queryFn: () => getCinemaById(normalizedCinemaId),
+    enabled: missingCinemaFromList,
+    staleTime: 5 * 60 * 1000,
+  });
+
+  const mergedCinemas = useMemo(() => {
+    if (!extraCinema || cinemas.some((c) => c.id?.toLowerCase() === extraCinema.id?.toLowerCase())) {
+      return cinemas;
+    }
+    return [...cinemas, extraCinema];
+  }, [cinemas, extraCinema]);
 
   const movies = moviesResponse?.data || [];
   const pagination = moviesResponse?.pagination || { page: 1, limit: 8, total: movies.length, totalPages: 1 };
@@ -127,7 +161,7 @@ export function MovieListPage() {
       <MovieFilters
         filters={filters}
         onChange={setFilters}
-        cinemas={cinemas}
+        cinemas={mergedCinemas}
       />
 
       {/* Results Header */}
@@ -200,7 +234,7 @@ export function MovieListPage() {
           </p>
           <button
             type="button"
-            onClick={() => setFilters({ status: '', genre: '', format: '', cinemaId: '', date: '', search: '', page: 1, limit: 8 })}
+            onClick={() => setFilters({ status: '', genre: '', format: '', cinemaId: '', date: '', timeSlot: '', search: '', page: 1, limit: 8 })}
             className="mt-5 px-5 py-2.5 bg-blue-600 text-white rounded-xl text-xs font-semibold hover:bg-blue-700 transition shadow-xs"
           >
             Xóa tất cả bộ lọc

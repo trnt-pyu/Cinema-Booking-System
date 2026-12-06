@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import { testServiceIdentities } from './helpers/service-identities.js';
+import { SERVICE_SCOPES as D12_SCOPES, SERVICE_TOKEN_HEADER as D12_HEADER } from '../src/security/service-token.js';
 import { createCorePaymentClient } from '../src/modules/payment/core-client.js';
 
 const payment = {
@@ -11,6 +13,7 @@ const payment = {
   paidAt: '2026-11-26T00:00:00.000Z',
 };
 const signingSecret = 'test-only-internal-signing-secret-at-least-32-bytes';
+const d12Keys = testServiceIdentities();
 
 describe('Core payment-result client', () => {
   it('sends signed Booking ownership and eligibility checks to Core', async () => {
@@ -28,6 +31,7 @@ describe('Core payment-result client', () => {
       baseUrl: 'http://core.test',
       internalApiKey: 'internal-test-key',
       internalSigningSecret: signingSecret,
+      serviceIdentity: d12Keys.payment,
       fetchImpl,
     });
 
@@ -48,6 +52,7 @@ describe('Core payment-result client', () => {
       }),
     );
     expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual(access);
+    expect(d12Keys.core.verify(fetchImpl.mock.calls[0][1].headers[D12_HEADER], D12_SCOPES.paymentAccess).scope).toBe(D12_SCOPES.paymentAccess);
   });
 
   it('sends the trusted payment result to the internal Core endpoint', async () => {
@@ -59,6 +64,7 @@ describe('Core payment-result client', () => {
       baseUrl: 'http://core.test/',
       internalApiKey: 'internal-test-key',
       internalSigningSecret: signingSecret,
+      serviceIdentity: d12Keys.payment,
       fetchImpl,
     });
 
@@ -81,6 +87,7 @@ describe('Core payment-result client', () => {
       }),
     );
     expect(JSON.parse(fetchImpl.mock.calls[0][1].body)).toEqual(payment);
+    expect(d12Keys.core.verify(fetchImpl.mock.calls[0][1].headers[D12_HEADER], D12_SCOPES.paymentResult).scope).toBe(D12_SCOPES.paymentResult);
   });
 
   it('bounds Core confirmation requests with a timeout signal', async () => {
@@ -92,6 +99,7 @@ describe('Core payment-result client', () => {
       baseUrl: 'http://core.test',
       internalApiKey: 'internal-test-key',
       internalSigningSecret: signingSecret,
+      serviceIdentity: d12Keys.payment,
       timeoutMs: 250,
       fetchImpl,
     });
@@ -107,6 +115,7 @@ describe('Core payment-result client', () => {
       baseUrl: 'http://core.test',
       internalApiKey: 'internal-test-key',
       internalSigningSecret: signingSecret,
+      serviceIdentity: d12Keys.payment,
       fetchImpl: vi.fn().mockRejectedValue(new Error('offline')),
     });
     await expect(connectionClient.confirmPayment(payment)).rejects.toMatchObject({
@@ -118,6 +127,7 @@ describe('Core payment-result client', () => {
       baseUrl: 'http://core.test',
       internalApiKey: 'internal-test-key',
       internalSigningSecret: signingSecret,
+      serviceIdentity: d12Keys.payment,
       fetchImpl: vi.fn().mockResolvedValue({
         ok: false,
         status: 409,

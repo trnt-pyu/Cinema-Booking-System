@@ -2,7 +2,12 @@
 // Tích hợp cơ chế Fallback Mock Data an toàn khi chạy UI độc lập hoặc khi backend chưa sẵn sàng.
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-const USE_MOCK = import.meta.env.MODE === 'test' || import.meta.env.VITE_DEMO_FALLBACK === 'true';
+const CINEMA_PAGE_LIMIT = 50;
+const MAX_CINEMA_PAGES = 20;
+
+function isMockEnabled() {
+  return import.meta.env.MODE === 'test' || import.meta.env.VITE_DEMO_FALLBACK === 'true';
+}
 
 export const FALLBACK_CINEMAS = [
   {
@@ -228,8 +233,28 @@ export const FALLBACK_SHOWTIMES = [
   },
 ];
 
+function getVietnamHour(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return null;
+  const hourStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(date);
+  return Number(hourStr);
+}
+
+function matchesTimeSlot(startsAt, timeSlot) {
+  const hour = getVietnamHour(startsAt);
+  if (hour === null) return false;
+  if (timeSlot === 'morning') return hour < 12;
+  if (timeSlot === 'afternoon') return hour >= 12 && hour < 18;
+  if (timeSlot === 'evening') return hour >= 18;
+  return true;
+}
+
 // Helper lọc dữ liệu fallback
-function filterFallbackMovies({ status, genre, format, search, q: queryParam, page = 1, limit = 10 }) {
+function filterFallbackMovies({ status, genre, format, cinemaId, date, timeSlot, search, q: queryParam, page = 1, limit = 10 }) {
   let list = [...FALLBACK_MOVIES];
 
   if (status) {
@@ -240,6 +265,17 @@ function filterFallbackMovies({ status, genre, format, search, q: queryParam, pa
   }
   if (format) {
     list = list.filter((m) => m.format?.toLowerCase() === format.toLowerCase());
+  }
+  if (cinemaId || date || timeSlot) {
+    const matchedMovieIds = new Set(
+      FALLBACK_SHOWTIMES.filter((st) => {
+        if (cinemaId && st.cinemaId !== cinemaId) return false;
+        if (date && !String(st.startsAt || '').startsWith(date)) return false;
+        if (timeSlot && !matchesTimeSlot(st.startsAt, timeSlot)) return false;
+        return true;
+      }).map((st) => st.movieId),
+    );
+    list = list.filter((m) => matchedMovieIds.has(m.id));
   }
   const searchTerm = search || queryParam;
   if (searchTerm) {
@@ -275,6 +311,7 @@ export async function getMovies(params = {}) {
     if (params.format) query.set('format', params.format);
     if (params.cinemaId) query.set('cinemaId', params.cinemaId);
     if (params.date) query.set('date', params.date);
+    if (params.timeSlot) query.set('timeSlot', params.timeSlot);
     if (params.search || params.q) query.set('q', params.search || params.q);
     if (params.page) query.set('page', params.page);
     if (params.limit) query.set('limit', params.limit);
@@ -286,7 +323,7 @@ export async function getMovies(params = {}) {
     if (body?.data) return body;
     throw new Error('Invalid response structure');
   } catch (err) {
-    if (!USE_MOCK) throw err;
+    if (!isMockEnabled()) throw err;
     // Fallback an toàn
     return filterFallbackMovies(params);
   }
@@ -305,7 +342,7 @@ export async function searchMovies(q, limit = 5) {
     if (body?.data) return body;
     throw new Error('Invalid response structure');
   } catch (err) {
-    if (!USE_MOCK) throw err;
+    if (!isMockEnabled()) throw err;
     const term = q.trim().toLowerCase();
     const matches = FALLBACK_MOVIES
       .filter((m) => m.title.toLowerCase().includes(term) || m.genre?.toLowerCase().includes(term))
@@ -335,7 +372,7 @@ export async function getMovieById(id) {
     if (body?.data) return body.data;
     throw new Error('Movie not found');
   } catch (err) {
-    if (!USE_MOCK) throw err;
+    if (!isMockEnabled()) throw err;
     const fallback = FALLBACK_MOVIES.find((m) => m.id === id);
     if (fallback) return fallback;
     // Nếu tìm không thấy theo UUID chuẩn, trả về phim đầu tiên để demo UI không vỡ
@@ -361,7 +398,7 @@ export async function getShowtimes(params = {}) {
     if (body?.data) return body;
     throw new Error('Invalid response');
   } catch (err) {
-    if (!USE_MOCK) throw err;
+    if (!isMockEnabled()) throw err;
     let list = [...FALLBACK_SHOWTIMES];
     if (params.movieId) {
       list = list.filter((s) => s.movieId === params.movieId);
@@ -385,26 +422,66 @@ export async function getShowtimes(params = {}) {
 }
 
 /**
- * Lấy danh sách cụm rạp phục vụ bộ lọc
+ * Lấy toàn bộ danh sách cụm rạp phục vụ bộ lọc (lặp hết các trang)
  */
 export async function getCinemas() {
   try {
-    const res = await fetch(`${baseURL}/cinemas`);
-    if (res.status === 501 && import.meta.env.DEV && !USE_MOCK) {
-      return [{
-        id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
-        name: 'Rạp mẫu A (Foundation)',
-        address: 'Dữ liệu mẫu — đang chờ Role A triển khai Cinema API',
-      }];
+    const collected = new Map();
+
+    for (let page = 1; page <= MAX_CINEMA_PAGES; page += 1) {
+      const query = new URLSearchParams({
+        page: String(page),
+        limit: String(CINEMA_PAGE_LIMIT),
+      });
+      const res = await fetch(`${baseURL}/cinemas?${query.toString()}`);
+      if (page === 1 && res.status === 501 && import.meta.env.DEV && !isMockEnabled()) {
+        return [{
+          id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+          name: 'Rạp mẫu A (Foundation)',
+          address: 'Dữ liệu mẫu — đang chờ Role A triển khai Cinema API',
+        }];
+      }
+      if (!res.ok) throw new Error(`Cinema API HTTP ${res.status}`);
+
+      const body = await res.json();
+      if (!Array.isArray(body?.data)) throw new Error('Invalid cinema response');
+
+      for (const cinema of body.data) {
+        if (cinema?.id && !collected.has(cinema.id)) {
+          collected.set(cinema.id, cinema);
+        }
+      }
+
+      const totalPages = Number(body?.pagination?.totalPages);
+      if (body.data.length === 0 || !Number.isFinite(totalPages) || page >= totalPages) {
+        break;
+      }
     }
-    if (!res.ok) throw new Error(`Cinema API HTTP ${res.status}`);
-    const body = await res.json();
-    if (!Array.isArray(body?.data)) throw new Error('Invalid cinema response');
-    return body.data;
+
+    return Array.from(collected.values());
   } catch (error) {
-    if (USE_MOCK) return FALLBACK_CINEMAS;
+    if (isMockEnabled()) return FALLBACK_CINEMAS;
     throw error;
   }
+}
 
+/**
+ * Lấy thông tin chi tiết một cụm rạp theo ID (dùng bổ sung option khi cache thiếu)
+ */
+export async function getCinemaById(id) {
+  if (!id) return null;
+  try {
+    const res = await fetch(`${baseURL}/cinemas/${encodeURIComponent(id)}`);
+    if (res.status === 400 || res.status === 404) return null;
+    if (!res.ok) throw new Error(`Cinema API HTTP ${res.status}`);
+    const body = await res.json();
+    return body?.data || null;
+  } catch (err) {
+    if (isMockEnabled()) {
+      const normalizedId = id.toLowerCase();
+      return FALLBACK_CINEMAS.find((c) => c.id.toLowerCase() === normalizedId) || null;
+    }
+    throw err;
+  }
 }
 
