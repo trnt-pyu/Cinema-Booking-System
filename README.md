@@ -12,9 +12,14 @@ HCMUS · Web Application Development · React SPA + Express REST API + PostgreSQ
 
 ## Chạy toàn bộ bằng Docker (khuyến nghị)
 
+Từ thư mục gốc repository, chuẩn bị `.env` (chỉ sao chép nếu chưa tồn tại; chỉnh các secret phát triển riêng). Tạo key D-12 một lần, sau đó dùng cả hai env file khi chạy Compose:
+
 ```bash
-docker compose up --build
+node backend/scripts/d12-generate-keys.mjs --local
+docker compose --env-file .env --env-file .env.d12.local up --build
 ```
+
+Trên PowerShell, nếu chưa có `.env`, chạy `Copy-Item .env.example .env`; trên Bash chạy `cp .env.example .env`. Không tạo lại key nếu file đã tồn tại. Không export các biến D12 khác vào shell vì biến shell có thể ưu tiên hơn env file. Hai service chỉ nhận đúng private key của mình và public key của peer qua Compose. Không in nội dung env file, không commit credentials.
 
 Đợi các service khởi động, sau đó truy cập:
 
@@ -33,18 +38,43 @@ Invoke-RestMethod http://localhost:3000/api/v1/health
 Invoke-RestMethod http://localhost:3000/api/v1/ready
 ```
 
-Dừng: `docker compose down`. Không dùng `docker compose down -v` nếu muốn giữ dữ liệu PostgreSQL.
+Dừng: `docker compose --env-file .env --env-file .env.d12.local down`. Không dùng `docker compose down -v` nếu muốn giữ dữ liệu PostgreSQL.
 
 ## Chạy ứng dụng bằng Node.js (nếu đã có PostgreSQL)
+
+Từ thư mục gốc, tạo một bộ key dành riêng cho native Node.js:
+
+```bash
+node backend/scripts/d12-generate-keys.mjs --local-native
+```
+
+Chỉ sao chép `backend/.env.example` thành `backend/.env` nếu chưa tồn tại; cấu hình DATABASE_URL và các secret local riêng, để trống bốn biến D12 trong file dùng chung. Không đặt private key của cả hai service vào file dùng chung hoặc export vào shell. Khi dùng các lệnh dưới đây, mỗi process chỉ nhận key file riêng.
+
+Core (terminal thứ nhất, từ thư mục gốc):
 
 ```bash
 cd backend
 npm ci
-cp .env.example .env  # Trên Windows PowerShell: Copy-Item .env.example .env
 npm run db:migrate
 npm run db:seed
-npm run dev
+node --env-file=.env --env-file=../.env.d12.core.local --watch src/server.js
 ```
+
+Payment (terminal thứ hai, từ thư mục gốc; thêm `CORE_SERVICE_URL=http://localhost:3000` vào `backend/.env` nếu chưa có):
+
+```bash
+cd backend
+PORT=3001 node --env-file=.env --env-file=../.env.d12.payment.local --watch src/payment-server.js
+```
+
+Trên PowerShell, thay dòng chạy Payment bằng:
+
+```powershell
+$env:PORT = "3001"
+node --env-file=.env --env-file=../.env.d12.payment.local --watch src/payment-server.js
+```
+
+Chạy Core và Payment ở hai terminal riêng; không đặt PORT=3001 cho terminal Core. Bỏ `--watch` nếu muốn chạy như `npm start` hoặc `npm run start:payment`.
 
 Trong terminal khác:
 
@@ -145,3 +175,8 @@ Booking/Payment, tích hợp A-07 trên cloud, E2E và triển khai production c
 ## D-09 — Security hardening
 
 Core logging, request limits, CORS/error handling and internal-auth primitives: [security design](docs/d09-security.md). Test with `npm run test:d09` in `backend/`; replay verification uses PostgreSQL `cinema_test` and `npm run test:d09:integration`. See [verification evidence](docs/evidence/D-09/README.md). Local QA (28/11/2026): 11/11 command groups PASS. Historical evidence only; V4 integrates the official C-06 Payment routes from main. Final V4 runtime and cloud verification remain pending.
+
+
+### D-12 service authentication
+
+See [D-12 Phase 1](docs/d12-service-auth.md) for key provisioning, internal service scopes and verification.

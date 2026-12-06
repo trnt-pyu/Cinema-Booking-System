@@ -2187,6 +2187,7 @@ paths:
     patch:
       summary: Báo cáo kết quả thanh toán từ Payment Service sang Core Service
       description: |
+        D-12: Bắt buộc Ed25519 service JWT (scope booking:payment-result, TTL tối đa 60 giây).
         D-03: Quy tắc tích hợp giữa Role C và Role D.
 
         - Chỉ chấp nhận request có API key và HMAC-SHA256 trên đúng raw body.
@@ -2203,6 +2204,7 @@ paths:
         Response allowlist không trả raw QR/manual credential.
       security:
         - internalApiKey: []
+          internalServiceToken: []
       parameters:
         - name: X-Request-Id
           in: header
@@ -2256,7 +2258,7 @@ paths:
                   description: Thời điểm Payment Service xác nhận thành công; null khi thanh toán thất bại.
       responses:
         '503':
-          $ref: '#/components/responses/ServiceUnavailableError'
+          $ref: '#/components/responses/InternalServiceUnavailableError'
         '500':
           $ref: '#/components/responses/InternalServerError'
         '415':
@@ -2264,7 +2266,7 @@ paths:
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '401':
-          $ref: '#/components/responses/UnauthorizedError'
+          $ref: '#/components/responses/InternalServiceUnauthorizedError'
         '400':
           $ref: '#/components/responses/ValidationError'
         "200":
@@ -2309,12 +2311,14 @@ paths:
     post:
       summary: Xác thực quyền và kiểm tra điều kiện Booking trước khi Payment xử lý
       description: |
+        D-12: Bắt buộc Ed25519 service JWT (scope booking:payment-access, TTL tối đa 60 giây).
         Payment Service gọi Core qua API key + HMAC raw-body. Core sở hữu duy nhất
         việc đọc/lock Booking và Seat, xác minh actor sở hữu booking, trạng thái
         Booking, tổng tiền và hold hiệu lực. Payment Service không đọc các bảng
         Booking/Seat trực tiếp.
       security:
         - internalApiKey: []
+          internalServiceToken: []
       parameters:
         - name: X-Request-Id
           in: header
@@ -2378,7 +2382,7 @@ paths:
                         bookingId: { type: string, format: uuid }
       responses:
         '503':
-          $ref: '#/components/responses/ServiceUnavailableError'
+          $ref: '#/components/responses/InternalServiceUnavailableError'
         '500':
           $ref: '#/components/responses/InternalServerError'
         '415':
@@ -2386,7 +2390,7 @@ paths:
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '401':
-          $ref: '#/components/responses/UnauthorizedError'
+          $ref: '#/components/responses/InternalServiceUnauthorizedError'
         '400':
           $ref: '#/components/responses/ValidationError'
         "200":
@@ -2412,6 +2416,7 @@ paths:
     post:
       summary: Yêu cầu hoàn tiền từ Core Service sang Payment Service
       description: |
+        D-12: Bắt buộc Ed25519 service JWT (scope payment:refund, TTL tối đa 60 giây).
         Idempotent theo payment. Core gửi Idempotency-Key ổn định `refund:<paymentId>` và paymentId trong body.
         Payment Service xác minh payment thuộc bookingId. Retry cùng key và cùng paymentId/bookingId/amountVnd
         trả cùng refundId và trạng thái hiện tại; không thực hiện refund lần hai. Cùng key với payload khác trả 409 IDEMPOTENCY_CONFLICT.
@@ -2421,6 +2426,7 @@ paths:
         lỗi này là kết quả cuối của cùng idempotency key và không được tự động thử lại.
       security:
         - internalApiKey: []
+          internalServiceToken: []
       parameters:
         - name: Idempotency-Key
           in: header
@@ -2443,7 +2449,7 @@ paths:
                 reason: { type: string }
       responses:
         '503':
-          $ref: '#/components/responses/ServiceUnavailableError'
+          $ref: '#/components/responses/InternalServiceUnavailableError'
         '500':
           $ref: '#/components/responses/InternalServerError'
         '415':
@@ -2451,7 +2457,7 @@ paths:
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '401':
-          $ref: '#/components/responses/UnauthorizedError'
+          $ref: '#/components/responses/InternalServiceUnauthorizedError'
         '400':
           $ref: '#/components/responses/ValidationError'
         "200":
@@ -2589,6 +2595,11 @@ components:
       in: header
       name: X-Guest-Checkout-Token
       description: Guest-only signed, booking-scoped payment:process capability; also authorizes releasing that booking's hold until expiry.
+    internalServiceToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Service-Token
+      description: EdDSA/Ed25519 service JWT; exact issuer, audience and route scope; TTL <= 60 seconds.
     internalApiKey:
       type: apiKey
       in: header
@@ -3151,6 +3162,30 @@ components:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
       description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống chưa sẵn sàng, gồm cả public Auth gate hoặc limiter D-09 đạt dung lượng.
+      headers:
+        Retry-After:
+          description: Có khi lỗi phát sinh từ limiter D-09 đạt dung lượng.
+          schema: { type: integer, minimum: 1 }
+        Cache-Control:
+          schema: { type: string, example: no-store }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    InternalServiceUnauthorizedError:
+      description: >-
+        Xác thực nội bộ thất bại (UNAUTHORIZED khi API key thiếu hoặc sai;
+        INVALID_SERVICE_TOKEN khi service JWT thiếu, không hợp lệ hoặc không đúng scope;
+        INVALID_SIGNATURE khi HMAC của signed callback không hợp lệ, chỉ áp dụng cho payment-result và payment-access).
+      headers:
+        Cache-Control:
+          schema: { type: string, example: no-store }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    InternalServiceUnavailableError:
+      description: >-
+        INTERNAL_AUTH_UNAVAILABLE khi cấu hình xác thực nội bộ không khả dụng (fail closed),
+        hoặc dịch vụ phụ thuộc chưa sẵn sàng.
       headers:
         Retry-After:
           description: Có khi lỗi phát sinh từ limiter D-09 đạt dung lượng.

@@ -37,14 +37,15 @@ it('keeps a verified ticket and QR data between lazy routes and discards it on r
           },
     }),
   })));
+  // Lazy routes may resolve slowly under parallel Vitest workers.
   const user = userEvent.setup();
   const first = setup('/tickets');
-  await user.type(await screen.findByLabelText('Mã đặt vé'), 'ABC123');
+  await user.type(await screen.findByLabelText('Mã đặt vé', {}, { timeout: 5000 }), 'ABC123');
   await user.type(screen.getByLabelText('Email nhận vé'), 'test@example.test');
   await user.click(screen.getByRole('button', { name: 'Gửi mã xác minh' }));
-  await user.type(await screen.findByLabelText('Mã xác minh gồm 6 chữ số'), '123456');
+  await user.type(await screen.findByLabelText('Mã xác minh gồm 6 chữ số', {}, { timeout: 5000 }), '123456');
   await user.click(screen.getByRole('button', { name: 'Xác minh và xem vé' }));
-  expect(await screen.findByRole('heading', { name: 'Vé điện tử' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Vé điện tử' }, { timeout: 5000 })).toBeTruthy();
   expect(screen.getByText('ABC123')).toBeTruthy();
   expect(screen.getByText('Mai')).toBeTruthy();
   expect(screen.getByText(/Ghế:\s*A4/)).toBeTruthy();
@@ -52,10 +53,10 @@ it('keeps a verified ticket and QR data between lazy routes and discards it on r
   expect(qrImg.getAttribute('src')).toBe(qrDataUrl);
   first.unmount();
   setup('/tickets/detail');
-  expect(await screen.findByRole('heading', { name: 'Tra cứu vé điện tử' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Tra cứu vé điện tử' }, { timeout: 5000 })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Vé điện tử' })).toBeNull();
   expect(screen.queryByAltText('Mã QR cho ghế A4')).toBeNull();
-});
+}, 20000);
 
 it('opens the real seat snapshot for the showtime selected on the movie page', async () => {
   const movieId = '11111111-1111-4111-8111-111111111111';
