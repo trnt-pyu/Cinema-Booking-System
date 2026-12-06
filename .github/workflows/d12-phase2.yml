@@ -23,11 +23,14 @@ jobs:
       - name: Audit every tracked npm lockfile
         if: ${{ !cancelled() }}
         run: python3 scripts/d12-compliance-audit.py dependencies d12-audit/dependencies.json
+      - name: Prepare non-force lockfile remediation proposal on audit failure
+        if: failure()
+        run: python3 scripts/d12-remediation-plan.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: d12-compliance-audit
-          path: d12-audit/*.json
+          path: d12-audit/
           if-no-files-found: error
   postgres-timeout:
     runs-on: ubuntu-latest

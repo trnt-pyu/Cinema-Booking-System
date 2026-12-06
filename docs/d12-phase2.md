@@ -34,3 +34,7 @@ Status "existing" means implementation/evidence located, not a new audit PASS. "
 ## Verification
 
 The dedicated Phase 2 workflow adds a real PostgreSQL timeout test and dependency/reachable-history audit. Existing CI, Compose and D08 remain unchanged. Artifacts record actual tested commit and audit summaries. No high/critical finding is silently suppressed; a failing gate needs explicit triage. Full security matrix, data-role implementation and coordinated fixes remain pending. No production certification or claim of Phase 2 complete.
+
+## Initial executed audit (PR #144)
+
+CI run 47648820620 artifact 15987790450 records reachable refs 71, scanned blobs 3019, no credential-pattern hits, nonexample env paths or oversize omissions. PostgreSQL runtime timeout tests 2/2 passed. The actual npm audit reports critical transitive cross-spawn in backend and frontend and moderate direct yaml in staging Swagger. Review the registry advisory/range and non-force remediation proposal; do not infer the known historical advisory for cross-spawn 7.0.6 is the same finding. Frontend lockfile overlaps open #134 and #105; coordinate those owners if a targeted lock update is required. No audit gate is bypassed.
