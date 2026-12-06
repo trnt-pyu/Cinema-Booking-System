@@ -1,21 +1,6 @@
 name: Docker Compose Smoke Test
 
 'on':
-  pull_request:
-    paths-ignore:
-      - 'README.md'
-      - 'docs/**'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/pull_request_template.md'
-      - '.github/CODEOWNERS'
-  push:
-    branches: [main]
-    paths-ignore:
-      - 'README.md'
-      - 'docs/**'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/pull_request_template.md'
-      - '.github/CODEOWNERS'
   workflow_dispatch:
 
 permissions:

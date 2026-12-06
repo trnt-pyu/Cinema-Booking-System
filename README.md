@@ -85,6 +85,7 @@ npm run dev
 ```
 
 Nếu chạy backend ngoài Docker, `DATABASE_URL` trong `backend/.env` phải trỏ đến `localhost:5433` (PostgreSQL khởi tạo bằng Compose với `docker compose up db -d`). Frontend Vite proxy mặc định gọi `http://localhost:3000`.
+Guest checkout còn yêu cầu `BOOKING_ACCESS_TOKEN_SECRET` là một chuỗi ngẫu nhiên dài riêng; không đưa secret này vào biến môi trường `VITE_*`.
 
 ## Chạy kiểm tra cục bộ
 
@@ -153,6 +154,7 @@ Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng
 - [`docs/contributing.md`](docs/contributing.md): Git/PR/CI.
 - [`docs/deployment.md`](docs/deployment.md): Docker và môi trường.
 - [`docs/testing.md`](docs/testing.md): Cách kiểm thử.
+- [`docs/booking-payment-ui.md`](docs/booking-payment-ui.md): Kiến trúc UI C-07, luồng checkout và ảnh bàn giao.
 
 ## Các hạng mục đang tích hợp
 

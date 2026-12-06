@@ -1,0 +1,54 @@
+const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+
+async function checkoutRequest(path, { method = 'GET', body, token, headers = {} } = {}) {
+  const response = await fetch(`${baseURL}${path}`, {
+    method,
+    cache: method === 'GET' ? 'no-store' : undefined,
+    headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(result.error?.message || `HTTP ${response.status}`);
+    error.code = result.error?.code;
+    error.status = response.status;
+    throw error;
+  }
+  return result.data;
+}
+
+export { getShowtimeSeats } from './seat-map.api.js';
+
+export const getProducts = () => checkoutRequest('/products');
+
+export const createBooking = (payload, token, idempotencyKey) =>
+  checkoutRequest('/bookings', {
+    method: 'POST',
+    body: payload,
+    token,
+    headers: { 'Idempotency-Key': idempotencyKey },
+  });
+
+export const processPayment = ({
+  bookingId,
+  simulateOutcome,
+  token,
+  guestCheckoutToken,
+  idempotencyKey,
+}) => checkoutRequest('/payments/process', {
+  method: 'POST',
+  token,
+  headers: {
+    'Idempotency-Key': idempotencyKey,
+    ...(guestCheckoutToken ? { 'X-Guest-Checkout-Token': guestCheckoutToken } : {}),
+  },
+  body: {
+    bookingId,
+    paymentMethod: 'simulator_card',
+    simulateOutcome,
+  },
+});
