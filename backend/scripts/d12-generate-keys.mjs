@@ -1,6 +1,6 @@
 // For local development or an ephemeral CI runner only. Never use CI keys in deployment.
 import { generateKeyPairSync } from 'node:crypto';
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync, openSync, closeSync, unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
 const output = [];
 for (const name of ['CORE', 'PAYMENT']) {
@@ -15,6 +15,25 @@ if (process.argv[2] === '--github-env' && process.env.GITHUB_ACTIONS === 'true' 
   const target = resolve('.env.d12.local');
   writeFileSync(target, output.join('\n') + '\n', { mode: 0o600, flag: 'wx' });
   console.log('Created .env.d12.local (not printed). Keep this file outside Git history.');
+} else if (process.argv[2] === '--local-native') {
+  // Both files derive from the same fresh pair set. Never overwrite either file.
+  const files = [
+    [resolve('.env.d12.core.local'), output.filter(line => /^D12_(CORE_PRIVATE|PAYMENT_PUBLIC)_KEY=/.test(line))],
+    [resolve('.env.d12.payment.local'), output.filter(line => /^D12_(PAYMENT_PRIVATE|CORE_PUBLIC)_KEY=/.test(line))],
+  ];
+  const created = [];
+  try {
+    for (const [target, lines] of files) {
+      const fd = openSync(target, 'wx', 0o600);
+      created.push(target);
+      try { writeFileSync(fd, lines.join('\n') + '\n'); } finally { closeSync(fd); }
+    }
+  } catch {
+    // Roll back only files created by this invocation; existing files remain untouched.
+    for (const target of created) { try { unlinkSync(target); } catch { /* caller must check files */ } }
+    throw new Error('Native key generation failed; check file permissions and existing key files. No key values printed.');
+  }
+  console.log('Created separate Core and Payment local key files (not printed).');
 } else {
-  throw new Error('Use --local from repository root, or --github-env in CI.');
+  throw new Error('Use --local or --local-native from repository root, or --github-env in CI.');
 }

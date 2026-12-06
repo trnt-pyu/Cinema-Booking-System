@@ -3,6 +3,8 @@ import { createPrivateKey, createPublicKey, randomUUID, sign, verify } from 'nod
 
 export const SERVICE_TOKEN_HEADER = 'X-Internal-Service-Token';
 export const SERVICE_TOKEN_TTL = 60;
+// Allow bounded sender clock lead at iat only; never extend expiration.
+export const SERVICE_TOKEN_IAT_SKEW = 5;
 export const SERVICE_SCOPES = Object.freeze({
   paymentResult: 'booking:payment-result',
   paymentAccess: 'booking:payment-access',
@@ -30,14 +32,17 @@ function decode(value, encoding = 'base64url') {
 }
 function parsePart(value) { return JSON.parse(decode(value).toString('utf8')); }
 function encode(value) { return Buffer.from(JSON.stringify(value)).toString('base64url'); }
-function readKey(value, kind) {
+function readKey(value, kind, name) {
   try {
+    // Secret files may include a terminal newline; JWT encoding stays strict.
+    if (typeof value !== 'string') throw unavailable();
+    value = value.trim();
     const key = kind === 'private'
       ? createPrivateKey({ key: decode(value, 'base64'), format: 'der', type: 'pkcs8' })
       : createPublicKey({ key: decode(value, 'base64'), format: 'der', type: 'spki' });
     if (key.type !== kind || key.asymmetricKeyType !== 'ed25519') throw unavailable();
     return key;
-  } catch { throw unavailable(); }
+  } catch { throw new Error(`Invalid service key configuration: ${name}`); }
 }
 function checkKey(key, type) {
   if (!key || key.type !== type || key.asymmetricKeyType !== 'ed25519') throw unavailable();
@@ -68,7 +73,7 @@ export function createServiceIdentity({ service, privateKey, peerPublicKey }) {
         if (!fields(p, ['iss', 'sub', 'aud', 'scope', 'iat', 'exp', 'jti'])
           || p.iss !== peer || p.sub !== peer || p.aud !== service || p.scope !== scope
           || !Number.isSafeInteger(p.iat) || !Number.isSafeInteger(p.exp) || p.iat < 0
-          || p.iat > now || p.exp <= now || p.exp <= p.iat || p.exp - p.iat > SERVICE_TOKEN_TTL
+          || p.iat - now > SERVICE_TOKEN_IAT_SKEW || p.exp <= now || p.exp <= p.iat || p.exp - p.iat > SERVICE_TOKEN_TTL
           || typeof p.jti !== 'string' || !uuid.test(p.jti)) throw invalid();
         return Object.freeze({ issuer: p.iss, audience: p.aud, scope: p.scope });
       } catch { throw invalid(); }
@@ -78,8 +83,10 @@ export function createServiceIdentity({ service, privateKey, peerPublicKey }) {
 export function loadServiceIdentity(service, env = process.env) {
   if (!Object.hasOwn(names, service)) throw unavailable();
   const peer = service === 'core-service' ? 'payment-service' : 'core-service';
+  const privateName = `D12_${names[service]}_PRIVATE_KEY`;
+  const publicName = `D12_${names[peer]}_PUBLIC_KEY`;
   return createServiceIdentity({ service,
-    privateKey: readKey(env[`D12_${names[service]}_PRIVATE_KEY`], 'private'),
-    peerPublicKey: readKey(env[`D12_${names[peer]}_PUBLIC_KEY`], 'public'),
+    privateKey: readKey(env[privateName], 'private', privateName),
+    peerPublicKey: readKey(env[publicName], 'public', publicName),
   });
 }

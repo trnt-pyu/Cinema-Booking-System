@@ -25,7 +25,7 @@ test('sender cannot issue unassigned scope',()=>assert.throws(()=>sender.issue(S
 test('receiver cannot accept wrong scope',()=>assert.throws(()=>receiver.verify(valid(),S.paymentAccess,{now})));
 for(const ttl of [0,-1,61,1.5]) test(`reject issue TTL ${ttl}`,()=>assert.throws(()=>sender.issue(S.paymentResult,{now,ttl})));
 test('60-second upper bound',()=>{assert.doesNotThrow(()=>receiver.verify(valid(),S.paymentResult,{now:now+59}));assert.throws(()=>receiver.verify(valid(),S.paymentResult,{now:now+60}));});
-for(const [label,change] of Object.entries({issuer:{iss:'core-service'},subject:{sub:'core-service'},audience:{aud:'payment-service'},scope:{scope:S.refund},expired:{exp:now},overlong:{exp:now+61},future:{iat:now+1},fractional:{exp:now+1.5},invalidJti:{jti:'x'},extra:{admin:true}})) test(`reject signed ${label}`,()=>rejected(custom(change)));
+for(const [label,change] of Object.entries({issuer:{iss:'core-service'},subject:{sub:'core-service'},audience:{aud:'payment-service'},scope:{scope:S.refund},expired:{exp:now},overlong:{exp:now+61},future:{iat:now+6,exp:now+66},fractional:{exp:now+1.5},invalidJti:{jti:'x'},extra:{admin:true}})) test(`reject signed ${label}`,()=>rejected(custom(change)));
 for(const alg of ['none','HS256','RS256','Ed25519']) test(`reject ${alg}`,()=>rejected(custom({}, {alg,typ:'service+jwt'})));
 test('reject user JWT type',()=>rejected(custom({}, {alg:'EdDSA',typ:'JWT'})));
 test('reject untrusted signing key',()=>rejected(custom({},undefined,core.privateKey)));
@@ -51,3 +51,68 @@ test('refund transport real loopback HTTP: exact body/key, fresh token per retry
 });
 test('refund transport refuses wrong idempotency key without calling fetch',async()=>{const c=createPaymentRefundClient({baseUrl:'http://payment.test',internalApiKey:'synthetic',serviceIdentity:receiver,fetchImpl:()=>{assert.fail('fetch called');}});await assert.rejects(c.requestRefund(refundPayload,'different-key'));});
 test('refund transport rejects non-origin or untrusted URL shape',()=>{for(const baseUrl of ['file:///tmp/file','http://user:pass@payment.test','http://payment.test/path','http://payment.test/?query=secret'])assert.throws(()=>createPaymentRefundClient({baseUrl,internalApiKey:'synthetic',serviceIdentity:receiver}));});
+
+// Role A review: bounded iat skew, strict expiry, and local key provisioning.
+import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
+
+test('accept sender clock lead of 1, 2 and 5 seconds',()=>{
+  for (const lead of [1,2,5]) assert.doesNotThrow(()=>receiver.verify(sender.issue(S.paymentResult,{now:now+lead}),S.paymentResult,{now}));
+});
+test('reject sender clock lead of 6 seconds even with valid signature and TTL',()=>rejected(sender.issue(S.paymentResult,{now:now+6})));
+test('iat skew does not extend expiry or permit a signed lifetime over 60 seconds',()=>{
+  const future=sender.issue(S.paymentResult,{now:now+5});
+  assert.doesNotThrow(()=>receiver.verify(future,S.paymentResult,{now:now+64}));
+  assert.throws(()=>receiver.verify(future,S.paymentResult,{now:now+65}),/Invalid service token/);
+  rejected(custom({iat:now+5,exp:now+66}));
+  rejected(custom({iat:now-60,exp:now}));
+});
+test('refund direction accepts bounded clock lead and rejects expiry',()=>{
+  const token=receiver.issue(S.refund,{now:now+5});
+  assert.doesNotThrow(()=>sender.verify(token,S.refund,{now}));
+  assert.throws(()=>sender.verify(token,S.refund,{now:now+65}),/Invalid service token/);
+});
+function coreEnv(){return {D12_CORE_PRIVATE_KEY:core.privateKey.export({format:'der',type:'pkcs8'}).toString('base64'),D12_PAYMENT_PUBLIC_KEY:payment.publicKey.export({format:'der',type:'spki'}).toString('base64')};}
+test('key loader accepts surrounding whitespace, not whitespace inside DER base64',()=>{
+  const env=coreEnv();
+  const identity=loadServiceIdentity('core-service',Object.fromEntries(Object.entries(env).map(([k,v])=>[k,' \t'+v+'\r\n'])));
+  assert.doesNotThrow(()=>sender.verify(identity.issue(S.refund,{now}),S.refund,{now}));
+  assert.throws(()=>loadServiceIdentity('core-service',{...env,D12_CORE_PRIVATE_KEY:env.D12_CORE_PRIVATE_KEY.slice(0,8)+' '+env.D12_CORE_PRIVATE_KEY.slice(8)}),/Invalid service key configuration: D12_CORE_PRIVATE_KEY/);
+});
+test('key errors identify only the invalid variable and never its value',()=>{
+  const env=coreEnv();const invalid='synthetic-invalid-key-canary';
+  for(const name of Object.keys(env)) assert.throws(()=>loadServiceIdentity('core-service',{...env,[name]:invalid}),e=>e.message==='Invalid service key configuration: '+name&&!e.message.includes(invalid));
+});
+const generator=fileURLToPath(new URL('../scripts/d12-generate-keys.mjs',import.meta.url));
+function generate(dir,mode){return spawnSync(process.execPath,[generator,mode],{cwd:dir,encoding:'utf8'});}
+function verifyPair(coreConfig,paymentConfig){
+  const c=loadServiceIdentity('core-service',coreConfig),p=loadServiceIdentity('payment-service',paymentConfig);
+  assert.doesNotThrow(()=>c.verify(p.issue(S.paymentAccess,{now}),S.paymentAccess,{now}));
+  assert.doesNotThrow(()=>p.verify(c.issue(S.refund,{now}),S.refund,{now}));
+}
+test('native key files isolate signers, interoperate and refuse overwrite',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'d12-native-test-'));
+  try{const r=generate(dir,'--local-native');assert.equal(r.status,0);const c=join(dir,'.env.d12.core.local'),p=join(dir,'.env.d12.payment.local');const cb=readFileSync(c,'utf8'),pb=readFileSync(p,'utf8');const ce=parseEnv(cb),pe=parseEnv(pb);
+    assert.deepEqual(Object.keys(ce).sort(),['D12_CORE_PRIVATE_KEY','D12_PAYMENT_PUBLIC_KEY']);assert.deepEqual(Object.keys(pe).sort(),['D12_CORE_PUBLIC_KEY','D12_PAYMENT_PRIVATE_KEY']);verifyPair(ce,pe);
+    const childEnv=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^D12_/i.test(k)));
+    const common=join(dir,'common.env');writeFileSync(common,Object.keys({...ce,...pe}).map(k=>k+'=').join('\n')+'\n');
+    for(const [file,service,config,scope] of [[c,'core-service',ce,S.refund],[p,'payment-service',pe,S.paymentAccess]]){
+      const script='import {loadServiceIdentity} from '+JSON.stringify(new URL('../src/security/service-token.js',import.meta.url).href)+'; const names=Object.keys(process.env).filter(k=>k.startsWith("D12_")&&process.env[k]).sort(); if(JSON.stringify(names)!=='+JSON.stringify(JSON.stringify(Object.keys(config).sort()))+')process.exit(2); loadServiceIdentity('+JSON.stringify(service)+').issue('+JSON.stringify(scope)+');';
+      const child=spawnSync(process.execPath,['--env-file='+common,'--env-file='+file,'--input-type=module','-e',script],{cwd:dir,env:childEnv,encoding:'utf8'});assert.equal(child.status,0);assert.equal(child.stdout,'');
+    }
+    for(const v of [...Object.values(ce),...Object.values(pe)])assert.equal((r.stdout+r.stderr).includes(v),false);
+    assert.notEqual(generate(dir,'--local-native').status,0);assert.equal(readFileSync(c,'utf8'),cb);assert.equal(readFileSync(p,'utf8'),pb);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('native generation rolls back newly created Core file if Payment file exists',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'d12-native-test-'));
+  try{const p=join(dir,'.env.d12.payment.local');writeFileSync(p,'existing-test-file');assert.notEqual(generate(dir,'--local-native').status,0);assert.equal(existsSync(join(dir,'.env.d12.core.local')),false);assert.equal(readFileSync(p,'utf8'),'existing-test-file');}finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('Compose local key file retains four keys, interoperation and no overwrite',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'d12-compose-test-'));
+  try{const r=generate(dir,'--local');assert.equal(r.status,0);const p=join(dir,'.env.d12.local'),before=readFileSync(p,'utf8'),env=parseEnv(before);assert.equal(Object.keys(env).length,4);verifyPair(env,env);for(const v of Object.values(env))assert.equal((r.stdout+r.stderr).includes(v),false);assert.notEqual(generate(dir,'--local').status,0);assert.equal(readFileSync(p,'utf8'),before);}finally{rmSync(dir,{recursive:true,force:true});}
+});
