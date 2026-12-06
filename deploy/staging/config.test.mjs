@@ -153,3 +153,101 @@ test('D-09 bundle rejects configured HMAC secret without exposing it', async () 
     });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
+
+test('A-12 Preview: exact movie share reads bypass SPA', () => {
+  const id = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+
+  const paths = [
+    '/share/movies/' + id,
+    '/share/movies/' + id + '/',
+    '/SHARE/MOVIES/' + id,
+    '/share/movies/not-a-uuid',
+    '/share/movies/id.with.dot',
+    '/share/movies/id%2Fextra'
+  ];
+
+  for (const path of paths) {
+    for (const method of ['GET', 'HEAD']) {
+      assert.equal(previewAllowed(method, path), true);
+      assert.equal(previewDisposition(method, path), 'allow');
+      assert.equal(spaNavigation(method, path, true), false);
+      assert.equal(spaNavigation(method, path, false), false);
+    }
+  }
+});
+
+test('A-12 Preview: share mutations and preflights remain blocked', () => {
+  const path = '/share/movies/aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+  const origin = 'https://staging.example.test';
+
+  for (const method of [
+    'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'TRACE', 'CONNECT'
+  ]) {
+    assert.equal(previewAllowed(method, path), false);
+    assert.equal(previewDisposition(method, path), 'blocked');
+    assert.equal(spaNavigation(method, path, true), false);
+  }
+
+  for (const requestOrigin of [
+    origin, undefined, 'https://untrusted.example.test'
+  ]) {
+    for (const method of ['GET', 'HEAD', 'POST', 'OPTIONS', undefined]) {
+      assert.equal(
+        previewPreflightAllowed(path, requestOrigin, method, origin),
+        false
+      );
+    }
+  }
+});
+
+test('A-12 Preview: invalid share paths fail closed', () => {
+  const paths = [
+    '/share',
+    '/share/',
+    '/share/movies',
+    '/share/movies/',
+    '/share/movies//id',
+    '/share/movies/id/extra',
+    '/share/movies/id//',
+    '/share/unknown',
+    '/SHARE/unknown'
+  ];
+
+  for (const path of paths) {
+    for (const method of [
+      'GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'
+    ]) {
+      assert.equal(previewAllowed(method, path), false);
+      assert.equal(previewDisposition(method, path), 'not-found');
+      assert.equal(spaNavigation(method, path, true), false);
+    }
+  }
+});
+
+test('A-12 Preview: existing security and SPA boundaries preserved', () => {
+  const origin = 'https://staging.example.test';
+
+  assert.equal(previewDisposition('GET', '/shareholder'), 'non-api');
+  assert.equal(spaNavigation('GET', '/shareholder', true), true);
+  assert.equal(spaNavigation('GET', '/movies', true), true);
+
+  assert.equal(previewDisposition('GET', '/api/v1/movies'), 'allow');
+  assert.equal(previewDisposition('POST', '/api/v1/movies'), 'blocked');
+  assert.equal(previewDisposition('POST', '/api/v1/auth/login'), 'blocked');
+  assert.equal(previewDisposition('GET', '/internal/v1/payments'), 'not-found');
+
+  assert.equal(
+    previewPreflightAllowed('/api/v1/movies', origin, 'GET', origin),
+    true
+  );
+
+  assert.equal(
+    previewPreflightAllowed(
+      '/api/v1/movies',
+      'https://untrusted.example.test',
+      'GET',
+      origin
+    ),
+    false
+  );
+});
