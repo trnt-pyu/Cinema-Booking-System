@@ -1,0 +1,62 @@
+{
+  "branch": "feat/D-12-phase1-main-based-20261206012551-7d157715",
+  "base": "36bd88ff7e4c9ece94543235ae64729f8955a591",
+  "sourceSha256": "eb78b1d7dfc0d85bfe995d4db4f0a212d2972c47e3960f81580a8bc7fd5d5711",
+  "startedAt": "2026-12-06T01:43:43.774Z",
+  "gates": [
+    {
+      "name": "Backend locked dependency install",
+      "result": "PASS"
+    },
+    {
+      "name": "D12 native suite",
+      "result": "PASS"
+    },
+    {
+      "name": "Backend lint",
+      "result": "PASS"
+    },
+    {
+      "name": "Backend test:ci",
+      "result": "PASS"
+    },
+    {
+      "name": "Backend test:d09",
+      "result": "PASS"
+    },
+    {
+      "name": "Backend db:migrate",
+      "result": "PASS"
+    },
+    {
+      "name": "Backend test:integration",
+      "result": "PASS"
+    },
+    {
+      "name": "Backend test:d06:integration",
+      "result": "PASS"
+    },
+    {
+      "name": "Frontend locked dependency install",
+      "result": "PASS"
+    },
+    {
+      "name": "Frontend lint",
+      "result": "PASS"
+    },
+    {
+      "name": "Frontend test:ci",
+      "result": "PASS"
+    },
+    {
+      "name": "Frontend build",
+      "result": "PASS"
+    },
+    {
+      "name": "Isolated Compose runtime smoke",
+      "result": "PASS"
+    }
+  ],
+  "result": "PASS",
+  "finishedAt": "2026-12-06T01:46:01.830Z"
+}

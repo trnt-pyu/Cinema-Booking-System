@@ -35,6 +35,24 @@ describe('SeatMap', () => {
     expect(document.body.textContent).not.toContain(seatIds.a1);
   });
 
+  it('disables seats with missing or malformed prices without rendering a NaN total', () => {
+    const invalidPriceSeats = [
+      { ...testSeats[0], amountVnd: null },
+      { ...testSeats[1], seatId: 'invalid-price', seatNumber: 4, status: 'available', amountVnd: 'invalid' },
+    ];
+    render(
+      <>
+        <SeatMap seats={invalidPriceSeats} onSelectionChange={vi.fn()} />
+        <SelectedSeatsSummary seats={invalidPriceSeats} selectedSeatIds={[seatIds.a1, 'invalid-price']} />
+      </>,
+    );
+
+    expect(screen.getByRole('button', { name: /Ghế thường A1, Chưa có giá/ }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /Ghế VIP A4, Chưa có giá/ }).disabled).toBe(true);
+    expect(screen.getByLabelText(/^Tổng tiền/).textContent).toBe('0 ₫');
+    expect(document.body.textContent).not.toContain('NaN');
+  });
+
   it('reports selected and deselected seats by ID', () => {
     const onSelectionChange = vi.fn();
     const { rerender } = render(<SeatMap seats={testSeats} onSelectionChange={onSelectionChange} />);

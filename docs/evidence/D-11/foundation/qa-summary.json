@@ -1,0 +1,56 @@
+{
+    "scope":  "Independent foundation only; no D12 integration, public/internal endpoint, durable delivery or final acceptance",
+    "baseline":  "ebeccc8fa4ee1bad9e30117d08eab96a5b41ed08",
+    "branch":  "feat/D-11-foundation-20261206053933-2c3f6c77",
+    "startedAt":  "2026-12-06T05:39:33.617Z",
+    "gates":  [
+                  {
+                      "name":  "Package integrity",
+                      "result":  "PASS"
+                  },
+                  {
+                      "name":  "Repository and immutable baseline",
+                      "result":  "PASS"
+                  },
+                  {
+                      "name":  "Isolated additive candidate",
+                      "result":  "PASS"
+                  },
+                  {
+                      "name":  "Native delivery tests",
+                      "result":  "PASS"
+                  },
+                  {
+                      "name":  "Backend locked dependency install",
+                      "result":  "PASS"
+                  },
+                  {
+                      "name":  "Backend lint",
+                      "result":  "PASS"
+                  },
+                  {
+                      "name":  "Backend test:ci",
+                      "result":  "PASS"
+                  },
+                  {
+                      "name":  "Real isolated SMTP / Mailpit template smoke",
+                      "result":  "PASS"
+                  },
+                  {
+                      "name":  "Source integrity",
+                      "result":  "PASS"
+                  }
+              ],
+    "result":  "PASS",
+    "push":  "NOT_PERFORMED",
+    "packageManifestSha256":  "12bfc7ff28630031adab7f279234e13c019f3881ea8392830dca5b44b6cf2cc2",
+    "observedMain":  "ebeccc8fa4ee1bad9e30117d08eab96a5b41ed08",
+    "testedCommit":  "46a82e26b2fceec5e4da4ab285d435397d5843d8",
+    "testedTree":  "a80d1d9aaf4a8ddc6dd1080b64fa302e972d7e7b",
+    "mailpitImage":  "sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e",
+    "mailpit":  {
+                    "messages":  4,
+                    "scope":  "synthetic delivery templates only"
+                },
+    "finishedAt":  "2026-12-06T05:40:25.809Z"
+}
