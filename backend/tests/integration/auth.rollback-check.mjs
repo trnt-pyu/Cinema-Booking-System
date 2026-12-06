@@ -80,6 +80,6 @@ test('SMTP failure preserves the account and codes for existing registrations', 
   };
 
   const unverifiedFailure = await assertRollback();
-  assert.equal((await request(app).post('/api/v1/auth/verify-email').send({ email, code })).status, 200);
+  assert.equal((await request(app).post('/api/v1/auth/verify-email').send({ email, code, password: 'Original1Password' })).status, 200);
   assert.deepEqual(await assertRollback(), unverifiedFailure);
 });

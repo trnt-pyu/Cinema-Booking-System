@@ -20,6 +20,7 @@ export const loginSchema = z.object({
 export const verifyEmailSchema = z.object({
   email,
   code: z.string().regex(/^\d{6}$/, 'Verification code must be 6 digits'),
+  password: registerSchema.shape.password,
 });
 
 export const forgotPasswordSchema = z.object({ email });

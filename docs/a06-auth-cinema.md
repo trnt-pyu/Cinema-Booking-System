@@ -27,6 +27,10 @@ Nhóm ưu tiên bảo mật hơn việc báo "email trùng" ở màn hình đăn
 - Chưa làm: cân bằng thời gian phản hồi giữa hai trường hợp (cả hai đều chờ gửi SMTP đồng bộ nên gần nhau, chưa đo).
 - Giới hạn gửi mã: mỗi email được cấp tối đa 3 mã mỗi 15 phút (quá giới hạn vẫn trả `202`, không gửi mã, không đổi mật khẩu), cộng với rate limit 5 lần mỗi 15 phút theo IP của D-09.
 
+## Xác thực email bằng mã và mật khẩu
+
+Trang `/verify-email` yêu cầu mã trong email và mật khẩu hiện tại. Nếu một yêu cầu đăng ký khác đã thay mật khẩu của tài khoản khách hàng chưa xác thực, hãy đăng ký lại bằng mật khẩu của bạn rồi dùng mã mới nhất. Tài khoản `staff`, `manager` và `admin` do Admin tạo cần mật khẩu Admin đã đặt để hoàn thành bước xác thực.
+
 ## Đặt lại mật khẩu (#109)
 
 - `POST /auth/forgot-password` luôn trả `202` cùng nội dung (email lạ, chưa xác thực hay đã xác thực đều như nhau). Chỉ tài khoản đã xác thực nhận email; email gửi sau khi đã quyết định phản hồi và lỗi gửi bị bỏ qua có chủ đích để không lộ email nào có tài khoản. Yêu cầu lặp trong 60 giây không gửi thêm; rate limit 5 lần mỗi 15 phút theo IP.
@@ -37,7 +41,7 @@ Nhóm ưu tiên bảo mật hơn việc báo "email trùng" ở màn hình đăn
 
 ## Trạng thái phiên
 
-Access token chỉ ở bộ nhớ tab; refresh token trong cookie HttpOnly, SameSite=Strict, Path=/api/v1/auth, Secure khi frontend dùng HTTPS. Refresh/logout yêu cầu Origin hoặc Referer khớp FRONTEND_ORIGIN và X-Session-User; browser gửi credentials. Tải lại trang vẫn cần đăng nhập lại. Cookie được chia sẻ giữa các tab: Web Locks tuần tự hóa thao tác nếu trình duyệt hỗ trợ; backend từ chối refresh/logout nếu cookie thuộc tài khoản khác. Nếu Web Locks không khả dụng, hai tab refresh đồng thời có thể kích hoạt cơ chế phát hiện tái sử dụng và buộc đăng nhập lại.
+Access token chỉ ở bộ nhớ tab; refresh token trong cookie HttpOnly, SameSite=Strict, Path=/api/v1/auth, Secure khi frontend dùng HTTPS. Refresh/logout yêu cầu Origin hoặc Referer khớp FRONTEND_ORIGIN và X-Session-User; browser gửi credentials. Khi tải lại trang, ứng dụng khôi phục phiên bằng cookie còn hiệu lực và chỉ lưu UUID tài khoản trong sessionStorage của tab hiện tại; tab mới bắt đầu ở trạng thái Guest. Cookie được chia sẻ giữa các tab: Web Locks tuần tự hóa thao tác nếu trình duyệt hỗ trợ; backend từ chối refresh/logout nếu cookie thuộc tài khoản khác. Nếu Web Locks không khả dụng, hai tab refresh đồng thời có thể kích hoạt cơ chế phát hiện tái sử dụng và buộc đăng nhập lại.
 
 ## Sơ đồ ghế
 

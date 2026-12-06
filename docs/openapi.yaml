@@ -225,10 +225,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, code]
+              required: [email, code, password]
               properties:
                 email: { type: string, format: email, maxLength: 254 }
                 code: { type: string, pattern: '^\d{6}$', example: "849201" }
+                password: { type: string, minLength: 8, maxLength: 128, description: "Mật khẩu hiện tại với ít nhất một chữ hoa, một chữ thường và một chữ số", example: P@ssw0rd123 }
       responses:
         '429':
           $ref: '#/components/responses/TooManyRequests'
@@ -249,7 +250,7 @@ paths:
                       email: { type: string, format: email }
                       emailVerified: { type: boolean, example: true }
         "400":
-          description: Dữ liệu không hợp lệ (VALIDATION_ERROR) hoặc mã xác thực sai, hết hạn hay đã dùng (INVALID_CODE)
+          description: Dữ liệu không hợp lệ (VALIDATION_ERROR) hoặc mã xác thực sai, hết hạn, đã dùng hoặc mật khẩu không khớp (INVALID_CODE)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -1670,6 +1671,25 @@ paths:
   /api/v1/bookings/me:
     get:
       summary: Lịch sử đặt vé của khách hàng
+      description: |
+        Chỉ trả booking có bookings.user_id khớp userId của JWT Customer.
+        Không nhận userId từ client và không trả userId, email hay số điện thoại.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, confirmed, cancelled, expired] }
+        - name: fromDate
+          in: query
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          schema: { type: string, format: date }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
         '503':
           $ref: '#/components/responses/ServiceUnavailableError'
@@ -1677,6 +1697,34 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         "200":
           description: Danh sách booking của tài khoản
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BookingPageResponse" }
+              example:
+                data:
+                  - bookingId: 33333333-3333-4333-8333-333333333333
+                    referenceCode: BK-33333333
+                    status: confirmed
+                    totalAmountVnd: 180000
+                    createdAt: 2026-12-01T10:00:00.000Z
+                    showtime:
+                      showtimeId: 44444444-4444-4444-8444-444444444444
+                      startsAt: 2026-12-05T13:00:00.000Z
+                      movieTitle: Mai
+                      cinemaId: 11111111-1111-4111-8111-111111111111
+                      cinemaName: Cinema A
+                      roomName: Phòng 1
+                    seatCount: 2
+                    seats:
+                      - { label: A1, seatType: standard, unitPriceVnd: 90000 }
+                      - { label: A2, seatType: standard, unitPriceVnd: 90000 }
+                    items: []
+                    payment: { status: succeeded, confirmationStatus: completed }
+                    tickets: { count: 2, byStatus: { valid: 2, used: 0, cancelled: 0 } }
+                pagination: { page: 1, limit: 20, total: 1, totalPages: 1 }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
 
   /api/v1/bookings/{referenceCode}:
     get:
@@ -1686,7 +1734,7 @@ paths:
         - name: referenceCode
           in: path
           required: true
-          schema: { type: string }
+          schema: { type: string, pattern: "^[A-Za-z0-9-]{1,80}$", maxLength: 80 }
       responses:
         '503':
           $ref: '#/components/responses/ServiceUnavailableError'
@@ -1701,9 +1749,116 @@ paths:
                 properties:
                   data:
                     $ref: "#/components/schemas/BookingDetail"
+              example:
+                data:
+                  bookingId: 33333333-3333-4333-8333-333333333333
+                  referenceCode: BK-33333333
+                  status: pending
+                  totalAmountVnd: 180000
+                  createdAt: 2026-12-01T10:00:00.000Z
+                  showtime:
+                    showtimeId: 44444444-4444-4444-8444-444444444444
+                    startsAt: 2026-12-05T13:00:00.000Z
+                    movieTitle: Mai
+                    cinemaId: 11111111-1111-4111-8111-111111111111
+                    cinemaName: Cinema A
+                    roomName: Phòng 1
+                  seatCount: 2
+                  seats:
+                    - { label: A1, seatType: standard, unitPriceVnd: 90000 }
+                    - { label: A2, seatType: standard, unitPriceVnd: 90000 }
+                  items: []
+                  payment: { status: succeeded, confirmationStatus: processing }
+                  tickets: { count: 0, byStatus: { valid: 0, used: 0, cancelled: 0 } }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
-        "404": { $ref: "#/components/responses/NotFoundError" }
+        "404":
+          description: Booking không tồn tại hoặc không thuộc Customer hiện tại; không tiết lộ tồn tại đối tượng
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /api/v1/admin/bookings:
+    get:
+      summary: Danh sách booking cho Admin/Manager
+      description: |
+        Admin xem toàn hệ thống. Manager chỉ xem các cinema thuộc live A-07 assignments.
+        cinemaId ngoài scope trả 403. Dữ liệu chỉ chứa customer displayName và email đã che;
+        không trả userId, phone hoặc email đầy đủ.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, confirmed, cancelled, expired] }
+        - name: cinemaId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: fromDate
+          in: query
+          schema: { type: string, format: date }
+        - name: toDate
+          in: query
+          schema: { type: string, format: date }
+        - name: query
+          in: query
+          description: Một phần mã reference booking, tối đa 80 ký tự
+          schema: { type: string, maxLength: 80 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [createdAt, startsAt, status, totalAmountVnd, referenceCode]
+            default: createdAt
+        - name: sortOrder
+          in: query
+          schema: { type: string, enum: [asc, desc], default: desc }
+      responses:
+        "200":
+          description: Danh sách booking, pagination và summary theo trạng thái
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminBookingPageResponse" }
+              example:
+                data:
+                  - bookingId: 33333333-3333-4333-8333-333333333333
+                    referenceCode: BK-33333333
+                    status: confirmed
+                    totalAmountVnd: 180000
+                    createdAt: 2026-12-01T10:00:00.000Z
+                    showtime:
+                      showtimeId: 44444444-4444-4444-8444-444444444444
+                      startsAt: 2026-12-05T13:00:00.000Z
+                      movieTitle: Mai
+                      cinemaId: 11111111-1111-4111-8111-111111111111
+                      cinemaName: Cinema A
+                      roomName: Phòng 1
+                    seatCount: 2
+                    seats:
+                      - { label: A1, seatType: standard, unitPriceVnd: 90000 }
+                      - { label: A2, seatType: standard, unitPriceVnd: 90000 }
+                    items: []
+                    payment: { status: succeeded, confirmationStatus: completed }
+                    tickets: { count: 2, byStatus: { valid: 2, used: 0, cancelled: 0 } }
+                    customer:
+                      type: guest
+                      displayName: Nguyen Van A
+                      emailMasked: ng*****@example.com
+                pagination: { page: 1, limit: 20, total: 1, totalPages: 1 }
+                summary:
+                  totalBookings: 1
+                  byStatus: { pending: 0, confirmed: 1, cancelled: 0, expired: 0 }
+                  confirmedRevenueVnd: 180000
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        '429': { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/bookings/{id}/cancel:
     post:
@@ -2113,6 +2268,7 @@ paths:
     patch:
       summary: Báo cáo kết quả thanh toán từ Payment Service sang Core Service
       description: |
+        D-12: Bắt buộc Ed25519 service JWT (scope booking:payment-result, TTL tối đa 60 giây).
         D-03: Quy tắc tích hợp giữa Role C và Role D.
 
         - Chỉ chấp nhận request có API key và HMAC-SHA256 trên đúng raw body.
@@ -2129,6 +2285,7 @@ paths:
         Response allowlist không trả raw QR/manual credential.
       security:
         - internalApiKey: []
+          internalServiceToken: []
       parameters:
         - name: X-Request-Id
           in: header
@@ -2182,7 +2339,7 @@ paths:
                   description: Thời điểm Payment Service xác nhận thành công; null khi thanh toán thất bại.
       responses:
         '503':
-          $ref: '#/components/responses/ServiceUnavailableError'
+          $ref: '#/components/responses/InternalServiceUnavailableError'
         '500':
           $ref: '#/components/responses/InternalServerError'
         '415':
@@ -2190,7 +2347,7 @@ paths:
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '401':
-          $ref: '#/components/responses/UnauthorizedError'
+          $ref: '#/components/responses/InternalServiceUnauthorizedError'
         '400':
           $ref: '#/components/responses/ValidationError'
         "200":
@@ -2235,12 +2392,14 @@ paths:
     post:
       summary: Xác thực quyền và kiểm tra điều kiện Booking trước khi Payment xử lý
       description: |
+        D-12: Bắt buộc Ed25519 service JWT (scope booking:payment-access, TTL tối đa 60 giây).
         Payment Service gọi Core qua API key + HMAC raw-body. Core sở hữu duy nhất
         việc đọc/lock Booking và Seat, xác minh actor sở hữu booking, trạng thái
         Booking, tổng tiền và hold hiệu lực. Payment Service không đọc các bảng
         Booking/Seat trực tiếp.
       security:
         - internalApiKey: []
+          internalServiceToken: []
       parameters:
         - name: X-Request-Id
           in: header
@@ -2304,7 +2463,7 @@ paths:
                         bookingId: { type: string, format: uuid }
       responses:
         '503':
-          $ref: '#/components/responses/ServiceUnavailableError'
+          $ref: '#/components/responses/InternalServiceUnavailableError'
         '500':
           $ref: '#/components/responses/InternalServerError'
         '415':
@@ -2312,7 +2471,7 @@ paths:
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '401':
-          $ref: '#/components/responses/UnauthorizedError'
+          $ref: '#/components/responses/InternalServiceUnauthorizedError'
         '400':
           $ref: '#/components/responses/ValidationError'
         "200":
@@ -2338,6 +2497,7 @@ paths:
     post:
       summary: Yêu cầu hoàn tiền từ Core Service sang Payment Service
       description: |
+        D-12: Bắt buộc Ed25519 service JWT (scope payment:refund, TTL tối đa 60 giây).
         Idempotent theo payment. Core gửi Idempotency-Key ổn định `refund:<paymentId>` và paymentId trong body.
         Payment Service xác minh payment thuộc bookingId. Retry cùng key và cùng paymentId/bookingId/amountVnd
         trả cùng refundId và trạng thái hiện tại; không thực hiện refund lần hai. Cùng key với payload khác trả 409 IDEMPOTENCY_CONFLICT.
@@ -2347,6 +2507,7 @@ paths:
         lỗi này là kết quả cuối của cùng idempotency key và không được tự động thử lại.
       security:
         - internalApiKey: []
+          internalServiceToken: []
       parameters:
         - name: Idempotency-Key
           in: header
@@ -2369,7 +2530,7 @@ paths:
                 reason: { type: string }
       responses:
         '503':
-          $ref: '#/components/responses/ServiceUnavailableError'
+          $ref: '#/components/responses/InternalServiceUnavailableError'
         '500':
           $ref: '#/components/responses/InternalServerError'
         '415':
@@ -2377,7 +2538,7 @@ paths:
         '413':
           $ref: '#/components/responses/PayloadTooLarge'
         '401':
-          $ref: '#/components/responses/UnauthorizedError'
+          $ref: '#/components/responses/InternalServiceUnauthorizedError'
         '400':
           $ref: '#/components/responses/ValidationError'
         "200":
@@ -2515,6 +2676,11 @@ components:
       in: header
       name: X-Guest-Checkout-Token
       description: Guest-only signed, booking-scoped payment:process capability; also authorizes releasing that booking's hold until expiry.
+    internalServiceToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Service-Token
+      description: EdDSA/Ed25519 service JWT; exact issuer, audience and route scope; TTL <= 60 seconds.
     internalApiKey:
       type: apiKey
       in: header
@@ -2823,13 +2989,123 @@ components:
               description: Guest-only payment:process token also usable to release this booking's hold; null for authenticated Customer.
 
     BookingDetail:
-      allOf:
-        - $ref: "#/components/schemas/BookingResult"
-        - type: object
+      $ref: "#/components/schemas/CustomerBookingItem"
+
+    BookingSeatSnapshot:
+      type: object
+      required: [label, seatType, unitPriceVnd]
+      properties:
+        label: { type: string, example: A12 }
+        seatType: { type: string, enum: [standard, vip, couple] }
+        unitPriceVnd: { type: integer, minimum: 0 }
+
+    BookingItemSnapshot:
+      type: object
+      required: [name, quantity, unitPriceVnd]
+      properties:
+        name: { type: string }
+        quantity: { type: integer, minimum: 1 }
+        unitPriceVnd: { type: integer, minimum: 0 }
+
+    BookingItemBase:
+      type: object
+      required: [bookingId, referenceCode, status, totalAmountVnd, createdAt, showtime, seatCount, seats, items, payment, tickets]
+      properties:
+        bookingId: { type: string, format: uuid }
+        referenceCode: { type: string }
+        status: { type: string, enum: [pending, confirmed, cancelled, expired] }
+        totalAmountVnd: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        showtime:
+          type: object
+          required: [showtimeId, startsAt, movieTitle, cinemaId, cinemaName, roomName]
           properties:
-            guestFullName: { type: [string, "null"] }
-            guestEmail: { type: [string, "null"], format: email }
-            guestPhone: { type: [string, "null"] }
+            showtimeId: { type: string, format: uuid }
+            startsAt: { type: string, format: date-time }
+            movieTitle: { type: string }
+            cinemaId: { type: string, format: uuid }
+            cinemaName: { type: string }
+            roomName: { type: string }
+        seatCount: { type: integer, minimum: 0 }
+        seats:
+          type: array
+          items: { $ref: "#/components/schemas/BookingSeatSnapshot" }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/BookingItemSnapshot" }
+        payment:
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [status, confirmationStatus]
+              properties:
+                status: { type: string, enum: [pending, succeeded, failed, refunded] }
+                confirmationStatus:
+                  type: string
+                  enum: [not_required, pending, processing, completed, refund_pending, refunded]
+                  description: Trạng thái callback vào Core; booking.status vẫn là nguồn sự thật nghiệp vụ.
+        tickets:
+          type: object
+          required: [count, byStatus]
+          properties:
+            count: { type: integer, minimum: 0 }
+            byStatus:
+              type: object
+              required: [valid, used, cancelled]
+              properties:
+                valid: { type: integer, minimum: 0 }
+                used: { type: integer, minimum: 0 }
+                cancelled: { type: integer, minimum: 0 }
+
+    CustomerBookingItem:
+      $ref: "#/components/schemas/BookingItemBase"
+
+    AdminBookingItem:
+      allOf:
+        - $ref: "#/components/schemas/BookingItemBase"
+        - type: object
+          required: [customer]
+          properties:
+            customer:
+              description: Chỉ xuất hiện ở admin list; không chứa userId, phone hoặc email đầy đủ.
+              type: object
+              required: [type, displayName, emailMasked]
+              properties:
+                type: { type: string, enum: [registered, guest] }
+                displayName: { type: [string, "null"] }
+                emailMasked: { type: [string, "null"], example: "ng*****@example.com" }
+
+    BookingPageResponse:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/CustomerBookingItem" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+
+    AdminBookingPageResponse:
+      type: object
+      required: [data, pagination, summary]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/AdminBookingItem" }
+        pagination: { $ref: "#/components/schemas/Pagination" }
+        summary:
+          type: object
+          required: [totalBookings, byStatus, confirmedRevenueVnd]
+          properties:
+            totalBookings: { type: integer, minimum: 0 }
+            confirmedRevenueVnd: { type: integer, minimum: 0 }
+            byStatus:
+              type: object
+              required: [pending, confirmed, cancelled, expired]
+              properties:
+                pending: { type: integer, minimum: 0 }
+                confirmed: { type: integer, minimum: 0 }
+                cancelled: { type: integer, minimum: 0 }
+                expired: { type: integer, minimum: 0 }
 
     PaymentResult:
       type: object
@@ -2967,6 +3243,30 @@ components:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
     ServiceUnavailableError:
       description: Dịch vụ phụ thuộc hoặc cấu hình hệ thống chưa sẵn sàng, gồm cả public Auth gate hoặc limiter D-09 đạt dung lượng.
+      headers:
+        Retry-After:
+          description: Có khi lỗi phát sinh từ limiter D-09 đạt dung lượng.
+          schema: { type: integer, minimum: 1 }
+        Cache-Control:
+          schema: { type: string, example: no-store }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    InternalServiceUnauthorizedError:
+      description: >-
+        Xác thực nội bộ thất bại (UNAUTHORIZED khi API key thiếu hoặc sai;
+        INVALID_SERVICE_TOKEN khi service JWT thiếu, không hợp lệ hoặc không đúng scope;
+        INVALID_SIGNATURE khi HMAC của signed callback không hợp lệ, chỉ áp dụng cho payment-result và payment-access).
+      headers:
+        Cache-Control:
+          schema: { type: string, example: no-store }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    InternalServiceUnavailableError:
+      description: >-
+        INTERNAL_AUTH_UNAVAILABLE khi cấu hình xác thực nội bộ không khả dụng (fail closed),
+        hoặc dịch vụ phụ thuộc chưa sẵn sàng.
       headers:
         Retry-After:
           description: Có khi lỗi phát sinh từ limiter D-09 đạt dung lượng.

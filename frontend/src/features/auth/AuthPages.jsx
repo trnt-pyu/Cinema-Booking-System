@@ -21,19 +21,21 @@ const registerSchema = z.object({
   password: z
     .string()
     .min(8, "Mật khẩu cần ít nhất 8 ký tự")
+    .max(128, "Mật khẩu tối đa 128 ký tự")
     .regex(
-      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/,
       "Cần chữ hoa, chữ thường và chữ số",
     ),
 });
 const verifySchema = z.object({
   email,
+  password: registerSchema.shape.password,
   code: z.string().regex(/^\d{6}$/, "Mã xác thực gồm 6 chữ số"),
 });
 const errorsText = {
   EMAIL_NOT_VERIFIED: "Email chưa được xác thực.",
   UNAUTHORIZED: "Email hoặc mật khẩu không đúng.",
-  INVALID_CODE: "Mã xác thực không đúng hoặc đã hết hạn.",
+  INVALID_CODE: "Mã xác thực hoặc mật khẩu không đúng, hoặc mã đã hết hạn.",
   INVALID_RESET_TOKEN:
     "Liên kết đặt lại mật khẩu không đúng hoặc đã hết hạn. Hãy yêu cầu liên kết mới.",
   NOTIFICATION_UNAVAILABLE:
@@ -104,6 +106,7 @@ export function AuthForm({ mode }) {
         await authRequest("/auth/verify-email", {
           email: values.email,
           code: values.code,
+          password: values.password,
         });
         navigate("/login", { state: { email: values.email, verified: true } });
       }
@@ -126,7 +129,7 @@ export function AuthForm({ mode }) {
       )}
       {location.state?.registered && (
         <p role="status" className="mb-4 text-sm text-emerald-700">
-          Chúng tôi đã gửi email hướng dẫn tiếp theo. Nếu email chưa có tài khoản, hãy nhập mã xác thực trong email. Nếu email đã có tài khoản, hãy <Link className="underline" to="/login">đăng nhập</Link>.
+          Chúng tôi đã gửi email hướng dẫn tiếp theo. Để xác thực email, hãy nhập mã trong email và mật khẩu bạn vừa chọn. Nếu email đã có tài khoản, hãy <Link className="underline" to="/login">đăng nhập</Link>.
         </p>
       )}
       {location.state?.passwordReset && (
@@ -149,7 +152,7 @@ export function AuthForm({ mode }) {
           error={errors.email?.message}
           {...register("email")}
         />
-        {mode === "verify" ? (
+        {mode === "verify" && (
           <Input
             id="auth-code"
             label="Mã xác thực"
@@ -158,22 +161,30 @@ export function AuthForm({ mode }) {
             error={errors.code?.message}
             {...register("code")}
           />
-        ) : (
-          <Input
-            id="auth-password"
-            type="password"
-            label="Mật khẩu"
-            autoComplete={
-              mode === "register" ? "new-password" : "current-password"
-            }
-            error={errors.password?.message}
-            {...register("password")}
-          />
         )}
+        <Input
+          id="auth-password"
+          type="password"
+          label="Mật khẩu"
+          autoComplete={
+            mode === "register" ? "new-password" : "current-password"
+          }
+          error={errors.password?.message}
+          {...register("password")}
+        />
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {isSubmitting ? "Đang xử lý…" : title}
         </Button>
       </form>
+      {mode === "verify" && (
+        <p className="mt-4 text-sm text-slate-600">
+          Không xác thực được? Khách hàng hãy{" "}
+          <Link className="text-blue-700 underline" to="/register">
+            đăng ký lại
+          </Link>{" "}
+          để nhận mã mới. Tài khoản Staff, Manager, Admin liên hệ Admin để được hỗ trợ.
+        </p>
+      )}
       <p className="mt-5 text-sm text-slate-600">
         {mode === "login" ? (
           <>
