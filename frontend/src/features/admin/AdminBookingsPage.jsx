@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router';
 import { useAuth } from '../auth/AuthProvider.jsx';
@@ -54,13 +54,35 @@ export function AdminBookingsPage() {
   const isManager = currentRole === 'manager';
   const managerMissingScope = isManager && assignedCinemaIds.length === 0;
 
+  const userIdentityKey = user?.id || user?.userId || '';
+  const assignedCinemaScopeKey = assignedCinemaIds.join(',');
+  const identityScopeKey = `${userIdentityKey}|${currentRole}|${assignedCinemaScopeKey}`;
+
   const [status, setStatus] = useState('');
   const [selectedCinemaId, setSelectedCinemaId] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
-  const [selectedBooking, setSelectedBooking] = useState(null);
+  const [selectedBookingState, setSelectedBookingState] = useState({
+    scopeKey: '',
+    booking: null,
+  });
+
+  const selectedBooking = selectedBookingState.scopeKey === identityScopeKey
+    ? selectedBookingState.booking
+    : null;
+
+  const setSelectedBooking = (booking) => {
+    setSelectedBookingState({
+      scopeKey: identityScopeKey,
+      booking: booking || null,
+    });
+  };
+
+  useEffect(() => {
+    setSelectedBookingState({ scopeKey: identityScopeKey, booking: null });
+  }, [identityScopeKey]);
 
   const effectiveCinemaId = isManager && selectedCinemaId && !assignedCinemaIds.includes(selectedCinemaId)
     ? ''
@@ -92,9 +114,9 @@ export function AdminBookingsPage() {
   } = useQuery({
     queryKey: [
       'admin-bookings',
-      user?.id || user?.userId || '',
+      userIdentityKey,
       currentRole,
-      assignedCinemaIds.join(','),
+      assignedCinemaScopeKey,
       status,
       effectiveCinemaId,
       fromDate,

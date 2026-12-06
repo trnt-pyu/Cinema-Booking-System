@@ -343,4 +343,164 @@ describe('AdminBookingsPage', () => {
       ).toBe(true);
     });
   });
+
+  it('closes Booking Detail modal and clears stale metadata when switching accounts in-place', async () => {
+    const fetchMock = vi.fn(async () => {
+      const currentId = authFixture.user.id;
+      const isMgrA = currentId === 'mgr-a';
+      return {
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              bookingId: isMgrA ? 'bk-a' : 'bk-b',
+              referenceCode: isMgrA ? 'BK-MODAL-A' : 'BK-MODAL-B',
+              status: 'confirmed',
+              totalAmountVnd: isMgrA ? 150000 : 220000,
+              createdAt: '2026-12-06T03:00:00.000Z',
+              showtime: {
+                movieTitle: isMgrA ? 'Mai' : 'Dune',
+                cinemaName: isMgrA ? 'CGV Vincom' : 'BHD Bitexco',
+                roomName: 'Phòng 1',
+                startsAt: '2026-12-06T12:00:00.000Z',
+              },
+              customer: {
+                type: 'guest',
+                displayName: isMgrA ? 'Khách Rạp A' : 'Khách Rạp B',
+                emailMasked: isMgrA ? 'a***@test.com' : 'b***@test.com',
+              },
+              seats: [{ label: isMgrA ? 'A1' : 'B2', seatType: 'standard', unitPriceVnd: isMgrA ? 150000 : 220000 }],
+              items: [],
+            },
+          ],
+          pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+          summary: { totalBookings: 1, confirmedRevenueVnd: isMgrA ? 150000 : 220000, byStatus: { pending: 0, confirmed: 1, cancelled: 0, expired: 0 } },
+        }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const buildTree = () => (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/admin/bookings']}>
+          <Routes>
+            <Route element={<WrapperLayout />}>
+              <Route path="/admin/bookings" element={<AdminBookingsPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    authFixture.user = { id: 'mgr-a', role: 'manager', cinemaIds: ['c-1'] };
+    authFixture.outletContext = { currentRole: 'manager', assignedCinemaId: 'c-1', assignedCinemaIds: ['c-1'] };
+
+    const user = userEvent.setup();
+    const { rerender } = render(buildTree());
+
+    expect(await screen.findByText('BK-MODAL-A')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Chi tiết' }));
+    const dialogA = await screen.findByRole('dialog');
+    expect(within(dialogA).getByText(/Chi tiết đơn đặt vé BK-MODAL-A/)).toBeTruthy();
+    expect(within(dialogA).getByText(/Khách Rạp A/)).toBeTruthy();
+
+    // Switch account in-place while modal is open
+    authFixture.user = { id: 'mgr-b', role: 'manager', cinemaIds: ['c-2'] };
+    authFixture.outletContext = { currentRole: 'manager', assignedCinemaId: 'c-2', assignedCinemaIds: ['c-2'] };
+    rerender(buildTree());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/Chi tiết đơn đặt vé BK-MODAL-A/)).toBeNull();
+    expect(await screen.findByText('BK-MODAL-B')).toBeTruthy();
+
+    // Switching back to mgr-a must not resurrect the previously opened modal
+    authFixture.user = { id: 'mgr-a', role: 'manager', cinemaIds: ['c-1'] };
+    authFixture.outletContext = { currentRole: 'manager', assignedCinemaId: 'c-1', assignedCinemaIds: ['c-1'] };
+    rerender(buildTree());
+
+    expect(await screen.findByText('BK-MODAL-A')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('closes Booking Detail modal when Manager assigned cinema scope changes or is revoked', async () => {
+    const fetchMock = vi.fn(async () => {
+      const scope = authFixture.outletContext.assignedCinemaIds;
+      const isDualScope = scope.includes('c-1');
+      return {
+        ok: true,
+        json: async () => ({
+          data: [
+            {
+              bookingId: isDualScope ? 'bk-c1' : 'bk-c2',
+              referenceCode: isDualScope ? 'BK-SCOPE-C1' : 'BK-SCOPE-C2',
+              status: 'confirmed',
+              totalAmountVnd: 180000,
+              createdAt: '2026-12-06T03:00:00.000Z',
+              showtime: {
+                movieTitle: 'Mai',
+                cinemaName: isDualScope ? 'CGV Vincom' : 'BHD Bitexco',
+                roomName: 'Phòng 1',
+                startsAt: '2026-12-06T12:00:00.000Z',
+              },
+              customer: {
+                type: 'registered',
+                displayName: isDualScope ? 'Khách C1' : 'Khách C2',
+                emailMasked: 'm***@test.com',
+              },
+              seats: [{ label: 'C1', seatType: 'vip', unitPriceVnd: 180000 }],
+              items: [],
+            },
+          ],
+          pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+          summary: { totalBookings: 1, confirmedRevenueVnd: 180000, byStatus: { pending: 0, confirmed: 1, cancelled: 0, expired: 0 } },
+        }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const buildTree = () => (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/admin/bookings']}>
+          <Routes>
+            <Route element={<WrapperLayout />}>
+              <Route path="/admin/bookings" element={<AdminBookingsPage />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+
+    authFixture.user = { id: 'mgr-scope', role: 'manager', cinemaIds: ['c-1', 'c-2'] };
+    authFixture.outletContext = { currentRole: 'manager', assignedCinemaId: 'c-1', assignedCinemaIds: ['c-1', 'c-2'] };
+
+    const user = userEvent.setup();
+    const { rerender } = render(buildTree());
+
+    expect(await screen.findByText('BK-SCOPE-C1')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Chi tiết' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Chi tiết đơn đặt vé BK-SCOPE-C1/)).toBeTruthy();
+
+    // Narrow Manager scope from ['c-1', 'c-2'] to ['c-2'] while modal is open
+    authFixture.user = { id: 'mgr-scope', role: 'manager', cinemaIds: ['c-2'] };
+    authFixture.outletContext = { currentRole: 'manager', assignedCinemaId: 'c-2', assignedCinemaIds: ['c-2'] };
+    rerender(buildTree());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByText(/Chi tiết đơn đặt vé BK-SCOPE-C1/)).toBeNull();
+    expect(await screen.findByText('BK-SCOPE-C2')).toBeTruthy();
+
+    // Open modal again, then revoke all cinema assignments
+    await user.click(screen.getByRole('button', { name: 'Chi tiết' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+
+    authFixture.user = { id: 'mgr-scope', role: 'manager', cinemaIds: [] };
+    authFixture.outletContext = { currentRole: 'manager', assignedCinemaId: '', assignedCinemaIds: [] };
+    rerender(buildTree());
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await screen.findByText(/chưa được phân công cụm rạp/i)).toBeTruthy();
+  });
 });
