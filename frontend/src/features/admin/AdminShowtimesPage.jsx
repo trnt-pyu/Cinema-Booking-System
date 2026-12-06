@@ -54,6 +54,7 @@ export function AdminShowtimesPage() {
         movieId: selectedMovieId || undefined,
         status: statusFilter || undefined,
       }),
+    enabled: !isManager || Boolean(assignedCinemaId),
   });
 
   const scopedCinemas = isManager
@@ -182,6 +183,10 @@ export function AdminShowtimesPage() {
   };
 
   const formatDateTime = (iso) => formatVietnamDateTime(iso);
+
+  if (managerMissingScope) {
+    return <p role="status">Tài khoản quản lý chưa được phân công cụm rạp.</p>;
+  }
 
   return (
     <div className="space-y-6" data-testid="admin-showtimes-page">
@@ -407,7 +412,7 @@ export function AdminShowtimesPage() {
         <form onSubmit={handleCreateSubmit} className="space-y-4 text-xs">
           <div>
             <label htmlFor="showtime-form-movie" className="block font-semibold text-slate-700 mb-1">
-              Chọn Phim Chiếu <span className="text-rose-500">*</span>
+              Chọn Phim Chiếu <span className="text-rose-600">*</span>
             </label>
             <select
               id="showtime-form-movie"
@@ -428,7 +433,7 @@ export function AdminShowtimesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="showtime-form-cinema" className="block font-semibold text-slate-700 mb-1">
-                Cụm Rạp <span className="text-rose-500">*</span>
+                Cụm Rạp <span className="text-rose-600">*</span>
               </label>
               <select
                 id="showtime-form-cinema"
@@ -454,7 +459,7 @@ export function AdminShowtimesPage() {
 
             <div>
               <label htmlFor="showtime-form-room" className="block font-semibold text-slate-700 mb-1">
-                Phòng Chiếu <span className="text-rose-500">*</span>
+                Phòng Chiếu <span className="text-rose-600">*</span>
               </label>
               <select
                 id="showtime-form-room"
@@ -474,7 +479,7 @@ export function AdminShowtimesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="showtime-form-starts-at" className="block font-semibold text-slate-700 mb-1">
-                Giờ bắt đầu chiếu (UTC+7) <span className="text-rose-500">*</span>
+                Giờ bắt đầu chiếu (UTC+7) <span className="text-rose-600">*</span>
               </label>
               <input
                 id="showtime-form-starts-at"

@@ -1,3 +1,4 @@
+import { logger, logModuleError } from '../../config/security-logger.js';
 import { createTicketLookupService, TicketLookupError } from './ticket.lookup.service.js';
 import { createTicketMailer } from '../notification/ticket.mailer.js';
 
@@ -9,6 +10,7 @@ function serviceFor(req) {
   return createTicketLookupService(req.app.locals.db, {
     mailer,
     secret: process.env.TICKET_LOOKUP_SECRET,
+    logger: req.log || logger,
   });
 }
 
@@ -23,12 +25,13 @@ function errorReply(res, err) {
           : err.status === 503 ? 'Dịch vụ tra cứu đang tạm không khả dụng.'
             : err.code === 'VALIDATION_ERROR' ? 'Thông tin nhập không hợp lệ.'
               : 'Mã xác minh không đúng hoặc đã hết hạn.',
+        details: null,
       },
     });
   }
   // Do not log raw request payload, OTP or QR credential.
-  console.error('TICKET_LOOKUP_UNEXPECTED_ERROR');
-  return res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.' } });
+  logModuleError(res.req, 'ticket_lookup_failure');
+  return res.status(500).json({ error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null } });
 }
 
 export async function requestTicketLookup(req, res) {

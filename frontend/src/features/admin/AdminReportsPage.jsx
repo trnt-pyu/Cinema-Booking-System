@@ -4,6 +4,7 @@ import { useOutletContext } from 'react-router';
 import { getCinemas, getMovies } from '../movies/movie.api.js';
 import { getRevenueReport, getOccupancyReport } from './admin.api.js';
 import { formatVnd, formatVietnamTime, formatVietnamDate } from '../../lib/format.js';
+import { EmptyState } from '@/components/common/EmptyState.jsx';
 
 function vietnamDate(date) {
   const parts = Object.fromEntries(
@@ -17,12 +18,13 @@ function vietnamDate(date) {
 export function AdminReportsPage() {
   const context = useOutletContext() || {};
   const currentRole = context.currentRole || 'admin';
-  const assignedCinemaId = context.assignedCinemaId || '';
+  const assignedCinemaIds = context.assignedCinemaIds || (context.assignedCinemaId ? [context.assignedCinemaId] : []);
   const isManager = currentRole === 'manager';
 
   // Filters State (không hardcode cinemaId; Manager lấy từ JWT scope trên server)
   const [selectedCinemaId, setSelectedCinemaId] = useState('');
-  const effectiveCinemaId = isManager ? assignedCinemaId : selectedCinemaId;
+  const effectiveCinemaId = isManager && !assignedCinemaIds.includes(selectedCinemaId) ? '' : selectedCinemaId;
+  const managerMissingScope = isManager && assignedCinemaIds.length === 0;
   const [selectedMovieId, setSelectedMovieId] = useState('');
   const [startDate, setStartDate] = useState(() => vietnamDate(new Date(Date.now() - 6 * 86400000)));
   const [endDate, setEndDate] = useState(() => vietnamDate(new Date()));
@@ -46,7 +48,7 @@ export function AdminReportsPage() {
   // Query Revenue Report
   const { data: revenueData, isLoading: isRevLoading, isError: revenueFailed, error: revenueError } = useQuery({
     queryKey: ['report-revenue', effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
-    enabled: datesValid,
+    enabled: datesValid && !managerMissingScope,
     queryFn: () =>
       getRevenueReport(
         {
@@ -62,7 +64,7 @@ export function AdminReportsPage() {
   // Query Occupancy Report
   const { data: occupancyData, isLoading: isOccLoading, isError: occupancyFailed, error: occupancyError } = useQuery({
     queryKey: ['report-occupancy', effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
-    enabled: datesValid,
+    enabled: datesValid && !managerMissingScope,
     queryFn: () =>
       getOccupancyReport({
         cinemaId: effectiveCinemaId || undefined,
@@ -79,6 +81,8 @@ export function AdminReportsPage() {
   const showtimeList = datesValid ? (occupancyData?.byShowtime || occupancyData?.showtimes || []) : [];
 
   const maxMovieRevenue = Math.max(...byMovie.map((m) => m.totalRevenueVnd || 0), 1);
+
+  if (managerMissingScope) return <EmptyState title="Chưa được phân công rạp" description="Chưa được phân công rạp để xem báo cáo." />;
 
   return (
     <div className="space-y-6" data-testid="admin-reports-page">
@@ -122,30 +126,12 @@ export function AdminReportsPage() {
             id="report-filter-cinema"
             value={effectiveCinemaId}
             onChange={(e) => setSelectedCinemaId(e.target.value)}
-            disabled={isManager}
             className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 disabled:bg-slate-100 disabled:cursor-not-allowed"
           >
-            {isManager ? (
-              assignedCinemaId ? (
-                cinemas
-                  .filter((c) => c.id === assignedCinemaId)
-                  .map((c) => <option key={c.id} value={c.id}>{c.name}</option>)
-                  .concat(
-                    cinemas.some((c) => c.id === assignedCinemaId)
-                      ? []
-                      : [<option key={assignedCinemaId} value={assignedCinemaId}>{assignedCinemaId}</option>]
-                  )
-              ) : (
-                <option value="">Theo cụm rạp được phân công (JWT)</option>
-              )
-            ) : (
-              <>
-                <option value="">Toàn bộ hệ thống rạp</option>
-                {cinemas.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </>
-            )}
+            <option value="">{isManager ? 'Tất cả rạp được phân công' : 'Toàn bộ hệ thống rạp'}</option>
+            {(isManager ? assignedCinemaIds : cinemas.map((c) => c.id)).map((id) => (
+              <option key={id} value={id}>{cinemas.find((c) => c.id === id)?.name || id}</option>
+            ))}
           </select>
         </div>
 
@@ -387,7 +373,7 @@ export function AdminReportsPage() {
                           </div>
                         </td>
                         <td className="py-3 px-4 text-right font-extrabold whitespace-nowrap">
-                          <span className={rate >= 75 ? 'text-emerald-600' : rate >= 40 ? 'text-blue-600' : 'text-amber-600'}>
+                          <span className={rate >= 75 ? 'text-emerald-700' : rate >= 40 ? 'text-blue-700' : 'text-amber-700'}>
                             {rate}%
                           </span>
                         </td>

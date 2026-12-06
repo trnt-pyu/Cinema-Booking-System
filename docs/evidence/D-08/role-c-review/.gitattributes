@@ -1,0 +1,2 @@
+# Preserve original QA report bytes and formatting.
+*.txt -text -whitespace

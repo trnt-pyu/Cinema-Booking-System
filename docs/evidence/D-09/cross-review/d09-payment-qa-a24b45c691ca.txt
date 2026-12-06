@@ -1,0 +1,733 @@
+D09 PAYMENT QA — PROVISIONAL
+C06: 7ee7d69d9e22f24a7837cb24fa417daf0dec9a40
+Main: 6b820aeae569f4bead49c3a02ee20e29a4e4fa9f
+Tested tree: a9ce3a115f44ecff909704abbee66a383c6e0356
+UTC: 2026-11-29T17:58:02.258Z
+
+=== PostgreSQL readiness ===
+
+PASS: PostgreSQL readiness
+
+=== Backend lint and unit ===
+
+added 310 packages in 20s
+
+> cinema-backend@0.1.0 lint
+> eslint .
+
+
+> cinema-backend@0.1.0 test:ci
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/src/backend[39m
+
+ [32m✓[39m tests/auth.refresh.test.js [2m([22m[2m6 tests[22m[2m)[22m[33m 443[2mms[22m[39m
+     [33m[2m✓[22m[39m revokes the active descendant even after more than 1000 rotations [33m 372[2mms[22m[39m
+ [32m✓[39m tests/auth.service.test.js [2m([22m[2m6 tests[22m[2m)[22m[33m 1050[2mms[22m[39m
+     [33m[2m✓[22m[39m rejects login after valid credentials when email is unverified [33m 530[2mms[22m[39m
+ [32m✓[39m tests/auth.controller.test.js [2m([22m[2m8 tests[22m[2m)[22m[32m 58[2mms[22m[39m
+ [32m✓[39m tests/payment.core-client.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 26[2mms[22m[39m
+ [32m✓[39m tests/auth.security.test.js [2m([22m[2m13 tests[22m[2m)[22m[32m 119[2mms[22m[39m
+ [32m✓[39m tests/report.test.js [2m([22m[2m17 tests[22m[2m)[22m[32m 274[2mms[22m[39m
+ [32m✓[39m tests/cinema.test.js [2m([22m[2m11 tests[22m[2m)[22m[33m 378[2mms[22m[39m
+ [32m✓[39m tests/d09-security.test.js [2m([22m[2m11 tests[22m[2m)[22m[33m 505[2mms[22m[39m
+     [33m[2m✓[22m[39m never logs raw unexpected errors, returns a generic 500 [33m 305[2mms[22m[39m
+ [32m✓[39m tests/showtime.test.js [2m([22m[2m27 tests[22m[2m)[22m[33m 506[2mms[22m[39m
+ [32m✓[39m tests/movie.test.js [2m([22m[2m37 tests[22m[2m)[22m[33m 598[2mms[22m[39m
+     [33m[2m✓[22m[39m POST /api/v1/movies returns 201 for valid movie input [33m 334[2mms[22m[39m
+ [32m✓[39m tests/auth.cookie.test.js [2m([22m[2m6 tests[22m[2m)[22m[33m 615[2mms[22m[39m
+     [33m[2m✓[22m[39m sets an HttpOnly strict cookie, rotates it and clears it on logout [33m 441[2mms[22m[39m
+ [32m✓[39m tests/payment.routes.test.js [2m([22m[2m6 tests[22m[2m)[22m[33m 500[2mms[22m[39m
+     [33m[2m✓[22m[39m rejects a payment request without customer or guest credentials [33m 429[2mms[22m[39m
+ [32m✓[39m tests/payment.guest-checkout-token.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/ticket.contract.test.js [2m([22m[2m8 tests[22m[2m)[22m[32m 16[2mms[22m[39m
+ [32m✓[39m tests/ticket.checkin.parser.test.js [2m([22m[2m7 tests[22m[2m)[22m[33m 347[2mms[22m[39m
+ [32m✓[39m tests/auth.routes.test.js [2m([22m[2m9 tests[22m[2m)[22m[33m 569[2mms[22m[39m
+ [32m✓[39m tests/d09-hmac.test.js [2m([22m[2m13 tests[22m[2m)[22m[32m 45[2mms[22m[39m
+ [32m✓[39m tests/ticket.issuance.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/health.test.js [2m([22m[2m7 tests[22m[2m)[22m[33m 405[2mms[22m[39m
+ [32m✓[39m tests/booking.hold.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m tests/booking.seats.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/email.sender.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 15[2mms[22m[39m
+ [32m✓[39m tests/d09-proxy.test.js [2m([22m[2m3 tests[22m[2m)[22m[33m 313[2mms[22m[39m
+ [32m✓[39m tests/ticket.lookup.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 209[2mms[22m[39m
+ [32m✓[39m tests/ticket.checkin.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 201[2mms[22m[39m
+ [32m✓[39m tests/payment.confirmation.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 220[2mms[22m[39m
+ [32m✓[39m tests/user.profile.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 71[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m27 passed[39m[22m[90m (27)[39m
+[2m      Tests [22m [1m[32m226 passed[39m[22m[90m (226)[39m
+[2m   Start at [22m 17:58:37
+[2m   Duration [22m 41.76s[2m (transform 12.68s, setup 0ms, import 304.71s, tests 7.55s, environment 14ms)[22m
+
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+PASS: Backend lint and unit
+
+=== Migrations and full PostgreSQL including C06/D09 ===
+
+> cinema-backend@0.1.0 db:migrate
+> knex migrate:latest --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ◈ encrypted .env [www.dotenvx.com]
+Using environment: development
+Batch 1 run: 11 migrations
+
+> cinema-backend@0.1.0 test:integration
+> node --test tests/integration/booking.constraints-check.mjs tests/integration/cancellation.intent-check.mjs tests/integration/ticket.db-check.mjs tests/integration/ticket.issuance-check.mjs tests/integration/showtime.concurrency-check.mjs tests/integration/auth.db-check.mjs tests/integration/auth.rollback-check.mjs tests/integration/auth.security-check.mjs tests/integration/cinema.db-check.mjs tests/integration/ticket.checkin-check.mjs tests/integration/d09-replay-check.mjs tests/integration/booking.seats-check.mjs tests/integration/payment.confirmation-check.mjs tests/integration/payment.process-check.mjs
+
+TAP version 13
+# {"level":30,"time":1795975189912,"service":"cinema-core","reqId":"90a4e5a0-b8bd-42d6-9067-ba04e543ebe2","event":"http_request","method":"POST","route":"/register","statusCode":201,"durationMs":476,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190007,"service":"cinema-core","reqId":"965ac46d-72df-4965-8f40-8cfb443f5e86","event":"http_request","method":"POST","route":"/register","statusCode":409,"durationMs":75,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190085,"service":"cinema-core","reqId":"0ee91849-8bc1-43c0-99ba-3ce6522790b3","event":"http_request","method":"POST","route":"/login","statusCode":403,"durationMs":72,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190104,"service":"cinema-core","reqId":"8c83262d-04c3-4f7e-b443-af434abc14df","event":"http_request","method":"POST","route":"/verify-email","statusCode":400,"durationMs":14,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190123,"service":"cinema-core","reqId":"1e8cb4e4-30a5-422f-ae98-bb2b52506a94","event":"http_request","method":"POST","route":"/verify-email","statusCode":400,"durationMs":10,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975190146,"service":"cinema-core","reqId":"ab47a74a-5469-4c0f-be5f-d200e3534d76","event":"http_request","method":"POST","route":"/verify-email","statusCode":200,"durationMs":16,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190163,"service":"cinema-core","reqId":"85efac5b-aad1-450c-b802-091d9413fe39","event":"http_request","method":"POST","route":"/verify-email","statusCode":400,"durationMs":12,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975190259,"service":"cinema-core","reqId":"ae3b09f1-ba11-4ba9-b634-466978805b03","event":"http_request","method":"POST","route":"/login","statusCode":200,"durationMs":91,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190345,"service":"cinema-core","reqId":"95cc1847-8d10-4b22-b5d5-1f28b65e4388","event":"http_request","method":"POST","route":"/login","statusCode":401,"durationMs":74,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975190367,"service":"cinema-core","reqId":"76fe99e5-2a03-4aa9-b495-d55375349912","event":"http_request","method":"POST","route":"/refresh","statusCode":200,"durationMs":14,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975190381,"service":"cinema-core","reqId":"445f2d59-cb02-4ca6-842a-9114e73c5f7f","event":"http_request","method":"POST","route":"/logout","statusCode":200,"durationMs":8,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190392,"service":"cinema-core","reqId":"391a5f88-bc6c-468d-b24a-106621329a92","event":"http_request","method":"POST","route":"/refresh","statusCode":401,"durationMs":9,"aborted":false,"msg":"request completed"}
+# Subtest: A-03 register -> verify -> login -> refresh -> logout on PostgreSQL
+ok 1 - A-03 register -> verify -> login -> refresh -> logout on PostgreSQL
+  ---
+  duration_ms: 1020.883882
+  type: 'test'
+  ...
+# {"level":50,"time":1795975191766,"service":"cinema-core","reqId":"57b179e4-23e9-4659-a9b7-4d3ff55dd79e","event":"http_request","method":"POST","route":"/register","statusCode":503,"durationMs":448,"aborted":false,"msg":"request completed"}
+# Subtest: registration rolls back user and verification token when email delivery fails
+ok 2 - registration rolls back user and verification token when email delivery fails
+  ---
+  duration_ms: 559.36259
+  type: 'test'
+  ...
+# {"level":30,"time":1795975193478,"service":"cinema-core","reqId":"9437c6b9-6665-49b3-beb4-b07efedb557b","event":"http_request","method":"POST","route":"/register","statusCode":201,"durationMs":228,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193506,"service":"cinema-core","reqId":"18689e69-19f2-4805-93ad-5460f7566db2","event":"http_request","method":"POST","route":"/verify-email","statusCode":200,"durationMs":17,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193565,"service":"cinema-core","reqId":"317cb4bf-bca0-48a5-be1a-7d62e0e52514","event":"http_request","method":"POST","route":"/login","statusCode":200,"durationMs":53,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193581,"service":"cinema-core","reqId":"5af74db6-df46-4c7e-8ac0-7fd15828d825","event":"http_request","method":"GET","route":"/reports/revenue","statusCode":200,"durationMs":13,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193629,"service":"cinema-core","reqId":"dce4a690-14bb-4d9f-87b6-4b974aafb36d","event":"http_request","method":"POST","route":"/login","statusCode":200,"durationMs":45,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975193634,"service":"cinema-core","reqId":"3ad81ebe-ce39-4352-833b-9b74199113c2","event":"http_request","method":"GET","route":"/reports/revenue","statusCode":403,"durationMs":2,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975193638,"service":"cinema-core","reqId":"c49cd7ad-ca1b-465d-ae6e-793c06b33102","event":"http_request","method":"GET","route":"/reports/revenue","statusCode":401,"durationMs":2,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975193642,"service":"cinema-core","reqId":"52301795-48fa-4b02-ac4e-b7d01fc9b1b6","event":"http_request","method":"GET","route":"/reports/revenue","statusCode":401,"durationMs":1,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975193652,"service":"cinema-core","reqId":"c09a3ebd-6857-4243-862d-a4cc4ebb0bfc","event":"http_request","method":"POST","route":"/refresh","statusCode":401,"durationMs":7,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975193658,"service":"cinema-core","reqId":"9e7dd061-21f1-4bb2-b5d6-cdb8bca7ee60","event":"http_request","method":"POST","route":"/logout","statusCode":401,"durationMs":3,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193668,"service":"cinema-core","reqId":"bb6523c5-7091-4275-959e-a9436b24e775","event":"http_request","method":"POST","route":"/refresh","statusCode":200,"durationMs":8,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193712,"service":"cinema-core","reqId":"8c193be6-241d-41a1-af0a-476e51bea079","event":"http_request","method":"POST","route":"/login","statusCode":200,"durationMs":42,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975193719,"service":"cinema-core","reqId":"3cc14856-17a9-40ab-9999-aecab3b0e152","event":"http_request","method":"POST","route":"/refresh","statusCode":401,"durationMs":5,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975193726,"service":"cinema-core","reqId":"a0899766-cd72-44cc-98e5-9e94cddaae60","event":"http_request","method":"POST","route":"/refresh","statusCode":401,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193735,"service":"cinema-core","reqId":"b6337545-6080-4602-957e-52e480221baa","event":"http_request","method":"POST","route":"/refresh","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193782,"service":"cinema-core","reqId":"029241c9-31a3-492c-9b84-34a29384f974","event":"http_request","method":"POST","route":"/login","statusCode":200,"durationMs":44,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193844,"service":"cinema-core","reqId":"45e9fe2b-5b27-410b-920e-f58ae582c24a","event":"http_request","method":"POST","route":"/refresh","statusCode":200,"durationMs":56,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975193850,"service":"cinema-core","reqId":"c72e66d4-cd09-45f9-8817-48fda70136a8","event":"http_request","method":"POST","route":"/refresh","statusCode":401,"durationMs":60,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975193861,"service":"cinema-core","reqId":"28957cc5-b4d7-4efd-a6a0-36adf57db734","event":"http_request","method":"POST","route":"/refresh","statusCode":401,"durationMs":6,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193921,"service":"cinema-core","reqId":"bf266355-df23-46ba-a84a-94a130b9121b","event":"http_request","method":"POST","route":"/login","statusCode":200,"durationMs":57,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193931,"service":"cinema-core","reqId":"69c12e11-cf70-4253-9d32-9bc20986c540","event":"http_request","method":"POST","route":"/logout","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975193938,"service":"cinema-core","reqId":"f3e8dbbe-d979-4ab1-8521-56bceb44fbf5","event":"http_request","method":"POST","route":"/refresh","statusCode":401,"durationMs":4,"aborted":false,"msg":"request completed"}
+# Subtest: A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL
+ok 3 - A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL
+  ---
+  duration_ms: 851.394386
+  type: 'test'
+  ...
+# Subtest: C-01: constraints, legacy sold migration, idempotency, FK and rollback
+ok 4 - C-01: constraints, legacy sold migration, idempotency, FK and rollback
+  ---
+  duration_ms: 2519.222322
+  type: 'test'
+  ...
+# {"level":30,"time":1795975191427,"service":"cinema-core","reqId":"bd99e092-f8ee-4393-8e97-ac75d404500c","event":"http_request","method":"GET","route":"/showtimes/:id/seats","statusCode":200,"durationMs":61,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975191457,"service":"cinema-core","reqId":"a144671e-737f-4556-bc07-b45a0444bdd9","event":"http_request","method":"GET","route":"/showtimes/:id/seats","statusCode":404,"durationMs":6,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975191464,"service":"cinema-core","reqId":"b2461494-ce59-4c68-81ae-f818f6648b90","event":"http_request","method":"GET","route":"/showtimes/:id/seats","statusCode":400,"durationMs":3,"aborted":false,"msg":"request completed"}
+# Subtest: C-03: seat availability API exposes real states and releases expired holds
+ok 5 - C-03: seat availability API exposes real states and releases expired holds
+  ---
+  duration_ms: 311.843894
+  type: 'test'
+  ...
+# Subtest: C-02: cancellation intent helper distinguishes blocking and terminal states
+ok 6 - C-02: cancellation intent helper distinguishes blocking and terminal states
+  ---
+  duration_ms: 2552.252722
+  type: 'test'
+  ...
+# {"level":40,"time":1795975189831,"service":"cinema-core","reqId":"ee676d28-91ba-4c8b-ab13-865bb65f5e2f","event":"http_request","method":"POST","route":"/cinemas","statusCode":401,"durationMs":258,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975189857,"service":"cinema-core","reqId":"36cabeae-fe86-4195-aa52-a596b2814bd2","event":"http_request","method":"POST","route":"/cinemas","statusCode":403,"durationMs":9,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975189933,"service":"cinema-core","reqId":"8bf32d44-6a9f-4985-a021-783094e1cb34","event":"http_request","method":"POST","route":"/cinemas","statusCode":201,"durationMs":69,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975189965,"service":"cinema-core","reqId":"1395401d-1bf9-4a7d-a067-8cd411dc2715","event":"http_request","method":"GET","route":"/cinemas","statusCode":200,"durationMs":23,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975189988,"service":"cinema-core","reqId":"5d55d2ff-b4c5-4784-8881-7ebb3a4b5d09","event":"http_request","method":"POST","route":"/cinemas/:cinemaId/rooms","statusCode":201,"durationMs":16,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190004,"service":"cinema-core","reqId":"4daaf033-fac0-46f4-80be-bc789dd06e88","event":"http_request","method":"POST","route":"/cinemas/:cinemaId/rooms","statusCode":409,"durationMs":12,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190017,"service":"cinema-core","reqId":"fbe45f60-f8aa-4589-b0b9-474881afeb4f","event":"http_request","method":"POST","route":"/cinemas/:cinemaId/rooms","statusCode":404,"durationMs":7,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975190035,"service":"cinema-core","reqId":"a20f4b52-b1d2-4bb2-9410-baf2e2430f7b","event":"http_request","method":"PATCH","route":"/cinemas/:id","statusCode":200,"durationMs":13,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975190052,"service":"cinema-core","reqId":"5b8c280e-28ab-440e-8ef9-4aee77fbfd14","event":"http_request","method":"PATCH","route":"/rooms/:id","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975190088,"service":"cinema-core","reqId":"479a26aa-ec2d-48c3-b953-08dd29abb3fa","event":"http_request","method":"PUT","route":"/rooms/:roomId/seats","statusCode":200,"durationMs":29,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190099,"service":"cinema-core","reqId":"33a8cacd-ab9a-4bd3-90ed-922cf3c66de1","event":"http_request","method":"PUT","route":"/rooms/:roomId/seats","statusCode":400,"durationMs":5,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975190124,"service":"cinema-core","reqId":"26d3b892-6353-4d53-a928-39836b2caced","event":"http_request","method":"POST","route":"/rooms/:roomId/seats","statusCode":200,"durationMs":21,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190135,"service":"cinema-core","reqId":"7ae0da51-f8c9-42df-94ab-6521e5df654f","event":"http_request","method":"PUT","route":"/rooms/:roomId/seats","statusCode":400,"durationMs":5,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190142,"service":"cinema-core","reqId":"fad33f2a-1536-4167-aa12-0dde32b8dbd7","event":"http_request","method":"PUT","route":"/rooms/:roomId/seats","statusCode":400,"durationMs":3,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975190155,"service":"cinema-core","reqId":"b225359a-8e4b-44c5-afe2-61067ceca84b","event":"http_request","method":"GET","route":"/rooms/:roomId/seats","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190180,"service":"cinema-core","reqId":"86402ff9-a54f-4f50-86e2-178b18d6f56f","event":"http_request","method":"DELETE","route":"/rooms/:id","statusCode":409,"durationMs":10,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190191,"service":"cinema-core","reqId":"346ec1a3-f084-452c-9d8e-567bf8ac6e65","event":"http_request","method":"PUT","route":"/rooms/:roomId/seats","statusCode":409,"durationMs":7,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975190200,"service":"cinema-core","reqId":"777806ab-b593-485a-b756-ce7fae045af8","event":"http_request","method":"DELETE","route":"/cinemas/:id","statusCode":409,"durationMs":5,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975190224,"service":"cinema-core","reqId":"c97f542b-1351-44b5-9eed-806f1420943a","event":"http_request","method":"DELETE","route":"/rooms/:id","statusCode":200,"durationMs":14,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975190238,"service":"cinema-core","reqId":"42b866b5-dd89-42f3-ba07-d4734ca7ba49","event":"http_request","method":"DELETE","route":"/cinemas/:id","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+# Subtest: A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL
+ok 7 - A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL
+  ---
+  duration_ms: 722.512187
+  type: 'test'
+  ...
+# Subtest: D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+ok 8 - D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+  ---
+  duration_ms: 1873.921816
+  type: 'test'
+  ...
+# {"level":40,"time":1795975193000,"service":"cinema-core","reqId":"6348e41e-f397-4a2c-bb5b-2cb537e54371","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":401,"durationMs":15,"aborted":false,"msg":"request completed"}
+# Subtest: C-06/D-05: trusted payment result confirms or cancels Booking atomically with Tickets
+    # Subtest: tampered raw bytes are rejected before business effects
+    ok 1 - tampered raw bytes are rejected before business effects
+      ---
+      duration_ms: 54.148699
+      type: 'test'
+      ...
+# {"level":40,"time":1795975193039,"service":"cinema-core","reqId":"c3d91898-4bae-49d4-ac53-eb77b45515fe","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":409,"durationMs":16,"aborted":false,"msg":"request completed"}
+    # Subtest: payment amount must match both persisted Payment and Booking totals
+    ok 2 - payment amount must match both persisted Payment and Booking totals
+      ---
+      duration_ms: 26.9494
+      type: 'test'
+      ...
+# {"level":30,"time":1795975193072,"service":"cinema-core","reqId":"18f94619-c1ad-4b8f-8ac2-65d653d6b302","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":23,"aborted":false,"msg":"request completed"}
+    # Subtest: successful payment sells held seats and issues a QR Ticket
+    ok 3 - successful payment sells held seats and issues a QR Ticket
+      ---
+      duration_ms: 32.406499
+      type: 'test'
+      ...
+# {"level":30,"time":1795975193087,"service":"cinema-core","reqId":"ab6062e9-538e-4de1-9e73-fe97d99d4196","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":8,"aborted":false,"msg":"request completed"}
+    # Subtest: a repeated successful callback returns the same Ticket without another QR
+    ok 4 - a repeated successful callback returns the same Ticket without another QR
+      ---
+      duration_ms: 13.8251
+      type: 'test'
+      ...
+# {"level":40,"time":1795975193099,"service":"cinema-core","reqId":"60cd7bd9-ef5c-4c58-a68d-0e16054292ab","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":409,"durationMs":6,"aborted":false,"msg":"request completed"}
+    # Subtest: same signed event ID with changed payload conflicts
+    ok 5 - same signed event ID with changed payload conflicts
+      ---
+      duration_ms: 12.4352
+      type: 'test'
+      ...
+# {"level":30,"time":1795975193121,"service":"cinema-core","reqId":"1678ea66-1441-4065-879a-028c27a02a8d","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":14,"aborted":false,"msg":"request completed"}
+    # Subtest: failed payment cancels the Booking, releases held seats, and issues no Ticket
+    ok 6 - failed payment cancels the Booking, releases held seats, and issues no Ticket
+      ---
+      duration_ms: 22.1074
+      type: 'test'
+      ...
+# {"level":40,"time":1795975193138,"service":"cinema-core","reqId":"260b5ea0-9423-48c4-9e9b-1a33340b9899","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":409,"durationMs":8,"aborted":false,"msg":"request completed"}
+    # Subtest: expired hold rejects successful confirmation and creates no Ticket
+    ok 7 - expired hold rejects successful confirmation and creates no Ticket
+      ---
+      duration_ms: 15.015299
+      type: 'test'
+      ...
+# {"level":30,"time":1795975193172,"service":"cinema-core","reqId":"3071208a-0b2d-4aad-9a93-7a9d0a561c56","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":19,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975193187,"service":"cinema-core","reqId":"c5409df9-9ced-46f4-ad13-6bd3fb6c3f06","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":31,"aborted":false,"msg":"request completed"}
+    # Subtest: concurrent callbacks serialize and issue one Ticket
+    ok 8 - concurrent callbacks serialize and issue one Ticket
+      ---
+      duration_ms: 48.7034
+      type: 'test'
+      ...
+    1..8
+ok 9 - C-06/D-05: trusted payment result confirms or cancels Booking atomically with Tickets
+  ---
+  duration_ms: 441.325093
+  type: 'test'
+  ...
+# {"level":30,"time":1795975194222,"service":"cinema-core","reqId":"6774c2d3-0eb4-410f-86d0-00d892a9fd85","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":28,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975194274,"service":"cinema-core","reqId":"af84a077-b5ad-4c8a-9c62-21851ad724bb","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":13,"aborted":false,"msg":"request completed"}
+# Subtest: C-06: simulator ownership, idempotency and Ticket integration
+    # Subtest: successful payment confirms booking and issues one Ticket
+    ok 1 - successful payment confirms booking and issues one Ticket
+      ---
+      duration_ms: 292.885395
+      type: 'test'
+      ...
+# {"level":30,"time":1795975194313,"service":"cinema-core","reqId":"d03a9119-169a-4de4-b117-87e2a7e7dd03","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+    # Subtest: failed simulation cancels the booking and releases seats without Tickets
+    ok 2 - failed simulation cancels the booking and releases seats without Tickets
+      ---
+      duration_ms: 29.3129
+      type: 'test'
+      ...
+    # Subtest: expired hold cannot be paid or confirmed
+    ok 3 - expired hold cannot be paid or confirmed
+      ---
+      duration_ms: 14.0484
+      type: 'test'
+      ...
+# {"level":40,"time":1795975194352,"service":"cinema-core","reqId":"c5d8e224-0bd8-49ee-94bb-d26a65e193e4","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":409,"durationMs":7,"aborted":false,"msg":"request completed"}
+    # Subtest: hold expiring after simulated capture is compensated as refunded
+    ok 4 - hold expiring after simulated capture is compensated as refunded
+      ---
+      duration_ms: 34.658899
+      type: 'test'
+      ...
+# {"level":30,"time":1795975194411,"service":"cinema-core","reqId":"9b43dae6-61a4-4b32-9f16-b78fb19f5154","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":25,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975194421,"service":"cinema-core","reqId":"d434968c-551b-423c-90cc-4905159720bb","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":27,"aborted":false,"msg":"request completed"}
+    # Subtest: same idempotency key sent concurrently creates one Payment and one Ticket
+    ok 5 - same idempotency key sent concurrently creates one Payment and one Ticket
+      ---
+      duration_ms: 59.747599
+      type: 'test'
+      ...
+# {"level":30,"time":1795975194454,"service":"cinema-core","reqId":"892ed526-25cb-4cc7-a36b-26c1b461c328","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975194481,"service":"cinema-core","reqId":"06819cca-9525-468b-b480-e9108a0e9e44","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+    # Subtest: lost Core response after commit retries without duplicate effects
+    ok 6 - lost Core response after commit retries without duplicate effects
+      ---
+      duration_ms: 58.093999
+      type: 'test'
+      ...
+# {"level":30,"time":1795975194513,"service":"cinema-core","reqId":"00601895-5802-496d-b2ce-d3ecd305bfe9","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+    # Subtest: idempotency key cannot be reused for a different booking
+    ok 7 - idempotency key cannot be reused for a different booking
+      ---
+      duration_ms: 39.3897
+      type: 'test'
+      ...
+    # Subtest: customer cannot pay a booking owned by another account
+    ok 8 - customer cannot pay a booking owned by another account
+      ---
+      duration_ms: 7.450299
+      type: 'test'
+      ...
+# {"level":30,"time":1795975194562,"service":"cinema-core","reqId":"94682810-4d17-4c6b-b086-5d193f208347","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":13,"aborted":false,"msg":"request completed"}
+    # Subtest: guest capability is booking-scoped and can process a guest booking
+    ok 9 - guest capability is booking-scoped and can process a guest booking
+      ---
+      duration_ms: 37.1786
+      type: 'test'
+      ...
+# {"level":30,"time":1795975194693,"service":"cinema-core","reqId":"b179ce44-ae3f-4892-acf9-28f33c82e17a","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":49,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975194733,"service":"cinema-core","reqId":"24f57b0b-fdd1-47f3-ac7b-2fc14251b44c","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":75,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975194745,"service":"cinema-core","reqId":"66382637-1244-4574-a037-38d8e040eabe","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":64,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975194764,"service":"cinema-core","reqId":"12083246-3d6b-4bab-b436-239f37a32e74","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":61,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975194765,"service":"cinema-core","reqId":"9cdff2af-e9f8-4311-a3b6-41b05f3fb51b","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":55,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975194774,"service":"cinema-core","reqId":"d2749b39-0b28-401c-932d-2314aa3f5939","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":61,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975194775,"service":"cinema-core","reqId":"9a4acab5-7fb3-40b3-8d39-e0ea2e8ef196","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":57,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975194783,"service":"cinema-core","reqId":"3840a74d-3b95-4d6c-b8c2-db82cb773382","event":"http_request","method":"PATCH","route":"/internal/v1/bookings/:id/payment-result","statusCode":200,"durationMs":53,"aborted":false,"msg":"request completed"}
+    # Subtest: eight independent concurrent payment requests preserve one effect per booking
+    ok 10 - eight independent concurrent payment requests preserve one effect per booking
+      ---
+      duration_ms: 247.952096
+      type: 'test'
+      ...
+    # Subtest: customer can read only an owned booking payment result
+    ok 11 - customer can read only an owned booking payment result
+      ---
+      duration_ms: 9.8241
+      type: 'test'
+      ...
+    1..11
+ok 10 - C-06: simulator ownership, idempotency and Ticket integration
+  ---
+  duration_ms: 1122.557283
+  type: 'test'
+  ...
+# {"level":30,"time":1795975192797,"service":"cinema-core","reqId":"3ca13424-98a7-43b2-a783-771bef45c80e","event":"http_request","method":"POST","route":"/showtimes","statusCode":201,"durationMs":77,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975192813,"service":"cinema-core","reqId":"46ce57bb-693f-4253-8a2f-5ccc604d0cf9","event":"http_request","method":"POST","route":"/showtimes","statusCode":409,"durationMs":328,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975192825,"service":"cinema-core","reqId":"99ac05e1-bc12-487f-ba59-14b70957d5a1","event":"http_request","method":"POST","route":"/showtimes","statusCode":409,"durationMs":102,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975192841,"service":"cinema-core","reqId":"1becf965-ec87-4147-a831-7be0ab2bd909","event":"http_request","method":"POST","route":"/showtimes","statusCode":409,"durationMs":119,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975192886,"service":"cinema-core","reqId":"0eebf3bd-0974-4be0-b6f0-14e44279c1d7","event":"http_request","method":"PATCH","route":"/showtimes/:id","statusCode":200,"durationMs":35,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975192897,"service":"cinema-core","reqId":"0f2935d7-4a38-415c-84e9-1bbdf6015c54","event":"http_request","method":"PATCH","route":"/showtimes/:id/status","statusCode":422,"durationMs":8,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975192909,"service":"cinema-core","reqId":"55877df0-e786-49ab-8602-7950a374feaa","event":"http_request","method":"PATCH","route":"/showtimes/:id/status","statusCode":200,"durationMs":8,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975192926,"service":"cinema-core","reqId":"ed44f253-2668-4061-b44c-a180ffc5516e","event":"http_request","method":"PATCH","route":"/showtimes/:id","statusCode":409,"durationMs":5,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975192950,"service":"cinema-core","reqId":"6f6c9ded-a05d-4c84-bf7c-8d64700f55ca","event":"http_request","method":"PATCH","route":"/showtimes/:id/status","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975192964,"service":"cinema-core","reqId":"9dffbc6c-6bc7-47b5-b150-811e24cca824","event":"http_request","method":"PATCH","route":"/showtimes/:id/status","statusCode":200,"durationMs":8,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975192974,"service":"cinema-core","reqId":"7f91f76b-2fac-4dd7-85a0-ad90689f6800","event":"http_request","method":"PATCH","route":"/showtimes/:id","statusCode":422,"durationMs":6,"aborted":false,"msg":"request completed"}
+# Subtest: Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects sold/held seats on room change
+ok 11 - Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects sold/held seats on room change
+  ---
+  duration_ms: 650.224689
+  type: 'test'
+  ...
+# {"level":30,"time":1795975200443,"service":"cinema-core","reqId":"1969c124-cd3f-40be-a746-ea0e0033bbbb","event":"http_request","method":"POST","route":"/login","statusCode":200,"durationMs":213,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975200466,"service":"cinema-core","reqId":"c527be8f-7131-471a-9d1f-585985f2f74f","event":"http_request","method":"GET","route":"/check-in/showtimes","statusCode":200,"durationMs":16,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975200487,"service":"cinema-core","reqId":"17871422-c71d-4a9e-b1e5-536875fdafc8","event":"http_request","method":"POST","route":"/refresh","statusCode":200,"durationMs":16,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975200499,"service":"cinema-core","reqId":"b67e3fc0-d031-4bcf-9d87-d5778343f53a","event":"http_request","method":"GET","route":"/check-in/showtimes","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200537,"service":"cinema-core","reqId":"19b748e6-e74b-4a2e-83b5-0828fa1194dd","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":403,"durationMs":34,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975200579,"service":"cinema-core","reqId":"7a7dfe6e-602b-46e8-a8a1-8d22782c11ec","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":200,"durationMs":39,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975200587,"service":"cinema-core","reqId":"aeeaef40-077a-46d2-bd67-0c78752d23a8","event":"http_request","method":"POST","route":"/logout","statusCode":200,"durationMs":5,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200594,"service":"cinema-core","reqId":"c86a14f7-58a8-490c-a724-127e908b0daa","event":"http_request","method":"POST","route":"/refresh","statusCode":401,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200600,"service":"cinema-core","reqId":"c3881a55-b455-44d5-82a1-e87efa58a301","event":"http_request","method":"GET","route":"/check-in/showtimes","statusCode":401,"durationMs":2,"aborted":false,"msg":"request completed"}
+# Subtest: D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audience
+    # Subtest: actual Staff cookie login, refresh, check-in and logout preserve authorization
+    ok 1 - actual Staff cookie login, refresh, check-in and logout preserve authorization
+      ---
+      duration_ms: 499.415604
+      type: 'test'
+      ...
+# {"level":40,"time":1795975200666,"service":"cinema-core","reqId":"ab8ddc5e-4a37-43e0-ad7e-7be2a07901e5","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":403,"durationMs":33,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200673,"service":"cinema-core","reqId":"c228b897-7479-472e-84ad-4e8aafe14d96","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":403,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200676,"service":"cinema-core","reqId":"5c580733-48aa-448e-8dc6-9d2998382106","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":403,"durationMs":2,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200683,"service":"cinema-core","reqId":"aea728c2-8979-44fc-87e3-43e64f12f4be","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":403,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200715,"service":"cinema-core","reqId":"989f0629-6f5f-430d-88d0-75b2565c58eb","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":403,"durationMs":31,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200722,"service":"cinema-core","reqId":"b4ab7b45-ca10-4090-8195-c4967139753a","event":"http_request","method":"GET","route":"/showtimes/:id/attendees","statusCode":403,"durationMs":5,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200726,"service":"cinema-core","reqId":"d08e07df-d019-4766-8de1-1e431f2b1331","event":"http_request","method":"GET","route":"/showtimes/:id/attendees","statusCode":403,"durationMs":1,"aborted":false,"msg":"request completed"}
+    # Subtest: missing/foreign assignment and customer are denied without side effects
+    ok 2 - missing/foreign assignment and customer are denied without side effects
+      ---
+      duration_ms: 97.930701
+      type: 'test'
+      ...
+# {"level":30,"time":1795975200740,"service":"cinema-core","reqId":"265eaa74-cd69-4963-b31f-5267710f1ff0","event":"http_request","method":"GET","route":"/check-in/showtimes","statusCode":200,"durationMs":8,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200775,"service":"cinema-core","reqId":"1e1f3981-c125-4028-b07e-29d6988b0ee1","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":32,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200808,"service":"cinema-core","reqId":"6e6cb51c-b93d-415c-ba6a-779999b7e6d5","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":30,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975200824,"service":"cinema-core","reqId":"ef7022b7-43da-4d63-a19d-e942e05f9c0b","event":"http_request","method":"GET","route":"/check-in/showtimes","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200867,"service":"cinema-core","reqId":"7d3c82db-68e2-4d78-8f81-38c9b963050d","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":41,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975200907,"service":"cinema-core","reqId":"fa9726ab-f027-4507-b5e5-94a74f15629a","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":38,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975200919,"service":"cinema-core","reqId":"f91bd1fa-a1df-41ee-b5dc-a08d80474318","event":"http_request","method":"GET","route":"/check-in/showtimes","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975200929,"service":"cinema-core","reqId":"f715d554-0262-4034-a2d0-84452c74e8ce","event":"http_request","method":"GET","route":"/check-in/showtimes","statusCode":200,"durationMs":6,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975200939,"service":"cinema-core","reqId":"7188e73d-1feb-4608-95af-7eba979548f3","event":"http_request","method":"GET","route":"/check-in/showtimes","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+    # Subtest: showtime eligibility filters selector and rejects QR/manual without mutation
+    ok 3 - showtime eligibility filters selector and rejects QR/manual without mutation
+      ---
+      duration_ms: 214.119302
+      type: 'test'
+      ...
+# {"level":30,"time":1795975200981,"service":"cinema-core","reqId":"c6c33b93-578a-4431-b3de-76c5a29fa6f4","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":200,"durationMs":36,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201013,"service":"cinema-core","reqId":"da6b568e-5fcd-4849-8a9e-d9c8ce5bab2e","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":30,"aborted":false,"msg":"request completed"}
+    # Subtest: manual code succeeds, records exactly one audit, retry is 409
+    ok 4 - manual code succeeds, records exactly one audit, retry is 409
+      ---
+      duration_ms: 72.0997
+      type: 'test'
+      ...
+# {"level":30,"time":1795975201058,"service":"cinema-core","reqId":"e16475f7-fe12-49f0-81e7-ef742fcb967e","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":200,"durationMs":39,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201102,"service":"cinema-core","reqId":"d7b3eba2-6325-4e1d-b96c-a01142d1c8d5","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":83,"aborted":false,"msg":"request completed"}
+    # Subtest: parallel QR/manual requests produce one success and one conflict
+    ok 5 - parallel QR/manual requests produce one success and one conflict
+      ---
+      duration_ms: 91.256001
+      type: 'test'
+      ...
+# {"level":40,"time":1795975201157,"service":"cinema-core","reqId":"08d0ea8f-af81-42bd-9508-64b4db15b7de","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":41,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201161,"service":"cinema-core","reqId":"6a72fb04-588d-49b8-b0f0-a46ec8ab8516","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":400,"durationMs":2,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201165,"service":"cinema-core","reqId":"f6872983-ba99-4b0a-ab1d-aa1e92442df3","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":400,"durationMs":2,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201173,"service":"cinema-core","reqId":"8cdb9c13-d2a4-4451-b5a0-e2b8fb9360b5","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":404,"durationMs":5,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201179,"service":"cinema-core","reqId":"f70ece6d-d3ee-4796-8ff7-ade8d6706cc8","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":404,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201215,"service":"cinema-core","reqId":"c2026905-f8cf-458f-8306-4d4dae0b9221","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":33,"aborted":false,"msg":"request completed"}
+    # Subtest: cancelled, unknown, malformed, and non-confirmed booking rejected
+    ok 6 - cancelled, unknown, malformed, and non-confirmed booking rejected
+      ---
+      duration_ms: 113.108801
+      type: 'test'
+      ...
+# {"level":40,"time":1795975201232,"service":"cinema-core","reqId":"bc1ca71c-e31f-4bd5-9e8a-f8c3fb0feb0f","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":404,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201238,"service":"cinema-core","reqId":"7a8e1d62-33f8-4ee9-898e-fd446d194229","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":404,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975201283,"service":"cinema-core","reqId":"fe8e98dc-9c8a-4350-9311-99657bb9516f","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":200,"durationMs":42,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201316,"service":"cinema-core","reqId":"c0a27ec9-67b8-4d0f-8c62-8cc575b31d2a","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":30,"aborted":false,"msg":"request completed"}
+    # Subtest: rotated QR and manual code are rejected; current QR is accepted by assigned Manager
+    ok 7 - rotated QR and manual code are rejected; current QR is accepted by assigned Manager
+      ---
+      duration_ms: 96.759701
+      type: 'test'
+      ...
+# {"level":30,"time":1795975201354,"service":"cinema-core","reqId":"cc23c554-d240-4e06-8fc5-5ff129590575","event":"http_request","method":"GET","route":"/showtimes/:id/attendees","statusCode":200,"durationMs":35,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201357,"service":"cinema-core","reqId":"f808b28d-4409-471e-b6ab-4c90089e364c","event":"http_request","method":"GET","route":"/showtimes/:id/attendees","statusCode":400,"durationMs":1,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975201366,"service":"cinema-core","reqId":"a7e5fcce-fec6-4dc7-80a9-8cc603ccb3c9","event":"http_request","method":"GET","route":"/check-in/showtimes","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+    # Subtest: audience is paginated, scoped and contains no PII or QR
+    ok 8 - audience is paginated, scoped and contains no PII or QR
+      ---
+      duration_ms: 49.7322
+      type: 'test'
+      ...
+# {"level":40,"time":1795975201475,"service":"cinema-core","reqId":"49ae22c0-dff5-407a-a5c2-f2d5385901f9","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":400,"durationMs":1,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201481,"service":"cinema-core","reqId":"5cef3faa-f627-4f08-a529-da535487db34","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":404,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201492,"service":"cinema-core","reqId":"c954582b-aa81-4b04-af9c-5036810fccb7","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":404,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975201528,"service":"cinema-core","reqId":"512afe15-8b99-4ef7-9dfa-24ccf497c037","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":200,"durationMs":35,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201559,"service":"cinema-core","reqId":"4ff23aaf-fb09-4408-a800-f49725b55778","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":29,"aborted":false,"msg":"request completed"}
+    # Subtest: legacy ticket without manual hash rejects UUID and can obtain a new manual code
+    ok 9 - legacy ticket without manual hash rejects UUID and can obtain a new manual code
+      ---
+      duration_ms: 215.859402
+      type: 'test'
+      ...
+# {"level":40,"time":1795975201673,"service":"cinema-core","reqId":"808e2843-8350-4265-a266-4abc5288a06f","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":404,"durationMs":5,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975201714,"service":"cinema-core","reqId":"db000e5a-30b0-446a-98c1-82f355073d77","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":200,"durationMs":36,"aborted":false,"msg":"request completed"}
+    # Subtest: concurrent rotation and old manual check-in serialize on Booking lock
+    ok 10 - concurrent rotation and old manual check-in serialize on Booking lock
+      ---
+      duration_ms: 148.132601
+      type: 'test'
+      ...
+# {"level":40,"time":1795975201854,"service":"cinema-core","reqId":"c8a1931f-f962-41ba-b3dc-e13c4d1f578c","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":403,"durationMs":28,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201886,"service":"cinema-core","reqId":"e326a23e-fc0d-4857-a997-78de171a8923","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":30,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201920,"service":"cinema-core","reqId":"ca9e0bbd-4426-400e-873b-0dd3ea89037f","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":32,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201961,"service":"cinema-core","reqId":"a5f372f3-9dc4-44e2-9e41-4762cbbeb866","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":30,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975201995,"service":"cinema-core","reqId":"283d4aac-1ce1-473d-80eb-119aa7496d1c","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":32,"aborted":false,"msg":"request completed"}
+    # Subtest: pending and refunded intents reject manual/QR, without leaking state to foreign staff
+    ok 11 - pending and refunded intents reject manual/QR, without leaking state to foreign staff
+      ---
+      duration_ms: 281.838802
+      type: 'test'
+      ...
+# {"level":30,"time":1795975202143,"service":"cinema-core","reqId":"3f4dbc71-618b-4af6-ba4a-bb7edfcb272d","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":200,"durationMs":35,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975202269,"service":"cinema-core","reqId":"a295c5d4-65ee-476c-82aa-7f505afc117b","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":28,"aborted":false,"msg":"request completed"}
+    # Subtest: definitive failed refund permits valid check-in; completed cancellation does not
+    ok 12 - definitive failed refund permits valid check-in; completed cancellation does not
+      ---
+      duration_ms: 269.826203
+      type: 'test'
+      ...
+# {"level":30,"time":1795975202386,"service":"cinema-core","reqId":"4c75d69c-3518-44fe-ad62-7d15729cb114","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":200,"durationMs":31,"aborted":false,"msg":"request completed"}
+    # Subtest: check-in first prevents creation of a cancellation intent for a used ticket
+    ok 13 - check-in first prevents creation of a cancellation intent for a used ticket
+      ---
+      duration_ms: 118.664301
+      type: 'test'
+      ...
+# {"level":40,"time":1795975202509,"service":"cinema-core","reqId":"f2f6da4b-bab7-4f93-86e6-683f5e3be33e","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":34,"aborted":false,"msg":"request completed"}
+    # Subtest: concurrent cancellation-intent creation and API check-in have exactly one winner
+    ok 14 - concurrent cancellation-intent creation and API check-in have exactly one winner
+      ---
+      duration_ms: 123.845301
+      type: 'test'
+      ...
+# {"level":40,"time":1795975202676,"service":"cinema-core","reqId":"e4147fce-c4b3-4f2b-8408-81e2fb65ac93","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":404,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975202681,"service":"cinema-core","reqId":"4c422df2-e26a-4a60-a34d-c7ac10a663dc","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":404,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975202713,"service":"cinema-core","reqId":"e9dfd916-1954-4298-9438-d7bbed3b19b6","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":30,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975202744,"service":"cinema-core","reqId":"e5a5b364-0f6e-4d8b-8588-d0d0513898cc","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":29,"aborted":false,"msg":"request completed"}
+# {"level":30,"time":1795975202779,"service":"cinema-core","reqId":"e24cdddb-b80f-4039-8258-28a3acb90c62","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":200,"durationMs":32,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975202812,"service":"cinema-core","reqId":"80db1df6-61d9-4824-85da-e3f11cfbaecb","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":409,"durationMs":31,"aborted":false,"msg":"request completed"}
+    # Subtest: D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure
+    ok 15 - D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure
+      ---
+      duration_ms: 303.133502
+      type: 'test'
+      ...
+# {"level":40,"time":1795975202837,"service":"cinema-core","reqId":"468a9bd8-1f39-492c-af58-51246a5f178c","event":"http_request","method":"POST","route":"/tickets/check-in","statusCode":403,"durationMs":4,"aborted":false,"msg":"request completed"}
+# {"level":40,"time":1795975202842,"service":"cinema-core","reqId":"eee2553d-9dd8-4b77-b8e5-41533ec30a8e","event":"http_request","method":"GET","route":"/showtimes/:id/attendees","statusCode":403,"durationMs":3,"aborted":false,"msg":"request completed"}
+    # Subtest: revoking assignment takes effect even with an existing valid JWT
+    ok 16 - revoking assignment takes effect even with an existing valid JWT
+      ---
+      duration_ms: 13.1223
+      type: 'test'
+      ...
+    1..16
+ok 12 - D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audience
+  ---
+  duration_ms: 2914.677923
+  type: 'test'
+  ...
+# Subtest: D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in schema
+ok 13 - D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in schema
+  ---
+  duration_ms: 136.612697
+  type: 'test'
+  ...
+# Subtest: D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+    # Subtest: confirmed Booking creates exactly one Ticket per BookingSeat
+    ok 1 - confirmed Booking creates exactly one Ticket per BookingSeat
+      ---
+      duration_ms: 37.420799
+      type: 'test'
+      ...
+    # Subtest: repeated confirmation is idempotent and never exposes old QR
+    ok 2 - repeated confirmation is idempotent and never exposes old QR
+      ---
+      duration_ms: 8.3386
+      type: 'test'
+      ...
+    # Subtest: pending Booking and missing Booking cannot issue Tickets
+    ok 3 - pending Booking and missing Booking cannot issue Tickets
+      ---
+      duration_ms: 8.01
+      type: 'test'
+      ...
+    # Subtest: concurrent requests serialize on the same Booking row
+    ok 4 - concurrent requests serialize on the same Booking row
+      ---
+      duration_ms: 16.3804
+      type: 'test'
+      ...
+    # Subtest: invalid QR fails; authorized rotation invalidates the old token
+    ok 5 - invalid QR fails; authorized rotation invalidates the old token
+      ---
+      duration_ms: 24.973699
+      type: 'test'
+      ...
+    # Subtest: outer transaction rollback removes all issued Tickets
+    ok 6 - outer transaction rollback removes all issued Tickets
+      ---
+      duration_ms: 6.9366
+      type: 'test'
+      ...
+    1..6
+ok 14 - D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+  ---
+  duration_ms: 266.356396
+  type: 'test'
+  ...
+1..14
+# tests 55
+# suites 0
+# pass 55
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 33053.094297
+
+> cinema-backend@0.1.0 test:d06:integration
+> node --test tests/integration/ticket.lookup-check.mjs
+
+TAP version 13
+# Subtest: D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email
+ok 1 - D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email
+  ---
+  duration_ms: 399.488903
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7015.055956
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+PASS: Migrations and full PostgreSQL including C06/D09
+
+=== Frontend lint, unit and build ===
+
+added 250 packages in 34s
+
+> cinema-frontend@0.1.0 lint
+> eslint .
+
+
+> cinema-frontend@0.1.0 test:ci
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/src/frontend[39m
+
+ [32m✓[39m src/components/design-system.test.jsx [2m([22m[2m4 tests[22m[2m)[22m[32m 54[2mms[22m[39m
+ [32m✓[39m src/features/checkin/checkin.api.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m✓[39m src/features/booking/SeatMap.test.jsx [2m([22m[2m18 tests[22m[2m)[22m[33m 1029[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.cookie-session.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[32m 79[2mms[22m[39m
+ [32m✓[39m src/features/checkin/QrScanner.test.jsx [2m([22m[2m6 tests[22m[2m)[22m[33m 516[2mms[22m[39m
+ [32m✓[39m src/features/movies/movies.test.jsx [2m([22m[2m18 tests[22m[2m)[22m[33m 677[2mms[22m[39m
+       [33m[2m✓[22m[39m preserves close button right padding and accessible description on Trailer dialog with long title [33m 524[2mms[22m[39m
+ [32m✓[39m src/features/checkin/checkin.review.test.jsx [2m([22m[2m12 tests[22m[2m)[22m[33m 1703[2mms[22m[39m
+     [33m[2m✓[22m[39m sidebar role admin: check-in link visible=false [33m 331[2mms[22m[39m
+     [33m[2m✓[22m[39m keeps selection and attendee page on check-in and manual refresh [33m 461[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.ui.test.jsx [2m([22m[2m5 tests[22m[2m)[22m[33m 990[2mms[22m[39m
+ [32m✓[39m src/features/admin/admin.test.jsx [2m([22m[2m25 tests[22m[2m)[22m[33m 3015[2mms[22m[39m
+       [33m[2m✓[22m[39m renders accessible DialogDescription and dvh sizing on all 4 Role B admin modals without Radix warnings [33m 1226[2mms[22m[39m
+       [33m[2m✓[22m[39m renders inline validation errors on AdminMoviesPage releaseDate and AdminShowtimesPage invalid inputs without crashing [33m 802[2mms[22m[39m
+       [33m[2m✓[22m[39m submits showtime startsAt as Asia/Ho_Chi_Minh (UTC+7) ISO even when browser timezone is UTC [33m 390[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.session.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[32m 63[2mms[22m[39m
+ [32m✓[39m src/features/tickets/ticket.api.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m src/components/dialog.test.jsx [2m([22m[2m6 tests[22m[2m)[22m[33m 994[2mms[22m[39m
+     [33m[2m✓[22m[39m names and describes the dialog, traps focus and restores it on Escape [33m 537[2mms[22m[39m
+ [32m✓[39m src/lib/format.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 60[2mms[22m[39m
+ [32m✓[39m src/features/cinema/cinema.api.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 25[2mms[22m[39m
+ [32m✓[39m src/features/auth/auth.api.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 20[2mms[22m[39m
+ [32m✓[39m src/features/cinema/cinema.ui.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1323[2mms[22m[39m
+     [33m[2m✓[22m[39m creates a cinema through the API with the logged in bearer token [33m 665[2mms[22m[39m
+     [33m[2m✓[22m[39m confirms cinema deletion through the shared dialog [33m 330[2mms[22m[39m
+     [33m[2m✓[22m[39m creates a reciprocal couple pair in the seat layout [33m 326[2mms[22m[39m
+ [32m✓[39m src/layouts/layouts.test.js [2m([22m[2m4 tests[22m[2m)[22m[32m 8[2mms[22m[39m
+ [32m✓[39m src/features/checkin/checkin.ui.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[32m 56[2mms[22m[39m
+ [32m✓[39m src/features/tickets/ticket.routes.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[32m 269[2mms[22m[39m
+ [32m✓[39m src/features/movies/search.keyboard.test.jsx [2m([22m[2m3 tests[22m[2m)[22m[33m 1450[2mms[22m[39m
+   [33m[2m✓[22m[39m keeps the active option visible and reopens on ArrowDown after Escape [33m 653[2mms[22m[39m
+   [33m[2m✓[22m[39m shows an error alert instead of empty state when autocomplete search fails [33m 366[2mms[22m[39m
+   [33m[2m✓[22m[39m omits aria-controls when autocomplete dropdown has no listbox options [33m 429[2mms[22m[39m
+ [32m✓[39m src/app/router.integration.test.jsx [2m([22m[2m1 test[22m[2m)[22m[33m 873[2mms[22m[39m
+   [33m[2m✓[22m[39m keeps a verified ticket and QR data between lazy routes and discards it on reload [33m 871[2mms[22m[39m
+ [32m✓[39m src/app/AppProviders.test.jsx [2m([22m[2m2 tests[22m[2m)[22m[32m 202[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m22 passed[39m[22m[90m (22)[39m
+[2m      Tests [22m [1m[32m131 passed[39m[22m[90m (131)[39m
+[2m   Start at [22m 18:00:56
+[2m   Duration [22m 62.55s[2m (transform 12.87s, setup 0ms, import 190.25s, tests 13.47s, environment 214.06s)[22m
+
+
+> cinema-frontend@0.1.0 build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 2421 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                               1.48 kB │ gzip:   0.78 kB
+dist/assets/index-IMZ5i9ru.css               59.44 kB │ gzip:  10.81 kB
+dist/assets/jsx-runtime-BZi9cxqW.js           0.43 kB │ gzip:   0.30 kB
+dist/assets/CinemaPlaceholder-LVTAv7k0.js     0.46 kB │ gzip:   0.35 kB
+dist/assets/rolldown-runtime-WkwZ5CU-.js      0.59 kB │ gzip:   0.36 kB
+dist/assets/EmptyState-BQ4UQt5f.js            0.97 kB │ gzip:   0.59 kB
+dist/assets/select-C1horA9J.js                0.97 kB │ gzip:   0.56 kB
+dist/assets/input-BKAnEmnM.js                 0.97 kB │ gzip:   0.56 kB
+dist/assets/card-BzoeRH4H.js                  1.13 kB │ gzip:   0.45 kB
+dist/assets/format-Db7CbIeE.js                1.46 kB │ gzip:   0.70 kB
+dist/assets/table-tPNHYG8j.js                 2.02 kB │ gzip:   0.78 kB
+dist/assets/useMutation-DbW-TSaA.js           2.40 kB │ gzip:   1.01 kB
+dist/assets/TicketDetailPage-CAZP_Y9U.js      3.00 kB │ gzip:   1.40 kB
+dist/assets/AdminPlaceholder-BNRl4KQ0.js      3.73 kB │ gzip:   1.21 kB
+dist/assets/TicketLookupPage-BMNcM6aZ.js      4.25 kB │ gzip:   1.80 kB
+dist/assets/AuthPages-ChaUdZDw.js             4.89 kB │ gzip:   2.09 kB
+dist/assets/DashboardLayout-CA-e_4eP.js       7.10 kB │ gzip:   2.41 kB
+dist/assets/react-BbggMMhK.js                 7.87 kB │ gzip:   3.01 kB
+dist/assets/SeatMapPreview-CnxQXIwp.js        8.02 kB │ gzip:   3.07 kB
+dist/assets/movie.api-DyK6WVp_.js             9.09 kB │ gzip:   3.15 kB
+dist/assets/AdminPricesPage-BdwBbbfO.js      11.17 kB │ gzip:   3.06 kB
+dist/assets/CheckinPage-DYBXE6LA.js          11.30 kB │ gzip:   4.40 kB
+dist/assets/AdminCinemaPages-C421-dF_.js     11.37 kB │ gzip:   3.86 kB
+dist/assets/MovieListPage-f7ci4O_H.js        11.42 kB │ gzip:   3.56 kB
+dist/assets/MovieDetailPage-BtsGcuqK.js      11.71 kB │ gzip:   3.97 kB
+dist/assets/UiShowcase-BaPnWLrd.js           14.45 kB │ gzip:   4.37 kB
+dist/assets/AdminReportsPage-Cni_1gI6.js     15.05 kB │ gzip:   3.75 kB
+dist/assets/AdminMoviesPage-Bq7xUX3h.js      17.23 kB │ gzip:   4.49 kB
+dist/assets/AdminShowtimesPage-Ctq0Ylt5.js   18.11 kB │ gzip:   4.81 kB
+dist/assets/dialog-DKbK5o30.js               41.02 kB │ gzip:  13.90 kB
+dist/assets/hooks-C8UCDd19.js                74.22 kB │ gzip:  24.46 kB
+dist/assets/schemas-AacwmihZ.js             116.89 kB │ gzip:  35.65 kB
+dist/assets/jsQR-kj7P88W3.js                129.98 kB │ gzip:  47.51 kB
+dist/assets/index-BoFCM7cO.js               344.89 kB │ gzip: 107.41 kB
+
+✓ built in 6.81s
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+[33m[PLUGIN_TIMINGS] [0mJavaScript callbacks ran for 1.6s of this 6.7s build (23%).
+The slowest callbacks, timed inside each callback (the wait before a callback starts is excluded, the time it awaits is included):
+  - plugin @tailwindcss/vite:generate:build transform (21%, 1.4s, 1 call)
+Additional callback time came from callbacks under 1s.
+See https://rolldown.rs/reference/InputOptions.checks#bundlertimings for more details.
+PASS: Frontend lint, unit and build
+PASS: PROVISIONAL C06 PAYMENT QA (contract approval and final integrated source pending)
+Disposable DB cleanup: exit 0
+Disposable network cleanup: exit 0

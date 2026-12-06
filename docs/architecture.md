@@ -108,7 +108,7 @@ sequenceDiagram
         Payment->>Core: PATCH /internal/v1/bookings/:id/payment-result<br/>(Header: X-Internal-Api-Key, status: failed)
         Note over Core: DB Transaction:<br/>1. Đổi Booking status = cancelled<br/>2. Giải phóng showtime_seats -> available
         Core-->>Payment: 200 OK (released)
-        Payment-->>Client: 400 Bad Request (payment failed, seats released)
+        Payment-->>Client: 200 OK (payment failed, seats released)
     end
 ```
 
@@ -131,6 +131,15 @@ Frontend được xây dựng bằng **React 19 SPA** với **React Router 8** v
     - Soát vé Check-in & Giám sát hệ thống (Role D)
 - **Định tuyến tập trung:** File `frontend/src/app/router.jsx` chuẩn hóa toàn bộ subroutes cho cả 4 Role dễ dàng tích hợp trang tính năng.
 
+### 4.1. Booking, Checkout và Payment (Role C - Issue C-07)
+
+- `BookingFlowPage` dùng TanStack Query cho seat availability/products và `useReducer` cho các bước `seat -> checkout -> payment -> result`.
+- Khách Guest dùng React Hook Form + Zod; Customer bỏ qua trường Guest và xác thực bằng Bearer JWT.
+- Sơ đồ ghế dùng chung được refresh 30 giây/lần khi tab foreground; chỉ `409 SEAT_ALREADY_HELD` mới làm mới trạng thái ghế và xóa lựa chọn.
+- Booking Customer đang `pending` được khôi phục an toàn bằng metadata/idempotency key trong `sessionStorage`; Guest checkout token và thông tin liên hệ không được persist, nên Guest phải bắt đầu lại sau reload.
+- Màn kết quả chỉ hiển thị thành công khi Payment C-06 trả `succeeded` và `confirmationStatus = completed`; trạng thái `pending` vẫn được thể hiện là đang xác nhận.
+- Kiến trúc, ảnh responsive và giải thích luồng được bàn giao tại [`booking-payment-ui.md`](./booking-payment-ui.md).
+
 ---
 
 ## 5. Môi Trường Triển Khai & Cổng Mạng (Network & Ports)
@@ -152,3 +161,7 @@ Frontend được xây dựng bằng **React 19 SPA** với **React Router 8** v
 - **Refresh rotation + phát hiện sử dụng lại:** refresh token lưu dạng băm SHA-256 trong `refresh_sessions`. Khi đổi, phiên cũ bị thu hồi và nối sang phiên mới (`replaced_by_session_id`). Nếu một token đã thu hồi bị dùng lại, chỉ các phiên kế thừa trong cùng chuỗi rotation bị thu hồi và trả `401`; các đăng nhập độc lập khác của người dùng giữ nguyên.
 - **Logout:** thu hồi phiên theo refresh token.
 - **Còn lại (follow-up):** chuyển refresh token sang cookie `HttpOnly`/`Secure`/`SameSite=Strict` + CSRF/Origin theo requirements §7.1 cần phối hợp frontend (A-06); hiện refresh token đi trong body để tương thích ngược.
+
+## D-09 — integrated security layer (V4 candidate)
+
+Core and Payment use shared Pino metadata allowlists, exact-origin CORS, Helmet and bounded per-process IP quotas. Core mounts C-06 signed callback routes before its JSON parser. Each HTTP request retains a server-generated local ID. Payment sends its generated request ID with an optional domain-separated HMAC proof bound to the existing signed envelope; Core logs `parentReqId` only after API-key, envelope and proof verification. This metadata does not change replay or business authorization. SMTP notification functions are local modules; a separate Notification HTTP receiver is not mounted in this baseline. Final QA and review are pending.

@@ -42,7 +42,7 @@ export const confirmedBookingSchema = z.object({
   bookingSeatIds: z.array(z.uuid()).min(1),
 }).refine(
   (value) =>
-    new Set(value.bookingSeatIds).size ===
+    new Set(value.bookingSeatIds.map((id) => id.toLowerCase())).size ===
     value.bookingSeatIds.length,
   {
     message: 'Duplicate bookingSeatIds are not allowed',
@@ -65,5 +65,9 @@ export function isConfirmedBookingPayload(value) {
 }
 
 export function canTransitionTicket(from, to) {
-  return TICKET_TRANSITIONS[from]?.includes(to) ?? false;
+  if (typeof from !== 'string' || !Object.hasOwn(TICKET_TRANSITIONS, from)) {
+    return false;
+  }
+
+  return TICKET_TRANSITIONS[from].includes(to);
 }

@@ -2,13 +2,20 @@ name: CI
 
 'on':
   pull_request:
-    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# Ephemeral CI-only credentials. Never used by deployment workflows.
+env:
+  AUTH_JWT_SECRET: test-only-jwt-secret-for-role-b
+  INTERNAL_API_KEY: ci-only-internal-api-key-not-for-production
+  INTERNAL_HMAC_SECRET: ci-only-internal-hmac-secret-not-for-production
+  BOOKING_ACCESS_TOKEN_SECRET: ci-only-booking-capability-secret-not-for-production
+  PAYMENT_SIMULATOR_ENABLED: 'true'
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -38,11 +45,41 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm run lint 2>&1 | tee ci-logs/backend-lint.log
+      - name: D12 native Ed25519 tests
+        run: node --test tests/service-token.native.mjs
+      - name: D12 direct refund transport contract
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm exec -- vitest run tests/refund-client.test.js 2>&1 | tee ci-logs/d12-refund-transport.log
       - name: Unit and contract tests
         run: |
           mkdir -p ci-logs
           set -o pipefail
           npm run test:ci 2>&1 | tee ci-logs/backend-unit.log
+      - name: D11 isolated real SMTP and mixed-case recipient smoke
+        run: |
+          set -euo pipefail
+          mkdir -p ci-logs
+          image=axllent/mailpit:latest
+          docker pull "$image"
+          cid="$(docker run --rm -d --publish 127.0.0.1::1025 --publish 127.0.0.1::8025 "$image")"
+          cleanup() {
+            local result=$?
+            trap - EXIT
+            if ! docker rm -f "$cid" >/dev/null; then
+              echo 'D11 Mailpit cleanup failed'
+              exit 1
+            fi
+            echo 'D11 Mailpit cleanup PASS'
+            exit "$result"
+          }
+          trap cleanup EXIT
+          docker inspect --format='D11 Mailpit image: {{.Image}}' "$cid"
+          smtp="$(docker port "$cid" 1025/tcp)"
+          api="$(docker port "$cid" 8025/tcp)"
+          [[ "$smtp" =~ ^127\.0\.0\.1:[0-9]+$ && "$api" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+          node scripts/d11-mailpit-smoke.mjs "${smtp##*:}" "${api##*:}" 2>&1 | tee ci-logs/d11-mailpit.log
       - name: Upload backend test logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -146,6 +183,12 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm run test:d06:integration 2>&1 | tee ci-logs/d06-ticket-lookup-integration.log
+      - name: D11 real D06 ticket presentation compatibility
+        if: ${{ !cancelled() && steps.migrate.outcome == 'success' }}
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run test:d11:integration 2>&1 | tee ci-logs/d11-delivery-integration.log
       - name: Upload PostgreSQL integration logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -197,5 +240,21 @@ jobs:
               assert isinstance(operation.get('description'), str) and operation['description'].strip(), (
                   f'Missing operation description: {method.upper()} {path}'
               )
+          security_matrix = [
+              ('/internal/v1/bookings/{id}/payment-result', 'patch', 'booking:payment-result'),
+              ('/internal/v1/bookings/{id}/payment-access', 'post', 'booking:payment-access'),
+              ('/internal/v1/payments/refund', 'post', 'payment:refund'),
+          ]
+          components = spec['components']
+          assert components['securitySchemes']['internalServiceToken']['name'] == 'X-Internal-Service-Token'
+          for path, method, scope in security_matrix:
+              op = spec['paths'][path][method]
+              assert op['security'] == [{'internalApiKey': [], 'internalServiceToken': []}], path
+              assert scope in op['description'], path
+              assert op['responses']['401']['$ref'] == '#/components/responses/InternalServiceUnauthorizedError', path
+              assert op['responses']['503']['$ref'] == '#/components/responses/InternalServiceUnavailableError', path
+          assert 'INVALID_SERVICE_TOKEN' in components['responses']['InternalServiceUnauthorizedError']['description']
+          assert 'INTERNAL_AUTH_UNAVAILABLE' in components['responses']['InternalServiceUnavailableError']['description']
+          print('D12 OpenAPI internal authentication/error matrix: OK')
           print('OpenAPI YAML syntax and required operations: OK')
           PYCODE

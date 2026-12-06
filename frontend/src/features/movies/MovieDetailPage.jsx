@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getMovieById, getShowtimes, getCinemas } from './movie.api.js';
@@ -34,6 +34,12 @@ export function MovieDetailPage() {
   const [selectedDate, setSelectedDate] = useState(dateOptions[0].date);
   const [selectedCinemaId, setSelectedCinemaId] = useState('');
   const [showTrailer, setShowTrailer] = useState(false);
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Query Movie Detail
   const {
@@ -120,9 +126,12 @@ export function MovieDetailPage() {
   const isComingSoon = movie.status === 'coming_soon';
 
   const getMinPrice = (prices = []) => {
-    if (!prices || prices.length === 0) return 90000;
-    const amounts = prices.map((p) => Number(p.amountVnd || p.amount_vnd || 0)).filter(Boolean);
-    return amounts.length > 0 ? Math.min(...amounts) : 90000;
+    const amounts = (prices || [])
+      .map((p) => p.amountVnd ?? p.amount_vnd)
+      .filter((amount) => amount !== null && amount !== undefined && amount !== '')
+      .map(Number)
+      .filter((amount) => Number.isInteger(amount) && amount >= 0);
+    return amounts.length > 0 ? Math.min(...amounts) : null;
   };
 
   return (
@@ -316,12 +325,22 @@ export function MovieDetailPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
                   {cinemaGroup.showtimes.map((showtime) => {
                     const minPrice = getMinPrice(showtime.prices);
+                    const startTime = Date.parse(showtime.startsAt);
+                    const started = !Number.isFinite(startTime) || startTime <= now;
                     return (
                       <button
                         key={showtime.id}
                         type="button"
-                        onClick={() => navigate(`/booking/demo?showtimeId=${showtime.id}&movieId=${movie.id}`)}
-                        className="p-3 rounded-xl border border-slate-200 hover:border-blue-600 hover:bg-blue-50/50 transition text-left group"
+                        disabled={started}
+                        onClick={() => {
+                          const currentTime = Date.now();
+                          if (!Number.isFinite(startTime) || startTime <= currentTime) {
+                            setNow(currentTime);
+                            return;
+                          }
+                          navigate(`/booking/showtimes/${encodeURIComponent(showtime.id)}/seats`);
+                        }}
+                        className="p-3 rounded-xl border border-slate-200 hover:border-blue-600 hover:bg-blue-50/50 transition text-left group disabled:cursor-not-allowed disabled:opacity-50"
                         data-testid={`showtime-slot-${showtime.id}`}
                       >
                         <div className="font-extrabold text-sm text-slate-900 group-hover:text-blue-600 transition">
@@ -333,8 +352,8 @@ export function MovieDetailPage() {
                         <div className="mt-2 pt-2 border-t border-slate-100 text-[11px] text-slate-500 truncate">
                           {showtime.roomName || 'Phòng chiếu'}
                         </div>
-                        <div className="text-xs font-semibold text-emerald-600 mt-1">
-                          Từ {formatVnd(minPrice)}
+                        <div className="text-xs font-semibold text-emerald-700 mt-1">
+                          {minPrice === null ? 'Chưa có giá' : `Từ ${formatVnd(minPrice)}`}
                         </div>
                       </button>
                     );

@@ -38,6 +38,12 @@ function getSeatLabel(seat) {
   return `${seat.rowLabel}${seat.seatNumber}`;
 }
 
+export function hasValidPrice(seat) {
+  return typeof seat.amountVnd === 'number'
+    && Number.isSafeInteger(seat.amountVnd)
+    && seat.amountVnd >= 0;
+}
+
 function getSeatGroup(seat, seatsById) {
   if (seat.seatType !== 'couple') return [seat];
 
@@ -56,7 +62,7 @@ function getSeatGroup(seat, seatsById) {
 }
 
 function isSelectableSeatGroup(group) {
-  return group !== null && group.every((seat) => seat.status === 'available' && seat.amountVnd != null);
+  return group !== null && group.every((seat) => seat.status === 'available' && hasValidPrice(seat));
 }
 
 function getSelectedSeatGroups(seats, selectedSeatIds) {
@@ -86,6 +92,35 @@ function getSelectedSeatGroups(seats, selectedSeatIds) {
 
 function sameIds(left, right) {
   return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+export function reconcileSelectedSeatIds(seats, selectedSeatIds) {
+  const seatsById = new Map(seats.map((seat) => [seat.seatId, seat]));
+  const selectedIds = new Set(selectedSeatIds);
+  const validIds = new Set();
+
+  for (const seatId of selectedSeatIds) {
+    const seat = seatsById.get(seatId);
+    if (!seat || seat.status !== 'available' || !hasValidPrice(seat)) continue;
+    if (!seat.couplePairId) {
+      validIds.add(seatId);
+      continue;
+    }
+    const partner = seatsById.get(seat.couplePairId);
+    if (
+      partner
+      && partner.seatType === 'couple'
+      && partner.couplePairId === seatId
+      && partner.status === 'available'
+      && hasValidPrice(partner)
+      && selectedIds.has(partner.seatId)
+    ) {
+      validIds.add(seatId);
+      validIds.add(partner.seatId);
+    }
+  }
+
+  return selectedSeatIds.filter((seatId) => validIds.has(seatId));
 }
 
 export function SeatMap({ seats, selectedSeatIds = [], onSelectionChange }) {
@@ -160,7 +195,7 @@ export function SeatMap({ seats, selectedSeatIds = [], onSelectionChange }) {
                         const isCouple = seat.seatType === 'couple';
                         const pairIsInvalid = isCouple && !group;
                         const seatGroup = group ?? [seat];
-                        const missingPrice = seatGroup.some((item) => item.amountVnd == null);
+                        const missingPrice = seatGroup.some((item) => !hasValidPrice(item));
                         const groupStatus = seatGroup.some((item) => item.status === 'sold')
                           ? 'sold'
                           : seatGroup.some((item) => item.status === 'held') ? 'held' : seat.status;
@@ -176,7 +211,7 @@ export function SeatMap({ seats, selectedSeatIds = [], onSelectionChange }) {
                               : seatStatusConfig[groupStatus]?.label ?? groupStatus;
                         const priceLabel = missingPrice
                           ? 'Chưa có giá'
-                          : formatVnd(seatGroup.reduce((sum, item) => sum + item.amountVnd, 0));
+                          : formatVnd(seatGroup.reduce((sum, item) => sum + Number(item.amountVnd), 0));
                         const seatName = getSeatLabel(seat);
                         const pairName = partner ? `, cặp với ${getSeatLabel(partner)}` : '';
                         const title = pairIsInvalid
@@ -248,7 +283,7 @@ export function SelectedSeatsSummary({ seats, selectedSeatIds = [] }) {
     .sort((left, right) => (
       left.rowLabel.localeCompare(right.rowLabel) || left.seatNumber - right.seatNumber
     ));
-  const total = selectedSeats.reduce((sum, seat) => sum + seat.amountVnd, 0);
+  const total = selectedSeats.reduce((sum, seat) => sum + Number(seat.amountVnd), 0);
 
   return (
     <Card className="h-fit min-w-0">
@@ -268,7 +303,7 @@ export function SelectedSeatsSummary({ seats, selectedSeatIds = [] }) {
             {formatVnd(total)}
           </output>
         </div>
-        <p className="text-xs leading-5 text-slate-500">Tạm tính theo giá ghế mẫu. Giá cuối cùng được xác nhận ở bước đặt vé.</p>
+        <p className="text-xs leading-5 text-slate-500">Tạm tính theo giá ghế hiện tại. Giá cuối cùng được xác nhận ở bước đặt vé.</p>
       </CardContent>
     </Card>
   );

@@ -50,7 +50,16 @@ Giai đoạn sau S-02 tập trung triển khai các bài test tích hợp trên 
 - **Kịch bản kiểm thử:**
   1. Gửi request thanh toán lần 1 với `Idempotency-Key: KEY_123` $\rightarrow$ Nhận kết quả thành công (`paymentId_1`).
   2. Gửi lại request lần 2 với cùng `Idempotency-Key: KEY_123` và cùng payload $\rightarrow$ Hệ thống không thực hiện lại giao dịch mà trả về đúng kết quả cũ (`paymentId_1`, HTTP 200).
-  3. Gửi request lần 3 với cùng `Idempotency-Key: KEY_123` nhưng payload khác (thay đổi `amountVnd` hoặc `bookingId`) $\rightarrow$ Hệ thống lập tức từ chối với lỗi `409 IDEMPOTENCY_CONFLICT`.
+  3. Gửi request lần 3 với cùng `Idempotency-Key: KEY_123` nhưng `bookingId` hoặc `simulateOutcome` khác $\rightarrow$ Hệ thống lập tức từ chối với lỗi `409 IDEMPOTENCY_CONFLICT`.
+
+Kiểm thử PostgreSQL C-06/D-05 chạy qua Payment Service và Core callback thật:
+
+```powershell
+$env:TEST_DATABASE_URL = "<connection-to-isolated-cinema_test>"
+node --test backend/tests/integration/payment.process-check.mjs backend/tests/integration/payment.confirmation-check.mjs
+```
+
+Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, quyền sở hữu Customer/Guest, stale role, retry cùng key, xung đột key, hai request đồng thời, HMAC/replay conflict, Core outage, callback response bị mất, durable reconciliation và phát hành đúng một Ticket.
 
 ### 2.4. Kiểm Thử Chính Sách Hủy Vé & Khung Thời Gian (Cancellation Window)
 
@@ -91,17 +100,17 @@ Trong phạm vi Issue #22, Role B đã triển khai tách bundle theo route, s�
 
 1. **Tách bundle theo route (`frontend/src/app/router.jsx`, `frontend/src/app/AppProviders.jsx`):** Tách toàn bộ các trang thứ cấp (`DashboardLayout`, `AuthForm`, `ProfilePage`, `AdminCinemasPage`, `AdminRoomsPage`, `MovieListPage`, `MovieDetailPage`, `AdminMoviesPage`, `AdminShowtimesPage`, `AdminPricesPage`, `AdminReportsPage`, `TicketLookupPage`, `TicketDetailPage`, `SeatMapPreview`, `UiShowcase`, `CinemaPlaceholder`, `AdminPlaceholder`) qua helper `lazyNamed` (`React.lazy`) + `Suspense` với fallback dùng chung `<LoadingState />`, bảo toàn `<ProtectedRoute>` RBAC và giữ **một `<TicketSessionProvider>` duy nhất tại `AppProviders.jsx`** (cùng `QueryClientProvider` và `AuthProvider`); giữ `PublicLayout` và `HomePage` tải trực tiếp để tối ưu LCP trang chủ.
 2. **Tối ưu ảnh, chống Layout Shift & xử lý lỗi tải ảnh (`MoviePoster.jsx`, `MovieCard.jsx`, `MovieDetailPage.jsx`, `MovieSearchBar.jsx`, `AdminMoviesPage.jsx`, `01_movie_catalog.cjs`):** Tách component dùng chung `MoviePoster.jsx` (hỗ trợ cả chế độ `compact` cho thumbnail bảng quản trị & gợi ý tìm kiếm) có `width={300}` `height={450}` `decoding="async"` và fallback `onError` tự reset khi đổi `src`/route `:id`; bỏ `loading="lazy"` ở poster chính above-the-fold trên `MovieDetailPage` và gắn `fetchPriority="high"` để giữ CLS = `0`; thay thế URL poster bị hỏng của *Kung Fu Panda 4*.
-3. **Chuẩn hóa Modal & Trợ năng bàn phím (`dialog.jsx`, `dialog.test.jsx`, `AdminMoviesPage.jsx`, `AdminShowtimesPage.jsx`, `AdminPricesPage.jsx`, `MovieDetailPage.jsx`, `AdminCinemaPages.jsx`):** Thống nhất shared component `<Dialog>` (`@/components/ui/dialog`) trên nền **`@radix-ui/react-dialog`** theo phiên bản đã merge ở `main` (#79 / `ADR-015`), giữ nguyên API `open`/`onClose` và khung cuộn an toàn trên mobile `360px` (`w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto`, loại bỏ `max-h-[90vh]` dư ở modal phim/suất chiếu), bổ sung `<DialogDescription>` cho cả 5 modal Role B (bao gồm cảnh báo xóa phim ở `AdminMoviesPage`) để liên kết `aria-describedby` và tránh cảnh báo Radix, giữ `p-4 pr-12` + `break-words` trên Trailer modal để tên phim dài không đè nút đóng ở `360px`, hỗ trợ đầy đủ **initial focus**, **focus trap** (`Tab`/`Shift+Tab`, bỏ qua phần tử ẩn/`tabIndex=-1`), **focus restoration** khi đóng (kể cả fallback khi trigger bị unmount), phím `Escape` (không tự đóng khi thiếu `onClose`) và nút đóng `type="button"` có `aria-label`. Đã kiểm thử tự động trong `frontend/src/components/dialog.test.jsx`, `admin.test.jsx`, `movies.test.jsx`, `router.integration.test.jsx`, `search.keyboard.test.jsx` (**79/79 frontend tests PASS**) và kiểm tra trình duyệt Chrome thật ở viewport `360px`/`768px`/`1280px` trên cả 6 modal Role B/Role A.
+3. **Chuẩn hóa Modal & Trợ năng bàn phím (`dialog.jsx`, `dialog.test.jsx`, `AdminMoviesPage.jsx`, `AdminShowtimesPage.jsx`, `AdminPricesPage.jsx`, `MovieDetailPage.jsx`, `AdminCinemaPages.jsx`):** Thống nhất shared component `<Dialog>` (`@/components/ui/dialog`) trên nền **`@radix-ui/react-dialog`** theo phiên bản đã merge ở `main` (#79 / `ADR-015`), giữ nguyên API `open`/`onClose` và khung cuộn an toàn trên mobile `360px` (`w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto`, loại bỏ `max-h-[90vh]` dư ở modal phim/suất chiếu), bổ sung `<DialogDescription>` cho cả 5 modal Role B (bao gồm cảnh báo xóa phim ở `AdminMoviesPage`) để liên kết `aria-describedby` và tránh cảnh báo Radix, giữ `p-4 pr-12` + `break-words` trên Trailer modal để tên phim dài không đè nút đóng ở `360px`, hỗ trợ đầy đủ **initial focus**, **focus trap** (`Tab`/`Shift+Tab`, bỏ qua phần tử ẩn/`tabIndex=-1`), **focus restoration** khi đóng (kể cả fallback khi trigger bị unmount), phím `Escape` (không tự đóng khi thiếu `onClose`) và nút đóng `type="button"` có `aria-label`. Đã kiểm thử tự động trong `frontend/src/components/dialog.test.jsx`, `admin.test.jsx`, `movies.test.jsx`, `router.integration.test.jsx`, `search.keyboard.test.jsx` (**79/79 frontend tests PASS** tại PR #81; mở rộng lên **106/106 PASS** trên nhánh PR #83 sau đồng bộ `main` `b99d852` & bổ sung test hồi quy a11y/tương phản B-08) và kiểm tra trình duyệt Chrome thật ở viewport `360px`/`768px`/`1280px` trên cả 6 modal Role B/Role A.
 4. **Liên kết Label, Validation, Focus Ring, Combobox, Timezone & Tương phản WCAG AA (`PublicLayout.jsx`, `DashboardLayout.jsx`, `MovieSearchBar.jsx`, `MovieBadges.jsx`, `Admin*.jsx`, `HomePage.jsx`, `format.js`, `vietnam-time.js`):**
    - Thêm skip-to-main link (`#main-content`), `aria-label` cho ô tìm kiếm nhanh và sửa heading footer từ `<h4>` sang `<h2>` đúng thứ tự phân cấp.
-   - Bổ sung `role="combobox"`, `aria-controls`, `aria-activedescendant`, điều hướng `ArrowUp`/`ArrowDown`/`Enter`/`Escape` và trạng thái lỗi `role="alert"` khi autocomplete gặp lỗi mạng cho `MovieSearchBar`; đồng bộ tìm kiếm BE (`movie.repository.js`) theo `title`/`genre`/`director`/`cast` và chuẩn hóa lọc/nhập/hiển thị ngày giờ theo `Asia/Ho_Chi_Minh` (`ADR-014`: `vietnamLocalInputToIso` ở `AdminShowtimesPage` và xác thực ngày lịch thực `isValidCalendarDate` ở Movie/Showtime/Report APIs để trả `400 VALIDATION_ERROR` cho ngày không tồn tại như `2026-02-30`, `2026-99-99`); thêm `role="tablist"`/`role="tab"`/`aria-selected` cho tab báo cáo ở `AdminReportsPage`.
+   - Bổ sung `role="combobox"`, `aria-controls` (chỉ gắn khi `results.length > 0` để tránh trỏ tới `#movie-search-listbox` không tồn tại ở trạng thái rỗng/lỗi), `aria-activedescendant`, điều hướng `ArrowUp`/`ArrowDown`/`Enter`/`Escape` và trạng thái lỗi `role="alert"` khi autocomplete gặp lỗi mạng cho `MovieSearchBar`; đồng bộ tìm kiếm BE (`movie.repository.js`) theo `title`/`genre`/`director`/`cast` và chuẩn hóa lọc/nhập/hiển thị ngày giờ theo `Asia/Ho_Chi_Minh` (`ADR-014`: `vietnamLocalInputToIso` ở `AdminShowtimesPage` và xác thực ngày lịch thực `isValidCalendarDate` ở Movie/Showtime/Report APIs để trả `400 VALIDATION_ERROR` cho ngày không tồn tại như `2026-02-30`, `2026-99-99`); thêm `role="tablist"`/`role="tab"`/`aria-selected` cho tab báo cáo ở `AdminReportsPage` và gỡ ký tự backtick thô trên mô tả `AdminPricesPage`.
    - Gắn đầy đủ `htmlFor`/`id`, `aria-invalid`, thông báo lỗi inline cạnh trường nhập (bao gồm `releaseDate` ở `AdminMoviesPage` và validation đầy đủ trước submit ở `AdminShowtimesPage`) cùng `focus:ring-2` / `focus-visible` ring (kể cả nút drawer mobile trong `DashboardLayout`).
-   - Nâng tương phản màu đạt **WCAG AA (`>= 4.5:1`)**: nút `Đặt Vé` / `Xem Lịch Chiếu` (`bg-blue-700 text-white`), huy hiệu độ tuổi (`-700`), văn bản phụ ở footer (`text-slate-300` trên nền tối) và thay `text-slate-400` trên nền sáng bằng `text-slate-600` tại các trang/bảng/KPI Role B.
+   - Nâng tương phản màu đạt **WCAG AA (`>= 4.5:1`)**: nút `Đặt Vé` / `Xem Lịch Chiếu` (`bg-blue-700 text-white`), huy hiệu độ tuổi (`-700`), giá suất chiếu (`text-emerald-700`), tỷ lệ lấp đầy (`text-emerald-700`/`text-blue-700`/`text-amber-700`), dấu `*` bắt buộc (`text-rose-600`), văn bản phụ ở footer (`text-slate-300` trên nền tối) và thay `text-slate-400` trên nền sáng bằng `text-slate-600` tại các trang/bảng/KPI Role B.
 5. **Xử lý Error State & Metadata (`HomePage.jsx`, `frontend/index.html`):** Hiển thị shared `<ErrorState onRetry={...} />` khi `getMovies` ở trang chủ lỗi thay vì hiển thị nhầm trạng thái rỗng; bổ sung `<meta name="description">` chuẩn SEO và inline SVG favicon loại bỏ lỗi console `404 favicon.ico`.
 
 ### 4.2. Ma Trận Kiểm Thử Responsive & Bằng Chứng Ảnh (`360px` – `768px` – `1280px`)
 
-*(Kiểm tra đầy đủ cả 3 viewport `360px`, `768px`, `1280px` cho cả trang khách hàng lẫn 4 trang quản trị + modal đang mở ở `360px` — toàn bộ đạt `scrollWidth <= innerWidth`, không tràn ngang).*
+*(Kiểm tra đầy đủ cả 3 viewport `360px`, `768px`, `1280px` cho cả trang khách hàng lẫn 4 trang quản trị + modal đang mở ở `360px` — toàn bộ **22 ảnh** đã chụp lại trên bản tích hợp `main` `b99d852` + các chỉnh sửa a11y/tương phản trên PR #83, kết nối PostgreSQL + đăng nhập Admin thật qua `AuthProvider`, đạt `scrollWidth <= innerWidth`, không tràn ngang, tải đủ poster và `0` cảnh báo lỗi).*
 
 | Màn hình / Tính năng | Viewports đã chụp | Bằng chứng (`docs/evidence/B-08/`) | Kết quả |
 | --- | --- | --- | :-----: |
@@ -125,12 +134,12 @@ Kết quả thực tế từ `npm run build` (Vite 8.3.8) sau khi tách route la
 
 ### 4.4. Kết Quả Đo Thực Tế Lighthouse Desktop (Target Performance $\ge 80$)
 
-Đo thực tế trên bản production preview (`vite preview` kết nối PostgreSQL backend thật tại `http://127.0.0.1:4173/`) bằng **Lighthouse 13.6.0 (`--preset=desktop`)** — báo cáo JSON gốc ban đầu lưu tại `docs/evidence/B-08/lighthouse-home-desktop.json` và bản đo lại sau đồng bộ `main` (#79/#80/#85/#87/#89/#90) lưu tại `docs/evidence/B-08/lighthouse-home-integrated.json` (**0 lỗi console**, đã hết 404 `favicon.ico`):
+Đo thực tế trên bản production preview (`vite preview` kết nối PostgreSQL backend thật tại `http://127.0.0.1:4173/`) bằng **Lighthouse 13.6.0 (`--preset=desktop`)** — báo cáo JSON gốc ban đầu lưu tại `docs/evidence/B-08/lighthouse-home-desktop.json` và bản đo lại sau đồng bộ `main` (`d33916d`, gồm `#79`/`#80`/`#87`/`#89`/`#90` và D-06 `#69`; chưa bao gồm PR `#85` hợp nhất sau đó) lưu tại `docs/evidence/B-08/lighthouse-home-integrated.json` (**0 lỗi console**, đã hết 404 `favicon.ico`):
 
 | Hạng mục / Chỉ số | Kết quả thực tế | Mục tiêu | Đánh giá |
 | --- | :---: | :---: | :---: |
 | **Performance** | **100 / 100** | $\ge 80$ | **PASS** |
-| **Accessibility** | **100 / 100** (0 lỗi audit) | WCAG AA | **PASS** |
+| **Accessibility** | **100 / 100** (0 lỗi automated audit) | WCAG AA *(automated check)* | **PASS** *(phạm vi automated audit)* |
 | **Best Practices** | **100 / 100** | — | **PASS** |
 | **SEO** | **92 / 100** | — | **PASS** |
 | First Contentful Paint (FCP) | **0.3 s** | — | Tốt |
@@ -139,35 +148,63 @@ Kết quả thực tế từ `npm run build` (Vite 8.3.8) sau khi tách route la
 | Cumulative Layout Shift (CLS) | **0** | $\le 0.1$ | Tốt |
 | Speed Index (SI) | **0.8 s** | — | Tốt |
 
+**Đo lại sau tích hợp `main` (#79) & hoàn thiện 5 modal Role B:** Lighthouse 13.6.0, desktop preset trên production preview kết nối backend PostgreSQL sandbox (`http://127.0.0.1:4173/`, một mẫu khi CPU rảnh): Performance **100/100**, Accessibility **100/100** *(automated audit)*, Best Practices **100/100**, SEO **92/100**, FCP `0.3 s`, LCP `0.3 s`, TBT `30 ms`, CLS `0`, SI `0.8 s`, **0 console errors**. Kết quả không đại diện đo tải hoặc môi trường production; riêng điểm Lighthouse Accessibility 100/100 chỉ phản ánh kiểm tra tự động (automated audit) trên trang/môi trường đã đo, không tự chứng minh toàn bộ hệ thống đạt chuẩn WCAG AA. Báo cáo thô: [lighthouse-home-integrated.json](evidence/B-08/lighthouse-home-integrated.json). Đã kiểm thử Browser QA thật (PostgreSQL + Express + SMTP capture local): tạo/sửa/xóa phim, tạo/trùng lịch `409`/mở bán suất chiếu, cập nhật bảng giá, báo cáo, RBAC `ProtectedRoute`, `Tab`/`Shift+Tab`/`Escape`/trả focus trên đủ 6 modal ở `360px` (gồm Trailer tên dài không đè nút đóng), và tra cứu vé OTP D-06 + huỷ phiên khi reload (`F5`). *(Lưu ý hành vi auth hiện tại của Role A trên `main`: reload `F5` trên `/admin/*` xóa `accessToken` trong bộ nhớ và chuyển về `/login`; sau khi đăng nhập lại, dữ liệu ghi xuống PostgreSQL hiển thị đầy đủ).*
+
 ---
 
 ## 5. Tổng Kết Nghiệm Thu Test Suites & Coverage Role B (B-09 / Issue #23)
 
-Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23, toàn bộ các chức năng của Role B đã được kiểm chứng bằng test suites tự động:
+Trong phạm vi hoàn tất tài liệu và nghiệm thu module của Issue #23 — đã đồng bộ với `main` tại commit `b99d852` (sau khi hợp nhất `#81` `B-08`, `#80`/`#87` `A-06`, `#82`/`#90` `C-01`, `#89` `A-04`, `#79`, `#92` `C-02`, `#85` `D-06`), toàn bộ bộ kiểm thử tự động đã được chạy lại và lưu log thực tế tại `docs/evidence/B-09/` *(các log backend/integration & latency chạy trên `b99d852`, riêng `frontend-tests.txt` và toàn bộ 22 ảnh chụp responsive tại `docs/evidence/B-08/` chạy/chụp lại trên `b99d852 + các chỉnh sửa a11y/tương phản trên PR #83`, báo cáo Lighthouse JSON `B-08` tại Mục 4 giữ tại mốc tích hợp `d33916d`; Issue `#23` vẫn giữ trạng thái `In progress` cho tới khi các hạng mục liên module `A-07`, `C-03`..`C-07` và nghiệm thu cuối `S-03`/`S-04`/`S-05` hoàn tất)*:
 
-**Đo lại sau tích hợp `main` (#79) & hoàn thiện 5 modal Role B:** Lighthouse 13.6.0, desktop preset trên production preview kết nối backend PostgreSQL sandbox (`http://127.0.0.1:4173/`, một mẫu khi CPU rảnh): Performance **100/100**, Accessibility **100/100**, Best Practices **100/100**, SEO **92/100**, FCP `0.3 s`, LCP `0.3 s`, TBT `30 ms`, CLS `0`, SI `0.8 s`, **0 console errors**. Kết quả không đại diện đo tải hoặc môi trường production. Báo cáo thô: [lighthouse-home-integrated.json](evidence/B-08/lighthouse-home-integrated.json). Đã kiểm thử Browser QA thật (PostgreSQL + Express + SMTP capture local): tạo/sửa/xóa phim, tạo/trùng lịch `409`/mở bán suất chiếu, cập nhật bảng giá, báo cáo, RBAC `ProtectedRoute`, `Tab`/`Shift+Tab`/`Escape`/trả focus trên đủ 6 modal ở `360px` (gồm Trailer tên dài không đè nút đóng), và tra cứu vé OTP D-06 + huỷ phiên khi reload (`F5`). *(Lưu ý hành vi auth hiện tại của Role A trên `main`: reload `F5` trên `/admin/*` xóa `accessToken` trong bộ nhớ và chuyển về `/login`; sau khi đăng nhập lại, dữ liệu ghi xuống PostgreSQL hiển thị đầy đủ).*
+### 5.1. Backend Test Suites (`160 / 160` Vitest PASS + `16 / 16` PostgreSQL Integration PASS)
 
-### 5.1. Backend Test Suites (66 / 66 Tests PASS)
+- **Role B — Vitest (`80` tests, log tại `docs/evidence/B-09/backend-tests-and-coverage.txt`):**
+  1. `tests/movie.test.js` (`37` tests) – CRUD phim, tìm kiếm autocomplete (`title`/`genre`/`director`/`cast`), bộ lọc rạp/ngày/trạng thái, kiểm tra ngày lịch hợp lệ (`400 VALIDATION_ERROR`), phân trang, timezone `Asia/Ho_Chi_Minh`, bảo vệ JWT/RBAC (`401`/`403`) cho thao tác Admin.
+  2. `tests/showtime.test.js` (`27` tests) – Quản lý suất chiếu, chống trùng lịch `+15p` (`409 SHOWTIME_OVERLAP`), chuyển trạng thái chặt (`422 INVALID_STATUS_TRANSITION`), chặn đổi phòng khi không ở `draft`/đã có ghế (`409 ROOM_CHANGE_NOT_ALLOWED`), bảng giá 3 loại ghế, kiểm tra phạm vi cụm rạp Manager (`403`), xác thực ngày lịch và khung giờ `Asia/Ho_Chi_Minh`.
+  3. `tests/report.test.js` (`16` tests) – Báo cáo doanh thu & tỷ lệ lấp đầy, từ chối đơn chưa thanh toán, phân quyền JWT/RBAC rạp (`Admin` vs `Manager`), xác thực ngày lịch `fromDate`/`toDate` theo `Asia/Ho_Chi_Minh`.
+- **Các module khác trên `main` (`b99d852`) — Vitest (`80` tests):**
+  - `tests/health.test.js` (`5`), `tests/auth.service.test.js` (`5`), `tests/auth.controller.test.js` (`7`), `tests/auth.routes.test.js` (`8`), `tests/auth.security.test.js` (`13`), `tests/auth.cookie.test.js` (`6`), `tests/auth.refresh.test.js` (`5`), `tests/cinema.test.js` (`11`), `tests/user.profile.test.js` (`2`), `tests/email.sender.test.js` (`2`), `tests/ticket.contract.test.js` (`8`), `tests/ticket.issuance.test.js` (`2`), `tests/ticket.lookup.test.js` (`6`).
+- **PostgreSQL Integration Tests trên `cinema_test` (`15 / 15` `test:integration` + `1 / 1` `test:d06:integration` = `16 / 16` PASS, log tại `docs/evidence/B-09/backend-integration.txt`):**
+  - `tests/integration/showtime.concurrency-check.mjs` (`1` test, Role B) – xác minh khóa hàng `SELECT ... FOR UPDATE` chống trùng lịch đồng thời, luồng trạng thái chặt và bảo vệ ghế `sold`/`held` khi đổi phòng trên PostgreSQL thật.
+  - Role A: `auth.db-check.mjs` (`1`), `auth.rollback-check.mjs` (`1`), `auth.security-check.mjs` (`1`), `cinema.db-check.mjs` (`1`).
+  - Role C: `booking.constraints-check.mjs` (`1`), `cancellation.intent-check.mjs` (`1`).
+  - Role D: `ticket.db-check.mjs` (`1`), `ticket.issuance-check.mjs` (`7`), `ticket.lookup-check.mjs` (`1`, đã bao gồm các kiểm tra rate-limit/bảo mật của PR `#85` tại `b99d852`).
 
-1. `tests/ticket.contract.test.js` (3 tests) – Hợp đồng dữ liệu vé và booking snapshot.
-2. `tests/health.test.js` (4 tests) – Liveness, readiness và stubs.
-3. `tests/movie.test.js` (27 tests) – CRUD phim, tìm kiếm autocomplete, bộ lọc rạp/ngày/trạng thái, phân trang, timezone Ho Chi Minh.
-4. `tests/showtime.test.js` (21 tests) – Quản lý suất chiếu, thuật toán chống trùng lịch (+15p dọn phòng `409 SHOWTIME_OVERLAP`), bảng giá 3 loại ghế.
-5. `tests/report.test.js` (11 tests) – Báo cáo doanh thu, tỷ lệ lấp đầy ghế ngồi, phân quyền RBAC rạp (`Admin` vs `Manager`).
+### 5.2. Frontend Test Suites (`106 / 106` Vitest PASS trên `main` `b99d852` + các chỉnh sửa a11y PR #83)
 
-### 5.2. Frontend Test Suites (34 / 34 Tests PASS)
+Log thực tế và kết quả `npm run build` lưu tại `docs/evidence/B-09/frontend-tests.txt`:
 
-1. `src/lib/format.test.js` (1 test) – Định dạng tiền tệ VND (`formatVnd`).
-2. `src/layouts/layouts.test.js` (3 tests) – Định tuyến và cấu trúc PublicLayout, DashboardLayout.
-3. `src/features/movies/movies.test.jsx` (15 tests) – API client fallback, MovieBadges, MovieCard, MovieFilters, MovieSearchBar, MovieListPage, MovieDetailPage.
-4. `src/features/admin/admin.test.jsx` (15 tests) – CRUD API client, lỗi trùng lịch 409, chuyển trạng thái vận hành, render 4 trang Admin Movies, Showtimes, Prices, Reports.
+1. **Role B & Shared Layout/Router/Dialog (`60` tests):** `src/lib/format.test.js` (`3`), `src/layouts/layouts.test.js` (`4`), `src/features/movies/movies.test.jsx` (`18`), `src/features/movies/search.keyboard.test.jsx` (`3`), `src/features/admin/admin.test.jsx` (`25`), `src/components/dialog.test.jsx` (`6`), `src/app/router.integration.test.jsx` (`1`).
+2. **Role A & Shared AppProviders (`22` tests):** `src/app/AppProviders.test.jsx` (`2`), `src/components/design-system.test.jsx` (`4`), `src/features/auth/auth.api.test.js` (`2`), `src/features/auth/auth.session.test.jsx` (`2`), `src/features/auth/auth.cookie-session.test.jsx` (`2`), `src/features/auth/auth.ui.test.jsx` (`5`), `src/features/cinema/cinema.api.test.js` (`2`), `src/features/cinema/cinema.ui.test.jsx` (`3`).
+3. **Role C (`18` tests):** `src/features/booking/SeatMap.test.jsx` (`18`).
+4. **Role D (`6` tests):** `src/features/tickets/ticket.api.test.js` (`3`), `src/features/tickets/ticket.routes.test.jsx` (`3`).
 
 ---
 
-## 6. Mục Tiêu Độ Phủ (Code Coverage Target)
+## 6. Kết Quả Đo Độ Phủ Mã Nguồn & Hiệu Năng API Thực Tế (B-09 / Issue #23)
 
-- **Coverage mục tiêu:** $\ge 60\%$ cho toàn bộ các module backend API.
-- **Bằng chứng kiểm thử:** Toàn bộ kết quả test và log báo cáo được sinh ra từ các lần chạy thực tế trên GitHub Actions CI và lưu trữ tại `docs/evidence/`.
+### 6.1. Độ Phủ Mã Nguồn Backend (Code Coverage Target $\ge 60\%$)
+
+Đo thực tế trên `main` (`b99d852`) tại `backend/` bằng `@vitest/coverage-v8` (đã khai báo trong `backend/package.json` và `backend/package-lock.json` để tái lập trực tiếp từ clean checkout với `cd backend && npm ci && npm run test:coverage`, tương đương `vitest run --coverage --coverage.provider=v8 --coverage.include="src/**/*.js" --coverage.exclude="src/server.js"`), log đầy đủ tại `docs/evidence/B-09/backend-tests-and-coverage.txt`:
+
+| Phạm vi / Module | Statements | Branches | Functions | Lines | Đánh giá (Target $\ge 60\%$) |
+| --- | ---: | ---: | ---: | ---: | --- |
+| **`src/modules/movie` (Role B)** | **84.26%** | **76.08%** | **84.37%** | **85.08%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
+| **`src/modules/report` (Role B)** | **81.70%** | 55.44% | **82.60%** | **83.33%** | **Đạt Stmts/Funcs/Lines** (`Branches 55.44% < 60%`) |
+| **`src/modules/showtime` (Role B)** | **64.85%** | 56.29% | **62.06%** | **65.68%** | **Đạt Stmts/Funcs/Lines** (`Branches 56.29% < 60%`) |
+| **`src/middleware/auth.middleware.js` (RBAC)** | **81.25%** | **75.75%** | **100.00%** | **83.33%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
+| **`src/utils/vietnam-time.js` (UTC+7)** | **91.66%** | **85.71%** | **100.00%** | **100.00%** | **Đạt ($\ge 60\%$ cả 4 chỉ số)** |
+| **Toàn bộ Backend (`All files`)** | **60.36%** | 50.65% | **60.49%** | **62.04%** | **Đạt Stmts/Funcs/Lines (`>= 60%`)**; **`Branches 50.65% < 60%`** (các module của Role khác chưa có đủ unit test nhánh) |
+
+*(Lưu ý kỹ thuật: các file `*.repository.js` chỉ được phủ một phần trong Vitest unit test vì phần lớn unit test mock repository để cô lập tầng service/controller; riêng `showtime.repository.js` được kiểm chứng đầy đủ trên PostgreSQL thật trong `tests/integration/showtime.concurrency-check.mjs`).*
+
+### 6.2. Đo Thời Gian Phản Hồi API Danh Sách Phim (Target $< 200\text{ ms}$) & Tổng Hợp B-09
+
+- **Latency `GET /api/v1/movies?page=1&limit=10` (`main` `b99d852`, log tại `docs/evidence/B-09/movie-api-latency.txt`):**
+  - `min`: **2.55 ms** · `avg`: **3.71 ms** · `p95`: **6.11 ms** · `max`: **8.75 ms** (đạt mục tiêu **$< 200\text{ ms}$** theo `docs/requirements.md` §7.3).
+  - *Phạm vi đo:* `20` request tuần tự từ một client nội bộ (`127.0.0.1`) tới Express + PostgreSQL 17 `cinema_dev` trên máy phát triển (sau 1 lượt warmup); **không** phải kết quả load testing đồng thời hay hiệu năng môi trường cloud production.
+- **Hiệu năng & Trợ năng Frontend (`B-08` / PR #81 — Lighthouse đo trên `main` `d33916d`, 22 ảnh responsive & build kiểm chứng lại trên `b99d852 + cập nhật a11y PR #83`):** Lighthouse 13.6.0 Desktop (`docs/evidence/B-08/lighthouse-home-integrated.json`) đạt **Performance 100/100** ($\ge 80$), **Accessibility 100/100** *(kết quả automated audit trên trang/môi trường đã đo, không tự chứng minh toàn bộ hệ thống đạt chuẩn WCAG AA)*, **Best Practices 100/100**, **SEO 92/100**, **CLS 0** kèm **22 ảnh responsive** tại `docs/evidence/B-08/`; `vite build` mới nhất giữ chunk JS chính `index-Co8hNuUu.js` ở **344.79 kB (`107.36 kB` gzip $\le 250\text{ KB}$)**.
+- **Tổng hợp PR/commits, bài học kỹ thuật, nội dung thuyết minh vấn đáp & các mục liên module còn chờ (`A-07`, `C-03`..`C-07`):** Xem chi tiết tại `docs/evidence/B-09/README.md`.
 
 ## 7. S-03 – Core Modules Integration Verification
 
@@ -184,9 +221,34 @@ Kết quả kiểm thử chi tiết được lưu tại:
 
 Các file log, ảnh chụp và kết quả test nằm trong `docs/evidence/S-03/`.
 
-**Phần chưa hoàn thiện:** Full Cinema/Room management, RBAC/cinema scope, Booking/Payment integration và các chức năng Ticket/Check-in.
+**Cập nhật Role A (2026-12-04, `main` `4571037`):** Cinema/Room/Seat, RBAC và phạm vi rạp đã được tích hợp. Luồng Admin tạo Cinema, Room, Seat, Movie, Showtime kèm giá, rồi Guest xem, kèm kiểm tra 401/403 và phạm vi Manager, được kiểm bởi `backend/tests/integration/s03.core-flow-check.mjs` (PostgreSQL integration 41/41). Chi tiết và giới hạn: `docs/evidence/S-03/role-a/README.md`.
+
+**Phần chưa hoàn thiện:** Booking/Payment integration và các chức năng Ticket/Check-in (thuộc S-04), nghiệm thu OpenAPI từng endpoint, kiểm thử trên cloud.
 
 S-03 chỉ được đánh dấu Done khi toàn bộ Acceptance Criteria trong Issue #45 được nghiệm thu.
+
+---
+
+## 8. S-05 – Role A: Object-level authorization (IDOR)
+
+**Issue:** #47 | **Test:** `backend/tests/integration/s05.idor-check.mjs` (PostgreSQL, fixture trong transaction rồi rollback)
+
+Phạm vi trên `main` `4571037`. Danh tính và phạm vi rạp của người gọi chỉ lấy từ token đã xác thực cùng database, không lấy từ id do người gọi gửi lên.
+
+| Kịch bản | Kỳ vọng |
+| --- | --- |
+| `GET /users/me` kèm `?id`, `?userId`, `X-User-Id`, `X-User-Role`, `X-Cinema-Id` của người khác | Vẫn trả hồ sơ của chủ token, role từ database; không lộ `password_hash` |
+| Token có role cao hơn role trong database (giả admin hoặc manager) | 401 (middleware so role với database ở mỗi request) |
+| Token của user không còn tồn tại | 401 |
+| Manager, Staff, Customer sửa hoặc xóa Cinema/Room/Seat, kể cả của chính rạp được phân công | 403 và dữ liệu không đổi |
+| Manager sửa Showtime hoặc xem Report của rạp khác, kể cả khi viết hoa UUID | 403 và dữ liệu không đổi |
+| Manager chuyển Showtime của mình sang phòng của rạp khác | 403, `room_id` không đổi |
+
+Kiểm tra độ nhạy của test: tạm bỏ quyền admin của `PATCH /rooms/:id` thì test fail ở case Manager; đã khôi phục file. Kết quả: PostgreSQL integration 41/41, backend unit 246/246, lint đạt.
+
+Chạy lại ngày 2026-12-06 sau khi gộp `main` `b0d033c` (Role A tự chạy, chưa có reviewer chạy lại): backend lint sạch, unit 302/302, `npm run test:integration` trên PostgreSQL 17 tạm 100/100 đạt (có biến môi trường như CI). Lần gộp này không thêm kiểm tra IDOR cho route Booking/Payment mới trên `main` (xem "Chưa thuộc phạm vi").
+
+**Chưa thuộc phạm vi:** quyền sở hữu Booking/Ticket của Customer (route chưa có trên `main`, thuộc S-04); giới hạn tốc độ, CORS, kiểm tra Origin ở #98; HMAC ở #104.
 
 ---
 
@@ -208,3 +270,209 @@ The PostgreSQL job starts a **separate database named `cinema_test`**. The D-04 
 Check results and artifacts in GitHub Actions. **Do not mark PASS without a link to a successful workflow run**. The CI failure-propagation test uses a separate temporary PR that must **never be merged**; record its red workflow URL as negative-case evidence.
 
 Debug instructions: `docs/ci-debugging.md`. GitHub PR and CI links: add after D-04 PR has run.
+
+## C-08: Booking management, ownership and cinema scope
+
+Chạy targeted backend suite:
+
+```bash
+cd backend
+npm test -- --run tests/booking.history.test.js
+```
+
+Ma trận tối thiểu:
+
+| Nhóm | Trường hợp | Kết quả |
+| --- | --- | --- |
+| Customer | History có dữ liệu/rỗng; detail booking của mình | `200`; response không có owner ID/PII |
+| Ownership | Customer đọc reference của người khác | `404 BOOKING_NOT_FOUND` |
+| Authentication | Guest gọi history/detail/admin list | `401` |
+| Role | Staff/Customer gọi admin list | `403 FORBIDDEN_ROLE` |
+| Cinema scope | Manager xem đúng scope / không truyền filter | Chỉ `cinemaIds` live; tổng hợp cho tất cả scope |
+| Cinema scope | Manager truyền rạp ngoài scope | `403 FORBIDDEN_CINEMA_SCOPE` |
+| Validation | limit > 100, sort ngoài allowlist, ngày đảo ngược | `400 VALIDATION_ERROR` |
+| State | Payment succeeded nhưng confirmation chưa hoàn tất | `booking.status` không bị suy ra thành confirmed |
+| Snapshots | Giá seat/combo | Trả `unit_price_vnd` đã lưu, không tính lại từ catalog |
+| DTO | Payment/Ticket state | Chỉ status/count; không lộ payment reference, idempotency key hoặc ticket credentials |
+
+Regression liên quan: chạy booking creation/hold, Auth/RBAC, Payment confirmation và Report suites trong full backend CI. A-11/B-10 dùng OpenAPI và client thật; authorization phải được kiểm chứng ở server, không thay bằng frontend filtering.
+
+## C-05: Booking creation and server-side total calculation
+
+Chạy integration test với `TEST_DATABASE_URL` trỏ tới database PostgreSQL riêng tên `cinema_test`:
+
+```bash
+node --test tests/integration/booking.creation-check.mjs
+```
+
+Test kiểm chứng:
+
+- Guest và Customer đều tạo booking đúng owner/contact;
+- `GET /api/v1/products` trả catalog theo contract;
+- request gửi `totalAmountVnd` bị từ chối;
+- đơn giá client, giá âm, tổng vượt phạm vi số nguyên và giá/sản phẩm không tồn tại bị từ chối;
+- tổng tiền được tính từ `prices` và `products`;
+- `booking_seats.unit_price_vnd` và `booking_items.unit_price_vnd` lưu snapshot không đổi khi giá thay đổi;
+- reference code của hai booking không trùng.
+
+## C-04: PostgreSQL seat-hold concurrency
+
+Chạy với `TEST_DATABASE_URL` trỏ tới database riêng tên chính xác `cinema_test`:
+
+```bash
+node --test tests/integration/booking.hold-check.mjs
+```
+
+Test dùng nhiều kết nối PostgreSQL và HTTP request để kiểm tra:
+
+- hai request đồng thời giữ cùng ghế chỉ có một request `201`, request còn lại `409`;
+- multi-seat rollback toàn bộ khi một ghế đã `held` hoặc `sold`;
+- GET SeatMap chỉ đọc; hold hết hạn được dọn khi tạo hold mới và Booking cũ sang `expired` khi không còn hold;
+- chỉ đúng Customer hoặc guest capability sở hữu booking mới được giải phóng hold;
+- replay đồng thời cùng `Idempotency-Key`, xung đột payload và hold hết hạn một phần;
+- cleanup khóa Booking trước ghế để tương thích với hủy/confirm;
+- chỉ giữ ghế đúng phòng khi suất `on_sale` và chưa đến giờ chiếu, kể cả khi chờ khóa;
+- lỗi combo/product hoặc lỗi phát hành guest token sau khi ghi đều rollback Booking và thay đổi seat.
+- JWT Customer được đối chiếu live với user và refresh session; account/role/session stale bị từ chối;
+- JWT Customer được đối chiếu live với user và authorization version theo A-07; token stale bị từ chối;
+- Cùng guest email không được vượt 20 ghế đang giữ; check không phân biệt chữ hoa/thường và các hold hết hạn không tiêu quota;
+- Guest capability không thể hủy Customer booking và token sai booking/signature/scope/hết hạn bị từ chối;
+- duplicate product, giá âm và tổng tiền overflow trả lỗi nghiệp vụ thay vì `500`;
+- snapshot booking thấy đúng giá đã commit khi chờ price lock, và rollback nếu tổng tiền không hợp lệ.
+- release/replay sau hết hạn giữ nguyên trạng thái persisted cho đến cleanup thành công; invalid guest capability và Bearer không giải phóng hold;
+- price update đồng thời và booking tuần tự hóa khi chụp giá; product trùng, giá âm và tổng vượt giới hạn bị từ chối.
+
+Suite A-08 `tests/integration/a08.security-check.mjs` được chạy trong
+`npm run test:integration` để bảo toàn strict Bearer parsing, secret redaction,
+parameterized data handling và stored-XSS response safety sau khi đồng bộ Auth.
+
+Kết quả chạy local trên candidate sau merge, liên kết CI lịch sử và giới hạn kiểm chứng:
+[evidence C-04](evidence/C-04/README.md). Cần chạy lại CI và xin review trên commit
+được push; kết quả local không thay thế nghiệm thu PR.
+
+
+---
+
+## 8. A-08 – Kiểm Thử Bảo Mật Auth (Issue #13)
+
+### 8.1. Ma trận phân quyền (theo route hiện tại)
+
+`✓` được phép; `✓*` chỉ trong rạp đang được phân công; `—` bị từ chối (401 với Guest, 403 `FORBIDDEN_ROLE` với vai trò khác).
+
+| Nhóm endpoint | Guest | Customer | Staff | Manager | Admin |
+| --- | --- | --- | --- | --- | --- |
+| GET catalog: cinemas, rooms, seats, movies, showtimes, prices | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Auth: register, verify-email, login, refresh, logout | ✓ | ✓ | ✓ | ✓ | ✓ |
+| POST `/tickets/lookup/*` (xác minh OTP) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| GET `/users/me` | — | ✓ | ✓ | ✓ | ✓ |
+| `/admin/users` (đọc, tạo Staff, đổi quyền) | — | — | — | — | ✓ |
+| Ghi cinemas, rooms, seats, movies | — | — | — | — | ✓ |
+| Ghi showtimes, prices | — | — | — | ✓* | ✓ |
+| GET `/reports/*` | — | — | — | ✓* | ✓ |
+| Check-in, eligible showtimes, attendees | — | — | ✓* | ✓* | — |
+
+Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_ORIGIN`. GET `/showtimes/:id/seats` (C-03) là endpoint công khai như catalog. Booking (`/bookings`, C-04) chưa merge vào `main` nên không nằm trong ma trận.
+
+### 8.2. Trường hợp IDOR và leo thang quyền
+
+| Tình huống | Kết quả mong đợi | Test |
+| --- | --- | --- |
+| Manager gửi `cinemaId`/`X-Cinema-Id`/claim JWT của rạp khác | 403 | `a07.rbac-check.mjs`, `a07.scope-check.mjs` |
+| Staff/Manager thao tác vé hoặc audience ngoài phân công | 403 `FORBIDDEN_CINEMA_SCOPE` | `ticket.checkin-check.mjs` |
+| Thu hồi phân công khi access token còn hạn | Có hiệu lực ở request tiếp theo | `ticket.checkin-check.mjs` |
+| Admin tự đổi quyền (kể cả UUID viết hoa); hạ Admin cuối cùng đồng thời | Bị từ chối, còn ít nhất một Admin | `a07.rbac-check.mjs` |
+| Access token cũ sau khi đổi role rồi khôi phục role | 401 | `a07.rbac-check.mjs` |
+| Refresh/logout với `X-Session-User` của tài khoản khác | 401, không thu hồi cookie của người khác | `auth.security-check.mjs`, `auth.cookie.test.js` |
+| JWT sai chữ ký, hết hạn, sai claim | 401 | `auth.security.test.js` |
+| Header `Authorization` sai dạng (`Bearer <token> extra`, `bearer <token>`, hai dấu cách, thiếu token) dù token hợp lệ | 401, không hạ xuống Guest | `auth.security.test.js` |
+| Customer/Staff/Manager liệt kê hoặc sửa tài khoản khác qua `/admin/users` | 403 `FORBIDDEN_ROLE` | `admin-user.routes.test.js` |
+| `/users/me` với token của người khác | Chỉ trả hồ sơ của chủ token, không có `password_hash` | `user.profile.test.js` |
+
+### 8.3. Kiểm thử bổ sung
+
+| File | Nội dung |
+| --- | --- |
+| `backend/tests/auth.validation.test.js` | Giới hạn email 254, mật khẩu 128 ký tự, mật khẩu yếu, kiểu dữ liệu sai |
+| `backend/tests/auth.cors.test.js` | Chỉ `FRONTEND_ORIGIN` được cấp quyền CORS kèm credentials |
+| `backend/tests/integration/a08.security-check.mjs` | Không lộ secret/hash, không liệt kê tài khoản qua login, SQL injection, stored XSS trả về dạng JSON |
+| `frontend/src/features/cinema/cinema.ui.test.jsx` | Dữ liệu chứa HTML được hiển thị dạng text |
+| `backend/tests/cinema.service.test.js` | `CinemaService` với repository giả: 404, 409 khi xóa rạp còn phòng hoặc bị tham chiếu, trùng tên phòng, thay sơ đồ ghế giữ nguyên khi lỗi, ánh xạ DTO |
+| `backend/tests/cinema.test.js` | Controller Cinema: 404 rạp không tồn tại, 409 xóa rạp còn phòng, 400 ghế trùng vị trí |
+| `backend/tests/admin-user.routes.test.js` | 400 UUID/role/`cinemaIds` sai; Admin tự đổi quyền (UUID viết hoa) bị 403; đổi role tăng `authorization_version` và thu hồi refresh session |
+
+### 8.4. Kết quả chạy cục bộ
+
+Đo sau khi đồng bộ `main` (gồm A-07 #91, C-03 #95):
+
+- Backend: lint không có lỗi; 244/244 unit/contract test. PostgreSQL integration và D-06 integration: xem CI của PR #107.
+- Frontend: lint đạt; 154/154 test.
+- Độ phủ backend (`npm run test:coverage`, chỉ unit test, không tính integration): statements 62.85%, branches 51.86%, functions 62.53%, lines 65.26%, đạt mốc 60% ở mục 6.1. `modules/auth`: lines 84.57%; `middleware`: lines 86.66%; `modules/user`: lines 80.76%; `cinema.service.js`: lines 92.64%.
+- `cinema.repository.js` chỉ được kiểm bằng PostgreSQL integration (`cinema.db-check.mjs`) nên độ phủ unit thấp. Frontend không có script `test:coverage`, chưa đo.
+
+### 8.5. Rủi ro còn lại
+
+- Chưa có rate limit cho login/register/verify-email trên nhánh này; PR `#98` đang bổ sung rate limit login.
+- Mật khẩu trên 128 ký tự đã đăng ký trước khi thêm giới hạn sẽ không đăng nhập được; chưa có chức năng đặt lại mật khẩu.
+- Đăng ký email đã tồn tại trả `409`, cho phép dò email đã đăng ký.
+- Access token chỉ bị thu hồi khi đổi role; logout không vô hiệu hóa access token đang còn hạn (tối đa 15 phút).
+- Kiểm tra stored XSS chỉ bao phủ tên/địa chỉ rạp; đây không phải penetration test.
+- Chưa kiểm chứng trên môi trường staging; Booking/Payment chưa được tích hợp.
+
+## D-09 — Security verification
+
+Run `npm run test:d09` and `npm run test:d09:integration` against a dedicated `cinema_test` database after migrations; the replay suite is also included in `test:integration`. Verify full regression and D-06 separately. See [D-09 security matrix](d09-security.md) and [evidence index](evidence/D-09/README.md). Local QA on 28/11/2026: 11/11 command groups PASS. See [QA report](evidence/D-09/01-local-qa-report.json). Final PR CI and real endpoint/cloud verification remain pending.
+
+## D-09 V2 — Current verification (2026-12-04)
+
+The current review candidate integrates main `457103764998ad9b32747b1a88afa608d3d72586`. The earlier verification sections are historical; this update supersedes their pending local-verification status.
+
+Independent tested source tree: `14b5afa2681a244e61c6c119a0c5418763d657b1`. Targeted D-09 36/36, Auth/CORS/Helmet 26/26, clean migrations (12), durable replay 1/1, backend lint and OpenAPI validation passed. Full GitHub CI on the pushed candidate remains a separate verification gate.
+
+Pinned C-06 compatibility tree: `ba045e0a0c26de4f3ed5f646940e6613679152b6` (PR #104 at `0def39cbcb7fc85447b174cffba9d78b39bd927e`). Actual signed Payment callback and simulator reconciliation 25/25 and cross-role unit tests 84/84 passed. The original combined Booking/Auth/Ticket/replay group was 20/30; C-04 passed 19/19 only after per-scenario app fixture isolation in a temporary copy. Default Booking quota 20/21 and D-08 policy checks 12/12 passed separately. The original failed runs are retained. No C-06 implementation is imported into the official candidate.
+
+Public Auth remains fail-closed in production except the existing exact POST logout policy; D-08 Preview continues to block private and internal routes. Production ingress attribution, distributed rate limiting, actual payment provider acceptance and latest cross-PR runtime acceptance remain pending. No new cloud deployment or reviewer approval is claimed.
+
+Evidence: [D-09 V2 verification](evidence/D-09/final-v2/README.md).
+
+## D-09 V4 — final integration candidate
+
+Main `92900f6` includes C-05/C-06. The full registered PostgreSQL suite, separate D-06 suite, all backend/frontend tests, correlation tests, migration upgrade, strict OpenAPI audit and Docker/D-08 smoke must pass on the exact staged V4 tree. Prior reports are historical. No V4 acceptance is claimed until evidence is collected and reviewed.
+
+
+## D-09 V4 — verified local integration (2026-12-05)
+
+The V4 local-verification gate above is complete on merge commit `595a63980beaf9c8844536892c80efa045812b91`, exact tree `0ffa377bdd96f202555ec3b8d3b29e30c7b2b857`. All 25 local QA groups passed. See [final integration evidence](evidence/D-09/final-integration/README.md) for results and limitations. Final HEAD CI, formal reviews and applicable cloud/deployment acceptance remain separate. Earlier reports are historical.
+### A-10 — Danh sách cụm rạp công khai
+
+- Mở `/cinemas` khi chưa đăng nhập và khi đăng nhập bằng tài khoản khách hàng, xem tên và địa chỉ rạp, rồi theo liên kết đến `/movies?cinemaId=<uuid>`.
+- Tìm theo tên hoặc địa chỉ, kiểm tra việc cắt khoảng trắng và về trang đầu, xóa từ khóa và phân trang đến hai đầu danh sách.
+- Kiểm tra trạng thái tải, lỗi và thử lại, danh sách trống, tìm kiếm không có kết quả và trang vượt phạm vi.
+- Dùng Tab và Enter để tìm kiếm và truy cập liên kết. Kiểm tra văn bản chứa HTML hiển thị nguyên dạng, giao diện không có nút quản trị và tên hoặc địa chỉ dài xuống dòng ở chiều rộng 360 px.
+
+Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đạt; `npx vitest run` 170/170 (thêm 16 test, trước là 154); `npm run build` thành công. Kiểm tra độ nhạy: đổi tên tham số `cinemaId` của liên kết hoặc bỏ việc về trang 1 khi tìm kiếm thì test tương ứng fail, đã khôi phục. Chạy với backend và PostgreSQL 17 thật (14 rạp, 2 trang) bằng Chrome headless: 29/31 kiểm tra đạt ở lần chạy đầu. Một kiểm tra lỗi do script đếm trước khi danh sách tải xong (kiểm tra lại đúng cách: đạt, 9 thẻ). Một kiểm tra lỗi thật nằm ngoài A-10: ô lọc "Cụm rạp" ở `/movies` chỉ có 10 rạp đầu, nên rạp từ thứ 11 trở đi hiển thị "Tất cả rạp" (code của Role B, issue follow-up #115). Chi tiết, ảnh 360/768/1280 và giới hạn: [docs/evidence/A-10](evidence/A-10/README.md).
+
+### A-13 — Flow 02 chạy trong unit test (không cần PostgreSQL)
+
+`backend/tests/auth.flow02.test.js` dùng cơ sở dữ liệu giả trong bộ nhớ để kiểm tra các trường hợp lỗi của Flow 02 mà trước đây chỉ có script tích hợp: mã sai (tài khoản vẫn chưa xác thực, mã đúng vẫn dùng được), mã hết hạn, mã đã dùng, email lạ trả cùng `INVALID_CODE` như mã sai, mã của tài khoản này không xác thực tài khoản khác, đăng nhập bị từ chối đến khi xác thực email, sai mật khẩu và email lạ trả cùng `UNAUTHORIZED`, và tài khoản chưa xác thực không lộ ra khi sai mật khẩu.
+
+Kết quả (local, Role A tự chạy, ngày 2026-12-06, trên `main` `b0d033c`): 8 test mới đạt. Kiểm tra độ nhạy: bỏ điều kiện hết hạn thì 1 test đỏ; đưa kiểm tra `EMAIL_NOT_VERIFIED` lên trước kiểm tra mật khẩu thì 1 test đỏ. Bỏ điều kiện `used: false` ở truy vấn mã **không** làm test đỏ vì bước cập nhật trong transaction (`where({ id, used: false })` phải trả 1 dòng) vẫn từ chối mã đã dùng; đây là lớp bảo vệ thứ hai, và lớp truy vấn đầu được phủ bởi script tích hợp. Không kiểm tra giới hạn tốc độ hay gửi email thật.
+
+### A-13 — Kiểm tra OpenAPI khớp với route của Core Service
+
+`backend/tests/openapi.contract.test.js` đọc mọi operation `/api/v1/*` trong `docs/openapi.yaml` (trừ `/api/v1/payments/*` của Payment Service và `/internal/v1/*`) rồi gọi vào ứng dụng thật bằng `supertest`. Operation nào rơi vào handler 404 "Không tìm thấy endpoint." (không có route hoặc sai method) thì test đỏ. Có một test đối chứng chứng minh cách dò phân biệt được route không tồn tại.
+
+Kết quả (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 test đạt; backend 314/314, lint sạch. Kiểm tra độ nhạy: đổi tên một đường dẫn trong OpenAPI thì test đỏ và nêu đúng `GET/POST /api/v1/cinemaz`. Khi viết test, nó phát hiện 3 operation có trong OpenAPI nhưng chưa có route. Sau khi C-08 (PR #129) merge, hai operation `GET /bookings/me` và `GET /bookings/{referenceCode}` đã có route và bị xóa khỏi `KNOWN_GAPS` (đúng cơ chế tự báo của test). Còn **1 operation chưa có route** (ghi trong `KNOWN_GAPS`, kèm lý do): `POST /bookings/{id}/cancel` (C-10, #120). Một mục trong danh sách mà bắt đầu hoạt động sẽ làm test đỏ để phải xóa khỏi danh sách.
+
+**Không kiểm tra:** schema request/response, mã trạng thái, tham số, và chiều ngược lại (route có trong code nhưng thiếu trong OpenAPI). Chỉ kiểm tra Core Service; Payment Service và `/internal/v1` chưa được kiểm tra.
+
+### A-11 / #111 — Khôi phục phiên
+
+- Cookie còn hiệu lực và UUID hợp lệ khôi phục phiên sau khi tải lại, kể cả với React StrictMode.
+- Thiếu UUID hoặc UUID không hợp lệ đưa ứng dụng về Guest ngay, không gọi API. UUID không hợp lệ bị xóa.
+- Cookie hết hạn, bị thu hồi hoặc lỗi tải hồ sơ khiến ứng dụng xóa UUID và trở về Guest mà không thử lại.
+- Đăng nhập trong lúc khôi phục ưu tiên phiên mới. Đăng xuất hủy kết quả khôi phục, xóa UUID và dọn bộ nhớ đệm truy vấn.
+- Khi làm mới định kỳ thất bại và phiên bị hủy, UUID cũng bị xóa.
+- Sau khi đăng nhập hoặc khôi phục, sessionStorage chỉ chứa UUID tài khoản và cả hai loại bộ nhớ trình duyệt đều không chứa access token.
+- Trang được bảo vệ hiển thị trạng thái chờ khi khôi phục. Nếu phiên hợp lệ, URL vẫn giữ nguyên. Nếu trở về Guest, trang đăng nhập nhận đường dẫn ban đầu qua `state.from`.
+
+Kết quả (local, ngày 2026-12-06): trên `main` `b0d033c` cộng mã khôi phục phiên, frontend lint đạt; `npx vitest run` 181/181 (thêm 11 test, trước là 170); `npm run build` thành công. Chạy với backend và PostgreSQL 17 thật bằng Chrome headless (trên `main` `92900f6` cộng mã khôi phục phiên, chưa chạy lại sau khi cập nhật `main`): 20/20 kiểm tra đạt, gồm reload giữ phiên với đúng một lần refresh, cookie hết hạn về Guest không lặp request, hai tab reload cùng lúc không làm hỏng chuỗi xoay vòng, và không có token trong `sessionStorage`/`localStorage`. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/session-recovery](evidence/A-11/session-recovery/README.md).

@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { replaceSeatsSchema } from '../src/modules/cinema/cinema.schema.js';
-import { bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
+import { authTestDatabase, bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
+import { createAuthDatabase } from './helpers/auth-database.js';
 
 function appWith(service) {
-  const app = createApp();
+  const app = createApp({ database: createAuthDatabase() });
   app.locals.jwtSecret = TEST_JWT_SECRET;
+  app.locals.db = authTestDatabase();
   app.set('cinemaService', service);
   return app;
 }
@@ -124,5 +126,47 @@ describe('cinema API contract', () => {
     const res = await request(appWith(service)).get('/api/v1/cinemas/not-a-uuid');
     expect(res.status).toBe(400);
     expect(service.getCinema).not.toHaveBeenCalled();
+  });
+});
+
+describe('cinema API with a fake database', () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+
+  function appWithDatabase(cinema) {
+    const authDatabase = createAuthDatabase();
+    const database = (table) => {
+      if (table === 'cinemas') return { where: () => ({ first: async () => cinema }) };
+      if (table === 'rooms') return { where: () => ({ count: () => ({ first: async () => ({ count: '1' }) }) }) };
+      return authDatabase(table);
+    };
+    const app = createApp({ database });
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    return app;
+  }
+
+  it('returns 404 for an unknown cinema', async () => {
+    const res = await request(appWithDatabase()).get(`/api/v1/cinemas/${id}`);
+    expect(res.status).toBe(404);
+    expect(res.body.error).toMatchObject({ code: 'RESOURCE_NOT_FOUND', details: null });
+  });
+
+  it('returns 409 when deleting a cinema with rooms', async () => {
+    const res = await request(appWithDatabase({ id }))
+      .delete(`/api/v1/cinemas/${id}`)
+      .set('Authorization', bearer({ role: 'admin' }));
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatchObject({ code: 'RESOURCE_IN_USE', details: null });
+  });
+
+  it('returns 400 when replacing seats with duplicate positions', async () => {
+    const res = await request(appWithDatabase())
+      .put(`/api/v1/rooms/${id}/seats`)
+      .set('Authorization', bearer({ role: 'admin' }))
+      .send({ seats: [{ rowLabel: 'A', seatNumber: 1 }, { rowLabel: 'A', seatNumber: 1 }] });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.details).toEqual(expect.arrayContaining([
+      expect.objectContaining({ field: 'seats.1' }),
+    ]));
   });
 });

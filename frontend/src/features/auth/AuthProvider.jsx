@@ -4,9 +4,35 @@ import { setAdminAccessToken } from '../admin/admin.api.js';
 import { authRequest, request } from './auth.api.js';
 
 const AuthContext = createContext(null);
+const sessionUserKey = 'cinema.session-user-id';
+// A plain regex keeps zod out of the eagerly loaded main chunk.
+const isUuid = (value) => typeof value === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);
+
+function readSessionUserId() {
+  try {
+    const userId = globalThis.sessionStorage.getItem(sessionUserKey);
+    if (isUuid(userId)) return userId;
+    if (userId !== null) globalThis.sessionStorage.removeItem(sessionUserKey);
+  } catch { /* storage is unavailable */ }
+  return null;
+}
+
+function writeSessionUserId(userId) {
+  try {
+    if (isUuid(userId)) globalThis.sessionStorage.setItem(sessionUserKey, userId);
+    else globalThis.sessionStorage.removeItem(sessionUserKey);
+  } catch { /* storage is unavailable */ }
+}
+
+function authorizationChanged(previous, current) {
+  const cinemas = (user) => [...(user.cinemaIds ?? (user.cinemaId ? [user.cinemaId] : []))].sort();
+  return previous.id !== current.id || previous.role !== current.role || JSON.stringify(cinemas(previous)) !== JSON.stringify(cinemas(current));
+}
 export function AuthProvider({ children }) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState(null);
+  const [restoreUserId, setRestoreUserId] = useState(readSessionUserId);
+  const restoreStarted = useRef(false);
   const version = useRef(0);
   const pending = useRef(Promise.resolve());
   const enqueue = useCallback((task) => {
@@ -15,6 +41,28 @@ export function AuthProvider({ children }) {
     pending.current = next.catch(() => {});
     return next;
   }, []);
+  useEffect(() => {
+    if (!restoreUserId || restoreStarted.current || version.current !== 0) return;
+    restoreStarted.current = true;
+    const attempt = version.current;
+    enqueue(async () => {
+      if (version.current !== attempt) return;
+      const tokens = await authRequest('/auth/refresh', undefined, restoreUserId);
+      if (version.current !== attempt) return;
+      const user = await request('/users/me', { token: tokens.accessToken });
+      if (version.current !== attempt) return;
+      setAdminAccessToken(tokens.accessToken);
+      writeSessionUserId(tokens.userId);
+      setSession({ ...tokens, user });
+      setRestoreUserId(null);
+    }).catch(() => {
+      if (version.current !== attempt) return;
+      writeSessionUserId(null);
+      setAdminAccessToken(null);
+      setRestoreUserId(null);
+    });
+  }, [enqueue, restoreUserId]);
+
   const login = useCallback((email, password) => {
     const attempt = ++version.current;
     return enqueue(async () => {
@@ -30,16 +78,26 @@ export function AuthProvider({ children }) {
         return;
       }
       setAdminAccessToken(tokens.accessToken);
+      writeSessionUserId(tokens.userId);
       setSession({ ...tokens, user });
+      setRestoreUserId(null);
+    }).catch((error) => {
+      if (restoreUserId && version.current === attempt) {
+        writeSessionUserId(null);
+        setRestoreUserId(null);
+      }
+      throw error;
     });
-  }, [enqueue]);
+  }, [enqueue, restoreUserId]);
   const logout = useCallback(() => {
     version.current += 1;
+    writeSessionUserId(null);
+    setRestoreUserId(null);
     setSession(null);
     setAdminAccessToken(null);
     queryClient.clear();
-    return enqueue(() => authRequest('/auth/logout', undefined, session?.userId));
-  }, [enqueue, queryClient, session]);
+    return enqueue(() => authRequest('/auth/logout', undefined, session?.userId ?? restoreUserId ?? undefined));
+  }, [enqueue, queryClient, session, restoreUserId]);
   useEffect(() => {
     if (!session?.accessToken) return undefined;
     const current = version.current;
@@ -49,16 +107,29 @@ export function AuthProvider({ children }) {
         if (version.current !== current) return;
         try {
           const tokens = await authRequest('/auth/refresh', undefined, session.userId);
+          const user = await request('/users/me', { token: tokens.accessToken });
           if (version.current !== current) return;
+          if (authorizationChanged(session.user, user)) {
+            await queryClient.cancelQueries();
+            if (version.current !== current) return;
+            queryClient.clear();
+          }
           setAdminAccessToken(tokens.accessToken);
-          setSession((previous) => previous ? { ...previous, ...tokens } : null);
+          writeSessionUserId(tokens.userId ?? session.userId);
+          setSession((previous) => previous ? { ...previous, ...tokens, user } : null);
         } catch {
-          if (version.current === current) { setAdminAccessToken(null); setSession(null); queryClient.clear(); }
+          if (version.current === current) {
+            writeSessionUserId(null);
+            setAdminAccessToken(null);
+            setSession(null);
+            queryClient.clear();
+          }
         }
       });
     }, delay);
     return () => clearTimeout(timer);
   }, [session, enqueue, queryClient]);
-  return <AuthContext.Provider value={{ user: session?.user || null, token: session?.accessToken || null, login, logout }}>{children}</AuthContext.Provider>;
+  const status = session ? 'authenticated' : restoreUserId ? 'restoring' : 'guest';
+  return <AuthContext.Provider value={{ user: session?.user || null, token: session?.accessToken || null, login, logout, status }}>{children}</AuthContext.Provider>;
 }
 export function useAuth() { return useContext(AuthContext); }

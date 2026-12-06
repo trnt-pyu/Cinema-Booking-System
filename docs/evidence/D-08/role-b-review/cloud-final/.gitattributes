@@ -1,0 +1,4 @@
+# Preserve the uploaded evidence bytes (including CRLF and UTF-16 logs).
+* -text
+*.txt -whitespace
+*.json -whitespace

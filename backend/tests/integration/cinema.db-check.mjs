@@ -13,8 +13,10 @@ if (!connection || new URL(connection).pathname !== '/cinema_test') {
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 4 } });
 const app = createApp({ database: db });
 app.locals.jwtSecret = TEST_JWT_SECRET;
-const admin = bearer({ role: 'admin' });
-const customer = bearer({ role: 'customer' });
+const adminId = randomUUID();
+const customerId = randomUUID();
+const admin = bearer({ userId: adminId, role: 'admin' });
+const customer = bearer({ userId: customerId, role: 'customer' });
 
 async function insertId(table, values) {
   const [row] = await db(table).insert(values).returning('id');
@@ -31,11 +33,19 @@ test('A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL', as
       if (ids.roomId) await db('seats').where({ room_id: ids.roomId }).del();
       if (ids.roomId) await db('rooms').where({ id: ids.roomId }).del();
       if (ids.cinemaId) await db('cinemas').where({ id: ids.cinemaId }).del();
+      await db('users').whereIn('id', [adminId, customerId]).del();
     } finally {
       await db.destroy();
     }
   });
 
+  await db('users').insert([adminId, customerId].map((id, index) => ({
+    id,
+    email: `${id}@example.test`,
+    password_hash: 'test',
+    role: index ? 'customer' : 'admin',
+    email_verified: true,
+  })));
   const unauthorized = await request(app).post('/api/v1/cinemas').send({ name: 'X', address: 'Y' });
   assert.equal(unauthorized.status, 401);
 

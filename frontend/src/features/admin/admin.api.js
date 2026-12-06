@@ -66,7 +66,7 @@ export const FALLBACK_ROOMS = [
 /**
  * Trích xuất lỗi chuẩn từ API phản hồi ({ error: { code, message } } hoặc { message })
  */
-async function parseErrorResponse(res) {
+export async function parseErrorResponse(res) {
   const err = await res.json().catch(() => ({}));
   const errMessage = err?.error?.message || err?.message || `HTTP ${res.status}`;
   const errCode = err?.error?.code || err?.code;

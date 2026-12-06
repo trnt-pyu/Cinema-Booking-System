@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { AppProviders } from './AppProviders.jsx';
 import { routes } from './router.jsx';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup(path) {
   return render(<AppProviders queryClient={new QueryClient()}><RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} /></AppProviders>);
 }
@@ -37,14 +37,15 @@ it('keeps a verified ticket and QR data between lazy routes and discards it on r
           },
     }),
   })));
+  // Lazy routes may resolve slowly under parallel Vitest workers.
   const user = userEvent.setup();
   const first = setup('/tickets');
-  await user.type(await screen.findByLabelText('Mã đặt vé'), 'ABC123');
+  await user.type(await screen.findByLabelText('Mã đặt vé', {}, { timeout: 5000 }), 'ABC123');
   await user.type(screen.getByLabelText('Email nhận vé'), 'test@example.test');
   await user.click(screen.getByRole('button', { name: 'Gửi mã xác minh' }));
-  await user.type(await screen.findByLabelText('Mã xác minh gồm 6 chữ số'), '123456');
+  await user.type(await screen.findByLabelText('Mã xác minh gồm 6 chữ số', {}, { timeout: 5000 }), '123456');
   await user.click(screen.getByRole('button', { name: 'Xác minh và xem vé' }));
-  expect(await screen.findByRole('heading', { name: 'Vé điện tử' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Vé điện tử' }, { timeout: 5000 })).toBeTruthy();
   expect(screen.getByText('ABC123')).toBeTruthy();
   expect(screen.getByText('Mai')).toBeTruthy();
   expect(screen.getByText(/Ghế:\s*A4/)).toBeTruthy();
@@ -52,7 +53,131 @@ it('keeps a verified ticket and QR data between lazy routes and discards it on r
   expect(qrImg.getAttribute('src')).toBe(qrDataUrl);
   first.unmount();
   setup('/tickets/detail');
-  expect(await screen.findByRole('heading', { name: 'Tra cứu vé điện tử' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Tra cứu vé điện tử' }, { timeout: 5000 })).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'Vé điện tử' })).toBeNull();
   expect(screen.queryByAltText('Mã QR cho ghế A4')).toBeNull();
+}, 20000);
+
+it('opens the real seat snapshot for the showtime selected on the movie page', async () => {
+  const movieId = '11111111-1111-4111-8111-111111111111';
+  const showtimeId = '22222222-2222-4222-8222-222222222222';
+  const fetchMock = vi.fn(async (url) => {
+    const path = String(url);
+    if (path.includes(`/showtimes/${showtimeId}/seats`)) {
+      return { ok: true, json: async () => ({ data: [
+        { seatId: 'seat-a1', rowLabel: 'A', seatNumber: 1, seatType: 'standard', status: 'available', amountVnd: 85000, couplePairId: null },
+      ] }) };
+    }
+    if (path.includes('/showtimes?')) {
+      return { ok: true, json: async () => ({ data: [{
+        id: showtimeId, cinemaId: 'cinema', cinemaName: 'Rạp thử', roomName: 'Phòng 1',
+        startsAt: new Date(Date.now() + 3_600_000).toISOString(),
+        endsAt: new Date(Date.now() + 7_200_000).toISOString(), prices: [],
+      }] }) };
+    }
+    if (path.includes(`/movies/${movieId}`)) {
+      return { ok: true, json: async () => ({ data: { id: movieId, title: 'Phim thử', status: 'now_showing' } }) };
+    }
+    return { ok: true, json: async () => ({ data: [] }) };
+  });
+
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  setup(`/movies/${movieId}`);
+
+  const slot = await screen.findByTestId(`showtime-slot-${showtimeId}`, {}, { timeout: 5000 });
+  expect(slot.disabled).toBe(false);
+  await user.click(slot);
+  const seat = await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ }, { timeout: 5000 });
+  expect(seat).toBeTruthy();
+  await user.click(seat);
+  expect(screen.getByRole('link', { name: 'Tiếp tục đặt vé' }).getAttribute('href'))
+    .toBe(`/booking/checkout?showtimeId=${showtimeId}&seatIds=seat-a1`);
+  expect(fetchMock).toHaveBeenCalledWith(
+    `/api/v1/showtimes/${showtimeId}/seats`,
+    expect.objectContaining({ cache: 'no-store' }),
+  );
+  expect(screen.getByText(/chưa giữ ghế hoặc tạo đơn đặt vé/)).toBeTruthy();
+}, 20000);
+
+it('keeps /booking/demo as a local selectable preview without starting checkout', async () => {
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  setup('/booking/demo?showtimeId=ignored');
+
+  expect(await screen.findByRole('heading', { name: 'Sơ đồ ghế mẫu' })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: /Ghế thường A1, Còn trống/ }));
+  expect(screen.getByText('A1')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Đặt vé xem phim' })).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('blocks started showtimes at render and click time and does not invent a price', async () => {
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  const movieId = '11111111-1111-4111-8111-111111111111';
+  const fetchMock = vi.fn(async (url) => {
+    const path = String(url);
+    if (path.includes('/showtimes?')) {
+      return { ok: true, json: async () => ({ data: [
+        { id: 'past', startsAt: new Date(now - 1).toISOString(), endsAt: new Date(now + 60000).toISOString(), prices: [] },
+        { id: 'boundary', startsAt: new Date(now).toISOString(), endsAt: new Date(now + 60000).toISOString(), prices: [] },
+        { id: 'future', startsAt: new Date(now + 10000).toISOString(), endsAt: new Date(now + 60000).toISOString(), prices: [] },
+        { id: 'zero', startsAt: new Date(now + 60000).toISOString(), endsAt: new Date(now + 120000).toISOString(), prices: [{ amountVnd: 0 }] },
+      ] }) };
+    }
+    if (path.includes(`/movies/${movieId}`)) {
+      return { ok: true, json: async () => ({ data: { id: movieId, title: 'Phim thử', status: 'now_showing' } }) };
+    }
+    return { ok: true, json: async () => ({ data: [] }) };
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  setup(`/movies/${movieId}`);
+
+  expect((await screen.findByTestId('showtime-slot-past')).disabled).toBe(true);
+  expect(screen.getByTestId('showtime-slot-boundary').disabled).toBe(true);
+  const future = screen.getByTestId('showtime-slot-future');
+  expect(future.disabled).toBe(false);
+  expect(within(future).getByText('Chưa có giá')).toBeTruthy();
+  expect(within(screen.getByTestId('showtime-slot-zero')).getByText(/Từ 0/)).toBeTruthy();
+  clock.mockReturnValue(now + 10000);
+  fireEvent.click(future);
+  expect(future.disabled).toBe(true);
+  expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/seats'))).toBe(false);
+});
+
+it.each(['guest', 'customer'])('opens the public cinema list through the lazy app route as a %s', async (role) => {
+  const email = 'customer@example.test';
+  const fetch = vi.fn(async (url) => {
+    if (url === '/api/v1/auth/login') {
+      return { ok: true, json: async () => ({ data: { accessToken: 'test-access', userId: 'customer', expiresIn: 900 } }) };
+    }
+    if (url === '/api/v1/users/me') {
+      return { ok: true, json: async () => ({ data: { id: 'customer', email, role: 'customer', emailVerified: true } }) };
+    }
+    return {
+      ok: true,
+      json: async () => ({
+        data: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Rạp công khai', address: 'Hà Nội' }],
+        pagination: { page: 1, limit: 10, total: 1, totalPages: 1 },
+      }),
+    };
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  if (role === 'customer') {
+    setup('/login');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Email'), email);
+    await user.type(screen.getByLabelText('Mật khẩu'), 'Password1');
+    await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+    await screen.findByRole('button', { name: 'Đăng xuất' });
+    await user.click(screen.getByRole('link', { name: 'Hệ thống cụm rạp' }));
+  } else {
+    setup('/cinemas');
+  }
+
+  expect(await screen.findByRole('heading', { name: 'Rạp công khai' })).toBeTruthy();
+  expect(screen.queryByText(/Trang mẫu/)).toBeNull();
 });

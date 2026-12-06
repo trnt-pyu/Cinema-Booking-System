@@ -13,6 +13,10 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
+      '/api/v1/payments': {
+        target: process.env.PAYMENT_API_PROXY_TARGET || 'http://localhost:3001',
+        changeOrigin: true,
+      },
       '/api': {
         target: process.env.API_PROXY_TARGET || 'http://localhost:3000',
         changeOrigin: true,

@@ -1,0 +1,5 @@
+Tested source tree: b6c1fc893e3ffec6cad8a4f58530b979d22fea80
+Main baseline: 8a71c8e488d95e05b7d4f27097045501177ff479
+Backend lint/unit/migrations/integration/D06: PASS
+Frontend lint/unit/build: PASS
+Disposable regression cleanup: PASS

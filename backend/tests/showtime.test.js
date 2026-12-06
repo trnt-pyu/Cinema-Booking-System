@@ -14,7 +14,8 @@ import {
 import { toShowtimeDto, toPriceDto } from '../src/modules/showtime/showtime.mapper.js';
 import { ShowtimeService } from '../src/modules/showtime/showtime.service.js';
 import { ShowtimeRepository } from '../src/modules/showtime/showtime.repository.js';
-import { TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
+import { authTestDatabase, TEST_JWT_SECRET, bearer } from './helpers/auth-token.js';
+import { createAuthDatabase } from './helpers/auth-database.js';
 
 const adminAuth = bearer({ role: 'admin' });
 
@@ -541,8 +542,9 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
     };
 
     const showtimeService = new ShowtimeService(mockRepo);
-    app = createApp();
+    app = createApp({ database: createAuthDatabase() });
     app.locals.jwtSecret = TEST_JWT_SECRET;
+    app.locals.db = authTestDatabase();
     app.set('showtimeService', showtimeService);
   });
 

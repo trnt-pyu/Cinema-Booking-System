@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createTicketQrCredential, hashTicketQr } from './ticket.crypto.js';
+import { createTicketQrCredential, createTicketManualCredential, hashTicketQr } from './ticket.crypto.js';
 import {
   CANCELLATION_INTENT_CHECKIN_BLOCKING_STATUSES,
   CANCELLATION_INTENT_STATUS,
@@ -220,7 +220,7 @@ export async function createCancellationIntent(
  * await database.transaction(trx => issueTicketsForConfirmedBooking(trx, bookingId));
  *
  * Lock the Booking row first to serialize concurrent issuance for one booking.
- * qrCode is returned ONLY for newly created tickets; existing token plaintext
+ * qrCode and manualCode are returned ONLY for newly created tickets; existing token plaintext
  * cannot be recovered from a hash. Never log the response or return it directly
  * through a public API. Deliver credentials securely after transaction commit.
  */
@@ -277,16 +277,18 @@ export async function issueTicketsForConfirmedBooking(trx, bookingId) {
         bookingSeatId: seat.bookingSeatId,
         status: oldTicket.status,
         qrCode: null,
+        manualCode: null,
         newlyIssued: false,
       });
       continue;
     }
 
-    const credential = createTicketQrCredential();
+    const credential = { ...createTicketQrCredential(), ...createTicketManualCredential() };
     const [ticket] = await trx('tickets').insert({
       booking_id: bookingId,
       booking_seat_id: seat.bookingSeatId,
       qr_token_hash: credential.qrTokenHash,
+      manual_code_hash: credential.manualCodeHash,
       status: 'valid',
     }).returning(['id', 'status']);
 
@@ -296,6 +298,7 @@ export async function issueTicketsForConfirmedBooking(trx, bookingId) {
       bookingSeatId: seat.bookingSeatId,
       status: ticket.status,
       qrCode: credential.qrCode,
+      manualCode: credential.manualCode,
       newlyIssued: true,
     });
   }
@@ -331,7 +334,7 @@ export async function verifyTicketQrToken(database, qrCode) {
 }
 
 /**
- * Rotate lost QR credentials. verifiedBookingId MUST come from a previously
+ * Rotate lost QR and manual credentials atomically. verifiedBookingId MUST come from a previously
  * authenticated/authorized server-side ownership check (not from user input).
  * This function does not itself authenticate the user; public endpoint belongs
  * to D-06 with RBAC/ownership checks and rate limits.
@@ -362,9 +365,9 @@ export async function rotateTicketQrForAuthorizedBooking(
     throw new TicketServiceError('TICKET_NOT_VALID', 'Cannot rotate a used or cancelled ticket');
   }
 
-  const credential = createTicketQrCredential();
+  const credential = { ...createTicketQrCredential(), ...createTicketManualCredential() };
   await trx('tickets')
     .where({ id: ticketId, booking_id: verifiedBookingId, status: 'valid' })
-    .update({ qr_token_hash: credential.qrTokenHash });
-  return { ticketId, qrCode: credential.qrCode };
+    .update({ qr_token_hash: credential.qrTokenHash, manual_code_hash: credential.manualCodeHash });
+  return { ticketId, qrCode: credential.qrCode, manualCode: credential.manualCode };
 }

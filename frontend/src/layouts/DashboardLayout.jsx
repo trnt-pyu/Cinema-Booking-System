@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../features/auth/AuthProvider.jsx';
+import { useQuery } from '@tanstack/react-query';
+import { allCinemas } from '../features/cinema/cinema.api.js';
+import { Select } from '@/components/ui/select.jsx';
 
 export function DashboardLayout() {
   const { user: authUser, logout } = useAuth();
@@ -8,7 +11,10 @@ export function DashboardLayout() {
   const signOut = async () => { try { await logout(); navigate('/login'); } catch { navigate('/login', { state: { logoutError: true } }); } };
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const currentRole = authUser?.role;
-  const assignedCinemaId = authUser?.cinemaId || null;
+  const [selectedCinemaId, setSelectedCinemaId] = useState('');
+  const assignedCinemas = authUser?.cinemaIds || (authUser?.cinemaId ? [authUser.cinemaId] : []);
+  const assignedCinemaId = assignedCinemas.includes(selectedCinemaId) ? selectedCinemaId : assignedCinemas[0] || null;
+  const { data: cinemas = [] } = useQuery({ queryKey: ['cinemas-all'], queryFn: allCinemas, enabled: currentRole === 'manager' });
   const location = useLocation();
 
   // Danh mục navigation phân nhóm theo module và vai trò
@@ -46,7 +52,7 @@ export function DashboardLayout() {
     {
       title: 'Vận Hành & Soát Vé (Role D)',
       items: [
-        { to: '/admin/checkin', label: 'Soát Vé Check-in', icon: '🔍', roles: ['admin', 'manager', 'staff'] },
+        { to: '/admin/checkin', label: 'Soát Vé Check-in', icon: '🔍', roles: ['manager', 'staff'] },
         { to: '/admin/system', label: 'Giám Sát Hệ Thống', icon: '🛡️', roles: ['admin'] },
       ],
     },
@@ -173,7 +179,7 @@ export function DashboardLayout() {
       {/* Main Content Viewport */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header Bar */}
-        <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-30">
+        <header className="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
           <div>
             <div className="text-xs text-slate-500 font-medium">Bảng Điều Khiển Quản Trị</div>
             <h1 className="text-lg font-bold text-slate-900">
@@ -182,11 +188,12 @@ export function DashboardLayout() {
           </div>
           <div className="flex items-center gap-3">
             {currentRole === 'manager' && (
-              <span className="text-xs bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-full font-medium">
-                {assignedCinemaId
-                  ? `Phạm vi cụm rạp: ${assignedCinemaId}`
-                  : 'Phạm vi cụm rạp: theo tài khoản Manager (JWT)'}
-              </span>
+              <div className="w-48">
+                <Select label="Rạp đang quản lý" value={assignedCinemaId || ''} onChange={(event) => setSelectedCinemaId(event.target.value)}>
+                  {!assignedCinemaId && <option value="">Chưa được phân công</option>}
+                  {assignedCinemas.map((id) => <option key={id} value={id}>{cinemas.find((cinema) => cinema.id === id)?.name || id}</option>)}
+                </Select>
+              </div>
             )}
             <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full font-medium border border-slate-200">
               Quyền: <strong className="uppercase">{currentRole}</strong>
@@ -196,7 +203,7 @@ export function DashboardLayout() {
 
         {/* Dynamic Page Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet context={{ currentRole, assignedCinemaId }} />
+          <Outlet key={`${currentRole}:${assignedCinemaId || ''}`} context={{ currentRole, assignedCinemaId, assignedCinemaIds: assignedCinemas }} />
         </main>
       </div>
     </div>

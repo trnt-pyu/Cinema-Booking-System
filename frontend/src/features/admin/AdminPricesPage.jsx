@@ -10,6 +10,7 @@ export function AdminPricesPage() {
   const context = useOutletContext() || {};
   const currentRole = context.currentRole || 'admin';
   const assignedCinemaId = context.assignedCinemaId || '';
+  const managerMissingScope = currentRole === 'manager' && !assignedCinemaId;
   const effectiveCinemaId = currentRole === 'manager' ? (assignedCinemaId || undefined) : undefined;
   const [editingShowtime, setEditingShowtime] = useState(null);
   const [standardPrice, setStandardPrice] = useState(90000);
@@ -26,6 +27,7 @@ export function AdminPricesPage() {
   const { data: showtimes = [], isLoading, isError: pricesFailed, error: pricesError } = useQuery({
     queryKey: ['admin-showtimes-prices', effectiveCinemaId],
     queryFn: () => getAdminShowtimes({ cinemaId: effectiveCinemaId }),
+    enabled: !managerMissingScope,
   });
 
   const mutation = useMutation({
@@ -75,6 +77,10 @@ export function AdminPricesPage() {
     });
   };
 
+  if (managerMissingScope) {
+    return <p role="status">Tài khoản quản lý chưa được phân công cụm rạp.</p>;
+  }
+
   return (
     <div className="space-y-6" data-testid="admin-prices-page">
       {pricesFailed && (
@@ -97,7 +103,7 @@ export function AdminPricesPage() {
           <h2 className="text-xl font-bold text-slate-900">Quản Lý Bảng Giá Vé Theo Loại Ghế</h2>
         </div>
         <p className="text-xs text-slate-500 mt-1">
-          Theo dõi và tùy chỉnh giá vé từng suất chiếu cho 3 phân hạng: Ghế Thường (`standard`), Ghế VIP (`vip`), Ghế Đôi (`couple`).
+          Theo dõi và tùy chỉnh giá vé từng suất chiếu cho 3 phân hạng: Ghế Thường (standard), Ghế VIP (vip), Ghế Đôi (couple).
         </p>
       </div>
 

@@ -1,0 +1,8 @@
+UTC: 2026-11-29T12:44:53.778Z
+HEAD: a7990c439e70173aa34868ebea44b966519266b4
+Read-only check of existing cloud preview; deployed SHA not independently established by HTTP. No redeploy.
+STOP: /: unexpected HTTP status
+
+503 !== 200
+
+STOP: Evidence exists: 18-cloud-preview-readonly.txt; use a fresh directory or archive old report first

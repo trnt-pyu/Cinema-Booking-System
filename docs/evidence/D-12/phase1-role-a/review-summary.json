@@ -1,0 +1,24 @@
+{
+  "result": "PASS",
+  "branch": "feat/D-12-phase1-main-based-20261206012551-7d157715",
+  "baseline": "ebeccc8fa4ee1bad9e30117d08eab96a5b41ed08",
+  "originalTestedSource": "36bd88ff7e4c9ece94543235ae64729f8955a591",
+  "priorReviewHead": "b14e174f74cf16fae96da213e94c716c1735d659",
+  "reviewTestedCommit": "87a30ab3fd5cdbf1013bc7ebd7b737d81062a693",
+  "sourceSha256": "85d73f47b9e8f3c58bc98c2930d7f81b9ab6a019a9fb725e7113421858daef4f",
+  "qaGates": 13,
+  "scopedHistoryScan": {
+    "commits": 5,
+    "fileVersions": 43,
+    "patternMatches": 0,
+    "scope": "D12 PR commit range, common credential patterns only"
+  },
+  "runtimeReview": {
+    "httpAssertions": 17,
+    "keyIsolation": "PASS",
+    "logCanaries": "PASS",
+    "bundleFiles": 38,
+    "scope": "isolated development/CI"
+  },
+  "limits": "Not a comprehensive repository history audit or cloud/production acceptance; current CI and cross-role review pending."
+}

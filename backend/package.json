@@ -9,14 +9,21 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "dev:payment": "node --watch src/payment-server.js",
+    "start:payment": "node src/payment-server.js",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:ci": "vitest run",
-    "test:integration": "node --test tests/integration/booking.constraints-check.mjs tests/integration/cancellation.intent-check.mjs tests/integration/ticket.db-check.mjs tests/integration/ticket.issuance-check.mjs tests/integration/showtime.concurrency-check.mjs tests/integration/auth.db-check.mjs tests/integration/auth.rollback-check.mjs tests/integration/auth.security-check.mjs tests/integration/cinema.db-check.mjs",
+    "test:ci": "vitest run && npm run test:d11",
+    "test:d11": "node --test tests/d11-delivery.native.mjs",
+    "test:d11:integration": "node --test tests/integration/d11-delivery-check.mjs",
+    "test:coverage": "vitest run --coverage --coverage.provider=v8 --coverage.include=\"src/**/*.js\" --coverage.exclude=\"src/server.js\"",
+    "test:integration": "node --test tests/integration/booking.constraints-check.mjs tests/integration/booking.hold-check.mjs tests/integration/booking.seats-check.mjs tests/integration/booking.creation-check.mjs tests/integration/booking.history-check.mjs tests/integration/cancellation.intent-check.mjs tests/integration/ticket.db-check.mjs tests/integration/ticket.issuance-check.mjs tests/integration/showtime.concurrency-check.mjs tests/integration/movie.filter-check.mjs tests/integration/seat-map.api-check.mjs tests/integration/auth.db-check.mjs tests/integration/auth.rollback-check.mjs tests/integration/auth.security-check.mjs tests/integration/cinema.db-check.mjs tests/integration/a07.rbac-check.mjs tests/integration/a07.scope-check.mjs tests/integration/a07-d07.combined-check.mjs tests/integration/a08.security-check.mjs tests/integration/ticket.checkin-check.mjs tests/integration/payment.confirmation-check.mjs tests/integration/payment.process-check.mjs tests/integration/d09-replay-check.mjs tests/integration/s03.core-flow-check.mjs tests/integration/s05.idor-check.mjs",
     "test:d06:integration": "node --test tests/integration/ticket.lookup-check.mjs",
     "db:migrate": "knex migrate:latest --knexfile knexfile.cjs",
     "db:rollback": "knex migrate:rollback --knexfile knexfile.cjs",
-    "db:seed": "knex seed:run --knexfile knexfile.cjs"
+    "db:seed": "knex seed:run --knexfile knexfile.cjs",
+    "test:d09": "vitest run tests/d09-integration.test.js tests/d09-security.test.js tests/d09-hmac.test.js tests/d09-proxy.test.js tests/d09-review-v2.test.js tests/d09-review-v3.test.js tests/d09-correlation.test.js",
+    "test:d09:integration": "node --test tests/integration/d09-replay-check.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -27,10 +34,13 @@
     "knex": "^3.0.0",
     "nodemailer": "^10.6.1",
     "pg": "^8.0.0",
+    "pino": "10.4.0",
+    "pino-http": "11.0.0",
     "qrcode": "^1.5.4",
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9.0.0",
     "supertest": "^7.0.0",
     "vitest": "^4.0.0"
