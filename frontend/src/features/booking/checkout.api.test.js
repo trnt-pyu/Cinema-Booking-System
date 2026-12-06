@@ -69,7 +69,7 @@ describe('checkout API adapter', () => {
     };
     const fetchMock = vi.fn().mockResolvedValue(response({ data: [seat] }));
     vi.stubGlobal('fetch', fetchMock);
-    const controller = new AbortController();
+    const controller = new globalThis.AbortController();
 
     await getShowtimeSeats('showtime-1', controller.signal);
 
