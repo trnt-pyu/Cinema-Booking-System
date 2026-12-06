@@ -229,6 +229,29 @@ S-03 chỉ được đánh dấu Done khi toàn bộ Acceptance Criteria trong I
 
 ---
 
+## 8. S-05 – Role A: Object-level authorization (IDOR)
+
+**Issue:** #47 | **Test:** `backend/tests/integration/s05.idor-check.mjs` (PostgreSQL, fixture trong transaction rồi rollback)
+
+Phạm vi trên `main` `4571037`. Danh tính và phạm vi rạp của người gọi chỉ lấy từ token đã xác thực cùng database, không lấy từ id do người gọi gửi lên.
+
+| Kịch bản | Kỳ vọng |
+| --- | --- |
+| `GET /users/me` kèm `?id`, `?userId`, `X-User-Id`, `X-User-Role`, `X-Cinema-Id` của người khác | Vẫn trả hồ sơ của chủ token, role từ database; không lộ `password_hash` |
+| Token có role cao hơn role trong database (giả admin hoặc manager) | 401 (middleware so role với database ở mỗi request) |
+| Token của user không còn tồn tại | 401 |
+| Manager, Staff, Customer sửa hoặc xóa Cinema/Room/Seat, kể cả của chính rạp được phân công | 403 và dữ liệu không đổi |
+| Manager sửa Showtime hoặc xem Report của rạp khác, kể cả khi viết hoa UUID | 403 và dữ liệu không đổi |
+| Manager chuyển Showtime của mình sang phòng của rạp khác | 403, `room_id` không đổi |
+
+Kiểm tra độ nhạy của test: tạm bỏ quyền admin của `PATCH /rooms/:id` thì test fail ở case Manager; đã khôi phục file. Kết quả: PostgreSQL integration 41/41, backend unit 246/246, lint đạt.
+
+Chạy lại ngày 2026-12-06 sau khi gộp `main` `b0d033c` (Role A tự chạy, chưa có reviewer chạy lại): backend lint sạch, unit 302/302, `npm run test:integration` trên PostgreSQL 17 tạm 100/100 đạt (có biến môi trường như CI). Lần gộp này không thêm kiểm tra IDOR cho route Booking/Payment mới trên `main` (xem "Chưa thuộc phạm vi").
+
+**Chưa thuộc phạm vi:** quyền sở hữu Booking/Ticket của Customer (route chưa có trên `main`, thuộc S-04); giới hạn tốc độ, CORS, kiểm tra Origin ở #98; HMAC ở #104.
+
+---
+
 ## D-04 â€“ Automated CI & PostgreSQL Integration Verification
 
 GitHub Issue: #36. The source of truth is `.github/workflows/ci.yml`, `.github/workflows/compose.yml` and `docs/ci-debugging.md`.
