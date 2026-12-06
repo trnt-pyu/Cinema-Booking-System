@@ -487,6 +487,10 @@ Kết quả (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 t
 
 Kết quả (local, ngày 2026-12-06): trên `main` `b0d033c` cộng mã khôi phục phiên, frontend lint đạt; `npx vitest run` 181/181 (thêm 11 test, trước là 170); `npm run build` thành công. Chạy với backend và PostgreSQL 17 thật bằng Chrome headless (trên `main` `92900f6` cộng mã khôi phục phiên, chưa chạy lại sau khi cập nhật `main`): 20/20 kiểm tra đạt, gồm reload giữ phiên với đúng một lần refresh, cookie hết hạn về Guest không lặp request, hai tab reload cùng lúc không làm hỏng chuỗi xoay vòng, và không có token trong `sessionStorage`/`localStorage`. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/session-recovery](evidence/A-11/session-recovery/README.md).
 
+## Thông báo "tài khoản đã tồn tại" (#110, P2)
+
+Email thông báo cho tài khoản đã xác thực được gửi **sau khi** transaction nhả khoá dòng `users`, nên độ trễ SMTP không giữ khoá. Mỗi người nhận nhận tối đa 3 thông báo trong 15 phút (cùng mức với mã xác thực); các lần đăng ký sau vẫn nhận cùng phản hồi `accepted`. Bộ đếm nằm trong bộ nhớ của tiến trình, nên mất khi khởi động lại và không chia sẻ giữa nhiều instance. Email chứa mã OTP vẫn gửi trong transaction để lỗi SMTP rollback toàn bộ (Role D xác nhận). Test: `auth.service.test.js` (thứ tự nhả khoá và giới hạn theo người nhận; bỏ giới hạn thì 1 test đỏ).
+
 ## Xác thực email sau khi đăng ký lại
 
 Trước đây, người khác có thể đăng ký lại email khách hàng chưa xác thực bằng mật khẩu của họ. Khi chủ email nhập mã mới, tài khoản được kích hoạt với mật khẩu của người đăng ký lại.

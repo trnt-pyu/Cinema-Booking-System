@@ -127,18 +127,28 @@ export function createAuthService(database, options = {}) {
     }
   }
 
+  // At most VERIFICATION_EMAIL_LIMIT account-exists notices per recipient per code lifetime, so register cannot mail-bomb a victim.
+  // shortcut: in-memory per process, resets on restart and is not shared across instances; move to a table when Core runs more than one instance.
+  const noticeLog = new Map();
+  function takeNoticeSlot(email, now = Date.now()) {
+    for (const [key, times] of noticeLog) {
+      if (times.every((time) => now - time >= VERIFICATION_CODE_TTL_MS)) noticeLog.delete(key);
+    }
+    const recent = (noticeLog.get(email) || []).filter((time) => now - time < VERIFICATION_CODE_TTL_MS);
+    if (recent.length >= VERIFICATION_EMAIL_LIMIT) return false;
+    noticeLog.set(email, [...recent, now]);
+    return true;
+  }
+
   // Serialize replacements and verification on the user row before touching tokens.
   async function answerExistingAccount({ email, passwordHash }) {
+    let sendNotice = false;
     try {
       await database.transaction(async (trx) => {
         const user = await trx('users').where({ email }).forUpdate().first('id', 'email_verified', 'role');
         if (!user) return;
         if (user.email_verified) {
-          try {
-            await sendAccountExistsNotice?.({ email });
-          } catch (error) {
-            throw new NotificationUnavailableError(error);
-          }
+          sendNotice = true; // sent after the row lock is released, so SMTP latency never holds it
           return;
         }
         // Public sign-up must never touch credentials of an admin-created Staff/Manager/Admin account.
@@ -164,6 +174,13 @@ export function createAuthService(database, options = {}) {
     } catch (error) {
       if (error?.code === 'NOTIFICATION_UNAVAILABLE') return { error: 'NOTIFICATION_UNAVAILABLE' };
       throw error;
+    }
+    if (sendNotice && takeNoticeSlot(email)) {
+      try {
+        await sendAccountExistsNotice?.({ email });
+      } catch {
+        return { error: 'NOTIFICATION_UNAVAILABLE' };
+      }
     }
     return { accepted: true };
   }

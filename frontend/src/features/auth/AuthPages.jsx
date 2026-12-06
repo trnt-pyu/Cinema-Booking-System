@@ -169,6 +169,15 @@ export function AuthForm({ mode }) {
           {isSubmitting ? "Đang xử lý…" : title}
         </Button>
       </form>
+      {mode === "verify" && (
+        <p className="mt-4 text-sm text-slate-600">
+          Không xác thực được? Khách hàng hãy{" "}
+          <Link className="text-blue-700 underline" to="/register">
+            đăng ký lại
+          </Link>{" "}
+          để nhận mã mới. Tài khoản Staff, Manager, Admin liên hệ Admin để được hỗ trợ.
+        </p>
+      )}
       <p className="mt-5 text-sm text-slate-600">
         {mode === "login" ? (
           <>

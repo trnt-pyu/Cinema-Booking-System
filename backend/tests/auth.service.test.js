@@ -142,6 +142,41 @@ describe('authentication service', () => {
       expect(state.user.password_hash).toBe('original-hash');
     });
 
+    it('sends the notice only after the user row lock is released', async () => {
+      const { database } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: true });
+      const run = database.transaction;
+      let open = false;
+      database.transaction = async (callback) => {
+        open = true;
+        try { return await run(callback); } finally { open = false; }
+      };
+      const openDuringNotice = [];
+      const service = createAuthService(database, {
+        ...options,
+        sendVerificationCode: async () => {},
+        sendAccountExistsNotice: async () => openDuringNotice.push(open),
+      });
+
+      await service.register(input);
+      expect(openDuringNotice).toEqual([false]);
+    });
+
+    it('caps notices per recipient while every attempt still gets the same answer', async () => {
+      const { database } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: true });
+      const notices = [];
+      const service = createAuthService(database, {
+        ...options,
+        sendVerificationCode: async () => {},
+        sendAccountExistsNotice: async (p) => notices.push(p),
+      });
+
+      for (let i = 0; i < 5; i += 1) {
+        await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      }
+      expect(notices).toHaveLength(3);
+      await expect(service.register({ ...input, email: 'other@example.com' })).resolves.toEqual({ accepted: true });
+    });
+
     it('replaces the unverified password and invalidates older codes when sending a fresh code', async () => {
       const oldToken = { used: false, code_hash: 'old-code-hash' };
       const { database, state } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: false }, [oldToken]);

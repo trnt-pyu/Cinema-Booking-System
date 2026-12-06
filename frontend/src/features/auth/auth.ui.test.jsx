@@ -59,6 +59,11 @@ describe('authentication UI', () => {
     expect(screen.queryByText(/đã được đăng ký/)).toBeNull();
     expect(fetch).toHaveBeenCalledOnce();
   });
+  it('tells a customer to register again and staff to contact an admin when verification fails', () => {
+    setup('/verify-email');
+    expect(screen.getByRole('link', { name: 'đăng ký lại' }).getAttribute('href')).toBe('/register');
+    expect(screen.getByText(/Staff, Manager, Admin liên hệ Admin/)).toBeTruthy();
+  });
   it('requires a password for email verification and sends it with the code', async () => {
     const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ data: { emailVerified: true } }) }));
     vi.stubGlobal('fetch', fetch);
