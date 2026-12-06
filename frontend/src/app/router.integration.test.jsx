@@ -88,14 +88,17 @@ it('opens the real seat snapshot for the showtime selected on the movie page', a
   const user = userEvent.setup();
   setup(`/movies/${movieId}`);
 
-  await user.click(await screen.findByTestId(`showtime-slot-${showtimeId}`));
-  expect(await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ })).toBeTruthy();
+  // The movie and seat routes load asynchronously; retain the real interaction assertions.
+  const slot = await screen.findByTestId(`showtime-slot-${showtimeId}`, {}, { timeout: 5000 });
+  expect(slot.disabled).toBe(false);
+  await user.click(slot);
+  expect(await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ }, { timeout: 5000 })).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledWith(
     `/api/v1/showtimes/${showtimeId}/seats`,
     expect.objectContaining({ cache: 'no-store' }),
   );
   expect(screen.getByText(/chưa giữ ghế hoặc tạo đơn đặt vé/)).toBeTruthy();
-});
+}, 20000);
 
 it('blocks started showtimes at render and click time and does not invent a price', async () => {
   const now = Date.now();

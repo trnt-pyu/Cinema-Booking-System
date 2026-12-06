@@ -155,3 +155,7 @@ Frontend được xây dựng bằng **React 19 SPA** với **React Router 8** v
 Chi tiết kiến trúc frontend: [frontend-architecture.md](frontend-architecture.md)
 
 Trang chia sẻ phim công khai được Express dựng riêng bằng HTML phía máy chủ. [Thiết kế trang chia sẻ phim](share-page.md).
+
+## D-09 — integrated security layer (V4 candidate)
+
+Core and Payment use shared Pino metadata allowlists, exact-origin CORS, Helmet and bounded per-process IP quotas. Core mounts C-06 signed callback routes before its JSON parser. Each HTTP request retains a server-generated local ID. Payment sends its generated request ID with an optional domain-separated HMAC proof bound to the existing signed envelope; Core logs `parentReqId` only after API-key, envelope and proof verification. This metadata does not change replay or business authorization. SMTP notification functions are local modules; a separate Notification HTTP receiver is not mounted in this baseline. Final QA and review are pending.

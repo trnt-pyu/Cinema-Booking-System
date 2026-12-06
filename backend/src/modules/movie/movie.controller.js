@@ -1,3 +1,4 @@
+import { logModuleError } from '../../config/security-logger.js';
 import {
   listMoviesQuerySchema,
   searchMoviesQuerySchema,
@@ -157,4 +158,3 @@ export async function deleteMovieHandler(req, res) {
     return handleError(res, error);
   }
 }
-import { logModuleError } from '../../config/security-logger.js';

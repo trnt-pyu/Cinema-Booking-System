@@ -1,0 +1,59 @@
+UTC: 2026-12-04T07:28:45.137Z
+Previous candidate tree: 3d38f133967c4f9c4e5f29a5e0093b804a215880
+Previous setup: d09-v2-prepare-046698ecdd1d.txt
+Failed QA: d09-v2-qa-bf43c8976653.txt
+Main: 457103764998ad9b32747b1a88afa608d3d72586
+Original PR: 5251c7cb09be8da8974e4efdc032536e2b57ed29
+C06 pinned: 0def39cbcb7fc85447b174cffba9d78b39bd927e
+Candidate tree: 14b5afa2681a244e61c6c119a0c5418763d657b1
+backend/src/app.js                    | 20 ++++++++++----------
+ backend/src/config/security-logger.js | 23 +++++++++++++++++++++--
+ backend/tests/d09-review-v2.test.js   | 22 +++++++++++++++++++++-
+ 3 files changed, 52 insertions(+), 13 deletions(-)
+PASS: Route-template repair staged; existing assertion preserved.
+PASS: PR98 V2 candidate prepared. No branch commit, push or deploy.
+C06 probe synthetic object: 221a4167739c1ac4d12afed1056b472b7cdf36cb
+C06 probe exit: 1
+b482c6abc6b2df4ab846f8dbe32349d2f969b7be
+100644 558b22c84dda5fc9e801fd3c7ba298487eaa894a 2	backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+100644 246b2ab3b6808ad5d58a224e89701c927efadbf2 3	backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+100644 10c27c55de33910737287d061d6934433ea7df66 1	backend/package.json
+100644 9987a784e90a049537be89c5ab408a5a7ee0ae30 2	backend/package.json
+100644 b563d238de245ff040d809b74da6d1e2431e1ee5 3	backend/package.json
+100644 c06e35f86a09d7c468d0ad3e27a6d8b74c02f5fe 1	backend/src/app.js
+100644 cda4bb82939d902a1de454ecc9cf4e7d62d5eddc 2	backend/src/app.js
+100644 a8d144bbc67760e57168ceed539d7b489dffee87 3	backend/src/app.js
+100644 aa798b4184d7349beb12a2fa5572cd647c0058da 1	backend/src/middleware/auth.middleware.js
+100644 68e0444405f01c5dc24d5465a9b91449d7588120 2	backend/src/middleware/auth.middleware.js
+100644 8fc4c315f162aa0eb3f02027f9dee24ea0b14630 3	backend/src/middleware/auth.middleware.js
+100644 bf4b6575b525983f42693a1395cabd6b678aff6b 2	backend/src/security/internal-security.js
+100644 63d7b7e4a9a40858ad5c48700162d934f0493c52 3	backend/src/security/internal-security.js
+100644 e7eeced2f643076485189b1d0961eb16f31c73bd 1	docs/deployment.md
+100644 4427d1fbb7bb79209d15cb83b62d04502c717d7c 2	docs/deployment.md
+100644 e173a62e669c0e57c2a4512c69404dbfd78e5382 3	docs/deployment.md
+100644 b00b4cf6fe34f0569a90faaf7d4f2d5af23bd6e1 1	docs/testing.md
+100644 f7f9a66f084b4c03f081a155af48a06cb44cbb24 2	docs/testing.md
+100644 1494230f32761bcf7c3fac2fd9a9b428f4461b26 3	docs/testing.md
+
+Auto-merging backend/.env.example
+Auto-merging backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+CONFLICT (add/add): Merge conflict in backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs
+Auto-merging backend/package.json
+CONFLICT (content): Merge conflict in backend/package.json
+Auto-merging backend/src/app.js
+CONFLICT (content): Merge conflict in backend/src/app.js
+Auto-merging backend/src/middleware/auth.middleware.js
+CONFLICT (content): Merge conflict in backend/src/middleware/auth.middleware.js
+Auto-merging backend/src/security/internal-security.js
+CONFLICT (add/add): Merge conflict in backend/src/security/internal-security.js
+Auto-merging backend/tests/auth.security.test.js
+Auto-merging backend/tests/cinema.test.js
+Auto-merging docs/api-contract.md
+Auto-merging docs/architecture.md
+Auto-merging docs/deployment.md
+CONFLICT (content): Merge conflict in docs/deployment.md
+Auto-merging docs/openapi.yaml
+Auto-merging docs/testing.md
+CONFLICT (content): Merge conflict in docs/testing.md
+
+C06 runtime compatibility pending; no branch updated.

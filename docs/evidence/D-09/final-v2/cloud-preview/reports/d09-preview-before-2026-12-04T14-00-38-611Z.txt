@@ -1,0 +1,6 @@
+D09 Preview before 2026-12-04T14:00:38.611Z
+Local/remote PR98 HEAD: 5bd548ffc34817b50ac113d5a4a34a5d0a1f6454
+Target origin: https://cinema-booking-staging.onrender.com
+HTTP does not attest deployed SHA; dashboard evidence required.
+Public movie page count: 6; SHA256: 8df41fdd6e0c11e1bb27f5ed1115f9a86b1e796e6fcba4bc7e08e0a7b11aa5bd
+PASS: predeploy public catalog baseline (not full database).
