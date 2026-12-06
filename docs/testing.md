@@ -229,6 +229,29 @@ S-03 chỉ được đánh dấu Done khi toàn bộ Acceptance Criteria trong I
 
 ---
 
+## 8. S-05 – Role A: Object-level authorization (IDOR)
+
+**Issue:** #47 | **Test:** `backend/tests/integration/s05.idor-check.mjs` (PostgreSQL, fixture trong transaction rồi rollback)
+
+Phạm vi trên `main` `4571037`. Danh tính và phạm vi rạp của người gọi chỉ lấy từ token đã xác thực cùng database, không lấy từ id do người gọi gửi lên.
+
+| Kịch bản | Kỳ vọng |
+| --- | --- |
+| `GET /users/me` kèm `?id`, `?userId`, `X-User-Id`, `X-User-Role`, `X-Cinema-Id` của người khác | Vẫn trả hồ sơ của chủ token, role từ database; không lộ `password_hash` |
+| Token có role cao hơn role trong database (giả admin hoặc manager) | 401 (middleware so role với database ở mỗi request) |
+| Token của user không còn tồn tại | 401 |
+| Manager, Staff, Customer sửa hoặc xóa Cinema/Room/Seat, kể cả của chính rạp được phân công | 403 và dữ liệu không đổi |
+| Manager sửa Showtime hoặc xem Report của rạp khác, kể cả khi viết hoa UUID | 403 và dữ liệu không đổi |
+| Manager chuyển Showtime của mình sang phòng của rạp khác | 403, `room_id` không đổi |
+
+Kiểm tra độ nhạy của test: tạm bỏ quyền admin của `PATCH /rooms/:id` thì test fail ở case Manager; đã khôi phục file. Kết quả: PostgreSQL integration 41/41, backend unit 246/246, lint đạt.
+
+Chạy lại ngày 2026-12-06 sau khi gộp `main` `b0d033c` (Role A tự chạy, chưa có reviewer chạy lại): backend lint sạch, unit 302/302, `npm run test:integration` trên PostgreSQL 17 tạm 100/100 đạt (có biến môi trường như CI). Lần gộp này không thêm kiểm tra IDOR cho route Booking/Payment mới trên `main` (xem "Chưa thuộc phạm vi").
+
+**Chưa thuộc phạm vi:** quyền sở hữu Booking/Ticket của Customer (route chưa có trên `main`, thuộc S-04); giới hạn tốc độ, CORS, kiểm tra Origin ở #98; HMAC ở #104.
+
+---
+
 ## D-04 â€“ Automated CI & PostgreSQL Integration Verification
 
 GitHub Issue: #36. The source of truth is `.github/workflows/ci.yml`, `.github/workflows/compose.yml` and `docs/ci-debugging.md`.
@@ -427,6 +450,20 @@ The V4 local-verification gate above is complete on merge commit `595a63980beaf9
 - Dùng Tab và Enter để tìm kiếm và truy cập liên kết. Kiểm tra văn bản chứa HTML hiển thị nguyên dạng, giao diện không có nút quản trị và tên hoặc địa chỉ dài xuống dòng ở chiều rộng 360 px.
 
 Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đạt; `npx vitest run` 170/170 (thêm 16 test, trước là 154); `npm run build` thành công. Kiểm tra độ nhạy: đổi tên tham số `cinemaId` của liên kết hoặc bỏ việc về trang 1 khi tìm kiếm thì test tương ứng fail, đã khôi phục. Chạy với backend và PostgreSQL 17 thật (14 rạp, 2 trang) bằng Chrome headless: 29/31 kiểm tra đạt ở lần chạy đầu. Một kiểm tra lỗi do script đếm trước khi danh sách tải xong (kiểm tra lại đúng cách: đạt, 9 thẻ). Một kiểm tra lỗi thật nằm ngoài A-10: ô lọc "Cụm rạp" ở `/movies` chỉ có 10 rạp đầu, nên rạp từ thứ 11 trở đi hiển thị "Tất cả rạp" (code của Role B, issue follow-up #115). Chi tiết, ảnh 360/768/1280 và giới hạn: [docs/evidence/A-10](evidence/A-10/README.md).
+
+### A-13 — Flow 02 chạy trong unit test (không cần PostgreSQL)
+
+`backend/tests/auth.flow02.test.js` dùng cơ sở dữ liệu giả trong bộ nhớ để kiểm tra các trường hợp lỗi của Flow 02 mà trước đây chỉ có script tích hợp: mã sai (tài khoản vẫn chưa xác thực, mã đúng vẫn dùng được), mã hết hạn, mã đã dùng, email lạ trả cùng `INVALID_CODE` như mã sai, mã của tài khoản này không xác thực tài khoản khác, đăng nhập bị từ chối đến khi xác thực email, sai mật khẩu và email lạ trả cùng `UNAUTHORIZED`, và tài khoản chưa xác thực không lộ ra khi sai mật khẩu.
+
+Kết quả (local, Role A tự chạy, ngày 2026-12-06, trên `main` `b0d033c`): 8 test mới đạt. Kiểm tra độ nhạy: bỏ điều kiện hết hạn thì 1 test đỏ; đưa kiểm tra `EMAIL_NOT_VERIFIED` lên trước kiểm tra mật khẩu thì 1 test đỏ. Bỏ điều kiện `used: false` ở truy vấn mã **không** làm test đỏ vì bước cập nhật trong transaction (`where({ id, used: false })` phải trả 1 dòng) vẫn từ chối mã đã dùng; đây là lớp bảo vệ thứ hai, và lớp truy vấn đầu được phủ bởi script tích hợp. Không kiểm tra giới hạn tốc độ hay gửi email thật.
+
+### A-13 — Kiểm tra OpenAPI khớp với route của Core Service
+
+`backend/tests/openapi.contract.test.js` đọc mọi operation `/api/v1/*` trong `docs/openapi.yaml` (trừ `/api/v1/payments/*` của Payment Service và `/internal/v1/*`) rồi gọi vào ứng dụng thật bằng `supertest`. Operation nào rơi vào handler 404 "Không tìm thấy endpoint." (không có route hoặc sai method) thì test đỏ. Có một test đối chứng chứng minh cách dò phân biệt được route không tồn tại.
+
+Kết quả (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 test đạt; backend 314/314, lint sạch. Kiểm tra độ nhạy: đổi tên một đường dẫn trong OpenAPI thì test đỏ và nêu đúng `GET/POST /api/v1/cinemaz`. Khi viết test, nó phát hiện 3 operation có trong OpenAPI nhưng chưa có route. Sau khi C-08 (PR #129) merge, hai operation `GET /bookings/me` và `GET /bookings/{referenceCode}` đã có route và bị xóa khỏi `KNOWN_GAPS` (đúng cơ chế tự báo của test). Còn **1 operation chưa có route** (ghi trong `KNOWN_GAPS`, kèm lý do): `POST /bookings/{id}/cancel` (C-10, #120). Một mục trong danh sách mà bắt đầu hoạt động sẽ làm test đỏ để phải xóa khỏi danh sách.
+
+**Không kiểm tra:** schema request/response, mã trạng thái, tham số, và chiều ngược lại (route có trong code nhưng thiếu trong OpenAPI). Chỉ kiểm tra Core Service; Payment Service và `/internal/v1` chưa được kiểm tra.
 
 ### A-11 / #111 — Khôi phục phiên
 
