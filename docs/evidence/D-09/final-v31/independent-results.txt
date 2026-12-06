@@ -1,0 +1,189 @@
+Selected verbatim result lines from uploaded local QA report (ANSI stripped; not complete raw log).
+Source ZIP: PR98-D09-V31-FullQA-20261205-012128-457.zip
+
+Baseline PR: e321d0db16593f8fedb4a6c71129c03826059237
+Baseline main: 457103764998ad9b32747b1a88afa608d3d72586
+Remote C06: b861140a6fc9742d1ee13b0e7f2d831f246d94f4
+Candidate tree: 05960e8faaadfbbeb7901e1db87f52baa9dc20cd
+=== main merge probe (NOT runtime QA) ===
+CLEAN: main merge probe; runtime not established.
+=== C06 merge probe (NOT runtime QA) ===
+=== OpenAPI semantic validation ===
+PASS: strict YAML, 49 Core operations with reusable 429 and 503, 415 write responses, D-06 exclusions, alias operations, non-Core and existing response contracts preserved
+=== Disposable PostgreSQL readiness ===
+=== Locked dependencies, backend lint and full backend unit regression ===
+ Test Files  29 passed (29)
+      Tests  288 passed (288)
+=== Baseline migrations without new additive index ===
+=== Apply additive index migration ===
+PASS: upgrade preserves pre-existing receipt byte-equivalent fields and adds received_at index.
+=== Migration idempotency and focused PostgreSQL regression ===
+# Subtest: A-08 secret leakage, injection and stored XSS on PostgreSQL
+    # Subtest: auth and user responses expose no secrets and storage holds only hashes
+    ok 1 - auth and user responses expose no secrets and storage holds only hashes
+    # Subtest: injection payloads are treated as data
+    ok 2 - injection payloads are treated as data
+    # Subtest: stored markup is returned as inert JSON
+    ok 3 - stored markup is returned as inert JSON
+ok 1 - A-08 secret leakage, injection and stored XSS on PostgreSQL
+# Subtest: D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+ok 2 - D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+# Subtest: D-09 receipt retention index is present without changing the replay key
+ok 3 - D-09 receipt retention index is present without changing the replay key
+# Subtest: C-03: public seat-map API scopes seats and computes active, expired, and sold status
+ok 4 - C-03: public seat-map API scopes seats and computes active, expired, and sold status
+# Subtest: D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audience
+    # Subtest: actual Staff cookie login, refresh, check-in and logout preserve authorization
+    ok 1 - actual Staff cookie login, refresh, check-in and logout preserve authorization
+    # Subtest: missing/foreign assignment and customer are denied without side effects
+    ok 2 - missing/foreign assignment and customer are denied without side effects
+    # Subtest: showtime eligibility filters selector and rejects QR/manual without mutation
+    ok 3 - showtime eligibility filters selector and rejects QR/manual without mutation
+    # Subtest: manual code succeeds, records exactly one audit, retry is 409
+    ok 4 - manual code succeeds, records exactly one audit, retry is 409
+    # Subtest: parallel QR/manual requests produce one success and one conflict
+    ok 5 - parallel QR/manual requests produce one success and one conflict
+    # Subtest: cancelled, unknown, malformed, and non-confirmed booking rejected
+    ok 6 - cancelled, unknown, malformed, and non-confirmed booking rejected
+    # Subtest: rotated QR and manual code are rejected; current QR is accepted by assigned Manager
+    ok 7 - rotated QR and manual code are rejected; current QR is accepted by assigned Manager
+    # Subtest: audience is paginated, scoped and contains no PII or QR
+    ok 8 - audience is paginated, scoped and contains no PII or QR
+    # Subtest: legacy ticket without manual hash rejects UUID and can obtain a new manual code
+    ok 9 - legacy ticket without manual hash rejects UUID and can obtain a new manual code
+    # Subtest: concurrent rotation and old manual check-in serialize on Booking lock
+    ok 10 - concurrent rotation and old manual check-in serialize on Booking lock
+    # Subtest: pending and refunded intents reject manual/QR, without leaking state to foreign staff
+    ok 11 - pending and refunded intents reject manual/QR, without leaking state to foreign staff
+    # Subtest: definitive failed refund permits valid check-in; completed cancellation does not
+    ok 12 - definitive failed refund permits valid check-in; completed cancellation does not
+    # Subtest: check-in first prevents creation of a cancellation intent for a used ticket
+    ok 13 - check-in first prevents creation of a cancellation intent for a used ticket
+    # Subtest: concurrent cancellation-intent creation and API check-in have exactly one winner
+    ok 14 - concurrent cancellation-intent creation and API check-in have exactly one winner
+    # Subtest: D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure
+    ok 15 - D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure
+    # Subtest: revoking assignment takes effect even with an existing valid JWT
+    ok 16 - revoking assignment takes effect even with an existing valid JWT
+ok 5 - D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audience
+# tests 24
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# Subtest: D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email
+ok 1 - D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email
+# tests 1
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+=== Fresh DB migrations and full registered backend integration ===
+# Subtest: A-07 + D-07: live assignments, role change and check-in
+ok 1 - A-07 + D-07: live assignments, role change and check-in
+# Subtest: A-07 assignments, forged scopes and revoked roles
+ok 2 - A-07 assignments, forged scopes and revoked roles
+# Subtest: A-07 scopes reports, showtime updates and prices to live assignments
+ok 3 - A-07 scopes reports, showtime updates and prices to live assignments
+# Subtest: A-08 secret leakage, injection and stored XSS on PostgreSQL
+    # Subtest: auth and user responses expose no secrets and storage holds only hashes
+    ok 1 - auth and user responses expose no secrets and storage holds only hashes
+    # Subtest: injection payloads are treated as data
+    ok 2 - injection payloads are treated as data
+    # Subtest: stored markup is returned as inert JSON
+    ok 3 - stored markup is returned as inert JSON
+ok 4 - A-08 secret leakage, injection and stored XSS on PostgreSQL
+# Subtest: A-03 register -> verify -> login -> refresh -> logout on PostgreSQL
+ok 5 - A-03 register -> verify -> login -> refresh -> logout on PostgreSQL
+# Subtest: registration rolls back user and verification token when email delivery fails
+ok 6 - registration rolls back user and verification token when email delivery fails
+# Subtest: A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL
+ok 7 - A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL
+# Subtest: C-01: constraints, legacy sold migration, idempotency, FK and rollback
+ok 8 - C-01: constraints, legacy sold migration, idempotency, FK and rollback
+# Subtest: C-02: cancellation intent helper distinguishes blocking and terminal states
+ok 9 - C-02: cancellation intent helper distinguishes blocking and terminal states
+# Subtest: A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL
+ok 10 - A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL
+# Subtest: D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+ok 11 - D-09 durable replay receipt: concurrency, duplicate, payload conflict and rollback
+# Subtest: D-09 receipt retention index is present without changing the replay key
+ok 12 - D-09 receipt retention index is present without changing the replay key
+# Subtest: C-03: public seat-map API scopes seats and computes active, expired, and sold status
+ok 13 - C-03: public seat-map API scopes seats and computes active, expired, and sold status
+# Subtest: Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects sold/held seats on room change
+ok 14 - Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, enforces strict status flow, and protects sold/held seats on room change
+# Subtest: D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audience
+    # Subtest: actual Staff cookie login, refresh, check-in and logout preserve authorization
+    ok 1 - actual Staff cookie login, refresh, check-in and logout preserve authorization
+    # Subtest: missing/foreign assignment and customer are denied without side effects
+    ok 2 - missing/foreign assignment and customer are denied without side effects
+    # Subtest: showtime eligibility filters selector and rejects QR/manual without mutation
+    ok 3 - showtime eligibility filters selector and rejects QR/manual without mutation
+    # Subtest: manual code succeeds, records exactly one audit, retry is 409
+    ok 4 - manual code succeeds, records exactly one audit, retry is 409
+    # Subtest: parallel QR/manual requests produce one success and one conflict
+    ok 5 - parallel QR/manual requests produce one success and one conflict
+    # Subtest: cancelled, unknown, malformed, and non-confirmed booking rejected
+    ok 6 - cancelled, unknown, malformed, and non-confirmed booking rejected
+    # Subtest: rotated QR and manual code are rejected; current QR is accepted by assigned Manager
+    ok 7 - rotated QR and manual code are rejected; current QR is accepted by assigned Manager
+    # Subtest: audience is paginated, scoped and contains no PII or QR
+    ok 8 - audience is paginated, scoped and contains no PII or QR
+    # Subtest: legacy ticket without manual hash rejects UUID and can obtain a new manual code
+    ok 9 - legacy ticket without manual hash rejects UUID and can obtain a new manual code
+    # Subtest: concurrent rotation and old manual check-in serialize on Booking lock
+    ok 10 - concurrent rotation and old manual check-in serialize on Booking lock
+    # Subtest: pending and refunded intents reject manual/QR, without leaking state to foreign staff
+    ok 11 - pending and refunded intents reject manual/QR, without leaking state to foreign staff
+    # Subtest: definitive failed refund permits valid check-in; completed cancellation does not
+    ok 12 - definitive failed refund permits valid check-in; completed cancellation does not
+    # Subtest: check-in first prevents creation of a cancellation intent for a used ticket
+    ok 13 - check-in first prevents creation of a cancellation intent for a used ticket
+    # Subtest: concurrent cancellation-intent creation and API check-in have exactly one winner
+    ok 14 - concurrent cancellation-intent creation and API check-in have exactly one winner
+    # Subtest: D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure
+    ok 15 - D-06 OTP rotates both credentials while refund pending; D-07 blocks both until definitive refund failure
+    # Subtest: revoking assignment takes effect even with an existing valid JWT
+    ok 16 - revoking assignment takes effect even with an existing valid JWT
+ok 15 - D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audience
+# Subtest: D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in schema
+ok 16 - D-04: PostgreSQL migrations, Ticket FK/unique constraints and check-in schema
+# Subtest: D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+    # Subtest: confirmed Booking creates exactly one Ticket per BookingSeat
+    ok 1 - confirmed Booking creates exactly one Ticket per BookingSeat
+    # Subtest: repeated confirmation is idempotent and never exposes old QR
+    ok 2 - repeated confirmation is idempotent and never exposes old QR
+    # Subtest: pending Booking and missing Booking cannot issue Tickets
+    ok 3 - pending Booking and missing Booking cannot issue Tickets
+    # Subtest: concurrent requests serialize on the same Booking row
+    ok 4 - concurrent requests serialize on the same Booking row
+    # Subtest: invalid QR fails; authorized rotation invalidates the old token
+    ok 5 - invalid QR fails; authorized rotation invalidates the old token
+    # Subtest: outer transaction rollback removes all issued Tickets
+    ok 6 - outer transaction rollback removes all issued Tickets
+ok 17 - D-05: confirmed booking, idempotent retry, concurrency, QR, rollback
+# tests 42
+# pass 42
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+=== Fresh DB D06 security regression ===
+# Subtest: D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email
+ok 1 - D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email
+# tests 1
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+=== Frontend locked dependencies, lint, unit tests and production build ===
+ Test Files  25 passed (25)
+      Tests  154 passed (154)
+Remote C06: b861140a6fc9742d1ee13b0e7f2d831f246d94f4
+PASS: PR98 V3.1 independent OpenAPI, backend, migration, integration, D06 and frontend QA.
+PASS: V3.1 and original V2 worktree state preserved after QA.
+PASS: V3.1 INDEPENDENT FULL QA COMPLETE. No branch commit, push, or deployment. Main/C06 integrated runtime pending.

@@ -1,3 +1,4 @@
+import { logModuleError } from '../../config/security-logger.js';
 import {
   cinemaIdParamSchema,
   cinemaIdPathParamSchema,
@@ -151,4 +152,3 @@ export async function replaceSeatsHandler(req, res) {
     return res.status(200).json(await getService(req).replaceSeats(params.data.roomId, parsed.data.seats));
   } catch (error) { return handleError(req, res, error); }
 }
-import { logModuleError } from '../../config/security-logger.js';

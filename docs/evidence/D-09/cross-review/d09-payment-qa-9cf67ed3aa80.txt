@@ -1,0 +1,99 @@
+D09 PAYMENT QA — PROVISIONAL
+C06: 7ee7d69d9e22f24a7837cb24fa417daf0dec9a40
+Main: 6b820aeae569f4bead49c3a02ee20e29a4e4fa9f
+Tested tree: 388a971d0224b60bc8510c3e536ba2f363b29cbc
+UTC: 2026-11-29T17:54:14.942Z
+
+=== PostgreSQL readiness ===
+
+PASS: PostgreSQL readiness
+
+=== Backend lint and unit ===
+
+added 310 packages in 24s
+
+> cinema-backend@0.1.0 lint
+> eslint .
+
+
+> cinema-backend@0.1.0 test:ci
+> vitest run
+
+
+[1m[30m[46m RUN [49m[39m[22m [36mv4.1.12 [39m[90m/src/backend[39m
+
+ [32m✓[39m tests/auth.refresh.test.js [2m([22m[2m6 tests[22m[2m)[22m[33m 396[2mms[22m[39m
+     [33m[2m✓[22m[39m revokes the active descendant even after more than 1000 rotations [33m 347[2mms[22m[39m
+ [32m✓[39m tests/auth.controller.test.js [2m([22m[2m8 tests[22m[2m)[22m[32m 48[2mms[22m[39m
+ [32m✓[39m tests/auth.service.test.js [2m([22m[2m6 tests[22m[2m)[22m[33m 2081[2mms[22m[39m
+     [33m[2m✓[22m[39m rejects login after valid credentials when email is unverified [33m 652[2mms[22m[39m
+     [33m[2m✓[22m[39m delivers the verification code but stores only its hash [33m 1038[2mms[22m[39m
+ [32m✓[39m tests/auth.security.test.js [2m([22m[2m13 tests[22m[2m)[22m[32m 138[2mms[22m[39m
+ [32m✓[39m tests/payment.core-client.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 58[2mms[22m[39m
+ [32m✓[39m tests/report.test.js [2m([22m[2m17 tests[22m[2m)[22m[32m 238[2mms[22m[39m
+ [32m✓[39m tests/showtime.test.js [2m([22m[2m27 tests[22m[2m)[22m[33m 655[2mms[22m[39m
+     [33m[2m✓[22m[39m POST /api/v1/showtimes returns 409 SHOWTIME_OVERLAP when time conflicts with 15min buffer [33m 338[2mms[22m[39m
+ [32m✓[39m tests/d09-security.test.js [2m([22m[2m11 tests[22m[2m)[22m[33m 587[2mms[22m[39m
+     [33m[2m✓[22m[39m never logs raw unexpected errors, returns a generic 500 [33m 395[2mms[22m[39m
+ [32m✓[39m tests/cinema.test.js [2m([22m[2m11 tests[22m[2m)[22m[33m 525[2mms[22m[39m
+     [33m[2m✓[22m[39m accepts both POST and PUT seat replacement for admins [33m 359[2mms[22m[39m
+ [32m✓[39m tests/movie.test.js [2m([22m[2m37 tests[22m[2m)[22m[33m 919[2mms[22m[39m
+     [33m[2m✓[22m[39m POST /api/v1/movies returns 201 for valid movie input [33m 561[2mms[22m[39m
+ [31m❯[39m tests/payment.routes.test.js [2m([22m[2m6 tests[22m[2m | [22m[31m1 failed[39m[2m)[22m[33m 518[2mms[22m[39m
+     [33m[2m✓[22m[39m rejects a payment request without customer or guest credentials [33m 454[2mms[22m[39m
+     [32m✓[39m rejects non-customer access tokens[32m 21[2mms[22m[39m
+     [32m✓[39m requires an idempotency key before touching the database[32m 14[2mms[22m[39m
+     [32m✓[39m does not expose payment lookup to guests[32m 5[2mms[22m[39m
+[31m     [31m×[31m disables the simulator by default in production[39m[32m 12[2mms[22m[39m
+     [32m✓[39m disables the demo simulator when explicitly configured off[32m 8[2mms[22m[39m
+ [32m✓[39m tests/auth.cookie.test.js [2m([22m[2m6 tests[22m[2m)[22m[33m 609[2mms[22m[39m
+     [33m[2m✓[22m[39m sets an HttpOnly strict cookie, rotates it and clears it on logout [33m 500[2mms[22m[39m
+ [32m✓[39m tests/ticket.contract.test.js [2m([22m[2m8 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m tests/payment.guest-checkout-token.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 19[2mms[22m[39m
+ [32m✓[39m tests/auth.routes.test.js [2m([22m[2m9 tests[22m[2m)[22m[33m 737[2mms[22m[39m
+     [33m[2m✓[22m[39m exposes POST /api/v1/auth/register [33m 438[2mms[22m[39m
+ [32m✓[39m tests/d09-hmac.test.js [2m([22m[2m13 tests[22m[2m)[22m[32m 23[2mms[22m[39m
+ [32m✓[39m tests/ticket.issuance.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/ticket.checkin.parser.test.js [2m([22m[2m7 tests[22m[2m)[22m[33m 467[2mms[22m[39m
+     [33m[2m✓[22m[39m malformed JSON returns 400 without logging credentials: /api/v1/tickets/check-in [33m 388[2mms[22m[39m
+ [32m✓[39m tests/health.test.js [2m([22m[2m7 tests[22m[2m)[22m[33m 512[2mms[22m[39m
+     [33m[2m✓[22m[39m booking creation validates an empty payload [33m 397[2mms[22m[39m
+ [32m✓[39m tests/booking.hold.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 21[2mms[22m[39m
+ [32m✓[39m tests/booking.seats.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/email.sender.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 14[2mms[22m[39m
+ [32m✓[39m tests/d09-proxy.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 280[2mms[22m[39m
+ [32m✓[39m tests/ticket.lookup.test.js [2m([22m[2m5 tests[22m[2m)[22m[32m 239[2mms[22m[39m
+ [32m✓[39m tests/ticket.checkin.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 213[2mms[22m[39m
+ [32m✓[39m tests/payment.confirmation.test.js [2m([22m[2m3 tests[22m[2m)[22m[32m 198[2mms[22m[39m
+ [32m✓[39m tests/user.profile.test.js [2m([22m[2m2 tests[22m[2m)[22m[32m 76[2mms[22m[39m
+
+[2m Test Files [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m26 passed[39m[22m[90m (27)[39m
+[2m      Tests [22m [1m[31m1 failed[39m[22m[2m | [22m[1m[32m225 passed[39m[22m[90m (226)[39m
+[2m   Start at [22m 17:54:58
+[2m   Duration [22m 42.37s[2m (transform 9.00s, setup 0ms, import 303.92s, tests 9.61s, environment 12ms)[22m
+
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+npm notice
+npm notice New major version of npm available! 10.9.4 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
+
+[31m⎯⎯⎯⎯⎯⎯⎯[39m[1m[41m Failed Tests 1 [49m[22m[31m⎯⎯⎯⎯⎯⎯⎯[39m
+
+[41m[1m FAIL [22m[49m tests/payment.routes.test.js[2m > [22mPayment API authorization and validation[2m > [22mdisables the simulator by default in production
+[31m[1mError[22m: Invalid FRONTEND_ORIGIN[39m
+[36m [2m❯[22m trustedOrigin src/middleware/api-hardening.js:[2m5:47[22m[39m
+    [90m  3|[39m   const value = env.FRONTEND_ORIGIN || (env.NODE_ENV === 'production' …
+    [90m  4|[39m   [35mlet[39m url[33m;[39m
+    [90m  5|[39m   try { url = new URL(value); } catch { throw new Error('Invalid FRONT…
+    [90m   |[39m                                               [31m^[39m
+    [90m  6|[39m   if (!['http:', 'https:'].includes(url.protocol) || value !== url.ori…
+    [90m  7|[39m   if (env.NODE_ENV === 'production' && url.protocol !== 'https:' && !(…
+[90m [2m❯[22m createPaymentApp src/payment-app.js:[2m24:28[22m[39m
+[90m [2m❯[22m tests/payment.routes.test.js:[2m59:29[22m[39m
+
+[31m[2m⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯[22m[39m
+FAIL: Backend lint and unit failed (1)
+Disposable DB cleanup: exit 0
+Disposable network cleanup: exit 0
