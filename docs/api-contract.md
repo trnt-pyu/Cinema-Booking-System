@@ -466,6 +466,10 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
   }
   ```
 - **Response:** `202 Accepted`
+- **Idempotency:** Core gửi `Idempotency-Key: cancellation:<cancellationIntentId>`
+  trong mọi retry. Notification Service phải không gửi email thành công lần hai cho
+  cùng key; Core chỉ đánh dấu notification `sent` sau khi nhận phản hồi thành công.
+  Lỗi SMTP/Notification không thay đổi Booking/Payment/Ticket/Seat.
 
 ---
 
@@ -620,6 +624,9 @@ Ví dụ `GET /api/v1/admin/bookings?page=1&limit=20&status=confirmed&sortBy=cre
 - **Quy trình refund:** Trong transaction đầu, xác minh điều kiện hủy và lưu cancellation intent bền vững duy nhất cho booking/payment (cùng với việc tiêu thụ OTP hợp lệ); commit intent rồi mới gọi Payment Service ngoài transaction. Intent đang chờ phải chặn check-in và yêu cầu hủy trùng. Cần migration lưu intent/outbox trước khi triển khai endpoint; không giữ transaction DB mở trong lúc gọi mạng.
 - Refund luôn dùng idempotency key ổn định `refund:<paymentId>`. Khi timeout/lỗi mạng, giữ intent ở trạng thái chờ và retry/reconcile cùng key; Payment Service phải trả lại kết quả refund trước đó thay vì hoàn tiền lần nữa. Nếu Payment đã `refunded` nhưng intent còn `refund_pending`, đồng bộ intent sang `refunded` theo `payments.refunded_at`; không gọi lại provider để tạo refund khác. Không đánh dấu Payment `refunded`, hủy Ticket/Booking hoặc giải phóng ghế trước khi Payment xác nhận refund.
 - Khi refund đã xác nhận, transaction hoàn tất phải khóa lại Booking -> Tickets, kiểm tra lại cancellation intent và trạng thái vé, sau đó cùng một transaction cập nhật Payment `refunded`, Booking `cancelled`, Ticket `cancelled`, Seat `sold -> available`, `completed_at` và intent `completed`. Trong khi chờ, trả `202 refund_pending`; khi hoàn tất trả `200`.
+  Trong implementation C-10, Payment Service đã commit `payments.status = refunded`
+  trước khi internal refund trả phản hồi xác nhận; Core chỉ cập nhật tài nguyên Core-owned
+  (Booking/Ticket/Seat/cancellation intent) trong transaction hoàn tất.
 - Chỉ đánh dấu intent `failed` sau khi provider xác nhận dứt khoát không có refund. Trả `422 REFUND_FAILED`, giữ Booking `confirmed`, Payment `succeeded` và Ticket `valid`; check-in được mở lại. `failed` là terminal và không được tự động hoàn tiền lại sau khi check-in có thể diễn ra.
 - **Response `202 Accepted`:**
   ```json
@@ -637,6 +644,8 @@ Ví dụ `GET /api/v1/admin/bookings?page=1&limit=20&status=confirmed&sortBy=cre
   }
   ```
 - **Lỗi:** `400 VALIDATION_ERROR` hoặc `INVALID_OR_EXPIRED_CODE`; `401 UNAUTHORIZED` cho JWT thiếu/không hợp lệ; `403 INVALID_BOOKING_ACCESS`; `404 BOOKING_NOT_FOUND`; `409 ALREADY_CANCELLED`, `TICKET_ALREADY_CHECKED_IN`, `CANCELLATION_IN_PROGRESS` hoặc `CANCELLATION_PAYMENT_MISMATCH`; `422 CANCELLATION_TOO_CLOSE` hoặc `REFUND_FAILED`; `429 RATE_LIMITED`; `503 CANCELLATION_UNAVAILABLE` nếu không lưu được intent. Mọi lỗi OTP/limit dùng thông điệp không tiết lộ booking tồn tại.
+- Verified D-06 lookup trả `booking.bookingId` chỉ sau OTP hợp lệ; Guest detail dùng ID này
+  để yêu cầu một OTP hủy mới. OTP dùng để xem vé đã tiêu thụ không được tái sử dụng.
 
 ### 4.4. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
 

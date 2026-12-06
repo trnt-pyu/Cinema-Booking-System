@@ -4,12 +4,20 @@ import {
   adminBookingListQuerySchema,
   bookingIdParamSchema,
   bookingReferenceParamSchema,
+  cancelBookingBodySchema,
   createBookingSchema,
   customerBookingHistoryQuerySchema,
   idempotencyKeySchema,
 } from './booking.schema.js';
 import { validationDetails } from '../../utils/validation.js';
 import { logModuleError } from '../../config/security-logger.js';
+import { createPaymentRefundClient } from './payment-refund.client.js';
+import {
+  markCancellationNotificationSent,
+  processBookingCancellation,
+  recordCancellationNotificationAttempt,
+} from './booking.cancellation.service.js';
+import { createCancellationNotifier } from '../notification/cancellation.notifier.js';
 
 function getCustomer(req) {
   if (!req.user) return null;
@@ -135,6 +143,7 @@ export async function releaseBookingHoldHandler(req, res) {
       error: { code: 'VALIDATION_ERROR', message: 'Mã booking không hợp lệ.', details: null },
     });
   }
+
   const db = req.app.locals.db;
   if (!db) {
     return res.status(503).json({
@@ -156,6 +165,93 @@ export async function releaseBookingHoldHandler(req, res) {
     logUnexpectedBookingError('BOOKING_HOLD_RELEASE_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
+    });
+  }
+}
+
+export async function cancelBookingHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const parsedId = bookingIdParamSchema.safeParse(req.params);
+  const parsedBody = cancelBookingBodySchema.safeParse(req.body ?? {});
+  if (!parsedId.success || !parsedBody.success) {
+    const error = parsedId.success ? parsedBody.error : parsedId.error;
+    return res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Yêu cầu hủy booking không hợp lệ.',
+        details: validationDetails(error),
+      },
+    });
+  }
+  const db = req.app.locals.db;
+  if (!db) {
+    return res.status(503).json({
+      error: {
+        code: 'CANCELLATION_UNAVAILABLE',
+        message: 'Dịch vụ hủy vé tạm không khả dụng.',
+        details: null,
+      },
+    });
+  }
+
+  const actor = req.user
+    ? { type: 'customer', userId: req.user.userId }
+    : { type: 'guest' };
+  if (req.user && req.user.role !== 'customer') {
+    return res.status(403).json({
+      error: { code: 'FORBIDDEN_ROLE', message: 'Chỉ Customer hoặc Guest mới được hủy vé.', details: null },
+    });
+  }
+  if (actor.type === 'guest' && !parsedBody.data.lookupId) {
+    return res.status(400).json({
+      error: { code: 'VALIDATION_ERROR', message: 'Guest phải cung cấp lookupId và mã xác minh.', details: null },
+    });
+  }
+  if (actor.type === 'customer' && parsedBody.data.lookupId) {
+    return res.status(400).json({
+      error: { code: 'VALIDATION_ERROR', message: 'Customer hủy booking bằng JWT, không dùng OTP Guest.', details: null },
+    });
+  }
+
+  try {
+    const refundClient = req.app.get('paymentRefundClient') || createPaymentRefundClient();
+    const processCancellation = req.app.get('cancellationProcessor')
+      || processBookingCancellation;
+    const result = await processCancellation(db, refundClient, {
+      bookingId: parsedId.data.id,
+      actor,
+      guestAccess: parsedBody.data,
+      ip: req.ip,
+      ticketLookupSecret: process.env.TICKET_LOOKUP_SECRET,
+    });
+    if (result.notificationDue && result.notification?.email) {
+      const notifier = req.app.get('cancellationNotifier') || createCancellationNotifier();
+      if (notifier.configured && typeof notifier.sendCancellation === 'function') {
+        try {
+          await recordCancellationNotificationAttempt(db, {
+            bookingId: result.data.bookingId,
+            intentId: result.notification.intentId,
+          });
+          await notifier.sendCancellation(result.notification);
+          await markCancellationNotificationSent(db, {
+            bookingId: result.data.bookingId,
+            intentId: result.notification.intentId,
+          });
+        } catch {
+          req.log?.warn({
+            event: 'cancellation_notification_failed',
+            intentId: result.notification.intentId,
+          }, 'cancellation notification failed');
+        }
+      }
+    }
+    return res.status(result.httpStatus).json({ data: result.data });
+  } catch (error) {
+    const handled = sendBookingError(res, error);
+    if (handled) return handled;
+    logUnexpectedBookingError('BOOKING_CANCELLATION_ERROR', error, req);
+    return res.status(500).json({
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể xử lý yêu cầu hủy vé.', details: null },
     });
   }
 }

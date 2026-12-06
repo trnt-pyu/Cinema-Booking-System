@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  cancelBookingHandler,
   createBookingHandler,
   getAdminBookingsHandler,
   getCustomerBookingDetailHandler,
@@ -28,6 +29,7 @@ function strictAuthorization(req, res, next) {
 bookingRouter.get('/showtimes/:id/seats', getShowtimeSeatsHandler);
 bookingRouter.post('/bookings', noStore, strictAuthorization, optionalAuthenticate, createBookingHandler);
 bookingRouter.delete('/bookings/:id/hold', noStore, strictAuthorization, optionalAuthenticate, releaseBookingHoldHandler);
+bookingRouter.post('/bookings/:id/cancel', noStore, strictAuthorization, optionalAuthenticate, cancelBookingHandler);
 bookingRouter.get('/products', listProductsHandler);
 bookingRouter.get(
   '/bookings/me',

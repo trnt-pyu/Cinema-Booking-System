@@ -52,5 +52,26 @@ export function createTicketMailer(env = process.env) {
         attachments,
       });
     },
+    async sendCancellation({
+      email,
+      referenceCode,
+      movieTitle,
+      refundAmountVnd,
+      cancelledAt,
+      idempotencyKey,
+    }) {
+      const amount = Number(refundAmountVnd).toLocaleString('vi-VN');
+      const completedAt = new Date(cancelledAt).toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+      });
+      await transport.sendMail({
+        from: env.SMTP_FROM,
+        to: email,
+        messageId: `<${idempotencyKey}@cinema-booking.local>`,
+        subject: `Hủy vé và hoàn tiền thành công – ${referenceCode}`,
+        text: `Booking ${referenceCode} (${movieTitle}) đã được hủy lúc ${completedAt}. Số tiền hoàn lại: ${amount} VND.`,
+        html: `<h2>Hủy vé thành công</h2><p>Mã đặt vé: <strong>${escapeHtml(referenceCode)}</strong></p><p>Phim: ${escapeHtml(movieTitle)}</p><p>Số tiền hoàn: <strong>${amount} VND</strong></p><p>Hoàn tất lúc: ${escapeHtml(completedAt)}</p>`,
+      });
+    },
   };
 }

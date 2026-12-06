@@ -65,10 +65,33 @@ Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, 
 
 - **Kịch bản 1 (Trước giờ chiếu $\ge 120$ phút):**
   - Tạo booking `confirmed` cho suất chiếu bắt đầu sau 3 giờ (`starts_at - now = 180 phút`).
-  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Nhận `200 OK`, Core Service gọi `payment-service` hoàn tiền 100%, ghế được giải phóng về `available`.
+  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Nhận `200 OK` sau khi Payment Service xác nhận refund, ghế được giải phóng về `available`.
 - **Kịch bản 2 (Trước giờ chiếu $< 120$ phút):**
   - Tạo booking `confirmed` cho suất chiếu bắt đầu sau 60 phút (`starts_at - now = 60 phút`).
-  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Hệ thống từ chối với mã lỗi `422 Unprocessable` (`CANCELLATION_WINDOW_EXPIRED`), vé và ghế giữ nguyên.
+  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Hệ thống từ chối `422 CANCELLATION_TOO_CLOSE`; booking, vé và ghế giữ nguyên.
+- **Quyền truy cập:** Customer JWT phải sở hữu booking. OTP Guest chỉ áp dụng cho
+  booking không có `user_id`, phải đúng booking/email, còn hạn, chưa dùng và có tối đa
+  5 lần thử. Customer booking bị Guest OTP thử hủy trả `403 INVALID_BOOKING_ACCESS`.
+- **Idempotency và kết quả chưa rõ:** request lặp dùng cùng
+  `refund:<paymentId>`. Timeout/lost response giữ `202 refund_pending`; chỉ explicit
+  Payment `REFUND_FAILED` mới chuyển intent `failed` và mở lại check-in.
+- **Race:** chạy cancellation đồng thời với Staff check-in; đúng một bên thắng. Không có
+  trường hợp vừa Ticket `used` vừa Booking `cancelled`.
+- **Consistency:** sau refund xác nhận, Booking `cancelled`, Payment `refunded`, Ticket
+  `cancelled`, Seat `available`, intent `completed` và notification pending/sent.
+- **Automation:** `backend/tests/integration/booking.cancellation-check.mjs` là PostgreSQL
+  suite C-10. Chạy riêng trong DB có tên chính xác `cinema_test`:
+
+  ```powershell
+  $env:TEST_DATABASE_URL = "<isolated-cinema_test-url>"
+  node --test backend/tests/integration/booking.cancellation-check.mjs
+  ```
+
+- **Evidence C-10 trên workspace hiện tại:** full backend Vitest **375/375 PASS**;
+  full frontend Vitest **181/181 PASS**; production frontend build **PASS**; ESLint của
+  backend/frontend cancellation files **PASS**. PostgreSQL integration chưa được chạy
+  vì workspace này không có `TEST_DATABASE_URL`; Docker daemon cũng không khả dụng.
+  Playwright E2E và Mailpit nhận mail chưa được claim là PASS.
 
 ### 2.5. Kiểm Thử Xung Đột Lịch Chiếu Phòng (Showtime Overlap Conflict)
 

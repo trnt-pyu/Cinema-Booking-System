@@ -18,6 +18,7 @@ const SeatMapPreview = lazyNamed(() => import('../features/booking/SeatMapPrevie
 const ShowtimeSeatMapPage = lazyNamed(() => import('../features/booking/ShowtimeSeatMapPage.jsx'), 'ShowtimeSeatMapPage');
 const TicketLookupPage = lazyNamed(() => import('../features/tickets/TicketLookupPage.jsx'), 'TicketLookupPage');
 const TicketDetailPage = lazyNamed(() => import('../features/tickets/TicketDetailPage.jsx'), 'TicketDetailPage');
+const BookingHistoryPage = lazyNamed(() => import('../features/booking/BookingHistoryPage.jsx'), 'BookingHistoryPage');
 const UiShowcase = lazyNamed(() => import('../features/showcase/UiShowcase.jsx'), 'UiShowcase');
 const AdminPlaceholder = lazyNamed(() => import('../features/admin/AdminPlaceholder.jsx'), 'AdminPlaceholder');
 const AdminUsersPage = lazyNamed(() => import('../features/admin/AdminUsersPage.jsx'), 'AdminUsersPage');
@@ -38,6 +39,7 @@ export const routes = [
       { path: '/register', element: withSuspense(<AuthForm key="register" mode="register" />) },
       { path: '/verify-email', element: withSuspense(<AuthForm key="verify" mode="verify" />) },
       { path: '/profile', element: <ProtectedRoute>{withSuspense(<ProfilePage />)}</ProtectedRoute> },
+      { path: '/bookings', element: <ProtectedRoute roles={['customer']}>{withSuspense(<BookingHistoryPage />)}</ProtectedRoute> },
       { path: '/movies', element: withSuspense(<MovieListPage />) },
       { path: '/movies/:id', element: withSuspense(<MovieDetailPage />) },
       { path: '/booking/demo', element: withSuspense(<SeatMapPreview />) },

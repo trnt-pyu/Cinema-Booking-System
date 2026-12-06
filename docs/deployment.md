@@ -115,6 +115,9 @@ If `.env.staging` already exists, keep it; do not generate a different DB passwo
 | `AUTH_JWT_SECRET` | Random 32+ byte secret |
 | `AUTH_VERIFICATION_PEPPER` | Different random 32+ byte secret |
 | `TICKET_LOOKUP_SECRET` | Different random 32+ byte secret |
+| `PAYMENT_SERVICE_URL` | Private Payment Service base URL for internal refund; never a browser/public URL |
+| `NOTIFICATION_SERVICE_URL` | Private Notification Service base URL; omit to use the current approved local SMTP fallback |
+| `INTERNAL_API_KEY` | Shared private credential for Payment/Notification internal requests |
 | `STAGING_MODE=preview` | Safe initial public preview |
 | `STAGING_SEED_DEMO` | `true` once, then `false` |
 | `STAGING_MIGRATION_MODE` | `auto` (existing preview default) or `verify` (fail closed if metadata is absent or migrations are pending; use after an explicit migration job) |

@@ -2052,6 +2052,24 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Verified booking, tickets, new QR images, manualCode (null for non-valid tickets) and emailSent status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [booking, tickets, emailSent]
+                    properties:
+                      booking:
+                        type: object
+                        required: [bookingId, referenceCode]
+                        properties:
+                          bookingId: { type: string, format: uuid }
+                          referenceCode: { type: string, minLength: 1, maxLength: 80 }
+                      tickets: { type: array, items: { type: object } }
+                      emailSent: { type: boolean }
         "400":
           description: Invalid or expired code
         '429':
@@ -2552,6 +2570,11 @@ paths:
   /internal/v1/notifications/send-cancellation:
     post:
       summary: Gửi email thông báo hủy vé và hoàn tiền từ Core sang Notification Service
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^cancellation:[0-9a-f-]{36}$' }
       security:
         - internalApiKey: []
       requestBody:

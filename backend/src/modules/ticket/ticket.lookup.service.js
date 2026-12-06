@@ -41,6 +41,46 @@ async function hitRateLimit(db, secret, key, limit) {
   if (rows[0].attempt_count > limit) throw new TicketLookupError('RATE_LIMITED', 429);
 }
 
+export async function applyCancellationVerificationRateLimits(
+  db,
+  secret,
+  lookupId,
+  ip = 'unknown',
+) {
+  assertSecret(secret);
+  await hitRateLimit(db, secret, `verify-ip:${ip}`, 25);
+  await hitRateLimit(db, secret, `verify-id:${lookupId}`, 7);
+}
+
+export async function verifyCancellationChallenge(
+  trx,
+  { lookupId, code, bookingId, guestEmail, secret },
+) {
+  assertSecret(secret);
+  const challenge = await trx('ticket_lookup_challenges')
+    .where({ id: lookupId })
+    .forUpdate()
+    .first();
+  if (
+    !challenge
+    || challenge.booking_id !== bookingId
+    || challenge.used_at
+    || challenge.attempts >= 5
+    || challenge.delivery_email?.toLowerCase() !== String(guestEmail || '').toLowerCase()
+    || new Date(challenge.expires_at).getTime() <= Date.now()
+  ) {
+    return false;
+  }
+  const expected = hmac(secret, `${lookupId}:${code}`);
+  if (!safeEquals(expected, challenge.otp_hash)) {
+    await trx('ticket_lookup_challenges')
+      .where({ id: lookupId })
+      .increment('attempts', 1);
+    return false;
+  }
+  return true;
+}
+
 async function loadBooking(db, referenceCode, email) {
   return db('bookings as b')
     .leftJoin('users as u', 'u.id', 'b.user_id')
@@ -216,7 +256,14 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
             roomName: row.roomName, startsAt: row.startsAt,
           });
         }
-        return { booking: { referenceCode: booking.reference_code }, deliveryEmail: challenge.delivery_email, tickets };
+        return {
+          booking: {
+            bookingId: booking.id,
+            referenceCode: booking.reference_code,
+          },
+          deliveryEmail: challenge.delivery_email,
+          tickets,
+        };
       });
       if (result.error) throw new TicketLookupError(result.error);
       const tickets = await Promise.all(result.tickets.map(async (t) => ({

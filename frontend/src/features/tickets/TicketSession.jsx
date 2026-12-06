@@ -3,8 +3,8 @@ import { createContext, useContext, useMemo, useState } from 'react';
 const Context = createContext(null);
 
 // QR and manual bearer credentials exist ONLY in React memory; never in URL/localStorage.
-export function TicketSessionProvider({ children }) {
-  const [verifiedData, setVerifiedData] = useState(null);
+export function TicketSessionProvider({ children, initialData = null }) {
+  const [verifiedData, setVerifiedData] = useState(initialData);
   const value = useMemo(() => ({ verifiedData, setVerifiedData }), [verifiedData]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
