@@ -9,9 +9,12 @@ import { createSecurityLogger } from '../../src/config/security-logger.js';
 import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
+import { testServiceIdentities } from '../helpers/service-identities.js';
+import { SERVICE_SCOPES as D12_SCOPES, SERVICE_TOKEN_HEADER as D12_HEADER } from '../../src/security/service-token.js';
 import { createApp } from '../../src/app.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { createCorePaymentClient } from '../../src/modules/payment/core-client.js';
+import { createPaymentRefundClient } from '../../src/security/refund-client.js';
 import {
   reconcilePaymentConfirmation,
   PaymentServiceError,
@@ -30,6 +33,7 @@ if (decodeURIComponent(new URL(connection).pathname.substring(1)) !== 'cinema_te
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 8 } });
 const guestSecret = 'c06-integration-guest-checkout-secret-at-least-32-bytes';
 const signingSecret = 'c06-integration-internal-signing-secret-at-least-32-bytes';
+const d12Keys = testServiceIdentities();
 
 async function insertId(trx, table, row) {
   const [result] = await trx(table).insert(row).returning('id');
@@ -140,6 +144,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   coreApp.locals.jwtSecret = TEST_JWT_SECRET;
   coreApp.locals.internalApiKey = 'c06-integration-internal-api-key-for-ci-only';
   coreApp.locals.internalHmacSecret = signingSecret;
+  coreApp.locals.serviceIdentity = d12Keys.core;
   coreServer = coreApp.listen(0, '127.0.0.1');
   await new Promise((resolve, reject) => {
     coreServer.once('listening', resolve);
@@ -149,6 +154,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     baseUrl: `http://127.0.0.1:${coreServer.address().port}`,
     internalApiKey: 'c06-integration-internal-api-key-for-ci-only',
     internalSigningSecret: signingSecret,
+    serviceIdentity: d12Keys.payment,
     logger: paymentLogger,
   });
   app = createPaymentApp({
@@ -274,6 +280,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   const expiredFailedBooking = await createBooking();
   const customerAuth = bearer({ userId: customerId, role: 'customer' });
   app.locals.internalApiKey = 'c06-integration-internal-api-key-for-ci-only';
+  app.locals.serviceIdentity = d12Keys.payment;
 
   function processPayment(bookingId, {
     key = randomUUID(),
@@ -348,6 +355,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     };
     const send = () => request(app)
       .post('/internal/v1/payments/refund')
+      .set(D12_HEADER, d12Keys.core.issue(D12_SCOPES.refund))
       .set('X-Internal-Api-Key', 'c06-integration-internal-api-key-for-ci-only')
       .set('Idempotency-Key', `refund:${paymentId}`)
       .send(body);
@@ -362,12 +370,72 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
 
     const conflicting = await request(app)
       .post('/internal/v1/payments/refund')
+      .set(D12_HEADER, d12Keys.core.issue(D12_SCOPES.refund))
       .set('X-Internal-Api-Key', 'c06-integration-internal-api-key-for-ci-only')
       .set('Idempotency-Key', `refund:${paymentId}`)
       .send({ ...body, amountVnd: body.amountVnd - 1 });
     assert.equal(conflicting.status, 409);
     assert.equal(conflicting.body.error.code, 'IDEMPOTENCY_CONFLICT');
   });
+
+  await t.test('D12 refund client -> actual Payment HTTP receiver -> PostgreSQL: authenticated first refund, concurrent replay and conflict', async () => {
+    const bookingId = await createBooking();
+    const paymentResponse = await processPayment(bookingId);
+    assert.equal(paymentResponse.status, 200);
+    const paymentId = paymentResponse.body.data.paymentId;
+    const body = { paymentId, bookingId, amountVnd: 85000, reason: 'D12 isolated transport integration' };
+    const key = `refund:${paymentId}`;
+    const beforeTickets = await db('tickets').where({ booking_id: bookingId }).select('id', 'status').orderBy('id');
+    assert.ok(beforeTickets.length > 0);
+    const server = app.listen(0, '127.0.0.1');
+    try {
+      await new Promise((resolve, reject) => {
+        server.once('listening', resolve);
+        server.once('error', reject);
+      });
+      const baseUrl = `http://127.0.0.1:${server.address().port}`;
+      const options = {
+        baseUrl, internalApiKey: app.locals.internalApiKey, serviceIdentity: d12Keys.core,
+      };
+      const wrongKey = createPaymentRefundClient({ ...options, internalApiKey: 'synthetic-invalid-api-key-at-least-32' });
+      const deniedKey = await wrongKey.requestRefund(body, key);
+      assert.equal(deniedKey.status, 401);
+      assert.equal((await deniedKey.json()).error.code, 'UNAUTHORIZED');
+      const wrongIdentity = createPaymentRefundClient({
+        ...options, serviceIdentity: { issue: () => d12Keys.payment.issue(D12_SCOPES.paymentAccess) },
+      });
+      const deniedIdentity = await wrongIdentity.requestRefund(body, key);
+      assert.equal(deniedIdentity.status, 401);
+      assert.equal((await deniedIdentity.json()).error.code, 'INVALID_SERVICE_TOKEN');
+      assert.equal((await db('payment_refunds').where({ payment_id: paymentId })).length, 0);
+      assert.equal((await db('payments').where({ id: paymentId }).first()).status, 'succeeded');
+      const client = createPaymentRefundClient(options);
+      const responses = await Promise.all([client.requestRefund(body, key), client.requestRefund(body, key)]);
+      assert.equal(responses[0].status, 200);
+      assert.equal(responses[1].status, 200);
+      const [first, replay] = await Promise.all(responses.map(response => response.json()));
+      assert.equal(first.refundId, replay.refundId);
+      assert.equal(first.status, 'refunded');
+      assert.equal(replay.status, 'refunded');
+      assert.equal(first.paymentId, paymentId);
+      const conflict = await client.requestRefund({ ...body, amountVnd: body.amountVnd - 1 }, key);
+      assert.equal(conflict.status, 409);
+      assert.equal((await conflict.json()).error.code, 'IDEMPOTENCY_CONFLICT');
+      const refunds = await db('payment_refunds').where({ payment_id: paymentId });
+      assert.equal(refunds.length, 1);
+      assert.equal(refunds[0].refund_idempotency_key, key);
+      assert.equal((await db('payments').where({ id: paymentId }).first()).status, 'refunded');
+      // Payment transport/receiver must not finalize Core's cancellation workflow.
+      assert.equal((await db('bookings').where({ id: bookingId }).first()).status, 'confirmed');
+      assert.deepEqual(await db('tickets').where({ booking_id: bookingId }).select('id', 'status').orderBy('id'), beforeTickets);
+    } finally {
+      await new Promise(resolve => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+    }
+  });
+
 
   await t.test('failed Payment completes its outbox when the Booking expired before confirmation', async () => {
     const key = randomUUID();

@@ -1,8 +1,11 @@
+import { loadServiceIdentity } from './security/service-token.js';
 import { createApp } from './app.js';
 import { db } from './config/db.js';
 import { logger, safeErrorMetadata } from './config/security-logger.js';
 
+const serviceIdentity = loadServiceIdentity('core-service');
 const app = createApp({ database: db });
+app.locals.serviceIdentity = serviceIdentity;
 const port = Number(process.env.PORT) || 3000;
 const server = app.listen(port, '0.0.0.0', () => {
   logger.info({ event: 'server_started', port });
