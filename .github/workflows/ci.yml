@@ -47,6 +47,11 @@ jobs:
           npm run lint 2>&1 | tee ci-logs/backend-lint.log
       - name: D12 native Ed25519 tests
         run: node --test tests/service-token.native.mjs
+      - name: D12 direct refund transport contract
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm exec -- vitest run tests/refund-client.test.js 2>&1 | tee ci-logs/d12-refund-transport.log
       - name: Unit and contract tests
         run: |
           mkdir -p ci-logs
@@ -206,5 +211,21 @@ jobs:
               assert isinstance(operation.get('description'), str) and operation['description'].strip(), (
                   f'Missing operation description: {method.upper()} {path}'
               )
+          security_matrix = [
+              ('/internal/v1/bookings/{id}/payment-result', 'patch', 'booking:payment-result'),
+              ('/internal/v1/bookings/{id}/payment-access', 'post', 'booking:payment-access'),
+              ('/internal/v1/payments/refund', 'post', 'payment:refund'),
+          ]
+          components = spec['components']
+          assert components['securitySchemes']['internalServiceToken']['name'] == 'X-Internal-Service-Token'
+          for path, method, scope in security_matrix:
+              op = spec['paths'][path][method]
+              assert op['security'] == [{'internalApiKey': [], 'internalServiceToken': []}], path
+              assert scope in op['description'], path
+              assert op['responses']['401']['$ref'] == '#/components/responses/InternalServiceUnauthorizedError', path
+              assert op['responses']['503']['$ref'] == '#/components/responses/InternalServiceUnavailableError', path
+          assert 'INVALID_SERVICE_TOKEN' in components['responses']['InternalServiceUnauthorizedError']['description']
+          assert 'INTERNAL_AUTH_UNAVAILABLE' in components['responses']['InternalServiceUnavailableError']['description']
+          print('D12 OpenAPI internal authentication/error matrix: OK')
           print('OpenAPI YAML syntax and required operations: OK')
           PYCODE

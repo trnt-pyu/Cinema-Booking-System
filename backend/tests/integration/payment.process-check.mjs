@@ -14,6 +14,7 @@ import { SERVICE_SCOPES as D12_SCOPES, SERVICE_TOKEN_HEADER as D12_HEADER } from
 import { createApp } from '../../src/app.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { createCorePaymentClient } from '../../src/modules/payment/core-client.js';
+import { createPaymentRefundClient } from '../../src/security/refund-client.js';
 import {
   reconcilePaymentConfirmation,
   PaymentServiceError,
@@ -376,6 +377,65 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     assert.equal(conflicting.status, 409);
     assert.equal(conflicting.body.error.code, 'IDEMPOTENCY_CONFLICT');
   });
+
+  await t.test('D12 refund client -> actual Payment HTTP receiver -> PostgreSQL: authenticated first refund, concurrent replay and conflict', async () => {
+    const bookingId = await createBooking();
+    const paymentResponse = await processPayment(bookingId);
+    assert.equal(paymentResponse.status, 200);
+    const paymentId = paymentResponse.body.data.paymentId;
+    const body = { paymentId, bookingId, amountVnd: 85000, reason: 'D12 isolated transport integration' };
+    const key = `refund:${paymentId}`;
+    const beforeTickets = await db('tickets').where({ booking_id: bookingId }).select('id', 'status').orderBy('id');
+    assert.ok(beforeTickets.length > 0);
+    const server = app.listen(0, '127.0.0.1');
+    try {
+      await new Promise((resolve, reject) => {
+        server.once('listening', resolve);
+        server.once('error', reject);
+      });
+      const baseUrl = `http://127.0.0.1:${server.address().port}`;
+      const options = {
+        baseUrl, internalApiKey: app.locals.internalApiKey, serviceIdentity: d12Keys.core,
+      };
+      const wrongKey = createPaymentRefundClient({ ...options, internalApiKey: 'synthetic-invalid-api-key-at-least-32' });
+      const deniedKey = await wrongKey.requestRefund(body, key);
+      assert.equal(deniedKey.status, 401);
+      assert.equal((await deniedKey.json()).error.code, 'UNAUTHORIZED');
+      const wrongIdentity = createPaymentRefundClient({
+        ...options, serviceIdentity: { issue: () => d12Keys.payment.issue(D12_SCOPES.paymentAccess) },
+      });
+      const deniedIdentity = await wrongIdentity.requestRefund(body, key);
+      assert.equal(deniedIdentity.status, 401);
+      assert.equal((await deniedIdentity.json()).error.code, 'INVALID_SERVICE_TOKEN');
+      assert.equal((await db('payment_refunds').where({ payment_id: paymentId })).length, 0);
+      assert.equal((await db('payments').where({ id: paymentId }).first()).status, 'succeeded');
+      const client = createPaymentRefundClient(options);
+      const responses = await Promise.all([client.requestRefund(body, key), client.requestRefund(body, key)]);
+      assert.equal(responses[0].status, 200);
+      assert.equal(responses[1].status, 200);
+      const [first, replay] = await Promise.all(responses.map(response => response.json()));
+      assert.equal(first.refundId, replay.refundId);
+      assert.equal(first.status, 'refunded');
+      assert.equal(replay.status, 'refunded');
+      assert.equal(first.paymentId, paymentId);
+      const conflict = await client.requestRefund({ ...body, amountVnd: body.amountVnd - 1 }, key);
+      assert.equal(conflict.status, 409);
+      assert.equal((await conflict.json()).error.code, 'IDEMPOTENCY_CONFLICT');
+      const refunds = await db('payment_refunds').where({ payment_id: paymentId });
+      assert.equal(refunds.length, 1);
+      assert.equal(refunds[0].refund_idempotency_key, key);
+      assert.equal((await db('payments').where({ id: paymentId }).first()).status, 'refunded');
+      // Payment transport/receiver must not finalize Core's cancellation workflow.
+      assert.equal((await db('bookings').where({ id: bookingId }).first()).status, 'confirmed');
+      assert.deepEqual(await db('tickets').where({ booking_id: bookingId }).select('id', 'status').orderBy('id'), beforeTickets);
+    } finally {
+      await new Promise(resolve => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      });
+    }
+  });
+
 
   await t.test('failed Payment completes its outbox when the Booking expired before confirmation', async () => {
     const key = randomUUID();

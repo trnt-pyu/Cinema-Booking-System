@@ -4,10 +4,13 @@ import { SERVICE_SCOPES, SERVICE_TOKEN_HEADER } from './service-token.js';
 // persistence, retries and reconciliation. Never generate a different idempotency key.
 export function createPaymentRefundClient({ baseUrl, internalApiKey, serviceIdentity,
   fetchImpl = globalThis.fetch, timeoutMs = 5000 } = {}) {
-  if (!baseUrl || !internalApiKey || typeof serviceIdentity?.issue !== 'function' || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000) {
+  if (typeof baseUrl !== 'string' || !baseUrl.trim() || typeof internalApiKey !== 'string' || !internalApiKey.trim()
+    || typeof serviceIdentity?.issue !== 'function' || typeof fetchImpl !== 'function'
+    || !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000) {
     throw new Error('Payment refund transport configuration is invalid');
   }
-  const url = new URL(baseUrl);
+  let url;
+  try { url = new URL(baseUrl); } catch { throw new Error('Payment refund transport URL is invalid'); }
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.pathname !== '/') {
     throw new Error('Payment refund transport URL is invalid');
   }
