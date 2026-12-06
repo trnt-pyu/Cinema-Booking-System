@@ -491,3 +491,13 @@ Kết quả (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 t
 - Trang được bảo vệ hiển thị trạng thái chờ khi khôi phục. Nếu phiên hợp lệ, URL vẫn giữ nguyên. Nếu trở về Guest, trang đăng nhập nhận đường dẫn ban đầu qua `state.from`.
 
 Kết quả (local, ngày 2026-12-06): trên `main` `b0d033c` cộng mã khôi phục phiên, frontend lint đạt; `npx vitest run` 181/181 (thêm 11 test, trước là 170); `npm run build` thành công. Chạy với backend và PostgreSQL 17 thật bằng Chrome headless (trên `main` `92900f6` cộng mã khôi phục phiên, chưa chạy lại sau khi cập nhật `main`): 20/20 kiểm tra đạt, gồm reload giữ phiên với đúng một lần refresh, cookie hết hạn về Guest không lặp request, hai tab reload cùng lúc không làm hỏng chuỗi xoay vòng, và không có token trong `sessionStorage`/`localStorage`. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/session-recovery](evidence/A-11/session-recovery/README.md).
+---
+
+### B-10 — Quản trị Catalog Combo, Booking UI, Reports & TimeSlot (Issue #119)
+
+- **Backend Combo CRUD & Snapshot (`tests/product.admin.test.js`):** kiểm tra phân quyền `admin`-only (`401`/`403`), validate input (`400`), `Cache-Control: no-store`, chặn xóa combo đã có trong `booking_items` (`409 RESOURCE_IN_USE`), và `GET /api/v1/products` chỉ trả combo đang `is_active = true` đúng 4 trường contract C-05.
+- **Movie `timeSlot` & FK Guard (`tests/movie.test.js`):** kiểm tra `timeSlot` (`morning`/`afternoon`/`evening` theo `Asia/Ho_Chi_Minh`) kết hợp `showtimes.status = 'on_sale'` và chặn xóa phim đang có suất chiếu với `409 RESOURCE_IN_USE`.
+- **Reports Edge Case (`tests/report.test.js`):** kiểm tra `fromDate <= toDate`, fallback `tickets_sold = 0` khi thiếu `booking_seats`, và phân quyền `manager` theo `cinemaIds`.
+- **PostgreSQL Integration (`tests/integration/b10.catalog-report-check.mjs`):** kiểm tra migration `20261206000200_b10_product_catalog_fields.cjs` (up/down), sửa giá combo không đổi `booking_items.unit_price_vnd`, ẩn combo tắt bán khỏi Checkout (`404 PRODUCT_NOT_FOUND`), lọc phim `timeSlot`, `DELETE /movies/:id` trả `409`, và báo cáo chỉ cộng đơn `confirmed` trong phạm vi rạp được phân công.
+- **Frontend (`AdminCombosPage.test.jsx`, `AdminBookingsPage.test.jsx`, `admin.test.jsx`, `movies.test.jsx`):** kiểm tra CRUD combo + xử lý `409`, `/admin/bookings` (summary, bộ lọc, validate ngày, modal Booking Detail chỉ đọc không lộ PII/credentials, phạm vi Manager), Recharts trên `AdminReportsPage`, và bộ lọc `timeSlot` ở `/movies` + `/movies/:id`.
+- **Chi tiết & bước kiểm chứng thủ công:** [docs/evidence/B-10](evidence/B-10/README.md).

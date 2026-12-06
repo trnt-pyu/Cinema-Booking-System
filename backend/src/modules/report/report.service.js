@@ -105,7 +105,7 @@ export class ReportService {
         },
         byMovie: Object.values(movieMap),
         byCinema: Object.values(cinemaMap),
-        byDate: Object.values(dateMap),
+        byDate: Object.values(dateMap).sort((a, b) => a.date.localeCompare(b.date)),
       },
     };
   }

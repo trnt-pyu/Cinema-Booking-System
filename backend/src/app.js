@@ -18,6 +18,7 @@ import { paymentConfirmationRouter } from './modules/booking/payment-confirmatio
 import { ticketRouter } from './modules/ticket/ticket.routes.js';
 import { checkinNoStore } from './modules/ticket/ticket.checkin.controller.js';
 import { reportRouter } from './modules/report/report.routes.js';
+import { productRouter } from './modules/product/product.routes.js';
 
 export function createApp({ database, helmetOptions, logger = defaultLogger, securityOptions = {}, proxyEnv = process.env } = {}) {
   const app = express();
@@ -50,7 +51,7 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
     '/api/v1/check-in/showtimes',
     '/api/v1/showtimes/:id/attendees',
   ], checkinNoStore);
-  app.use(['/api/v1/admin/users', '/api/v1/users/me'], (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  app.use(['/api/v1/admin/users', '/api/v1/users/me', '/api/v1/admin/products'], (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   app.use((_req, res, next) => { res.vary('Origin'); next(); });
   app.use(cors(corsOptions(origin)));
   app.use('/api/v1/auth', publicAuthGate(proxy));
@@ -107,6 +108,7 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   api.use(captureRouterErrors(bookingRouter, '/api/v1'));
   api.use(captureRouterErrors(ticketRouter, '/api/v1'));
   api.use(captureRouterErrors(reportRouter, '/api/v1'));
+  api.use(captureRouterErrors(productRouter, '/api/v1'));
   app.use('/api/v1', api);
 
   app.use((_req, res) => {

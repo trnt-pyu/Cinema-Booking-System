@@ -233,8 +233,28 @@ export const FALLBACK_SHOWTIMES = [
   },
 ];
 
+function getVietnamHour(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return null;
+  const hourStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    hourCycle: 'h23',
+  }).format(date);
+  return Number(hourStr);
+}
+
+function matchesTimeSlot(startsAt, timeSlot) {
+  const hour = getVietnamHour(startsAt);
+  if (hour === null) return false;
+  if (timeSlot === 'morning') return hour < 12;
+  if (timeSlot === 'afternoon') return hour >= 12 && hour < 18;
+  if (timeSlot === 'evening') return hour >= 18;
+  return true;
+}
+
 // Helper lọc dữ liệu fallback
-function filterFallbackMovies({ status, genre, format, search, q: queryParam, page = 1, limit = 10 }) {
+function filterFallbackMovies({ status, genre, format, cinemaId, date, timeSlot, search, q: queryParam, page = 1, limit = 10 }) {
   let list = [...FALLBACK_MOVIES];
 
   if (status) {
@@ -245,6 +265,17 @@ function filterFallbackMovies({ status, genre, format, search, q: queryParam, pa
   }
   if (format) {
     list = list.filter((m) => m.format?.toLowerCase() === format.toLowerCase());
+  }
+  if (cinemaId || date || timeSlot) {
+    const matchedMovieIds = new Set(
+      FALLBACK_SHOWTIMES.filter((st) => {
+        if (cinemaId && st.cinemaId !== cinemaId) return false;
+        if (date && !String(st.startsAt || '').startsWith(date)) return false;
+        if (timeSlot && !matchesTimeSlot(st.startsAt, timeSlot)) return false;
+        return true;
+      }).map((st) => st.movieId),
+    );
+    list = list.filter((m) => matchedMovieIds.has(m.id));
   }
   const searchTerm = search || queryParam;
   if (searchTerm) {
@@ -280,6 +311,7 @@ export async function getMovies(params = {}) {
     if (params.format) query.set('format', params.format);
     if (params.cinemaId) query.set('cinemaId', params.cinemaId);
     if (params.date) query.set('date', params.date);
+    if (params.timeSlot) query.set('timeSlot', params.timeSlot);
     if (params.search || params.q) query.set('q', params.search || params.q);
     if (params.page) query.set('page', params.page);
     if (params.limit) query.set('limit', params.limit);
@@ -402,7 +434,6 @@ export async function getCinemas() {
         limit: String(CINEMA_PAGE_LIMIT),
       });
       const res = await fetch(`${baseURL}/cinemas?${query.toString()}`);
-
       if (page === 1 && res.status === 501 && import.meta.env.DEV && !isMockEnabled()) {
         return [{
           id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
