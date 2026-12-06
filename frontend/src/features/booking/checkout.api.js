@@ -1,6 +1,6 @@
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
-async function bookingRequest(path, { method = 'GET', body, token, headers = {} } = {}) {
+async function checkoutRequest(path, { method = 'GET', body, token, headers = {} } = {}) {
   const response = await fetch(`${baseURL}${path}`, {
     method,
     cache: method === 'GET' ? 'no-store' : undefined,
@@ -23,10 +23,10 @@ async function bookingRequest(path, { method = 'GET', body, token, headers = {} 
 
 export { getShowtimeSeats } from './seat-map.api.js';
 
-export const getProducts = () => bookingRequest('/products');
+export const getProducts = () => checkoutRequest('/products');
 
 export const createBooking = (payload, token, idempotencyKey) =>
-  bookingRequest('/bookings', {
+  checkoutRequest('/bookings', {
     method: 'POST',
     body: payload,
     token,
@@ -39,7 +39,7 @@ export const processPayment = ({
   token,
   guestCheckoutToken,
   idempotencyKey,
-}) => bookingRequest('/payments/process', {
+}) => checkoutRequest('/payments/process', {
   method: 'POST',
   token,
   headers: {

@@ -9,7 +9,7 @@ This document is the repository handoff for issue #30 and the source material fo
 The booking experience is implemented in:
 
 - `frontend/src/features/booking/BookingFlowPage.jsx`
-- `frontend/src/features/booking/booking.api.js`
+- `frontend/src/features/booking/checkout.api.js`
 - `frontend/src/features/payment/PaymentResultPage.jsx`
 
 State is split by responsibility:

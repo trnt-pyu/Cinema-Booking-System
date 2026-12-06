@@ -5,13 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { BookingFlowPage } from './BookingFlowPage.jsx';
-import { createBooking, getProducts, getShowtimeSeats, processPayment } from './booking.api.js';
+import { createBooking, getProducts, getShowtimeSeats, processPayment } from './checkout.api.js';
 
 const { mockUseAuth } = vi.hoisted(() => ({ mockUseAuth: vi.fn() }));
 vi.mock('../auth/AuthProvider.jsx', () => ({
   useAuth: mockUseAuth,
 }));
-vi.mock('./booking.api.js', () => ({
+vi.mock('./checkout.api.js', () => ({
   createBooking: vi.fn(),
   getProducts: vi.fn(),
   getShowtimeSeats: vi.fn(),

@@ -14,7 +14,7 @@ import { Input } from '../../components/ui/input.jsx';
 import { formatVnd } from '../../lib/format.js';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { PaymentResultPage } from '../payment/PaymentResultPage.jsx';
-import { createBooking, getProducts, getShowtimeSeats, processPayment } from './booking.api.js';
+import { createBooking, getProducts, getShowtimeSeats, processPayment } from './checkout.api.js';
 import { SeatMap, SeatMapLegend, SelectedSeatsSummary } from './SeatMap.jsx';
 
 const STORAGE_PREFIX = 'cinema-booking-draft:';
