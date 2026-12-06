@@ -1622,7 +1622,6 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
-        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/bookings/{referenceCode}:
     get:
@@ -1650,7 +1649,6 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "404":
           description: Booking không tồn tại hoặc không thuộc Customer hiện tại; không tiết lộ tồn tại đối tượng
-        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/admin/bookings:
     get:
