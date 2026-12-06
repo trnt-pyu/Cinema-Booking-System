@@ -1,0 +1,49 @@
+# Opt-in receiver sandbox; combine with docker-compose.yml. No Core caller is switched.
+services:
+  notification-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: cinema_notification
+      POSTGRES_USER: notification
+      POSTGRES_PASSWORD: ${D11_DB_PASSWORD:?Set isolated DB password}
+    volumes:
+      - notification_data:/var/lib/postgresql/data
+      - ./deploy/notification/init.sql:/docker-entrypoint-initdb.d/01-notification.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notification -d cinema_notification"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:${D11_MAILPIT_PORT:-8025}:8025"
+  notification-service:
+    build:
+      context: ./backend
+    environment:
+      NODE_ENV: development
+      PORT: 3002
+      NOTIFICATION_DATABASE_URL: ${D11_DATABASE_URL:?Set isolated notification DB URL}
+      D12_CORE_PUBLIC_KEY: ${D12_CORE_PUBLIC_KEY:?Set Core public key}
+      D11_INTERNAL_API_KEY: ${D11_INTERNAL_API_KEY:?Set dedicated API key}
+      D11_INTERNAL_HMAC_SECRET: ${D11_INTERNAL_HMAC_SECRET:?Set dedicated HMAC secret}
+      D11_RECEIPT_SECRET: ${D11_RECEIPT_SECRET:?Set dedicated receipt secret}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_FROM: sandbox@example.invalid
+      SMTP_SECURE: 'false'
+    command: node src/notification-server.js
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/api/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: on-failure:3
+volumes:
+  notification_data:

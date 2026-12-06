@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { generateKeyPairSync, randomUUID, randomBytes } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { Writable } from 'node:stream';
+import knex from 'knex';
+import nodemailer from 'nodemailer';
+import QRCode from 'qrcode';
+import { createNotificationApp } from '../../src/notification-app.js';
+import { createNotificationSender, createNotificationVerifier, createServiceIdentity, SERVICE_SCOPES, SERVICE_TOKEN_HEADER } from '../../src/security/service-token.js';
+import { createNotificationReceiptStore } from '../../src/modules/notification/notification-receipts.js';
+import { createNotificationClient } from '../../src/modules/notification/notification-client.js';
+import { createDeliveryTransport } from '../../src/modules/notification/delivery-transport.js';
+import { createTicketQrCredential, createTicketManualCredential } from '../../src/modules/ticket/ticket.crypto.js';
+import { signInternalRequest } from '../../src/modules/payment/internal-signing.js';
+import { signRequestCorrelation } from '../../src/security/request-correlation.js';
+import { createSecurityLogger } from '../../src/config/security-logger.js';
+
+const secret=()=>randomBytes(32).toString('hex');
+const apiKey=secret(),hmacSecret=secret(),receiptSecret=secret();
+const core=generateKeyPairSync('ed25519'),payment=generateKeyPairSync('ed25519');
+const identity=createNotificationVerifier(core.publicKey),sender=createNotificationSender(core.privateKey);
+const wrongSender=createServiceIdentity({service:'core-service',privateKey:core.privateKey,peerPublicKey:payment.publicKey});
+const S=SERVICE_SCOPES, path='/internal/v1/notifications/send-verification';
+const email='D11-Integration@Example.invalid',otp='012345';
+const date=()=>new Date(Date.now()+5*60*1000).toISOString();
+const data=()=>({email,verificationCode:otp,expiresAt:date()});
+const safe=(condition,label)=>assert.ok(condition,label);
+async function start(app){
+  const server=app.listen(0,'127.0.0.1');
+  await new Promise((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject)});
+  return {origin:'http://127.0.0.1:'+server.address().port,close:()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections()})};
+}
+async function signed(origin,body,{eventId=randomUUID(),token=sender.issue(S.notificationVerification),timestamp=Math.floor(Date.now()/1000).toString(),mutate,headers={}}={}){
+  const requestId=randomUUID(),signature=signInternalRequest({body,eventId,timestamp,method:'POST',path,source:'core-service'},hmacSecret);
+  const response=await fetch(origin+path,{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+    headers:{'Content-Type':'application/json','X-Internal-Api-Key':apiKey,[SERVICE_TOKEN_HEADER]:token,'X-Internal-Source':'core-service','X-Internal-Event-Id':eventId,'X-Internal-Timestamp':timestamp,'X-Internal-Signature':signature,'X-Request-Id':requestId,'X-Internal-Request-Id-Proof':signRequestCorrelation(hmacSecret,signature,requestId),...headers},body:mutate??body});
+  const result=await response.json();
+  return {status:response.status,code:result.error?.code,cache:response.headers.get('cache-control')};
+}
+test('Notification identity only accepts Core -> Notification scopes',()=>{
+  for(const scope of [S.notificationVerification,S.notificationTicket,S.notificationCancellation]){
+    assert.deepEqual(identity.verify(sender.issue(scope),scope),{issuer:'core-service',audience:'notification-service',scope});
+  }
+  assert.throws(()=>sender.issue(S.refund));
+  assert.throws(()=>wrongSender.issue(S.notificationVerification));
+  assert.throws(()=>createNotificationVerifier(core.privateKey));
+  assert.equal(identity.issue,undefined);
+});
+test('D11 actual HTTP, PostgreSQL receipts and Mailpit delivery',{timeout:120000},async t=>{
+  const url=process.env.TEST_NOTIFICATION_DATABASE_URL;
+  const smtpPort=Number(process.env.MAILPIT_SMTP_PORT),httpPort=Number(process.env.MAILPIT_HTTP_PORT);
+  safe(url&&new URL(url).hostname==='127.0.0.1'&&new URL(url).pathname==='/cinema_notification_test','isolated notification test database required');
+  for(const port of [smtpPort,httpPort])safe(Number.isInteger(port)&&port>0&&port<=65535,'isolated Mailpit port required');
+  const db=knex({client:'pg',connection:{connectionString:url,statement_timeout:5000},pool:{min:0,max:4}});
+  t.after(()=>db.destroy());
+  await db.raw(await readFile(new URL('../../../deploy/notification/init.sql',import.meta.url),'utf8'));
+  const store=createNotificationReceiptStore(db,receiptSecret);
+  const transport=createDeliveryTransport({NODE_ENV:'test',SMTP_HOST:'127.0.0.1',SMTP_PORT:String(smtpPort),SMTP_FROM:'sandbox@example.invalid',SMTP_SECURE:'false'},nodemailer.createTransport);
+  t.after(()=>transport.close());
+  let logs='';
+  const logger=createSecurityLogger(new Writable({write(chunk,_enc,done){logs+=chunk.toString();done()}}),'cinema-notification');
+  async function mailbox(){
+    const res=await fetch('http://127.0.0.1:'+httpPort+'/api/v1/messages',{signal:AbortSignal.timeout(3000)});
+    if(!res.ok)throw new Error('Mailpit unavailable');
+    return (await res.json()).messages??[];
+  }
+  let ready=false;
+  for(let i=0;i<25;i++){try{safe((await mailbox()).length===0,'isolated mailbox empty');await transport.verify();ready=true;break}catch{await sleep(1000)}}
+  safe(ready,'Mailpit readiness');
+  const makeApp=(adapter=transport)=>createNotificationApp({identity,apiKey,hmacSecret,store,transport:adapter,toPng:QRCode.toBuffer,logger});
+  let runtime=await start(makeApp());t.after(()=>runtime.close());
+  const body=JSON.stringify(data());
+  await t.test('unauthorized, wrong scope/audience, expiry, HMAC, raw bytes and correlation are rejected',async()=>{
+    for(const [opts,status,code] of [
+      [{headers:{'X-Internal-Api-Key':'wrong'}},401,'UNAUTHORIZED'],
+      [{token:''},401,'INVALID_SERVICE_TOKEN'],
+      [{token:sender.issue(S.notificationTicket)},401,'INVALID_SERVICE_TOKEN'],
+      [{token:wrongSender.issue(S.refund)},401,'INVALID_SERVICE_TOKEN'],
+      [{token:sender.issue(S.notificationVerification,{now:Math.floor(Date.now()/1000)-120})},401,'INVALID_SERVICE_TOKEN'],
+      [{headers:{'X-Internal-Signature':'0'.repeat(64)}},401,'INVALID_SIGNATURE'],
+      [{timestamp:String(Math.floor(Date.now()/1000)-301)},401,'INVALID_SIGNATURE'],
+      [{mutate:body+' '},401,'INVALID_SIGNATURE'],
+      [{headers:{'X-Internal-Request-Id-Proof':'0'.repeat(64)}},401,'INVALID_SIGNATURE'],
+      [{eventId:'not-a-uuid'},400,'VALIDATION_ERROR'],
+    ])assert.deepEqual(await signed(runtime.origin,body,opts),{status,code,cache:'no-store'});
+    assert.equal((await signed(runtime.origin,'{')).status,400);
+    assert.equal((await signed(runtime.origin,JSON.stringify({...data(),verificationCode:'bad'}))).status,400);
+    assert.equal((await signed(runtime.origin,JSON.stringify({...data(),expiresAt:new Date(Date.now()-1000).toISOString()}))).status,400);
+    assert.equal(Number((await db('notification_receipts').count('* as n'))[0].n),0);
+  });
+  let client=createNotificationClient({baseUrl:runtime.origin,apiKey,hmacSecret,identity:sender});
+  const eventId=randomUUID(),payload=data();
+  await t.test('concurrent exact replay and conflict persist one receipt',async()=>{
+    const attempts=await Promise.allSettled([client.sendVerification(payload,{eventId}),client.sendVerification(payload,{eventId})]);
+    safe(attempts.some(x=>x.status==='fulfilled'),'one SMTP acceptance');
+    await client.sendVerification(payload,{eventId});
+    const conflict=await signed(runtime.origin,JSON.stringify({...payload,verificationCode:'999999',purpose:'registration'}),{eventId});
+    assert.equal(conflict.status,409);
+    const rows=await db('notification_receipts').where({event_id:eventId});
+    safe(rows.length===1&&rows[0].status==='sent','exactly one sent receipt');
+    safe(!JSON.stringify(rows).includes(otp)&&!JSON.stringify(rows).includes(email),'receipt stores no OTP or email');
+  });
+  await t.test('restart, four actual emails and valid-only QR attachment',async()=>{
+    await runtime.close();runtime=await start(makeApp());
+    client=createNotificationClient({baseUrl:runtime.origin,apiKey,hmacSecret,identity:sender});
+    await client.sendVerification(payload,{eventId});
+    await client.sendVerification({...data(),verificationCode:'067890',purpose:'ticket-lookup'},{eventId:randomUUID()});
+    const qr=createTicketQrCredential().qrCode,manual=createTicketManualCredential().manualCode;
+    const ticket={email,referenceCode:'D11-INTEGRATION',movieTitle:'<script>fixture</script>',cinemaName:'Sandbox',roomName:'Room 1',startsAt:date(),tickets:[{ticketId:randomUUID(),seatLabel:'A1',status:'valid',qrCodePayload:qr,manualCode:manual},{ticketId:randomUUID(),seatLabel:'A2',status:'used'},{ticketId:randomUUID(),seatLabel:'A3',status:'cancelled'}]};
+    await assert.rejects(client.sendTicket({...ticket,tickets:[{...ticket.tickets[0],status:'used'}]},{eventId:randomUUID()}),{message:'Invalid Notification payload'});
+    await client.sendTicket(ticket,{eventId:randomUUID()});
+    await client.sendCancellation({email,referenceCode:'D11-INTEGRATION',movieTitle:'<script>fixture</script>',refundAmountVnd:255000,cancelledAt:new Date().toISOString()},{eventId:randomUUID()});
+    let messages=[];for(let i=0;i<25;i++){messages=await mailbox();if(messages.length>=4)break;await sleep(500)}
+    assert.equal(messages.length,4);
+    let ticketSeen=false;
+    for(const row of messages){
+      safe(row.To?.length===1&&row.To[0].Address.toLowerCase()===email.toLowerCase(),'single synthetic recipient');
+      const detail=await (await fetch('http://127.0.0.1:'+httpPort+'/api/v1/message/'+encodeURIComponent(row.ID),{signal:AbortSignal.timeout(5000)})).json();
+      safe(!detail.HTML.includes('<script>fixture</script>'),'escaped email html');
+      if(row.Subject.startsWith('Vé điện tử')){
+        ticketSeen=true;
+        safe(detail.Text.includes(manual)&&!detail.Text.includes(qr),'Core manual and QR presentation');
+        safe([...(detail.Attachments??[]),...(detail.Inline??[])].some(x=>x.ContentType==='image/png'&&x.FileName==='ticket-1.png'),'QR attachment');
+        safe(detail.Text.includes('Vé đã sử dụng')&&detail.Text.includes('Vé đã hủy'),'nonvalid tickets');
+      }
+    }
+    safe(ticketSeen,'ticket email received');
+    safe(!logs.includes(qr)&&!logs.includes(manual),'no ticket credentials in logs');
+  });
+  await t.test('ambiguous SMTP outcome never resends',async()=>{
+    let attempts=0;const ambiguous=await start(makeApp({async send(){attempts++;throw new Error('synthetic ambiguous SMTP outcome')}}));
+    try{
+      const c=createNotificationClient({baseUrl:ambiguous.origin,apiKey,hmacSecret,identity:sender});
+      const id=randomUUID(),p=data();
+      for(let i=0;i<2;i++)await assert.rejects(c.sendVerification(p,{eventId:id}),{message:'NOTIFICATION_DELIVERY_UNCONFIRMED'});
+      assert.equal(attempts,1);
+      assert.equal((await db('notification_receipts').where({event_id:id}).first()).status,'unknown');
+      await assert.rejects(client.sendVerification(p,{eventId:id}),{message:'NOTIFICATION_DELIVERY_UNCONFIRMED'});
+    }finally{await ambiguous.close()}
+    assert.equal((await mailbox()).length,4);
+    safe(![apiKey,hmacSecret,receiptSecret,otp,email].some(v=>logs.includes(v)),'no sensitive log values');
+    safe(logs.includes('parentReqId'),'authenticated correlation');
+  });
+  console.log('D11 integration verified: actual HTTP + isolated PostgreSQL + Mailpit, four synthetic emails, replay and ambiguity checks');
+});

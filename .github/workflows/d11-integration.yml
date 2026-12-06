@@ -1,0 +1,60 @@
+name: D11 Notification integration
+'on':
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  notification-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: cinema_notification_test
+          POSTGRES_USER: notification_test
+          POSTGRES_PASSWORD: isolated-ci-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U notification_test -d cinema_notification_test"
+          --health-interval 5s --health-timeout 3s --health-retries 15
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025/tcp
+          - 8025/tcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - run: npm --prefix backend ci --no-audit --no-fund
+      - name: D11 actual receiver/SMTP/receipt and security regressions
+        working-directory: backend
+        env:
+          TEST_NOTIFICATION_DATABASE_URL: postgres://notification_test:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cinema_notification_test
+          MAILPIT_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
+          MAILPIT_HTTP_PORT: ${{ job.services.mailpit.ports[8025] }}
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          node --test tests/integration/d11-notification-check.mjs 2>&1 | tee ci-logs/d11-notification.log
+      - name: Validate development receiver overlay
+        env:
+          D11_DB_PASSWORD: synthetic
+          D11_DATABASE_URL: postgres://notification:synthetic@notification-db:5432/cinema_notification
+          D12_CORE_PUBLIC_KEY: synthetic-config-validation-only
+          D11_INTERNAL_API_KEY: synthetic-config-validation-only
+          D11_INTERNAL_HMAC_SECRET: synthetic-config-validation-only
+          D11_RECEIPT_SECRET: synthetic-config-validation-only
+        run: docker compose -f docker-compose.yml -f docker-compose.notification.yml config --quiet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d11-notification-integration
+          path: backend/ci-logs/d11-notification.log
+          if-no-files-found: error
