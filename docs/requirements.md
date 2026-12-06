@@ -216,15 +216,17 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
   - **C-03..C-06 (PR `#95`, `#102`, `#103`, `#104`):** Seat availability, Seat hold, Booking creation và `payment-service:3001` (payment simulator, callback xác nhận booking idempotent).
   - **D-07 (PR `#88`):** Staff Check-in (`POST /api/v1/tickets/check-in`), Eligible Showtimes (`GET /api/v1/check-in/showtimes`), Audience list (`GET /api/v1/showtimes/:id/attendees`), rotatable manual credential và Cancellation Intent Guard.
   - **D-08 (PR `#97`):** Staging implementation và smoke evidence trên Render cho Frontend, Core Express API, PostgreSQL và Swagger UI (chạy preview mode, chờ nghiệm thu tích hợp toàn luồng và tách độc lập Payment/Notification Services).
+  - **C-07 (PR `#105`, đã merge 2026-12-06):** Checkout UI (Booking, Checkout, Payment).
+  - **C-08 (PR `#129`, đã merge 2026-12-06):** API lịch sử đặt vé (`GET /api/v1/bookings/me`) và quản trị booking.
+  - **D-12 Phase 1 (PR `#135`), B-10 (PR `#134`), sửa bộ lọc rạp (PR `#131`), A-12 (PR `#125`), A-14 (PR `#137`), A-15 (PR `#138`):** đã merge 2026-12-06.
   - **D-09 (PR `#98`, đã merge vào `main` `ebeccc8`):** Structured logging/redaction, CORS/rate-limiting và quy ước internal HMAC; C-06 callback đã tích hợp HMAC raw-body, timestamp 300 giây, Event ID và PostgreSQL replay receipt. Nghiệm thu tích hợp và cloud vẫn thuộc D-10/D-12.
   - **Sửa hợp đồng Ticket (PR `#126`, đã merge):** xử lý lỗi trùng UUID và chuyển trạng thái không hợp lệ ở module Ticket.
 - **Đang là PR mở, chờ cross-review & tích hợp vào `main`:**
-  - **C-07 (PR `#105`):** Checkout UI (Booking, Checkout, Payment).
   - **D-10 (PR `#99`):** E2E testing.
-  - **Các PR mở khác (không thuộc danh sách gốc):** D-12 Phase 1 xác thực dịch vụ Ed25519 (PR `#135`), B-10 giao diện quản trị catalog/booking (PR `#134`), sửa bộ lọc rạp ở trang phim (PR `#131`), C-08 lịch sử đặt vé và quản trị booking (PR `#129`).
+  - **Các PR mở khác (không thuộc danh sách gốc):** D-12 Phase 2 (PR `#144`), D-11 Notification (PR `#145`), A-11 giao diện lịch sử đặt vé (PR `#147`), A-09/Flow 02 (PR `#132`, `#133`).
 - **Chưa hoàn tất / Chờ nghiệm thu cuối:**
-  - Hợp nhất các PR còn mở (`C-07`, `D-10`, `D-12`) và nghiệm thu E2E toàn luồng (`D-10` / PR `#99`) trên Docker Compose & cloud staging.
-  - Lịch sử đặt vé của Customer (`GET /api/v1/bookings/me`, C-08) và giao diện tương ứng chưa có trên `main`.
+  - Hợp nhất các PR còn mở (`D-10`, `D-12` Phase 2, `D-11`, `A-11`) và nghiệm thu E2E toàn luồng (`D-10` / PR `#99`) trên Docker Compose & cloud staging.
+  - Giao diện lịch sử đặt vé của Customer (A-11, PR `#147`) chưa có trên `main`; API `GET /api/v1/bookings/me` đã có.
 
 ## 10. Nội dung đã chốt & các mục còn chờ xác nhận
 
