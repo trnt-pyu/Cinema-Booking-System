@@ -1,0 +1,155 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+const MAIN='457103764998ad9b32747b1a88afa608d3d72586', PR='5251c7cb09be8da8974e4efdc032536e2b57ed29', C06='0def39cbcb7fc85447b174cffba9d78b39bd927e';
+const TREE='14b5afa2681a244e61c6c119a0c5418763d657b1', PROBE='221a4167739c1ac4d12afed1056b472b7cdf36cb';
+const BR='fix/pr98-final-v2-local', NAME='Cinema-Booking-System-PR98-Final-v2', QNAME='Cinema-Booking-System-PR98-C06QA-v2';
+const stop=m=>{throw new Error(m)};
+const eq=(a,b,m)=>{if(a!==b)stop(`${m}: ${a} != ${b}`)};
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const gitBlob=b=>createHash('sha1').update(Buffer.from(`blob ${b.length}\0`)).update(b).digest('hex');
+// Verify both the object bytes and the archive. Permit only a CRLF/LF conversion.
+function canonicalArchive(archived, canonical, expected) {
+  eq(gitBlob(canonical),expected,'Canonical C04 test blob');
+  if (archived.equals(canonical)) return {text:canonical.toString('utf8').replace(/\r\n/g,'\n'), mode:'exact bytes'};
+  const norm=b=>Buffer.from(b.toString('utf8').replace(/\r\n/g,'\n'),'utf8');
+  if (!Buffer.from(archived.toString('utf8'),'utf8').equals(archived) || !Buffer.from(canonical.toString('utf8'),'utf8').equals(canonical) || !norm(archived).equals(norm(canonical))) stop('Archived C04 content differs beyond CRLF/LF; refusing patch');
+  return {text:norm(canonical).toString('utf8'),mode:'CRLF/LF only; canonical content verified'};
+}
+
+function replace(s,a,b){const i=s.indexOf(a);if(i<0||s.indexOf(a,i+a.length)>=0)stop('Unexpected patch anchor: '+a);return s.slice(0,i)+b+s.slice(i+a.length)}
+
+const INTEGRATED='ba045e0a0c26de4f3ed5f646940e6613679152b6';
+const HOLD='backend/tests/integration/booking.hold-check.mjs';
+const HOLD_BLOB='9ed223623eaa9ac729caf54515cbd24d5b611540';
+const OLD='d09-v2-c06qa-da2e429ec3d7.txt';
+const OLD_HASH='23e629fc491ce006f6d3f8c2603633a0e4dff1799ca344f5e9249b2048d1e191';
+const setupAnchor='const app = createApp({ database: db });\napp.locals.jwtSecret = TEST_JWT_SECRET;';
+const testAnchor="test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t) => {";
+function isolate(s) {
+  s=replace(s,setupAnchor,'let app;');
+  return replace(s,testAnchor,testAnchor+`\n  // QA-only fixture isolation: retain default limiter; each independent scenario starts fresh.\n  t.beforeEach(() => {\n    app = createApp({ database: db });\n    app.locals.jwtSecret = TEST_JWT_SECRET;\n  });`);
+}
+const probeSource=`import assert from 'node:assert/strict';
+import test from 'node:test';
+import request from 'supertest';
+import { createApp } from '../../src/app.js';
+test('default Booking rate limit: 20 malformed requests reach parser; 21st is rejected', async () => {
+  const app=createApp();
+  for(let i=1;i<=20;i++){
+    const r=await request(app).post('/api/v1/bookings').set('Content-Type','application/json').send('{');
+    assert.equal(r.status,400,'Request '+i);
+    assert.equal(r.body.error.code,'INVALID_JSON');
+  }
+  const blocked=await request(app).post('/api/v1/bookings').set('Content-Type','application/json').send('{');
+  assert.equal(blocked.status,429);
+  assert.equal(blocked.body.error.code,'RATE_LIMITED');
+  assert.ok(Number(blocked.headers['retry-after'])>0);
+  assert.equal(blocked.headers['cache-control'],'no-store');
+  const fresh=await request(createApp()).post('/api/v1/bookings').set('Content-Type','application/json').send('{');
+  assert.equal(fresh.status,400);
+});
+`;
+if(process.argv[2]==='--self-test'){
+ const fixture=setupAnchor+'\n'+testAnchor+'\n await t.test("child",async()=>{assert.equal(1,1)});\n});\n';
+ const result=isolate(fixture);
+ if(!result.includes('t.beforeEach')||!result.includes('assert.equal(1,1)')||!result.includes('app = createApp({ database: db });'))stop('Fixture transformation failure');
+ let rejected=false;try{isolate(result)}catch{rejected=true}if(!rejected)stop('Repeated transformation accepted');
+ const bytes=Buffer.from(fixture), crlf=Buffer.from(fixture.replace(/\n/g,'\r\n'));
+ const expected=gitBlob(bytes);
+ if(canonicalArchive(crlf,bytes,expected).text!==fixture)stop('CRLF recovery failed');
+ if(canonicalArchive(bytes,bytes,expected).mode!=='exact bytes')stop('LF recovery failed');
+ for(const [arch,canon,sha] of [[Buffer.from(fixture+'altered'),bytes,expected],[crlf,Buffer.from(fixture+'altered'),expected]]) {
+   let refused=false;try{canonicalArchive(arch,canon,sha)}catch{refused=true}if(!refused)stop('Changed bytes accepted');
+ }
+ console.log('PASS: fixture isolation, preserved assertion, repeat-patch rejection, LF/CRLF verification and altered-content rejection.');process.exit(0);
+}
+const dir=path.resolve(process.argv[2]||'.'), start=process.cwd(), target=path.join(path.dirname(start),QNAME);let cwd=start;
+fs.mkdirSync(dir,{recursive:true});const report=path.join(dir,'d09-v2-c04-retry-'+randomBytes(6).toString('hex')+'.txt');
+function log(s){console.log(s);fs.appendFileSync(report,s+'\n','utf8')}
+function run(cmd,args,opts={}){const r=spawnSync(cmd,args,{cwd,encoding:'utf8',maxBuffer:64*1024*1024,...opts});if(r.error)throw r.error;return r}
+function checked(cmd,args,opts={}){const r=run(cmd,args,opts);if(r.status!==0)stop(`${cmd} ${args[0]} exit ${r.status}: ${r.stderr||r.stdout}`);return r.stdout.trim()}
+const git=(...args)=>checked('git',args);
+function show(ref,p){const r=run('git',['show',`${ref}:${p}`]);if(r.status!==0)stop('Cannot read '+ref+':'+p);return r.stdout.replace(/\r\n/g,'\n')}
+const list=s=>s?s.split(/\r?\n/).filter(Boolean):[];
+function clean(){eq(git('diff','--name-only'),'','Unstaged changes');eq(git('ls-files','--others','--exclude-standard'),'','Untracked files');eq(git('ls-files','-u'),'','Unresolved conflicts')}
+function verifyOfficial(){const old=cwd;cwd=start;try{eq(path.basename(cwd),NAME,'Wrong official worktree');eq(git('branch','--show-current'),BR,'Wrong branch');eq(git('rev-parse','HEAD'),PR,'Wrong official HEAD');eq(git('rev-parse','MERGE_HEAD'),MAIN,'Wrong official merge parent');eq(git('write-tree'),TREE,'Official tree changed');clean()}finally{cwd=old}}
+function verifyRemote(){const old=cwd;cwd=start;try{const s=git('ls-remote','--refs','origin','refs/heads/main','refs/heads/feat/D-09-security-hardening','refs/heads/feat/C-06-payment-service');const m=new Map(list(s).map(l=>{const [sha,ref]=l.split(/\s+/);return [ref,sha]}));for(const [ref,expected] of [['refs/heads/main',MAIN],['refs/heads/feat/D-09-security-hardening',PR],['refs/heads/feat/C-06-payment-service',C06]]){const actual=m.get(ref);if(!actual)stop('Missing remote ref '+ref);log(`Remote ${ref}: ${actual}${actual===expected?' (pinned match)':' (ADVANCED; QA remains pinned, re-review before official push)'}`)}}finally{cwd=old}}
+function reportCheck(n,h){const f=path.join(dir,n);eq(hash(fs.readFileSync(f)),h,'Evidence checksum '+n)}
+
+function verifyQA(){
+ const old=cwd;cwd=target;
+ try {
+   eq(git('branch','--show-current'),'','QA must be detached');
+   eq(git('rev-parse','HEAD'),PROBE,'QA synthetic parent');
+   eq(git('rev-parse','MERGE_HEAD'),C06,'QA merge parent');
+   eq(git('write-tree'),INTEGRATED,'Integrated QA tree');
+   clean();
+   eq(git('rev-parse',':'+HOLD),HOLD_BLOB,'C04 original test blob');
+   eq(git('rev-parse',C06+':'+HOLD),HOLD_BLOB,'C06 test blob');
+ } finally {cwd=old}
+}
+function qa(){
+ verifyOfficial();verifyQA();
+ if(!/github\.com[:/]trnt-pyu\/Cinema-Booking-System(?:\.git)?$/i.test(git('remote','get-url','origin')))stop('Unexpected origin');
+ reportCheck(OLD,OLD_HASH);
+ reportCheck('d09-v2-qa-7cdd18513538.txt','8ab9228042e2c7f93ffd59b7ee8259410ec150525e67350cfcc3051a83ea0c3a');
+ reportCheck('d09-v2-prepare-23bc80e8bc2a.txt','d4eb8e6577b2fb60505d3109108372354eea627469b39e30d016a5d188274a7e');
+ const prior=fs.readFileSync(path.join(dir,OLD),'utf8');
+ for(const marker of ['Integrated QA tree: '+INTEGRATED,'Official tested tree: '+TREE,'PASS: Actual Payment callback and simulator reconciliation','PASS: D09 targeted and actual C06 HTTP/unit tests','PASS: Clean PostgreSQL migrations','STOP: Booking, replay, live Auth and Ticket regression failed','PASS: Official PR98 HEAD, index tree, merge parent and worktree unchanged.'])if(!prior.includes(marker))stop('Missing prior marker '+marker);
+ verifyRemote();
+ log('PASS: Prior report and both staged trees verified.');
+ log('Integrated QA tree: '+INTEGRATED+'\nOfficial tested tree: '+TREE+'\nPrior Payment 25/25 PASS retained from '+OLD+'\nPrior cross-role group 20/30 PASS; C04 nine child failures plus parent retained.');
+ cwd=target;
+ eq(checked('docker',['info','--format','{{.OSType}}']),'linux','Docker Linux containers required');
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'pr98c04retry-')),net='pr98c04retry-'+randomBytes(6).toString('hex'),db=net+'-db',pw=randomBytes(24).toString('hex');
+ let madeNet=false,madeDb=false,cleanup=true;
+ const task=(label,cmd,args)=>{log('\n=== '+label+' ===');const r=run(cmd,args);log((r.stdout+'\n'+r.stderr).replaceAll(pw,'[REDACTED]').trim());if(r.status!==0)stop(label+' failed; exit '+r.status);log('PASS: '+label)};
+ try {
+  const source=path.join(temp,'source'),archive=path.join(temp,'source.tar');
+  fs.mkdirSync(source);git('archive','--format=tar','-o',archive,INTEGRATED);checked('tar',['-xf',archive,'-C',source]);
+  const file=path.join(source,HOLD),archived=fs.readFileSync(file);
+  const raw=run('git',['cat-file','blob',HOLD_BLOB],{encoding:null});
+  if(raw.status!==0||!Buffer.isBuffer(raw.stdout))stop('Cannot read pinned C04 Git blob');
+  const canonical=raw.stdout;
+  const verified=canonicalArchive(archived,canonical,HOLD_BLOB);
+  const original=verified.text;
+  log('Archived C04 blob: '+gitBlob(archived)+'\nCanonical C04 blob: '+gitBlob(canonical)+'\nPASS: Archived C04 content verified ('+verified.mode+').');
+  const modified=isolate(original);
+  fs.writeFileSync(file,modified);
+  log('QA-only test fixture: '+HOLD+'\nOriginal SHA256: '+hash(Buffer.from(original))+'\nAdapted SHA256: '+hash(Buffer.from(modified)));
+  log('Fixture delta:\n- '+setupAnchor.replace('\n','\n- ')+'\n+ let app;\n+ t.beforeEach(() => { app = createApp({ database: db }); app.locals.jwtSecret = TEST_JWT_SECRET; });\nNo assertion or runtime file changed; default limiter preserved.');
+  const probe=path.join(source,'backend/tests/integration/d09-v2-booking-budget-qa.mjs');
+  if(fs.existsSync(probe))stop('Probe already exists in archive');fs.writeFileSync(probe,probeSource);
+  checked('node',['--check',file]);checked('node',['--check',probe]);
+  // Run policy before DB to ensure the previously unreached D08 test has an independent result.
+  const mount=`type=bind,source=${source},target=/src`;
+  task('D08 configuration and both internal payment paths (policy only)','docker',['run','--rm','--mount',mount,'-w','/src','node:22.22.0-alpine','sh','-ec',`node --test deploy/staging/config.test.mjs && node --input-type=module -e 'import assert from "node:assert/strict"; import {previewDisposition} from "./deploy/staging/config.mjs"; for (const [method,suffix] of [["PATCH","payment-result"],["POST","payment-access"]]) assert.equal(previewDisposition(method,"/internal/v1/bookings/11111111-1111-4111-8111-111111111111/"+suffix),"not-found"); console.log("Both internal paths denied by Preview policy")'`]);
+  checked('docker',['network','create',net]);madeNet=true;
+  checked('docker',['run','-d','--name',db,'--network',net,'-e','POSTGRES_USER=cinema_ci','-e','POSTGRES_PASSWORD='+pw,'-e','POSTGRES_DB=cinema_test','postgres:17-alpine']);madeDb=true;
+  task('PostgreSQL readiness','docker',['exec',db,'sh','-ec','for i in $(seq 1 60); do pg_isready -U cinema_ci -d cinema_test >/dev/null && exit 0; sleep 1; done; exit 1']);
+  const url=`postgres://cinema_ci:${pw}@${db}:5432/cinema_test`,base=['run','--rm','--network',net,'--mount',mount,'-e','DATABASE_URL='+url,'-e','TEST_DATABASE_URL='+url,'-w','/src/backend','node:22.22.0-alpine'];
+  const shell=(label,s)=>task(label,'docker',[...base,'sh','-ec',s]);
+  shell('Locked dependencies and clean migrations','npm ci --no-audit --no-fund && npm run db:migrate');
+  shell('Default Booking quota 20 then 429','node --test tests/integration/d09-v2-booking-budget-qa.mjs');
+  shell('C04 business regression with isolated per-scenario app fixture','node --test tests/integration/booking.hold-check.mjs');
+  verifyQA();verifyOfficial();verifyRemote();
+ } finally {
+  if(madeDb){const r=run('docker',['rm','-f','-v',db]);log('Disposable DB cleanup: exit '+r.status);cleanup&&=r.status===0;}
+  if(madeNet){const r=run('docker',['network','rm',net]);log('Disposable network cleanup: exit '+r.status);cleanup&&=r.status===0;}
+  try{fs.rmSync(temp,{recursive:true,force:true})}catch(e){log('Temporary archive cleanup failed: '+e.message);cleanup=false;}
+ }
+ if(!cleanup)stop('Cleanup failed');
+ log('PASS: C04 FIXTURE-ISOLATED REGRESSION AND DEFAULT BOOKING QUOTA; D08 POLICY VERIFIED.');
+ log('Scope: prior Payment and other successful tests retained; original C04 shared-app suite failed on quota. This is a QA-only fixture adaptation, not unmodified full integrated suite acceptance.');
+}
+try{
+ log('UTC: '+new Date().toISOString());log('Main: '+MAIN+'\nPR98: '+PR+'\nC06: '+C06);qa();
+}catch(e){log('STOP: '+e.message);process.exitCode=1;}
+finally{
+ try{verifyOfficial();verifyQA();log('PASS: Official and QA HEAD, index trees, merge parents and worktrees unchanged.');}catch(e){log('STOP: Candidate verification: '+e.message);process.exitCode=1;}
+ log('No branch commit, push, merge or deployment performed.');console.log('Report: '+report);
+}

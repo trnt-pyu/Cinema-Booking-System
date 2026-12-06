@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { logger, safeErrorMetadata } from '../../config/security-logger.js';
+import { paymentLogger as logger, safeErrorMetadata } from '../../config/security-logger.js';
 
 const PAYMENT_COLUMNS = [
   'id',

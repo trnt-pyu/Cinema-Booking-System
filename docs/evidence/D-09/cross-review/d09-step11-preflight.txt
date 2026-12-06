@@ -1,0 +1,42 @@
+D09 STEP 11 LOCAL INTEGRATION PREFLIGHT
+UTC: 2026-11-30T02:11:00.292Z
+Step10 tested tree: bdcaf76444028e0e0b8a4eab194152753653668c
+Integrated HEAD: 66e24dfeefa86378cb7fa2c0d1dd5b6b5f906f1d
+QA SHA256: 8f2c18c89066fad0753d2f78ce81cc7262f04b78b0cd72b7bbced2467f28c464
+PASS: Step 10 evidence verified
+main: 494ee4ed554fcb2d5edaca6913aba78767c9ba0a (CHANGED; diagnostic only)
+D09: 06dee4a6267665c17c22dbba8834aa844f73545f (reviewed pin)
+C06: ee05ce88a413626a84cd196565d83ca7760bcf6b (CHANGED; diagnostic only)
+A07: 4a3088c43f1890f0b2a6bbe45d460afbc78aa77f (CHANGED; diagnostic only)
+D08: c59800061ccb1b8cfa920d29455c01baf937f0f9 (reviewed pin)
+Step10 snapshot (unreferenced): ed2671d48b91e041b724836b22dbf0af71f3f35a
+main-independent: CONFLICTS FOUND (2 paths)
+backend/package.json
+backend/src/modules/booking/booking.routes.js
+C06-independent: CONFLICTS FOUND (12 paths)
+backend/package.json
+backend/src/app.js
+backend/src/middleware/auth.middleware.js
+backend/src/modules/booking/payment-confirmation.controller.js
+backend/src/modules/booking/payment-confirmation.routes.js
+backend/src/modules/payment/core-client.js
+backend/tests/helpers/auth-token.js
+backend/tests/integration/payment.confirmation-check.mjs
+backend/tests/integration/payment.process-check.mjs
+backend/tests/payment.confirmation.test.js
+backend/tests/payment.core-client.test.js
+docs/testing.md
+A07-independent: CONFLICTS FOUND (1 paths)
+docs/decisions.md
+D08-independent: CONFLICTS FOUND (2 paths)
+backend/src/app.js
+docs/deployment.md
+D09-independent: ALREADY INCLUDED
+sequential-main: CONFLICTS FOUND (2 paths)
+backend/package.json
+backend/src/modules/booking/booking.routes.js
+Sequential C06: deferred until earlier conflicts resolved
+Sequential A07: deferred until earlier conflicts resolved
+Sequential D08: deferred until earlier conflicts resolved
+PASS: STEP 11 PREFLIGHT CAPTURED (diagnostic only; not integrated QA)
+Original staged trees preserved; no branch commit, push, deploy or database changes.

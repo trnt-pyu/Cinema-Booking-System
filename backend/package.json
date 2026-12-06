@@ -20,7 +20,7 @@
     "db:migrate": "knex migrate:latest --knexfile knexfile.cjs",
     "db:rollback": "knex migrate:rollback --knexfile knexfile.cjs",
     "db:seed": "knex seed:run --knexfile knexfile.cjs",
-    "test:d09": "vitest run tests/d09-integration.test.js",
+    "test:d09": "vitest run tests/d09-integration.test.js tests/d09-security.test.js tests/d09-hmac.test.js tests/d09-proxy.test.js tests/d09-review-v2.test.js tests/d09-review-v3.test.js tests/d09-correlation.test.js",
     "test:d09:integration": "node --test tests/integration/d09-replay-check.mjs"
   },
   "dependencies": {

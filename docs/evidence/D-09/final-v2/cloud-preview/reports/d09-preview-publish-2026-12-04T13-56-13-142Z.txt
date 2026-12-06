@@ -1,0 +1,25 @@
+D09 Preview publish 2026-12-04T13:56:13.143Z
+✔ isolated local config and cloud HTTPS (2.002ms)
+✔ migration policy defaults to auto and supports explicit verify-only startup (0.2806ms)
+✔ preview does not allow auth, ticket lookup, private routes or mutations (0.5602ms)
+✔ Role A preview rejects Auth and private APIs for all common HTTP methods (0.2081ms)
+✔ Role A cloud origin and separate secrets validation fail closed (0.4206ms)
+✔ SPA fallback never masks APIs, internal routes, docs or missing assets (0.2994ms)
+✔ public bundle check rejects exact runtime secrets and forbidden files (11.5297ms)
+✔ Role B: public catalog case-insensitive allowlist and fail-closed dispatch (0.6764ms)
+✔ Role B: cloud DB name must match explicit dedicated name; local guard preserved (0.5628ms)
+✔ Role B: bundle rejects source maps, database password and symlink/junction (7.1255ms)
+✔ C-03 Preview: exact seat snapshot read only, private/write/internal routes denied (0.3391ms)
+✔ Role B: CORS preflight only authorizes exact-origin public reads (0.1585ms)
+✔ D-09 bundle rejects configured HMAC secret without exposing it (4.9775ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 105.8294
+
+Published HEAD: 5bd548ffc34817b50ac113d5a4a34a5d0a1f6454
+PASS: PR98-only fast-forward push verified. CI required before deploy.
