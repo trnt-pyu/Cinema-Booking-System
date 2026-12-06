@@ -116,7 +116,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `503 Unavailable`   | `LOOKUP_UNAVAILABLE`          | Dịch vụ tra cứu vé OTP chưa cấu hình secret hoặc mailer.                           |
 | `503 Unavailable`   | `NOTIFICATION_UNAVAILABLE`    | Dịch vụ gửi email xác thực chưa được cấu hình hoặc gửi thất bại.                   |
 | `503 Unavailable`   | `DATABASE_UNAVAILABLE`        | Database chưa khả dụng cho D-07.                                                   |
-| `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu của endpoint hiện chưa sẵn sàng.              |
+| `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu chưa sẵn sàng; bao gồm public Auth gate hoặc D-09 limiter saturation.              |
 
 D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/login` 30/15 phút, register 5/15 phút, verify-email 10/15 phút và `POST /bookings` 20/phút. Health/readiness, D-06 lookup request/verify và OPTIONS được xử lý theo policy riêng. Vượt quota trả `429 RATE_LIMITED`; bảng limiter đạt dung lượng tối đa trả `503 SERVICE_UNAVAILABLE` mà không evict bộ đếm đang hoạt động. Hai trường hợp đều có `Retry-After` và `Cache-Control: no-store`. Production Auth mặc định đóng; chỉ bật sau khi `D09_PROXY_MODE=trusted` đã cấu hình ingress IP chính xác và công khai `D09_PUBLIC_AUTH_ENABLED=true`.
 
@@ -194,7 +194,7 @@ Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoản
 }
 ```
 
-Quyết định bảo mật (#110): `register` không bao giờ trả `409` cho email đã có tài khoản. Email chưa xác thực nhận mã mới và mật khẩu cũ giữ nguyên; email đã xác thực nhận email thông báo và tài khoản không đổi. Admin tạo Staff (`POST /api/v1/admin/users`) vẫn nhận `409` vì đã xác thực quyền Admin.
+Quyết định bảo mật (#110): `register` không bao giờ trả `409` cho email đã có tài khoản. Đăng ký lại email chưa xác thực thay mật khẩu và vô hiệu mã cũ khi gửi mã mới (tối đa 3 mã mỗi 15 phút trên mỗi email); email đã xác thực nhận email thông báo và tài khoản không đổi. Admin tạo Staff (`POST /api/v1/admin/users`) vẫn nhận `409` vì đã xác thực quyền Admin.
 
 `POST /api/v1/auth/verify-email`
 
@@ -614,3 +614,7 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Audience:** `GET /api/v1/showtimes/:id/attendees?page=1&limit=20` returns `{ data: [{seatLabel, status, checkedInAt}], pagination: {page, limit, total, totalPages} }`. Authorize the showtime's cinema first. Do not return customer PII, booking code, ticket code or QR.
 - **Showtime selector:** `GET /api/v1/check-in/showtimes?page=1&limit=20` returns `{ data: [{id, cinemaName, roomName, movieTitle, startsAt, status}], pagination }`, scoped to current assignments and statuses `on_sale | started | completed`. Draft/cancelled showtimes cannot be checked in. Direct audience lookup remains cinema-scoped for historical reporting; listing does not grant check-in permission. Limit 1–100 on both list APIs. All D-07 responses use `Cache-Control: no-store`. The cache policy is applied before JSON parsing; malformed JSON returns 400 and oversized JSON returns 413 before authentication, without logging raw credentials, headers or request bodies. Valid JSON requests still require authentication and authorization.
 - Further integration and QA: [D-07 documentation](d07-staff-checkin.md).
+
+### D-09 internal request correlation (V4 candidate)
+
+Payment sends a locally generated `X-Request-Id` and optional `X-Internal-Request-Id-Proof` bound by HMAC to the already signed internal envelope. Core retains a separate server-generated response ID; on valid API key, envelope and correlation proof, it records the verified upstream ID as `parentReqId`. Invalid or absent proof does not alter business authentication or replay semantics. See `docs/d09-security.md` for the exact metadata contract. Payment limits may also return 503 when the D-09 limiter is full, with Retry-After. Internal and public parser errors use 415 as applicable.

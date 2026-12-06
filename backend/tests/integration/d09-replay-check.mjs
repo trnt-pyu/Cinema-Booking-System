@@ -102,6 +102,8 @@ test('D-09 durable replay receipt and atomic rollback', async (t) => {
       .first(),
     undefined,
   );
+  assert.equal(calls, 1);
+  assert.equal((await run(verified(ids[1]))).duplicate, false);
 });
 
 test('D-09 receipt retention index preserves the replay key', async (t) => {
@@ -114,6 +116,7 @@ test('D-09 receipt retention index preserves the replay key', async (t) => {
       indexname: 'internal_event_receipts_received_at_idx',
     })
     .first('indexdef');
+  assert.ok(retention);
   assert.match(retention.indexdef, /\(received_at\)/);
   const primary = await db('pg_indexes')
     .where({
@@ -122,5 +125,6 @@ test('D-09 receipt retention index preserves the replay key', async (t) => {
       indexname: 'internal_event_receipts_pkey',
     })
     .first('indexdef');
+  assert.ok(primary);
   assert.match(primary.indexdef, /\(source, event_id\)/);
 });

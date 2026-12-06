@@ -1,0 +1,13 @@
+D09 STEP 11 PINNED D08 CANDIDATE
+UTC: 2026-11-30T02:17:40.543Z
+Main baseline: 6b820aeae569f4bead49c3a02ee20e29a4e4fa9f
+C06 baseline: 7ee7d69d9e22f24a7837cb24fa417daf0dec9a40
+A07 baseline: 0f3bf39f52ce52ec79660c09e73bace4ca72a8e9
+D08: c59800061ccb1b8cfa920d29455c01baf937f0f9
+Step10 tested tree: bdcaf76444028e0e0b8a4eab194152753653668c
+Snapshot: 89c9141a68b6ae91db6eb7b4dea9d2b12ddf2bd5
+Candidate tree: 8fbf5236ad6a6ee187846349b8787ece64e5763f
+PASS: Six conflict blobs matched.
+PASS: Core app unchanged.
+PASS: D08 candidate prepared (QA pending).
+Newer main/A07/C06 not integrated. No branch commit, push or deploy.

@@ -1,3 +1,4 @@
+import { duplicateRegistrationDatabase } from './helpers/registration-database.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import crypto from 'node:crypto';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
@@ -36,34 +37,17 @@ function registrationDatabase() {
 }
 
 function verificationDatabase(whereCalls, token) {
-  const database = (table) => {
-    if (table === 'users') {
-      return {
-        where: () => ({
-          first: async () => ({ id: 'user-1', email: 'customer@example.com' }),
-        }),
-      };
-    }
-    if (table === 'email_verification_tokens') {
-      return {
-        where(criteria) {
-          whereCalls.push(criteria);
-          return this;
-        },
-        orderBy() {
-          return this;
-        },
-        first: async () => token,
-      };
-    }
-    throw new Error(`unexpected table ${table}`);
-  };
-  const trx = () => ({
-    where() {
-      return { update: async () => 1 };
+  const trx = (table) => ({
+    where(criteria) {
+      if (table === 'email_verification_tokens') whereCalls.push(criteria);
+      return this;
     },
+    forUpdate() { return this; },
+    orderBy() { return this; },
+    first: async () => table === 'users' ? { id: 'user-1' } : token,
     update: async () => 1,
   });
+  const database = () => { throw new Error('unexpected query outside transaction'); };
   database.transaction = async (callback) => callback(trx);
   return database;
 }
@@ -116,29 +100,11 @@ describe('authentication service', () => {
   });
 
   describe('registering an email that already has an account (#110)', () => {
-    // The first transaction fails like a users.email unique violation; later ones succeed.
-    function duplicateDatabase(existing) {
-      const state = { tokens: [], updates: 0, transactions: 0 };
-      const database = () => ({ where: () => ({ first: async () => existing }) });
-      database.transaction = async (callback) => {
-        state.transactions += 1;
-        const trx = (table) => ({
-          insert(values) {
-            if (table === 'users') return { returning: async () => { throw Object.assign(new Error('duplicate'), { code: '23505' }); } };
-            state.tokens.push(values);
-            return Promise.resolve([1]);
-          },
-          update() { state.updates += 1; },
-        });
-        return callback(trx);
-      };
-      return { database, state };
-    }
     const input = { email: 'customer@example.com', password: 'Password1' };
     const options = { jwtSecret: 'test-secret', verificationCodePepper: 'test-pepper' };
 
     it('sends a notice, not a code, to a verified owner and reports the same result as a new account', async () => {
-      const { database, state } = duplicateDatabase({ id: 'user-9', email_verified: true });
+      const { database, state } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: true });
       const notices = [];
       const codes = [];
       const service = createAuthService(database, {
@@ -151,10 +117,12 @@ describe('authentication service', () => {
       expect(notices).toEqual([{ email: 'customer@example.com' }]);
       expect(codes).toHaveLength(0);
       expect(state.tokens).toHaveLength(0);
+      expect(state.user.password_hash).toBe('original-hash');
     });
 
-    it('sends a fresh code to an unverified owner and leaves the stored password alone', async () => {
-      const { database, state } = duplicateDatabase({ id: 'user-9', email_verified: false });
+    it('replaces the unverified password and invalidates older codes when sending a fresh code', async () => {
+      const oldToken = { used: false, code_hash: 'old-code-hash' };
+      const { database, state } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: false }, [oldToken]);
       const codes = [];
       const service = createAuthService(database, {
         ...options,
@@ -163,16 +131,31 @@ describe('authentication service', () => {
 
       await expect(service.register(input)).resolves.toEqual({ accepted: true });
       expect(codes).toHaveLength(1);
-      expect(state.tokens).toHaveLength(1);
-      expect(state.tokens[0].user_id).toBe('user-9');
-      expect(state.tokens[0].code_hash).toBe(
+      expect(state.tokens).toHaveLength(2);
+      expect(state.tokens[0]).toEqual({ ...oldToken, used: true });
+      expect(state.tokens[1].user_id).toBe('user-9');
+      expect(state.tokens[1].code_hash).toBe(
         crypto.createHmac('sha256', 'test-pepper').update(codes[0].code).digest('hex'),
       );
-      expect(state.updates).toBe(0);
+      expect(state.user.password_hash).toMatch(/^scrypt\$/);
+      const [, salt, digest] = state.user.password_hash.split('$');
+      expect(crypto.scryptSync(input.password, salt, 64).toString('hex')).toBe(digest);
+    });
+
+    it('returns the same result at the recipient limit without sending or changing state', async () => {
+      const tokens = [{ used: true }, { used: true }, { used: false }];
+      const { database, state } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: false }, tokens);
+      const sendVerificationCode = vi.fn();
+      const service = createAuthService(database, { ...options, sendVerificationCode });
+
+      await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      expect(sendVerificationCode).not.toHaveBeenCalled();
+      expect(state.user.password_hash).toBe('original-hash');
+      expect(state.tokens).toEqual(tokens);
     });
 
     it.each([true, false])('reports delivery failure the same way as a new account (verified=%s)', async (verified) => {
-      const { database } = duplicateDatabase({ id: 'user-9', email_verified: verified });
+      const { database } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: verified });
       const fail = async () => { throw new Error('SMTP unavailable'); };
       const service = createAuthService(database, { ...options, sendVerificationCode: fail, sendAccountExistsNotice: fail });
 
@@ -180,7 +163,7 @@ describe('authentication service', () => {
     });
 
     it('still lets an admin see the conflict when creating a staff account', async () => {
-      const { database } = duplicateDatabase({ id: 'user-9', email_verified: true });
+      const { database } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: true });
       const service = createAuthService(database, { ...options, sendVerificationCode: async () => {} });
 
       await expect(service.createStaff(input)).resolves.toEqual({ error: 'CONFLICT' });

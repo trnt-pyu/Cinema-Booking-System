@@ -7,6 +7,7 @@ import { ACCESS_TOKEN_TTL_SECONDS, JWT_AUDIENCE, JWT_ISSUER } from '../../config
 const scrypt = promisify(crypto.scrypt);
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const VERIFICATION_CODE_TTL_MS = 15 * 60 * 1000;
+const VERIFICATION_EMAIL_LIMIT = 3;
 
 class NotificationUnavailableError extends Error {
   constructor(cause) {
@@ -105,74 +106,97 @@ export function createAuthService(database, options = {}) {
     };
   }
 
-  // A public register call must not reveal whether the email already has an account (#110).
-  // The unverified owner gets a fresh code (password stays unchanged); a verified owner gets a notice.
-  async function answerExistingAccount({ email, code, codeHash }) {
-    const user = await database('users').where({ email }).first('id', 'email_verified');
-    if (!user) return { accepted: true };
+  async function deliverVerificationCode(trx, userId, email, previousTokens = []) {
+    let code;
+    let codeHash;
+    do {
+      code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      codeHash = hashVerificationCode(code, getVerificationPepper());
+    } while (previousTokens.some((token) => token.code_hash === codeHash));
+
+    await trx('email_verification_tokens').insert({
+      user_id: userId,
+      code_hash: codeHash,
+      expires_at: new Date(Date.now() + VERIFICATION_CODE_TTL_MS),
+    });
     try {
-      if (user.email_verified) {
-        await sendAccountExistsNotice?.({ email });
-      } else {
-        await database.transaction(async (trx) => {
-          await trx('email_verification_tokens').insert({
-            user_id: user.id,
-            code_hash: codeHash,
-            expires_at: new Date(Date.now() + VERIFICATION_CODE_TTL_MS),
-          });
-          await sendVerificationCode({ email, code });
+      await sendVerificationCode({ email, code });
+    } catch (error) {
+      throw new NotificationUnavailableError(error);
+    }
+  }
+
+  // Serialize replacements and verification on the user row before touching tokens.
+  async function answerExistingAccount({ email, passwordHash }) {
+    try {
+      await database.transaction(async (trx) => {
+        const user = await trx('users').where({ email }).forUpdate().first('id', 'email_verified');
+        if (!user) return;
+        if (user.email_verified) {
+          try {
+            await sendAccountExistsNotice?.({ email });
+          } catch (error) {
+            throw new NotificationUnavailableError(error);
+          }
+          return;
+        }
+        const recentTokens = await trx('email_verification_tokens')
+          .where({ user_id: user.id })
+          .where('created_at', '>', new Date(Date.now() - VERIFICATION_CODE_TTL_MS))
+          .limit(VERIFICATION_EMAIL_LIMIT)
+          .select('code_hash');
+        if (recentTokens.length >= VERIFICATION_EMAIL_LIMIT) return;
+
+        await trx('users').where({ id: user.id }).update({
+          password_hash: passwordHash,
+          updated_at: new Date(),
         });
-      }
-    } catch {
-      return { error: 'NOTIFICATION_UNAVAILABLE' };
+        const invalidated = await trx('email_verification_tokens')
+          .where({ user_id: user.id, used: false })
+          .update({ used: true })
+          .returning('code_hash');
+        await deliverVerificationCode(trx, user.id, email, [...recentTokens, ...invalidated]);
+      });
+    } catch (error) {
+      if (error?.code === 'NOTIFICATION_UNAVAILABLE') return { error: 'NOTIFICATION_UNAVAILABLE' };
+      throw error;
     }
     return { accepted: true };
   }
 
   async function registerAccount({ email, password, role = 'customer', cinemaIds = [] }, { concealExisting = false } = {}) {
-      if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
-      const passwordHash = await hashPassword(password);
-      const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-      const codeHash = hashVerificationCode(code, getVerificationPepper());
-      try {
-        return await database.transaction(async (trx) => {
-          const [user] = await trx('users').insert({
-            email,
-            password_hash: passwordHash,
-            role,
-            email_verified: false,
-          }).returning(['id']);
-          if (role === 'staff' && cinemaIds.length) {
-            const cinemas = await trx('cinemas').whereIn('id', cinemaIds).select('id');
-            if (cinemas.length !== cinemaIds.length) {
-              const error = new Error('Invalid cinema');
-              error.code = 'INVALID_CINEMA';
-              throw error;
-            }
-            await trx('staff_assignments').insert(cinemaIds.map((cinemaId) => ({ user_id: user.id, cinema_id: cinemaId, role })));
+    if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
+    const passwordHash = await hashPassword(password);
+    try {
+      return await database.transaction(async (trx) => {
+        const [user] = await trx('users').insert({
+          email,
+          password_hash: passwordHash,
+          role,
+          email_verified: false,
+        }).returning(['id']);
+        if (role === 'staff' && cinemaIds.length) {
+          const cinemas = await trx('cinemas').whereIn('id', cinemaIds).select('id');
+          if (cinemas.length !== cinemaIds.length) {
+            const error = new Error('Invalid cinema');
+            error.code = 'INVALID_CINEMA';
+            throw error;
           }
-          await trx('email_verification_tokens').insert({
-            user_id: user.id,
-            code_hash: codeHash,
-            expires_at: new Date(Date.now() + VERIFICATION_CODE_TTL_MS),
-          });
-          try {
-            await sendVerificationCode({ email, code });
-          } catch (error) {
-            throw new NotificationUnavailableError(error);
-          }
-          return { userId: user.id };
-        });
-      } catch (error) {
-        if (error?.code === '23505') {
-          return concealExisting ? answerExistingAccount({ email, code, codeHash }) : { error: 'CONFLICT' };
+          await trx('staff_assignments').insert(cinemaIds.map((cinemaId) => ({ user_id: user.id, cinema_id: cinemaId, role })));
         }
-        if (error?.code === 'INVALID_CINEMA') return { error: 'INVALID_CINEMA' };
-        if (error?.code === 'NOTIFICATION_UNAVAILABLE') {
-          return { error: 'NOTIFICATION_UNAVAILABLE' };
-        }
-        throw error;
+        await deliverVerificationCode(trx, user.id, email);
+        return { userId: user.id };
+      });
+    } catch (error) {
+      if (error?.code === '23505') {
+        return concealExisting ? answerExistingAccount({ email, passwordHash }) : { error: 'CONFLICT' };
       }
+      if (error?.code === 'INVALID_CINEMA') return { error: 'INVALID_CINEMA' };
+      if (error?.code === 'NOTIFICATION_UNAVAILABLE') {
+        return { error: 'NOTIFICATION_UNAVAILABLE' };
+      }
+      throw error;
+    }
   }
 
   return {
@@ -199,19 +223,16 @@ export function createAuthService(database, options = {}) {
     },
 
     async verifyEmail({ email, code }) {
-      const user = await database('users').where({ email }).first();
-      if (!user) return { error: 'INVALID_CODE' };
-      const token = await database('email_verification_tokens')
-        .where({
-          user_id: user.id,
-          code_hash: hashVerificationCode(code, getVerificationPepper()),
-          used: false,
-        })
-        .where('expires_at', '>', new Date())
-        .orderBy('created_at', 'desc')
-        .first();
-      if (!token) return { error: 'INVALID_CODE' };
+      const codeHash = hashVerificationCode(code, getVerificationPepper());
       const updated = await database.transaction(async (trx) => {
+        const user = await trx('users').where({ email }).forUpdate().first('id');
+        if (!user) return false;
+        const token = await trx('email_verification_tokens')
+          .where({ user_id: user.id, code_hash: codeHash, used: false })
+          .where('expires_at', '>', new Date())
+          .orderBy('created_at', 'desc')
+          .first();
+        if (!token) return false;
         const count = await trx('email_verification_tokens')
           .where({ id: token.id, used: false })
           .update({ used: true });
