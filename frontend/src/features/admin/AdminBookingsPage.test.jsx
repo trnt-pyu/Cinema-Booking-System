@@ -282,7 +282,23 @@ describe('AdminBookingsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Chi tiết' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/Khách hàng: Thành viên/)).toBeTruthy();
-    await user.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+    // The shared dialog now exposes an accessible icon close and a visible footer close.
+    const closeButtons = within(dialog).getAllByRole('button', { name: 'Đóng', exact: true });
+    expect(closeButtons).toHaveLength(2);
+    const footerClose = within(dialog).getByText('Đóng', { selector: 'button', exact: true });
+    expect(closeButtons).toContain(footerClose);
+    await user.click(footerClose);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Reopen and verify the accessible icon close independently of button order.
+    await user.click(screen.getByRole('button', { name: 'Chi tiết' }));
+    const reopenedDialog = await screen.findByRole('dialog');
+    const reopenedFooterClose = within(reopenedDialog).getByText('Đóng', { selector: 'button', exact: true });
+    const iconClose = within(reopenedDialog).getAllByRole('button', { name: 'Đóng', exact: true })
+      .filter((button) => button !== reopenedFooterClose);
+    expect(iconClose).toHaveLength(1);
+    await user.click(iconClose[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     await user.type(screen.getByLabelText('Từ ngày'), '2026-12-10');
     await user.type(screen.getByLabelText('Đến ngày'), '2026-12-01');
