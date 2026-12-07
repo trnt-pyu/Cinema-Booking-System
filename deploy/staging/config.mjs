@@ -40,6 +40,9 @@ export function loadConfig(env = process.env) {
 
 export const isApi = path => /^\/api(?:\/|$)/i.test(path);
 export const isInternal = path => /^\/internal(?:\/|$)/i.test(path);
+export const isShare = path => /^\/share(?:\/|$)/i.test(path);
+// Core owns UUID validation and HTML error responses.
+const shareMoviePath = /^\/share\/movies\/[^/]+\/?$/i;
 // Allow only reviewed public reads until pending auth/ticket/security fixes are integrated.
 const publicPaths = [
   /^\/api\/v1\/(health|ready|movies|movies\/search|cinemas|rooms|showtimes|prices)\/?$/i,
@@ -50,7 +53,8 @@ const publicPaths = [
   /^\/api\/v1\/showtimes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/seats\/?$/i,
 ];
 export function previewAllowed(method, path) {
-  return ['GET', 'HEAD'].includes(method) && publicPaths.some(pattern => pattern.test(path));
+  return ['GET', 'HEAD'].includes(method) &&
+    (shareMoviePath.test(path) || publicPaths.some(pattern => pattern.test(path)));
 }
 // Never dispatch a denied path into Core just to discover whether a route exists.
 const privatePrefix = /^\/api\/v1\/(auth|users|admin|bookings|payments|tickets|reports|check-in|notifications)(?:\/|$)/i;
@@ -58,6 +62,10 @@ const privateShowtime = /^\/api\/v1\/showtimes\/[0-9a-f-]{36}\/(seats|attendees)
 const catalogWritePath = /^\/api\/v1\/(rooms\/[0-9a-f-]{36}|showtimes\/[0-9a-f-]{36}\/status|prices\/[0-9a-f-]{36})\/?$/i;
 export function previewDisposition(method, path) {
   if (isInternal(path)) return 'not-found';
+  if (isShare(path)) {
+    if (!shareMoviePath.test(path)) return 'not-found';
+    return previewAllowed(method, path) ? 'allow' : 'blocked';
+  }
   if (!isApi(path)) return 'non-api';
   if (previewAllowed(method, path)) return 'allow';
   if (privatePrefix.test(path) || privateShowtime.test(path) ||
@@ -66,9 +74,9 @@ export function previewDisposition(method, path) {
 }
 // Preflight is only a browser permission probe for a reviewed public read.
 export function previewPreflightAllowed(path, requestOrigin, requestedMethod, trustedOrigin) {
-  return typeof requestOrigin === 'string' && requestOrigin === trustedOrigin && previewAllowed(requestedMethod, path);
+  return isApi(path) && typeof requestOrigin === 'string' && requestOrigin === trustedOrigin && previewAllowed(requestedMethod, path);
 }
 export function spaNavigation(method, path, acceptsHtml) {
-  return ['GET', 'HEAD'].includes(method) && acceptsHtml && !isApi(path) && !isInternal(path) &&
+  return ['GET', 'HEAD'].includes(method) && acceptsHtml && !isApi(path) && !isInternal(path) && !isShare(path) &&
     !/^\/(docs|assets|openapi\.json)(?:\/|$)/i.test(path) && !/\.[^/]+$/.test(path);
 }

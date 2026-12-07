@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { basename } from 'node:path';
 import { verifyPublicBundle } from './bundle-check.mjs';
 import { migrateDatabase, seedCatalog } from './db-maintenance.mjs';
-import { loadConfig, isApi, previewDisposition, previewPreflightAllowed, spaNavigation } from './config.mjs';
+import { loadConfig, isApi, isShare, previewDisposition, previewPreflightAllowed, spaNavigation } from './config.mjs';
 
 const localFile = name => fileURLToPath(new URL(name, import.meta.url));
 async function main() {
@@ -63,6 +63,14 @@ async function main() {
       if (disposition === 'not-found') return res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy tài nguyên.', details: null } });
       if (disposition === 'blocked') {
         return res.status(403).json({ error: { code: 'STAGING_PREVIEW_ONLY', message: 'Preview staging: API này chưa mở để kiểm thử tích hợp.', details: null } });
+      }
+      return next();
+    });
+    // Dispatch reviewed SSR reads before static files and SPA fallback.
+    // Preserve the original URL and existing outer Helmet policy.
+    app.use((req, res, next) => {
+      if (isShare(req.path) && previewDisposition(req.method, req.path) === 'allow') {
+        return core(req, res, next);
       }
       return next();
     });
