@@ -20,7 +20,7 @@ npm.cmd run test:qa
 # Replace <project> with exact printed project name:
 npx.cmd playwright show-report qa-runs/<project>/playwright-report
 ```
-Per-run reports in ignored qa-runs/<project>; CI uploads summary, safe diagnostics and HTML, seven-day retention. No secret file is written by runner; Docker container config exists until cleanup.
+Per-run reports in ignored qa-runs/<project>; CI uploads summary (including actual checkout/tree), safe diagnostics and HTML, seven-day retention. A separate Linux CI lifecycle probe starts a second real stack, sends SIGTERM after all seven services are healthy, requires runner exit 1 and FAIL/interrupted/cleanup=true, verifies sanitized diagnostics and zero project-labelled resources again. Its expected-interruption.json marks that intentional failure as a successful lifecycle regression; it is not a failed business test. No secret file is written by runner; Docker container config exists until cleanup.
 
 ## Forced-interruption recovery (exact abandoned QA project only)
 ```powershell

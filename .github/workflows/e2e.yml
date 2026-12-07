@@ -39,6 +39,8 @@ jobs:
         run: node --test scripts/qa-utils.test.mjs
       - name: Run real browser tests on disposable Compose
         run: npm run test:qa
+      - name: Verify SIGTERM cleanup against a real QA stack
+        run: node scripts/verify-lifecycle.mjs
       - name: Upload QA reports and sanitized diagnostics
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -46,6 +48,7 @@ jobs:
           name: d10-e2e-foundation-report
           path: |
             e2e/qa-runs/*/qa-summary.json
+            e2e/qa-runs/*/expected-interruption.json
             e2e/qa-runs/*/compose-diagnostics.json
             e2e/qa-runs/*/playwright-report/
           if-no-files-found: error

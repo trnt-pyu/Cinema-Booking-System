@@ -81,6 +81,9 @@ async function diagnostics(){
 }
 console.log('Disposable QA project: '+project);
 try{
+  const gitHead=await checked('git',['rev-parse','HEAD']),gitTree=await checked('git',['rev-parse','HEAD^{tree}']);
+  assert.match(gitHead,/^[a-f0-9]{40}$/);assert.match(gitTree,/^[a-f0-9]{40}$/);
+  summary.git={head:gitHead,tree:gitTree,node:process.version};
   const ports=await choosePorts(3),core=generateKeyPairSync('ed25519'),pay=generateKeyPairSync('ed25519');
   const endpoints={D10_FRONTEND_ORIGIN:'http://localhost:'+ports[0],D10_BACKEND_ORIGIN:'http://localhost:'+ports[1],D10_MAILPIT_ORIGIN:'http://localhost:'+ports[2]};
   env={...hostEnv,...endpoints,D10_FRONTEND_PORT:String(ports[0]),D10_CORE_PORT:String(ports[1]),D10_MAILPIT_PORT:String(ports[2]),
