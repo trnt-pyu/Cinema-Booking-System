@@ -45,9 +45,7 @@ test('D10-F09 real registration, email OTP, login, refresh, RBAC and logout', as
   });
   expect(denied.status()).toBe(403);
   expect((await denied.json()).error?.code).toBe('FORBIDDEN_ROLE');
-  const logoutResponse = page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/auth/logout' && r.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
-  expect((await logoutResponse).status()).toBe(200);
+  expect((await submitAuth(page, 'logout', 'Đăng xuất')).status()).toBe(200);
   await expect(page).toHaveURL(/\/login$/);
   expect((await cookies()).some(c => c.name === 'cinema_refresh')).toBe(false);
   // Fresh navigation as Guest, then login with redirect to an admin-only route.

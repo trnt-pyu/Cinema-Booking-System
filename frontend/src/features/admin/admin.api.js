@@ -42,8 +42,8 @@ export function getCurrentUserFromToken() {
   }
 }
 
-function buildAuthHeaders(extra = {}) {
-  const token = getAdminAccessToken();
+function buildAuthHeaders(extra = {}, tokenOverride = null) {
+  const token = tokenOverride || getAdminAccessToken();
   const headers = { ...extra };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -531,4 +531,77 @@ export async function getOccupancyReport(params = {}) {
     };
     return mockOccupancy;
   }
+}
+
+/**
+ * Quản trị danh mục Combo bắp nước (/api/v1/admin/products)
+ */
+export async function getAdminProducts(params = {}, token = null) {
+  const query = new URLSearchParams();
+  if (params.page) query.set('page', String(params.page));
+  if (params.limit) query.set('limit', String(params.limit));
+  if (params.q && String(params.q).trim()) query.set('q', String(params.q).trim());
+  if (params.isActive !== undefined && params.isActive !== '') {
+    query.set('isActive', String(params.isActive));
+  }
+
+  const qs = query.toString();
+  const res = await fetch(`${baseURL}/admin/products${qs ? `?${qs}` : ''}`, {
+    headers: buildAuthHeaders({}, token),
+  });
+  if (!res.ok) throw await parseErrorResponse(res);
+  return res.json();
+}
+
+export async function createAdminProduct(payload, token = null) {
+  const res = await fetch(`${baseURL}/admin/products`, {
+    method: 'POST',
+    headers: buildAuthHeaders({ 'Content-Type': 'application/json' }, token),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await parseErrorResponse(res);
+  const body = await res.json();
+  return body.data;
+}
+
+export async function updateAdminProduct(id, payload, token = null) {
+  const res = await fetch(`${baseURL}/admin/products/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: buildAuthHeaders({ 'Content-Type': 'application/json' }, token),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await parseErrorResponse(res);
+  const body = await res.json();
+  return body.data;
+}
+
+export async function deleteAdminProduct(id, token = null) {
+  const res = await fetch(`${baseURL}/admin/products/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: buildAuthHeaders({}, token),
+  });
+  if (!res.ok) throw await parseErrorResponse(res);
+  const body = await res.json();
+  return body.data;
+}
+
+/**
+ * Quản trị danh sách Booking (/api/v1/admin/bookings - C-08 contract)
+ */
+export async function getAdminBookings(params = {}, token = null) {
+  const query = new URLSearchParams();
+  if (params.status) query.set('status', params.status);
+  if (params.cinemaId) query.set('cinemaId', params.cinemaId);
+  if (params.fromDate) query.set('fromDate', params.fromDate);
+  if (params.toDate) query.set('toDate', params.toDate);
+  if (params.query && String(params.query).trim()) query.set('query', String(params.query).trim());
+  if (params.page) query.set('page', String(params.page));
+  if (params.limit) query.set('limit', String(params.limit));
+
+  const qs = query.toString();
+  const res = await fetch(`${baseURL}/admin/bookings${qs ? `?${qs}` : ''}`, {
+    headers: buildAuthHeaders({}, token),
+  });
+  if (!res.ok) throw await parseErrorResponse(res);
+  return res.json();
 }

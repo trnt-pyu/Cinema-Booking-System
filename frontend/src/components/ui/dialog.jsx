@@ -54,7 +54,7 @@ function Dialog({ open, onClose, children, className, ...props }) {
           {onClose && (
             <DialogPrimitive.Close
               className="absolute right-4 top-4 rounded-md p-1 text-slate-400 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              aria-label="Close"
+              aria-label="Đóng"
             >
               <X className="h-4 w-4" />
             </DialogPrimitive.Close>

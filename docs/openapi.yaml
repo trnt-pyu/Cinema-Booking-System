@@ -784,6 +784,10 @@ paths:
         - name: date
           in: query
           schema: { type: string, format: date }
+        - name: timeSlot
+          in: query
+          description: Lọc theo khung giờ suất chiếu đang mở bán theo múi giờ Asia/Ho_Chi_Minh (+07:00)
+          schema: { type: string, enum: [morning, afternoon, evening] }
         - name: q
           in: query
           schema: { type: string }
@@ -947,6 +951,7 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "409": { $ref: "#/components/responses/ConflictError" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/showtimes:
@@ -1432,7 +1437,7 @@ paths:
 
   /api/v1/products:
     get:
-      summary: Lấy danh mục bắp nước, combo
+      summary: Lấy danh mục bắp nước, combo đang mở bán (is_active = true)
       security: []
       responses:
         '429':
@@ -1465,6 +1470,122 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  /api/v1/admin/products:
+    get:
+      summary: Danh sách combo bắp nước quản trị (Admin)
+      description: "Trả danh sách combo kèm trạng thái mở bán và số lượt đã đặt; luôn gắn `Cache-Control: no-store`."
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 120 }
+        - name: isActive
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Danh sách combo quản trị
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/ProductAdmin" }
+                  pagination: { $ref: "#/components/schemas/Pagination" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+    post:
+      summary: Tạo combo bắp nước mới (Admin)
+      description: "Tạo mới combo bắp nước với giá nguyên không âm và cờ `isActive`; luôn gắn `Cache-Control: no-store`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductCreateInput" }
+      responses:
+        "201":
+          description: Tạo combo thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/ProductAdmin" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+
+  /api/v1/admin/products/{id}:
+    patch:
+      summary: Cập nhật combo bắp nước (Admin)
+      description: Cập nhật thông tin hoặc bật/tắt `isActive` của combo; không làm thay đổi price snapshots của booking đã tạo.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductUpdateInput" }
+      responses:
+        "200":
+          description: Cập nhật combo thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: "#/components/schemas/ProductAdmin" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+    delete:
+      summary: Xóa combo bắp nước chưa phát sinh đơn (Admin)
+      description: Xóa combo nếu chưa có trong `booking_items`; nếu đã được sử dụng trả `409 RESOURCE_IN_USE`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Xóa combo thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [productId, deleted]
+                    properties:
+                      productId: { type: string, format: uuid }
+                      deleted: { type: boolean }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+        "404": { $ref: "#/components/responses/NotFoundError" }
+        "409": { $ref: "#/components/responses/ConflictError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/bookings:
     post:
@@ -2869,6 +2990,41 @@ components:
         imageUrl:
           type: [string, "null"]
           format: uri
+
+    ProductAdmin:
+      type: object
+      required: [productId, name, priceVnd, imageUrl, description, isActive, usedInBookings, createdAt, updatedAt]
+      properties:
+        productId: { type: string, format: uuid }
+        name: { type: string }
+        priceVnd: { type: integer, minimum: 0 }
+        imageUrl: { type: [string, "null"], format: uri }
+        description: { type: [string, "null"] }
+        isActive: { type: boolean }
+        usedInBookings: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ProductCreateInput:
+      type: object
+      additionalProperties: false
+      required: [name, priceVnd]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        priceVnd: { type: integer, minimum: 0, maximum: 2147483647 }
+        imageUrl: { type: [string, "null"], format: uri, maxLength: 500 }
+        description: { type: [string, "null"], maxLength: 500 }
+        isActive: { type: boolean, default: true }
+
+    ProductUpdateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        priceVnd: { type: integer, minimum: 0, maximum: 2147483647 }
+        imageUrl: { type: [string, "null"], format: uri, maxLength: 500 }
+        description: { type: [string, "null"], maxLength: 500 }
+        isActive: { type: boolean }
 
     CustomerBookingCreateInput:
       allOf:

@@ -26,6 +26,8 @@ services:
       FRONTEND_ORIGIN: http://localhost:55173
       AUTH_JWT_SECRET: ${D10_JWT_SECRET:?Run npm run test:qa from e2e}
       AUTH_VERIFICATION_PEPPER: ${D10_VERIFICATION_PEPPER:?Run npm run test:qa from e2e}
+      D12_CORE_PRIVATE_KEY: ${D10_CORE_PRIVATE_KEY:?Run npm run test:qa from e2e}
+      D12_PAYMENT_PUBLIC_KEY: ${D10_PAYMENT_PUBLIC_KEY:?Run npm run test:qa from e2e}
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
       SMTP_SECURE: 'false'

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { existsSync, rmSync } from 'node:fs';
@@ -17,8 +17,14 @@ if (!existsSync(cli)) {
   console.error('Run npm ci and npx playwright install chromium in e2e first.');
   process.exit(2);
 }
+// Core requires its own signing key and a distinct Payment verification key.
+// Generate isolated, ephemeral keys; never print or persist either key pair.
+const coreKey = generateKeyPairSync('ed25519').privateKey;
+const paymentKey = generateKeyPairSync('ed25519').publicKey;
 const env = {
   ...process.env,
+  D10_CORE_PRIVATE_KEY: coreKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+  D10_PAYMENT_PUBLIC_KEY: paymentKey.export({ format: 'der', type: 'spki' }).toString('base64'),
   D10_DB_PASSWORD: randomBytes(24).toString('hex'),
   D10_JWT_SECRET: randomBytes(48).toString('hex'),
   D10_VERIFICATION_PEPPER: randomBytes(48).toString('hex'),

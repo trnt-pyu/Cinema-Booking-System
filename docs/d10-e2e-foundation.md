@@ -9,8 +9,8 @@ This phase introduces real Chromium browser and HTTP tests on a disposable QA st
 - Compose file: `docker-compose.e2e.yml` (standalone, not an override of the development Compose file).
 - QA project: a new `cinema-d10-e2e-<random>` per invocation. The database `cinema_e2e` uses a project-scoped named volume; its port is not published. No host bind mount of backend/frontend or existing DB volume.
 - Frontend Vite SPA: `http://localhost:55173`; API direct: `http://localhost:53000`; Mailpit HTTP: `http://localhost:58025`. All published ports bind to loopback; SMTP port 1025 is internal. Do not run simultaneous QA stacks on these fixed ports.
-- Runner generates per-run QA-only database password, JWT secret and verification pepper in process environment, not on disk. No cloud secrets or real SMTP account are required.
-- Current backend Dockerfile and frontend Dockerfile are reused. Backend runs all migrations and the existing demo catalog seed before startup; the runner prints actual migration names and movie count. Mailpit receives only synthetic `example.test` messages.
+- Runner generates per-run QA-only database password, JWT secret, verification pepper and distinct Ed25519 Core private/Payment public keys in process environment, not on disk. The Payment process is not started in this foundation scope; its private key is not supplied to Core. No cloud secrets or real SMTP account are required.
+- Current backend Dockerfile and frontend Dockerfile are reused. Backend runs all migrations and the existing demo catalog seed before startup; the runner prints actual migration names and movie count. Mailpit receives synthetic QA messages addressed to `example.test` from `no-reply@cinema.test`.
 - The runner removes only its own Compose project/volume in `finally`. It does not call `docker compose down` for the default development project. If interrupted forcefully, use the printed QA project name for manual cleanup, never the dev/staging project.
 
 ## 2. Commands

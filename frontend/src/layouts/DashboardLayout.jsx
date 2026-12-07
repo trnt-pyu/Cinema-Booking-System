@@ -39,6 +39,7 @@ export function DashboardLayout() {
         { to: '/admin/movies', label: 'Quản Lý Phim', icon: '🎬', roles: ['admin'] },
         { to: '/admin/showtimes', label: 'Lịch Chiếu Suất', icon: '🗓️', roles: ['admin', 'manager'] },
         { to: '/admin/prices', label: 'Bảng Giá Vé', icon: '🏷️', roles: ['admin', 'manager'] },
+        { to: '/admin/combos', label: 'Combo Bắp Nước', icon: '🍿', roles: ['admin'] },
         { to: '/admin/reports', label: 'Báo Cáo Doanh Thu', icon: '📈', roles: ['admin', 'manager'] },
       ],
     },
