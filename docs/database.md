@@ -362,6 +362,10 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - `pending` đã có attempts được chuyển `unknown` vì kết quả gửi cũ không rõ.
    - Không tự retry `processing`/`unknown`; rollback bị chặn nếu còn trạng thái này.
 
+15. **`20261207000200_c10_recovery_schedule.cjs` (Role C):**
+   - Bổ sung thời điểm và số lần reconciliation riêng cho refund và notification trên `booking_cancellation_intents`.
+   - Rollback xóa bốn cột lịch reconciliation này.
+
 ---
 
 ## 4. Thiết Kế Migration Mở Rộng (lịch sử)

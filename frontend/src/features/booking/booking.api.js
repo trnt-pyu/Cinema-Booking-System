@@ -6,6 +6,7 @@ const messages = {
   CANCELLATION_TOO_CLOSE: 'Chỉ có thể hủy trước giờ chiếu ít nhất 120 phút.',
   TICKET_ALREADY_CHECKED_IN: 'Vé đã được sử dụng, không thể hủy.',
   CANCELLATION_IN_PROGRESS: 'Yêu cầu hủy đang được xử lý. Vui lòng thử lại sau.',
+  CANCELLATION_UNAVAILABLE: 'Dịch vụ hủy vé tạm thời chưa sẵn sàng. Vui lòng thử lại sau.',
   REFUND_FAILED: 'Hoàn tiền bị từ chối. Booking vẫn còn hiệu lực.',
   INVALID_BOOKING_ACCESS: 'Bạn không có quyền hủy booking này.',
   INVALID_OR_EXPIRED_CODE: 'Mã xác minh không đúng hoặc đã hết hạn.',

@@ -54,7 +54,7 @@ export function TicketDetailPage() {
         code,
       );
       setStatus(result.status === 202
-        ? 'Đang chờ hoàn tiền được xác nhận. Chưa được xem là hủy thành công.'
+        ? 'Đang chờ hoàn tiền được xác nhận. Bạn có thể nhập lại cùng mã để kiểm tra kết quả.'
         : 'Đã hủy vé và xác nhận hoàn tiền thành công.');
       if (result.status === 200) {
         setVerifiedData({
@@ -62,8 +62,6 @@ export function TicketDetailPage() {
           tickets: tickets.map((ticket) => ({ ...ticket, status: 'cancelled', qrDataUrl: null, manualCode: null })),
         });
         setCancelOpen(false);
-      } else {
-        setStatus('Đang chờ hoàn tiền được xác nhận. Bạn có thể nhập lại cùng mã để kiểm tra kết quả.');
       }
       setCode('');
     } catch (requestError) {

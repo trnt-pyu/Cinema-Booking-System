@@ -68,4 +68,18 @@ describe('D-06 Ticket Lookup API client', () => {
     });
     expect(url).not.toContain('123456');
   });
+
+  it('shows a specific message when cancellation is unavailable', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({ error: { code: 'CANCELLATION_UNAVAILABLE' } }),
+    }));
+    await expect(cancelGuestBooking('booking-id', 'lookup-id', '123456'))
+      .rejects.toMatchObject({
+        message: 'Dịch vụ hủy vé tạm thời chưa sẵn sàng. Vui lòng thử lại sau.',
+        code: 'CANCELLATION_UNAVAILABLE',
+        status: 503,
+      });
+  });
 });
