@@ -149,17 +149,20 @@ export function createAuthService(database, options = {}) {
     return true;
   }
 
-  // Delivery failed: drop the unsent link and revive the links it replaced, but only while it is still the
-  // newest unused link. A later request or a redemption means the state moved on and must not be rolled back.
-  async function withdrawUndeliveredLink({ userId, tokenId, supersededIds }) {
+  // Settle delivery under the same user lock as issuance and redemption.
+  async function settlePasswordResetDelivery({ userId, tokenId }, delivered) {
     await database.transaction(async (trx) => {
       await trx('users').where({ id: userId }).forUpdate().first('id');
-      const newest = await trx('password_reset_tokens').where({ user_id: userId }).orderBy('created_at', 'desc').first('id', 'used');
-      if (!newest || newest.id !== tokenId || newest.used) return;
-      await trx('password_reset_tokens').where({ id: tokenId }).del();
-      if (supersededIds.length > 0) {
-        await trx('password_reset_tokens').whereIn('id', supersededIds).where('expires_at', '>', new Date()).update({ used: false });
+      const token = await trx('password_reset_tokens').where({ id: tokenId, used: false }).first('created_at');
+      if (!token) return; // A reset or newer delivery already invalidated this token.
+      if (!delivered) {
+        await trx('password_reset_tokens').where({ id: tokenId }).del();
+        return;
       }
+      await trx('password_reset_tokens')
+        .where({ user_id: userId, used: false })
+        .where('created_at', '<', token.created_at)
+        .update({ used: true });
     });
   }
 
@@ -294,8 +297,9 @@ export function createAuthService(database, options = {}) {
     // Always answers { accepted: true } so the caller cannot tell whether the email has an account.
     // Only verified accounts get a link. The email is sent after the answer is decided and its failure is
     // swallowed on purpose: awaiting or reporting it would make existing and unknown emails distinguishable.
-    // If delivery fails, the unsent link is withdrawn and the links it replaced work again.
-    // shortcut: fire-and-forget SMTP with no retry, add a queue when delivery must be guaranteed (D-11).
+    // Keep the previous link usable until SMTP accepts its replacement.
+    // shortcut: a restart before delivery settles leaves both links eligible until expiry or redemption.
+    // Use a durable delivery queue when delivery must survive restarts (D-11).
     async requestPasswordReset({ email }) {
       // Misconfiguration must look the same for every email, so check it before touching the database.
       if (!sendPasswordReset) return { error: 'NOTIFICATION_UNAVAILABLE' };
@@ -318,23 +322,22 @@ export function createAuthService(database, options = {}) {
           .first();
         if (Number(quota?.count || 0) >= PASSWORD_RESET_EMAIL_LIMIT) return null;
         const newToken = crypto.randomBytes(32).toString('base64url');
-        // Only the newest link works.
-        const superseded = await trx('password_reset_tokens')
-          .where({ user_id: user.id, used: false })
-          .update({ used: true })
-          .returning('id');
         const [inserted] = await trx('password_reset_tokens').insert({
           user_id: user.id,
           token_hash: hashVerificationCode(newToken, getVerificationPepper()),
           created_at: new Date(issuedAt),
           expires_at: new Date(issuedAt + PASSWORD_RESET_TTL_MS),
         }).returning('id');
-        return { userId: user.id, token: newToken, tokenId: inserted.id, supersededIds: superseded.map((row) => row.id) };
+        return { userId: user.id, token: newToken, tokenId: inserted.id };
       });
       if (issued) {
         Promise.resolve()
           .then(() => sendPasswordReset({ email, token: issued.token }))
-          .catch(() => withdrawUndeliveredLink(issued).catch(() => {}));
+          .then(
+            () => settlePasswordResetDelivery(issued, true),
+            () => settlePasswordResetDelivery(issued, false),
+          )
+          .catch(() => {});
       }
       return { accepted: true };
     },

@@ -122,7 +122,6 @@ test('A-09 hourly quota and withdrawal of an undelivered link, on PostgreSQL', a
   const password = 'Password1';
   t.after(async () => {
     await db('users').where({ email }).del();
-    await db.destroy();
   });
   assert.equal((await api('register').send({ email, password })).status, 202);
   assert.equal((await api('verify-email').send({ email, password, code: codes.at(-1).code })).status, 200);
@@ -153,7 +152,7 @@ test('A-09 hourly quota and withdrawal of an undelivered link, on PostgreSQL', a
   assert.equal(sent.length, 3, 'the fourth request inside the hour must not send an email');
   assert.equal((await db('password_reset_tokens').where({ user_id: userId }).count({ n: '*' }).first()).n, '3');
 
-  // An hour later the quota is free again; a failed delivery then restores the previous link.
+  // An hour later the quota is free again; a failed delivery leaves the previous link usable.
   await ageTokens(61);
   const previous = sent.at(-1).token;
   failing = true;
@@ -163,3 +162,89 @@ test('A-09 hourly quota and withdrawal of an undelivered link, on PostgreSQL', a
   assert.equal((await db('password_reset_tokens').where({ user_id: userId }).count({ n: '*' }).first()).n, '3', 'the undelivered link is withdrawn');
   assert.deepEqual(await service.resetPassword({ token: previous, password: 'NewPassw0rd2' }), { passwordReset: true });
 });
+
+test('A-09 pending reset deliveries, on PostgreSQL', async (t) => {
+  async function fixture(subtest) {
+    const email = `a09-pending-${randomUUID()}@example.test`;
+    const [user] = await db('users').insert({
+      email,
+      password_hash: 'unused',
+      role: 'customer',
+      email_verified: true,
+    }).returning('id');
+    const tokens = () => db('password_reset_tokens').where({ user_id: user.id });
+    subtest.after(() => db('users').where({ id: user.id }).del());
+    const deliveries = [];
+    const service = createAuthService(db, {
+      jwtSecret: JWT_SECRET,
+      verificationCodePepper: 'a09-ci-pepper-not-real',
+      sendPasswordReset: ({ token }) => new Promise((resolve, reject) => deliveries.push({
+        token,
+        succeed: resolve,
+        fail: () => reject(new Error('SMTP down')),
+      })),
+    });
+    return {
+      tokens,
+      async issue() {
+        await tokens().update({ created_at: db.raw("created_at - interval '2 minutes'") });
+        const before = deliveries.length;
+        assert.deepEqual(await service.requestPasswordReset({ email }), { accepted: true });
+        assert.equal(deliveries.length, before + 1);
+        return deliveries.at(-1);
+      },
+      reset: ({ token }) => service.resetPassword({ token, password: 'NewPassw0rd2' }),
+    };
+  }
+
+  await t.test('two overlapping failed deliveries leave the last delivered link usable', async (subtest) => {
+    const { issue, reset, tokens } = await fixture(subtest);
+    const first = await issue();
+    first.succeed();
+    await settle();
+    const second = await issue();
+    const third = await issue();
+    second.fail();
+    await settle();
+    third.fail();
+    await settle();
+
+    assert.deepEqual(await reset(first), { passwordReset: true });
+    assert.equal((await tokens()).length, 1);
+  });
+
+  await t.test('the previous link can be redeemed during delivery', async (subtest) => {
+    const { issue, reset } = await fixture(subtest);
+    const first = await issue();
+    first.succeed();
+    await settle();
+    const pending = await issue();
+
+    try {
+      assert.deepEqual(await reset(first), { passwordReset: true });
+    } finally {
+      pending.succeed();
+      await settle();
+    }
+    assert.deepEqual(await reset(pending), { error: 'INVALID_RESET_TOKEN' });
+  });
+
+  await t.test('failure after redemption leaves all used links spent', async (subtest) => {
+    const { issue, reset, tokens } = await fixture(subtest);
+    const first = await issue();
+    first.succeed();
+    await settle();
+    const pending = await issue();
+    try {
+      assert.deepEqual(await reset(pending), { passwordReset: true });
+    } finally {
+      pending.fail();
+      await settle();
+    }
+    assert.equal((await tokens().where({ used: false })).length, 0);
+    assert.deepEqual(await reset(first), { error: 'INVALID_RESET_TOKEN' });
+    assert.deepEqual(await reset(pending), { error: 'INVALID_RESET_TOKEN' });
+  });
+});
+
+test.after(() => db.destroy());

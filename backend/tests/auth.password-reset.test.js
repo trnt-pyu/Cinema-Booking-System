@@ -6,26 +6,58 @@ import { createApp } from '../src/app.js';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
 import { createPasswordResetSender } from '../src/modules/notification/email.sender.js';
 
-// Records every query. `rows` maps a table to the row `first()` returns for it.
+// Records every query. With a tokens array, also applies reset-token queries to that state.
 function recordingDatabase(rows = {}) {
   const ops = [];
   const reads = [];
-  // update() and insert() are awaitable and also support .returning(), like knex.
+  const matchingTokens = (table, filters) => {
+    if (table !== 'password_reset_tokens') return undefined;
+    return rows.tokens?.filter((row) =>
+      filters.every(([column, operator, value]) => {
+        if (typeof column === 'object') {
+          return Object.entries(column).every(([key, expected]) => row[key] === expected);
+        }
+        if (operator === '>') return row[column] > value;
+        if (operator === '<') return row[column] < value;
+        if (Array.isArray(operator)) return operator.includes(row[column]);
+        return row[column] === operator;
+      }));
+  };
   const writable = (value, returned) => Object.assign(Promise.resolve(value), { returning: async () => returned });
   const chain = (table, inTransaction, filters = [], locked = false, ordered = false) => ({
     where: (...args) => chain(table, inTransaction, [...filters, args], locked, ordered),
     whereIn: (...args) => chain(table, inTransaction, [...filters, args], locked, ordered),
     forUpdate: () => chain(table, inTransaction, filters, true, ordered),
     orderBy: () => chain(table, inTransaction, filters, locked, true),
-    count: () => ({ first: async () => rows.quota ?? { count: '0' } }),
+    count: () => ({ first: async () => rows.quota ?? { count: String(matchingTokens(table, filters)?.length ?? 0) } }),
     whereNull: (column) => chain(table, inTransaction, [...filters, [column, null]], locked, ordered),
     first: async () => {
       reads.push({ table, inTransaction, locked, filters });
+      const matches = matchingTokens(table, filters);
+      if (matches) {
+        if (ordered) matches.sort((a, b) => b.created_at - a.created_at);
+        return matches[0] && { ...matches[0] };
+      }
       return ordered ? rows.newestToken : rows[table];
     },
-    update: (values) => { ops.push({ table, op: 'update', filters, values }); return writable(1, rows.superseded ?? []); },
-    insert: (values) => { ops.push({ table, op: 'insert', values }); return writable([1], [{ id: 'token-new' }]); },
-    del: async () => { ops.push({ table, op: 'delete', filters }); return 1; },
+    update: (values) => {
+      ops.push({ table, op: 'update', filters, values });
+      const matches = matchingTokens(table, filters);
+      matches?.forEach((row) => Object.assign(row, values));
+      return writable(matches?.length ?? 1, matches ?? []);
+    },
+    insert: (values) => {
+      ops.push({ table, op: 'insert', values });
+      const id = rows.tokens ? `token-${ops.length}` : 'token-new';
+      if (table === 'password_reset_tokens') rows.tokens?.push({ ...values, id, used: false });
+      return writable([1], [{ id }]);
+    },
+    del: async () => {
+      ops.push({ table, op: 'delete', filters });
+      const matches = matchingTokens(table, filters);
+      matches?.forEach((row) => rows.tokens.splice(rows.tokens.indexOf(row), 1));
+      return matches?.length ?? 1;
+    },
   });
   const database = (table) => chain(table, false);
   database.transaction = async (callback) => callback(Object.assign((table) => chain(table, true), { raw: (sql) => ({ raw: sql }) }));
@@ -36,7 +68,7 @@ const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 describe('requestPasswordReset (#109)', () => {
   it('stores only the hash of a fresh token and emails the token for a verified account', async () => {
-    const { database, ops } = recordingDatabase({ users: { id: 'u1', email_verified: true } });
+    const { database, ops } = recordingDatabase({ users: { id: 'u1', email_verified: true }, tokens: [] });
     const sendPasswordReset = vi.fn(async () => {});
     const service = createAuthService(database, { ...options, sendPasswordReset });
 
@@ -49,7 +81,7 @@ describe('requestPasswordReset (#109)', () => {
     expect(inserted.token_hash).toBe(crypto.createHmac('sha256', 'test-pepper').update(token).digest('hex'));
     expect(JSON.stringify(inserted)).not.toContain(token);
     expect(inserted.expires_at.getTime()).toBeGreaterThan(Date.now() + 29 * 60 * 1000);
-    // Older links stop working when a new one is issued.
+    // Older links stop working when the new delivery succeeds.
     expect(ops.find((op) => op.op === 'update').values).toEqual({ used: true });
   });
 
@@ -106,41 +138,108 @@ describe('requestPasswordReset (#109)', () => {
     expect(ops).toEqual([]);
   });
 
-  it('withdraws the unsent link and revives the replaced ones when delivery fails', async () => {
-    const { database, ops } = recordingDatabase({
-      users: { id: 'u1', email_verified: true },
-      superseded: [{ id: 'old-1' }, { id: 'old-2' }],
-      newestToken: { id: 'token-new', used: false },
+  function deliveryFixture() {
+    const tokens = [];
+    const deliveries = [];
+    const { database, ops } = recordingDatabase({ users: { id: 'u1', email_verified: true }, tokens });
+    const service = createAuthService(database, {
+      ...options,
+      sendPasswordReset: ({ token }) => new Promise((resolve, reject) => deliveries.push({
+        token,
+        succeed: resolve,
+        fail: () => reject(new Error('SMTP down')),
+      })),
     });
-    const service = createAuthService(database, { ...options, sendPasswordReset: async () => { throw new Error('SMTP down'); } });
+    return {
+      tokens,
+      ops,
+      async issue() {
+        tokens.forEach((row) => { row.created_at = new Date(+row.created_at - 120_000); });
+        await expect(service.requestPasswordReset({ email: 'a@example.com' })).resolves.toEqual({ accepted: true });
+        await tick();
+        return deliveries.at(-1);
+      },
+      reset: ({ token }) => service.resetPassword({ token, password: 'NewPassw0rd' }),
+    };
+  }
 
-    await expect(service.requestPasswordReset({ email: 'a@example.com' })).resolves.toEqual({ accepted: true });
+  it('withdraws both unsent links and keeps the previous delivered link usable', async () => {
+    const { issue, reset, tokens, ops } = deliveryFixture();
+    const first = await issue();
+    first.succeed();
     await tick();
+    const firstId = tokens[0].id;
+    const second = await issue();
+    const third = await issue();
+    const failedIds = tokens.slice(1).map(({ id }) => id);
+    second.fail();
     await tick();
-    const removed = ops.find((op) => op.op === 'delete');
-    expect(removed.filters).toEqual([[{ id: 'token-new' }]]);
-    const revived = ops.filter((op) => op.op === 'update').at(-1);
-    expect(revived.values).toEqual({ used: false });
-    expect(revived.filters[0]).toEqual(['id', ['old-1', 'old-2']]);
+    third.fail();
+    await tick();
+
+    await expect(reset(first)).resolves.toEqual({ passwordReset: true });
+    expect(ops.filter(({ op }) => op === 'delete').map(({ filters }) => filters)).toEqual(
+      failedIds.map((id) => [[{ id }]]),
+    );
+    expect(tokens.map(({ id, used }) => ({ id, used }))).toEqual([{ id: firstId, used: true }]);
   });
 
-  it.each([
-    ['a newer link exists', { id: 'later', used: false }],
-    ['the link was already redeemed', { id: 'token-new', used: true }],
-  ])('leaves the links alone when delivery fails but %s', async (_name, newestToken) => {
-    const { database, ops } = recordingDatabase({
-      users: { id: 'u1', email_verified: true },
-      superseded: [{ id: 'old-1' }],
-      newestToken,
-    });
-    const service = createAuthService(database, { ...options, sendPasswordReset: async () => { throw new Error('SMTP down'); } });
+  it('can reset with the delivered link while a replacement is pending', async () => {
+    const { issue, reset } = deliveryFixture();
+    const first = await issue();
+    first.succeed();
+    await tick();
+    const pending = await issue();
 
-    await service.requestPasswordReset({ email: 'a@example.com' });
-    await tick();
-    await tick();
-    expect(ops.some((op) => op.op === 'delete')).toBe(false);
-    expect(ops.filter((op) => op.op === 'update').every((op) => op.values.used === true)).toBe(true);
+    try {
+      await expect(reset(first)).resolves.toEqual({ passwordReset: true });
+    } finally {
+      pending.fail();
+      await tick();
+    }
+    await expect(reset(pending)).resolves.toEqual({ error: 'INVALID_RESET_TOKEN' });
   });
+
+  it('does not revive a used token when its pending delivery fails', async () => {
+    const { issue, reset, tokens } = deliveryFixture();
+    const first = await issue();
+    first.succeed();
+    await tick();
+    const pending = await issue();
+    try {
+      await expect(reset(pending)).resolves.toEqual({ passwordReset: true });
+    } finally {
+      pending.fail();
+      await tick();
+    }
+
+    expect(tokens.map(({ used }) => used)).toEqual([true, true]);
+    await expect(reset(first)).resolves.toEqual({ error: 'INVALID_RESET_TOKEN' });
+    await expect(reset(pending)).resolves.toEqual({ error: 'INVALID_RESET_TOKEN' });
+  });
+
+  it.each(['a newer link was delivered', 'the newer link was redeemed'])(
+    'does not reactivate a superseded link after a pending delivery fails when %s',
+    async (reason) => {
+      const { issue, reset, ops } = deliveryFixture();
+      const first = await issue();
+      const newer = await issue();
+      if (reason === 'the newer link was redeemed') {
+        await expect(reset(newer)).resolves.toEqual({ passwordReset: true });
+      }
+      newer.succeed();
+      await tick();
+      first.fail();
+      await tick();
+      expect(ops.some((op) => op.op === 'delete')).toBe(false);
+      expect(ops.filter((op) => op.op === 'update' && op.table === 'password_reset_tokens')
+        .every((op) => op.values.used === true)).toBe(true);
+      await expect(reset(first)).resolves.toEqual({ error: 'INVALID_RESET_TOKEN' });
+      await expect(reset(newer)).resolves.toEqual(
+        reason === 'the newer link was redeemed' ? { error: 'INVALID_RESET_TOKEN' } : { passwordReset: true },
+      );
+    },
+  );
 
   it('fails closed the same way for every email when no pepper or JWT secret is configured', async () => {
     vi.stubEnv('AUTH_VERIFICATION_PEPPER', '');
@@ -266,9 +365,13 @@ describe('password reset sender (#109)', () => {
 
   it('puts the token in the URL fragment of the trusted frontend origin', async () => {
     const sendMail = vi.fn();
-    const sender = createPasswordResetSender({ ...smtp, FRONTEND_ORIGIN: 'https://cinema.example.test' }, () => ({ sendMail }));
+    const createTransport = vi.fn(() => ({ sendMail }));
+    const sender = createPasswordResetSender({ ...smtp, FRONTEND_ORIGIN: 'https://cinema.example.test' }, createTransport);
     await sender({ email: 'a@example.com', token: 'TOKEN_123' });
 
+    expect(createTransport).toHaveBeenCalledWith(expect.objectContaining({
+      connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 30_000,
+    }));
     expect(sendMail.mock.calls[0][0]).toMatchObject({ to: 'a@example.com', from: 'no-reply@cinema.local' });
     expect(sendMail.mock.calls[0][0].text).toContain('https://cinema.example.test/reset-password#token=TOKEN_123');
     expect(sendMail.mock.calls[0][0].text).not.toContain('?token=');
