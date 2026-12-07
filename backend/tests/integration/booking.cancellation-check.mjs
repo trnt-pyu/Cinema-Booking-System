@@ -11,7 +11,9 @@ import {
   reconcileCancellationNotifications,
   reconcilePendingCancellations,
 } from '../../src/modules/booking/booking.cancellation.service.js';
-import { PaymentRefundError } from '../../src/modules/booking/payment-refund.client.js';
+import { createPaymentRefundClient, PaymentRefundError } from '../../src/modules/booking/payment-refund.client.js';
+import { createPaymentApp } from '../../src/payment-app.js';
+import { testServiceIdentities } from '../helpers/service-identities.js';
 import notificationClaimMigration from '../../db/migrations/20261207000100_c10_notification_claim.cjs';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -394,6 +396,66 @@ test('C-10 cancellation policy, idempotency and consistency', async (t) => {
       cinemaId: failedFixture.cinema.id,
     }, { ticketCode: credential.manualCode });
     assert.equal(checkin.status, 'used');
+  });
+
+  await t.test('C-10 recovers a lost authenticated Payment response without a second refund', async () => {
+    const fixture = await makeFixture();
+    const identities = testServiceIdentities();
+    const internalApiKey = 'synthetic-c10-internal-api-key-at-least-32';
+    const paymentApp = createPaymentApp({ database: db, internalApiKey });
+    paymentApp.locals.serviceIdentity = identities.payment;
+    const server = paymentApp.listen(0, '127.0.0.1');
+    try {
+      await new Promise((resolve, reject) => {
+        server.once('listening', resolve);
+        server.once('error', reject);
+      });
+      const options = {
+        baseUrl: `http://127.0.0.1:${server.address().port}`,
+        internalApiKey,
+        serviceIdentity: identities.core,
+      };
+      const lostResponseClient = createPaymentRefundClient({
+        ...options,
+        async fetchImpl(...args) {
+          const response = await globalThis.fetch(...args);
+          await response.arrayBuffer();
+          throw new Error('simulated lost response');
+        },
+      });
+      const actor = { type: 'customer', userId: fixture.customer.id };
+      const cancellation = {
+        bookingId: fixture.booking.id, actor, guestAccess: {}, ticketLookupSecret: secret,
+      };
+      const credential = await db.transaction((trx) => rotateTicketQrForAuthorizedBooking(trx, {
+        ticketId: fixture.ticket.id, verifiedBookingId: fixture.booking.id,
+      }));
+      const first = await processBookingCancellation(db, lostResponseClient, cancellation);
+      assert.equal(first.httpStatus, 202);
+      assert.equal((await db('payments').where({ id: fixture.payment.id }).first()).status, 'refunded');
+      assert.equal((await db('bookings').where({ id: fixture.booking.id }).first()).status, 'confirmed');
+      assert.equal((await db('tickets').where({ id: fixture.ticket.id }).first()).status, 'valid');
+      assert.equal((await db('showtime_seats').where({ id: fixture.showtimeSeat.id }).first()).status, 'sold');
+      await assert.rejects(() => checkInTicket(db, {
+        userId: fixture.staff.id, role: 'staff', cinemaId: fixture.cinema.id,
+      }, { ticketCode: credential.manualCode }), (error) => error.code === 'CANCELLATION_IN_PROGRESS');
+
+      const recovered = await processBookingCancellation(db, createPaymentRefundClient(options), cancellation);
+      assert.equal(recovered.httpStatus, 200);
+      const replay = await processBookingCancellation(db, createPaymentRefundClient(options), cancellation);
+      assert.equal(replay.httpStatus, 200);
+      const refunds = await db('payment_refunds').where({ payment_id: fixture.payment.id });
+      assert.equal(refunds.length, 1);
+      assert.equal(refunds[0].refund_idempotency_key, `refund:${fixture.payment.id}`);
+      assert.equal((await db('bookings').where({ id: fixture.booking.id }).first()).status, 'cancelled');
+      assert.equal((await db('tickets').where({ id: fixture.ticket.id }).first()).status, 'cancelled');
+      assert.equal((await db('showtime_seats').where({ id: fixture.showtimeSeat.id }).first()).status, 'available');
+    } finally {
+      await new Promise((resolve) => {
+        server.close(resolve);
+        server.closeAllConnections();
+      });
+    }
   });
 
   await t.test('Guest OTP must be valid, single-use and bound to its booking', async () => {

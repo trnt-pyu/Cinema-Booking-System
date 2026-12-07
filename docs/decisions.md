@@ -37,6 +37,30 @@ Một quyết định chỉ được đánh dấu đã thống nhất khi các o
 | ADR-013 | Docker Compose cho môi trường tích hợp; GitHub Actions cho lint/test/build; cloud cho bản nộp | Theo đề bài |
 | ADR-014 | Giao diện tiếng Việt, mã nguồn và dữ liệu API tiếng Anh; thời gian Asia/Ho_Chi_Minh, tiền VND | Theo đề bài |
 | ADR-015 | Sử dụng `@radix-ui/react-dialog` cho Shared `Dialog` (`frontend/src/components/ui/dialog.jsx`) để chuẩn hóa focus trap, Escape, focus restoration và tên/mô tả truy cập, giữ nguyên API `open`/`onClose` và responsive 360px | Đã thống nhất giữa Role A, Role B và Role D (tích hợp tại PR #81 / #79) |
+| ADR-016 | C-10: hướng hợp đồng Payment-owned qua API nội bộ có xác thực thay cho Core khóa trực tiếp Payment | Đề xuất của Role C cho #122; chờ Role D review và nghiệm thu; chưa triển khai |
+
+---
+
+### ADR-016 — Ranh giới Payment cho C-10 (đề xuất, chưa phê duyệt)
+
+- Hiện tại Core đọc `payments` và `createCancellationIntent` khóa hàng Payment; profile
+  #156 cố ý từ chối khóa này. Không cấp Core quyền UPDATE Payment và không bỏ khóa chỉ
+  để qua kiểm thử. C-08 vẫn có read projection tạm thời riêng, chưa đạt REST-only.
+- Hướng được chọn là hợp đồng trạng thái/refund do Payment sở hữu, qua API nội bộ xác
+  thực theo D-12; Payment là nguồn thẩm quyền về payment và idempotency refund. Không
+  coi snapshot trạng thái không có bảo đảm đồng bộ là tương đương khóa hiện tại.
+- Trước khi thay thế luồng cũ, Role C/D cần thống nhất giao thức bền vững cho việc
+  phối hợp trạng thái Payment với intent Core, xử lý crash/timeout ở từng bước,
+  fencing và thu hồi hoặc khôi phục reservation mồ côi. Phải kiểm tra cả race với
+  refund bồi hoàn của Payment, check-in và retry đồng thời; không giữ transaction
+  database mở khi gọi mạng.
+- Các cổng nghiệm thu gồm C-06/C-08/C-10 với Core và Payment dùng runtime roles thực,
+  phủ nhận truy cập trái quyền, mất response sau refund, refund duy nhất theo
+  `refund:<paymentId>`, reconciliation sau restart, và đúng trạng thái Booking/Ticket/Seat.
+  Foreign key `booking_cancellation_intents.payment_id` còn phụ thuộc database chung;
+  cần quyết định migration và tính tương thích trước khi khẳng định tách database.
+- Chưa có phê duyệt hợp đồng, restricted C-10 PASS hay cho phép chuyển deployment;
+  giữ #122 mở và phối hợp trên #156.
 
 ---
 

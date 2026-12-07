@@ -43,6 +43,9 @@ cancellation tạo pending intent và chặn check-in, hoặc check-in chuyển 
 Core hiện vẫn đọc trực tiếp bảng `payments` trong shared database để chọn payment;
 Payment Service sở hữu dữ liệu và Core không ghi bảng này. Đây là giới hạn kiến trúc
 chờ phối hợp D-12 Phase 3, không phải ranh giới dữ liệu độc lập; không tự thu hồi quyền DB.
+Regression C-10 có kiểm tra mất response sau refund qua Payment HTTP xác thực thực và
+PostgreSQL dùng chung; kiểm thử này không chứng minh restricted runtime roles. Hướng
+Payment-owned và các cổng còn chờ review được ghi tại [ADR-016](decisions.md).
 
 ## Notification
 
