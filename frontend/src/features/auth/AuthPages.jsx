@@ -11,7 +11,7 @@ import { LoadingState } from "@/components/common/LoadingState.jsx";
 import { ErrorState } from "@/components/common/ErrorState.jsx";
 
 import { applyServerFieldErrors } from "@/lib/form-errors.js";
-import { loginSchema, registerSchema, verifySchema } from "./auth.schemas.js";
+import { forgotSchema, loginSchema, registerSchema, resetSchema, verifySchema } from "./auth.schemas.js";
 
 const errorsText = {
   EMAIL_NOT_VERIFIED: "Email chưa được xác thực.",
@@ -205,16 +205,6 @@ export function AuthForm({ mode }) {
     </Shell>
   );
 }
-const forgotSchema = z.object({ email });
-const resetSchema = z
-  .object({
-    password: registerSchema.shape.password.max(128, "Tối đa 128 ký tự"),
-    confirm: z.string(),
-  })
-  .refine((values) => values.password === values.confirm, {
-    path: ["confirm"],
-    message: "Mật khẩu nhập lại không khớp",
-  });
 export function ForgotPasswordPage() {
   const [error, setError] = useState(null);
   const [sent, setSent] = useState(false);
