@@ -45,6 +45,15 @@ export function createBookingRouter() {
       error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.', details: null },
     }),
   });
+  const customerBookingDetailLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 60,
+    legacyHeaders: false,
+    standardHeaders: 'draft-6',
+    handler: (_req, res) => res.status(429).json({
+      error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.', details: null },
+    }),
+  });
 
   bookingRouter.get('/showtimes/:id/seats', getShowtimeSeatsHandler);
   bookingRouter.post('/bookings', noStore, bookingWriteLimiter, strictAuthorization, optionalAuthenticate, createBookingHandler);
@@ -61,6 +70,7 @@ export function createBookingRouter() {
   bookingRouter.get(
     '/bookings/:referenceCode',
     noStore,
+    customerBookingDetailLimiter,
     authenticate,
     requireRole('customer'),
     getCustomerBookingDetailHandler,
