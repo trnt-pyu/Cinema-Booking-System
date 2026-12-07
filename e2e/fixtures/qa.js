@@ -1,9 +1,14 @@
 import { randomUUID, randomBytes } from 'node:crypto';
 import { expect } from '@playwright/test';
 
-export const ORIGIN = 'http://localhost:55173';
-export const BACKEND = 'http://localhost:53000';
-const MAILPIT = 'http://localhost:58025';
+function loopback(name, fallback) {
+  const value = process.env[name] || fallback;
+  if (!/^http:\/\/localhost:\d+$/.test(value)) throw new Error('Only loopback QA origin allowed');
+  return value;
+}
+export const ORIGIN = loopback('D10_FRONTEND_ORIGIN', 'http://localhost:55173');
+export const BACKEND = loopback('D10_BACKEND_ORIGIN', 'http://localhost:53000');
+const MAILPIT = loopback('D10_MAILPIT_ORIGIN', 'http://localhost:58025');
 export function customerFixture() {
   return { email: `d10-${randomUUID()}@example.test`, password: `Qa9${randomBytes(16).toString('hex')}` };
 }

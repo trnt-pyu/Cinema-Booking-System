@@ -1,0 +1,39 @@
+# D10 QA Infrastructure — Phase 1/2, #42 / #99
+
+Supersedes environment/runner instructions in the historical Foundation document, not its evidence. Main baseline `55cc4bc2c4ce84bb56bc785d7d111e24b46a91bf`. No application code or shared dev/staging Compose changed.
+
+- Seven containers: frontend, Core, Payment, Notification, business PostgreSQL, separate Notification PostgreSQL, Mailpit. Core/Payment still share the business DB role per main; D12 Phase 3 remains pending.
+- Random project, distinct per-run credentials and Ed25519 pairs, separate volumes and internal receipt network. Payment/Notification/DB ports not published. Frontend/Core/Mailpit random loopback ports; three simultaneous reservations then release before Compose bind. Residual port race fails startup rather than falling back to another project. Verify actual project labels, mappings, network and credential separation, health before tests.
+- Core currently sends Auth SMTP directly; signed D11 transport probe from Core container exercises actual Notification, SMTP, replay and one sent receipt, not integrated Auth/Booking/Ticket/cancellation delivery. Payment readiness and frontend proxy denial do not establish checkout acceptance.
+- Empty explicit env file; no real .env. No raw Compose config, inspect or logs. Failure diagnostics project safe service states and fixed event/status counts from last 100 log lines per service. Unparsed lines counted, not retained. Playwright traces/screenshots/video stay off. Reports use synthetic data only.
+- On failure/SIGINT/SIGTERM terminate active child (POSIX process group), capture diagnostics before project-scoped down -v, assert zero labelled containers/volumes/networks. Windows child termination best effort; hard kill/daemon outage/runner eviction cannot guarantee cleanup.
+- Keep full PostgreSQL integration suite in its own existing CI DB; do not reset live browser QA DB or start competing processes. E2E all main PRs/pushes intentionally, including docs-only, to avoid skipped final acceptance. No retries or weakened assertions.
+
+## Run (PowerShell)
+```powershell
+cd e2e
+npm.cmd ci --no-audit --no-fund
+npx.cmd playwright install chromium
+node --test scripts/qa-utils.test.mjs
+npm.cmd run test:list
+npm.cmd run test:qa
+# Replace <project> with exact printed project name:
+npx.cmd playwright show-report qa-runs/<project>/playwright-report
+```
+Per-run reports in ignored qa-runs/<project>; CI uploads summary, safe diagnostics and HTML, seven-day retention. No secret file is written by runner; Docker container config exists until cleanup.
+
+## Forced-interruption recovery (exact abandoned QA project only)
+```powershell
+$p = 'cinema-d10-e2e-REPLACE_WITH_EXACT_12_HEX'
+if ($p -notmatch '^cinema-d10-e2e-[0-9a-f]{12}$') { throw 'Invalid QA project' }
+$label = "label=com.docker.compose.project=$p"
+docker ps -a --filter $label
+docker volume ls --filter $label
+docker network ls --filter $label
+# Confirm the exact abandoned project first; never prune or remove shared resources.
+docker ps -aq --filter $label | ForEach-Object { docker rm -f $_ }
+docker network ls -q --filter $label | ForEach-Object { docker network rm $_ }
+docker volume ls -q --filter $label | ForEach-Object { docker volume rm $_ }
+```
+
+Keep #99 and #42 open. Five business flows, integrated D11 callers, D12, performance/coverage/accessibility and final cloud release remain pending.
