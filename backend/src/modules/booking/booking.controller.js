@@ -81,15 +81,6 @@ async function executeBookingRead(req, res, event, action) {
   try {
     return res.json(await action(getService(req)));
   } catch (error) {
-    if (error instanceof PaymentRefundError && error.code === 'CANCELLATION_UNAVAILABLE') {
-      return res.status(503).json({
-        error: {
-          code: 'CANCELLATION_UNAVAILABLE',
-          message: 'Dịch vụ hoàn tiền tạm không khả dụng.',
-          details: null,
-        },
-      });
-    }
     const handled = sendBookingError(res, error);
     if (handled) return handled;
     logUnexpectedBookingError(event, error, req);
@@ -254,6 +245,15 @@ export async function cancelBookingHandler(req, res) {
     }
     return res.status(result.httpStatus).json({ data: result.data });
   } catch (error) {
+    if (error instanceof PaymentRefundError && error.code === 'CANCELLATION_UNAVAILABLE') {
+      return res.status(503).json({
+        error: {
+          code: 'CANCELLATION_UNAVAILABLE',
+          message: 'Dịch vụ hoàn tiền tạm không khả dụng.',
+          details: null,
+        },
+      });
+    }
     const handled = sendBookingError(res, error);
     if (handled) return handled;
     logUnexpectedBookingError('BOOKING_CANCELLATION_ERROR', error, req);

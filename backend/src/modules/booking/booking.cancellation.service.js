@@ -10,6 +10,7 @@ import {
 } from '../ticket/ticket.lookup.service.js';
 import { CANCELLATION_INTENT_STATUS } from '../ticket/ticket.contract.js';
 import { PaymentRefundError } from './payment-refund.client.js';
+import { logger, safeErrorMetadata } from '../../config/security-logger.js';
 
 const CANCELLATION_WINDOW_MS = 120 * 60 * 1000;
 const INTENT_COLUMNS = [
@@ -438,6 +439,13 @@ async function continueCancellation(database, refundClient, started) {
       await markCancellationRefundFailed(database, started.booking.id, started.intent.id);
       cancellationError(422, 'REFUND_FAILED', 'Hoàn tiền đã bị từ chối dứt khoát.');
     }
+    if (!(error instanceof PaymentRefundError)) {
+      logger.error({
+        event: 'cancellation_refund_outcome_unknown',
+        intentId: started.intent.id,
+        ...safeErrorMetadata(error),
+      });
+    }
     return {
       httpStatus: 202,
       data: {
@@ -476,6 +484,26 @@ export async function processBookingCancellation(database, refundClient, options
   return continueCancellation(database, refundClient, started);
 }
 
+async function claimRecovery(database, intentId, kind) {
+  const after = `${kind}_reconcile_after`;
+  const attempts = `${kind}_reconcile_attempts`;
+  const query = database('booking_cancellation_intents')
+    .where({ id: intentId })
+    .where((builder) => builder.whereNull(after).orWhere(after, '<=', database.fn.now()));
+  if (kind === 'refund') {
+    query.whereIn('status', [CANCELLATION_INTENT_STATUS.REFUND_PENDING, CANCELLATION_INTENT_STATUS.REFUNDED]);
+  } else {
+    query.where({ status: CANCELLATION_INTENT_STATUS.COMPLETED, notification_status: 'pending' });
+  }
+  return query.update({
+    [after]: database.raw(
+      "NOW() + LEAST(300, 10 * POWER(2, LEAST(??, 5))) * INTERVAL '1 second'",
+      [attempts],
+    ),
+    [attempts]: database.raw('LEAST(?? + 1, 1000000)', [attempts]),
+  });
+}
+
 export async function reconcilePendingCancellations(
   database,
   refundClient,
@@ -489,10 +517,13 @@ export async function reconcilePendingCancellations(
     .whereIn('ci.status', [
       CANCELLATION_INTENT_STATUS.REFUND_PENDING,
       CANCELLATION_INTENT_STATUS.REFUNDED,
-    ]);
+    ])
+    .where((builder) => builder.whereNull('ci.refund_reconcile_after')
+      .orWhere('ci.refund_reconcile_after', '<=', database.fn.now()));
   if (bookingIds) query.whereIn('ci.booking_id', bookingIds);
   const intents = await query
-    .orderBy('ci.created_at', 'asc')
+    .orderByRaw('COALESCE(??, ??) ASC', ['ci.refund_reconcile_after', 'ci.created_at'])
+    .orderBy('ci.id', 'asc')
     .limit(limit)
     .select({
       intentId: 'ci.id',
@@ -519,34 +550,39 @@ export async function reconcilePendingCancellations(
 
   const results = [];
   for (const row of intents) {
-    const started = {
-      booking: {
-        id: row.bookingId,
-        user_id: row.userId,
-        guest_email: row.guestEmail,
-        user_email: row.userEmail,
-        reference_code: row.referenceCode,
-        status: row.bookingStatus,
-        total_amount_vnd: row.totalAmountVnd,
-        movie_title: row.movieTitle,
-      },
-      intent: {
-        id: row.intentId,
-        booking_id: row.bookingId,
-        payment_id: row.paymentId,
-        refund_idempotency_key: row.refundIdempotencyKey,
-        status: row.intentStatus,
-        refund_id: row.refundId,
-        refunded_at: row.refundedAt,
-        created_at: row.createdAt,
-        completed_at: row.completedAt,
-        notification_idempotency_key: row.notificationIdempotencyKey,
-        notification_status: row.notificationStatus,
-        notification_attempts: row.notificationAttempts,
-        notification_sent_at: row.notificationSentAt,
-      },
-    };
-    results.push(await continueCancellation(database, refundClient, started));
+    try {
+      if (!await claimRecovery(database, row.intentId, 'refund')) continue;
+      const started = {
+        booking: {
+          id: row.bookingId,
+          user_id: row.userId,
+          guest_email: row.guestEmail,
+          user_email: row.userEmail,
+          reference_code: row.referenceCode,
+          status: row.bookingStatus,
+          total_amount_vnd: row.totalAmountVnd,
+          movie_title: row.movieTitle,
+        },
+        intent: {
+          id: row.intentId,
+          booking_id: row.bookingId,
+          payment_id: row.paymentId,
+          refund_idempotency_key: row.refundIdempotencyKey,
+          status: row.intentStatus,
+          refund_id: row.refundId,
+          refunded_at: row.refundedAt,
+          created_at: row.createdAt,
+          completed_at: row.completedAt,
+          notification_idempotency_key: row.notificationIdempotencyKey,
+          notification_status: row.notificationStatus,
+          notification_attempts: row.notificationAttempts,
+          notification_sent_at: row.notificationSentAt,
+        },
+      };
+      results.push(await continueCancellation(database, refundClient, started));
+    } catch (error) {
+      logger.error({ event: 'cancellation_refund_recovery_failed', intentId: row.intentId, ...safeErrorMetadata(error) });
+    }
   }
   return results;
 }
@@ -594,10 +630,13 @@ export async function reconcileCancellationNotifications(
       'ci.status': CANCELLATION_INTENT_STATUS.COMPLETED,
       'ci.notification_status': 'pending',
     })
+    .where((builder) => builder.whereNull('ci.notification_reconcile_after')
+      .orWhere('ci.notification_reconcile_after', '<=', database.fn.now()))
     .whereNotNull('ci.notification_idempotency_key');
   if (bookingIds) query.whereIn('ci.booking_id', bookingIds);
   const rows = await query
-    .orderBy('ci.completed_at', 'asc')
+    .orderByRaw('COALESCE(??, ??) ASC', ['ci.notification_reconcile_after', 'ci.completed_at'])
+    .orderBy('ci.id', 'asc')
     .limit(limit)
     .select({
       intentId: 'ci.id',
@@ -612,11 +651,16 @@ export async function reconcileCancellationNotifications(
 
   const delivered = [];
   for (const row of rows) {
-    const sent = await deliverCancellationNotification(database, notifier, {
-      ...row,
-      refundAmountVnd: Number(row.refundAmountVnd),
-    });
-    if (sent) delivered.push(row.intentId);
+    try {
+      if (!await claimRecovery(database, row.intentId, 'notification')) continue;
+      const sent = await deliverCancellationNotification(database, notifier, {
+        ...row,
+        refundAmountVnd: Number(row.refundAmountVnd),
+      });
+      if (sent) delivered.push(row.intentId);
+    } catch (error) {
+      logger.error({ event: 'cancellation_notification_recovery_failed', intentId: row.intentId, ...safeErrorMetadata(error) });
+    }
   }
   return delivered;
 }

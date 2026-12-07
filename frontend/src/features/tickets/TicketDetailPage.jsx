@@ -22,21 +22,25 @@ export function TicketDetailPage() {
     && tickets.every((ticket) => ticket.status === 'valid')
     && new Date(tickets[0].startsAt).getTime() - Date.now() >= 120 * 60 * 1000;
 
-  async function beginCancellation() {
-    if (!globalThis.confirm('Bạn chắc chắn muốn hủy booking này và yêu cầu hoàn 100%?')) return;
+  async function requestCancellationCode() {
     setCancelOpen(true);
     setBusy(true);
     setError('');
-    setStatus('');
     try {
       const result = await requestTicketLookup(verifiedData.cancellation);
       setLookupId(result.lookupId);
+      setCode('');
       setStatus('Mã xác minh hủy đã được gửi. Nhập mã để hoàn tất yêu cầu.');
     } catch (requestError) {
       setError(requestError.message);
     } finally {
       setBusy(false);
     }
+  }
+
+  async function beginCancellation() {
+    if (!globalThis.confirm('Bạn chắc chắn muốn hủy booking này và yêu cầu hoàn 100%?')) return;
+    await requestCancellationCode();
   }
 
   async function submitCancellation(event) {
@@ -86,7 +90,7 @@ export function TicketDetailPage() {
       {!tickets.length && <p className="bg-white rounded-xl p-8 text-center">Không có vé để hiển thị.</p>}
       {status && <p role="status" className="rounded-lg bg-blue-50 p-4 text-blue-900">{status}</p>}
       {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
-      {canCancel && (
+      {(canCancel || cancelOpen) && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-3">
           <p className="text-amber-900">
             Có thể hủy trước giờ chiếu ít nhất 120 phút. Hệ thống chỉ xác nhận thành công sau khi hoàn tiền thành công.
@@ -107,9 +111,15 @@ export function TicketDetailPage() {
               </button>
             </form>
           )}
+          {cancelOpen && (
+            <button type="button" onClick={requestCancellationCode} disabled={busy}
+              className="rounded-lg border border-slate-400 px-4 py-2 font-semibold disabled:opacity-50">
+              {busy ? 'Đang gửi mã...' : 'Gửi lại mã xác minh'}
+            </button>
+          )}
         </div>
       )}
-      {!canCancel && tickets.some((ticket) => ticket.status === 'valid') && (
+      {!canCancel && !cancelOpen && tickets.some((ticket) => ticket.status === 'valid') && (
         <p className="text-sm text-slate-600">
           Booking này không thể hủy vì đã trong khung 120 phút trước giờ chiếu hoặc có vé đã sử dụng.
         </p>

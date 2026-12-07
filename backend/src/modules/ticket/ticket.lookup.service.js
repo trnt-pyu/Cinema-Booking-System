@@ -66,7 +66,7 @@ export async function verifyCancellationChallenge(
     || challenge.booking_id !== bookingId
     || challenge.attempts >= 5
     || challenge.delivery_email?.toLowerCase() !== String(guestEmail || '').toLowerCase()
-    || (!challenge.used_at && new Date(challenge.expires_at).getTime() <= Date.now())
+    || new Date(challenge.expires_at).getTime() <= Date.now()
   ) {
     return false;
   }
@@ -87,7 +87,16 @@ export async function verifyCancellationChallenge(
 async function loadBooking(db, referenceCode, email) {
   return db('bookings as b')
     .leftJoin('users as u', 'u.id', 'b.user_id')
-    .where({ 'b.reference_code': referenceCode, 'b.status': 'confirmed' })
+    .where({ 'b.reference_code': referenceCode })
+    .andWhere(function () {
+      this.where('b.status', 'confirmed').orWhere(function () {
+        this.where({ 'b.status': 'cancelled', 'b.user_id': null })
+          .whereExists(db('booking_cancellation_intents as ci')
+            .select(db.raw('1'))
+            .whereRaw('?? = ??', ['ci.booking_id', 'b.id'])
+            .where('ci.status', 'completed'));
+      });
+    })
     .andWhere(function () {
       this.whereRaw('LOWER(b.guest_email) = ?', [email])
         .orWhereRaw('LOWER(u.email) = ?', [email]);

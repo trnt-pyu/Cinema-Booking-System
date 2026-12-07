@@ -37,29 +37,37 @@ server.on('error', async (error) => {
   process.exitCode = 1;
 });
 
-let cancellationRecoveryRunning = false;
-const cancellationRecoveryTimer = setInterval(async () => {
-  if (cancellationRecoveryRunning) return;
-  cancellationRecoveryRunning = true;
-  try {
-    if (cancellationRefundClient) {
-      await reconcilePendingCancellations(db, cancellationRefundClient);
+function startRecoveryTimer(event, recover) {
+  let running = false;
+  const timer = setInterval(async () => {
+    if (running) return;
+    running = true;
+    try {
+      await recover();
+    } catch (error) {
+      logger.error({ event, ...safeErrorMetadata(error) }, 'cancellation recovery failed');
+    } finally {
+      running = false;
     }
-    await reconcileCancellationNotifications(db, cancellationNotifier);
-  } catch (error) {
-    logger.error(
-      { event: 'cancellation_recovery_failure', ...safeErrorMetadata(error) },
-      'cancellation recovery failed',
-    );
-  } finally {
-    cancellationRecoveryRunning = false;
-  }
-}, 5000);
-cancellationRecoveryTimer.unref();
+  }, 5000);
+  timer.unref();
+  return timer;
+}
+
+const cancellationRecoveryTimers = [
+  ...(cancellationRefundClient ? [startRecoveryTimer(
+    'cancellation_refund_recovery_failure',
+    () => reconcilePendingCancellations(db, cancellationRefundClient),
+  )] : []),
+  startRecoveryTimer(
+    'cancellation_notification_recovery_failure',
+    () => reconcileCancellationNotifications(db, cancellationNotifier),
+  ),
+];
 
 async function shutdown(signal) {
   logger.info({ event: 'server_shutdown', signal });
-  clearInterval(cancellationRecoveryTimer);
+  cancellationRecoveryTimers.forEach(clearInterval);
   server.close(async () => {
     try { await db.destroy(); process.exitCode = 0; } catch { logger.error({ event: 'server_shutdown_failed' }); process.exitCode = 1; }
   });

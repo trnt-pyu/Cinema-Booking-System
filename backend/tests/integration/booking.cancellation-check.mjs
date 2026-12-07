@@ -4,6 +4,7 @@ import test from 'node:test';
 import knex from 'knex';
 import { checkInTicket } from '../../src/modules/ticket/ticket.checkin.service.js';
 import { rotateTicketQrForAuthorizedBooking } from '../../src/modules/ticket/ticket.service.js';
+import { createTicketLookupService, verifyCancellationChallenge } from '../../src/modules/ticket/ticket.lookup.service.js';
 import {
   deliverCancellationNotification,
   processBookingCancellation,
@@ -437,6 +438,133 @@ test('C-10 cancellation policy, idempotency and consistency', async (t) => {
     });
     assert.equal(replay.httpStatus, 200);
     assert.equal(calls.length, 1);
+    const intent = await db('booking_cancellation_intents').where({ booking_id: fixture.booking.id }).first();
+    assert.equal(await db.transaction((trx) => verifyCancellationChallenge(trx, {
+      lookupId, code, bookingId: fixture.booking.id, guestEmail: fixture.booking.guest_email,
+      secret, cancellationIntentId: randomUUID(),
+    })), false);
+    await db('ticket_lookup_challenges').where({ id: lookupId }).update({ expires_at: new Date(Date.now() - 1000) });
+    await assert.rejects(() => processBookingCancellation(db, successClient(fixture, calls), {
+      bookingId: fixture.booking.id, actor: { type: 'guest' }, guestAccess: { lookupId, code },
+      ip: `guest-expired-${randomUUID()}`, ticketLookupSecret: secret,
+    }), (error) => error.code === 'INVALID_OR_EXPIRED_CODE');
+    let newCode;
+    const lookup = createTicketLookupService(db, {
+      secret,
+      mailer: { configured: true, async sendOtp(message) { newCode = message.code; } },
+    });
+    const lookupInput = {
+      referenceCode: fixture.booking.reference_code,
+      email: fixture.booking.guest_email,
+    };
+    const forTicketLookup = await lookup.request(lookupInput, `guest-fresh-${randomUUID()}`);
+    await assert.rejects(() => lookup.verify({ lookupId: forTicketLookup.lookupId, code: newCode }, `guest-verify-${randomUUID()}`),
+      (error) => error.code === 'INVALID_OR_EXPIRED_CODE');
+    const fresh = await lookup.request(lookupInput, `guest-fresh-${randomUUID()}`);
+    assert.ok(newCode);
+    const recovered = await processBookingCancellation(db, successClient(fixture, calls), {
+      bookingId: fixture.booking.id, actor: { type: 'guest' },
+      guestAccess: { lookupId: fresh.lookupId, code: newCode },
+      ip: `guest-recovered-${randomUUID()}`, ticketLookupSecret: secret,
+    });
+    assert.equal(recovered.httpStatus, 200);
+    assert.equal((await db('ticket_lookup_challenges').where({ id: fresh.lookupId }).first()).cancellation_intent_id, intent.id);
+    assert.equal(calls.length, 1);
+  });
+
+  await t.test('Guest can recover a pending intent with a fresh OTP after expiry', async () => {
+    const fixture = await makeFixture({ guest: true });
+    const code = '123456';
+    const lookupId = randomUUID();
+    await db('ticket_lookup_challenges').insert({
+      id: lookupId, booking_id: fixture.booking.id, delivery_email: fixture.booking.guest_email,
+      otp_hash: createHmac('sha256', secret).update(`${lookupId}:${code}`).digest('hex'),
+      expires_at: new Date(Date.now() + 60_000),
+    });
+    const options = {
+      bookingId: fixture.booking.id, actor: { type: 'guest' }, guestAccess: { lookupId, code },
+      ip: `guest-pending-${randomUUID()}`, ticketLookupSecret: secret,
+    };
+    const pending = await processBookingCancellation(db, { async refund() { return { status: 'pending' }; } }, options);
+    assert.equal(pending.httpStatus, 202);
+    await db('ticket_lookup_challenges').where({ id: lookupId }).update({ expires_at: new Date(Date.now() - 1000) });
+    await assert.rejects(() => processBookingCancellation(db, successClient(fixture, []), options),
+      (error) => error.code === 'INVALID_OR_EXPIRED_CODE');
+    let newCode;
+    const lookup = createTicketLookupService(db, {
+      secret, mailer: { configured: true, async sendOtp(message) { newCode = message.code; } },
+    });
+    const fresh = await lookup.request({
+      referenceCode: fixture.booking.reference_code, email: fixture.booking.guest_email,
+    }, `guest-resend-${randomUUID()}`);
+    const recovered = await processBookingCancellation(db, successClient(fixture, []), {
+      ...options, guestAccess: { lookupId: fresh.lookupId, code: newCode },
+    });
+    assert.equal(recovered.httpStatus, 200);
+  });
+
+  await t.test('recovery isolates failed intents and schedules retries fairly', async () => {
+    const fixtures = [await makeFixture(), await makeFixture(), await makeFixture()];
+    const pending = { async refund() { return { status: 'pending' }; } };
+    for (const fixture of fixtures) {
+      await processBookingCancellation(db, pending, {
+        bookingId: fixture.booking.id, actor: { type: 'customer', userId: fixture.customer.id },
+        guestAccess: {}, ticketLookupSecret: secret,
+      });
+    }
+    for (const [index, fixture] of fixtures.entries()) {
+      await db('booking_cancellation_intents').where({ booking_id: fixture.booking.id })
+        .update({ created_at: new Date(Date.now() - (fixtures.length - index) * 60_000) });
+    }
+    await db('tickets').where({ id: fixtures[0].ticket.id }).del();
+    const client = {
+      async refund(request) {
+        const fixture = fixtures.find((item) => item.booking.id === request.bookingId);
+        return successClient(fixture, []).refund(request);
+      },
+    };
+    const bookingIds = fixtures.map((fixture) => fixture.booking.id);
+    const first = await reconcilePendingCancellations(db, client, { limit: 2, bookingIds });
+    assert.equal(first.length, 1);
+    assert.equal((await db('bookings').where({ id: fixtures[1].booking.id }).first()).status, 'cancelled');
+    const blocked = await db('booking_cancellation_intents').where({ booking_id: fixtures[0].booking.id }).first();
+    assert.equal(blocked.refund_reconcile_attempts, 1);
+    assert.ok(new Date(blocked.refund_reconcile_after).getTime() > Date.now());
+    await reconcilePendingCancellations(db, client, { limit: 1, bookingIds });
+    assert.equal((await db('bookings').where({ id: fixtures[2].booking.id }).first()).status, 'cancelled');
+    assert.equal((await db('booking_cancellation_intents').where({ id: blocked.id }).first()).refund_reconcile_attempts, 1);
+    await db('booking_cancellation_intents').where({ id: blocked.id })
+      .update({ refund_reconcile_after: new Date(Date.now() - 1000), refund_reconcile_attempts: 20 });
+    await reconcilePendingCancellations(db, client, { limit: 1, bookingIds });
+    const retried = await db('booking_cancellation_intents').where({ id: blocked.id }).first();
+    const delay = new Date(retried.refund_reconcile_after).getTime() - Date.now();
+    assert.equal(retried.refund_reconcile_attempts, 21);
+    assert.ok(delay > 295_000 && delay <= 300_000);
+  });
+
+  await t.test('notification recovery continues after an individual delivery failure', async () => {
+    const first = await makeFixture();
+    const second = await makeFixture();
+    for (const fixture of [first, second]) {
+      await processBookingCancellation(db, successClient(fixture, []), {
+        bookingId: fixture.booking.id, actor: { type: 'customer', userId: fixture.customer.id },
+        guestAccess: {}, ticketLookupSecret: secret,
+      });
+    }
+    await db('booking_cancellation_intents').where({ booking_id: first.booking.id })
+      .update({ completed_at: new Date(Date.now() - 60_000) });
+    const notifier = {
+      configured: true,
+      async sendCancellation(message) {
+        if (message.bookingId === first.booking.id) throw new Error('ambiguous');
+      },
+    };
+    const sent = await reconcileCancellationNotifications(db, notifier, { bookingIds: [first.booking.id, second.booking.id] });
+    const firstIntent = await db('booking_cancellation_intents').where({ booking_id: first.booking.id }).first();
+    const secondIntent = await db('booking_cancellation_intents').where({ booking_id: second.booking.id }).first();
+    assert.equal(firstIntent.notification_status, 'unknown');
+    assert.equal(secondIntent.notification_status, 'sent');
+    assert.deepEqual(sent, [secondIntent.id]);
   });
 
   await t.test('Cancellation and check-in concurrency have exactly one winner', async () => {

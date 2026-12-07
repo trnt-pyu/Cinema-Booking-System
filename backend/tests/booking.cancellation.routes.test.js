@@ -94,6 +94,18 @@ describe('C-10 cancellation route', () => {
     expect(failed.body.error.code).toBe('REFUND_FAILED');
   });
 
+  it('returns the cancellation unavailable contract for refund configuration errors', async () => {
+    app.set('paymentRefundClient', null);
+    const response = await request(app)
+      .post(`/api/v1/bookings/${bookingId}/cancel`)
+      .set('Authorization', bearer({ userId: customerId, role: 'customer' }))
+      .send({});
+    expect(response.status).toBe(503);
+    expect(response.body.error.code).toBe('CANCELLATION_UNAVAILABLE');
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(processor).not.toHaveBeenCalled();
+  });
+
   it('does not downgrade an invalid Authorization header to Guest', async () => {
     const response = await request(app)
       .post(`/api/v1/bookings/${bookingId}/cancel`)

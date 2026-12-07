@@ -10,8 +10,10 @@
   và giới hạn OTP Guest D-06, không thay thế shared store cho triển khai nhiều instance.
 - Customer dùng JWT và được kiểm tra ownership trực tiếp trên `bookings.user_id`.
 - Guest gửi `{ lookupId, code }` trực tiếp. Mã booking/email không phải bằng chứng sở hữu.
-  Booking phải có `user_id IS NULL`; OTP phải trùng booking và Guest email, còn hiệu lực,
-  chưa dùng và chưa vượt 5 lần thử. Rate limit xác minh dùng cùng khóa HMAC bền vững của D-06.
+  Booking phải có `user_id IS NULL`; OTP phải trùng booking và Guest email, còn hiệu lực
+  và chưa vượt 5 lần thử. OTP đã tiêu thụ chỉ được replay cho đúng cancellation intent
+  đã bind và chỉ đến hạn gốc 10 phút; hết hạn cần xin OTP mới. Rate limit xác minh dùng
+  cùng khóa HMAC bền vững của D-06.
 - Booking phải `confirmed`, còn ít nhất 120 phút tới suất chiếu và mọi Ticket còn `valid`.
 - Không tự động áp dụng policy mới; hoàn 100% số tiền booking theo hợp đồng hiện tại.
 
@@ -25,8 +27,9 @@
    Request dùng adapter D-12 Ed25519 (`X-Internal-Service-Token`, scope
    `payment:refund`) đồng thời với internal API key.
 5. `202 refund_pending` không đổi Booking/Payment/Ticket/Seat trong Core. Timeout/lost
-   response không được hiểu là refund failure. Core worker retry cùng key mỗi 5 giây
-   và hoàn tất khi Payment xác nhận refund.
+   response không được hiểu là refund failure. Core worker quét mỗi 5 giây; mỗi intent
+   được lên lịch lại độc lập với backoff 10, 20, 40, 80, 160, tối đa 300 giây và dùng
+   cùng key. Lỗi một intent không dừng batch; refund và notification chạy độc lập.
 6. Chỉ explicit `422 REFUND_FAILED` mới đánh dấu intent `failed`; trạng thái này terminal,
    Booking/Payment/Ticket giữ nguyên và check-in được mở lại.
 7. Refund `refunded` được xác nhận rồi mới khóa lại Booking → Ticket → Seat và commit
@@ -57,6 +60,7 @@ thành `processing` trước một lần gửi sau commit. SMTP xác nhận thì
 lỗi có thể mơ hồ chuyển `unknown`. Crash hoặc lỗi ghi sau gửi có thể để `processing`.
 Worker chỉ xử lý `pending`, không tự gửi lại `processing`/`unknown`; cần đối soát
 thủ công trước khi quyết định xử lý. Message-ID ổn định không đảm bảo SMTP deduplication.
+Lịch recovery có backoff bền vững riêng; nó không cho phép retry kết quả SMTP mơ hồ.
 Migration chuyển các `pending` đã từng thử gửi sang `unknown` để tránh gửi trùng.
 Điều này ưu tiên tránh email trùng nhưng có thể bỏ sót email.
 Trước migration phải dừng toàn bộ Core/worker phiên bản cũ và chờ các lần gửi đang
@@ -75,8 +79,11 @@ khi có bằng chứng Notification và E2E theo review.
   `/account/bookings`; không triển khai trang lịch sử thứ hai trong PR này.
 - Guest: sau lookup OTP để xem vé, Ticket detail yêu cầu một challenge OTP mới dành riêng
   cho hủy và gửi trực tiếp tới cancellation endpoint. 202 vẫn giữ QR hợp lệ và thông báo
-  "đang chờ"; giao diện giữ form để nhập lại đúng OTP đã được bind với intent và chỉ
-  bỏ QR sau phản hồi 200 đã xác nhận refund.
+  "đang chờ"; giao diện giữ form để nhập lại OTP đã bind hoặc xin OTP mới khi hết hạn,
+  kể cả khi đã vào khung 120 phút sau khi tạo intent. Nếu worker hoàn tất trước khi
+  Guest xin mã mới, lookup request vẫn cấp challenge cho Guest booking đã hủy có intent
+  completed; challenge đó chỉ dùng để xác nhận cancellation, không khôi phục QR.
+  UI chỉ bỏ QR sau phản hồi 200 đã xác nhận refund.
 
 ## Nội dung cập nhật Google Docs
 
@@ -98,7 +105,8 @@ Mailpit cho đến khi có evidence thật.
   `guest_email`, dùng HMAC-SHA256/constant-time comparison, tối đa 5 lần thử,
   chưa dùng và chưa hết hạn. OTP sai vẫn được ghi bền vững trong DB.
 - OTP hợp lệ chỉ được tiêu thụ cùng transaction tạo cancellation intent. OTP đã dùng
-  cho `/tickets/lookup/verify` không thể tái sử dụng để hủy.
+  cho `/tickets/lookup/verify` không thể tái sử dụng để hủy. OTP đã bind chỉ replay
+  cho cùng intent trước `expires_at`; sau đó cần challenge mới.
 - Rate limit: 25 lần xác minh/IP và 7 lần/challenge trong 15 phút; key lưu dưới dạng
   HMAC hash, không lưu IP/email thô.
 - Các mã lỗi bảo mật chính: `400 VALIDATION_ERROR`/`INVALID_OR_EXPIRED_CODE`,
