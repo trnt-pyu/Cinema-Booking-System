@@ -5,7 +5,7 @@ import { performance } from 'node:perf_hooks';
 
 // Allowlist the HTTP metadata. Redaction is defense in depth, not permission to log bodies.
 export function createSecurityLogger(stream, service = 'cinema-core') {
-  if (!['cinema-core', 'cinema-payment'].includes(service)) throw new Error('Unknown logger service');
+  if (!['cinema-core', 'cinema-payment', 'cinema-notification'].includes(service)) throw new Error('Unknown logger service');
   const options = {
     level: process.env.NODE_ENV === 'test' && !stream ? 'silent' : 'info',
     base: { service },

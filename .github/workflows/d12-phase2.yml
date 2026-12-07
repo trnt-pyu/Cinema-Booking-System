@@ -1,0 +1,64 @@
+name: D12 Phase 2 compliance
+'on':
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.22.0'
+      - name: Reachable history credential patterns
+        run: python3 scripts/d12-compliance-audit.py history d12-audit/history.json
+      - name: Audit every tracked npm lockfile
+        if: ${{ !cancelled() }}
+        run: python3 scripts/d12-compliance-audit.py dependencies d12-audit/dependencies.json
+      - name: Prepare non-force lockfile remediation proposal on audit failure
+        if: failure()
+        run: python3 scripts/d12-remediation-plan.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: d12-compliance-audit
+          path: d12-audit/
+          if-no-files-found: error
+  postgres-timeout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: cinema_test
+          POSTGRES_USER: cinema_test
+          POSTGRES_PASSWORD: isolated-ci-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U cinema_test -d cinema_test"
+          --health-interval 5s --health-timeout 3s --health-retries 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22.22.0'
+      - run: npm ci --no-audit --no-fund
+      - name: Verify timeout on actual runtime pool
+        env:
+          TEST_DATABASE_URL: postgres://cinema_test:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cinema_test
+        run: node --test tests/integration/d12-db-timeout-check.mjs
