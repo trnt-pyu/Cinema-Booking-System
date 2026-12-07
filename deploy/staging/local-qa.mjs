@@ -53,7 +53,10 @@ try {
   compose = ['compose','--env-file',envFile,'-f','docker-compose.staging.yml','-p',project];
   const qa = readFileSync('deploy/staging/db-qa.mjs','utf8');
   const dbQa = (phase, expected = '') => docker(['exec','-T','-e','D08_DB_QA=true','-e',`D08_QA_PROJECT=${project}`,'-e',`D08_DB_QA_PHASE=${phase}`,'-e',`D08_DB_QA_EXPECTED=${expected}`,'web','node','--input-type=module','-'], { input: qa });
-  const smoke = () => run(process.execPath, ['deploy/staging/smoke.mjs', origin]);
+  const smoke = () => {
+    run(process.execPath, ['deploy/staging/smoke.mjs', origin]);
+    run(process.execPath, ['deploy/staging/ssr-acceptance.mjs', origin]);
+  };
   run(process.execPath, ['--test','deploy/staging/config.test.mjs']);
   docker(['config','--quiet']);
   ownsProject = true;
