@@ -28,8 +28,10 @@ jobs:
           - 1025/tcp
           - 8025/tcp
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22.22.0'
       - run: npm --prefix backend ci --no-audit --no-fund
@@ -58,7 +60,7 @@ jobs:
           D11_INTERNAL_HMAC_SECRET: synthetic-config-validation-only
           D11_RECEIPT_SECRET: synthetic-config-validation-only
         run: docker compose -f docker-compose.yml -f docker-compose.notification.yml config --quiet
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: d11-notification-integration
@@ -74,8 +76,10 @@ jobs:
       BOOKING_ACCESS_TOKEN_SECRET: ci-d11-booking-secret-not-for-production
       PAYMENT_SIMULATOR_ENABLED: 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22.22.0'
       - name: Generate isolated D12 and Notification credentials
@@ -138,7 +142,7 @@ jobs:
           test "$(docker compose -f docker-compose.yml -f docker-compose.notification.yml exec -T notification-db psql -U notification -d cinema_notification -tAc "SELECT COUNT(*) FROM notification_receipts WHERE status = 'sent'")" = "1"
       - name: Upload sanitized D11 runtime evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: d11-compose-evidence
           path: evidence-d11/
