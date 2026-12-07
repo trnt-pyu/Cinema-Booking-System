@@ -16,9 +16,13 @@ export function corsOptions(origin) {
   return { origin: (candidate, callback) => callback(null, candidate === origin), credentials: true, exposedHeaders: ['X-Request-Id', 'Retry-After'] };
 }
 
+function sendRateLimitError(res, status, { code, message }) {
+  return res.status(status).json({ error: { code, message, details: null } });
+}
+
 // Bounded, per-process fixed window. No forwarded header trust, no per-email lockout.
 // A shared store and verified proxy topology are required before unrestricted multi-instance cloud use.
-export function createRateLimiter({ limit, windowMs, maxKeys = 10000, now = Date.now } = {}) {
+export function createRateLimiter({ limit, windowMs, maxKeys = 10000, now = Date.now, handler = sendRateLimitError } = {}) {
   if (![limit, windowMs, maxKeys].every(n => Number.isSafeInteger(n) && n > 0)) throw new Error('Invalid rate limit config');
   const buckets = new Map();
   let lastSweep = -Infinity;
@@ -38,12 +42,12 @@ export function createRateLimiter({ limit, windowMs, maxKeys = 10000, now = Date
     if (!bucket) {
       res.set('Retry-After', '1');
       res.set('Cache-Control', 'no-store');
-      return res.status(503).json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Dịch vụ tạm thời quá tải.', details: null } });
+      return handler(res, 503, { code: 'SERVICE_UNAVAILABLE', message: 'Dịch vụ tạm thời quá tải.' });
     }
     if (bucket.count >= limit) {
       res.set('Retry-After', String(Math.max(1, Math.ceil((bucket.until - time) / 1000))));
       res.set('Cache-Control', 'no-store');
-      return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.', details: null } });
+      return handler(res, 429, { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.' });
     }
     bucket.count += 1;
     return next();

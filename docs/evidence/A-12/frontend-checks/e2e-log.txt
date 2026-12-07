@@ -1,0 +1,29 @@
+PASS  direct visit to /cinemas sends exactly one list request (loader + page share the cache)  -> ["?page=1&limit=10"]
+PASS  invalid page param still renders the list
+PASS  new cinema shows on the public list
+PASS  delete dialog names the target and warns it cannot be undone
+PASS  cancel sends no DELETE and keeps the row
+PASS  focus returns to the delete button after cancel
+PASS  confirm sends exactly one DELETE  -> /api/v1/cinemas/55b41614-59b8-4c51-85ab-839a1e0aa71b
+PASS  row disappears from the admin list
+PASS  public list is not stale after the admin delete
+PASS  no horizontal overflow: /login @360px  -> 360/360
+PASS  no horizontal overflow: /register @360px  -> 360/360
+PASS  no horizontal overflow: /cinemas @360px  -> 360/360
+PASS  no horizontal overflow: /movies @360px  -> 360/360
+PASS  no horizontal overflow: /profile @360px  -> 360/360
+PASS  no horizontal overflow: /admin/cinemas @360px  -> 360/360
+PASS  no horizontal overflow: /login @768px  -> 768/768
+PASS  no horizontal overflow: /register @768px  -> 768/768
+PASS  no horizontal overflow: /cinemas @768px  -> 768/768
+PASS  no horizontal overflow: /movies @768px  -> 768/768
+PASS  no horizontal overflow: /profile @768px  -> 768/768
+PASS  no horizontal overflow: /admin/cinemas @768px  -> 768/768
+PASS  no horizontal overflow: /login @1280px  -> 1280/1280
+PASS  no horizontal overflow: /register @1280px  -> 1280/1280
+PASS  no horizontal overflow: /cinemas @1280px  -> 1280/1280
+PASS  no horizontal overflow: /movies @1280px  -> 1280/1280
+PASS  no horizontal overflow: /profile @1280px  -> 1280/1280
+PASS  no horizontal overflow: /admin/cinemas @1280px  -> 1280/1280
+
+27/27 checks passed
