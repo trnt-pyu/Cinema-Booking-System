@@ -172,7 +172,7 @@ export async function paymentResultHandler(req, res) {
     if (publicResult.status === 'confirmed' && deliveryTickets?.length) {
       try {
         req.app.locals.issuedTicketDelivery?.submit({ database, bookingId: bookingId.data,
-          tickets: deliveryTickets, eventId: parsed.data.paymentId,
+          tickets: deliveryTickets, eventId: parsed.data.paymentId.toLowerCase(),
           requestId: outboundRequestIdHeaders(req)['X-Request-Id'] });
       } catch { logModuleError(req, 'ticket_email_dispatch_failure'); }
     }
