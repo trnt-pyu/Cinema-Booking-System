@@ -13,9 +13,8 @@ import { validationDetails } from '../../utils/validation.js';
 import { logModuleError } from '../../config/security-logger.js';
 import { createPaymentRefundClient, PaymentRefundError } from './payment-refund.client.js';
 import {
-  markCancellationNotificationSent,
+  deliverCancellationNotification,
   processBookingCancellation,
-  recordCancellationNotificationAttempt,
 } from './booking.cancellation.service.js';
 import { createCancellationNotifier } from '../notification/cancellation.notifier.js';
 
@@ -239,14 +238,9 @@ export async function cancelBookingHandler(req, res) {
       const notifier = req.app.get('cancellationNotifier') || createCancellationNotifier();
       if (notifier.configured && typeof notifier.sendCancellation === 'function') {
         try {
-          await recordCancellationNotificationAttempt(db, {
+          await deliverCancellationNotification(db, notifier, {
+            ...result.notification,
             bookingId: result.data.bookingId,
-            intentId: result.notification.intentId,
-          });
-          await notifier.sendCancellation(result.notification);
-          await markCancellationNotificationSent(db, {
-            bookingId: result.data.bookingId,
-            intentId: result.notification.intentId,
           });
         } catch {
           req.log?.warn({
@@ -254,6 +248,8 @@ export async function cancelBookingHandler(req, res) {
             intentId: result.notification.intentId,
           }, 'cancellation notification failed');
         }
+      } else {
+        req.log?.warn({ event: 'cancellation_notification_unavailable', reason: notifier.reason || 'NOT_CONFIGURED' });
       }
     }
     return res.status(result.httpStatus).json({ data: result.data });

@@ -15,6 +15,12 @@ const app = createApp({ database: db });
 app.locals.serviceIdentity = serviceIdentity;
 let cancellationRefundClient;
 const cancellationNotifier = createCancellationNotifier();
+if (!cancellationNotifier.configured) {
+  logger.warn({
+    event: 'cancellation_notification_unavailable',
+    reason: cancellationNotifier.reason || 'NOT_CONFIGURED',
+  });
+}
 try {
   cancellationRefundClient = createPaymentRefundClient({ serviceIdentity });
 } catch (error) {

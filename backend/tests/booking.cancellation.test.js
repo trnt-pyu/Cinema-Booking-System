@@ -8,12 +8,24 @@ import {
   SERVICE_SCOPES,
   SERVICE_TOKEN_HEADER,
 } from '../src/security/service-token.js';
+import { createCancellationNotifier } from '../src/modules/notification/cancellation.notifier.js';
 
 afterEach(() => vi.unstubAllGlobals());
 const identities = testServiceIdentities();
 const serviceIdentity = identities.core;
 
 describe('booking cancellation contract', () => {
+  it('does not use the unsigned Notification endpoint or fall back to SMTP when configured', () => {
+    const mailer = { configured: true, sendCancellation: vi.fn() };
+    const notifier = createCancellationNotifier({
+      baseUrl: 'http://notification-service:3002',
+      mailer,
+    });
+    expect(notifier).toEqual({ configured: false, reason: 'D11_INTEGRATION_PENDING' });
+    expect(mailer.sendCancellation).not.toHaveBeenCalled();
+    expect(createCancellationNotifier({ baseUrl: '', mailer })).toBe(mailer);
+  });
+
   it('accepts only Customer empty-body or complete Guest OTP input', () => {
     expect(cancelBookingBodySchema.safeParse({}).success).toBe(true);
     expect(cancelBookingBodySchema.safeParse({

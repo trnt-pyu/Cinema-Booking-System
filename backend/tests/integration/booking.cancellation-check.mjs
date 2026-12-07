@@ -5,11 +5,13 @@ import knex from 'knex';
 import { checkInTicket } from '../../src/modules/ticket/ticket.checkin.service.js';
 import { rotateTicketQrForAuthorizedBooking } from '../../src/modules/ticket/ticket.service.js';
 import {
+  deliverCancellationNotification,
   processBookingCancellation,
   reconcileCancellationNotifications,
   reconcilePendingCancellations,
 } from '../../src/modules/booking/booking.cancellation.service.js';
 import { PaymentRefundError } from '../../src/modules/booking/payment-refund.client.js';
+import notificationClaimMigration from '../../db/migrations/20261207000100_c10_notification_claim.cjs';
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection) throw new Error('TEST_DATABASE_URL must point to dedicated cinema_test');
@@ -143,6 +145,31 @@ function successClient(fixture, calls) {
 test('C-10 cancellation policy, idempotency and consistency', async (t) => {
   t.after(cleanup);
 
+  await t.test('migration quarantines previously attempted pending notifications', async () => {
+    const fixture = await makeFixture();
+    await processBookingCancellation(db, successClient(fixture, []), {
+      bookingId: fixture.booking.id,
+      actor: { type: 'customer', userId: fixture.customer.id },
+      guestAccess: {},
+      ticketLookupSecret: secret,
+    });
+    const rollback = new Error('rollback migration test');
+    await assert.rejects(() => db.transaction(async (trx) => {
+      await notificationClaimMigration.down(trx);
+      await trx('booking_cancellation_intents')
+        .where({ booking_id: fixture.booking.id })
+        .update({ notification_attempts: 1 });
+      await notificationClaimMigration.up(trx);
+      const intent = await trx('booking_cancellation_intents').where({ booking_id: fixture.booking.id }).first();
+      assert.equal(intent.notification_status, 'unknown');
+      await assert.rejects(
+        () => notificationClaimMigration.down(trx),
+        /Resolve cancellation notification outcomes/,
+      );
+      throw rollback;
+    }), (error) => error === rollback);
+  });
+
   await t.test('Customer ownership, 120-minute policy and checked-in guard', async () => {
     const foreign = await makeFixture();
     await assert.rejects(
@@ -224,6 +251,84 @@ test('C-10 cancellation policy, idempotency and consistency', async (t) => {
       (await db('booking_cancellation_intents').where({ id: intent.id }).first()).notification_status,
       'sent',
     );
+  });
+
+  await t.test('concurrent request and worker claim only one SMTP delivery', async () => {
+    const fixture = await makeFixture();
+    const result = await processBookingCancellation(db, successClient(fixture, []), {
+      bookingId: fixture.booking.id,
+      actor: { type: 'customer', userId: fixture.customer.id },
+      guestAccess: {},
+      ticketLookupSecret: secret,
+    });
+    let release;
+    let started;
+    const sending = new Promise((resolve) => { started = resolve; });
+    const wait = new Promise((resolve) => { release = resolve; });
+    let count = 0;
+    const notifier = {
+      configured: true,
+      async sendCancellation() {
+        count += 1;
+        started();
+        await wait;
+      },
+    };
+    const first = deliverCancellationNotification(db, notifier, {
+      ...result.notification,
+      bookingId: fixture.booking.id,
+    });
+    await sending;
+    assert.equal(await deliverCancellationNotification(db, notifier, {
+      ...result.notification,
+      bookingId: fixture.booking.id,
+    }), false);
+    const workerResult = await reconcileCancellationNotifications(db, notifier, {
+      bookingIds: [fixture.booking.id],
+    });
+    assert.deepEqual(workerResult, []);
+    assert.equal(count, 1);
+    release();
+    assert.equal(await first, true);
+    const intent = await db('booking_cancellation_intents').where({ booking_id: fixture.booking.id }).first();
+    assert.equal(intent.notification_status, 'sent');
+    assert.equal(intent.notification_attempts, 1);
+  });
+
+  await t.test('an ambiguous SMTP outcome or interrupted claim is never blindly retried', async () => {
+    const fixture = await makeFixture();
+    const options = {
+      bookingId: fixture.booking.id,
+      actor: { type: 'customer', userId: fixture.customer.id },
+      guestAccess: {},
+      ticketLookupSecret: secret,
+    };
+    const result = await processBookingCancellation(db, successClient(fixture, []), options);
+    let count = 0;
+    const notifier = {
+      configured: true,
+      async sendCancellation() {
+        count += 1;
+        throw new Error('SMTP response lost');
+      },
+    };
+    await assert.rejects(() => deliverCancellationNotification(db, notifier, {
+      ...result.notification,
+      bookingId: fixture.booking.id,
+    }), /SMTP response lost/);
+    let intent = await db('booking_cancellation_intents').where({ booking_id: fixture.booking.id }).first();
+    assert.equal(intent.notification_status, 'unknown');
+    assert.equal((await processBookingCancellation(db, successClient(fixture, []), options)).notificationDue, false);
+    assert.deepEqual(await reconcileCancellationNotifications(db, notifier, { bookingIds: [fixture.booking.id] }), []);
+    assert.equal(count, 1);
+
+    await db('booking_cancellation_intents').where({ id: intent.id }).update({ notification_status: 'processing' });
+    assert.equal((await processBookingCancellation(db, successClient(fixture, []), options)).notificationDue, false);
+    assert.deepEqual(await reconcileCancellationNotifications(db, notifier, { bookingIds: [fixture.booking.id] }), []);
+    intent = await db('booking_cancellation_intents').where({ id: intent.id }).first();
+    assert.equal(intent.notification_status, 'processing');
+    assert.equal(intent.notification_attempts, 1);
+    assert.equal(count, 1);
   });
 
   await t.test('unknown outcome stays pending; definitive failure is terminal and check-in can reopen', async () => {

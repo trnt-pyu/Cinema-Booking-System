@@ -34,6 +34,10 @@ Cancellation và D-07 check-in cùng khóa Booking trước Ticket. Vì vậy ch
 cancellation tạo pending intent và chặn check-in, hoặc check-in chuyển Ticket sang
 `used` và cancellation nhận `TICKET_ALREADY_CHECKED_IN`.
 
+Core hiện vẫn đọc trực tiếp bảng `payments` trong shared database để chọn payment;
+Payment Service sở hữu dữ liệu và Core không ghi bảng này. Đây là giới hạn kiến trúc
+chờ phối hợp D-12 Phase 3, không phải ranh giới dữ liệu độc lập; không tự thu hồi quyền DB.
+
 ## Notification
 
 Khi completion transaction thành công, intent lưu durable:
@@ -43,12 +47,22 @@ Khi completion transaction thành công, intent lưu durable:
 - `notification_attempts`
 - `notification_sent_at`
 
-Core ưu tiên `POST /internal/v1/notifications/send-cancellation` tới
-`NOTIFICATION_SERVICE_URL`, gửi `Idempotency-Key: cancellation:<intentId>`. Nếu URL
-Notification chưa được cấu hình, triển khai hiện tại dùng SMTP module local của Core
-với cùng stable Message-ID. SMTP/Notification lỗi chỉ giữ pending để request hoàn tất
-tiếp theo retry. Core worker duyệt notification pending mỗi 5 giây và không đảo trạng
-thái hủy/refund.
+Tạm thời, nếu `NOTIFICATION_SERVICE_URL` được cấu hình, Core không gọi endpoint cũ chỉ
+có API key và không fallback SMTP; notification giữ `pending`, có cảnh báo trong log.
+Nếu URL không được cấu hình và SMTP local sẵn sàng, Core atomically claim `pending`
+thành `processing` trước một lần gửi sau commit. SMTP xác nhận thì chuyển `sent`;
+lỗi có thể mơ hồ chuyển `unknown`. Crash hoặc lỗi ghi sau gửi có thể để `processing`.
+Worker chỉ xử lý `pending`, không tự gửi lại `processing`/`unknown`; cần đối soát
+thủ công trước khi quyết định xử lý. Message-ID ổn định không đảm bảo SMTP deduplication.
+Migration chuyển các `pending` đã từng thử gửi sang `unknown` để tránh gửi trùng.
+Điều này ưu tiên tránh email trùng nhưng có thể bỏ sót email.
+Trước migration phải dừng toàn bộ Core/worker phiên bản cũ và chờ các lần gửi đang
+chạy kết thúc; không triển khai xen kẽ với code cũ vì code cũ không claim trước SMTP.
+
+Tích hợp D-11 #145 còn chờ hợp đồng liên role: client ký Ed25519, HMAC raw body,
+timestamp, UUID event ID bền vững, correlation, receipt/replay và đối soát kết quả mơ hồ.
+Không coi SMTP fallback hay CI xanh là nghiệm thu D-11 hoặc E2E; giữ #120 mở cho đến
+khi có bằng chứng Notification và E2E theo review.
 
 ## Frontend
 
@@ -150,10 +164,10 @@ tất cancellation.
 
 - Chỉ gửi sau khi completion transaction thành công.
 - Durable notification key: `cancellation:<intentId>`.
-- Gửi `Idempotency-Key: cancellation:<intentId>` tới Notification Service; local
-  SMTP fallback dùng cùng stable Message-ID.
-- SMTP/Notification lỗi không đổi trạng thái cancellation/refund; intent giữ
-  notification `pending` để retry.
+- SMTP local chỉ gửi sau atomic claim; không tự retry khi kết quả chưa rõ.
+- Endpoint Notification cũ bị chặn tới khi tích hợp signed client/receipt D-11.
+- Lỗi notification không đảo trạng thái cancellation/refund; `processing`/`unknown`
+  cần đối soát thủ công, không đảm bảo email được giao.
 
 ### Tab 08 — Testing & Coverage
 
@@ -171,10 +185,10 @@ tất cancellation.
 | Refund success/pending/failure | Có unit/integration scenario |
 | Lost response | Giữ `refund_pending`, retry cùng idempotency key |
 | Booking/Payment/Ticket/Seat consistency | Có integration assertion |
-| Notification/Mailpit | Implementation có retry/outbox; Mailpit chưa chạy trong environment này |
+| Notification/Mailpit | Atomic claim SMTP tạm thời; D-11 receipt và Mailpit business flow chưa được nghiệm thu |
 | Playwright E2E | Chưa chạy |
 
-**Evidence đã chạy**
+**Evidence lịch sử, không áp dụng cho candidate mới**
 
 - Backend Vitest: **375/375 PASS**.
 - Frontend Vitest: **181/181 PASS**.

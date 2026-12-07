@@ -54,7 +54,7 @@ function completedResponse(booking, intent) {
       refundedAt: new Date(intent.refunded_at).toISOString(),
     },
     notification: bookingNotificationContext(booking, intent),
-    notificationDue: intent.notification_status !== 'sent' && Boolean(intent.notification_idempotency_key),
+    notificationDue: intent.notification_status === 'pending' && Boolean(intent.notification_idempotency_key),
   };
 }
 
@@ -467,7 +467,7 @@ async function continueCancellation(database, refundClient, started) {
   });
   return {
     ...completedResponse(completed.booking, completed.intent),
-    notificationDue: completed.intent.notification_status !== 'sent',
+    notificationDue: completed.intent.notification_status === 'pending',
   };
 }
 
@@ -551,33 +551,30 @@ export async function reconcilePendingCancellations(
   return results;
 }
 
-export async function markCancellationNotificationSent(database, {
-  bookingId,
-  intentId,
-}) {
-  await database.transaction(async (trx) => {
-    const intent = await trx('booking_cancellation_intents')
-      .where({ id: intentId, booking_id: bookingId, status: 'completed' })
-      .forUpdate()
-      .first(['id', 'notification_status']);
-    if (!intent || intent.notification_status === 'sent') return;
-    await trx('booking_cancellation_intents')
-      .where({ id: intent.id, notification_status: 'pending' })
-      .update({
-        notification_status: 'sent',
-        notification_sent_at: trx.fn.now(),
-      });
-  });
-}
-
-export async function recordCancellationNotificationAttempt(database, {
-  bookingId,
-  intentId,
-}) {
-  await database('booking_cancellation_intents')
-    .where({ id: intentId, booking_id: bookingId, status: 'completed' })
+export async function deliverCancellationNotification(database, notifier, notification) {
+  const { bookingId, intentId } = notification;
+  const claimed = await database('booking_cancellation_intents')
+    .where({ id: intentId, booking_id: bookingId, status: 'completed', notification_status: 'pending' })
     .whereNotNull('notification_idempotency_key')
-    .increment('notification_attempts', 1);
+    .update({
+      notification_status: 'processing',
+      notification_attempts: database.raw('?? + 1', ['notification_attempts']),
+    });
+  if (claimed !== 1) return false;
+
+  try {
+    await notifier.sendCancellation(notification);
+  } catch (error) {
+    await database('booking_cancellation_intents')
+      .where({ id: intentId, booking_id: bookingId, notification_status: 'processing' })
+      .update({ notification_status: 'unknown' });
+    throw error;
+  }
+  const marked = await database('booking_cancellation_intents')
+    .where({ id: intentId, booking_id: bookingId, notification_status: 'processing' })
+    .update({ notification_status: 'sent', notification_sent_at: database.fn.now() });
+  if (marked !== 1) throw new Error('Cancellation notification state changed after delivery');
+  return true;
 }
 
 export async function reconcileCancellationNotifications(
@@ -615,19 +612,11 @@ export async function reconcileCancellationNotifications(
 
   const delivered = [];
   for (const row of rows) {
-    await recordCancellationNotificationAttempt(database, {
-      bookingId: row.bookingId,
-      intentId: row.intentId,
-    });
-    await notifier.sendCancellation({
+    const sent = await deliverCancellationNotification(database, notifier, {
       ...row,
       refundAmountVnd: Number(row.refundAmountVnd),
     });
-    await markCancellationNotificationSent(database, {
-      bookingId: row.bookingId,
-      intentId: row.intentId,
-    });
-    delivered.push(row.intentId);
+    if (sent) delivered.push(row.intentId);
   }
   return delivered;
 }

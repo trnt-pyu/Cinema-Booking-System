@@ -78,7 +78,8 @@ Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, 
 - **Race:** chạy cancellation đồng thời với Staff check-in; đúng một bên thắng. Không có
   trường hợp vừa Ticket `used` vừa Booking `cancelled`.
 - **Consistency:** sau refund xác nhận, Booking `cancelled`, Payment `refunded`, Ticket
-  `cancelled`, Seat `available`, intent `completed` và notification pending/sent.
+  `cancelled`, Seat `available`, intent `completed`; notification có thể ở `pending`,
+  `processing`, `sent` hoặc `unknown`, không tự retry kết quả mơ hồ.
 - **Automation:** `backend/tests/integration/booking.cancellation-check.mjs` là PostgreSQL
   suite C-10. Chạy riêng trong DB có tên chính xác `cinema_test`:
 

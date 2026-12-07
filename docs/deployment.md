@@ -116,14 +116,18 @@ If `.env.staging` already exists, keep it; do not generate a different DB passwo
 | `AUTH_VERIFICATION_PEPPER` | Different random 32+ byte secret |
 | `TICKET_LOOKUP_SECRET` | Different random 32+ byte secret |
 | `PAYMENT_SERVICE_URL` | Private Payment Service base URL for internal refund; never a browser/public URL |
-| `NOTIFICATION_SERVICE_URL` | Private Notification Service base URL; omit to use the current approved local SMTP fallback |
-| `INTERNAL_API_KEY` | Shared private credential for Payment/Notification internal requests |
+| `NOTIFICATION_SERVICE_URL` | Cancellation delivery is disabled when set until the signed D-11 integration is ready; omission permits the temporary one-attempt local SMTP path |
+| `INTERNAL_API_KEY` | Shared private credential for Payment internal requests |
 | `STAGING_MODE=preview` | Safe initial public preview |
 | `STAGING_SEED_DEMO` | `true` once, then `false` |
 | `STAGING_MIGRATION_MODE` | `auto` (existing preview default) or `verify` (fail closed if metadata is absent or migrations are pending; use after an explicit migration job) |
 | `FRONTEND_ORIGIN` | Exact HTTPS origin or Render-provided `RENDER_EXTERNAL_URL` |
 | `PORT` | Render-managed, fallback 3000 locally |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Optional approved test SMTP, backend only, not set for preview |
+
+Before applying the C-10 notification-claim migration, stop all old Core instances and
+workers and wait for their in-flight SMTP sends to finish. Do not run old and new Core
+versions together: the old sender does not claim delivery atomically.
 
 Render Free is appropriate only for a limited preview: database expires after 30 days, web service may sleep, SMTP ports 25/465/587 are blocked. Confirm current plan, time window and cost before provisioning; upgrade or use approved alternative for email and stable demo. Never use Mailpit's public unauthenticated inbox or real customer addresses. External DB connectivity stays disabled. References: https://render.com/docs/docker ; https://render.com/docs/free ; https://render.com/docs/postgresql-creating-connecting ; https://render.com/docs/deploys .
 
