@@ -38,7 +38,7 @@ export class MovieService {
     };
   }
 
-  async getMovieDetail(id) {
+  async getMovieInfo(id) {
     const movieRow = await this.repo.findById(id);
     if (!movieRow) {
       const error = new Error('Phim không tồn tại.');
@@ -47,6 +47,11 @@ export class MovieService {
       throw error;
     }
 
+    return { data: toMovieDto(movieRow) };
+  }
+
+  async getMovieDetail(id) {
+    const { data } = await this.getMovieInfo(id);
     const showtimesRows = await this.repo.findShowtimesByMovieId(id);
     const showtimes = (showtimesRows || []).map((s) => ({
       showtimeId: s.showtime_id,
@@ -61,7 +66,7 @@ export class MovieService {
 
     return {
       data: {
-        ...toMovieDto(movieRow),
+        ...data,
         showtimes,
       },
     };
@@ -96,7 +101,27 @@ export class MovieService {
       throw error;
     }
 
-    await this.repo.delete(id);
+    if (typeof this.repo.countShowtimesByMovieId === 'function') {
+      const showtimeCount = await this.repo.countShowtimesByMovieId(id);
+      if (showtimeCount > 0) {
+        const error = new Error('Không thể xóa phim đang có suất chiếu.');
+        error.code = 'RESOURCE_IN_USE';
+        error.status = 409;
+        throw error;
+      }
+    }
+
+    try {
+      await this.repo.delete(id);
+    } catch (err) {
+      if (err?.code === '23503') {
+        const error = new Error('Không thể xóa phim đang có suất chiếu.');
+        error.code = 'RESOURCE_IN_USE';
+        error.status = 409;
+        throw error;
+      }
+      throw err;
+    }
     return { message: 'Đã xóa phim thành công.' };
   }
 }

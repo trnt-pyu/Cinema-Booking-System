@@ -219,11 +219,13 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       expect(adminRoute.element.props.roles).toEqual(['admin', 'manager', 'staff']);
       expect(adminRoute.element.props.children.type).toBe(Suspense);
 
-      for (const path of ['movies', 'showtimes', 'prices', 'reports']) {
+      for (const path of ['movies', 'combos', 'showtimes', 'prices', 'reports', 'bookings']) {
         const route = adminRoute.children.find((c) => c.path === path);
         expect(route).toBeDefined();
         expect(route.element.type).toBe(ProtectedRoute);
-        expect(route.element.props.roles).toEqual(path === 'movies' ? ['admin'] : ['admin', 'manager']);
+        expect(route.element.props.roles).toEqual(
+          path === 'movies' || path === 'combos' ? ['admin'] : ['admin', 'manager'],
+        );
         expect(route.element.props.children.type).toBe(Suspense);
         expect(route.element.props.children.props.children.type.$$typeof).toBe(Symbol.for('react.lazy'));
       }
@@ -396,6 +398,15 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       const requiredMarks = showtimeDialog.querySelectorAll('label span.text-rose-600');
       expect(requiredMarks.length).toBe(4);
       expect(showtimeDialog.querySelectorAll('.text-rose-500').length).toBe(0);
+    });
+
+    it('renders Recharts revenue and occupancy chart containers on AdminReportsPage', async () => {
+      const user = userEvent.setup();
+      renderDomWithProviders(<AdminReportsPage />);
+      expect(await screen.findByTestId('revenue-movie-chart')).toBeTruthy();
+      expect(screen.getByTestId('revenue-date-chart')).toBeTruthy();
+      await user.click(screen.getByRole('tab', { name: /Tỷ Lệ Lấp Đầy Theo Suất Chiếu/i }));
+      expect(await screen.findByTestId('occupancy-cinema-chart')).toBeTruthy();
     });
   });
 });

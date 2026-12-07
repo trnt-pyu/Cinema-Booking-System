@@ -12,6 +12,7 @@ export const listMoviesQuerySchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Định dạng date phải là YYYY-MM-DD')
     .refine(isValidCalendarDate, 'date phải là ngày lịch hợp lệ')
     .optional(),
+  timeSlot: z.enum(['morning', 'afternoon', 'evening']).optional(),
   q: z.string().trim().min(1).optional(),
 });
 

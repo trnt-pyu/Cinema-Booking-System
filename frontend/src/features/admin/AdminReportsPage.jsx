@@ -1,10 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { getCinemas, getMovies } from '../movies/movie.api.js';
+import { useAuth } from '../auth/AuthProvider.jsx';
 import { getRevenueReport, getOccupancyReport } from './admin.api.js';
 import { formatVnd, formatVietnamTime, formatVietnamDate } from '../../lib/format.js';
 import { EmptyState } from '@/components/common/EmptyState.jsx';
+import { Button } from '@/components/ui/button.jsx';
 
 function vietnamDate(date) {
   const parts = Object.fromEntries(
@@ -16,9 +29,12 @@ function vietnamDate(date) {
 }
 
 export function AdminReportsPage() {
+  const { user } = useAuth() || {};
   const context = useOutletContext() || {};
   const currentRole = context.currentRole || 'admin';
   const assignedCinemaIds = context.assignedCinemaIds || (context.assignedCinemaId ? [context.assignedCinemaId] : []);
+  const scopeKey = assignedCinemaIds.join(',');
+  const userKey = user?.id || user?.userId || '';
   const isManager = currentRole === 'manager';
 
   // Filters State (không hardcode cinemaId; Manager lấy từ JWT scope trên server)
@@ -29,7 +45,12 @@ export function AdminReportsPage() {
   const [startDate, setStartDate] = useState(() => vietnamDate(new Date(Date.now() - 6 * 86400000)));
   const [endDate, setEndDate] = useState(() => vietnamDate(new Date()));
   const [activeTab, setActiveTab] = useState('revenue'); // 'revenue' | 'occupancy'
+  const [hasMounted, setHasMounted] = useState(false);
   const datesValid = !startDate || !endDate || startDate <= endDate;
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
 
   // Query Cinemas & Movies
   const { data: cinemas = [] } = useQuery({
@@ -46,8 +67,14 @@ export function AdminReportsPage() {
   });
 
   // Query Revenue Report
-  const { data: revenueData, isLoading: isRevLoading, isError: revenueFailed, error: revenueError } = useQuery({
-    queryKey: ['report-revenue', effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
+  const {
+    data: revenueData,
+    isLoading: isRevLoading,
+    isError: revenueFailed,
+    error: revenueError,
+    refetch: refetchRevenue,
+  } = useQuery({
+    queryKey: ['report-revenue', userKey, scopeKey, effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
     enabled: datesValid && !managerMissingScope,
     queryFn: () =>
       getRevenueReport(
@@ -62,8 +89,14 @@ export function AdminReportsPage() {
   });
 
   // Query Occupancy Report
-  const { data: occupancyData, isLoading: isOccLoading, isError: occupancyFailed, error: occupancyError } = useQuery({
-    queryKey: ['report-occupancy', effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
+  const {
+    data: occupancyData,
+    isLoading: isOccLoading,
+    isError: occupancyFailed,
+    error: occupancyError,
+    refetch: refetchOccupancy,
+  } = useQuery({
+    queryKey: ['report-occupancy', userKey, scopeKey, effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
     enabled: datesValid && !managerMissingScope,
     queryFn: () =>
       getOccupancyReport({
@@ -78,7 +111,9 @@ export function AdminReportsPage() {
   const occSummary = datesValid ? (occupancyData?.summary || { totalSeats: 0, bookedSeats: 0, occupancyRatePercent: 0 }) : { totalSeats: 0, bookedSeats: 0, occupancyRatePercent: 0 };
   const byMovie = datesValid ? (revenueData?.byMovie || []) : [];
   const byCinema = datesValid ? (revenueData?.byCinema || []) : [];
+  const byDate = datesValid ? (revenueData?.byDate || []) : [];
   const showtimeList = datesValid ? (occupancyData?.byShowtime || occupancyData?.showtimes || []) : [];
+  const occupancyByCinema = datesValid ? (occupancyData?.byCinema || []) : [];
 
   const maxMovieRevenue = Math.max(...byMovie.map((m) => m.totalRevenueVnd || 0), 1);
 
@@ -92,10 +127,23 @@ export function AdminReportsPage() {
         </div>
       )}
       {(revenueFailed || occupancyFailed) && (
-        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
-          Không lấy được số liệu báo cáo từ API thật.
-          {revenueFailed && <span> Doanh thu: {revenueError?.message}.</span>}
-          {occupancyFailed && <span> Lấp đầy: {occupancyError?.message}.</span>}
+        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg flex flex-wrap items-center justify-between gap-2">
+          <div>
+            Không lấy được số liệu báo cáo từ API thật.
+            {revenueFailed && <span> Doanh thu: {revenueError?.message}.</span>}
+            {occupancyFailed && <span> Lấp đầy: {occupancyError?.message}.</span>}
+          </div>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            onClick={() => {
+              if (revenueFailed) refetchRevenue();
+              if (occupancyFailed) refetchOccupancy();
+            }}
+          >
+            Thử lại
+          </Button>
         </div>
       )}
       {/* Header */}
@@ -271,26 +319,65 @@ export function AdminReportsPage() {
             ) : byMovie.length === 0 ? (
               <p className="text-xs text-slate-600">Không có dữ liệu trong khoảng thời gian đã chọn.</p>
             ) : (
-              <div className="space-y-3">
-                {byMovie.map((item) => {
-                  const percent = Math.min(100, Math.round((item.totalRevenueVnd / maxMovieRevenue) * 100));
-                  return (
-                    <div key={item.movieId || item.movieTitle} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs font-medium">
-                        <span className="font-bold text-slate-800">{item.movieTitle}</span>
-                        <span className="text-blue-600 font-bold">{formatVnd(item.totalRevenueVnd)} ({item.ticketsSold} vé)</span>
+              <div className="space-y-5">
+                {hasMounted && (
+                  <div className="h-64 w-full min-w-0" data-testid="revenue-movie-chart">
+                    <ResponsiveContainer width="100%" height={240} initialDimension={{ width: 520, height: 240 }}>
+                      <BarChart data={byMovie} margin={{ top: 8, right: 16, left: 16, bottom: 8 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                        <XAxis dataKey="movieTitle" tick={{ fontSize: 11 }} />
+                        <YAxis tick={{ fontSize: 11 }} />
+                        <Tooltip formatter={(val) => formatVnd(Number(val || 0))} />
+                        <Bar dataKey="totalRevenueVnd" name="Doanh thu" fill="#2563eb" radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+                <div className="space-y-3">
+                  {byMovie.map((item) => {
+                    const percent = Math.min(100, Math.round((item.totalRevenueVnd / maxMovieRevenue) * 100));
+                    return (
+                      <div key={item.movieId || item.movieTitle} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs font-medium">
+                          <span className="font-bold text-slate-800">{item.movieTitle}</span>
+                          <span className="text-blue-600 font-bold">{formatVnd(item.totalRevenueVnd)} ({item.ticketsSold} vé)</span>
+                        </div>
+                        <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-500"
+                            style={{ width: `${percent}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-500"
-                          style={{ width: `${percent}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             )}
+          </div>
+
+          {/* Revenue by Date Chart */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
+              <span>📅</span> Xu Hướng Doanh Thu Theo Ngày
+            </h3>
+            {isRevLoading ? (
+              <p className="text-xs text-slate-600">Đang tải xu hướng theo ngày...</p>
+            ) : byDate.length === 0 ? (
+              <p className="text-xs text-slate-600">Chưa có doanh thu theo ngày trong khoảng đã chọn.</p>
+            ) : hasMounted ? (
+              <div className="h-60 w-full min-w-0" data-testid="revenue-date-chart">
+                <ResponsiveContainer width="100%" height={220} initialDimension={{ width: 520, height: 220 }}>
+                  <AreaChart data={byDate} margin={{ top: 8, right: 16, left: 16, bottom: 8 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip formatter={(val) => formatVnd(Number(val || 0))} />
+                    <Area type="monotone" dataKey="totalRevenueVnd" name="Doanh thu" stroke="#4f46e5" fill="#c7d2fe" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            ) : null}
           </div>
 
           {/* Revenue by Cinema */}
@@ -298,28 +385,37 @@ export function AdminReportsPage() {
             <div className="p-4 border-b border-slate-100 font-bold text-sm text-slate-900">
               🏢 Doanh Thu Theo Từng Cụm Rạp
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
-                  <tr>
-                    <th className="py-3 px-4">Tên Cụm Rạp</th>
-                    <th className="py-3 px-4">Số Vé Bán Ra</th>
-                    <th className="py-3 px-4">Đơn Hàng</th>
-                    <th className="py-3 px-4 text-right">Tổng Doanh Thu</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-800 font-medium">
-                  {byCinema.map((cinema) => (
-                    <tr key={cinema.cinemaId} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4 font-bold text-slate-900">{cinema.cinemaName}</td>
-                      <td className="py-3 px-4">{cinema.ticketsSold} vé</td>
-                      <td className="py-3 px-4">{cinema.confirmedBookings} đơn</td>
-                      <td className="py-3 px-4 text-right font-bold text-blue-600">{formatVnd(cinema.totalRevenueVnd)}</td>
+            {byCinema.length === 0 ? (
+              <div className="p-6">
+                <EmptyState
+                  title="Chưa có doanh thu theo cụm rạp"
+                  description="Không có đơn xác nhận nào trong khoảng thời gian và phạm vi đã chọn."
+                />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                    <tr>
+                      <th className="py-3 px-4">Tên Cụm Rạp</th>
+                      <th className="py-3 px-4">Số Vé Bán Ra</th>
+                      <th className="py-3 px-4">Đơn Hàng</th>
+                      <th className="py-3 px-4 text-right">Tổng Doanh Thu</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-800 font-medium">
+                    {byCinema.map((cinema) => (
+                      <tr key={cinema.cinemaId} className="hover:bg-slate-50/70">
+                        <td className="py-3 px-4 font-bold text-slate-900">{cinema.cinemaName}</td>
+                        <td className="py-3 px-4">{cinema.ticketsSold} vé</td>
+                        <td className="py-3 px-4">{cinema.confirmedBookings} đơn</td>
+                        <td className="py-3 px-4 text-right font-bold text-blue-600">{formatVnd(cinema.totalRevenueVnd)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -336,7 +432,23 @@ export function AdminReportsPage() {
           ) : showtimeList.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">Không có dữ liệu suất chiếu.</div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="space-y-4">
+              {hasMounted && occupancyByCinema.length > 0 && (
+                <div className="p-4 border-b border-slate-100">
+                  <div className="h-56 w-full min-w-0" data-testid="occupancy-cinema-chart">
+                    <ResponsiveContainer width="100%" height={200} initialDimension={{ width: 520, height: 200 }}>
+                      <BarChart data={occupancyByCinema} margin={{ top: 8, right: 16, left: 16, bottom: 8 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                        <XAxis dataKey="cinemaName" tick={{ fontSize: 11 }} />
+                        <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
+                        <Tooltip formatter={(val) => `${val}%`} />
+                        <Bar dataKey="occupancyRatePercent" name="Tỷ lệ lấp đầy (%)" fill="#059669" radius={[6, 6, 0, 0]} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
+              <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
                   <tr>
@@ -382,6 +494,7 @@ export function AdminReportsPage() {
                   })}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
         </div>

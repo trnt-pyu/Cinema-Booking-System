@@ -37,6 +37,12 @@ describe('Report Schema Validation', () => {
 
     const invalid = occupancyReportQuerySchema.safeParse({ toDate: 'invalid-date' });
     expect(invalid.success).toBe(false);
+
+    const reversedRange = revenueReportQuerySchema.safeParse({
+      fromDate: '2026-11-30',
+      toDate: '2026-11-01',
+    });
+    expect(reversedRange.success).toBe(false);
   });
 });
 
@@ -182,6 +188,36 @@ describe('ReportService Domain Logic & RBAC', () => {
         confirmedBookings: 2,
       },
     ]);
+  });
+
+  it('sorts revenue byDate chronologically even if repository returns unordered rows', async () => {
+    mockRepo.revenueData = [
+      {
+        booking_id: 'b-later',
+        total_amount_vnd: 200000,
+        tickets_sold: 2,
+        booking_created_at: '2026-11-22T10:00:00.000Z',
+        showtime_id: 'st-02',
+        movie_id: movieMai,
+        movie_title: 'Mai',
+        cinema_id: cinema1,
+        cinema_name: 'CGV Vincom',
+      },
+      {
+        booking_id: 'b-earlier',
+        total_amount_vnd: 100000,
+        tickets_sold: 1,
+        booking_created_at: '2026-11-20T10:00:00.000Z',
+        showtime_id: 'st-01',
+        movie_id: movieMai,
+        movie_title: 'Mai',
+        cinema_id: cinema1,
+        cinema_name: 'CGV Vincom',
+      },
+    ];
+
+    const res = await service.getRevenueReport({}, { role: 'admin' });
+    expect(res.data.byDate.map((entry) => entry.date)).toEqual(['2026-11-20', '2026-11-22']);
   });
 
   it('calculates occupancy percentage correctly across showtimes, cinema and movie', async () => {
@@ -392,11 +428,16 @@ describe('Report HTTP API (Integration via Supertest)', () => {
 
   it('applies UTC+7 boundaries in ReportRepository and rejects invalid dates on direct calls', async () => {
     const revCalls = [];
+    const orderCalls = [];
     const revChain = {
       join() { return this; },
       select() { return this; },
       where(col, op, val) {
         if (op !== undefined && val !== undefined) revCalls.push([col, op, val]);
+        return this;
+      },
+      orderBy(...args) {
+        orderCalls.push(args);
         return this;
       },
       then(resolve) { return Promise.resolve([]).then(resolve); },
@@ -407,6 +448,7 @@ describe('Report HTTP API (Integration via Supertest)', () => {
       ['bookings.created_at', '>=', '2026-11-24T17:00:00.000Z'],
       ['bookings.created_at', '<', '2026-11-26T17:00:00.000Z'],
     ]);
+    expect(orderCalls).toEqual([['bookings.created_at', 'asc']]);
     await expect(repo.getRevenueData({ fromDate: '2026-99-99' })).rejects.toMatchObject({
       code: 'VALIDATION_ERROR',
       status: 400,
@@ -415,5 +457,45 @@ describe('Report HTTP API (Integration via Supertest)', () => {
       code: 'VALIDATION_ERROR',
       status: 400,
     });
+  });
+
+  it('defaults tickets_sold to 0 instead of 1 when booking has no booking_seats rows', async () => {
+    const db = (table) => {
+      if (table === 'bookings') {
+        const chain = {
+          join() { return chain; },
+          where() { return chain; },
+          select() { return chain; },
+          orderBy() { return chain; },
+          then(resolve) {
+            return Promise.resolve([{
+              booking_id: 'b-empty-seats',
+              total_amount_vnd: 100000,
+              booking_created_at: '2026-11-20T10:00:00Z',
+              showtime_id: 'st-1',
+              showtime_starts_at: '2026-11-20T12:00:00Z',
+              movie_id: 'm-1',
+              movie_title: 'Mai',
+              cinema_id: 'c-1',
+              cinema_name: 'CGV',
+            }]).then(resolve);
+          },
+        };
+        return chain;
+      }
+      if (table === 'booking_seats') {
+        return {
+          whereIn() { return this; },
+          groupBy() { return this; },
+          select() { return this; },
+          count() { return Promise.resolve([]); },
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    };
+    const repo = new ReportRepository(db);
+    const rows = await repo.getRevenueData({});
+    expect(rows).toHaveLength(1);
+    expect(rows[0].tickets_sold).toBe(0);
   });
 });
