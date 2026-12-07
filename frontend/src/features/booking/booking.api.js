@@ -32,20 +32,6 @@ async function request(path, options = {}) {
   return { status: response.status, data: payload.data };
 }
 
-export async function getCustomerBookings(token) {
-  const result = await request('/bookings/me?limit=100', {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  return result.data;
-}
-
-export async function cancelCustomerBooking(bookingId, token) {
-  return request(`/bookings/${bookingId}/cancel`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-  });
-}
-
 export async function cancelGuestBooking(bookingId, lookupId, code) {
   return request(`/bookings/${bookingId}/cancel`, {
     method: 'POST',

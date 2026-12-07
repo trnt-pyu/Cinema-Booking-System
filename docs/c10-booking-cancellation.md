@@ -59,15 +59,17 @@ Migration chuyển các `pending` đã từng thử gửi sang `unknown` để t
 Trước migration phải dừng toàn bộ Core/worker phiên bản cũ và chờ các lần gửi đang
 chạy kết thúc; không triển khai xen kẽ với code cũ vì code cũ không claim trước SMTP.
 
-Tích hợp D-11 #145 còn chờ hợp đồng liên role: client ký Ed25519, HMAC raw body,
+Receiver/client D-11 #145 đã merge, nhưng caller cancellation còn chờ phối hợp hợp đồng:
+client ký Ed25519, HMAC raw body,
 timestamp, UUID event ID bền vững, correlation, receipt/replay và đối soát kết quả mơ hồ.
 Không coi SMTP fallback hay CI xanh là nghiệm thu D-11 hoặc E2E; giữ #120 mở cho đến
 khi có bằng chứng Notification và E2E theo review.
 
 ## Frontend
 
-- Customer: `/bookings` tải lịch sử thật từ `/api/v1/bookings/me`, hiển thị điều kiện,
-  xác nhận, trạng thái 202 và retry.
+- Customer: API hủy vẫn hỗ trợ Customer có JWT và kiểm tra ownership. Giao diện
+  cancellation được tách sang follow-up tích hợp với lịch sử/chi tiết A-11 #147 tại
+  `/account/bookings`; không triển khai trang lịch sử thứ hai trong PR này.
 - Guest: sau lookup OTP để xem vé, Ticket detail yêu cầu một challenge OTP mới dành riêng
   cho hủy và gửi trực tiếp tới cancellation endpoint. 202 vẫn giữ QR hợp lệ và thông báo
   "đang chờ"; giao diện giữ form để nhập lại đúng OTP đã được bind với intent và chỉ
@@ -196,10 +198,9 @@ tất cancellation.
 - Frontend lint: **PASS**.
 - Frontend production build: **PASS**.
 
-**Chưa được kết luận PASS**
+**Giới hạn của evidence lịch sử trên**
 
-- PostgreSQL integration chưa thực thi vì workspace hiện tại không có
-  `TEST_DATABASE_URL` và Docker daemon không khả dụng.
+- PostgreSQL integration chưa thực thi trong lần chạy lịch sử đó.
 - Playwright Customer/Guest E2E và Mailpit receipt chưa thực thi.
 - File kiểm thử đã tạo:
   `backend/tests/integration/booking.cancellation-check.mjs`.
@@ -216,12 +217,11 @@ tất cancellation.
   `feat(C-10): implement customer and guest booking cancellation with idempotent refund`
 - **Dependencies/related:** #27, #28, #29, #31, #32, #37, #38, #39, #41, #42, #46.
 - **Phạm vi đóng góp:** backend cancellation API/service, refund client, notification
-  retry state, migration, regression/integration tests, Customer/Guest UI, OpenAPI,
+  retry state, migration, regression/integration tests, Guest UI, OpenAPI,
   API Contract, Database/Deployment/Testing docs.
 - **Trạng thái Git:** implementation đã thay đổi trên working tree; theo yêu cầu
   issue, phiên làm việc này **không commit/push**.
-- **PR status:** chưa tạo; nội dung PR template đã được chuẩn bị trong cuộc bàn giao.
-- **PR:** #143, cần cập nhật evidence theo HEAD mới nhất sau khi toàn bộ CI PASS.
+- **PR:** #143; giữ #120 mở và cập nhật evidence theo candidate cuối cùng.
 
 ## Kết quả validation
 
