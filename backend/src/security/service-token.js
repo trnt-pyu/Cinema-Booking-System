@@ -9,10 +9,16 @@ export const SERVICE_SCOPES = Object.freeze({
   paymentResult: 'booking:payment-result',
   paymentAccess: 'booking:payment-access',
   refund: 'payment:refund',
+  notificationVerification: 'notification:verification',
+  notificationTicket: 'notification:ticket',
+  notificationCancellation: 'notification:cancellation',
 });
 const policies = Object.freeze({
   'payment-service': Object.freeze({ 'core-service': Object.freeze([SERVICE_SCOPES.paymentResult, SERVICE_SCOPES.paymentAccess]) }),
-  'core-service': Object.freeze({ 'payment-service': Object.freeze([SERVICE_SCOPES.refund]) }),
+  'core-service': Object.freeze({
+    'payment-service': Object.freeze([SERVICE_SCOPES.refund]),
+    'notification-service': Object.freeze([SERVICE_SCOPES.notificationVerification, SERVICE_SCOPES.notificationTicket, SERVICE_SCOPES.notificationCancellation]),
+  }),
 });
 const names = Object.freeze({ 'core-service': 'CORE', 'payment-service': 'PAYMENT' });
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -54,12 +60,28 @@ export function createServiceIdentity({ service, privateKey, peerPublicKey }) {
   if (createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).equals(peerPublicKey.export({ format: 'der', type: 'spki' }))) throw unavailable();
   const peer = service === 'core-service' ? 'payment-service' : 'core-service';
   return Object.freeze({
-    issue(scope, { now = Math.floor(Date.now() / 1000), ttl = SERVICE_TOKEN_TTL } = {}) {
+    issue: (scope, options) => issueFor(service, peer, privateKey, scope, options),
+    verify: (token, scope, options) => verifyFor(service, peer, peerPublicKey, token, scope, options),
+  });
+}
+export function loadServiceIdentity(service, env = process.env) {
+  if (!Object.hasOwn(names, service)) throw unavailable();
+  const peer = service === 'core-service' ? 'payment-service' : 'core-service';
+  const privateName = `D12_${names[service]}_PRIVATE_KEY`;
+  const publicName = `D12_${names[peer]}_PUBLIC_KEY`;
+  return createServiceIdentity({ service,
+    privateKey: readKey(env[privateName], 'private', privateName),
+    peerPublicKey: readKey(env[publicName], 'public', publicName),
+  });
+}
+
+function issueFor(service, peer, privateKey, scope, { now = Math.floor(Date.now() / 1000), ttl = SERVICE_TOKEN_TTL } = {}) {
       if (!allowed(service, peer, scope) || !Number.isSafeInteger(now) || now < 0 || !Number.isSafeInteger(ttl) || ttl < 1 || ttl > SERVICE_TOKEN_TTL || !Number.isSafeInteger(now + ttl)) throw invalid();
       const input = `${encode({ alg: 'EdDSA', typ: 'service+jwt' })}.${encode({ iss: service, sub: service, aud: peer, scope, iat: now, exp: now + ttl, jti: randomUUID() })}`;
       return `${input}.${sign(null, Buffer.from(input), privateKey).toString('base64url')}`;
-    },
-    verify(token, scope, { now = Math.floor(Date.now() / 1000) } = {}) {
+    }
+
+function verifyFor(service, peer, peerPublicKey, token, scope, { now = Math.floor(Date.now() / 1000) } = {}) {
       try {
         if (!allowed(peer, service, scope) || typeof token !== 'string' || token.length > 2048 || !Number.isSafeInteger(now) || now < 0) throw invalid();
         const parts = token.split('.');
@@ -77,16 +99,21 @@ export function createServiceIdentity({ service, privateKey, peerPublicKey }) {
           || typeof p.jti !== 'string' || !uuid.test(p.jti)) throw invalid();
         return Object.freeze({ issuer: p.iss, audience: p.aud, scope: p.scope });
       } catch { throw invalid(); }
-    },
-  });
+    }
+
+// Notification is currently a receive-only service. It needs only Core's public key;
+// Core's dedicated issuer cannot sign refund or callback scopes through this adapter.
+export function createNotificationSender(privateKey) {
+  checkKey(privateKey, 'private');
+  return Object.freeze({issue: (scope, options) => issueFor('core-service', 'notification-service', privateKey, scope, options)});
 }
-export function loadServiceIdentity(service, env = process.env) {
-  if (!Object.hasOwn(names, service)) throw unavailable();
-  const peer = service === 'core-service' ? 'payment-service' : 'core-service';
-  const privateName = `D12_${names[service]}_PRIVATE_KEY`;
-  const publicName = `D12_${names[peer]}_PUBLIC_KEY`;
-  return createServiceIdentity({ service,
-    privateKey: readKey(env[privateName], 'private', privateName),
-    peerPublicKey: readKey(env[publicName], 'public', publicName),
-  });
+export function createNotificationVerifier(corePublicKey) {
+  checkKey(corePublicKey, 'public');
+  return Object.freeze({verify: (token, scope, options) => verifyFor('notification-service', 'core-service', corePublicKey, token, scope, options)});
+}
+export function loadNotificationSender(env = process.env) {
+  return createNotificationSender(readKey(env.D12_CORE_PRIVATE_KEY, 'private', 'D12_CORE_PRIVATE_KEY'));
+}
+export function loadNotificationVerifier(env = process.env) {
+  return createNotificationVerifier(readKey(env.D12_CORE_PUBLIC_KEY, 'public', 'D12_CORE_PUBLIC_KEY'));
 }
