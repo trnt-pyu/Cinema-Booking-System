@@ -20,7 +20,7 @@ server.on('error', async (error) => {
 async function shutdown(signal) {
   logger.info({ event: 'server_shutdown', signal });
   server.close(async () => {
-    try { await db.destroy(); process.exitCode = 0; } catch { logger.error({ event: 'server_shutdown_failed' }); process.exitCode = 1; }
+    try { await app.locals.issuedTicketDelivery.drain(); await db.destroy(); process.exitCode = 0; } catch { logger.error({ event: 'server_shutdown_failed' }); process.exitCode = 1; }
   });
 }
 process.on('SIGINT', () => { void shutdown('SIGINT'); });

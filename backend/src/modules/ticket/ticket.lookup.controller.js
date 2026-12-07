@@ -1,12 +1,13 @@
-import { logger, logModuleError } from '../../config/security-logger.js';
+import { logger, logModuleError, outboundRequestIdHeaders } from '../../config/security-logger.js';
 import { createTicketLookupService, TicketLookupError } from './ticket.lookup.service.js';
 import { createTicketMailer } from '../notification/ticket.mailer.js';
 
-let mailer;
 function serviceFor(req) {
   const injected = req.app.get('ticketLookupService');
   if (injected) return injected;
-  if (!mailer) mailer = createTicketMailer();
+  const mailer = req.app.locals.businessNotifications?.ticketLookupMailer({
+    requestId: outboundRequestIdHeaders(req)['X-Request-Id'],
+  }) ?? createTicketMailer();
   return createTicketLookupService(req.app.locals.db, {
     mailer,
     secret: process.env.TICKET_LOOKUP_SECRET,

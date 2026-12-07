@@ -5,6 +5,8 @@ import { logger as defaultLogger, requestLogging, safeErrorMetadata, captureRout
 import { trustedOrigin, corsOptions, coreApiLimiter, createRateLimiter } from './middleware/api-hardening.js';
 import { loadProxyPolicy, publicAuthGate } from './middleware/proxy-policy.js';
 
+import { loadCoreNotificationClient, createBusinessNotificationAdapters } from './modules/notification/business-notification.js';
+import { createIssuedTicketDispatcher } from './modules/notification/issued-ticket-delivery.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { userRouter } from './modules/user/user.routes.js';
 import { adminUserRouter } from './modules/user/admin-user.routes.js';
@@ -20,10 +22,12 @@ import { checkinNoStore } from './modules/ticket/ticket.checkin.controller.js';
 import { reportRouter } from './modules/report/report.routes.js';
 import { productRouter } from './modules/product/product.routes.js';
 
-export function createApp({ database, helmetOptions, logger = defaultLogger, securityOptions = {}, proxyEnv = process.env } = {}) {
+export function createApp({ database, helmetOptions, logger = defaultLogger, securityOptions = {}, proxyEnv = process.env, notificationClient = loadCoreNotificationClient() } = {}) {
   const app = express();
 
   app.locals.db = database;
+  app.locals.businessNotifications = createBusinessNotificationAdapters(notificationClient);
+  app.locals.issuedTicketDelivery = createIssuedTicketDispatcher(notificationClient, { logger });
 
   if (database) {
     app.set('database', database);
