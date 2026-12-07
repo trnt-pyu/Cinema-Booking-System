@@ -1,8 +1,18 @@
+import { z } from 'zod';
 import { createNotificationClient } from './notification-client.js';
 import { loadNotificationSender } from '../../security/service-token.js';
 import { isLocalRequestId } from '../../security/request-correlation.js';
 
-const iso = value => new Date(value).toISOString();
+const zonedDate = z.iso.datetime({ offset: true });
+function iso(value) {
+  // Reject coercion (null, booleans, numbers) and timezone-free or invalid strings.
+  if (!(value instanceof Date) && (typeof value !== 'string' || !zonedDate.safeParse(value).success)) {
+    throw new Error('Invalid notification timestamp');
+  }
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) throw new Error('Invalid notification timestamp');
+  return date.toISOString();
+}
 function event(id) {
   if (!isLocalRequestId(id)) throw new Error('Invalid persisted notification event ID');
   return id;
@@ -23,8 +33,8 @@ export function createBusinessNotificationAdapters(client) {
   if (!client) return null;
   return Object.freeze({
     // Auth owner must call this with committed token ID and actual expiry, outside transaction.
-    async sendVerificationCode({ email, code, expiresAt, eventId }, { requestId } = {}) {
-      return client.sendVerification({ email, verificationCode: code, expiresAt: iso(expiresAt), purpose: 'registration' }, { eventId: event(eventId), requestId });
+    async sendVerificationCode({ email, fullName, code, expiresAt, eventId }, { requestId } = {}) {
+      return client.sendVerification({ email, ...(fullName === undefined ? {} : { fullName }), verificationCode: code, expiresAt: iso(expiresAt), purpose: 'registration' }, { eventId: event(eventId), requestId });
     },
     ticketLookupMailer({ requestId } = {}) {
       return Object.freeze({
@@ -33,7 +43,9 @@ export function createBusinessNotificationAdapters(client) {
           return client.sendVerification({ email: to, verificationCode: code, expiresAt: iso(expiresAt), purpose: 'ticket-lookup' }, { eventId: event(lookupId), requestId });
         },
         async sendConfirmation({ to, booking, tickets, eventId }) {
-          if (!tickets.length) throw new Error('Missing ticket presentation');
+          if (!Array.isArray(tickets) || !tickets.length || tickets.some(t => !t || typeof t !== 'object')) {
+            throw new Error('Missing ticket presentation');
+          }
           const first = tickets[0];
           const startsAt = iso(first.startsAt);
           if (!tickets.every(t => t.movieTitle === first.movieTitle && t.cinemaName === first.cinemaName && t.roomName === first.roomName && iso(t.startsAt) === startsAt)) throw new Error('Inconsistent ticket presentation');
