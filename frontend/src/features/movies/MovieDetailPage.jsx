@@ -7,6 +7,28 @@ import { MoviePoster } from './MoviePoster.jsx';
 import { formatVnd, formatVietnamTime } from '../../lib/format.js';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
+function getVietnamHour(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  const hourStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    hour12: false,
+  }).format(date);
+  const hour = Number(hourStr);
+  return hour === 24 ? 0 : hour;
+}
+
+function matchesTimeSlot(startsAt, timeSlot) {
+  if (!timeSlot) return true;
+  const hour = getVietnamHour(startsAt);
+  if (hour === null) return false;
+  if (timeSlot === 'morning') return hour < 12;
+  if (timeSlot === 'afternoon') return hour >= 12 && hour < 18;
+  if (timeSlot === 'evening') return hour >= 18;
+  return true;
+}
+
 export function MovieDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -33,6 +55,7 @@ export function MovieDetailPage() {
 
   const [selectedDate, setSelectedDate] = useState(dateOptions[0].date);
   const [selectedCinemaId, setSelectedCinemaId] = useState('');
+  const [selectedTimeSlot, setSelectedTimeSlot] = useState('');
   const [showTrailer, setShowTrailer] = useState(false);
   const [now, setNow] = useState(Date.now);
 
@@ -74,7 +97,10 @@ export function MovieDetailPage() {
     enabled: Boolean(id),
   });
 
-  const showtimes = showtimesResponse?.data || [];
+  const showtimes = useMemo(
+    () => (showtimesResponse?.data || []).filter((st) => matchesTimeSlot(st.startsAt, selectedTimeSlot)),
+    [showtimesResponse?.data, selectedTimeSlot],
+  );
 
   // Nhóm suất chiếu theo Cụm rạp
   const groupedShowtimes = useMemo(() => {
@@ -281,24 +307,43 @@ export function MovieDetailPage() {
           })}
         </div>
 
-        {/* Cinema Selector Filter */}
-        <div className="flex items-center gap-3 bg-white p-3.5 rounded-xl border border-slate-200">
-          <label htmlFor="cinema-select" className="text-xs font-semibold text-slate-700 shrink-0">
-            Lọc theo rạp:
-          </label>
-          <select
-            id="cinema-select"
-            value={selectedCinemaId}
-            onChange={(e) => setSelectedCinemaId(e.target.value)}
-            className="w-full sm:w-72 px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-          >
-            <option value="">Tất cả các rạp ({cinemas.length})</option>
-            {cinemas.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+        {/* Cinema & Time Slot Filter */}
+        <div className="flex flex-wrap items-center gap-4 bg-white p-3.5 rounded-xl border border-slate-200">
+          <div className="flex items-center gap-3">
+            <label htmlFor="cinema-select" className="text-xs font-semibold text-slate-700 shrink-0">
+              Lọc theo rạp:
+            </label>
+            <select
+              id="cinema-select"
+              value={selectedCinemaId}
+              onChange={(e) => setSelectedCinemaId(e.target.value)}
+              className="w-full sm:w-72 px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            >
+              <option value="">Tất cả các rạp ({cinemas.length})</option>
+              {cinemas.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <label htmlFor="time-slot-select" className="text-xs font-semibold text-slate-700 shrink-0">
+              Khung giờ:
+            </label>
+            <select
+              id="time-slot-select"
+              value={selectedTimeSlot}
+              onChange={(e) => setSelectedTimeSlot(e.target.value)}
+              className="w-full sm:w-48 px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+            >
+              <option value="">Tất cả khung giờ</option>
+              <option value="morning">Sáng (&lt; 12h)</option>
+              <option value="afternoon">Chiều (12h - 18h)</option>
+              <option value="evening">Tối (&gt;= 18h)</option>
+            </select>
+          </div>
         </div>
 
         {/* Showtimes List */}

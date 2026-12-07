@@ -1,25 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLoaderData, useSearchParams } from 'react-router';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingState } from '@/components/common/LoadingState';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { cinemaApi } from './cinema.api.js';
-
-const limit = 10;
+import { cinemaListQuery, cinemaListStaleTime, parseCinemaListSearch } from './cinema-list.query.js';
 
 export function CinemaListPage() {
   const [params, setParams] = useSearchParams();
-  const q = params.get('q')?.trim() || '';
-  const pageParam = params.get('page') || '';
-  const parsedPage = Number(pageParam);
-  const page = /^\d+$/.test(pageParam) && Number.isSafeInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
-
+  const usedLoader = useLoaderData();
+  const search = parseCinemaListSearch(params);
+  const { page, q } = search;
   const { data, error, isPending, isError, refetch } = useQuery({
-    queryKey: ['cinemas', 'public', { page, limit, q }],
-    queryFn: () => cinemaApi.cinemas(page, { limit, q }),
+    ...cinemaListQuery(search),
+    ...(usedLoader && { staleTime: cinemaListStaleTime, retryOnMount: false }),
   });
 
   function updateSearch(keyword, nextPage = 1) {
