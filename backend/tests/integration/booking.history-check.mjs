@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import knex from 'knex';
+import { openD12RuntimePool } from '../helpers/d12-role-pools.js';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { signTestToken, TEST_JWT_SECRET } from '../helpers/auth-token.js';
@@ -13,7 +14,8 @@ if (decodeURIComponent(new URL(connection).pathname.slice(1)) !== 'cinema_test')
 }
 
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 6 } });
-const app = createApp({ database: db });
+const coreRestricted = await openD12RuntimePool(connection, 'core');
+const app = createApp({ database: coreRestricted ?? db });
 app.locals.jwtSecret = TEST_JWT_SECRET;
 
 test('C-08: booking history ownership, manager scope and state read model', async (t) => {
@@ -63,7 +65,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       await db('products').whereIn('id', created.products.map((row) => row.id)).del();
     }
     if (cinemaIds.length) await db('cinemas').whereIn('id', cinemaIds).del();
-    await db.destroy();
+    await Promise.all([db.destroy(), coreRestricted?.destroy()]);
   });
 
   const createBookingFixture = async ({

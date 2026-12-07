@@ -8,6 +8,7 @@ import { Writable } from 'node:stream';
 import { createSecurityLogger } from '../../src/config/security-logger.js';
 import test from 'node:test';
 import knex from 'knex';
+import { openD12RuntimePool } from '../helpers/d12-role-pools.js';
 import request from 'supertest';
 import { testServiceIdentities } from '../helpers/service-identities.js';
 import { SERVICE_SCOPES as D12_SCOPES, SERVICE_TOKEN_HEADER as D12_HEADER } from '../../src/security/service-token.js';
@@ -31,6 +32,10 @@ if (decodeURIComponent(new URL(connection).pathname.substring(1)) !== 'cinema_te
 }
 
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 8 } });
+const coreRestricted = await openD12RuntimePool(connection, 'core');
+const paymentRestricted = await openD12RuntimePool(connection, 'payment');
+const coreDatabase = coreRestricted ?? db;
+const paymentDatabase = paymentRestricted ?? db;
 const guestSecret = 'c06-integration-guest-checkout-secret-at-least-32-bytes';
 const signingSecret = 'c06-integration-internal-signing-secret-at-least-32-bytes';
 const d12Keys = testServiceIdentities();
@@ -87,7 +92,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       if (fixtures.cinemaId) await db('cinemas').where({ id: fixtures.cinemaId }).del();
       if (fixtures.userIds.length) await db('users').whereIn('id', fixtures.userIds).del();
     } finally {
-      await db.destroy();
+      await Promise.all([db.destroy(), coreRestricted?.destroy(), paymentRestricted?.destroy()]);
     }
   });
 
@@ -140,7 +145,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   } }), service);
   const coreLogger = capture(coreLogs, 'cinema-core');
   const paymentLogger = capture(paymentLogs, 'cinema-payment');
-  const coreApp = createApp({ database: db, logger: coreLogger });
+  const coreApp = createApp({ database: coreDatabase, logger: coreLogger });
   coreApp.locals.jwtSecret = TEST_JWT_SECRET;
   coreApp.locals.internalApiKey = 'c06-integration-internal-api-key-for-ci-only';
   coreApp.locals.internalHmacSecret = signingSecret;
@@ -158,7 +163,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     logger: paymentLogger,
   });
   app = createPaymentApp({
-    database: db,
+    database: paymentDatabase,
     logger: paymentLogger,
     jwtSecret: TEST_JWT_SECRET,
     bookingAccessTokenSecret: guestSecret,
@@ -545,7 +550,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     const payment = await db('payments').where({ booking_id: unavailableBooking }).first();
     await db('payment_confirmation_outbox').where({ payment_id: payment.id })
       .update({ next_attempt_at: db.raw("clock_timestamp() - interval '1 second'") });
-    await reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id);
+    await reconcilePaymentConfirmation(paymentDatabase, app.locals.coreClient, payment.id);
     assert.equal((await db('bookings').where({ id: unavailableBooking }).first()).status, 'confirmed');
     assert.equal((await db('tickets').where({ booking_id: unavailableBooking })).length, 1);
   });
@@ -565,7 +570,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
           next_attempt_at: db.raw("clock_timestamp() - interval '1 second'"),
         });
       await assert.rejects(
-        () => reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id),
+        () => reconcilePaymentConfirmation(paymentDatabase, app.locals.coreClient, payment.id),
         (error) => error.code === 'CORE_CONFIRMATION_INVALID',
       );
       const confirmation = await db('payment_confirmation_outbox')
@@ -581,7 +586,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
         .where({ payment_id: payment.id })
         .update({ next_attempt_at: db.raw("clock_timestamp() - interval '1 second'") });
       const recovered = await reconcilePaymentConfirmation(
-        db,
+        paymentDatabase,
         app.locals.coreClient,
         payment.id,
       );
@@ -618,7 +623,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
           next_attempt_at: db.raw("clock_timestamp() - interval '1 second'"),
         });
       await assert.rejects(
-        () => reconcilePaymentConfirmation(db, app.locals.coreClient, payment.id),
+        () => reconcilePaymentConfirmation(paymentDatabase, app.locals.coreClient, payment.id),
         (error) => error.code === 'CORE_CONFIRMATION_UNAVAILABLE',
       );
       const pending = await db('payment_confirmation_outbox')
@@ -641,7 +646,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
         .where({ payment_id: payment.id, status: 'pending' })
         .update({ next_attempt_at: db.raw("clock_timestamp() - interval '1 second'") });
       const reconciled = await reconcilePaymentConfirmation(
-        db,
+        paymentDatabase,
         app.locals.coreClient,
         payment.id,
       );

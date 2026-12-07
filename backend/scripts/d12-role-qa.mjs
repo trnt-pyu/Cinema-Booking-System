@@ -1,0 +1,179 @@
+// Destructive only to a NEW, disposable CI PostgreSQL cluster. Never run against an existing environment.
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync,writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import pg from 'pg';
+import knex from 'knex';
+import { coreTables,paymentTables,migrationTables,corePaymentRead } from './d12-db-ownership.mjs';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const report={scope:'fresh disposable CI database only',checks:[],suites:[],result:'FAIL'};
+const dir=path.join(root,'d12-role-evidence');
+const names={migrator:'d12_migrator',core:'d12_core_runtime',payment:'d12_payment_runtime'};
+const ident=s=>{if(!/^[a-z][a-z0-9_]*$/.test(s))throw Error('Unapproved SQL identifier');return '"'+s+'"'};
+const tables=xs=>xs.map(x=>'public.'+ident(x)).join(', ');
+const note=name=>{report.checks.push(name);console.log('PASS '+name)};
+let stage='guard',admin,migrator,core,payment;
+const clients=[];
+async function connect(url){const c=new pg.Client({connectionString:url,statement_timeout:10000});clients.push(c);await c.connect();return c}
+async function deny(client,sql){
+  let code;
+  try{await client.query(sql)}catch(e){code=e.code}
+  assert.equal(code,'42501','Expected insufficient privilege');
+}
+async function verifyRuntime(client,name){
+  const row=(await client.query('SELECT current_user AS role,session_user AS login,rolsuper,rolcreaterole,rolcreatedb,rolreplication,rolbypassrls,rolinherit FROM pg_roles WHERE rolname=current_user')).rows[0];
+  assert.equal(row.role,name);assert.equal(row.login,name);
+  for(const k of ['rolsuper','rolcreaterole','rolcreatedb','rolreplication','rolbypassrls','rolinherit'])assert.equal(row[k],false);
+  const membership=(await client.query('SELECT count(*)::int AS n FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)')).rows[0];
+  assert.equal(membership.n,0);
+  assert.equal((await client.query("SELECT current_setting('statement_timeout') AS timeout")).rows[0].timeout,'10s');
+}
+async function runSuite(name,file,env,secrets){
+  // Preserve actual TAP assertions, but print only numeric summary and fixed suite name.
+  const r=spawnSync(process.execPath,['--test',file],{cwd:root,env,encoding:'utf8',timeout:180000,maxBuffer:8*1024*1024});
+  const raw=(r.stdout||'')+'\n'+(r.stderr||'');
+  const counts=Object.fromEntries(['tests','pass','fail','skipped','todo'].map(k=>[k,Number(raw.match(new RegExp('^# '+k+' (\\d+)\\s*$','m'))?.[1]??-1)]));
+  report.suites.push({name,...counts,exit:r.status});
+  console.log('Restricted suite '+name+': '+JSON.stringify(counts)+' exit='+r.status);
+  // Only emit safe error metadata if failure, never raw SQL, headers or fixture data.
+  if(r.status!==0){
+    const tags=[...raw.matchAll(/\b(?:42501|23503|23505|ERR_ASSERTION|ECONNREFUSED|ETIMEDOUT)\b/g)].map(x=>x[0]);
+    console.log('Failure categories: '+JSON.stringify([...new Set(tags)]));
+    // Test names are fixed in repository; avoid raw stack traces / arbitrary data.
+    const failing=raw.split('\n').filter(l=>/^\s*not ok \d+ - /.test(l)).map(l=>l.replace(/^\s*not ok \d+ - /,'').slice(0,160)).filter(l=>!secrets.some(s=>l.includes(s))&&/^[A-Za-z0-9 .,;:()/_+>-]+$/.test(l));
+    console.log('Failed test names: '+JSON.stringify(failing));
+  }
+  assert.equal(secrets.some(s=>raw.includes(s)),false,'No generated database credentials in child output');
+  assert.equal(r.status,0);assert.ok(counts.tests>0&&counts.tests===counts.pass&&counts.fail===0&&counts.skipped===0&&counts.todo===0);
+}
+try{
+  const url=new URL(process.env.D12_BOOTSTRAP_URL);
+  assert.ok(process.env.CI==='true'&&process.env.D12_ROLE_QA==='1'&&url.protocol==='postgres:'&&url.hostname==='127.0.0.1'&&url.pathname==='/cinema_test'&&url.username==='d12_bootstrap'&&!url.search&&!url.hash,'Dedicated CI cluster required');
+  mkdirSync(dir,{recursive:true});
+  admin=await connect(url.href);
+  const guard=(await admin.query("SELECT current_database() AS db,current_user AS role,rolsuper FROM pg_roles WHERE rolname=current_user")).rows[0];
+  assert.equal(guard.db,'cinema_test');assert.equal(guard.role,'d12_bootstrap');assert.equal(guard.rolsuper,true);
+  assert.equal((await admin.query("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'")).rows[0].n,0);
+  assert.equal((await admin.query('SELECT count(*)::int AS n FROM pg_roles WHERE rolname=ANY($1)',[Object.values(names)])).rows[0].n,0);
+  note('Fresh cluster, empty public schema, no conflicting roles');
+  stage='bootstrap';
+  const credentials=Object.fromEntries(Object.entries(names).map(([k,name])=>{const password=randomBytes(32).toString('hex');const u=new URL(url);u.username=name;u.password=password;return [k,{password,url:u.href}]}));
+  await admin.query('BEGIN');
+  try{
+    for(const [kind,name] of Object.entries(names)){
+      // Password is internally generated 64-hex, never caller input or logs.
+      await admin.query('CREATE ROLE '+ident(name)+" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD '"+credentials[kind].password+"'");
+    }
+    await admin.query('ALTER DATABASE cinema_test OWNER TO '+ident(names.migrator));
+    await admin.query('REVOKE ALL ON DATABASE cinema_test FROM PUBLIC');
+    await admin.query('GRANT CONNECT ON DATABASE cinema_test TO '+ident(names.core)+', '+ident(names.payment));
+    await admin.query('ALTER SCHEMA public OWNER TO '+ident(names.migrator));
+    await admin.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
+    await admin.query('GRANT USAGE ON SCHEMA public TO '+ident(names.core)+', '+ident(names.payment));
+    await admin.query('COMMIT');
+  }catch(e){await admin.query('ROLLBACK');throw e}
+  stage='migrations';
+  migrator=knex({client:'pg',connection:credentials.migrator.url,pool:{min:0,max:2},migrations:{directory:path.join(root,'db/migrations'),loadExtensions:['.cjs']}});
+  const [batch,files]=await migrator.migrate.latest();
+  assert.ok(batch===1&&files.length>0);
+  report.migrations=files.length;
+  const expected=[...coreTables,...paymentTables,...migrationTables].sort();
+  const actual=(await admin.query("SELECT c.relname,c.relowner::regrole::text AS owner FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p') ORDER BY c.relname")).rows;
+  assert.deepEqual(actual.map(x=>x.relname).sort(),expected,'Every migrated table must have an explicit ownership decision');
+  assert.ok(actual.every(x=>x.owner===names.migrator));
+  // There are no application sequences on this baseline (UUID keys); migration sequences remain owner-only.
+  const sequences=(await admin.query("SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind='S'")).rows.map(x=>x.relname);
+  assert.ok(sequences.every(s=>/^knex_migrations_(?:id|lock_index)_seq$/.test(s)),'Review any new application sequence before granting privileges');
+  report.tables={core:coreTables.length,payment:paymentTables.length,migration:migrationTables.length,sequences:sequences.length};
+  note('Migrations run as separate non-superuser owner; exhaustive table inventory');
+  stage='grants';
+  await admin.query('BEGIN');
+  try{
+    await admin.query('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC');
+    await admin.query('REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC');
+    await admin.query('GRANT SELECT, INSERT, UPDATE, DELETE ON '+tables(coreTables)+' TO '+ident(names.core));
+    await admin.query('GRANT SELECT, INSERT, UPDATE ON '+tables(paymentTables)+' TO '+ident(names.payment));
+    for(const [table,columns] of Object.entries(corePaymentRead))await admin.query('GRANT SELECT ('+columns.map(ident).join(', ')+') ON public.'+ident(table)+' TO '+ident(names.core));
+    await admin.query('COMMIT');
+  }catch(e){await admin.query('ROLLBACK');throw e}
+  core=await connect(credentials.core.url);payment=await connect(credentials.payment.url);
+  stage='matrix';
+  await verifyRuntime(core,names.core);await verifyRuntime(payment,names.payment);
+  note('Distinct non-owner runtime logins, no role membership or elevation, 10s timeout');
+  let assertions=0;
+  for(const [role,own,other] of [[names.core,coreTables,paymentTables],[names.payment,paymentTables,coreTables]]){
+    for(const table of expected){
+      const owned=own.includes(table);
+      for(const privilege of ['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']){
+        const got=(await admin.query('SELECT has_table_privilege($1,$2,$3) AS allowed',[role,'public.'+table,privilege])).rows[0].allowed;
+        assert.equal(got,owned&&(['SELECT','INSERT','UPDATE'].includes(privilege)||(role===names.core&&privilege==='DELETE')));
+        assertions++;
+      }
+      // Column-level grants must not introduce writes or hidden cross-service reads.
+      if(other.includes(table)||migrationTables.includes(table)){
+        const columns=(await admin.query("SELECT attname FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped",['public.'+table])).rows;
+        for(const {attname} of columns)for(const privilege of ['SELECT','INSERT','UPDATE','REFERENCES']){
+          const got=(await admin.query('SELECT has_column_privilege($1,$2,$3,$4) AS allowed',[role,'public.'+table,attname,privilege])).rows[0].allowed;
+          assert.equal(got,role===names.core&&privilege==='SELECT'&&(corePaymentRead[table]||[]).includes(attname));assertions++;
+        }
+      }
+    }
+  }
+  report.privilegeAssertions=assertions;
+  note('Effective table and column privileges match ownership matrix');
+  stage='negative SQL';
+  for(const c of [core,payment]){
+    await deny(c,'CREATE TABLE public.d12_forbidden(id int)');
+    await deny(c,'CREATE TEMP TABLE d12_forbidden(id int)');
+    await deny(c,'SET ROLE d12_migrator');
+    await deny(c,'SELECT * FROM public.knex_migrations');
+    await deny(c,'TRUNCATE public.'+(c===core?'users':'payments'));
+    await deny(c,'ALTER TABLE public.'+(c===core?'users':'payments')+' ADD COLUMN d12_forbidden int');
+  }
+  for(const table of coreTables){
+    await deny(payment,'SELECT * FROM public.'+ident(table));
+    await deny(payment,'INSERT INTO public.'+ident(table)+' DEFAULT VALUES');
+    await deny(payment,'DELETE FROM public.'+ident(table)+' WHERE false');
+  }
+  for(const table of paymentTables){
+    await deny(core,'INSERT INTO public.'+ident(table)+' DEFAULT VALUES');
+    await deny(core,'DELETE FROM public.'+ident(table)+' WHERE false');
+    await deny(core,'SELECT * FROM public.'+ident(table));
+  }
+  await deny(core,"UPDATE public.payments SET status='succeeded' WHERE false");
+  await deny(core,"UPDATE public.payment_confirmation_outbox SET status='completed' WHERE false");
+  await deny(core,"UPDATE public.payment_refunds SET status='succeeded' WHERE false");
+  await deny(payment,"UPDATE public.users SET role='admin' WHERE false");
+  await deny(payment,"UPDATE public.bookings SET status='confirmed' WHERE false");
+  await deny(payment,"UPDATE public.tickets SET status='valid' WHERE false");
+  // Deliberately demonstrate the CURRENT cancellation lock incompatibility.
+  // A successful lock would mean the boundary was weakened.
+  await deny(core,"SELECT id,status FROM public.payments WHERE false FOR UPDATE");
+  for(const seq of sequences)for(const c of [core,payment])await deny(c,"SELECT nextval('public."+seq+"')");
+  await core.query('SELECT p.booking_id,p.status,o.status FROM public.payments p LEFT JOIN public.payment_confirmation_outbox o ON o.payment_id=p.id ORDER BY p.created_at,p.id');
+  await payment.query('SELECT * FROM public.payments');
+  await migrator.raw('CREATE TABLE public.d12_future_table(id integer)');
+  try{for(const c of [core,payment])await deny(c,'SELECT * FROM public.d12_future_table')}finally{await migrator.raw('DROP TABLE public.d12_future_table')}
+  note('Actual cross-role SQL denied (42501); history projection works; new tables fail closed');
+  note('Cancellation FOR UPDATE blocked as expected; deployment requires C10 redesign/review');
+  stage='business regression';
+  // Separate fixture owner and actual runtime connections. Do not pass bootstrap credentials to children.
+  const env={...process.env,TEST_DATABASE_URL:credentials.migrator.url,D12_CORE_TEST_URL:credentials.core.url,D12_PAYMENT_TEST_URL:credentials.payment.url};
+  delete env.D12_BOOTSTRAP_URL;
+  const secrets=Object.values(credentials).flatMap(x=>[x.password,x.url]);
+  await runSuite('C06 Payment/Refund/Recovery','tests/integration/payment.process-check.mjs',env,secrets);
+  await runSuite('C08 Booking history/IDOR','tests/integration/booking.history-check.mjs',env,secrets);
+  note('Original C06 and C08 assertions executed using restricted runtime pools');
+  report.result='PASS';
+}catch(e){
+  report.failedStage=stage;
+  report.errorCode=typeof e?.code==='string'&&/^[A-Z0-9_]{1,40}$/.test(e.code)?e.code:'CHECK_FAILED';
+  console.error('D12 role QA failed at '+stage+' ('+report.errorCode+')');
+  process.exitCode=1;
+}finally{
+  await Promise.allSettled([...clients.map(c=>c.end()),migrator?.destroy()]);
+  if(stage!=='guard'||report.checks.length){mkdirSync(dir,{recursive:true});writeFileSync(path.join(dir,'summary.json'),JSON.stringify(report,null,2)+'\n')}
+}
