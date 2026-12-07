@@ -85,9 +85,27 @@ try {
     assert.doesNotMatch(c, /\b(?:no-store|private)\b/i);
   };
   const ssr = (r,t) => {
+    // Diagnostic booleans only; never log HTML, secrets or response bodies.
+    const contentType = r.headers.get('content-type') || '';
+    const cacheControl = r.headers.get('cache-control') || '';
+    const checks = {
+      http200: r.status === 200,
+      html: /text\/html/i.test(contentType),
+      publicCache: /\bpublic\b/i.test(cacheControl) && /\bmax-age=60\b/i.test(cacheControl) && !/\b(?:no-store|private)\b/i.test(cacheControl),
+      h1: t.includes('<h1>'+title+'</h1>'),
+      ogTitle: t.includes('<meta property="og:title" content="'+title+'">'),
+      ogType: t.includes('<meta property="og:type" content="video.movie">'),
+      ogUrl: t.includes('<meta property="og:url" content="'+canonical+'">'),
+      canonical: t.includes('<link rel="canonical" href="'+canonical+'">'),
+      bookingLink: t.includes('href="/movies/'+movie.id+'"'),
+      noScripts: !/<script\b/i.test(t),
+      noSpaRoot: !/<div id="root"/i.test(t),
+      noCookie: !r.headers.has('set-cookie'),
+    };
+    report.checks.at(-1).ssrChecks = checks;
+    console.log('SSR diagnostics: ' + JSON.stringify(checks));
     html(r,200); cache(r);
-    for (const value of ['<h1>'+title+'</h1>', '<meta property="og:title" content="'+title+'">', '<meta property="og:type" content="video.movie">', '<meta property="og:url" content="'+canonical+'">', '<link rel="canonical" href="'+canonical+'">', 'href="/movies/'+movie.id+'"']) assert.ok(t.includes(value));
-    assert.doesNotMatch(t, /<script\b|<div id="root"/i);
+    assert.ok(Object.values(checks).every(Boolean), 'SSR representation mismatch');
   };
   await check('SSR GET and metadata', path, get, ssr);
   await check('SSR HEAD', path, {...get,method:'HEAD'}, (r,t) => { html(r,200); cache(r); assert.equal(t,''); });
