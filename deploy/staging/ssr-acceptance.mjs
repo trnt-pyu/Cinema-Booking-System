@@ -70,7 +70,10 @@ try {
     return data;
   });
   const selected = movies.find(m => uuid.test(m.id) && typeof m.title === 'string' && m.title.trim());
-  assert.ok(selected, 'No public movie');
+  if (!selected) {
+    report.preconditionError = 'No public movie with a valid UUID and non-empty title';
+    assert.fail(report.preconditionError);
+  }
   const movie = await check('Public movie detail', '/api/v1/movies/' + selected.id, {}, (r,t) => {
     const m = json(r,t,200).data;
     assert.equal(m.id,selected.id); assert.equal(m.title,selected.title); return m;
@@ -131,6 +134,11 @@ try {
   await check('Swagger same-origin contract', '/openapi.json', {}, (r,t) => { const s=json(r,t,200); assert.equal(s.servers[0].url,'/'); assert.ok(s.paths['/api/v1/health']); });
   report.result = 'PASS';
 } catch {
+  // check() already logs its own sanitized failures; report preconditions separately.
+  if (!report.checks.some(entry => entry.result === 'FAIL')) {
+    report.preconditionError ??= 'Acceptance failed outside an HTTP check';
+    console.error('FAIL D08 SSR precondition: ' + report.preconditionError);
+  }
   process.exitCode = 1;
 } finally {
   report.passed = report.checks.filter(x => x.result === 'PASS').length;
