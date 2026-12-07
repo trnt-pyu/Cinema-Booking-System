@@ -27,6 +27,15 @@ function strictAuthorization(req, res, next) {
 
 export function createBookingRouter() {
   const bookingRouter = Router();
+  const bookingWriteLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 20,
+    legacyHeaders: false,
+    standardHeaders: 'draft-6',
+    handler: (_req, res) => res.status(429).json({
+      error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.', details: null },
+    }),
+  });
   const cancellationLimiter = rateLimit({
     windowMs: 60_000,
     limit: 20,
@@ -38,8 +47,8 @@ export function createBookingRouter() {
   });
 
   bookingRouter.get('/showtimes/:id/seats', getShowtimeSeatsHandler);
-  bookingRouter.post('/bookings', noStore, strictAuthorization, optionalAuthenticate, createBookingHandler);
-  bookingRouter.delete('/bookings/:id/hold', noStore, strictAuthorization, optionalAuthenticate, releaseBookingHoldHandler);
+  bookingRouter.post('/bookings', noStore, bookingWriteLimiter, strictAuthorization, optionalAuthenticate, createBookingHandler);
+  bookingRouter.delete('/bookings/:id/hold', noStore, bookingWriteLimiter, strictAuthorization, optionalAuthenticate, releaseBookingHoldHandler);
   bookingRouter.post('/bookings/:id/cancel', noStore, cancellationLimiter, strictAuthorization, optionalAuthenticate, cancelBookingHandler);
   bookingRouter.get('/products', listProductsHandler);
   bookingRouter.get(
