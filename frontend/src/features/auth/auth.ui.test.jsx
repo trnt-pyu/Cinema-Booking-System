@@ -3,21 +3,21 @@ import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './AuthProvider.jsx';
 import { AuthForm, ForgotPasswordPage, ResetPasswordPage } from './AuthPages.jsx';
 import { ProtectedRoute } from './ProtectedRoute.jsx';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
-function setup(path = '/login') {
+function setup(path = '/login', resetPage = <ResetPasswordPage />) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><AuthProvider><MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/login" element={<AuthForm key="login" mode="login" />} />
     <Route path="/register" element={<AuthForm key="register" mode="register" />} />
     <Route path="/verify-email" element={<AuthForm key="verify" mode="verify" />} />
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-    <Route path="/reset-password" element={<ResetPasswordPage />} />
+    <Route path="/reset-password" element={resetPage} />
     <Route path="/profile" element={<ProtectedRoute><p>Hồ sơ đã bảo vệ</p></ProtectedRoute>} />
     <Route path="/admin" element={<ProtectedRoute roles={['admin']}><p>Quản trị bí mật</p></ProtectedRoute>} />
   </Routes></MemoryRouter></AuthProvider></QueryClientProvider>);
@@ -46,7 +46,7 @@ describe('authentication UI', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'a@example.com');
     await userEvent.type(screen.getByLabelText('Mật khẩu'), 'Password1');
     await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
-    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringMatching(/Không thể gửi email xác thực/));
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Không thể gửi email. Vui lòng thử lại sau.');
   });
   it('shows one neutral notice after registration and never says the email is taken (#110)', async () => {
     const fetch = vi.fn(async () => ({ ok: true, status: 202, json: async () => ({ data: { email: 'a@example.com', message: 'If the address can be used, an email with the next steps has been sent.' } }) }));
@@ -74,6 +74,19 @@ describe('authentication UI', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Gửi hướng dẫn' }));
     expect(await screen.findByRole('status')).toHaveProperty('textContent', expect.stringMatching(/Nếu email này dùng được/));
     expect(fetch).toHaveBeenCalledWith('/api/v1/auth/forgot-password', expect.objectContaining({ body: JSON.stringify({ email: 'someone@example.com' }) }));
+  });
+  it('shows the same email delivery error for different forgot-password addresses', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: false, status: 503, json: async () => ({ error: { code: 'NOTIFICATION_UNAVAILABLE' } }),
+    })));
+    setup('/forgot-password');
+    for (const address of ['a@example.com', 'other@example.com']) {
+      const field = screen.getByLabelText('Email');
+      await userEvent.clear(field);
+      await userEvent.type(field, address);
+      await userEvent.click(screen.getByRole('button', { name: 'Gửi hướng dẫn' }));
+      expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Không thể gửi email. Vui lòng thử lại sau.');
+    }
   });
   it('resets the password with the token from the URL fragment, then clears it and returns to login', async () => {
     const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { passwordReset: true } }) }));
@@ -112,6 +125,49 @@ describe('authentication UI', () => {
     setup('/reset-password');
     expect(screen.getByRole('alert').textContent).toMatch(/không hợp lệ/);
     expect(screen.getByRole('link', { name: 'Yêu cầu liên kết mới' }).getAttribute('href')).toBe('/forgot-password');
+  });
+  it.each(['A'.repeat(31), 'A'.repeat(129), 'A'.repeat(42) + '%2B'])(
+    'asks for a new link when the reset token is malformed (%s)',
+    (token) => {
+      setup(`/reset-password#token=${token}`);
+      expect(screen.getByRole('link', { name: 'Yêu cầu liên kết mới' }).getAttribute('href')).toBe('/forgot-password');
+      expect(screen.queryByLabelText('Mật khẩu mới')).toBeNull();
+    },
+  );
+  it('updates the reset token when the fragment changes and strips each fragment from the URL', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ data: { passwordReset: true } }) }));
+    vi.stubGlobal('fetch', fetch);
+    const newer = 'B_-'.repeat(42) + 'BB';
+    function ResetWithNavigation() {
+      const { hash } = useLocation();
+      return <>
+        <output aria-label="URL fragment">{hash}</output>
+        <Link to="/reset-password#token=short">Malformed link</Link>
+        <Link to={`/reset-password#token=${newer}`}>New link</Link>
+        <Link to="/reset-password">No fragment</Link>
+        <ResetPasswordPage />
+      </>;
+    }
+    setup(`/reset-password#token=${'A'.repeat(32)}`, <ResetWithNavigation />);
+    expect(screen.getByLabelText('URL fragment').textContent).toBe('');
+    expect(screen.getByLabelText('Mật khẩu mới')).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('link', { name: 'No fragment' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/không hợp lệ/);
+    await userEvent.click(screen.getByRole('link', { name: 'New link' }));
+    expect(screen.getByLabelText('Mật khẩu mới')).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: 'Malformed link' }));
+    expect(screen.getByLabelText('URL fragment').textContent).toBe('');
+    expect(screen.getByRole('alert').textContent).toMatch(/không hợp lệ/);
+
+    await userEvent.click(screen.getByRole('link', { name: 'New link' }));
+    expect(screen.getByLabelText('URL fragment').textContent).toBe('');
+    await userEvent.type(screen.getByLabelText('Mật khẩu mới'), 'NewPassw0rd');
+    await userEvent.type(screen.getByLabelText('Nhập lại mật khẩu mới'), 'NewPassw0rd');
+    await userEvent.click(screen.getByRole('button', { name: 'Đổi mật khẩu' }));
+    expect(fetch).toHaveBeenCalledWith('/api/v1/auth/reset-password', expect.objectContaining({
+      body: JSON.stringify({ token: newer, password: 'NewPassw0rd' }),
+    }));
   });
   it('tells a customer to register again and staff to contact an admin when verification fails', () => {
     setup('/verify-email');

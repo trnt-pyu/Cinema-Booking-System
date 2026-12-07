@@ -156,7 +156,7 @@ export function createAuthService(database, options = {}) {
       const token = await trx('password_reset_tokens').where({ id: tokenId, used: false }).first('created_at');
       if (!token) return; // A reset or newer delivery already invalidated this token.
       if (!delivered) {
-        await trx('password_reset_tokens').where({ id: tokenId }).del();
+        await trx('password_reset_tokens').where({ id: tokenId }).update({ used: true });
         return;
       }
       await trx('password_reset_tokens')

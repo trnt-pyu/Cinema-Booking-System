@@ -23,7 +23,7 @@ export const verifySchema = z.object({
 export const forgotSchema = z.object({ email });
 export const resetSchema = z
   .object({
-    password: registerSchema.shape.password.max(128, "Tối đa 128 ký tự"),
+    password: registerSchema.shape.password,
     confirm: z.string(),
   })
   .refine((values) => values.password === values.confirm, {

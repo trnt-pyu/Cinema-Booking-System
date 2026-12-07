@@ -262,9 +262,11 @@ paths:
       description: >-
         Yêu cầu hợp lệ luôn nhận cùng một phản hồi `202` dù email có tài khoản hay không (#109); `400` khi dữ liệu sai,
         `429` khi vượt giới hạn theo IP và `503` khi dịch vụ gửi email chưa được cấu hình (hai mã này không phụ thuộc vào
-        email nào). Chỉ tài khoản đã xác thực email
-        nhận liên kết một lần, hiệu lực 30 phút; chỉ liên kết mới nhất dùng được; yêu cầu lặp trong 60 giây không
-        gửi thêm email. Lỗi gửi email không làm đổi phản hồi.
+        email nào). Chỉ tài khoản đã xác thực email nhận liên kết dùng một lần, có hiệu lực 30 phút.
+        Mỗi tài khoản có tối đa 3 lượt gửi trong 60 phút, cách nhau ít nhất 60 giây. Khi chạm các giới hạn theo tài khoản,
+        phản hồi vẫn là `202` và không gửi thêm email. Liên kết đã gửi vẫn dùng được nếu còn hạn và chưa dùng khi lượt
+        gửi mới đang chờ hoặc thất bại. Khi SMTP chấp nhận email mới, các liên kết cũ hơn hết hiệu lực. Nếu gửi thất bại,
+        hệ thống giữ dòng token mới, đánh dấu `used: true` và vẫn tính lượt đó vào cả hai giới hạn theo tài khoản.
       security: []
       requestBody:
         required: true

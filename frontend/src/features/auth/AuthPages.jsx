@@ -20,7 +20,7 @@ const errorsText = {
   INVALID_RESET_TOKEN:
     "Liên kết đặt lại mật khẩu không đúng hoặc đã hết hạn. Hãy yêu cầu liên kết mới.",
   NOTIFICATION_UNAVAILABLE:
-    "Không thể gửi email xác thực. Vui lòng thử lại sau.",
+    "Không thể gửi email. Vui lòng thử lại sau.",
 };
 const authFieldMessages = {
   "Email must be at most 254 characters": "Email không được dài quá 254 ký tự.",
@@ -254,11 +254,18 @@ export function ForgotPasswordPage() {
   );
 }
 // The token travels in the URL fragment so it never reaches a server log or a Referer header.
-const tokenFromHash = (hash) => new URLSearchParams(hash.replace(/^#/, "")).get("token") || "";
+function tokenFromHash(hash) {
+  const token = new URLSearchParams(hash.replace(/^#/, "")).get("token") || "";
+  return /^[A-Za-z0-9_-]{32,128}$/.test(token) ? token : "";
+}
 export function ResetPasswordPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [token] = useState(() => tokenFromHash(location.hash));
+  const { hash, key, pathname, search, state } = location;
+  const [capturedLink, setCapturedLink] = useState(null);
+  // Keep the token in memory for the history entry whose fragment we removed.
+  const savedToken = capturedLink && capturedLink.key === state?.resetLinkKey ? capturedLink.token : "";
+  const token = hash ? tokenFromHash(hash) : savedToken;
   const [error, setError] = useState(null);
   const {
     register,
@@ -266,8 +273,12 @@ export function ResetPasswordPage() {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(resetSchema), defaultValues: { password: "", confirm: "" } });
   useEffect(() => {
-    if (location.hash) navigate(location.pathname, { replace: true });
-  }, [location.hash, location.pathname, navigate]);
+    if (hash) {
+      setCapturedLink({ key, token: tokenFromHash(hash) });
+      setError(null);
+      navigate({ pathname, search, hash: "" }, { replace: true, state: { resetLinkKey: key } });
+    }
+  }, [hash, key, pathname, search, navigate]);
   const submit = handleSubmit(async (values) => {
     setError(null);
     try {

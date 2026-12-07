@@ -25,7 +25,7 @@ function sendServiceError(res, error) {
     SESSION_MISMATCH: [401, 'UNAUTHORIZED', 'Invalid credentials or refresh token'],
     EMAIL_NOT_VERIFIED: [403, 'EMAIL_NOT_VERIFIED', 'Email verification is required'],
     AUTH_NOT_CONFIGURED: [503, 'AUTH_NOT_CONFIGURED', 'Authentication service is not configured'],
-    NOTIFICATION_UNAVAILABLE: [503, 'NOTIFICATION_UNAVAILABLE', 'Verification email could not be sent'],
+    NOTIFICATION_UNAVAILABLE: [503, 'NOTIFICATION_UNAVAILABLE', 'Email could not be sent. Please try again later.'],
     UNAVAILABLE: [503, 'AUTH_UNAVAILABLE', 'Authentication service is unavailable'],
   };
   const response = responses[error];

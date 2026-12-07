@@ -117,7 +117,7 @@ test('A-09 forgot password -> reset -> old credentials die, on PostgreSQL', asyn
   });
 });
 
-test('A-09 hourly quota and withdrawal of an undelivered link, on PostgreSQL', async (t) => {
+test('A-09 hourly quota and retention of an undelivered link, on PostgreSQL', async (t) => {
   const email = `a09q-${randomUUID()}@example.test`;
   const password = 'Password1';
   t.after(async () => {
@@ -158,8 +158,9 @@ test('A-09 hourly quota and withdrawal of an undelivered link, on PostgreSQL', a
   failing = true;
   assert.deepEqual(await service.requestPasswordReset({ email }), outcome);
   await settle();
-  await settle();
-  assert.equal((await db('password_reset_tokens').where({ user_id: userId }).count({ n: '*' }).first()).n, '3', 'the undelivered link is withdrawn');
+  const stored = await db('password_reset_tokens').where({ user_id: userId }).orderBy('created_at');
+  assert.equal(stored.length, 4, 'the failed attempt remains in the database');
+  assert.equal(stored.at(-1).used, true, 'the failed token cannot be redeemed');
   assert.deepEqual(await service.resetPassword({ token: previous, password: 'NewPassw0rd2' }), { passwordReset: true });
 });
 
@@ -186,6 +187,8 @@ test('A-09 pending reset deliveries, on PostgreSQL', async (t) => {
     });
     return {
       tokens,
+      deliveries,
+      requestReset: () => service.requestPasswordReset({ email }),
       async issue() {
         await tokens().update({ created_at: db.raw("created_at - interval '2 minutes'") });
         const before = deliveries.length;
@@ -209,8 +212,34 @@ test('A-09 pending reset deliveries, on PostgreSQL', async (t) => {
     third.fail();
     await settle();
 
+    assert.deepEqual((await tokens().orderBy('created_at')).map(({ used }) => used), [false, true, true]);
     assert.deepEqual(await reset(first), { passwordReset: true });
-    assert.equal((await tokens()).length, 1);
+  });
+
+  await t.test('consecutive SMTP failures count toward cooldown and hourly quota', async (subtest) => {
+    const { issue, reset, tokens, deliveries, requestReset } = await fixture(subtest);
+    const first = await issue();
+    first.succeed();
+    await settle();
+
+    for (let i = 0; i < 2; i += 1) {
+      const failed = await issue();
+      failed.fail();
+      // Wait for the background transaction to mark the latest attempt used.
+      for (let attempt = 0; attempt < 40; attempt += 1) {
+        if ((await tokens().orderBy('created_at', 'desc').first('used')).used) break;
+        await sleep(25);
+      }
+      const before = deliveries.length;
+      assert.deepEqual(await requestReset(), { accepted: true });
+      assert.equal(deliveries.length, before, 'a failed attempt still triggers the cooldown');
+    }
+
+    await tokens().update({ created_at: db.raw("created_at - interval '2 minutes'") });
+    assert.deepEqual(await requestReset(), { accepted: true });
+    assert.equal(deliveries.length, 3, 'failed attempts still consume the hourly quota');
+    assert.deepEqual((await tokens().orderBy('created_at')).map(({ used }) => used), [false, true, true]);
+    assert.deepEqual(await reset(first), { passwordReset: true });
   });
 
   await t.test('the previous link can be redeemed during delivery', async (subtest) => {

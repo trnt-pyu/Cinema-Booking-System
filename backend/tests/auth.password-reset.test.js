@@ -153,35 +153,65 @@ describe('requestPasswordReset (#109)', () => {
     return {
       tokens,
       ops,
-      async issue() {
-        tokens.forEach((row) => { row.created_at = new Date(+row.created_at - 120_000); });
+      async issue({ age = true } = {}) {
+        if (age) tokens.forEach((row) => { row.created_at = new Date(+row.created_at - 120_000); });
+        const before = deliveries.length;
         await expect(service.requestPasswordReset({ email: 'a@example.com' })).resolves.toEqual({ accepted: true });
         await tick();
-        return deliveries.at(-1);
+        return deliveries[before];
       },
       reset: ({ token }) => service.resetPassword({ token, password: 'NewPassw0rd' }),
     };
   }
 
-  it('withdraws both unsent links and keeps the previous delivered link usable', async () => {
-    const { issue, reset, tokens, ops } = deliveryFixture();
+  it('marks both failed links used and keeps the previous delivered link usable', async () => {
+    const { issue, reset, tokens } = deliveryFixture();
     const first = await issue();
     first.succeed();
     await tick();
-    const firstId = tokens[0].id;
     const second = await issue();
     const third = await issue();
-    const failedIds = tokens.slice(1).map(({ id }) => id);
     second.fail();
     await tick();
     third.fail();
     await tick();
 
+    expect(tokens.map(({ used }) => used)).toEqual([false, true, true]);
+    await expect(reset(second)).resolves.toEqual({ error: 'INVALID_RESET_TOKEN' });
+    await expect(reset(third)).resolves.toEqual({ error: 'INVALID_RESET_TOKEN' });
     await expect(reset(first)).resolves.toEqual({ passwordReset: true });
-    expect(ops.filter(({ op }) => op === 'delete').map(({ filters }) => filters)).toEqual(
-      failedIds.map((id) => [[{ id }]]),
-    );
-    expect(tokens.map(({ id, used }) => ({ id, used }))).toEqual([{ id: firstId, used: true }]);
+  });
+
+  it('enforces the cooldown after each consecutive SMTP failure', async () => {
+    const { issue, reset } = deliveryFixture();
+    const first = await issue();
+    first.succeed();
+    await tick();
+
+    for (let i = 0; i < 2; i += 1) {
+      const failed = await issue();
+      failed.fail();
+      await tick();
+      expect(await issue({ age: false })).toBeUndefined();
+    }
+
+    await expect(reset(first)).resolves.toEqual({ passwordReset: true });
+  });
+
+  it('counts consecutive SMTP failures toward the hourly quota after the cooldown', async () => {
+    const { issue, reset } = deliveryFixture();
+    const first = await issue();
+    first.succeed();
+    await tick();
+
+    for (let i = 0; i < 2; i += 1) {
+      const failed = await issue();
+      failed.fail();
+      await tick();
+    }
+
+    expect(await issue()).toBeUndefined();
+    await expect(reset(first)).resolves.toEqual({ passwordReset: true });
   });
 
   it('can reset with the delivered link while a replacement is pending', async () => {
@@ -326,8 +356,16 @@ describe('password reset routes (#109)', () => {
 
   it('forgot-password validates input and reports a missing mailer as 503', async () => {
     expect((await post({}, 'forgot-password', { email: 'invalid' })).status).toBe(400);
-    const unavailable = await post({ requestPasswordReset: async () => ({ error: 'NOTIFICATION_UNAVAILABLE' }) }, 'forgot-password', { email: 'a@example.com' });
-    expect(unavailable.status).toBe(503);
+    const service = { requestPasswordReset: async () => ({ error: 'NOTIFICATION_UNAVAILABLE' }) };
+    for (const email of ['a@example.com', 'other@example.com']) {
+      const unavailable = await post(service, 'forgot-password', { email });
+      expect(unavailable.status).toBe(503);
+      expect(unavailable.body.error).toEqual({
+        code: 'NOTIFICATION_UNAVAILABLE',
+        message: 'Email could not be sent. Please try again later.',
+        details: null,
+      });
+    }
   });
 
   it.each([
