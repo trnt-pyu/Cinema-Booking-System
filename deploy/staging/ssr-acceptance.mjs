@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import { escapeHtml } from '../../backend/src/modules/share/share.render.js';
+import { canonicalMetadataChecks } from './ssr-metadata.mjs';
 
 const [origin, flag, out, ...extra] = process.argv.slice(2);
 const url = new URL(origin);
@@ -60,7 +61,10 @@ const get = { headers: { Accept: 'text/html' } };
 try {
   if (!local) await check('HTTP redirects to HTTPS', '/', {}, r => {
     assert.ok([301,302,307,308].includes(r.status));
-    assert.equal(new URL(r.headers.get('location'), 'http://' + url.host).origin, cloud);
+    const location = r.headers.get('location');
+    assert.ok(location, 'Missing HTTPS redirect location');
+    const destination = new URL(location, 'http://' + url.host);
+    assert.equal(destination.href, cloud + '/');
   }, 'http://' + url.host);
   await check('Health', '/api/v1/health', {}, (r,t) => assert.equal(json(r,t,200).status,'ok'));
   await check('Readiness', '/api/v1/ready', {}, (r,t) => assert.equal(json(r,t,200).database,'connected'));
@@ -69,7 +73,7 @@ try {
     assert.ok(Array.isArray(data) && data.length);
     return data;
   });
-  const selected = movies.find(m => uuid.test(m.id) && typeof m.title === 'string' && m.title.trim());
+  const selected = movies.find(m => m && typeof m.id === 'string' && uuid.test(m.id) && typeof m.title === 'string' && m.title.trim());
   if (!selected) {
     report.preconditionError = 'No public movie with a valid UUID and non-empty title';
     assert.fail(report.preconditionError);
@@ -98,8 +102,7 @@ try {
       h1: t.includes('<h1>'+title+'</h1>'),
       ogTitle: t.includes('<meta property="og:title" content="'+title+'">'),
       ogType: t.includes('<meta property="og:type" content="video.movie">'),
-      ogUrl: t.includes('<meta property="og:url" content="'+canonical+'">'),
-      canonical: t.includes('<link rel="canonical" href="'+canonical+'">'),
+      ...canonicalMetadataChecks(t, canonical),
       bookingLink: t.includes('href="/movies/'+movie.id+'"'),
       noScripts: !/<script\b/i.test(t),
       noSpaRoot: !/<div id="root"/i.test(t),
@@ -113,7 +116,17 @@ try {
   await check('SSR GET and metadata', path, get, ssr);
   await check('SSR HEAD', path, {...get,method:'HEAD'}, (r,t) => { html(r,200); cache(r); assert.equal(t,''); });
   await check('SSR trailing slash', path+'/', get, ssr);
-  await check('SSR canonical ignores forwarded host', path, {headers:{...get.headers,'X-Forwarded-Host':'untrusted.example.test'}}, (r,t) => { ssr(r,t); assert.ok(!t.includes('untrusted.example.test')); });
+  await check('SSR canonical ignores forwarded host', path, {
+    headers: { ...get.headers, 'X-Forwarded-Host': 'untrusted.example.test' },
+  }, (r, t) => {
+    ssr(r, t);
+    // Explicitly require exactly one canonical and one og:url, both from trusted origin.
+    const checks = canonicalMetadataChecks(t, canonical);
+    const forwardedHostAbsent = !t.includes('untrusted.example.test');
+    report.checks.at(-1).ssrChecks.forwardedHostAbsent = forwardedHostAbsent;
+    console.log('Forwarded-host diagnostics: ' + JSON.stringify({ ...checks, forwardedHostAbsent }));
+    assert.ok(checks.canonical && checks.ogUrl && forwardedHostAbsent, 'Trusted canonical metadata mismatch');
+  });
   await check('CSR route stays SPA', '/movies/'+movie.id, get, (r,t) => { html(r,200); noStore(r); assert.match(t,/<div id="root"/); assert.ok(!t.includes('<h1>'+title+'</h1>')); });
   const errorPage = (status,message) => (r,t) => {
     html(r,status); noStore(r); assert.ok(t.includes('<h1>'+message+'</h1>'));

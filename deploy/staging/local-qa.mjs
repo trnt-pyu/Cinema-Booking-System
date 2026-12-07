@@ -57,7 +57,7 @@ try {
     run(process.execPath, ['deploy/staging/smoke.mjs', origin]);
     run(process.execPath, ['deploy/staging/ssr-acceptance.mjs', origin]);
   };
-  run(process.execPath, ['--test','deploy/staging/config.test.mjs']);
+  run(process.execPath, ['--test','deploy/staging/config.test.mjs','deploy/staging/ssr-metadata.test.mjs']);
   docker(['config','--quiet']);
   ownsProject = true;
   docker(['build','web']);
