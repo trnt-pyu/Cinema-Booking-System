@@ -105,4 +105,60 @@ describe('C-10 cancellation route', () => {
     expect(response.status).toBe(401);
     expect(processor).not.toHaveBeenCalled();
   });
+
+  it('limits cancellation requests per IP before authorization and processing', async () => {
+    for (let i = 0; i < 20; i += 1) {
+      const response = await request(app)
+        .post(`/api/v1/bookings/${bookingId}/cancel`)
+        .set('Authorization', 'invalid')
+        .send({});
+      expect(response.status).toBe(401);
+    }
+
+    const limited = await request(app)
+      .post(`/api/v1/bookings/${bookingId}/cancel`)
+      .set('Authorization', bearer({ userId: customerId, role: 'customer' }))
+      .send({});
+    expect(limited.status).toBe(429);
+    expect(limited.body.error.code).toBe('RATE_LIMITED');
+    expect(limited.headers['cache-control']).toBe('no-store');
+    expect(Number(limited.headers['retry-after'])).toBeGreaterThan(0);
+    const guest = await request(app)
+      .post(`/api/v1/bookings/${bookingId}/cancel`)
+      .send({ lookupId: '22222222-2222-4222-8222-222222222222', code: '123456' });
+    expect(guest.status).toBe(429);
+    expect(processor).not.toHaveBeenCalled();
+
+    const otherApp = createApp({ database: createAuthDatabase() });
+    const fresh = await request(otherApp)
+      .post(`/api/v1/bookings/${bookingId}/cancel`)
+      .set('Authorization', 'invalid')
+      .send({});
+    expect(fresh.status).toBe(401);
+  });
+
+  it('uses the trusted proxy client IP for independent cancellation quotas', async () => {
+    const proxiedApp = createApp({
+      database: createAuthDatabase(),
+      proxyEnv: { D09_PROXY_MODE: 'trusted', D09_TRUSTED_PROXY_IPS: '127.0.0.1' },
+    });
+    for (let i = 0; i < 20; i += 1) {
+      const response = await request(proxiedApp)
+        .post(`/api/v1/bookings/${bookingId}/cancel`)
+        .set('X-Forwarded-For', '192.0.2.1')
+        .set('Authorization', 'invalid');
+      expect(response.status).toBe(401);
+    }
+
+    const limited = await request(proxiedApp)
+      .post(`/api/v1/bookings/${bookingId}/cancel`)
+      .set('X-Forwarded-For', '192.0.2.1')
+      .set('Authorization', 'invalid');
+    const otherClient = await request(proxiedApp)
+      .post(`/api/v1/bookings/${bookingId}/cancel`)
+      .set('X-Forwarded-For', '192.0.2.2')
+      .set('Authorization', 'invalid');
+    expect(limited.status).toBe(429);
+    expect(otherClient.status).toBe(401);
+  });
 });

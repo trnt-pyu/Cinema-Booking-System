@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import {
   cancelBookingHandler,
   createBookingHandler,
@@ -10,8 +11,6 @@ import {
 } from './booking.controller.js';
 import { getShowtimeSeatsHandler } from './seat-map.controller.js';
 import { authenticate, optionalAuthenticate, requireRole } from '../../middleware/auth.middleware.js';
-
-export const bookingRouter = Router();
 
 function noStore(_req, res, next) {
   res.set('Cache-Control', 'no-store');
@@ -26,29 +25,43 @@ function strictAuthorization(req, res, next) {
   });
 }
 
-bookingRouter.get('/showtimes/:id/seats', getShowtimeSeatsHandler);
-bookingRouter.post('/bookings', noStore, strictAuthorization, optionalAuthenticate, createBookingHandler);
-bookingRouter.delete('/bookings/:id/hold', noStore, strictAuthorization, optionalAuthenticate, releaseBookingHoldHandler);
-bookingRouter.post('/bookings/:id/cancel', noStore, strictAuthorization, optionalAuthenticate, cancelBookingHandler);
-bookingRouter.get('/products', listProductsHandler);
-bookingRouter.get(
-  '/bookings/me',
-  noStore,
-  authenticate,
-  requireRole('customer'),
-  getCustomerBookingHistoryHandler,
-);
-bookingRouter.get(
-  '/bookings/:referenceCode',
-  noStore,
-  authenticate,
-  requireRole('customer'),
-  getCustomerBookingDetailHandler,
-);
-bookingRouter.get(
-  '/admin/bookings',
-  noStore,
-  authenticate,
-  requireRole('admin', 'manager'),
-  getAdminBookingsHandler,
-);
+export function createBookingRouter() {
+  const bookingRouter = Router();
+  const cancellationLimiter = rateLimit({
+    windowMs: 60_000,
+    limit: 20,
+    legacyHeaders: false,
+    standardHeaders: 'draft-6',
+    handler: (_req, res) => res.status(429).json({
+      error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.', details: null },
+    }),
+  });
+
+  bookingRouter.get('/showtimes/:id/seats', getShowtimeSeatsHandler);
+  bookingRouter.post('/bookings', noStore, strictAuthorization, optionalAuthenticate, createBookingHandler);
+  bookingRouter.delete('/bookings/:id/hold', noStore, strictAuthorization, optionalAuthenticate, releaseBookingHoldHandler);
+  bookingRouter.post('/bookings/:id/cancel', noStore, cancellationLimiter, strictAuthorization, optionalAuthenticate, cancelBookingHandler);
+  bookingRouter.get('/products', listProductsHandler);
+  bookingRouter.get(
+    '/bookings/me',
+    noStore,
+    authenticate,
+    requireRole('customer'),
+    getCustomerBookingHistoryHandler,
+  );
+  bookingRouter.get(
+    '/bookings/:referenceCode',
+    noStore,
+    authenticate,
+    requireRole('customer'),
+    getCustomerBookingDetailHandler,
+  );
+  bookingRouter.get(
+    '/admin/bookings',
+    noStore,
+    authenticate,
+    requireRole('admin', 'manager'),
+    getAdminBookingsHandler,
+  );
+  return bookingRouter;
+}

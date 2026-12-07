@@ -5,6 +5,9 @@
 ## Hợp đồng vận hành
 
 - Public endpoint: `POST /api/v1/bookings/:id/cancel`, luôn `Cache-Control: no-store`.
+- Cancellation giới hạn 20 request/phút cho mỗi IP và mỗi process trước authorization;
+  vượt giới hạn trả `429 RATE_LIMITED` và `Retry-After`. Quota này bổ sung limiter Core
+  và giới hạn OTP Guest D-06, không thay thế shared store cho triển khai nhiều instance.
 - Customer dùng JWT và được kiểm tra ownership trực tiếp trên `bookings.user_id`.
 - Guest gửi `{ lookupId, code }` trực tiếp. Mã booking/email không phải bằng chứng sở hữu.
   Booking phải có `user_id IS NULL`; OTP phải trùng booking và Guest email, còn hiệu lực,
