@@ -1,4 +1,4 @@
-# Opt-in receiver sandbox; combine with docker-compose.yml. No Core caller is switched.
+# Opt-in sandbox: combine with docker-compose.yml to enable D11 Ticket issuance and D06 callers in Core.
 services:
   backend:
     stop_grace_period: 45s
