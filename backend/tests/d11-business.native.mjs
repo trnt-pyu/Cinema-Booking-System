@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID, generateKeyPairSync } from 'node:crypto';
+import { Buffer } from 'node:buffer';
+import nodemailer from 'nodemailer';
+import { createCoreShutdown } from '../src/core-shutdown.js';
+import { paymentResultHandler } from '../src/modules/booking/payment-confirmation.controller.js';
+import { requestTicketLookup, verifyTicketLookup } from '../src/modules/ticket/ticket.lookup.controller.js';
+import { verifySignedEvent } from '../src/security/internal-security.js';
+import { signInternalRequest } from '../src/modules/payment/internal-signing.js';
+import { isLocalRequestId } from '../src/security/request-correlation.js';
+import { notificationContracts } from '../src/modules/notification/notification-contract.js';
 import { createBusinessNotificationAdapters, loadCoreNotificationClient } from '../src/modules/notification/business-notification.js';
 import { createIssuedTicketDispatcher, loadIssuedTicketPayload } from '../src/modules/notification/issued-ticket-delivery.js';
 import { createTicketQrCredential, createTicketManualCredential } from '../src/modules/ticket/ticket.crypto.js';
@@ -46,4 +55,168 @@ test('issued ticket delivery never regenerates credentials and refuses stale/par
   const drain=dispatcher.drain();await new Promise(ok=>setImmediate(ok));release();await drain;
   assert.equal(dispatcher.submit(input),false);
   assert.ok(events.includes('ticket_email_accepted'));
+});
+
+test('adapters reject invalid timestamps before transport and preserve optional fullName', async () => {
+  const calls = [];
+  const client = {
+    async sendVerification(payload) {
+      assert.equal(notificationContracts.verification.schema.safeParse(payload).success, true);
+      calls.push(payload);
+    },
+    async sendTicket() { calls.push('ticket'); },
+    async sendCancellation() { calls.push('cancellation'); },
+  };
+  const adapters = createBusinessNotificationAdapters(client);
+  const eventId = randomUUID(), email = 'qa@example.invalid';
+  const ticket = { movieTitle: 'QA', cinemaName: 'Cinema', roomName: 'Room' };
+  for (const invalid of [null, undefined, 0, false, true, '', ' ', 'invalid', '2030-01-01', '2030-02-30T00:00:00Z', '2030-01-01T00:00:00', new Date(NaN)]) {
+    await assert.rejects(adapters.sendVerificationCode({ email, code: '012345', eventId, expiresAt: invalid }), /Invalid notification timestamp/);
+    await assert.rejects(adapters.ticketLookupMailer().sendOtp({ to: email, code: '012345', lookupId: eventId, expiresAt: invalid }), /Invalid notification timestamp/);
+    await assert.rejects(adapters.cancellationNotifier().sendCancellation({ intentId: eventId, cancelledAt: invalid }), /Invalid notification timestamp/);
+    await assert.rejects(adapters.ticketLookupMailer().sendConfirmation({ to: email, tickets: [{ ...ticket, startsAt: invalid }], eventId }), /Invalid notification timestamp/);
+  }
+  assert.equal(calls.length, 0);
+  await adapters.sendVerificationCode({ email, fullName: 'QA Name', code: '012345', eventId, expiresAt: '2030-01-01T07:00:00+07:00' });
+  assert.deepEqual(calls[0], { email, fullName: 'QA Name', verificationCode: '012345', expiresAt: '2030-01-01T00:00:00.000Z', purpose: 'registration' });
+});
+
+test('D06 confirmation maps strict DTO, rejects invalid/partial presentation and preserves status', async () => {
+  const calls = [];
+  const mailer = createBusinessNotificationAdapters({ async sendTicket(payload, options) {
+    assert.equal(notificationContracts.ticket.schema.safeParse(payload).success, true);
+    calls.push({ payload, options });
+    return { accepted: true };
+  } }).ticketLookupMailer({ requestId: randomUUID() });
+  const eventId = randomUUID();
+  const first = { ticketId: randomUUID(), seatLabel: 'A1', status: 'valid', movieTitle: 'QA', cinemaName: 'Cinema', roomName: 'Room', startsAt: new Date('2030-01-01T00:00:00Z'), ...createTicketQrCredential(), ...createTicketManualCredential() };
+  const second = { ...first, ticketId: randomUUID(), seatLabel: 'A2', status: 'used', qrCode: null, manualCode: null };
+  const input = { to: 'qa@example.invalid', booking: { referenceCode: 'QA-ref' }, tickets: [first, second], eventId };
+  assert.deepEqual(await mailer.sendConfirmation(input), { accepted: true });
+  assert.equal(calls[0].options.eventId, eventId);
+  assert.ok(isLocalRequestId(calls[0].options.requestId));
+  assert.deepEqual(calls[0].payload, { email: input.to, referenceCode: 'QA-ref', movieTitle: 'QA', cinemaName: 'Cinema', roomName: 'Room', startsAt: '2030-01-01T00:00:00.000Z', tickets: [
+    { ticketId: first.ticketId, seatLabel: 'A1', status: 'valid', qrCodePayload: first.qrCode, manualCode: first.manualCode },
+    { ticketId: second.ticketId, seatLabel: 'A2', status: 'used', qrCodePayload: null, manualCode: null },
+  ] });
+  for (const tickets of [null, {}, 'invalid', [], [null], [first, { ...second, roomName: 'Other' }]]) {
+    await assert.rejects(mailer.sendConfirmation({ ...input, tickets }));
+  }
+  assert.equal(calls.length, 1);
+});
+
+test('disabled dispatcher is silent and invalid null tickets fail before DB access', async () => {
+  const events = [];
+  const disabled = createIssuedTicketDispatcher(null, { logger: { info: v => events.push(v.event) } });
+  assert.equal(disabled.submit({}), false);
+  await disabled.drain();
+  assert.deepEqual(events, []);
+  assert.equal(await loadIssuedTicketPayload(() => assert.fail('Must not query DB'), randomUUID(), [null]), null);
+});
+
+test('Core shutdown is idempotent, closes idle sockets and drains delivery before DB', async () => {
+  const events = [];
+  let closed, release;
+  const shutdown = createCoreShutdown({
+    server: { close(callback) { events.push('close'); closed = callback; }, closeIdleConnections() { events.push('idle'); } },
+    delivery: { drain() { events.push('drain'); return new Promise(resolve => { release = resolve; }); } },
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() { events.push('log'); }, error() { assert.fail('Unexpected shutdown error'); } },
+  });
+  const first = shutdown('SIGTERM');
+  assert.equal(shutdown('SIGINT'), first);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['log', 'close', 'idle']);
+  closed();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['log', 'close', 'idle', 'drain']);
+  release();
+  await first;
+  assert.equal(shutdown('SIGTERM'), first);
+  assert.deepEqual(events, ['log', 'close', 'idle', 'drain', 'db']);
+});
+
+test('Core shutdown closes DB even when delivery drain rejects', async () => {
+  let destroyed = 0, failures = 0;
+  const shutdown = createCoreShutdown({
+    server: { close(callback) { callback(); } },
+    delivery: { async drain() { throw new Error('synthetic drain failure'); } },
+    database: { async destroy() { destroyed++; } },
+    logger: { info() {}, error() { failures++; } },
+  });
+  const first = shutdown('SIGTERM');
+  await assert.rejects(first, /synthetic drain failure/);
+  assert.equal(shutdown('SIGINT'), first);
+  assert.deepEqual({ destroyed, failures }, { destroyed: 1, failures: 1 });
+});
+
+function mockResponse() {
+  return { statusCode: 200, set() { return this; }, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; return this; } };
+}
+
+test('legacy D06 mailer reuses one transport and configured REST never falls back', async t => {
+  const env = { SMTP_HOST: '127.0.0.1', SMTP_FROM: 'qa@example.invalid', TICKET_LOOKUP_SECRET: 'qa-only-lookup-secret-for-native-regression' };
+  const old = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  t.after(() => { for (const [key, value] of Object.entries(old)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
+  const transport = t.mock.method(nodemailer, 'createTransport', () => ({ async sendMail() { assert.fail('Malformed input must not send mail'); } }));
+  const app = { get() { return undefined; }, locals: { db: null, businessNotifications: null } };
+  const req = { app, body: {}, ip: '127.0.0.1' };
+  for (const handler of [requestTicketLookup, verifyTicketLookup, requestTicketLookup]) {
+    const res = mockResponse();
+    await handler(req, res);
+    assert.equal(res.statusCode, 400);
+  }
+  assert.equal(transport.mock.callCount(), 1);
+  app.locals.businessNotifications = { ticketLookupMailer() { return { configured: false }; } };
+  const res = mockResponse();
+  await requestTicketLookup(req, res);
+  assert.equal(res.statusCode, 503);
+  assert.equal(transport.mock.callCount(), 1);
+});
+
+test('Payment handler submits only committed new tickets after acknowledgement with normalized event ID', async () => {
+  const bookingId = randomUUID(), paymentId = randomUUID(), requestId = randomUUID();
+  const tickets = [{ ticketId: randomUUID(), qrCode: 'synthetic-private-qr', manualCode: 'synthetic-private-code', newlyIssued: true, status: 'valid' }];
+  const body = { paymentId: paymentId.toUpperCase(), providerReference: 'QA', status: 'succeeded', amountVnd: 85000, paidAt: '2030-01-01T00:00:00Z' };
+  const path = '/internal/v1/bookings/' + bookingId + '/payment-result';
+  const secret = 'qa-only-internal-signing-secret-for-regression';
+  function signed(payload) {
+    const raw = JSON.stringify(payload), timestamp = Math.floor(Date.now() / 1000).toString();
+    const signature = signInternalRequest({ body: raw, eventId: paymentId, timestamp, method: 'PATCH', path, source: 'payment-service' }, secret);
+    return verifySignedEvent({ secret, source: 'payment-service', eventId: paymentId, timestamp, method: 'PATCH', path, rawBody: Buffer.from(raw), signature });
+  }
+  // Unit boundary: simulate completion of consumeSignedEvent's DB transaction;
+  // real persistence and signatures are additionally exercised by Compose smoke.
+  let release, committed = false;
+  const calls = [];
+  const res = mockResponse();
+  const database = { transaction() { return new Promise(resolve => { release = () => { committed = true; resolve({ duplicate: false, result: { bookingId, status: 'confirmed', ticketsIssued: 1, deliveryTickets: tickets } }); }; }); } };
+  const dispatcher = { submit(input) { assert.equal(committed, true); assert.equal(res.body.status, 'confirmed'); calls.push(input); } };
+  const req = { params: { id: bookingId }, body, verifiedInternalEvent: signed(body), app: { locals: { db: database, issuedTicketDelivery: dispatcher } }, id: requestId };
+  const work = paymentResultHandler(req, res);
+  assert.equal(calls.length, 0);
+  assert.equal(res.body, undefined);
+  release();
+  await work;
+  assert.deepEqual(res.body, { bookingId, status: 'confirmed', ticketsIssued: 1 });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].database, database);
+  assert.equal(calls[0].bookingId, bookingId);
+  assert.equal(calls[0].eventId, paymentId);
+  assert.equal(calls[0].tickets, tickets);
+  assert.ok(isLocalRequestId(calls[0].requestId));
+
+  const failed = { ...body, status: 'failed', paidAt: null };
+  const failedRes = mockResponse();
+  database.transaction = async () => ({ duplicate: false, result: { bookingId, status: 'cancelled', ticketsIssued: 0, deliveryTickets: [] } });
+  await paymentResultHandler({ ...req, body: failed, verifiedInternalEvent: signed(failed) }, failedRes);
+  assert.deepEqual(failedRes.body, { bookingId, status: 'cancelled', ticketsIssued: 0 });
+  assert.equal(calls.length, 1);
+
+  const duplicateDb = Object.assign(() => ({ where() { return this; }, async first() { return { id: bookingId, status: 'cancelled' }; } }), { async transaction() { return { duplicate: true }; } });
+  const duplicateRes = mockResponse();
+  await paymentResultHandler({ ...req, body: failed, verifiedInternalEvent: signed(failed), app: { locals: { db: duplicateDb, issuedTicketDelivery: dispatcher } } }, duplicateRes);
+  assert.deepEqual(duplicateRes.body, { bookingId, status: 'cancelled', ticketsIssued: 0, duplicate: true });
+  assert.equal(calls.length, 1);
 });
