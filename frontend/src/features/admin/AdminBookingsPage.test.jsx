@@ -282,7 +282,8 @@ describe('AdminBookingsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Chi tiết' }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/Khách hàng: Thành viên/)).toBeTruthy();
-    await user.click(within(dialog).getByRole('button', { name: 'Đóng' }));
+    await user.click(within(dialog).getByText('Đóng', { selector: 'button' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
 
     await user.type(screen.getByLabelText('Từ ngày'), '2026-12-10');
     await user.type(screen.getByLabelText('Đến ngày'), '2026-12-01');
