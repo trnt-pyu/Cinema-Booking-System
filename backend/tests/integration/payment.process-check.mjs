@@ -32,10 +32,6 @@ if (decodeURIComponent(new URL(connection).pathname.substring(1)) !== 'cinema_te
 }
 
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 8 } });
-const coreRestricted = await openD12RuntimePool(connection, 'core');
-const paymentRestricted = await openD12RuntimePool(connection, 'payment');
-const coreDatabase = coreRestricted ?? db;
-const paymentDatabase = paymentRestricted ?? db;
 const guestSecret = 'c06-integration-guest-checkout-secret-at-least-32-bytes';
 const signingSecret = 'c06-integration-internal-signing-secret-at-least-32-bytes';
 const d12Keys = testServiceIdentities();
@@ -48,6 +44,8 @@ async function insertId(trx, table, row) {
 test('C-06: simulator ownership, idempotency and Ticket integration', async (t) => {
   let coreServer;
   let app;
+  let coreRestricted;
+  let paymentRestricted;
   let expireBeforeCoreBookingId = null;
   let expireFailedBeforeCoreBookingId = null;
   let releaseBeforeCoreBookingId = null;
@@ -95,6 +93,13 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       await Promise.all([db.destroy(), coreRestricted?.destroy(), paymentRestricted?.destroy()]);
     }
   });
+
+  // Register cleanup before opening either runtime pool; a failed second open
+  // must still close the first connection and fixture pool.
+  coreRestricted = await openD12RuntimePool(connection, 'core');
+  paymentRestricted = await openD12RuntimePool(connection, 'payment');
+  const coreDatabase = coreRestricted ?? db;
+  const paymentDatabase = paymentRestricted ?? db;
 
   for (const table of ['users', 'bookings', 'booking_seats', 'showtime_seats', 'payments', 'tickets']) {
     assert.equal(await db.schema.hasTable(table), true, `Missing ${table}; run migrations first`);
@@ -184,6 +189,8 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
             );
           }
         }
+        // Synthetic race setup uses the fixture owner, not an application operation.
+        // The actual Core confirmation below always goes through the signed HTTP client.
         if (paymentResult.bookingId === expireBeforeCoreBookingId) {
           await db('showtime_seats')
             .where({ held_by_booking_id: paymentResult.bookingId })
