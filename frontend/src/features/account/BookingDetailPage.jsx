@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { bookingApi } from './booking.api.js';
 import { BookingSummary, getRefundNote } from './BookingSummary.jsx';
+import { LoginPrompt } from './LoginPrompt.jsx';
 import { normalizeBooking } from './normalizeBooking.js';
 
 export function BookingDetailPage() {
@@ -23,14 +24,10 @@ export function BookingDetailPage() {
     if (isPending) return <LoadingState message="Đang tải chi tiết đặt vé..." />;
     if (isError) {
       if (error.status === 401) {
-        return (
-          <div className="space-y-3 text-center">
-            <ErrorState title="Cần đăng nhập" message="Vui lòng đăng nhập để xem đơn đặt vé." />
-            <Link to="/login" className="inline-block text-blue-700 underline">Đăng nhập</Link>
-          </div>
-        );
+        return <LoginPrompt />;
       }
-      if (error.status === 403 || error.status === 404) {
+      // 400 means the code in the URL is malformed, which is the same as not finding it.
+      if ([400, 403, 404].includes(error.status)) {
         return <ErrorState title="Không tìm thấy đơn đặt vé" message="Vui lòng kiểm tra lại mã đặt vé." />;
       }
       return <ErrorState title="Không thể tải chi tiết đặt vé" onRetry={() => refetch()} />;

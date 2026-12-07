@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -39,6 +39,7 @@ function setup(path, fetch, client = new QueryClient()) {
   const router = createMemoryRouter([
     { path: listPath, element: <BookingHistoryPage /> },
     { path: listPath + '/:referenceCode', element: <BookingDetailPage /> },
+    { path: '/login', element: <p>Trang đăng nhập</p> },
   ], { initialEntries: [path] });
 
   const view = render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
@@ -189,10 +190,20 @@ it('renders detail without ticket credentials, QR or a cancel action', async () 
   expect(screen.queryByRole('button', { name: /hủy/i })).toBeNull();
 });
 
-it('offers a login link on a 401', async () => {
-  setup(detailPath, vi.fn().mockResolvedValue(failure(401)));
+it.each([detailPath, listPath + '?page=2&status=confirmed'])('offers a login link that returns to %s after a 401', async (path) => {
+  const { router, user } = setup(path, vi.fn().mockResolvedValue(failure(401)));
   expect((await screen.findByRole('alert')).textContent).toContain('Cần đăng nhập');
-  expect(screen.getByRole('link', { name: 'Đăng nhập' }).getAttribute('href')).toBe('/login');
+  const link = screen.getByRole('link', { name: 'Đăng nhập' });
+  expect(link.getAttribute('href')).toBe('/login');
+  await user.click(link);
+  await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  expect(router.state.location.state).toEqual({ from: path });
+});
+
+it('treats a malformed booking code (HTTP 400) like a missing booking', async () => {
+  setup(detailPath, vi.fn().mockResolvedValue(failure(400)));
+  expect((await screen.findByRole('alert')).textContent).toBe('Không tìm thấy đơn đặt véVui lòng kiểm tra lại mã đặt vé.');
+  expect(screen.queryByRole('button', { name: 'Thử lại' })).toBeNull();
 });
 
 it.each([403, 404])('shows identical generic content on HTTP %s', async (status) => {

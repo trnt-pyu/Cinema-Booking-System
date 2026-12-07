@@ -196,7 +196,7 @@ export function ProfilePage() {
   return (
     <Shell title="Hồ sơ tài khoản">
       {user?.role === "customer" && (
-        <Link to="/account/bookings" className="text-sm font-medium text-blue-700 underline">
+        <Link to="/account/bookings" className="mb-4 inline-block text-sm font-medium text-blue-700 underline">
           Lịch sử đặt vé
         </Link>
       )}

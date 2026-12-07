@@ -23,7 +23,7 @@ export function normalizeBooking(raw) {
   const combos = Array.isArray(comboList)
     ? comboList
       .map((combo) => ({ name: text(combo?.name), quantity: count(combo?.quantity) }))
-      .filter(({ name, quantity }) => name && quantity !== null)
+      .filter(({ name, quantity }) => name && quantity > 0)
     : [];
 
   return {

@@ -12,9 +12,8 @@
 
 ## Khoảng trống hợp đồng cho C-08
 
-- OpenAPI chưa định nghĩa schema phản hồi, tham số truy vấn hay phân trang cho `GET /api/v1/bookings/me`. Backend chưa có route lịch sử này (C-08, #31).
-- `BookingDetail` chưa có tên phim, rạp, phòng, suất chiếu, danh sách ghế và combo. Giao diện đọc các trường tùy chọn dạng phẳng (`movieTitle`, `cinemaName`, `roomName`, `startsAt`, `seats`, `combos`) và hỗ trợ tên, giờ chiếu dạng lồng khi có.
-- PR #129 (C-08, chưa merge) bổ sung route `GET /bookings/me` và `GET /bookings/:referenceCode`, trả `showtime.{movieTitle, cinemaName, roomName, startsAt}`, `seats[].label` và `items` (combo); `normalizeBooking` đọc cả dạng này. Quyết định (2026-12-06): trang khách hàng giữ ở `/account/bookings`; route `/bookings/history` của #129 không dùng. Cần kiểm lại với API thật sau khi #129 merge.
+- C-08 (#129, đã merge) đã thêm route `GET /api/v1/bookings/me` và `GET /api/v1/bookings/:referenceCode` cùng schema, tham số lọc và phân trang trong OpenAPI. Khoảng trống còn lại: API không trả `holdExpiresAt` nên đơn chờ thanh toán không hiện hạn giữ chỗ.
+- Giao diện đọc `showtime.{movieTitle, cinemaName, roomName, startsAt}`, `seats[].label` và `items` (combo); `normalizeBooking` đọc cả dạng này. Quyết định (2026-12-06): trang khách hàng giữ ở `/account/bookings`; route `/bookings/history` của #129 không dùng. Chưa chạy trình duyệt với API thật (cùng nghiệm thu D-10).
 - Thao tác hủy phụ thuộc C-10 (#120). Truy cập vé điện tử phụ thuộc hợp đồng D-05/D-06.
 
 ## Quản lý tài khoản và phân quyền (A-07)

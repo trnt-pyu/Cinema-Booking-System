@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/card';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { bookingApi, readBookingList } from './booking.api.js';
 import { BookingSummary } from './BookingSummary.jsx';
+import { LoginPrompt } from './LoginPrompt.jsx';
 import { bookingStatusLabels, isBookingStatus, normalizeBooking } from './normalizeBooking.js';
 
 const limit = 10;
@@ -21,7 +22,7 @@ export function BookingHistoryPage() {
   const statusParam = params.get('status');
   const status = isBookingStatus(statusParam) ? statusParam : '';
 
-  const { data, isPending, isError, refetch } = useQuery({
+  const { data, isPending, isError, error, refetch } = useQuery({
     queryKey: ['bookings', 'mine', user?.id, { page, limit, status }],
     queryFn: async () => readBookingList(await bookingApi.listMine({ page, limit, status }, token)),
     enabled: Boolean(user?.id && token),
@@ -40,6 +41,7 @@ export function BookingHistoryPage() {
 
   function renderResults() {
     if (isPending) return <LoadingState message="Đang tải lịch sử đặt vé..." />;
+    if (isError && error.status === 401) return <LoginPrompt />;
     if (isError) return <ErrorState title="Không thể tải lịch sử đặt vé" onRetry={() => refetch()} />;
     if (data.bookings.length === 0) {
       if (page > 1) {
@@ -59,7 +61,7 @@ export function BookingHistoryPage() {
             <h2 className="text-lg font-semibold">
               {booking.referenceCode ?? 'Mã đặt vé không xác định'}
             </h2>
-            <BookingSummary booking={booking} showHoldExpiry />
+            <BookingSummary booking={booking} showHoldExpiry={booking.status === 'pending'} />
             {booking.referenceCode && (
               <Link to={'/account/bookings/' + encodeURIComponent(booking.referenceCode)}
                 state={{ listSearch }} className={buttonVariants({ variant: 'outline' })}>
