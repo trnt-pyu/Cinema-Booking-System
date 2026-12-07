@@ -4,7 +4,7 @@ import { hashTicketQr, hashTicketManualCode } from '../ticket/ticket.crypto.js';
 // hashes. Never regenerate or recover credentials from hashes, and never send a partial batch.
 export async function loadIssuedTicketPayload(db, bookingId, issued) {
   if (!Array.isArray(issued) || !issued.length || issued.length > 20 ||
-      !issued.every(t => t.newlyIssued && t.status === 'valid' && hashTicketQr(t.qrCode) && hashTicketManualCode(t.manualCode))) return null;
+      !issued.every(t => t && t.newlyIssued && t.status === 'valid' && hashTicketQr(t.qrCode) && hashTicketManualCode(t.manualCode))) return null;
   const rows = await db('tickets as t')
     .join('booking_seats as bs', 'bs.id', 't.booking_seat_id')
     .join('showtime_seats as ss', 'ss.id', 'bs.showtime_seat_id')
@@ -47,7 +47,8 @@ export function createIssuedTicketDispatcher(client,{limit=16,logger}={}) {
   function record(event){try{logger?.info({event})}catch{/* no effect on business */}}
   return Object.freeze({
     submit({database,bookingId,tickets,eventId,requestId}) {
-      if (!client || closing || active.size >= limit) { record('ticket_email_unavailable'); return false; }
+      if (!client) return false; // Disabled by configuration, not a delivery failure.
+      if (closing || active.size >= limit) { record('ticket_email_unavailable'); return false; }
       const task=(async()=>{
         try{
           const payload=await loadIssuedTicketPayload(database,bookingId,tickets);
