@@ -15,7 +15,7 @@ concurrency:
 jobs:
   cloud-ssr:
     if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'test/d08-cloud-ssr-acceptance')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       D08_ORIGIN: https://cinema-booking-staging.onrender.com
