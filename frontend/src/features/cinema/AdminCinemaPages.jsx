@@ -3,24 +3,20 @@ import { Link, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { Input } from "@/components/ui/input.jsx";
 import { Button } from "@/components/ui/button.jsx";
 import { Select } from "@/components/ui/select.jsx";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import { cinemaApi } from "./cinema.api.js";
+import { adminCinemaKeys, cinemaLookupKeys, invalidateCinemaQueries } from "./cinema.keys.js";
 import { Dialog, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog.jsx";
 import { LoadingState } from "@/components/common/LoadingState.jsx";
 import { ErrorState } from "@/components/common/ErrorState.jsx";
 import { EmptyState } from "@/components/common/EmptyState.jsx";
 
-const cinemaSchema = z.object({
-  name: z.string().trim().min(1, "Nhập tên rạp").max(255),
-  address: z.string().trim().min(1, "Nhập địa chỉ").max(500),
-});
-const roomSchema = z.object({
-  name: z.string().trim().min(1, "Nhập tên phòng").max(80),
-});
+import { applyServerFieldErrors } from "@/lib/form-errors.js";
+import { cinemaSchema, roomSchema } from "./cinema.schemas.js";
+
 function Notice({ error }) {
   return error ? (
     <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
@@ -42,6 +38,7 @@ function EntryForm({ type, initial, onSave, busy, onCancel }) {
     register,
     handleSubmit,
     reset,
+    setError,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
@@ -53,8 +50,8 @@ function EntryForm({ type, initial, onSave, busy, onCancel }) {
         try {
           await onSave(values);
           if (!initial) reset();
-        } catch {
-          /* mutation error is shown above the form */
+        } catch (error) {
+          applyServerFieldErrors(error, Object.keys(schema.shape), setError);
         }
       })}
       noValidate
@@ -95,7 +92,7 @@ function ConfirmDelete({ item, onClose, onConfirm }) {
   return (
     <Dialog open={!!item} onClose={onClose}>
       <DialogTitle>Xác nhận xóa</DialogTitle>
-      <DialogDescription className="mt-4">Bạn có chắc muốn xóa {item?.name}?</DialogDescription>
+      <DialogDescription className="mt-4">Bạn có chắc muốn xóa {item?.name}? Thao tác này không thể hoàn tác.</DialogDescription>
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
           Hủy
@@ -126,7 +123,7 @@ export function AdminCinemasPage() {
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const query = useQuery({
-    queryKey: ["cinemas", page],
+    queryKey: adminCinemaKeys.list({ page, limit: 10, q: "" }),
     queryFn: () => cinemaApi.cinemas(page),
   });
   const mutation = useMutation({
@@ -142,7 +139,9 @@ export function AdminCinemasPage() {
       )
         setPage(page - 1);
       setEditing(null);
-      client.invalidateQueries({ queryKey: ["cinemas"] });
+      invalidateCinemaQueries(client, cinemaLookupKeys.cinemas);
+      void client.invalidateQueries({ queryKey: ["cinemas-all"], exact: true });
+      void client.invalidateQueries({ queryKey: ["admin-users-cinemas"], exact: true });
     },
   });
   return (
@@ -233,10 +232,11 @@ export function AdminCinemasPage() {
     </div>
   );
 }
-function SeatEditor({ roomId, initial }) {
+function SeatEditor({ roomId, roomName, initial }) {
   const { token } = useAuth();
   const client = useQueryClient();
   const [seats, setSeats] = useState(initial);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const mutation = useMutation({
     mutationFn: () =>
@@ -253,7 +253,7 @@ function SeatEditor({ roomId, initial }) {
       ),
     onSuccess: () => {
       setError("");
-      client.invalidateQueries({ queryKey: ["seats", roomId] });
+      void client.invalidateQueries({ queryKey: adminCinemaKeys.seats(roomId) });
     },
   });
   const add = (pair) => {
@@ -293,6 +293,7 @@ function SeatEditor({ roomId, initial }) {
       seats.filter((s) => s.id !== seat.id && s.id !== seat.couplePairId),
     );
   const save = () => {
+    if (mutation.isPending) return;
     const keys = new Set();
     for (const s of seats) {
       const number = Number(s.seatNumber);
@@ -331,11 +332,28 @@ function SeatEditor({ roomId, initial }) {
       return;
     }
     setError("");
-    mutation.mutate();
+    if (initial.length || mutation.isSuccess) setConfirming(true);
+    else mutation.mutate();
   };
   return (
     <section className="space-y-3 rounded-xl border bg-white p-4">
       <h2 className="text-lg font-semibold">Sơ đồ ghế</h2>
+      <Dialog open={confirming} onClose={() => setConfirming(false)}>
+        <DialogTitle>Xác nhận thay sơ đồ ghế</DialogTitle>
+        <DialogDescription className="mt-4">
+          Sơ đồ ghế hiện tại của {roomName} sẽ bị thay thế. Các ghế đã bỏ khỏi
+          sơ đồ sẽ bị xóa. Thao tác này không thể hoàn tác.
+        </DialogDescription>
+        <DialogFooter>
+          <Button variant="secondary" onClick={() => setConfirming(false)}>Hủy</Button>
+          <Button variant="destructive" onClick={() => {
+            setConfirming(false);
+            mutation.mutate();
+          }}>
+            Thay sơ đồ
+          </Button>
+        </DialogFooter>
+      </Dialog>
       <p className="text-sm text-slate-600">
         Ghế đôi được tạo và xóa theo cặp. Sơ đồ không thể thay khi phòng đã có
         lịch chiếu.
@@ -416,7 +434,7 @@ function SeatEditor({ roomId, initial }) {
         <Button type="button" variant="secondary" onClick={() => add(true)}>
           Thêm cặp ghế đôi
         </Button>
-        <Button type="button" disabled={mutation.isPending} onClick={save}>
+        <Button type="button" aria-disabled={mutation.isPending} onClick={save}>
           {mutation.isPending ? "Đang lưu…" : "Lưu sơ đồ"}
         </Button>
       </div>
@@ -450,16 +468,16 @@ function AdminRoomsContent() {
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const cinemas = useQuery({
-    queryKey: ["cinemas", page],
+    queryKey: adminCinemaKeys.list({ page, limit: 10, q: "" }),
     queryFn: () => cinemaApi.cinemas(page),
   });
   const rooms = useQuery({
-    queryKey: ["rooms", cinemaId],
+    queryKey: adminCinemaKeys.rooms(cinemaId),
     queryFn: () => cinemaApi.rooms(cinemaId),
     enabled: !!cinemaId,
   });
   const seats = useQuery({
-    queryKey: ["seats", roomId],
+    queryKey: adminCinemaKeys.seats(roomId),
     queryFn: () => cinemaApi.seats(roomId),
     enabled: !!roomId,
   });
@@ -471,7 +489,7 @@ function AdminRoomsContent() {
     onSuccess: () => {
       setEditing(null);
       setRoomId("");
-      client.invalidateQueries({ queryKey: ["rooms", cinemaId] });
+      invalidateCinemaQueries(client, cinemaLookupKeys.rooms(cinemaId));
     },
   });
   return (
@@ -597,7 +615,12 @@ function AdminRoomsContent() {
       {roomId && (
         <QueryState query={seats}>
           {seats.data && (
-            <SeatEditor key={roomId} roomId={roomId} initial={seats.data} />
+            <SeatEditor
+              key={roomId}
+              roomId={roomId}
+              roomName={rooms.data?.find((room) => room.id === roomId)?.name}
+              initial={seats.data}
+            />
           )}
         </QueryState>
       )}
