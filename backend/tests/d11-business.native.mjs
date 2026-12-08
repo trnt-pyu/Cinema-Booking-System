@@ -7,6 +7,7 @@ import { randomUUID, generateKeyPairSync } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import nodemailer from 'nodemailer';
 import { createCoreShutdown } from '../src/core-shutdown.js';
+import { createRecoveryWorker } from '../src/core-recovery-worker.js';
 import { paymentResultHandler } from '../src/modules/booking/payment-confirmation.controller.js';
 import { requestTicketLookup, verifyTicketLookup } from '../src/modules/ticket/ticket.lookup.controller.js';
 import { verifySignedEvent } from '../src/security/internal-security.js';
@@ -270,4 +271,71 @@ test('D11 OpenAPI matches runtime DTO shapes and mandatory signed envelope', () 
   assert.deepEqual(ticket.allOf[0].else.properties, { qrCodePayload: { type: 'null' }, manualCode: { type: 'null' } });
   assert.equal(component('NotificationCancellationRequest').properties.refundAmountVnd.maximum, Number.MAX_SAFE_INTEGER);
   assert.equal(component('NotificationAccepted').properties.accepted.const, true);
+});
+
+test('recovery worker prevents overlap, stops new work and drains active work', async () => {
+  let tick, release, calls = 0, cancelled = 0;
+  const timer = { unref() {} };
+  const worker = createRecoveryWorker({
+    recover() { calls++; return new Promise(resolve => { release = resolve; }); },
+    onError() { assert.fail('Unexpected recovery error'); },
+    schedule(callback, ms) { assert.equal(ms, 5000); tick = callback; return timer; },
+    cancel(value) { assert.equal(value, timer); cancelled++; },
+  });
+  tick();
+  tick();
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  worker.stop();
+  worker.stop();
+  let drained = false;
+  const pending = worker.drain().then(() => { drained = true; });
+  await Promise.resolve();
+  assert.equal(drained, false);
+  tick();
+  release();
+  await pending;
+  tick();
+  assert.deepEqual({ calls, cancelled, drained }, { calls: 1, cancelled: 1, drained: true });
+});
+
+test('recovery worker reports a failed tick and allows later ticks before stop', async () => {
+  let tick, calls = 0;
+  const errors = [];
+  const worker = createRecoveryWorker({
+    recover() { calls++; if (calls === 1) throw new Error('synthetic'); },
+    onError(error) { errors.push(error.message); },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() {},
+  });
+  tick();
+  await new Promise(resolve => setImmediate(resolve));
+  tick();
+  await worker.drain();
+  assert.equal(calls, 2);
+  assert.deepEqual(errors, ['synthetic']);
+});
+
+test('Core shutdown stops recovery, drains every active task and closes database only once', async () => {
+  const events = [];
+  let releaseWorker;
+  const worker = {
+    stop() { events.push('stop'); },
+    drain() { events.push('worker-drain'); return new Promise(resolve => { releaseWorker = resolve; }); },
+  };
+  const shutdown = createCoreShutdown({
+    server: { close(callback) { events.push('close'); callback(); }, closeIdleConnections() { events.push('idle'); } },
+    delivery: { async drain() { events.push('delivery-drain'); throw new Error('synthetic drain failure'); } },
+    workers: [worker],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const first = shutdown('SIGTERM');
+  const rejected = assert.rejects(first, /synthetic drain failure/);
+  assert.equal(shutdown('SIGINT'), first);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['stop', 'close', 'idle', 'delivery-drain', 'worker-drain']);
+  releaseWorker();
+  await rejected;
+  assert.deepEqual(events, ['stop', 'close', 'idle', 'delivery-drain', 'worker-drain', 'db', 'error']);
 });
