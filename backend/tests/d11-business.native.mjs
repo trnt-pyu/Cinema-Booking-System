@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { load } from 'js-yaml';
 import { z } from 'zod';
 import { randomUUID, generateKeyPairSync } from 'node:crypto';
@@ -338,4 +340,144 @@ test('Core shutdown stops recovery, drains every active task and closes database
   releaseWorker();
   await rejected;
   assert.deepEqual(events, ['stop', 'close', 'idle', 'delivery-drain', 'worker-drain', 'db', 'error']);
+});
+
+test('recovery worker rejects invalid timer configurations and awaits async error reporting', async () => {
+  const config = { recover() {}, onError() {} };
+  for (const intervalMs of [0, -1, 0.5, 2147483648]) {
+    assert.throws(() => createRecoveryWorker({ ...config, intervalMs }), /Invalid recovery worker/);
+  }
+  assert.throws(() => createRecoveryWorker({ ...config, schedule: null }), /Invalid recovery worker/);
+  let tick, release, reports = 0, calls = 0;
+  const worker = createRecoveryWorker({
+    recover() { calls++; throw new Error('synthetic'); },
+    async onError() {
+      reports++;
+      await new Promise(resolve => { release = resolve; });
+      throw new Error('synthetic reporter error');
+    },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() {},
+  });
+  tick();
+  await new Promise(resolve => setImmediate(resolve));
+  tick();
+  const drained = worker.drain();
+  release();
+  await drained;
+  assert.deepEqual({ reports, calls }, { reports: 1, calls: 1 });
+});
+
+test('shutdown attempts every stop and waits for active recovery even if one stop fails', async () => {
+  const events = [];
+  let release;
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { events.push('close'); cb(); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    workers: [
+      { stop() { events.push('stop1'); throw new Error('synthetic stop failure'); },
+        drain() { events.push('drain1'); return new Promise(resolve => { release = resolve; }); } },
+      { stop() { events.push('stop2'); }, async drain() { events.push('drain2'); } },
+    ],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const rejected = assert.rejects(shutdown('SIGTERM'), /synthetic stop failure/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['stop1','stop2','close','delivery','drain1','drain2']);
+  release();
+  await rejected;
+  assert.deepEqual(events, ['stop1','stop2','close','delivery','drain1','drain2','db','error']);
+});
+
+test('shutdown reports HTTP close failure, drains admitted tasks and leaves DB available', async () => {
+  const events = [];
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { cb(new Error('synthetic HTTP close failure')); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    workers: [{ stop() { events.push('stop'); }, async drain() { events.push('worker'); } }],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const first = shutdown('SIGTERM');
+  await assert.rejects(first, /synthetic HTTP close failure/);
+  assert.equal(shutdown('SIGINT'), first);
+  assert.deepEqual(events, ['stop','delivery','worker','error']);
+});
+
+test('shutdown waits for HTTP close callback even if closing idle connections throws', async () => {
+  const events = [];
+  let closed;
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { closed = cb; }, closeIdleConnections() { throw new Error('synthetic idle failure'); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const rejected = assert.rejects(shutdown('SIGTERM'), /synthetic idle failure/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, []);
+  closed();
+  await rejected;
+  assert.deepEqual(events, ['delivery','db','error']);
+});
+
+test('real HTTP shutdown waits for an active request and independent recovery worker', { timeout: 5000 }, async () => {
+  const events = [];
+  let tick, releaseRequest, releaseRecovery, entered;
+  const requestEntered = new Promise(resolve => { entered = resolve; });
+  const requestGate = new Promise(resolve => { releaseRequest = resolve; });
+  const recoveryGate = new Promise(resolve => { releaseRecovery = resolve; });
+  const worker = createRecoveryWorker({
+    async recover() { events.push('recover'); await recoveryGate; events.push('recovered'); },
+    onError(error) { throw error; },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() { events.push('stop'); },
+  });
+  const server = createServer((_req, res) => {
+    entered();
+    void requestGate.then(() => {
+      events.push('request-finished');
+      res.end('ok');
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  let response;
+  try {
+    await once(server, 'listening');
+    tick();
+    response = fetch('http://127.0.0.1:' + server.address().port, { headers: { Connection: 'close' } });
+    // Register a rejection handler immediately for cleanup on test failure.
+    void response.catch(() => {});
+    await requestEntered;
+    const shutdown = createCoreShutdown({
+      server,
+      delivery: { async drain() { events.push('delivery'); } },
+      workers: [worker],
+      database: { async destroy() { events.push('db'); } },
+      logger: { info() {}, error() {} },
+    });
+    const first = shutdown('SIGTERM');
+    void first.catch(() => {});
+    assert.equal(shutdown('SIGINT'), first);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(events, ['recover','stop']);
+    releaseRequest();
+    assert.equal(await (await response).text(), 'ok');
+    assert.ok(!events.includes('db'));
+    releaseRecovery();
+    await first;
+    assert.ok(events.indexOf('request-finished') < events.indexOf('delivery'));
+    assert.ok(events.indexOf('delivery') < events.indexOf('db'));
+    assert.ok(events.indexOf('recovered') < events.indexOf('db'));
+    assert.equal(events.filter(event => event === 'db').length, 1);
+    assert.equal(server.listening, false);
+  } finally {
+    releaseRequest();
+    releaseRecovery();
+    await worker.drain();
+    server.closeAllConnections?.();
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+    await response?.catch(() => {});
+  }
 });

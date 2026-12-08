@@ -1,12 +1,13 @@
 import { setInterval, clearInterval } from 'node:timers';
 
 // Integration helper for Core recovery loops. No timer overlap or work after stop;
-// drain waits for the actual active recovery, not merely for the interval to be cleared.
+// drain waits for the admitted recovery (including error reporting), not just timer clear.
 export function createRecoveryWorker({
   recover, onError, intervalMs = 5000, schedule = setInterval, cancel = clearInterval,
 }) {
   if (typeof recover !== 'function' || typeof onError !== 'function' ||
-      !Number.isSafeInteger(intervalMs) || intervalMs < 1) {
+      typeof schedule !== 'function' || typeof cancel !== 'function' ||
+      !Number.isSafeInteger(intervalMs) || intervalMs < 1 || intervalMs > 2147483647) {
     throw new Error('Invalid recovery worker configuration');
   }
   let active = null;
@@ -15,8 +16,8 @@ export function createRecoveryWorker({
     if (stopped || active) return;
     active = Promise.resolve()
       .then(recover)
-      .catch(error => {
-        try { onError(error); } catch { /* reporting must not create unhandled rejection */ }
+      .catch(async error => {
+        try { await onError(error); } catch { /* reporting must not create unhandled rejection */ }
       })
       .finally(() => { active = null; });
   }
@@ -30,8 +31,7 @@ export function createRecoveryWorker({
   return Object.freeze({
     stop,
     async drain() {
-      stop();
-      await active;
+      try { stop(); } finally { await active; }
     },
   });
 }

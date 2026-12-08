@@ -4,10 +4,10 @@ Refs #121, #155, #132, #133, #143, #147, #156, #99.
 
 Reviewed input snapshots: D11 68198c7; registration cf68a97; password reset 692e07d (stacked on registration); cancellation cf1261b; customer history 3ccc3bd; restricted roles c6ea2a0. No owner branch is changed by this preparation. Recheck the final merged source and contract before wiring. This is not an approval of the proposed new endpoints or Auth compensation protocol.
 
-## Implemented in this draft only
+## Implemented in this scoped PR
 
 - Reusable Core recovery worker prevents overlapping ticks, stops scheduling on shutdown and drains the actual active task. Extend Core shutdown to stop workers before HTTP close, wait for all delivery/recovery drains (including if one fails), and destroy the DB once. Existing #155 behavior is preserved when no workers are supplied.
-- Three native regression scenarios for overlap/stop/drain, recovery after error, and combined shutdown with a failed delivery drain.
+- Eight native regression scenarios: overlap/stop/drain, recovery after error, combined shutdown with failed delivery, invalid timer bounds and async reporter, stop failure isolation, HTTP close failure, idle-close failure, and actual loopback HTTP request plus active recovery. Error handling waits for every drain; a failed HTTP close leaves the DB available because request completion is unproven, reports shutdown failure, and requires supervisor recovery. Successful HTTP close permits exactly one DB destroy after the drains settle.
 - The helper is not wired to C10 yet; its server timer ownership and actual shutdown budget must be integrated after #143 and #155 merge. Never destroy the shared DB while recovery is still active. A forced termination or timeout requires explicit recovery semantics, not a false graceful-success claim.
 
 ## Owner decisions required before application changes
@@ -31,4 +31,4 @@ Public registration failure handling requires explicit approval: in cf68a97, sen
 
 ## Integration order
 
-#155 independent review and scoped merge; #132 before #133; #143 scoped shared-DB integration when approved. Independent branches can merge in parallel if all gates pass. Retarget/rebase this draft onto current main only after dependencies are merged; preserve all source changes, resolve shared files and rerun checks. No production rollout or branch-protection bypass.
+#155 independent review and scoped merge; #132 before #133; #143 scoped shared-DB integration when approved. Independent branches can merge in parallel if all gates pass. This PR is stacked on #155 for independent review of the lifecycle helper and proposal only. Merge #155 first; then explicitly retarget/rebase this PR onto current main, verify the delta (do not accidentally reintroduce #155 commits), and rerun checks/approval. The subsequent owner integration must preserve all source changes and resolve shared files. No production rollout or branch-protection bypass.
