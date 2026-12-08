@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
+import { load } from 'js-yaml';
+import { z } from 'zod';
 import { randomUUID, generateKeyPairSync } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import nodemailer from 'nodemailer';
@@ -219,4 +222,52 @@ test('Payment handler submits only committed new tickets after acknowledgement w
   await paymentResultHandler({ ...req, body: failed, verifiedInternalEvent: signed(failed), app: { locals: { db: duplicateDb, issuedTicketDelivery: dispatcher } } }, duplicateRes);
   assert.deepEqual(duplicateRes.body, { bookingId, status: 'cancelled', ticketsIssued: 0, duplicate: true });
   assert.equal(calls.length, 1);
+});
+
+test('D11 OpenAPI matches runtime DTO shapes and mandatory signed envelope', () => {
+  const spec = load(readFileSync(new URL('../../docs/openapi.yaml', import.meta.url), 'utf8'));
+  const component = name => spec.components.schemas[name];
+  const names = { verification: 'NotificationVerificationRequest', ticket: 'NotificationTicketRequest', cancellation: 'NotificationCancellationRequest' };
+  const expectedHeaders = ['X-Internal-Source', 'X-Internal-Event-Id', 'X-Internal-Timestamp', 'X-Internal-Signature', 'X-Request-Id', 'X-Internal-Request-Id-Proof'].sort();
+  function shape(documented, runtime) {
+    assert.equal(documented.type, 'object');
+    assert.equal(documented.additionalProperties, false);
+    assert.deepEqual(Object.keys(documented.properties).sort(), Object.keys(runtime.properties).sort());
+    assert.deepEqual([...documented.required].sort(), [...runtime.required].sort());
+  }
+  for (const [kind, contract] of Object.entries(notificationContracts)) {
+    const op = spec.paths[contract.path].post;
+    assert.ok(op.description.includes(contract.scope));
+    assert.deepEqual(op.security, [{ internalApiKey: [], internalServiceToken: [] }]);
+    assert.deepEqual(op.parameters.filter(p => p.in === 'header' && p.required).map(p => p.name).sort(), expectedHeaders);
+    assert.equal(op.requestBody.required, true);
+    assert.equal(op.requestBody.content['application/json'].schema.$ref, '#/components/schemas/' + names[kind]);
+    assert.deepEqual(Object.keys(op.responses).sort(), ['202','400','401','409','413','415','429','500','503'].sort());
+    assert.equal(op.responses['202'].content['application/json'].schema.$ref, '#/components/schemas/NotificationAccepted');
+    for (const [status, response] of Object.entries(op.responses)) {
+      assert.equal(response.headers['Cache-Control'].schema.const, 'no-store');
+      if (status !== '202') assert.equal(response.content['application/json'].schema.$ref, '#/components/schemas/ErrorResponse');
+    }
+    const runtime = z.toJSONSchema(contract.schema, { io: 'input' });
+    const documented = component(names[kind]);
+    shape(documented, runtime);
+    if (kind === 'ticket') {
+      shape(component('NotificationTicketItem'), runtime.properties.tickets.items);
+      assert.equal(documented.properties.tickets.minItems, runtime.properties.tickets.minItems);
+      assert.equal(documented.properties.tickets.maxItems, runtime.properties.tickets.maxItems);
+    }
+  }
+  const verification = component('NotificationVerificationRequest').properties;
+  assert.deepEqual(verification.purpose.enum, ['registration', 'ticket-lookup']);
+  assert.equal(verification.purpose.default, 'registration');
+  assert.equal(verification.expiresAt.format, 'date-time');
+  assert.equal(verification.verificationCode.pattern, '^[0-9]{6}$');
+  const ticket = component('NotificationTicketItem');
+  assert.deepEqual(ticket.properties.status.enum, ['valid', 'used', 'cancelled']);
+  assert.equal(ticket.properties.qrCodePayload.pattern, '^ctk_v1_[A-Za-z0-9_-]{43}$');
+  assert.equal(ticket.properties.manualCode.pattern, '^ctm_v1_[0-9a-f]{32}$');
+  assert.deepEqual(ticket.allOf[0].then.required, ['qrCodePayload']);
+  assert.deepEqual(ticket.allOf[0].else.properties, { qrCodePayload: { type: 'null' }, manualCode: { type: 'null' } });
+  assert.equal(component('NotificationCancellationRequest').properties.refundAmountVnd.maximum, Number.MAX_SAFE_INTEGER);
+  assert.equal(component('NotificationAccepted').properties.accepted.const, true);
 });

@@ -3,7 +3,7 @@
 Tài liệu đặc tả toàn bộ giao diện lập trình ứng dụng (API) của hệ thống **Cinema Ticket Booking System** theo kiến trúc 3 dịch vụ Express (Core, Payment, Notification) được thống nhất tại mốc S-02.
 
 - **Base URL Public:** `/api/v1` (Frontend gọi qua Reverse Proxy / Vite Dev Proxy).
-- **Base URL Internal:** `/internal/v1` (Giao tiếp liên dịch vụ nội bộ; các endpoint Core/Payment đã triển khai yêu cầu `X-Internal-Api-Key` và `X-Internal-Service-Token` theo D-12 Phase 1; xem §1.4 và §3).
+- **Base URL Internal:** `/internal/v1` (Giao tiếp liên dịch vụ nội bộ; các endpoint Core/Payment và Notification đã triển khai yêu cầu `X-Internal-Api-Key` và `X-Internal-Service-Token` theo D-12/D-11; xem §1.4 và §3).
 - **Múi giờ chuẩn:** `Asia/Ho_Chi_Minh` (định dạng ISO-8601, e.g. `2026-11-15T19:30:00+07:00`).
 - **Đơn vị tiền tệ:** `VND` (số nguyên, e.g. `95000`).
 - **Định dạng định danh:** `UUIDv4`.
@@ -132,7 +132,7 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
    - Với API hỗ trợ Guest/Customer, `optionalAuthenticate` chỉ cho Guest khi không có header Authorization. Header có token không hợp lệ, role/version đã thu hồi phải bị từ chối; lỗi database trả 503. `verifyAccessToken` chỉ kiểm tra token, không thay thế authorization trực tiếp từ database. Việc áp dụng vào Booking/Payment cần phối hợp Role C.
 2. **Giao tiếp nội bộ (Service $\rightarrow$ Service):**
    - Header: `X-Internal-Api-Key: <INTERNAL_API_SECRET>`.
-   - D-12 Phase 1: cả ba endpoint Core/Payment đang triển khai yêu cầu thêm `X-Internal-Service-Token` (Ed25519/EdDSA, signed TTL ≤ 60 giây, scope/issuer/audience cố định). HMAC vẫn bắt buộc trên signed callbacks; Notification là phạm vi D-11 chưa triển khai.
+   - D-12 Phase 1: cả ba endpoint Core/Payment đang triển khai yêu cầu thêm `X-Internal-Service-Token` (Ed25519/EdDSA, signed TTL ≤ 60 giây, scope/issuer/audience cố định). HMAC vẫn bắt buộc trên signed callbacks; ba endpoint Notification đã có receiver D-11 (#145), yêu cầu thêm signed envelope và correlation proof như §3.3–3.5.
    - Chỉ cho phép các dịch vụ Express nội bộ trong cụm Docker trao đổi với nhau.
 
 ---
@@ -368,7 +368,7 @@ Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tấ
 
 ## 3. Danh Mục Internal APIs (`/internal/v1/*`)
 
-Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt buộc** `X-Internal-Api-Key` và, đối với ba endpoint Core/Payment đang triển khai (payment-result, payment-access, refund), `X-Internal-Service-Token` theo [D-12 Phase 1](d12-service-auth.md). Các yêu cầu HMAC, timestamp, replay receipt và Idempotency-Key hiện có vẫn độc lập. Các endpoint Notification bên dưới chỉ là contract cho D-11, chưa được triển khai trong Phase 1.
+Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt buộc** `X-Internal-Api-Key` và, đối với ba endpoint Core/Payment đang triển khai (payment-result, payment-access, refund), `X-Internal-Service-Token` theo [D-12 Phase 1](d12-service-auth.md). Các yêu cầu HMAC, timestamp, replay receipt và Idempotency-Key hiện có vẫn độc lập. Ba endpoint Notification đã có receiver độc lập từ #145; caller Ticket/D06 trong #155, Auth/C10 còn chờ tích hợp. Xem yêu cầu bắt buộc riêng của Notification bên dưới.
 
 ### 3.1. `PATCH /internal/v1/bookings/:id/payment-result`
 
@@ -417,62 +417,48 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - **Lỗi khác:** `404 PAYMENT_NOT_FOUND` hoặc `PAYMENT_BOOKING_MISMATCH`; `409 IDEMPOTENCY_CONFLICT`. Chỉ ghi `payments.status = refunded` và `refunded_at` sau khi Payment Service xác nhận refund thành công.
 - Timeout/lỗi mạng hoặc phản hồi không xác định phải giữ cancellation intent ở `refund_pending`; reconciliation retry bằng cùng key. Nếu Payment đã ghi `status = refunded`, đối chiếu `refunded_at` và cập nhật intent hiện có sang `refunded`, không tạo refund mới. Chỉ chuyển sang `failed` khi Payment Service xác nhận dứt khoát không có refund; Booking vẫn `confirmed`, Payment vẫn `succeeded`, Ticket vẫn `valid`, và D-07 cho phép check-in. `failed` là terminal, không tự động retry refund sau khi check-in được mở lại.
 
-### 3.3. `POST /internal/v1/notifications/send-verification`
+### 3.3–3.5. Notification Service (D-11)
 
-- **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `notification-service`
-- **Mục đích:** Gửi email chứa mã OTP hoặc link kích hoạt khi người dùng đăng ký tài khoản.
-- **Request Body:**
-  ```json
-  {
-    "email": "customer@example.com",
-    "fullName": "Nguyễn Văn A",
-    "verificationCode": "849201",
-    "expiresAt": "2026-11-15T20:00:00+07:00"
-  }
-  ```
-- **Response:** `202 Accepted`
+**Bên gọi:** `core-service`; **bên nhận:** `notification-service:3002` trên mạng nội bộ. Không expose các endpoint này qua public proxy. Receiver độc lập đã có từ #145; #155 nối Ticket Issuance/D06. Registration, account-exists, password reset và C10 caller vẫn chưa được nghiệm thu qua REST.
 
-### 3.4. `POST /internal/v1/notifications/send-ticket`
+**Security envelope bắt buộc cho cả ba POST:**
 
-- **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `notification-service`
-- **Mục đích:** Gửi email xác nhận đặt vé thành công kèm mã QR vé điện tử.
-- **Request Body:**
-  ```json
-  {
-    "email": "customer@example.com",
-    "referenceCode": "BK-20261115-8891",
-    "movieTitle": "Mai",
-    "cinemaName": "Cinema Center Quận 1",
-    "roomName": "Phòng Chiếu 1",
-    "startsAt": "2026-11-15T20:00:00+07:00",
-    "seats": ["A1", "A2"],
-    "totalAmountVnd": 255000,
-    "tickets": [
-      {
-        "ticketId": "ticket-uuid-1",
-        "seatLabel": "A1",
-        "qrCodePayload": "TICKET:uuid-1:HMAC_SIGNATURE"
-      }
-    ]
-  }
-  ```
-- **Response:** `202 Accepted`
+| Header | Yêu cầu |
+|---|---|
+| `X-Internal-Api-Key` | Khóa D11 riêng, kiểm tra constant-time |
+| `X-Internal-Service-Token` | Ed25519 JWT, issuer core-service, audience notification-service, scope đúng endpoint, TTL tối đa 60 giây |
+| `X-Internal-Source` | `core-service` |
+| `X-Internal-Event-Id` | UUIDv4 lowercase, ổn định cho event |
+| `X-Internal-Timestamp` | Unix seconds, 10 chữ số, tolerance 300 giây |
+| `X-Internal-Signature` | HMAC-SHA256 hex lowercase, ký canonical envelope chứa hash exact raw JSON body, method/path/source/event/timestamp |
+| `X-Request-Id` | UUIDv4 lowercase của caller |
+| `X-Internal-Request-Id-Proof` | HMAC hex lowercase gắn correlation ID với envelope signature |
 
-### 3.5. `POST /internal/v1/notifications/send-cancellation`
+`Content-Type: application/json`; không nén body, tối đa 100 KiB. Receiver tạo request ID riêng và chỉ ghi parent ID đã xác minh. Không ghi payload, email body, OTP, credential hoặc secrets. Các schema strict từ chối field lạ; thời gian phải có timezone; email là một địa chỉ duy nhất.
 
-- **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `notification-service`
-- **Mục đích:** Gửi email thông báo hủy vé và xác nhận hoàn tiền cho khách hàng.
-- **Request Body:**
-  ```json
-  {
-    "email": "customer@example.com",
-    "referenceCode": "BK-20261115-8891",
-    "movieTitle": "Mai",
-    "refundAmountVnd": 255000,
-    "cancelledAt": "2026-11-15T17:00:00+07:00"
-  }
-  ```
-- **Response:** `202 Accepted`
+| Endpoint | Scope | Trường bắt buộc | Trường tùy chọn / điều kiện |
+|---|---|---|---|
+| `/internal/v1/notifications/send-verification` | `notification:verification` | email, verificationCode, expiresAt | fullName; purpose = registration (mặc định) hoặc ticket-lookup; OTP 6 chữ số, expiry còn hạn và không quá 905 giây tại receiver |
+| `/internal/v1/notifications/send-ticket` | `notification:ticket` | email, referenceCode, movieTitle, cinemaName, roomName, startsAt, tickets | seats, totalAmountVnd; 1–20 ticket, ticketId/seatLabel/status bắt buộc, status valid/used/cancelled; valid cần QR `ctk_v1_` + 43 ký tự base64url; manualCode nếu có: `ctm_v1_` + 32 hex lowercase; used/cancelled không mang credential; ticketId và seatLabel không trùng |
+| `/internal/v1/notifications/send-cancellation` | `notification:cancellation` | email, referenceCode, movieTitle, refundAmountVnd, cancelledAt | Chỉ sau khi cancellation/refund hoàn tất; tiền VND nguyên không âm, tối đa Number.MAX_SAFE_INTEGER |
+
+Các trường text có giới hạn theo OpenAPI/Zod; DTO Ticket không chứa plaintext credentials ở trạng thái used/cancelled. Caller Auth/C10 phải cung cấp ID và timestamp nghiệp vụ thực, không tự sinh lại event khi retry. Password reset/account-exists không được ép vào DTO OTP hiện tại; cần contract riêng được review.
+
+**Response chung:** `202 {"accepted":true}` chỉ khi SMTP đã chấp nhận và receipt sent đã lưu, hoặc exact replay của sent receipt. Không chứng minh inbox delivery. Receipt processing/unknown trả 503, không tự gửi lại; cùng event ID khác fingerprint trả 409. Không có durable queue tiếp nhận trước SMTP trong increment này.
+
+| HTTP | Ý nghĩa |
+|---|---|
+| 400 | Invalid JSON/body/DTO hoặc verification expiry |
+| 401 | API key/service token/HMAC/source/correlation proof không hợp lệ |
+| 409 | IDEMPOTENCY_CONFLICT |
+| 413 | PAYLOAD_TOO_LARGE |
+| 415 | UNSUPPORTED_MEDIA_TYPE |
+| 429 | RATE_LIMITED, Retry-After |
+| 503 | INTERNAL_AUTH_UNAVAILABLE, NOTIFICATION_DELIVERY_UNCONFIRMED hoặc limiter/store unavailable; Retry-After nếu từ limiter |
+| 500 | INTERNAL_SERVER_ERROR |
+
+Lỗi theo `ErrorResponse`; mọi response có `Cache-Control: no-store`. Sender timeout tối đa 30 giây, không follow redirect; lỗi ambiguous không làm rollback nghiệp vụ đã commit. Xem [OpenAPI](openapi.yaml), [D11 caller integration](d11-business-callers.md), [D12 service auth](d12-service-auth.md). OpenAPI mô tả các constraint biểu diễn được; Zod và runtime kiểm tra thêm expiry tương đối, unique ticket IDs/seat labels, exact signature và receipt state. Không coi route/schema parity là full E2E.
+
 
 ---
 
