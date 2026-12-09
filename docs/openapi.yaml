@@ -2633,111 +2633,27 @@ paths:
         - internalApiKey: []
           internalServiceToken: []
       parameters:
-        - in: header
-          name: X-Internal-Source
-          required: true
-          description: Nguồn cố định của signed event.
-          schema: {"type":"string","const":"core-service"}
-        - in: header
-          name: X-Internal-Event-Id
-          required: true
-          description: UUIDv4 lowercase ổn định của sự kiện nghiệp vụ.
-          schema: {"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}
-        - in: header
-          name: X-Internal-Timestamp
-          required: true
-          description: Unix seconds, sai lệch tối đa 300 giây.
-          schema: {"type":"string","pattern":"^[0-9]{10}$"}
-        - in: header
-          name: X-Internal-Signature
-          required: true
-          description: HMAC-SHA256 trên canonical envelope chứa hash của exact raw body.
-          schema: {"type":"string","pattern":"^[a-f0-9]{64}$"}
-        - in: header
-          name: X-Request-Id
-          required: true
-          description: UUIDv4 lowercase do caller tạo; receiver có request ID riêng.
-          schema: {"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}
-        - in: header
-          name: X-Internal-Request-Id-Proof
-          required: true
-          description: HMAC correlation proof gắn request ID với chữ ký event; bắt buộc cho Notification.
-          schema: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+        - $ref: "#/components/parameters/NotificationSource"
+        - $ref: "#/components/parameters/NotificationEventId"
+        - $ref: "#/components/parameters/NotificationTimestamp"
+        - $ref: "#/components/parameters/NotificationSignature"
+        - $ref: "#/components/parameters/NotificationRequestId"
+        - $ref: "#/components/parameters/NotificationRequestIdProof"
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/NotificationVerificationRequest" }
       responses:
-        "202":
-          description: SMTP accepted và receipt sent đã lưu, hoặc exact replay của sent receipt.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/NotificationAccepted" }
-        "400":
-          description: Payload, JSON, timestamp nghiệp vụ hoặc DTO không hợp lệ.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "401":
-          description: API key, service token, signed envelope hoặc correlation proof không hợp lệ.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "409":
-          description: Event ID đã tồn tại với fingerprint khác (IDEMPOTENCY_CONFLICT).
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "413":
-          description: Raw body vượt 100 KiB.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "415":
-          description: Content-Type không phải application/json hoặc Content-Encoding không được hỗ trợ.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "429":
-          description: Vượt quota theo limiter D11; có Retry-After.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-            Retry-After:
-              description: Có khi phản hồi phát sinh từ rate limiter.
-              schema: { type: integer, minimum: 1 }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "500":
-          description: Lỗi nội bộ không mong đợi.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "503":
-          description: Authentication, receipt store, limiter hoặc delivery không khả dụng/chưa xác nhận; processing/unknown không được tự gửi lại.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-            Retry-After:
-              description: Có khi phản hồi phát sinh từ rate limiter.
-              schema: { type: integer, minimum: 1 }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "202": { $ref: "#/components/responses/NotificationAcceptedResponse" }
+        "400": { $ref: "#/components/responses/NotificationInvalidRequest" }
+        "401": { $ref: "#/components/responses/NotificationUnauthorized" }
+        "409": { $ref: "#/components/responses/NotificationIdempotencyConflict" }
+        "413": { $ref: "#/components/responses/NotificationPayloadTooLarge" }
+        "415": { $ref: "#/components/responses/NotificationUnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/NotificationRateLimited" }
+        "500": { $ref: "#/components/responses/NotificationInternalError" }
+        "503": { $ref: "#/components/responses/NotificationUnavailable" }
 
   /internal/v1/notifications/send-ticket:
     post:
@@ -2752,111 +2668,27 @@ paths:
         - internalApiKey: []
           internalServiceToken: []
       parameters:
-        - in: header
-          name: X-Internal-Source
-          required: true
-          description: Nguồn cố định của signed event.
-          schema: {"type":"string","const":"core-service"}
-        - in: header
-          name: X-Internal-Event-Id
-          required: true
-          description: UUIDv4 lowercase ổn định của sự kiện nghiệp vụ.
-          schema: {"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}
-        - in: header
-          name: X-Internal-Timestamp
-          required: true
-          description: Unix seconds, sai lệch tối đa 300 giây.
-          schema: {"type":"string","pattern":"^[0-9]{10}$"}
-        - in: header
-          name: X-Internal-Signature
-          required: true
-          description: HMAC-SHA256 trên canonical envelope chứa hash của exact raw body.
-          schema: {"type":"string","pattern":"^[a-f0-9]{64}$"}
-        - in: header
-          name: X-Request-Id
-          required: true
-          description: UUIDv4 lowercase do caller tạo; receiver có request ID riêng.
-          schema: {"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}
-        - in: header
-          name: X-Internal-Request-Id-Proof
-          required: true
-          description: HMAC correlation proof gắn request ID với chữ ký event; bắt buộc cho Notification.
-          schema: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+        - $ref: "#/components/parameters/NotificationSource"
+        - $ref: "#/components/parameters/NotificationEventId"
+        - $ref: "#/components/parameters/NotificationTimestamp"
+        - $ref: "#/components/parameters/NotificationSignature"
+        - $ref: "#/components/parameters/NotificationRequestId"
+        - $ref: "#/components/parameters/NotificationRequestIdProof"
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/NotificationTicketRequest" }
       responses:
-        "202":
-          description: SMTP accepted và receipt sent đã lưu, hoặc exact replay của sent receipt.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/NotificationAccepted" }
-        "400":
-          description: Payload, JSON, timestamp nghiệp vụ hoặc DTO không hợp lệ.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "401":
-          description: API key, service token, signed envelope hoặc correlation proof không hợp lệ.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "409":
-          description: Event ID đã tồn tại với fingerprint khác (IDEMPOTENCY_CONFLICT).
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "413":
-          description: Raw body vượt 100 KiB.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "415":
-          description: Content-Type không phải application/json hoặc Content-Encoding không được hỗ trợ.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "429":
-          description: Vượt quota theo limiter D11; có Retry-After.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-            Retry-After:
-              description: Có khi phản hồi phát sinh từ rate limiter.
-              schema: { type: integer, minimum: 1 }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "500":
-          description: Lỗi nội bộ không mong đợi.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "503":
-          description: Authentication, receipt store, limiter hoặc delivery không khả dụng/chưa xác nhận; processing/unknown không được tự gửi lại.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-            Retry-After:
-              description: Có khi phản hồi phát sinh từ rate limiter.
-              schema: { type: integer, minimum: 1 }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "202": { $ref: "#/components/responses/NotificationAcceptedResponse" }
+        "400": { $ref: "#/components/responses/NotificationInvalidRequest" }
+        "401": { $ref: "#/components/responses/NotificationUnauthorized" }
+        "409": { $ref: "#/components/responses/NotificationIdempotencyConflict" }
+        "413": { $ref: "#/components/responses/NotificationPayloadTooLarge" }
+        "415": { $ref: "#/components/responses/NotificationUnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/NotificationRateLimited" }
+        "500": { $ref: "#/components/responses/NotificationInternalError" }
+        "503": { $ref: "#/components/responses/NotificationUnavailable" }
 
   /internal/v1/notifications/send-cancellation:
     post:
@@ -2871,113 +2703,67 @@ paths:
         - internalApiKey: []
           internalServiceToken: []
       parameters:
-        - in: header
-          name: X-Internal-Source
-          required: true
-          description: Nguồn cố định của signed event.
-          schema: {"type":"string","const":"core-service"}
-        - in: header
-          name: X-Internal-Event-Id
-          required: true
-          description: UUIDv4 lowercase ổn định của sự kiện nghiệp vụ.
-          schema: {"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}
-        - in: header
-          name: X-Internal-Timestamp
-          required: true
-          description: Unix seconds, sai lệch tối đa 300 giây.
-          schema: {"type":"string","pattern":"^[0-9]{10}$"}
-        - in: header
-          name: X-Internal-Signature
-          required: true
-          description: HMAC-SHA256 trên canonical envelope chứa hash của exact raw body.
-          schema: {"type":"string","pattern":"^[a-f0-9]{64}$"}
-        - in: header
-          name: X-Request-Id
-          required: true
-          description: UUIDv4 lowercase do caller tạo; receiver có request ID riêng.
-          schema: {"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}
-        - in: header
-          name: X-Internal-Request-Id-Proof
-          required: true
-          description: HMAC correlation proof gắn request ID với chữ ký event; bắt buộc cho Notification.
-          schema: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+        - $ref: "#/components/parameters/NotificationSource"
+        - $ref: "#/components/parameters/NotificationEventId"
+        - $ref: "#/components/parameters/NotificationTimestamp"
+        - $ref: "#/components/parameters/NotificationSignature"
+        - $ref: "#/components/parameters/NotificationRequestId"
+        - $ref: "#/components/parameters/NotificationRequestIdProof"
       requestBody:
         required: true
         content:
           application/json:
             schema: { $ref: "#/components/schemas/NotificationCancellationRequest" }
       responses:
-        "202":
-          description: SMTP accepted và receipt sent đã lưu, hoặc exact replay của sent receipt.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/NotificationAccepted" }
-        "400":
-          description: Payload, JSON, timestamp nghiệp vụ hoặc DTO không hợp lệ.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "401":
-          description: API key, service token, signed envelope hoặc correlation proof không hợp lệ.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "409":
-          description: Event ID đã tồn tại với fingerprint khác (IDEMPOTENCY_CONFLICT).
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "413":
-          description: Raw body vượt 100 KiB.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "415":
-          description: Content-Type không phải application/json hoặc Content-Encoding không được hỗ trợ.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "429":
-          description: Vượt quota theo limiter D11; có Retry-After.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-            Retry-After:
-              description: Có khi phản hồi phát sinh từ rate limiter.
-              schema: { type: integer, minimum: 1 }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "500":
-          description: Lỗi nội bộ không mong đợi.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-        "503":
-          description: Authentication, receipt store, limiter hoặc delivery không khả dụng/chưa xác nhận; processing/unknown không được tự gửi lại.
-          headers:
-            Cache-Control: { schema: { type: string, const: no-store } }
-            Retry-After:
-              description: Có khi phản hồi phát sinh từ rate limiter.
-              schema: { type: integer, minimum: 1 }
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "202": { $ref: "#/components/responses/NotificationAcceptedResponse" }
+        "400": { $ref: "#/components/responses/NotificationInvalidRequest" }
+        "401": { $ref: "#/components/responses/NotificationUnauthorized" }
+        "409": { $ref: "#/components/responses/NotificationIdempotencyConflict" }
+        "413": { $ref: "#/components/responses/NotificationPayloadTooLarge" }
+        "415": { $ref: "#/components/responses/NotificationUnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/NotificationRateLimited" }
+        "500": { $ref: "#/components/responses/NotificationInternalError" }
+        "503": { $ref: "#/components/responses/NotificationUnavailable" }
 
 components:
+  parameters:
+    NotificationSource:
+      in: header
+      name: X-Internal-Source
+      required: true
+      description: Nguồn cố định của signed event.
+      schema: {"type":"string","const":"core-service"}
+    NotificationEventId:
+      in: header
+      name: X-Internal-Event-Id
+      required: true
+      description: UUIDv4 lowercase ổn định của sự kiện nghiệp vụ.
+      schema: {"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}
+    NotificationTimestamp:
+      in: header
+      name: X-Internal-Timestamp
+      required: true
+      description: Unix seconds, sai lệch tối đa 300 giây.
+      schema: {"type":"string","pattern":"^[0-9]{10}$"}
+    NotificationSignature:
+      in: header
+      name: X-Internal-Signature
+      required: true
+      description: HMAC-SHA256 trên canonical envelope chứa hash của exact raw body.
+      schema: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+    NotificationRequestId:
+      in: header
+      name: X-Request-Id
+      required: true
+      description: UUIDv4 lowercase do caller tạo; receiver có request ID riêng.
+      schema: {"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}
+    NotificationRequestIdProof:
+      in: header
+      name: X-Internal-Request-Id-Proof
+      required: true
+      description: HMAC correlation proof gắn request ID với chữ ký event; bắt buộc cho Notification.
+      schema: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+
   headers:
     SeatMapNoStore:
       description: Không lưu snapshot ghế hoặc phản hồi lỗi vào cache.
@@ -3558,6 +3344,76 @@ components:
               items: { type: object }
 
   responses:
+    NotificationAcceptedResponse:
+      description: SMTP accepted và receipt sent đã lưu, hoặc exact replay của sent receipt.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/NotificationAccepted" }
+    NotificationInvalidRequest:
+      description: Payload, JSON, timestamp nghiệp vụ hoặc DTO không hợp lệ.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationUnauthorized:
+      description: API key, service token, signed envelope hoặc correlation proof không hợp lệ.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationIdempotencyConflict:
+      description: Event ID đã tồn tại với fingerprint khác (IDEMPOTENCY_CONFLICT).
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationPayloadTooLarge:
+      description: Raw body vượt 100 KiB.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationUnsupportedMediaType:
+      description: Content-Type không phải application/json hoặc Content-Encoding không được hỗ trợ.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationRateLimited:
+      description: Vượt quota theo limiter D11; có Retry-After.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+        Retry-After:
+          description: Có khi phản hồi phát sinh từ rate limiter.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationInternalError:
+      description: Lỗi nội bộ không mong đợi.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationUnavailable:
+      description: Authentication, receipt store, limiter hoặc delivery không khả dụng/chưa xác nhận; processing/unknown không được tự gửi lại.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+        Retry-After:
+          description: Có khi phản hồi phát sinh từ rate limiter.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+
     ValidationError:
       description: Dữ liệu gửi lên không hợp lệ
       content:

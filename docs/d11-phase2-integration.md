@@ -10,6 +10,10 @@ Reviewed input snapshots: D11 68198c7; registration cf68a97; password reset 692e
 - Eight native regression scenarios: overlap/stop/drain, recovery after error, combined shutdown with failed delivery, invalid timer bounds and async reporter, stop failure isolation, HTTP close failure, idle-close failure, and actual loopback HTTP request plus active recovery. Error handling waits for every drain; a failed HTTP close leaves the DB available because request completion is unproven, reports shutdown failure, and requires supervisor recovery. Successful HTTP close permits exactly one DB destroy after the drains settle.
 - The helper is not wired to C10 yet; its server timer ownership and actual shutdown budget must be integrated after #143 and #155 merge. If a startup recovery run is required, admit it through the same worker overlap/stop/drain gate (no separate untracked recovery promise). The current Core shutdown does not impose an internal HTTP deadline; the Notification overlay provides 45s stop grace, not a guarantee of graceful completion. A supervisor may terminate a stalled process after its configured grace period; never destroy the DB solely because the deadline expired. Verify bounded process-level shutdown and recovery semantics before deploying integrated workers. Never destroy the shared DB while recovery is still active. A forced termination or timeout requires explicit recovery semantics, not a false graceful-success claim.
 
+### Follow-up review hardening
+
+Timer handles may be absent in an injected scheduler; missing configuration fails explicitly. Drain waits for asynchronous error reporting and admitted recovery even if timer cancellation fails. Multiple shutdown failures are aggregated with only a safe count and HTTP-closed boolean in logs. The existing Notification OpenAPI operations now reuse six signed-envelope header components and nine response components without changing their resolved definitions. Parity tests resolve strict local references and validate required headers, response codes, cache and retry policy.
+
 ## Owner decisions required before application changes
 
 | Owner | Work and constraints |

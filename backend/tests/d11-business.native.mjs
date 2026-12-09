@@ -230,6 +230,327 @@ test('Payment handler submits only committed new tickets after acknowledgement w
 test('D11 OpenAPI matches runtime DTO shapes and mandatory signed envelope', () => {
   const spec = load(readFileSync(new URL('../../docs/openapi.yaml', import.meta.url), 'utf8'));
   const component = name => spec.components.schemas[name];
+  // Resolve only the expected local component category, and fail on dangling,
+  // external, chained, or mixed inline/reference entries.
+  function resolveComponent(value, category) {
+    assert.deepEqual(Object.keys(value), ['$ref']);
+    const prefix = '#/components/' + category + '/';
+    assert.ok(typeof value.$ref === 'string' && value.$ref.startsWith(prefix));
+    const name = value.$ref.slice(prefix.length);
+    assert.match(name, /^Notification[A-Za-z0-9]+$/);
+    const target = spec.components[category]?.[name];
+    assert.ok(target && typeof target === 'object' && !Array.isArray(target) && !Object.hasOwn(target, '$ref'), 'Missing or invalid component: ' + name);
+    return target;
+  }
+  const sharedParameters = ["#/components/parameters/NotificationSource", "#/components/parameters/NotificationEventId", "#/components/parameters/NotificationTimestamp", "#/components/parameters/NotificationSignature", "#/components/parameters/NotificationRequestId", "#/components/parameters/NotificationRequestIdProof"];
+  const sharedResponses = {"202":"#/components/responses/NotificationAcceptedResponse","400":"#/components/responses/NotificationInvalidRequest","401":"#/components/responses/NotificationUnauthorized","409":"#/components/responses/NotificationIdempotencyConflict","413":"#/components/responses/NotificationPayloadTooLarge","415":"#/components/responses/NotificationUnsupportedMediaType","429":"#/components/responses/NotificationRateLimited","500":"#/components/responses/NotificationInternalError","503":"#/components/responses/NotificationUnavailable"};
+  const uuidPattern = '^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}
+  const names = { verification: 'NotificationVerificationRequest', ticket: 'NotificationTicketRequest', cancellation: 'NotificationCancellationRequest' };
+  const expectedHeaders = ['X-Internal-Source', 'X-Internal-Event-Id', 'X-Internal-Timestamp', 'X-Internal-Signature', 'X-Request-Id', 'X-Internal-Request-Id-Proof'].sort();
+  function shape(documented, runtime) {
+    assert.equal(documented.type, 'object');
+    assert.equal(documented.additionalProperties, false);
+    assert.deepEqual(Object.keys(documented.properties).sort(), Object.keys(runtime.properties).sort());
+    assert.deepEqual([...documented.required].sort(), [...runtime.required].sort());
+  }
+  for (const [kind, contract] of Object.entries(notificationContracts)) {
+    const op = spec.paths[contract.path].post;
+    assert.ok(op.description.includes(contract.scope));
+    assert.deepEqual(op.security, [{ internalApiKey: [], internalServiceToken: [] }]);
+    assert.deepEqual(op.parameters.map(p => p.$ref), sharedParameters);
+    const parameters = op.parameters.map(p => resolveComponent(p, 'parameters'));
+    assert.deepEqual(parameters.filter(p => p.in === 'header' && p.required === true).map(p => p.name).sort(), expectedHeaders);
+    for (const p of parameters) assert.deepEqual(p.schema, headerSchemas[p.name]);
+    assert.equal(op.requestBody.required, true);
+    assert.equal(op.requestBody.content['application/json'].schema.$ref, '#/components/schemas/' + names[kind]);
+    assert.deepEqual(Object.keys(op.responses).sort(), ['202','400','401','409','413','415','429','500','503'].sort());
+    assert.deepEqual(Object.fromEntries(Object.entries(op.responses).map(([status, response]) => [status, response.$ref])), sharedResponses);
+    for (const [status, reference] of Object.entries(op.responses)) {
+      const response = resolveComponent(reference, 'responses');
+      assert.deepEqual(response.headers['Cache-Control'].schema, { type: 'string', const: 'no-store' });
+      assert.equal(response.content['application/json'].schema.$ref,
+        status === '202' ? '#/components/schemas/NotificationAccepted' : '#/components/schemas/ErrorResponse');
+      if (status === '429' || status === '503') {
+        assert.deepEqual(response.headers['Retry-After'].schema, { type: 'integer', minimum: 1 });
+      } else assert.equal(Object.hasOwn(response.headers, 'Retry-After'), false);
+    }
+    const runtime = z.toJSONSchema(contract.schema, { io: 'input' });
+    const documented = component(names[kind]);
+    shape(documented, runtime);
+    if (kind === 'ticket') {
+      shape(component('NotificationTicketItem'), runtime.properties.tickets.items);
+      assert.equal(documented.properties.tickets.minItems, runtime.properties.tickets.minItems);
+      assert.equal(documented.properties.tickets.maxItems, runtime.properties.tickets.maxItems);
+    }
+  }
+  const verification = component('NotificationVerificationRequest').properties;
+  assert.deepEqual(verification.purpose.enum, ['registration', 'ticket-lookup']);
+  assert.equal(verification.purpose.default, 'registration');
+  assert.equal(verification.expiresAt.format, 'date-time');
+  assert.equal(verification.verificationCode.pattern, '^[0-9]{6}$');
+  const ticket = component('NotificationTicketItem');
+  assert.deepEqual(ticket.properties.status.enum, ['valid', 'used', 'cancelled']);
+  assert.equal(ticket.properties.qrCodePayload.pattern, '^ctk_v1_[A-Za-z0-9_-]{43}$');
+  assert.equal(ticket.properties.manualCode.pattern, '^ctm_v1_[0-9a-f]{32}$');
+  assert.deepEqual(ticket.allOf[0].then.required, ['qrCodePayload']);
+  assert.deepEqual(ticket.allOf[0].else.properties, { qrCodePayload: { type: 'null' }, manualCode: { type: 'null' } });
+  assert.equal(component('NotificationCancellationRequest').properties.refundAmountVnd.maximum, Number.MAX_SAFE_INTEGER);
+  assert.equal(component('NotificationAccepted').properties.accepted.const, true);
+});
+
+test('recovery worker prevents overlap, stops new work and drains active work', async () => {
+  let tick, release, calls = 0, cancelled = 0;
+  const timer = { unref() {} };
+  const worker = createRecoveryWorker({
+    recover() { calls++; return new Promise(resolve => { release = resolve; }); },
+    onError() { assert.fail('Unexpected recovery error'); },
+    schedule(callback, ms) { assert.equal(ms, 5000); tick = callback; return timer; },
+    cancel(value) { assert.equal(value, timer); cancelled++; },
+  });
+  tick();
+  tick();
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  worker.stop();
+  worker.stop();
+  let drained = false;
+  const pending = worker.drain().then(() => { drained = true; });
+  await Promise.resolve();
+  assert.equal(drained, false);
+  tick();
+  release();
+  await pending;
+  tick();
+  assert.deepEqual({ calls, cancelled, drained }, { calls: 1, cancelled: 1, drained: true });
+});
+
+test('recovery worker reports a failed tick and allows later ticks before stop', async () => {
+  let tick, calls = 0;
+  const errors = [];
+  const worker = createRecoveryWorker({
+    recover() { calls++; if (calls === 1) throw new Error('synthetic'); },
+    onError(error) { errors.push(error.message); },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() {},
+  });
+  tick();
+  await new Promise(resolve => setImmediate(resolve));
+  tick();
+  await worker.drain();
+  assert.equal(calls, 2);
+  assert.deepEqual(errors, ['synthetic']);
+});
+
+test('Core shutdown stops recovery, drains every active task and closes database only once', async () => {
+  const events = [];
+  let releaseWorker;
+  const worker = {
+    stop() { events.push('stop'); },
+    drain() { events.push('worker-drain'); return new Promise(resolve => { releaseWorker = resolve; }); },
+  };
+  const shutdown = createCoreShutdown({
+    server: { close(callback) { events.push('close'); callback(); }, closeIdleConnections() { events.push('idle'); } },
+    delivery: { async drain() { events.push('delivery-drain'); throw new Error('synthetic drain failure'); } },
+    workers: [worker],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const first = shutdown('SIGTERM');
+  const rejected = assert.rejects(first, /synthetic drain failure/);
+  assert.equal(shutdown('SIGINT'), first);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['stop', 'close', 'idle', 'delivery-drain', 'worker-drain']);
+  releaseWorker();
+  await rejected;
+  assert.deepEqual(events, ['stop', 'close', 'idle', 'delivery-drain', 'worker-drain', 'db', 'error']);
+});
+
+test('recovery worker rejects invalid timer configurations and awaits async error reporting', async () => {
+  assert.throws(() => createRecoveryWorker(), /Invalid recovery worker configuration/);
+  const config = { recover() {}, onError() {} };
+  for (const intervalMs of [0, -1, 0.5, 2147483648]) {
+    assert.throws(() => createRecoveryWorker({ ...config, intervalMs }), /Invalid recovery worker/);
+  }
+  assert.throws(() => createRecoveryWorker({ ...config, schedule: null }), /Invalid recovery worker/);
+  let tick, release, reports = 0, calls = 0;
+  const worker = createRecoveryWorker({
+    recover() { calls++; throw new Error('synthetic'); },
+    async onError() {
+      reports++;
+      await new Promise(resolve => { release = resolve; });
+      throw new Error('synthetic reporter error');
+    },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() {},
+  });
+  tick();
+  await new Promise(resolve => setImmediate(resolve));
+  tick();
+  let settled = false;
+  const drained = worker.drain().then(() => { settled = true; });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(settled, false);
+  } finally { release(); }
+  await drained;
+  assert.equal(settled, true);
+  assert.deepEqual({ reports, calls }, { reports: 1, calls: 1 });
+});
+
+test('shutdown attempts every stop and waits for active recovery even if one stop fails', async () => {
+  const events = [];
+  let release;
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { events.push('close'); cb(); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    workers: [
+      { stop() { events.push('stop1'); throw new Error('synthetic stop failure'); },
+        drain() { events.push('drain1'); return new Promise(resolve => { release = resolve; }); } },
+      { stop() { events.push('stop2'); }, async drain() { events.push('drain2'); } },
+    ],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const rejected = assert.rejects(shutdown('SIGTERM'), /synthetic stop failure/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['stop1','stop2','close','delivery','drain1','drain2']);
+  release();
+  await rejected;
+  assert.deepEqual(events, ['stop1','stop2','close','delivery','drain1','drain2','db','error']);
+});
+
+test('shutdown reports HTTP close failure, drains admitted tasks and leaves DB available', async () => {
+  const events = [];
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { cb(new Error('synthetic HTTP close failure')); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    workers: [{ stop() { events.push('stop'); }, async drain() { events.push('worker'); } }],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const first = shutdown('SIGTERM');
+  await assert.rejects(first, /synthetic HTTP close failure/);
+  assert.equal(shutdown('SIGINT'), first);
+  assert.deepEqual(events, ['stop','delivery','worker','error']);
+});
+
+test('shutdown waits for HTTP close callback even if closing idle connections throws', async () => {
+  const events = [];
+  let closed;
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { closed = cb; }, closeIdleConnections() { throw new Error('synthetic idle failure'); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const rejected = assert.rejects(shutdown('SIGTERM'), /synthetic idle failure/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, []);
+  closed();
+  await rejected;
+  assert.deepEqual(events, ['delivery','db','error']);
+});
+
+test('real HTTP shutdown waits for an active request and independent recovery worker', { timeout: 5000 }, async () => {
+  const events = [];
+  let tick, releaseRequest, releaseRecovery, entered;
+  const requestEntered = new Promise(resolve => { entered = resolve; });
+  const requestGate = new Promise(resolve => { releaseRequest = resolve; });
+  const recoveryGate = new Promise(resolve => { releaseRecovery = resolve; });
+  const worker = createRecoveryWorker({
+    async recover() { events.push('recover'); await recoveryGate; events.push('recovered'); },
+    onError(error) { throw error; },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() { events.push('stop'); },
+  });
+  const server = createServer((_req, res) => {
+    entered();
+    void requestGate.then(() => {
+      events.push('request-finished');
+      res.end('ok');
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  let response;
+  try {
+    await once(server, 'listening');
+    tick();
+    response = fetch('http://127.0.0.1:' + server.address().port, { headers: { Connection: 'close' } });
+    // Register a rejection handler immediately for cleanup on test failure.
+    void response.catch(() => {});
+    await requestEntered;
+    const shutdown = createCoreShutdown({
+      server,
+      delivery: { async drain() { events.push('delivery'); } },
+      workers: [worker],
+      database: { async destroy() { events.push('db'); } },
+      logger: { info() {}, error() {} },
+    });
+    const first = shutdown('SIGTERM');
+    void first.catch(() => {});
+    assert.equal(shutdown('SIGINT'), first);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(events, ['recover','stop']);
+    releaseRequest();
+    assert.equal(await (await response).text(), 'ok');
+    assert.ok(!events.includes('db'));
+    releaseRecovery();
+    await first;
+    assert.ok(events.indexOf('request-finished') < events.indexOf('delivery'));
+    assert.ok(events.indexOf('delivery') < events.indexOf('db'));
+    assert.ok(events.indexOf('recovered') < events.indexOf('db'));
+    assert.equal(events.filter(event => event === 'db').length, 1);
+    assert.equal(server.listening, false);
+  } finally {
+    releaseRequest();
+    releaseRecovery();
+    await worker.drain();
+    server.closeAllConnections?.();
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+    await response?.catch(() => {});
+  }
+});
+
+test('recovery worker tolerates a scheduler with no timer handle', async () => {
+  for (const timer of [undefined, null]) {
+    let tick, calls = 0, cancelled = 0;
+    const worker = createRecoveryWorker({
+      recover() { calls++; }, onError() { assert.fail('Unexpected recovery error'); },
+      schedule(callback) { tick = callback; return timer; },
+      cancel(value) { assert.equal(value, timer); cancelled++; },
+    });
+    tick();
+    await worker.drain();
+    tick();
+    assert.deepEqual({ calls, cancelled }, { calls: 1, cancelled: 1 });
+  }
+});
+
+test('shutdown aggregates multiple failures, drains every task and logs only safe metadata', async () => {
+  const stopFailure = new Error('synthetic stop failure');
+  const idleFailure = new Error('synthetic idle failure');
+  const drainFailure = new Error('synthetic drain failure');
+  const events = [], logs = [];
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { events.push('close'); cb(); }, closeIdleConnections() { throw idleFailure; } },
+    delivery: { async drain() { events.push('delivery'); throw drainFailure; } },
+    workers: [{ stop() { throw stopFailure; }, async drain() { events.push('worker'); } }],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error(value) { logs.push(value); } },
+  });
+  await assert.rejects(shutdown('SIGTERM'), error => {
+    assert.ok(error instanceof AggregateError);
+    assert.deepEqual(error.errors, [stopFailure, idleFailure, drainFailure]);
+    return true;
+  });
+  assert.deepEqual(events, ['close', 'delivery', 'worker', 'db']);
+  assert.deepEqual(logs, [{ event: 'server_shutdown_failed', httpClosed: true, failureCount: 3 }]);
+});
+;
+  const headerSchemas = {
+    'X-Internal-Source': { type: 'string', const: 'core-service' },
+    'X-Internal-Event-Id': { type: 'string', format: 'uuid', pattern: uuidPattern },
+    'X-Internal-Timestamp': { type: 'string', pattern: '^[0-9]{10}
   const names = { verification: 'NotificationVerificationRequest', ticket: 'NotificationTicketRequest', cancellation: 'NotificationCancellationRequest' };
   const expectedHeaders = ['X-Internal-Source', 'X-Internal-Event-Id', 'X-Internal-Timestamp', 'X-Internal-Signature', 'X-Request-Id', 'X-Internal-Request-Id-Proof'].sort();
   function shape(documented, runtime) {
@@ -521,4 +842,919 @@ test('shutdown aggregates multiple failures, drains every task and logs only saf
   });
   assert.deepEqual(events, ['close', 'delivery', 'worker', 'db']);
   assert.deepEqual(logs, [{ event: 'server_shutdown_failed', httpClosed: true, failureCount: 3 }]);
+});
+ },
+    'X-Internal-Signature': { type: 'string', pattern: '^[a-f0-9]{64}
+  const names = { verification: 'NotificationVerificationRequest', ticket: 'NotificationTicketRequest', cancellation: 'NotificationCancellationRequest' };
+  const expectedHeaders = ['X-Internal-Source', 'X-Internal-Event-Id', 'X-Internal-Timestamp', 'X-Internal-Signature', 'X-Request-Id', 'X-Internal-Request-Id-Proof'].sort();
+  function shape(documented, runtime) {
+    assert.equal(documented.type, 'object');
+    assert.equal(documented.additionalProperties, false);
+    assert.deepEqual(Object.keys(documented.properties).sort(), Object.keys(runtime.properties).sort());
+    assert.deepEqual([...documented.required].sort(), [...runtime.required].sort());
+  }
+  for (const [kind, contract] of Object.entries(notificationContracts)) {
+    const op = spec.paths[contract.path].post;
+    assert.ok(op.description.includes(contract.scope));
+    assert.deepEqual(op.security, [{ internalApiKey: [], internalServiceToken: [] }]);
+    assert.deepEqual(op.parameters.filter(p => p.in === 'header' && p.required).map(p => p.name).sort(), expectedHeaders);
+    assert.equal(op.requestBody.required, true);
+    assert.equal(op.requestBody.content['application/json'].schema.$ref, '#/components/schemas/' + names[kind]);
+    assert.deepEqual(Object.keys(op.responses).sort(), ['202','400','401','409','413','415','429','500','503'].sort());
+    assert.equal(op.responses['202'].content['application/json'].schema.$ref, '#/components/schemas/NotificationAccepted');
+    for (const [status, response] of Object.entries(op.responses)) {
+      assert.equal(response.headers['Cache-Control'].schema.const, 'no-store');
+      if (status !== '202') assert.equal(response.content['application/json'].schema.$ref, '#/components/schemas/ErrorResponse');
+    }
+    const runtime = z.toJSONSchema(contract.schema, { io: 'input' });
+    const documented = component(names[kind]);
+    shape(documented, runtime);
+    if (kind === 'ticket') {
+      shape(component('NotificationTicketItem'), runtime.properties.tickets.items);
+      assert.equal(documented.properties.tickets.minItems, runtime.properties.tickets.minItems);
+      assert.equal(documented.properties.tickets.maxItems, runtime.properties.tickets.maxItems);
+    }
+  }
+  const verification = component('NotificationVerificationRequest').properties;
+  assert.deepEqual(verification.purpose.enum, ['registration', 'ticket-lookup']);
+  assert.equal(verification.purpose.default, 'registration');
+  assert.equal(verification.expiresAt.format, 'date-time');
+  assert.equal(verification.verificationCode.pattern, '^[0-9]{6}$');
+  const ticket = component('NotificationTicketItem');
+  assert.deepEqual(ticket.properties.status.enum, ['valid', 'used', 'cancelled']);
+  assert.equal(ticket.properties.qrCodePayload.pattern, '^ctk_v1_[A-Za-z0-9_-]{43}$');
+  assert.equal(ticket.properties.manualCode.pattern, '^ctm_v1_[0-9a-f]{32}$');
+  assert.deepEqual(ticket.allOf[0].then.required, ['qrCodePayload']);
+  assert.deepEqual(ticket.allOf[0].else.properties, { qrCodePayload: { type: 'null' }, manualCode: { type: 'null' } });
+  assert.equal(component('NotificationCancellationRequest').properties.refundAmountVnd.maximum, Number.MAX_SAFE_INTEGER);
+  assert.equal(component('NotificationAccepted').properties.accepted.const, true);
+});
+
+test('recovery worker prevents overlap, stops new work and drains active work', async () => {
+  let tick, release, calls = 0, cancelled = 0;
+  const timer = { unref() {} };
+  const worker = createRecoveryWorker({
+    recover() { calls++; return new Promise(resolve => { release = resolve; }); },
+    onError() { assert.fail('Unexpected recovery error'); },
+    schedule(callback, ms) { assert.equal(ms, 5000); tick = callback; return timer; },
+    cancel(value) { assert.equal(value, timer); cancelled++; },
+  });
+  tick();
+  tick();
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  worker.stop();
+  worker.stop();
+  let drained = false;
+  const pending = worker.drain().then(() => { drained = true; });
+  await Promise.resolve();
+  assert.equal(drained, false);
+  tick();
+  release();
+  await pending;
+  tick();
+  assert.deepEqual({ calls, cancelled, drained }, { calls: 1, cancelled: 1, drained: true });
+});
+
+test('recovery worker reports a failed tick and allows later ticks before stop', async () => {
+  let tick, calls = 0;
+  const errors = [];
+  const worker = createRecoveryWorker({
+    recover() { calls++; if (calls === 1) throw new Error('synthetic'); },
+    onError(error) { errors.push(error.message); },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() {},
+  });
+  tick();
+  await new Promise(resolve => setImmediate(resolve));
+  tick();
+  await worker.drain();
+  assert.equal(calls, 2);
+  assert.deepEqual(errors, ['synthetic']);
+});
+
+test('Core shutdown stops recovery, drains every active task and closes database only once', async () => {
+  const events = [];
+  let releaseWorker;
+  const worker = {
+    stop() { events.push('stop'); },
+    drain() { events.push('worker-drain'); return new Promise(resolve => { releaseWorker = resolve; }); },
+  };
+  const shutdown = createCoreShutdown({
+    server: { close(callback) { events.push('close'); callback(); }, closeIdleConnections() { events.push('idle'); } },
+    delivery: { async drain() { events.push('delivery-drain'); throw new Error('synthetic drain failure'); } },
+    workers: [worker],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const first = shutdown('SIGTERM');
+  const rejected = assert.rejects(first, /synthetic drain failure/);
+  assert.equal(shutdown('SIGINT'), first);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['stop', 'close', 'idle', 'delivery-drain', 'worker-drain']);
+  releaseWorker();
+  await rejected;
+  assert.deepEqual(events, ['stop', 'close', 'idle', 'delivery-drain', 'worker-drain', 'db', 'error']);
+});
+
+test('recovery worker rejects invalid timer configurations and awaits async error reporting', async () => {
+  const config = { recover() {}, onError() {} };
+  for (const intervalMs of [0, -1, 0.5, 2147483648]) {
+    assert.throws(() => createRecoveryWorker({ ...config, intervalMs }), /Invalid recovery worker/);
+  }
+  assert.throws(() => createRecoveryWorker({ ...config, schedule: null }), /Invalid recovery worker/);
+  let tick, release, reports = 0, calls = 0;
+  const worker = createRecoveryWorker({
+    recover() { calls++; throw new Error('synthetic'); },
+    async onError() {
+      reports++;
+      await new Promise(resolve => { release = resolve; });
+      throw new Error('synthetic reporter error');
+    },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() {},
+  });
+  tick();
+  await new Promise(resolve => setImmediate(resolve));
+  tick();
+  let settled = false;
+  const drained = worker.drain().then(() => { settled = true; });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(settled, false);
+  } finally { release(); }
+  await drained;
+  assert.equal(settled, true);
+  assert.deepEqual({ reports, calls }, { reports: 1, calls: 1 });
+});
+
+test('shutdown attempts every stop and waits for active recovery even if one stop fails', async () => {
+  const events = [];
+  let release;
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { events.push('close'); cb(); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    workers: [
+      { stop() { events.push('stop1'); throw new Error('synthetic stop failure'); },
+        drain() { events.push('drain1'); return new Promise(resolve => { release = resolve; }); } },
+      { stop() { events.push('stop2'); }, async drain() { events.push('drain2'); } },
+    ],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const rejected = assert.rejects(shutdown('SIGTERM'), /synthetic stop failure/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['stop1','stop2','close','delivery','drain1','drain2']);
+  release();
+  await rejected;
+  assert.deepEqual(events, ['stop1','stop2','close','delivery','drain1','drain2','db','error']);
+});
+
+test('shutdown reports HTTP close failure, drains admitted tasks and leaves DB available', async () => {
+  const events = [];
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { cb(new Error('synthetic HTTP close failure')); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    workers: [{ stop() { events.push('stop'); }, async drain() { events.push('worker'); } }],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const first = shutdown('SIGTERM');
+  await assert.rejects(first, /synthetic HTTP close failure/);
+  assert.equal(shutdown('SIGINT'), first);
+  assert.deepEqual(events, ['stop','delivery','worker','error']);
+});
+
+test('shutdown waits for HTTP close callback even if closing idle connections throws', async () => {
+  const events = [];
+  let closed;
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { closed = cb; }, closeIdleConnections() { throw new Error('synthetic idle failure'); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const rejected = assert.rejects(shutdown('SIGTERM'), /synthetic idle failure/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, []);
+  closed();
+  await rejected;
+  assert.deepEqual(events, ['delivery','db','error']);
+});
+
+test('real HTTP shutdown waits for an active request and independent recovery worker', { timeout: 5000 }, async () => {
+  const events = [];
+  let tick, releaseRequest, releaseRecovery, entered;
+  const requestEntered = new Promise(resolve => { entered = resolve; });
+  const requestGate = new Promise(resolve => { releaseRequest = resolve; });
+  const recoveryGate = new Promise(resolve => { releaseRecovery = resolve; });
+  const worker = createRecoveryWorker({
+    async recover() { events.push('recover'); await recoveryGate; events.push('recovered'); },
+    onError(error) { throw error; },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() { events.push('stop'); },
+  });
+  const server = createServer((_req, res) => {
+    entered();
+    void requestGate.then(() => {
+      events.push('request-finished');
+      res.end('ok');
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  let response;
+  try {
+    await once(server, 'listening');
+    tick();
+    response = fetch('http://127.0.0.1:' + server.address().port, { headers: { Connection: 'close' } });
+    // Register a rejection handler immediately for cleanup on test failure.
+    void response.catch(() => {});
+    await requestEntered;
+    const shutdown = createCoreShutdown({
+      server,
+      delivery: { async drain() { events.push('delivery'); } },
+      workers: [worker],
+      database: { async destroy() { events.push('db'); } },
+      logger: { info() {}, error() {} },
+    });
+    const first = shutdown('SIGTERM');
+    void first.catch(() => {});
+    assert.equal(shutdown('SIGINT'), first);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(events, ['recover','stop']);
+    releaseRequest();
+    assert.equal(await (await response).text(), 'ok');
+    assert.ok(!events.includes('db'));
+    releaseRecovery();
+    await first;
+    assert.ok(events.indexOf('request-finished') < events.indexOf('delivery'));
+    assert.ok(events.indexOf('delivery') < events.indexOf('db'));
+    assert.ok(events.indexOf('recovered') < events.indexOf('db'));
+    assert.equal(events.filter(event => event === 'db').length, 1);
+    assert.equal(server.listening, false);
+  } finally {
+    releaseRequest();
+    releaseRecovery();
+    await worker.drain();
+    server.closeAllConnections?.();
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+    await response?.catch(() => {});
+  }
+});
+
+test('recovery worker tolerates a scheduler with no timer handle', async () => {
+  for (const timer of [undefined, null]) {
+    let tick, calls = 0, cancelled = 0;
+    const worker = createRecoveryWorker({
+      recover() { calls++; }, onError() { assert.fail('Unexpected recovery error'); },
+      schedule(callback) { tick = callback; return timer; },
+      cancel(value) { assert.equal(value, timer); cancelled++; },
+    });
+    tick();
+    await worker.drain();
+    tick();
+    assert.deepEqual({ calls, cancelled }, { calls: 1, cancelled: 1 });
+  }
+});
+
+test('shutdown aggregates multiple failures, drains every task and logs only safe metadata', async () => {
+  const stopFailure = new Error('synthetic stop failure');
+  const idleFailure = new Error('synthetic idle failure');
+  const drainFailure = new Error('synthetic drain failure');
+  const events = [], logs = [];
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { events.push('close'); cb(); }, closeIdleConnections() { throw idleFailure; } },
+    delivery: { async drain() { events.push('delivery'); throw drainFailure; } },
+    workers: [{ stop() { throw stopFailure; }, async drain() { events.push('worker'); } }],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error(value) { logs.push(value); } },
+  });
+  await assert.rejects(shutdown('SIGTERM'), error => {
+    assert.ok(error instanceof AggregateError);
+    assert.deepEqual(error.errors, [stopFailure, idleFailure, drainFailure]);
+    return true;
+  });
+  assert.deepEqual(events, ['close', 'delivery', 'worker', 'db']);
+  assert.deepEqual(logs, [{ event: 'server_shutdown_failed', httpClosed: true, failureCount: 3 }]);
+});
+ },
+    'X-Request-Id': { type: 'string', format: 'uuid', pattern: uuidPattern },
+    'X-Internal-Request-Id-Proof': { type: 'string', pattern: '^[a-f0-9]{64}
+  const names = { verification: 'NotificationVerificationRequest', ticket: 'NotificationTicketRequest', cancellation: 'NotificationCancellationRequest' };
+  const expectedHeaders = ['X-Internal-Source', 'X-Internal-Event-Id', 'X-Internal-Timestamp', 'X-Internal-Signature', 'X-Request-Id', 'X-Internal-Request-Id-Proof'].sort();
+  function shape(documented, runtime) {
+    assert.equal(documented.type, 'object');
+    assert.equal(documented.additionalProperties, false);
+    assert.deepEqual(Object.keys(documented.properties).sort(), Object.keys(runtime.properties).sort());
+    assert.deepEqual([...documented.required].sort(), [...runtime.required].sort());
+  }
+  for (const [kind, contract] of Object.entries(notificationContracts)) {
+    const op = spec.paths[contract.path].post;
+    assert.ok(op.description.includes(contract.scope));
+    assert.deepEqual(op.security, [{ internalApiKey: [], internalServiceToken: [] }]);
+    assert.deepEqual(op.parameters.filter(p => p.in === 'header' && p.required).map(p => p.name).sort(), expectedHeaders);
+    assert.equal(op.requestBody.required, true);
+    assert.equal(op.requestBody.content['application/json'].schema.$ref, '#/components/schemas/' + names[kind]);
+    assert.deepEqual(Object.keys(op.responses).sort(), ['202','400','401','409','413','415','429','500','503'].sort());
+    assert.equal(op.responses['202'].content['application/json'].schema.$ref, '#/components/schemas/NotificationAccepted');
+    for (const [status, response] of Object.entries(op.responses)) {
+      assert.equal(response.headers['Cache-Control'].schema.const, 'no-store');
+      if (status !== '202') assert.equal(response.content['application/json'].schema.$ref, '#/components/schemas/ErrorResponse');
+    }
+    const runtime = z.toJSONSchema(contract.schema, { io: 'input' });
+    const documented = component(names[kind]);
+    shape(documented, runtime);
+    if (kind === 'ticket') {
+      shape(component('NotificationTicketItem'), runtime.properties.tickets.items);
+      assert.equal(documented.properties.tickets.minItems, runtime.properties.tickets.minItems);
+      assert.equal(documented.properties.tickets.maxItems, runtime.properties.tickets.maxItems);
+    }
+  }
+  const verification = component('NotificationVerificationRequest').properties;
+  assert.deepEqual(verification.purpose.enum, ['registration', 'ticket-lookup']);
+  assert.equal(verification.purpose.default, 'registration');
+  assert.equal(verification.expiresAt.format, 'date-time');
+  assert.equal(verification.verificationCode.pattern, '^[0-9]{6}$');
+  const ticket = component('NotificationTicketItem');
+  assert.deepEqual(ticket.properties.status.enum, ['valid', 'used', 'cancelled']);
+  assert.equal(ticket.properties.qrCodePayload.pattern, '^ctk_v1_[A-Za-z0-9_-]{43}$');
+  assert.equal(ticket.properties.manualCode.pattern, '^ctm_v1_[0-9a-f]{32}$');
+  assert.deepEqual(ticket.allOf[0].then.required, ['qrCodePayload']);
+  assert.deepEqual(ticket.allOf[0].else.properties, { qrCodePayload: { type: 'null' }, manualCode: { type: 'null' } });
+  assert.equal(component('NotificationCancellationRequest').properties.refundAmountVnd.maximum, Number.MAX_SAFE_INTEGER);
+  assert.equal(component('NotificationAccepted').properties.accepted.const, true);
+});
+
+test('recovery worker prevents overlap, stops new work and drains active work', async () => {
+  let tick, release, calls = 0, cancelled = 0;
+  const timer = { unref() {} };
+  const worker = createRecoveryWorker({
+    recover() { calls++; return new Promise(resolve => { release = resolve; }); },
+    onError() { assert.fail('Unexpected recovery error'); },
+    schedule(callback, ms) { assert.equal(ms, 5000); tick = callback; return timer; },
+    cancel(value) { assert.equal(value, timer); cancelled++; },
+  });
+  tick();
+  tick();
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  worker.stop();
+  worker.stop();
+  let drained = false;
+  const pending = worker.drain().then(() => { drained = true; });
+  await Promise.resolve();
+  assert.equal(drained, false);
+  tick();
+  release();
+  await pending;
+  tick();
+  assert.deepEqual({ calls, cancelled, drained }, { calls: 1, cancelled: 1, drained: true });
+});
+
+test('recovery worker reports a failed tick and allows later ticks before stop', async () => {
+  let tick, calls = 0;
+  const errors = [];
+  const worker = createRecoveryWorker({
+    recover() { calls++; if (calls === 1) throw new Error('synthetic'); },
+    onError(error) { errors.push(error.message); },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() {},
+  });
+  tick();
+  await new Promise(resolve => setImmediate(resolve));
+  tick();
+  await worker.drain();
+  assert.equal(calls, 2);
+  assert.deepEqual(errors, ['synthetic']);
+});
+
+test('Core shutdown stops recovery, drains every active task and closes database only once', async () => {
+  const events = [];
+  let releaseWorker;
+  const worker = {
+    stop() { events.push('stop'); },
+    drain() { events.push('worker-drain'); return new Promise(resolve => { releaseWorker = resolve; }); },
+  };
+  const shutdown = createCoreShutdown({
+    server: { close(callback) { events.push('close'); callback(); }, closeIdleConnections() { events.push('idle'); } },
+    delivery: { async drain() { events.push('delivery-drain'); throw new Error('synthetic drain failure'); } },
+    workers: [worker],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const first = shutdown('SIGTERM');
+  const rejected = assert.rejects(first, /synthetic drain failure/);
+  assert.equal(shutdown('SIGINT'), first);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['stop', 'close', 'idle', 'delivery-drain', 'worker-drain']);
+  releaseWorker();
+  await rejected;
+  assert.deepEqual(events, ['stop', 'close', 'idle', 'delivery-drain', 'worker-drain', 'db', 'error']);
+});
+
+test('recovery worker rejects invalid timer configurations and awaits async error reporting', async () => {
+  const config = { recover() {}, onError() {} };
+  for (const intervalMs of [0, -1, 0.5, 2147483648]) {
+    assert.throws(() => createRecoveryWorker({ ...config, intervalMs }), /Invalid recovery worker/);
+  }
+  assert.throws(() => createRecoveryWorker({ ...config, schedule: null }), /Invalid recovery worker/);
+  let tick, release, reports = 0, calls = 0;
+  const worker = createRecoveryWorker({
+    recover() { calls++; throw new Error('synthetic'); },
+    async onError() {
+      reports++;
+      await new Promise(resolve => { release = resolve; });
+      throw new Error('synthetic reporter error');
+    },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() {},
+  });
+  tick();
+  await new Promise(resolve => setImmediate(resolve));
+  tick();
+  let settled = false;
+  const drained = worker.drain().then(() => { settled = true; });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(settled, false);
+  } finally { release(); }
+  await drained;
+  assert.equal(settled, true);
+  assert.deepEqual({ reports, calls }, { reports: 1, calls: 1 });
+});
+
+test('shutdown attempts every stop and waits for active recovery even if one stop fails', async () => {
+  const events = [];
+  let release;
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { events.push('close'); cb(); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    workers: [
+      { stop() { events.push('stop1'); throw new Error('synthetic stop failure'); },
+        drain() { events.push('drain1'); return new Promise(resolve => { release = resolve; }); } },
+      { stop() { events.push('stop2'); }, async drain() { events.push('drain2'); } },
+    ],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const rejected = assert.rejects(shutdown('SIGTERM'), /synthetic stop failure/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['stop1','stop2','close','delivery','drain1','drain2']);
+  release();
+  await rejected;
+  assert.deepEqual(events, ['stop1','stop2','close','delivery','drain1','drain2','db','error']);
+});
+
+test('shutdown reports HTTP close failure, drains admitted tasks and leaves DB available', async () => {
+  const events = [];
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { cb(new Error('synthetic HTTP close failure')); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    workers: [{ stop() { events.push('stop'); }, async drain() { events.push('worker'); } }],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const first = shutdown('SIGTERM');
+  await assert.rejects(first, /synthetic HTTP close failure/);
+  assert.equal(shutdown('SIGINT'), first);
+  assert.deepEqual(events, ['stop','delivery','worker','error']);
+});
+
+test('shutdown waits for HTTP close callback even if closing idle connections throws', async () => {
+  const events = [];
+  let closed;
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { closed = cb; }, closeIdleConnections() { throw new Error('synthetic idle failure'); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const rejected = assert.rejects(shutdown('SIGTERM'), /synthetic idle failure/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, []);
+  closed();
+  await rejected;
+  assert.deepEqual(events, ['delivery','db','error']);
+});
+
+test('real HTTP shutdown waits for an active request and independent recovery worker', { timeout: 5000 }, async () => {
+  const events = [];
+  let tick, releaseRequest, releaseRecovery, entered;
+  const requestEntered = new Promise(resolve => { entered = resolve; });
+  const requestGate = new Promise(resolve => { releaseRequest = resolve; });
+  const recoveryGate = new Promise(resolve => { releaseRecovery = resolve; });
+  const worker = createRecoveryWorker({
+    async recover() { events.push('recover'); await recoveryGate; events.push('recovered'); },
+    onError(error) { throw error; },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() { events.push('stop'); },
+  });
+  const server = createServer((_req, res) => {
+    entered();
+    void requestGate.then(() => {
+      events.push('request-finished');
+      res.end('ok');
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  let response;
+  try {
+    await once(server, 'listening');
+    tick();
+    response = fetch('http://127.0.0.1:' + server.address().port, { headers: { Connection: 'close' } });
+    // Register a rejection handler immediately for cleanup on test failure.
+    void response.catch(() => {});
+    await requestEntered;
+    const shutdown = createCoreShutdown({
+      server,
+      delivery: { async drain() { events.push('delivery'); } },
+      workers: [worker],
+      database: { async destroy() { events.push('db'); } },
+      logger: { info() {}, error() {} },
+    });
+    const first = shutdown('SIGTERM');
+    void first.catch(() => {});
+    assert.equal(shutdown('SIGINT'), first);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(events, ['recover','stop']);
+    releaseRequest();
+    assert.equal(await (await response).text(), 'ok');
+    assert.ok(!events.includes('db'));
+    releaseRecovery();
+    await first;
+    assert.ok(events.indexOf('request-finished') < events.indexOf('delivery'));
+    assert.ok(events.indexOf('delivery') < events.indexOf('db'));
+    assert.ok(events.indexOf('recovered') < events.indexOf('db'));
+    assert.equal(events.filter(event => event === 'db').length, 1);
+    assert.equal(server.listening, false);
+  } finally {
+    releaseRequest();
+    releaseRecovery();
+    await worker.drain();
+    server.closeAllConnections?.();
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+    await response?.catch(() => {});
+  }
+});
+
+test('recovery worker tolerates a scheduler with no timer handle', async () => {
+  for (const timer of [undefined, null]) {
+    let tick, calls = 0, cancelled = 0;
+    const worker = createRecoveryWorker({
+      recover() { calls++; }, onError() { assert.fail('Unexpected recovery error'); },
+      schedule(callback) { tick = callback; return timer; },
+      cancel(value) { assert.equal(value, timer); cancelled++; },
+    });
+    tick();
+    await worker.drain();
+    tick();
+    assert.deepEqual({ calls, cancelled }, { calls: 1, cancelled: 1 });
+  }
+});
+
+test('shutdown aggregates multiple failures, drains every task and logs only safe metadata', async () => {
+  const stopFailure = new Error('synthetic stop failure');
+  const idleFailure = new Error('synthetic idle failure');
+  const drainFailure = new Error('synthetic drain failure');
+  const events = [], logs = [];
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { events.push('close'); cb(); }, closeIdleConnections() { throw idleFailure; } },
+    delivery: { async drain() { events.push('delivery'); throw drainFailure; } },
+    workers: [{ stop() { throw stopFailure; }, async drain() { events.push('worker'); } }],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error(value) { logs.push(value); } },
+  });
+  await assert.rejects(shutdown('SIGTERM'), error => {
+    assert.ok(error instanceof AggregateError);
+    assert.deepEqual(error.errors, [stopFailure, idleFailure, drainFailure]);
+    return true;
+  });
+  assert.deepEqual(events, ['close', 'delivery', 'worker', 'db']);
+  assert.deepEqual(logs, [{ event: 'server_shutdown_failed', httpClosed: true, failureCount: 3 }]);
+});
+ },
+  };
+  const names = { verification: 'NotificationVerificationRequest', ticket: 'NotificationTicketRequest', cancellation: 'NotificationCancellationRequest' };
+  const expectedHeaders = ['X-Internal-Source', 'X-Internal-Event-Id', 'X-Internal-Timestamp', 'X-Internal-Signature', 'X-Request-Id', 'X-Internal-Request-Id-Proof'].sort();
+  function shape(documented, runtime) {
+    assert.equal(documented.type, 'object');
+    assert.equal(documented.additionalProperties, false);
+    assert.deepEqual(Object.keys(documented.properties).sort(), Object.keys(runtime.properties).sort());
+    assert.deepEqual([...documented.required].sort(), [...runtime.required].sort());
+  }
+  for (const [kind, contract] of Object.entries(notificationContracts)) {
+    const op = spec.paths[contract.path].post;
+    assert.ok(op.description.includes(contract.scope));
+    assert.deepEqual(op.security, [{ internalApiKey: [], internalServiceToken: [] }]);
+    assert.deepEqual(op.parameters.filter(p => p.in === 'header' && p.required).map(p => p.name).sort(), expectedHeaders);
+    assert.equal(op.requestBody.required, true);
+    assert.equal(op.requestBody.content['application/json'].schema.$ref, '#/components/schemas/' + names[kind]);
+    assert.deepEqual(Object.keys(op.responses).sort(), ['202','400','401','409','413','415','429','500','503'].sort());
+    assert.equal(op.responses['202'].content['application/json'].schema.$ref, '#/components/schemas/NotificationAccepted');
+    for (const [status, response] of Object.entries(op.responses)) {
+      assert.equal(response.headers['Cache-Control'].schema.const, 'no-store');
+      if (status !== '202') assert.equal(response.content['application/json'].schema.$ref, '#/components/schemas/ErrorResponse');
+    }
+    const runtime = z.toJSONSchema(contract.schema, { io: 'input' });
+    const documented = component(names[kind]);
+    shape(documented, runtime);
+    if (kind === 'ticket') {
+      shape(component('NotificationTicketItem'), runtime.properties.tickets.items);
+      assert.equal(documented.properties.tickets.minItems, runtime.properties.tickets.minItems);
+      assert.equal(documented.properties.tickets.maxItems, runtime.properties.tickets.maxItems);
+    }
+  }
+  const verification = component('NotificationVerificationRequest').properties;
+  assert.deepEqual(verification.purpose.enum, ['registration', 'ticket-lookup']);
+  assert.equal(verification.purpose.default, 'registration');
+  assert.equal(verification.expiresAt.format, 'date-time');
+  assert.equal(verification.verificationCode.pattern, '^[0-9]{6}$');
+  const ticket = component('NotificationTicketItem');
+  assert.deepEqual(ticket.properties.status.enum, ['valid', 'used', 'cancelled']);
+  assert.equal(ticket.properties.qrCodePayload.pattern, '^ctk_v1_[A-Za-z0-9_-]{43}$');
+  assert.equal(ticket.properties.manualCode.pattern, '^ctm_v1_[0-9a-f]{32}$');
+  assert.deepEqual(ticket.allOf[0].then.required, ['qrCodePayload']);
+  assert.deepEqual(ticket.allOf[0].else.properties, { qrCodePayload: { type: 'null' }, manualCode: { type: 'null' } });
+  assert.equal(component('NotificationCancellationRequest').properties.refundAmountVnd.maximum, Number.MAX_SAFE_INTEGER);
+  assert.equal(component('NotificationAccepted').properties.accepted.const, true);
+});
+
+test('recovery worker prevents overlap, stops new work and drains active work', async () => {
+  let tick, release, calls = 0, cancelled = 0;
+  const timer = { unref() {} };
+  const worker = createRecoveryWorker({
+    recover() { calls++; return new Promise(resolve => { release = resolve; }); },
+    onError() { assert.fail('Unexpected recovery error'); },
+    schedule(callback, ms) { assert.equal(ms, 5000); tick = callback; return timer; },
+    cancel(value) { assert.equal(value, timer); cancelled++; },
+  });
+  tick();
+  tick();
+  await Promise.resolve();
+  assert.equal(calls, 1);
+  worker.stop();
+  worker.stop();
+  let drained = false;
+  const pending = worker.drain().then(() => { drained = true; });
+  await Promise.resolve();
+  assert.equal(drained, false);
+  tick();
+  release();
+  await pending;
+  tick();
+  assert.deepEqual({ calls, cancelled, drained }, { calls: 1, cancelled: 1, drained: true });
+});
+
+test('recovery worker reports a failed tick and allows later ticks before stop', async () => {
+  let tick, calls = 0;
+  const errors = [];
+  const worker = createRecoveryWorker({
+    recover() { calls++; if (calls === 1) throw new Error('synthetic'); },
+    onError(error) { errors.push(error.message); },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() {},
+  });
+  tick();
+  await new Promise(resolve => setImmediate(resolve));
+  tick();
+  await worker.drain();
+  assert.equal(calls, 2);
+  assert.deepEqual(errors, ['synthetic']);
+});
+
+test('Core shutdown stops recovery, drains every active task and closes database only once', async () => {
+  const events = [];
+  let releaseWorker;
+  const worker = {
+    stop() { events.push('stop'); },
+    drain() { events.push('worker-drain'); return new Promise(resolve => { releaseWorker = resolve; }); },
+  };
+  const shutdown = createCoreShutdown({
+    server: { close(callback) { events.push('close'); callback(); }, closeIdleConnections() { events.push('idle'); } },
+    delivery: { async drain() { events.push('delivery-drain'); throw new Error('synthetic drain failure'); } },
+    workers: [worker],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const first = shutdown('SIGTERM');
+  const rejected = assert.rejects(first, /synthetic drain failure/);
+  assert.equal(shutdown('SIGINT'), first);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['stop', 'close', 'idle', 'delivery-drain', 'worker-drain']);
+  releaseWorker();
+  await rejected;
+  assert.deepEqual(events, ['stop', 'close', 'idle', 'delivery-drain', 'worker-drain', 'db', 'error']);
+});
+
+test('recovery worker rejects invalid timer configurations and awaits async error reporting', async () => {
+  const config = { recover() {}, onError() {} };
+  for (const intervalMs of [0, -1, 0.5, 2147483648]) {
+    assert.throws(() => createRecoveryWorker({ ...config, intervalMs }), /Invalid recovery worker/);
+  }
+  assert.throws(() => createRecoveryWorker({ ...config, schedule: null }), /Invalid recovery worker/);
+  let tick, release, reports = 0, calls = 0;
+  const worker = createRecoveryWorker({
+    recover() { calls++; throw new Error('synthetic'); },
+    async onError() {
+      reports++;
+      await new Promise(resolve => { release = resolve; });
+      throw new Error('synthetic reporter error');
+    },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() {},
+  });
+  tick();
+  await new Promise(resolve => setImmediate(resolve));
+  tick();
+  let settled = false;
+  const drained = worker.drain().then(() => { settled = true; });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(settled, false);
+  } finally { release(); }
+  await drained;
+  assert.equal(settled, true);
+  assert.deepEqual({ reports, calls }, { reports: 1, calls: 1 });
+});
+
+test('shutdown attempts every stop and waits for active recovery even if one stop fails', async () => {
+  const events = [];
+  let release;
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { events.push('close'); cb(); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    workers: [
+      { stop() { events.push('stop1'); throw new Error('synthetic stop failure'); },
+        drain() { events.push('drain1'); return new Promise(resolve => { release = resolve; }); } },
+      { stop() { events.push('stop2'); }, async drain() { events.push('drain2'); } },
+    ],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const rejected = assert.rejects(shutdown('SIGTERM'), /synthetic stop failure/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ['stop1','stop2','close','delivery','drain1','drain2']);
+  release();
+  await rejected;
+  assert.deepEqual(events, ['stop1','stop2','close','delivery','drain1','drain2','db','error']);
+});
+
+test('shutdown reports HTTP close failure, drains admitted tasks and leaves DB available', async () => {
+  const events = [];
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { cb(new Error('synthetic HTTP close failure')); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    workers: [{ stop() { events.push('stop'); }, async drain() { events.push('worker'); } }],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const first = shutdown('SIGTERM');
+  await assert.rejects(first, /synthetic HTTP close failure/);
+  assert.equal(shutdown('SIGINT'), first);
+  assert.deepEqual(events, ['stop','delivery','worker','error']);
+});
+
+test('shutdown waits for HTTP close callback even if closing idle connections throws', async () => {
+  const events = [];
+  let closed;
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { closed = cb; }, closeIdleConnections() { throw new Error('synthetic idle failure'); } },
+    delivery: { async drain() { events.push('delivery'); } },
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error() { events.push('error'); } },
+  });
+  const rejected = assert.rejects(shutdown('SIGTERM'), /synthetic idle failure/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, []);
+  closed();
+  await rejected;
+  assert.deepEqual(events, ['delivery','db','error']);
+});
+
+test('real HTTP shutdown waits for an active request and independent recovery worker', { timeout: 5000 }, async () => {
+  const events = [];
+  let tick, releaseRequest, releaseRecovery, entered;
+  const requestEntered = new Promise(resolve => { entered = resolve; });
+  const requestGate = new Promise(resolve => { releaseRequest = resolve; });
+  const recoveryGate = new Promise(resolve => { releaseRecovery = resolve; });
+  const worker = createRecoveryWorker({
+    async recover() { events.push('recover'); await recoveryGate; events.push('recovered'); },
+    onError(error) { throw error; },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() { events.push('stop'); },
+  });
+  const server = createServer((_req, res) => {
+    entered();
+    void requestGate.then(() => {
+      events.push('request-finished');
+      res.end('ok');
+    });
+  });
+  server.listen(0, '127.0.0.1');
+  let response;
+  try {
+    await once(server, 'listening');
+    tick();
+    response = fetch('http://127.0.0.1:' + server.address().port, { headers: { Connection: 'close' } });
+    // Register a rejection handler immediately for cleanup on test failure.
+    void response.catch(() => {});
+    await requestEntered;
+    const shutdown = createCoreShutdown({
+      server,
+      delivery: { async drain() { events.push('delivery'); } },
+      workers: [worker],
+      database: { async destroy() { events.push('db'); } },
+      logger: { info() {}, error() {} },
+    });
+    const first = shutdown('SIGTERM');
+    void first.catch(() => {});
+    assert.equal(shutdown('SIGINT'), first);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(events, ['recover','stop']);
+    releaseRequest();
+    assert.equal(await (await response).text(), 'ok');
+    assert.ok(!events.includes('db'));
+    releaseRecovery();
+    await first;
+    assert.ok(events.indexOf('request-finished') < events.indexOf('delivery'));
+    assert.ok(events.indexOf('delivery') < events.indexOf('db'));
+    assert.ok(events.indexOf('recovered') < events.indexOf('db'));
+    assert.equal(events.filter(event => event === 'db').length, 1);
+    assert.equal(server.listening, false);
+  } finally {
+    releaseRequest();
+    releaseRecovery();
+    await worker.drain();
+    server.closeAllConnections?.();
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+    await response?.catch(() => {});
+  }
+});
+
+test('recovery worker tolerates a scheduler with no timer handle', async () => {
+  for (const timer of [undefined, null]) {
+    let tick, calls = 0, cancelled = 0;
+    const worker = createRecoveryWorker({
+      recover() { calls++; }, onError() { assert.fail('Unexpected recovery error'); },
+      schedule(callback) { tick = callback; return timer; },
+      cancel(value) { assert.equal(value, timer); cancelled++; },
+    });
+    tick();
+    await worker.drain();
+    tick();
+    assert.deepEqual({ calls, cancelled }, { calls: 1, cancelled: 1 });
+  }
+});
+
+test('shutdown aggregates multiple failures, drains every task and logs only safe metadata', async () => {
+  const stopFailure = new Error('synthetic stop failure');
+  const idleFailure = new Error('synthetic idle failure');
+  const drainFailure = new Error('synthetic drain failure');
+  const events = [], logs = [];
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { events.push('close'); cb(); }, closeIdleConnections() { throw idleFailure; } },
+    delivery: { async drain() { events.push('delivery'); throw drainFailure; } },
+    workers: [{ stop() { throw stopFailure; }, async drain() { events.push('worker'); } }],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error(value) { logs.push(value); } },
+  });
+  await assert.rejects(shutdown('SIGTERM'), error => {
+    assert.ok(error instanceof AggregateError);
+    assert.deepEqual(error.errors, [stopFailure, idleFailure, drainFailure]);
+    return true;
+  });
+  assert.deepEqual(events, ['close', 'delivery', 'worker', 'db']);
+  assert.deepEqual(logs, [{ event: 'server_shutdown_failed', httpClosed: true, failureCount: 3 }]);
+});
+
+test('recovery drain waits for admitted work even when cancelling timer throws', async () => {
+  let tick, release, finished = false, calls = 0;
+  const cancelError = new Error('synthetic cancellation failure');
+  const worker = createRecoveryWorker({
+    async recover() {
+      calls++;
+      await new Promise(resolve => { release = resolve; });
+      finished = true;
+    },
+    onError() { assert.fail('Unexpected recovery error'); },
+    schedule(callback) { tick = callback; return {}; },
+    cancel() { throw cancelError; },
+  });
+  tick();
+  await Promise.resolve();
+  let settled = false;
+  const drained = assert.rejects(worker.drain(), error => error === cancelError)
+    .then(() => { settled = true; });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(settled, false);
+    assert.equal(finished, false);
+    tick();
+    assert.equal(calls, 1);
+  } finally { release(); }
+  await drained;
+  assert.equal(finished, true);
+  await worker.drain();
+  tick();
+  assert.equal(calls, 1);
 });

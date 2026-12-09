@@ -24,3 +24,5 @@ Existing D11 opt-in overlay, generated distinct D11 credentials/DB and D12 keys,
 ## Shutdown follow-up
 
 #157 is integrated into the #155 feature branch. An idle-connection close exception does not skip waiting for HTTP close; DB destruction requires confirmed HTTP closure and settled task drains. Failures are reported using safe counts/booleans. The 45-second Compose stop grace is an external termination budget, not an internal HTTP deadline or guaranteed delivery. If HTTP closure cannot be confirmed, leave DB available and report failure; supervisor termination and recovery must be verified separately before wiring C10 workers. See `docs/d11-phase2-integration.md`.
+
+The shared Notification OpenAPI header and response components are referenced by all three existing operations; resolved definitions and route-specific scopes/DTOs remain unchanged. The native parity test resolves the local references and verifies their exact mapping, header schemas, response schemas, cache policy and Retry-After constraints.

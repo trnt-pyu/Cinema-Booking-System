@@ -4,7 +4,7 @@ import { setInterval, clearInterval } from 'node:timers';
 // drain waits for the admitted recovery (including error reporting), not just timer clear.
 export function createRecoveryWorker({
   recover, onError, intervalMs = 5000, schedule = setInterval, cancel = clearInterval,
-}) {
+} = {}) {
   if (typeof recover !== 'function' || typeof onError !== 'function' ||
       typeof schedule !== 'function' || typeof cancel !== 'function' ||
       !Number.isSafeInteger(intervalMs) || intervalMs < 1 || intervalMs > 2147483647) {
