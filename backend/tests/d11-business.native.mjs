@@ -362,9 +362,14 @@ test('recovery worker rejects invalid timer configurations and awaits async erro
   tick();
   await new Promise(resolve => setImmediate(resolve));
   tick();
-  const drained = worker.drain();
-  release();
+  let settled = false;
+  const drained = worker.drain().then(() => { settled = true; });
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(settled, false);
+  } finally { release(); }
   await drained;
+  assert.equal(settled, true);
   assert.deepEqual({ reports, calls }, { reports: 1, calls: 1 });
 });
 
@@ -480,4 +485,40 @@ test('real HTTP shutdown waits for an active request and independent recovery wo
     if (server.listening) await new Promise(resolve => server.close(resolve));
     await response?.catch(() => {});
   }
+});
+
+test('recovery worker tolerates a scheduler with no timer handle', async () => {
+  for (const timer of [undefined, null]) {
+    let tick, calls = 0, cancelled = 0;
+    const worker = createRecoveryWorker({
+      recover() { calls++; }, onError() { assert.fail('Unexpected recovery error'); },
+      schedule(callback) { tick = callback; return timer; },
+      cancel(value) { assert.equal(value, timer); cancelled++; },
+    });
+    tick();
+    await worker.drain();
+    tick();
+    assert.deepEqual({ calls, cancelled }, { calls: 1, cancelled: 1 });
+  }
+});
+
+test('shutdown aggregates multiple failures, drains every task and logs only safe metadata', async () => {
+  const stopFailure = new Error('synthetic stop failure');
+  const idleFailure = new Error('synthetic idle failure');
+  const drainFailure = new Error('synthetic drain failure');
+  const events = [], logs = [];
+  const shutdown = createCoreShutdown({
+    server: { close(cb) { events.push('close'); cb(); }, closeIdleConnections() { throw idleFailure; } },
+    delivery: { async drain() { events.push('delivery'); throw drainFailure; } },
+    workers: [{ stop() { throw stopFailure; }, async drain() { events.push('worker'); } }],
+    database: { async destroy() { events.push('db'); } },
+    logger: { info() {}, error(value) { logs.push(value); } },
+  });
+  await assert.rejects(shutdown('SIGTERM'), error => {
+    assert.ok(error instanceof AggregateError);
+    assert.deepEqual(error.errors, [stopFailure, idleFailure, drainFailure]);
+    return true;
+  });
+  assert.deepEqual(events, ['close', 'delivery', 'worker', 'db']);
+  assert.deepEqual(logs, [{ event: 'server_shutdown_failed', httpClosed: true, failureCount: 3 }]);
 });

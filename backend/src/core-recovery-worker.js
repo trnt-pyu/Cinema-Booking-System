@@ -22,7 +22,7 @@ export function createRecoveryWorker({
       .finally(() => { active = null; });
   }
   const timer = schedule(tick, intervalMs);
-  timer.unref?.();
+  timer?.unref?.();
   function stop() {
     if (stopped) return;
     stopped = true;

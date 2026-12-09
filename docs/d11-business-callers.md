@@ -19,3 +19,8 @@ Existing D11 opt-in overlay, generated distinct D11 credentials/DB and D12 keys,
 ## Scoped contract follow-up
 - No runtime or owner-boundary change: the receiver schemas and sender behavior remain unchanged. OpenAPI and API contract now describe the three existing endpoints, including both authentication headers, six mandatory signed/correlation headers, strict DTOs and 202/unknown semantics. The native D11 regression suite checks documented required fields, property sets, limits, enum/credential rules, security requirements and scopes against runtime Zod metadata. Dynamic expiry, exact HMAC, uniqueness and delivery state remain runtime tests.
 - Independent review of this follow-up and successful CI on its exact final HEAD are still required; previous CI evidence is historical. Auth/C10, root Compose, restricted roles, durability and final E2E remain separate integration gates.
+
+
+## Shutdown follow-up
+
+#157 is integrated into the #155 feature branch. An idle-connection close exception does not skip waiting for HTTP close; DB destruction requires confirmed HTTP closure and settled task drains. Failures are reported using safe counts/booleans. The 45-second Compose stop grace is an external termination budget, not an internal HTTP deadline or guaranteed delivery. If HTTP closure cannot be confirmed, leave DB available and report failure; supervisor termination and recovery must be verified separately before wiring C10 workers. See `docs/d11-phase2-integration.md`.

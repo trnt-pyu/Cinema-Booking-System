@@ -43,7 +43,7 @@ export function createCoreShutdown({ server, delivery, database, logger, workers
         if (failures.length === 1) throw failures[0];
         if (failures.length > 1) throw new AggregateError(failures, 'Core shutdown failed');
       } catch (error) {
-        logger.error({ event: 'server_shutdown_failed' });
+        logger.error({ event: 'server_shutdown_failed', httpClosed, failureCount: failures.length });
         throw error;
       }
     });
