@@ -53,6 +53,14 @@ test('issued ticket delivery never regenerates credentials and refuses stale/par
   assert.equal(await loadIssuedTicketPayload(db,randomUUID(),[{...issued,newlyIssued:false}]),null);
   row.qrHash='stale';assert.equal(await loadIssuedTicketPayload(db,randomUUID(),[issued]),null);
   row.qrHash=issued.qrTokenHash;
+  const startsAt=row.startsAt;
+  for (const invalid of [null, undefined, 0, false, '', '2030-01-01', '2030-02-30T00:00:00Z', new Date(NaN)]) {
+    row.startsAt=invalid;
+    assert.equal(await loadIssuedTicketPayload(db,randomUUID(),[issued]),null);
+  }
+  row.startsAt='2030-01-01T07:00:00+07:00';
+  assert.equal((await loadIssuedTicketPayload(db,randomUUID(),[issued])).startsAt,'2030-01-01T00:00:00.000Z');
+  row.startsAt=startsAt;
   const events=[];let release;
   const dispatcher=createIssuedTicketDispatcher({sendTicket:()=>new Promise(ok=>{release=ok})},{limit:1,logger:{info:v=>events.push(v.event)}});
   const input={database:db,bookingId:randomUUID(),tickets:[issued],eventId:randomUUID(),requestId:randomUUID()};

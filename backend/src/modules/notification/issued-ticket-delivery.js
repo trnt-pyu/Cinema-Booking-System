@@ -1,4 +1,7 @@
+import { z } from 'zod';
 import { hashTicketQr, hashTicketManualCode } from '../ticket/ticket.crypto.js';
+
+const zonedDate = z.iso.datetime({ offset: true });
 
 // Retrieve authoritative presentation and check freshly issued credentials still match persisted
 // hashes. Never regenerate or recover credentials from hashes, and never send a partial batch.
@@ -33,9 +36,12 @@ export async function loadIssuedTicketPayload(db, bookingId, issued) {
   }
   const first=rows[0];
   const email=first.userId ? first.userEmail : first.guestEmail;
-  if (!email) return null;
+  if (!email || (!(first.startsAt instanceof Date) &&
+      (typeof first.startsAt !== 'string' || !zonedDate.safeParse(first.startsAt).success))) return null;
+  const startsAt = new Date(first.startsAt);
+  if (!Number.isFinite(startsAt.getTime())) return null;
   return {email,referenceCode:first.referenceCode,movieTitle:first.movieTitle,cinemaName:first.cinemaName,
-    roomName:first.roomName,startsAt:new Date(first.startsAt).toISOString(),tickets};
+    roomName:first.roomName,startsAt:startsAt.toISOString(),tickets};
 }
 
 // The Payment acknowledgement must not depend on SMTP latency (Payment times out at 5s).

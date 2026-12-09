@@ -34,6 +34,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
       - run: npm --prefix backend ci --no-audit --no-fund
       - name: D11 review regression (rate limit, status mapping and HTTP drain)
         working-directory: backend
@@ -61,7 +63,8 @@ jobs:
           D11_RECEIPT_SECRET: synthetic-config-validation-only
         run: docker compose -f docker-compose.yml -f docker-compose.notification.yml config --quiet
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
+        # Preserve the original failure if setup never produced a log.
+        if: always() && hashFiles('backend/ci-logs/d11-*.log') != ''
         with:
           name: d11-notification-integration
           path: backend/ci-logs/d11-*.log
@@ -107,9 +110,11 @@ jobs:
           compose=(docker compose -f docker-compose.yml -f docker-compose.notification.yml)
           mailpit_id="$("${compose[@]}" ps -q mailpit)"
           notification_id="$("${compose[@]}" ps -q notification-service)"
+          core_id="$("${compose[@]}" ps -q backend)"
           test "$(docker inspect --format '{{.State.Health.Status}}' "$mailpit_id")" = healthy
           test "$(docker inspect --format '{{.Config.StopTimeout}}' "$notification_id")" = 45
-          echo "D11 Mailpit readiness and stop grace PASS"
+          test "$(docker inspect --format '{{.Config.StopTimeout}}' "$core_id")" = 45
+          echo "D11 Mailpit readiness and Core/Notification stop grace PASS"
       - name: Verify isolated Notification networks and credentials
         run: |
           set -euo pipefail
