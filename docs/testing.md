@@ -521,6 +521,18 @@ Run `npm run lint && npx vitest run` from `backend`. The unit tests check the qu
 
 **Hạn mức và gửi liên kết đặt lại mật khẩu.** Mỗi tài khoản có tối đa 3 lượt gửi trong 60 phút, cách nhau ít nhất 60 giây. Nếu gửi thất bại, hệ thống giữ dòng token và đánh dấu `used: true`. Lượt gửi đó vẫn tính vào cả hai giới hạn. SMTP chạy sau khi transaction kết thúc, với timeout kết nối, lời chào và socket. Liên kết trước vẫn dùng được khi lượt gửi mới đang chờ hoặc thất bại. Khi gửi thành công, các liên kết cũ hơn hết hiệu lực. Khi đổi mật khẩu, mọi liên kết hiện có đều hết hiệu lực, kể cả lượt gửi đang chờ. Unit test và `auth.reset-check.mjs` kiểm tra cả hai giới hạn sau các lượt gửi lỗi liên tiếp, đổi mật khẩu bằng liên kết trước, hai lượt gửi chồng nhau cùng thất bại, đổi mật khẩu khi đang gửi và không kích hoạt lại token đã dùng. Nếu tiến trình khởi động lại trước khi ghi nhận kết quả gửi, cả hai liên kết có thể còn hiệu lực đến khi hết hạn hoặc có một lần đổi mật khẩu. Hàng đợi bền vững thuộc D-11.
 
+### A-11 — Tài khoản và lịch sử đặt vé
+
+- Mở danh sách và chi tiết qua các tuyến tài khoản. Kiểm tra khách chưa đăng nhập được chuyển đến trang đăng nhập và giữ đường dẫn ban đầu, admin/staff bị từ chối, và chỉ khách hàng thấy liên kết trên điều hướng và hồ sơ.
+- Kiểm tra Bearer token, credentials, mã đặt vé được mã hóa trong đường dẫn, tham số lọc và phân trang. Kiểm tra dữ liệu đầy đủ, tối thiểu, lồng nhau và sai kiểu.
+- Lọc theo trạng thái, kiểm tra việc quay về trang đầu và phân trang đến hai đầu danh sách. Mở chi tiết rồi quay lại để kiểm tra bộ lọc và trang được giữ.
+- Kiểm tra trạng thái tải, lỗi và thử lại, danh sách trống có hoặc không có bộ lọc, và tham số trang không hợp lệ. Dùng Tab để đến bộ lọc, liên kết chi tiết và các nút phân trang. Kiểm tra chuỗi HTML hiển thị nguyên dạng và chuỗi dài xuống dòng tại 360 px.
+- Kiểm tra trạng thái xác nhận, chờ thanh toán, hoàn tiền và trạng thái lạ. Kiểm tra lỗi 401 có liên kết đăng nhập, lỗi 403/404 có cùng thông báo, và lỗi khác có thể thử lại. Mục vé điện tử hiển thị “Chưa khả dụng”, không có QR hay thông tin xác thực vé. Không có thao tác hủy.
+- Kiểm tra localStorage và sessionStorage sau khi tải danh sách, chi tiết và khi lỗi. Kiểm tra cache của hai khách hàng dùng chung QueryClient. Đổi tạm kiểu hiển thị của đơn chờ thanh toán thành kiểu thành công để kiểm tra độ nhạy, sau đó khôi phục.
+
+Kết quả (local, Role A tự chạy, 2026-12-08, trên `main` `52cf695`): frontend lint đạt; `npx vitest run` 340 test, build thành công. Khi máy tải nặng, 1 đến 2 ca lazy-route trong `router.integration.test.jsx` đôi khi hết thời gian chờ (có sẵn trên các nhánh khác, không riêng PR này); chạy riêng file đó đạt 15/15 hai lần liên tiếp, lần chạy đầy đủ sạch gần nhất của bộ test cũ (trước khi thêm test 401/400) là 338/338; `npm run build` thành công. Hợp đồng dữ liệu được kiểm tra bằng `BookingService.serializeBooking` thật của backend rồi đưa qua `normalizeBooking`: mọi trường hiển thị (mã đặt vé, trạng thái, tổng tiền, số ghế, phim, rạp, phòng, giờ chiếu, ghế, combo, thanh toán) đều đọc đúng. Lưu ý: API không trả `holdExpiresAt`, nên đơn chờ thanh toán không hiện hạn giữ chỗ.
+
+Kết quả trên Chrome thật (2026-12-06, chạy khi backend C-08 chưa có, **chưa chạy lại** với API thật): 17/17 kiểm tra đạt với đăng nhập, khôi phục phiên và route guard thật nhưng dữ liệu đặt vé giả ở tầng trình duyệt. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/account](evidence/A-11/account/README.md).
 ---
 
 ### B-10 — Quản trị Catalog Combo, Booking UI, Reports & TimeSlot (Issue #119)

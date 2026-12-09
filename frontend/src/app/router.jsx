@@ -12,6 +12,8 @@ const AuthForm = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'Auth
 const ForgotPasswordPage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ForgotPasswordPage');
 const ResetPasswordPage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ResetPasswordPage');
 const ProfilePage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ProfilePage');
+const BookingHistoryPage = lazyNamed(() => import('../features/account/BookingHistoryPage.jsx'), 'BookingHistoryPage');
+const BookingDetailPage = lazyNamed(() => import('../features/account/BookingDetailPage.jsx'), 'BookingDetailPage');
 const AdminCinemasPage = lazyNamed(() => import('../features/cinema/AdminCinemaPages.jsx'), 'AdminCinemasPage');
 const AdminRoomsPage = lazyNamed(() => import('../features/cinema/AdminCinemaPages.jsx'), 'AdminRoomsPage');
 const MovieListPage = lazyNamed(() => import('../features/movies/MovieListPage.jsx'), 'MovieListPage');
@@ -53,6 +55,8 @@ export const createAppRoutes = (queryClient) => [
       { path: '/reset-password', element: withSuspense(<ResetPasswordPage />) },
       { path: '/verify-email', element: withSuspense(<AuthForm key="verify" mode="verify" />) },
       { path: '/profile', element: <ProtectedRoute>{withSuspense(<ProfilePage />)}</ProtectedRoute> },
+      { path: '/account/bookings', element: <ProtectedRoute roles={['customer']}>{withSuspense(<BookingHistoryPage />)}</ProtectedRoute> },
+      { path: '/account/bookings/:referenceCode', element: <ProtectedRoute roles={['customer']}>{withSuspense(<BookingDetailPage />)}</ProtectedRoute> },
       { path: '/movies', element: withSuspense(<MovieListPage />) },
       { path: '/movies/:id', element: withSuspense(<MovieDetailPage />) },
       { path: '/booking/demo', element: withSuspense(<SeatMapPreview />) },
