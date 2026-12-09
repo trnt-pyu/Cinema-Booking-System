@@ -223,12 +223,14 @@ describe('authentication service', () => {
       expect(state.tokens).toEqual(tokens);
     });
 
-    it.each([true, false])('reports delivery failure the same way as a new account (verified=%s)', async (verified) => {
+    it.each([true, false])('answers an SMTP outage with the public 202 outcome and logs it (verified=%s)', async (verified) => {
       const { database } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: verified });
       const fail = async () => { throw new Error('SMTP unavailable'); };
-      const service = createAuthService(database, { ...options, sendVerificationCode: fail, sendAccountExistsNotice: fail });
+      const onDeliveryFailure = vi.fn();
+      const service = createAuthService(database, { ...options, sendVerificationCode: fail, sendAccountExistsNotice: fail, onDeliveryFailure });
 
-      await expect(service.register(input)).resolves.toEqual({ error: 'NOTIFICATION_UNAVAILABLE' });
+      await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      expect(onDeliveryFailure).toHaveBeenCalledOnce();
     });
 
     it('still lets an admin see the conflict when creating a staff account', async () => {
@@ -252,7 +254,19 @@ describe('authentication service', () => {
     expect(state.committed).toBe(false);
   });
 
-  it('rolls back registration when the verification sender fails', async () => {
+  it('keeps 503 on an SMTP outage when an Admin creates Staff, since that caller is already authorised', async () => {
+    const { database, state } = registrationDatabase();
+    const service = createAuthService(database, {
+      jwtSecret: 'test-secret',
+      verificationCodePepper: 'test-pepper',
+      sendVerificationCode: async () => { throw new Error('SMTP unavailable'); },
+    });
+
+    await expect(service.createStaff({ email: 'staff@example.com', password: 'Password1' })).resolves.toEqual({ error: 'NOTIFICATION_UNAVAILABLE' });
+    expect(state.committed).toBe(false);
+  });
+
+  it('rolls back a new registration on SMTP failure but still answers 202', async () => {
     const { database, state } = registrationDatabase();
     const service = createAuthService(database, {
       jwtSecret: 'test-secret',
@@ -264,7 +278,7 @@ describe('authentication service', () => {
 
     await expect(
       service.register({ email: 'customer@example.com', password: 'Password1' }),
-    ).resolves.toEqual({ error: 'NOTIFICATION_UNAVAILABLE' });
+    ).resolves.toEqual({ accepted: true });
     expect(state.committed).toBe(false);
   });
 

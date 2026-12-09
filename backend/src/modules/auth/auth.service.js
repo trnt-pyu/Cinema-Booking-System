@@ -123,6 +123,7 @@ export function createAuthService(database, options = {}) {
     try {
       await sendVerificationCode({ email, code });
     } catch (error) {
+      options.onDeliveryFailure?.(error);
       throw new NotificationUnavailableError(error);
     }
   }
@@ -178,7 +179,8 @@ export function createAuthService(database, options = {}) {
     if (sendNotice && takeNoticeSlot(email)) {
       try {
         await sendAccountExistsNotice?.({ email });
-      } catch {
+      } catch (error) {
+        options.onDeliveryFailure?.(error);
         return { error: 'NOTIFICATION_UNAVAILABLE' };
       }
     }
@@ -224,6 +226,9 @@ export function createAuthService(database, options = {}) {
   return {
     async register(input) {
       const output = await registerAccount(input, { concealExisting: true });
+      // A runtime SMTP outage must not make the public status depend on account state (#110): privileged and
+      // quota-exhausted accounts never attempt delivery. A missing sender is configuration, the same for every account, so it keeps 503.
+      if (output.error === 'NOTIFICATION_UNAVAILABLE' && sendVerificationCode) return { accepted: true };
       return output.error ? output : { accepted: true };
     },
     async createStaff(input) { return registerAccount({ ...input, role: 'staff' }); },

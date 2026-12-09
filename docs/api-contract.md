@@ -116,7 +116,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `503 Unavailable`   | `AUTH_DATABASE_UNAVAILABLE`   | Không thể xác minh quyền tài khoản từ database (fail-closed).                      |
 | `503 Unavailable`   | `ADMIN_USER_DATABASE_UNAVAILABLE` | Không thể truy cập dữ liệu quản lý tài khoản (`/admin/users`).                 |
 | `503 Unavailable`   | `LOOKUP_UNAVAILABLE`          | Dịch vụ tra cứu vé OTP chưa cấu hình secret hoặc mailer.                           |
-| `503 Unavailable`   | `NOTIFICATION_UNAVAILABLE`    | Dịch vụ gửi email xác thực chưa được cấu hình hoặc gửi thất bại.                   |
+| `503 Unavailable`   | `NOTIFICATION_UNAVAILABLE`    | Dịch vụ gửi email xác thực chưa được cấu hình (`SMTP_HOST`/`SMTP_FROM`), hoặc Admin tạo Staff mà gửi mã thất bại. `POST /auth/register` công khai không trả mã này khi SMTP đang lỗi, xem `docs/a06-auth-cinema.md` (#110). |
 | `503 Unavailable`   | `DATABASE_UNAVAILABLE`        | Database chưa khả dụng cho D-07.                                                   |
 | `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu chưa sẵn sàng; bao gồm public Auth gate hoặc D-09 limiter saturation.              |
 
@@ -180,14 +180,14 @@ Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoản
 ```json
 // request
 { "email": "customer@example.com", "password": "P@ssw0rd123" }
-// 202 response (giống hệt dù email đã có tài khoản hay chưa, không có userId)
+// 202 response (giống hệt dù email đã có tài khoản hay chưa, và cả khi SMTP đang lỗi, không có userId)
 {
   "data": {
     "email": "customer@example.com",
     "message": "If the address can be used, an email with the next steps has been sent."
   }
 }
-// 503 response — chưa cấu hình dịch vụ gửi email xác thực
+// 503 response — chưa cấu hình dịch vụ gửi email xác thực (cấu hình thiếu giống nhau cho mọi tài khoản)
 {
   "error": {
     "code": "NOTIFICATION_UNAVAILABLE",

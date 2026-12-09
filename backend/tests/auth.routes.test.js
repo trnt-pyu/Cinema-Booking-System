@@ -72,7 +72,7 @@ describe('authentication API contract', () => {
     expect(sendMail).toHaveBeenCalledTimes(3);
     expect(sendMail.mock.calls[2][0].text).toMatch(/đã có tài khoản/);
   });
-  it.each(['missing', 'failure'])('rolls back registration when SMTP is %s', async (scenario) => {
+  it.each(['missing', 'failure'])('rolls back registration when SMTP is %s (503 only when unconfigured)', async (scenario) => {
     vi.stubEnv('SMTP_HOST', scenario === 'missing' ? '' : 'smtp.test');
     vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
     vi.stubEnv('AUTH_JWT_SECRET', 'test-secret');
@@ -93,13 +93,13 @@ describe('authentication API contract', () => {
     };
     const response = await request(createApp({ database })).post('/api/v1/auth/register')
       .send({ email: 'customer@example.com', password: 'Password1' });
-    expect(response.status).toBe(503);
-    expect(response.body.error.code).toBe('NOTIFICATION_UNAVAILABLE');
+    expect(response.status).toBe(scenario === 'missing' ? 503 : 202);
+    if (scenario === 'missing') expect(response.body.error.code).toBe('NOTIFICATION_UNAVAILABLE');
     expect(saved).toEqual({ users: [], email_verification_tokens: [] });
     expect(sendMail).toHaveBeenCalledTimes(scenario === 'failure' ? 1 : 0);
   });
 
-  it.each([true, false])('returns the same SMTP failure and preserves registration state (verified=%s)', async (verified) => {
+  it.each([true, false])('answers 202 on SMTP failure and preserves registration state (verified=%s)', async (verified) => {
     vi.stubEnv('SMTP_HOST', 'smtp.test');
     vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
     vi.stubEnv('AUTH_JWT_SECRET', 'test-secret');
@@ -110,8 +110,7 @@ describe('authentication API contract', () => {
     const response = await request(createApp({ database })).post('/api/v1/auth/register')
       .send({ email: 'customer@example.com', password: 'Password1' });
 
-    expect(response.status).toBe(503);
-    expect(response.body.error.code).toBe('NOTIFICATION_UNAVAILABLE');
+    expect(response.status).toBe(202);
     expect(state.user.password_hash).toBe('original-hash');
     expect(state.tokens).toEqual(tokens);
     expect(sendMail).toHaveBeenCalledOnce();

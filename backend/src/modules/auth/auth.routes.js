@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireTrustedOrigin } from './auth.cookie.js';
 import { createAuthController } from './auth.controller.js';
 import { createAuthService } from './auth.service.js';
+import { logger, safeErrorMetadata } from '../../config/security-logger.js';
 import { createAccountExistsNoticeSender, createVerificationCodeSender } from '../notification/email.sender.js';
 
 export const authRouter = Router();
@@ -13,6 +14,7 @@ export function getAuthService(req) {
       ...(req.app.locals.jwtSecret !== undefined ? { jwtSecret: req.app.locals.jwtSecret } : {}),
       sendVerificationCode: createVerificationCodeSender(),
       sendAccountExistsNotice: createAccountExistsNoticeSender(),
+      onDeliveryFailure: (error) => logger.error({ event: 'verification_delivery_failed', ...safeErrorMetadata(error) }, 'verification email delivery failed'),
     });
   }
   return req.app.locals.authService;

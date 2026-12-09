@@ -181,6 +181,8 @@ paths:
         khi gửi mã mới, tối đa 3 mã mỗi 15 phút. Email đã xác thực nhận thông báo và tài khoản không đổi.
         Tài khoản Staff, Manager hoặc Admin chưa xác thực do Admin tạo vẫn nhận phản hồi 202 khi đăng ký lại,
         nhưng mật khẩu và mã xác thực giữ nguyên, và không có email nào được gửi.
+        Khi SMTP đã cấu hình nhưng đang lỗi, mọi nhóm tài khoản vẫn nhận 202 (email mới được rollback, tài khoản có sẵn không đổi);
+        503 chỉ trả khi chưa cấu hình SMTP.
       security: []
       requestBody:
         required: true

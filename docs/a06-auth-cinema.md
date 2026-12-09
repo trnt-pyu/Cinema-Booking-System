@@ -6,7 +6,7 @@
 - `/account/bookings` (lịch sử đặt vé) và `/account/bookings/:referenceCode` (chi tiết đặt vé) chỉ dành cho khách hàng đã đăng nhập.
 - `/cinemas` mở cho khách và khách hàng, chỉ xem danh sách cụm rạp, tìm theo tên hoặc địa chỉ và phân trang. Mỗi cụm rạp có liên kết đến `/movies?cinemaId=<uuid>`.
 - `/admin` yêu cầu admin/manager/staff; `/admin/cinemas`, `/admin/rooms` và `/admin/users` chỉ dành cho admin. Các trang Role B cũng được giới hạn theo vai trò của chúng. Backend vẫn là nơi thực thi phân quyền.
-- Màn hình quản lý dùng API Cinema/Room/Seat của A-05 (#72). Đăng ký cần SMTP sender A-03 (`SMTP_HOST`/`SMTP_FROM`), nếu thiếu trả `503 NOTIFICATION_UNAVAILABLE`.
+- Màn hình quản lý dùng API Cinema/Room/Seat của A-05 (#72). Đăng ký cần SMTP sender A-03 (`SMTP_HOST`/`SMTP_FROM`), nếu thiếu trả `503 NOTIFICATION_UNAVAILABLE`; nếu đã cấu hình mà SMTP lỗi lúc chạy, đăng ký công khai vẫn trả `202` (xem mục #110 bên dưới).
 - `GET /users/me` trả hồ sơ từ database cho người dùng trong access token, không trả password hash. Staff/Manager nhận thêm `cinemaIds`; `cinemaId` chỉ có giá trị khi đúng một rạp. Response có `Cache-Control: no-store`.
 - `PATCH /users/me` ngoài phạm vi, chưa triển khai.
 
@@ -30,7 +30,7 @@ Nhóm ưu tiên bảo mật hơn việc báo "email trùng" ở màn hình đăn
 - `POST /auth/register` luôn trả `202` cùng nội dung, kể cả khi email đã có tài khoản; không có `userId`.
 - Email chưa xác thực (role `customer`): **thay mật khẩu** bằng mật khẩu của yêu cầu mới, vô hiệu mã cũ chưa dùng rồi gửi mã mới. Tài khoản `staff`, `manager`, `admin` chưa xác thực (do Admin tạo) không bao giờ bị đổi mật khẩu hay mã qua đăng ký công khai; response vẫn là `202` như cũ.
 - Email đã xác thực: gửi email thông báo "đã có tài khoản"; không tạo gì, không đổi mật khẩu.
-- Lỗi gửi email trả cùng `503 NOTIFICATION_UNAVAILABLE` ở mọi trường hợp. Admin tạo Staff vẫn nhận `409` (đã xác thực quyền Admin).
+- Khi SMTP đã cấu hình nhưng đang lỗi, đăng ký công khai vẫn trả `202` cho mọi nhóm tài khoản: email mới được rollback, tài khoản có sẵn giữ nguyên mật khẩu và mã, lỗi được ghi log `verification_delivery_failed` phía server. Nhờ vậy mã trạng thái không lộ việc có thử gửi mail hay không. Hệ quả: người dùng thật không biết mail chưa gửi được. Chưa cấu hình SMTP thì `503 NOTIFICATION_UNAVAILABLE` cho mọi tài khoản. Admin tạo Staff vẫn nhận `409` hoặc `503` (đã xác thực quyền Admin).
 - Chưa làm: cân bằng thời gian phản hồi giữa hai trường hợp (cả hai đều chờ gửi SMTP đồng bộ nên gần nhau, chưa đo).
 - Giới hạn gửi mã: mỗi email được cấp tối đa 3 mã mỗi 15 phút (quá giới hạn vẫn trả `202`, không gửi mã, không đổi mật khẩu), cộng với rate limit 5 lần mỗi 15 phút theo IP của D-09.
 
