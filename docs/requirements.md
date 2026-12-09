@@ -209,7 +209,7 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
 
 ## 9. Trạng thái hiện tại (cập nhật theo hiện trạng `main` & các PR đang mở)
 
-- **Đã hợp nhất trên `main`** (đối chiếu trạng thái PR trên GitHub ngày 2026-12-07, `main` `52cf695`):
+- **Đã hợp nhất trên `main`** (đối chiếu trạng thái PR trên GitHub ngày 2026-12-09, `main` `2a1ae2a`):
   - Tài liệu thiết kế S-02: [`docs/decisions.md`](decisions.md), [`docs/api-contract.md`](api-contract.md), [`docs/openapi.yaml`](openapi.yaml) và [`docs/database.md`](database.md).
   - Các module Auth, Cinema/Rooms/Seats (`A-01`..`A-06`), Movie/Showtime/Pricing/Reports & Layouts (`B-01`..`B-09`), Booking Schema/Cancellation Intents & SeatMap Foundation (`C-01`, `C-02`), Ticket Lookup OTP (`D-06`, PR `#85`), và hạ tầng Docker/CI (`D-01`..`D-04`).
   - **A-07 (PR `#91`):** Quản lý người dùng & live cinema-scoped RBAC nhiều rạp từ `staff_assignments` (`cinemaIds`); `auth.middleware.js` đọc `staff_assignments`.
@@ -220,15 +220,16 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
   - **C-08 (PR `#129`, đã merge 2026-12-06):** API lịch sử đặt vé (`GET /api/v1/bookings/me`) và quản trị booking.
   - **D-12 Phase 1 (PR `#135`), B-10 (PR `#134`), sửa bộ lọc rạp (PR `#131`), A-12 (PR `#125`), A-14 (PR `#137`), A-15 (PR `#138`):** đã merge 2026-12-06.
   - **Kiểm thử và phiên Role A (đã merge 2026-12-06):** S-03 (PR `#112`), S-05 IDOR (PR `#113`), khôi phục phiên sau tải lại (PR `#124`), A-13 Flow 02 và so khớp OpenAPI (PR `#136`).
-  - **D-11 Notification (PR `#141`, `#145`), D-12 Phase 2 (PR `#144`), D-08 SSR Preview (PR `#142`), CI (PR `#146` Compose smoke chạy thủ công, `#149` ghim Actions, `#150` Dependabot), sửa test admin (PR `#148`):** đã merge 2026-12-06 đến 2026-12-07.
+  - **D-11 Notification (PR `#141`, `#145`), D-12 Phase 2 (PR `#144`), D-08 SSR Preview (PR `#142`), CI (PR `#146` Compose smoke chạy thủ công, `#149` ghim Actions, `#150` Dependabot, `#152`–`#154` Dependabot bump Actions), sửa test admin (PR `#148`):** đã merge 2026-12-06 đến 2026-12-07.
+  - **A-11 giao diện lịch sử đặt vé (PR `#147`):** đã merge 2026-12-09 (`2a1ae2a`).
   - **D-09 (PR `#98`, đã merge vào `main` `ebeccc8`):** Structured logging/redaction, CORS/rate-limiting và quy ước internal HMAC; C-06 callback đã tích hợp HMAC raw-body, timestamp 300 giây, Event ID và PostgreSQL replay receipt. Nghiệm thu tích hợp và cloud vẫn thuộc D-10/D-12.
   - **Sửa hợp đồng Ticket (PR `#126`, đã merge):** xử lý lỗi trùng UUID và chuyển trạng thái không hợp lệ ở module Ticket.
 - **Đang là PR mở, chờ cross-review & tích hợp vào `main`:**
   - **D-10 (PR `#99`):** E2E testing.
-  - **Các PR mở khác (không thuộc danh sách gốc):** A-11 giao diện lịch sử đặt vé (PR `#147`), A-09/Flow 02 (PR `#132`, `#133`), C-10 hủy đặt vé (PR `#143`), D-08/D-11/D-12 tiếp theo (PR `#151`, `#155`, `#156`).
+  - **Các PR mở khác (không thuộc danh sách gốc):** A-09/Flow 02 (PR `#132`, `#133`), C-10 hủy đặt vé (PR `#143`), D-08/D-11/D-12 tiếp theo (PR `#151`, `#155`, `#156`).
 - **Chưa hoàn tất / Chờ nghiệm thu cuối:**
-  - Hợp nhất các PR còn mở (`D-10`, `D-12` Phase 3, `D-11`, `A-11`, `C-10`) và nghiệm thu E2E toàn luồng (`D-10` / PR `#99`) trên Docker Compose & cloud staging.
-  - Giao diện lịch sử đặt vé của Customer (A-11, PR `#147`) chưa có trên `main`; API `GET /api/v1/bookings/me` đã có.
+  - Hợp nhất các PR còn mở (`D-10`, `D-12` Phase 3, `D-11`, `C-10`) và nghiệm thu E2E toàn luồng (`D-10` / PR `#99`) trên Docker Compose & cloud staging.
+  - Giao diện lịch sử đặt vé của Customer (A-11, PR `#147`) đã có trên `main`; chưa chạy trên trình duyệt với API thật.
 
 ## 10. Nội dung đã chốt & các mục còn chờ xác nhận
 

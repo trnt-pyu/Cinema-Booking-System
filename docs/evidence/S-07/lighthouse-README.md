@@ -20,4 +20,4 @@ Mục tiêu của đề bài (Performance từ 80) đạt.
 - Một lần đo đầu bị loại vì `node_modules` cũ làm chunk chính lên 555 kB (bản sạch là 345.55 kB, khớp A-10); các số trên đều từ bản build sạch.
 - Chỉ trang chủ. Các trang khác chưa đo.
 
-**Sau mốc đo:** bản sửa tương phản đã merge ở PR #137 (chưa đo lại Lighthouse). File JSON đã bỏ `details` của `screenshot-thumbnails`/`final-screenshot`; điểm và số liệu giữ nguyên.
+**Sau mốc đo:** bản sửa tương phản đã merge ở PR #137 (chưa đo lại Lighthouse). File JSON đã bỏ `details` của `screenshot-thumbnails`, `final-screenshot` và `full-page-screenshot`; điểm và số liệu giữ nguyên.
