@@ -3,11 +3,18 @@
 ## Phạm vi và tuyến
 
 - Public: `/register`, `/verify-email`, `/login`; `/profile` yêu cầu đăng nhập.
+- `/account/bookings` (lịch sử đặt vé) và `/account/bookings/:referenceCode` (chi tiết đặt vé) chỉ dành cho khách hàng đã đăng nhập.
 - `/cinemas` mở cho khách và khách hàng, chỉ xem danh sách cụm rạp, tìm theo tên hoặc địa chỉ và phân trang. Mỗi cụm rạp có liên kết đến `/movies?cinemaId=<uuid>`.
 - `/admin` yêu cầu admin/manager/staff; `/admin/cinemas`, `/admin/rooms` và `/admin/users` chỉ dành cho admin. Các trang Role B cũng được giới hạn theo vai trò của chúng. Backend vẫn là nơi thực thi phân quyền.
 - Màn hình quản lý dùng API Cinema/Room/Seat của A-05 (#72). Đăng ký cần SMTP sender A-03 (`SMTP_HOST`/`SMTP_FROM`), nếu thiếu trả `503 NOTIFICATION_UNAVAILABLE`.
 - `GET /users/me` trả hồ sơ từ database cho người dùng trong access token, không trả password hash. Staff/Manager nhận thêm `cinemaIds`; `cinemaId` chỉ có giá trị khi đúng một rạp. Response có `Cache-Control: no-store`.
 - `PATCH /users/me` ngoài phạm vi, chưa triển khai.
+
+## Khoảng trống hợp đồng cho C-08
+
+- C-08 (#129, đã merge) đã thêm route `GET /api/v1/bookings/me` và `GET /api/v1/bookings/:referenceCode` cùng schema, tham số lọc và phân trang trong OpenAPI. Khoảng trống còn lại: API không trả `holdExpiresAt` nên đơn chờ thanh toán không hiện hạn giữ chỗ.
+- Giao diện đọc `showtime.{movieTitle, cinemaName, roomName, startsAt}`, `seats[].label` và `items` (combo); `normalizeBooking` đọc cả dạng này. Quyết định (2026-12-06): trang khách hàng giữ ở `/account/bookings`; route `/bookings/history` của #129 không dùng. Chưa chạy trình duyệt với API thật (cùng nghiệm thu D-10).
+- Thao tác hủy phụ thuộc C-10 (#120). Truy cập vé điện tử phụ thuộc hợp đồng D-05/D-06.
 
 ## Quản lý tài khoản và phân quyền (A-07)
 
