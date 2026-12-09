@@ -9,7 +9,7 @@ import pg from 'pg';
 import knex from 'knex';
 import { coreTables, paymentTables, migrationTables, corePaymentRead } from './d12-db-ownership.mjs';
 const root = fileURLToPath(new URL('../',import.meta.url));
-const report = { scope: 'fresh disposable CI database only', checks: [], suites: [], result: 'FAIL' };
+const report = { scope: 'fresh disposable CI database only', checks: [], suites: [], knownBlockers: [], result: 'FAIL' };
 const dir = path.join(root,'d12-role-evidence');
 const names={migrator:'d12_migrator',core:'d12_core_runtime',payment:'d12_payment_runtime'};
 const ident = s => {
@@ -79,8 +79,14 @@ try{
   await admin.query('BEGIN');
   try{
     for(const [kind,name] of Object.entries(names)){
-      // Password is internally generated 64-hex, never caller input or logs.
-      await admin.query('CREATE ROLE '+ident(name)+" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD '"+credentials[kind].password+"'");
+      // CREATE ROLE cannot use a bind parameter for PASSWORD. Only internally
+      // generated 64-character lowercase hex is allowed in this SQL literal.
+      // Never replace this source with caller input; do not log the SQL/password.
+      const password = credentials[kind].password;
+      if (typeof password !== 'string' || !/^[0-9a-f]{64}$/.test(password)) {
+        throw new Error('Invalid generated role password format');
+      }
+      await admin.query('CREATE ROLE '+ident(name)+" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD '"+password+"'");
     }
     await admin.query('ALTER DATABASE cinema_test OWNER TO '+ident(names.migrator));
     await admin.query('REVOKE ALL ON DATABASE cinema_test FROM PUBLIC');
@@ -175,16 +181,20 @@ try{
   await deny(payment,"UPDATE public.users SET role='admin' WHERE false");
   await deny(payment,"UPDATE public.bookings SET status='confirmed' WHERE false");
   await deny(payment,"UPDATE public.tickets SET status='valid' WHERE false");
-  // Deliberately demonstrate the CURRENT cancellation lock incompatibility.
-  // A successful lock would mean the boundary was weakened.
+  // Known C10 deployment blocker, NOT a passing cancellation business test.
+  // A successful lock would mean the boundary was weakened. Change this
+  // assertion deliberately with the reviewed C10 ownership redesign; never
+  // remove the lock or expand Core grants simply to make the suite green.
   await deny(core,"SELECT id,status FROM public.payments WHERE false FOR UPDATE");
+  report.knownBlockers.push({ id: 'C10_PAYMENT_ROW_LOCK', status: 'BLOCKED', expectedSqlstate: '42501', deploymentBlocked: true });
   for(const seq of sequences)for(const c of [core,payment])await deny(c,"SELECT nextval('public."+seq+"')");
   await core.query('SELECT p.booking_id,p.status,o.status FROM public.payments p LEFT JOIN public.payment_confirmation_outbox o ON o.payment_id=p.id ORDER BY p.created_at,p.id');
   await payment.query('SELECT * FROM public.payments');
   await migrator.raw('CREATE TABLE public.d12_future_table(id integer)');
   try{for(const c of [core,payment])await deny(c,'SELECT * FROM public.d12_future_table')}finally{await migrator.raw('DROP TABLE public.d12_future_table')}
   note('Actual cross-role SQL denied (42501); history projection works; new tables fail closed');
-  note('Cancellation FOR UPDATE blocked as expected; deployment requires C10 redesign/review');
+  console.log('KNOWN BLOCKER C10_PAYMENT_ROW_LOCK: expected 42501; restricted deployment blocked pending reviewed C10 redesign');
+  note('Cancellation lock denial verified (privilege boundary only; not C10 acceptance)');
   stage = 'business regression';
   // Separate fixture owner and actual runtime connections. Do not pass bootstrap credentials to children.
   const env={...process.env,TEST_DATABASE_URL:credentials.migrator.url,D12_CORE_TEST_URL:credentials.core.url,D12_PAYMENT_TEST_URL:credentials.payment.url};

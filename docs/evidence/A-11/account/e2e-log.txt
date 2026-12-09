@@ -1,0 +1,19 @@
+PASS  desktop nav shows "Vé của tôi" for a customer
+PASS  profile has "Lịch sử đặt vé" link
+PASS  list shows 3 cards with detail links
+PASS  only the confirmed booking has the success style  -> 1
+PASS  hostile title is literal text, no alert
+PASS  no horizontal overflow at 360px with a long unbroken title  -> 360/360
+PASS  Tab reaches the status filter, detail links and pagination  -> A:Admin | BUTTON:Mở menu | SELECT:Tất cảĐang chờ tha | A:Xem chi tiết | A:Xem chi tiết | A:Xem chi tiết | BUTTON:Sau | A:Phim đang chiếu | A:Phim sắp chiếu | A:Hệ thống cụm rạp | A:Tra cứu vé đặt | BODY:Chuyển tới nội dun | A:Chuyển tới nội dun | A:CinemaBookingHệ Th
+PASS  filter sends status to the API
+PASS  next page requests page=2 with the filter kept
+PASS  pending detail is not styled as success
+PASS  e-ticket shows "Chưa khả dụng", no QR/img, no cancel button
+PASS  back link keeps page and status  -> http://localhost:5173/account/bookings?page=2&status=pending
+PASS  refund_pending shows a refund note and no success style
+PASS  unknown reference shows the generic not-found state
+PASS  storage holds only the session UUID  -> {"s":["cinema.session-user-id"],"l":[]}
+PASS  reloading /account/bookings keeps the session
+PASS  a guest is redirected to /login
+
+17/17 checks passed
