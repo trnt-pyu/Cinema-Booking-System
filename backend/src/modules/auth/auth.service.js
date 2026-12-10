@@ -39,6 +39,9 @@ async function verifyPassword(password, storedHash) {
   return expected.length === derivedKey.length && crypto.timingSafeEqual(expected, derivedKey);
 }
 
+// #140: wrong codes are counted on the account's newest live code; this many voids it (user must request a new one).
+const MAX_VERIFICATION_ATTEMPTS = 5;
+
 async function createAccessToken(user, secret) {
   if (!secret) throw new Error('AUTH_JWT_SECRET is not configured');
   return new SignJWT({
@@ -259,7 +262,22 @@ export function createAuthService(database, options = {}) {
           .where('expires_at', '>', new Date())
           .orderBy('created_at', 'desc')
           .first();
-        if (!token || !(await verifyPassword(password, user.password_hash))) return false;
+        if (!token) {
+          // Counted under the user row lock taken above, so parallel guesses cannot skip the limit.
+          const newest = await trx('email_verification_tokens')
+            .where({ user_id: user.id, used: false })
+            .where('expires_at', '>', new Date())
+            .orderBy('created_at', 'desc')
+            .first('id');
+          if (newest) {
+            await trx('email_verification_tokens').where({ id: newest.id }).update({
+              failed_attempts: trx.raw('failed_attempts + 1'),
+              used: trx.raw('failed_attempts + 1 >= ?', [MAX_VERIFICATION_ATTEMPTS]),
+            });
+          }
+          return false;
+        }
+        if (!(await verifyPassword(password, user.password_hash))) return false;
         const count = await trx('email_verification_tokens')
           .where({ id: token.id, used: false })
           .update({ used: true });

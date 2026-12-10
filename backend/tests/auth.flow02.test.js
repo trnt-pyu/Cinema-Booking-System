@@ -23,7 +23,14 @@ function memoryDatabase() {
       first: async () => tables[name].find((row) => matches(row, filters)),
       update: async (values) => {
         const rows = tables[name].filter((row) => matches(row, filters));
-        rows.forEach((row) => Object.assign(row, values));
+        rows.forEach((row) => {
+          const next = Object.fromEntries(Object.entries(values).map(([key, value]) => {
+            if (value?.raw === 'failed_attempts + 1') return [key, (row.failed_attempts ?? 0) + 1];
+            if (value?.raw === 'failed_attempts + 1 >= ?') return [key, (row.failed_attempts ?? 0) + 1 >= value.bindings[0]];
+            return [key, value];
+          }));
+          Object.assign(row, next);
+        });
         return rows.length;
       },
       insert(values) {
@@ -37,7 +44,11 @@ function memoryDatabase() {
     return builder;
   }
   const database = (name) => query(name);
-  database.transaction = async (callback) => callback((name) => query(name));
+  database.transaction = async (callback) => {
+    const trx = (name) => query(name);
+    trx.raw = (raw, bindings) => ({ raw, bindings });
+    return callback(trx);
+  };
   return { database, tables };
 }
 
@@ -63,6 +74,26 @@ describe('Flow 02: verify email', () => {
     expect(tables.users[0].email_verified).toBe(false);
     expect(tables.email_verification_tokens[0].used).toBe(false);
     await expect(service.verifyEmail({ email: EMAIL, password: PASSWORD, code })).resolves.toEqual({ email: EMAIL, emailVerified: true });
+  });
+
+  it('voids the live code after 5 wrong attempts, even for the right code, and counts only wrong codes (#140)', async () => {
+    const { service, tables, code } = await registered();
+    const wrong = code === '000000' ? '111111' : '000000';
+
+    // A correct code with a wrong password is not a guess at the code, so it does not count.
+    await expect(service.verifyEmail({ email: EMAIL, password: 'Wrong-Passw0rd!', code })).resolves.toEqual({ error: 'INVALID_CODE' });
+    expect(tables.email_verification_tokens[0].failed_attempts ?? 0).toBe(0);
+
+    for (let i = 1; i <= 4; i += 1) {
+      await expect(service.verifyEmail({ email: EMAIL, password: PASSWORD, code: wrong })).resolves.toEqual({ error: 'INVALID_CODE' });
+      expect(tables.email_verification_tokens[0]).toMatchObject({ failed_attempts: i, used: false });
+    }
+    await expect(service.verifyEmail({ email: EMAIL, password: PASSWORD, code: wrong })).resolves.toEqual({ error: 'INVALID_CODE' });
+    expect(tables.email_verification_tokens[0]).toMatchObject({ failed_attempts: 5, used: true });
+
+    // The right code no longer works: same error, the user must request a new code.
+    await expect(service.verifyEmail({ email: EMAIL, password: PASSWORD, code })).resolves.toEqual({ error: 'INVALID_CODE' });
+    expect(tables.users[0].email_verified).toBe(false);
   });
 
   it('rejects an expired code', async () => {
