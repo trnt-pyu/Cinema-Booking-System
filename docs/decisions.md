@@ -228,7 +228,7 @@ Hệ thống chính thức chốt phân chia 3 dịch vụ Express độc lập:
 - **Thông số JWT & Session:**
   - **Access Token TTL:** 15 phút (chứa `userId`, `role`, `authVersion`; claim `cinemaId` là tương thích cũ, không cấp phạm vi rạp). Phân công rạp được lấy từ database ở mỗi protected request.
   - **Refresh Token TTL:** 7 ngày (lưu trong DB với cơ chế Refresh Token Rotation; thu hồi token cũ ngay khi sinh token mới).
-- **Logout:** Xác thực bằng cookie `HttpOnly` (`cinema_refresh`), header `X-Session-User` và `Origin`/`Referer` khớp `FRONTEND_ORIGIN`, không yêu cầu Bearer Access Token; được khai báo public trong contract và OpenAPI.
+- **Logout:** Xác thực bằng cookie `HttpOnly` (`cinema_refresh`), header `X-Session-User` và `Origin` khớp chính xác `FRONTEND_ORIGIN`, không yêu cầu Bearer Access Token; được khai báo public trong contract và OpenAPI.
 - **Email verification code:** Chỉ lưu HMAC-SHA256 của mã (`code_hash`) với pepper cấu hình qua `AUTH_VERIFICATION_PEPPER`; mã gốc chỉ gửi cho người dùng. Nếu chưa cấu hình bộ gửi email (`sendVerificationCode`), đăng ký trả `503 NOTIFICATION_UNAVAILABLE` thay vì tạo tài khoản mà không gửi mã. Khi sender đã cấu hình nhưng SMTP lỗi lúc chạy, đăng ký công khai trả `202` cho mọi nhóm tài khoản (#110, quyết định 2026-12-09, theo yêu cầu Role D): không gửi mail giả cho tài khoản privileged hay hết quota, không nới rate limit; đổi lại người dùng thật không thấy lỗi gửi mail nên lỗi được ghi log `verification_delivery_failed`.
 
 ---
@@ -306,3 +306,7 @@ Một Issue phát triển chỉ được chuyển sang **Done** khi đáp ứng 
 ### A-16 user JWT secret length
 
 Require at least 32 UTF-8 bytes for user JWT signing and verification at runtime, including Payment. Explicitly configured invalid keys do not fall back to environment values. This is independent of internal Ed25519 service authentication; deployment must provide a separate real secret. Production and integration evidence remains pending.
+
+### A-16 refresh cookie origin policy
+
+Cookie endpoints require an exact Origin; Referer alone is insufficient and returns 403. Production requires an explicitly configured HTTPS frontend origin for cookie endpoints and returns 503 `AUTH_NOT_CONFIGURED` otherwise, even with the local staging override or forwarded headers. Local HTTP is supported in non-production. This is a local implementation decision; browser, production HTTPS, PostgreSQL, real SMTP and CI evidence remain pending. Password-change and account-lock flows do not exist here and must revoke sessions if introduced.

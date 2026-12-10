@@ -15,7 +15,7 @@
 | Refresh token | Chuỗi ngẫu nhiên, chỉ lưu hash; cookie `HttpOnly`, `SameSite=Strict`, `Secure` khi `FRONTEND_ORIGIN` là https; hết hạn 7 ngày; **xoay vòng** mỗi lần dùng | `auth.cookie.test.js`, `auth.rollback-check.mjs`, `auth.security-check.mjs` |
 | Phát hiện dùng lại refresh token | Token đã bị thu hồi mà vẫn được gửi lại thì thu hồi cả chuỗi con cháu; chuỗi đăng nhập khác không bị ảnh hưởng | `auth.security-check.mjs` |
 | Ràng buộc phiên với tài khoản | `X-Session-User` phải khớp chủ của refresh token, sai thì 401 và không thu hồi cookie của người khác | `auth.security-check.mjs`, `auth.cookie.test.js` |
-| CSRF và CORS | Login, refresh, logout yêu cầu `Origin`/`Referer` khớp `FRONTEND_ORIGIN`; CORS chỉ cấp cho origin đó kèm credentials | `auth.cors.test.js`, `auth.cookie.test.js` |
+| CSRF và CORS | Login, refresh, logout yêu cầu `Origin` khớp chính xác `FRONTEND_ORIGIN` (thiếu Origin bị từ chối); CORS chỉ cấp cho origin đó kèm credentials | `auth.cors.test.js`, `auth.cookie.test.js` |
 | Mã xác thực email | 6 chữ số do `crypto.randomInt`, hiệu lực 15 phút, dùng một lần; chỉ lưu HMAC-SHA256 với pepper | `auth.service.test.js`; `auth.flow02.test.js` (nhánh `test/A-13-flow02-unit`, chưa có PR) |
 | Giới hạn tốc độ | Theo IP: đăng nhập 30 lần, đăng ký 5 lần, xác thực email 10 lần trong 15 phút; mọi API 600 lần mỗi phút; quá tải trả 429 hoặc 503 | `d09-integration.test.js` (Role D) |
 | Phân quyền theo vai trò và rạp | Middleware đọc `staff_assignments` thật ở mỗi request; Manager/Staff không vượt rạp được phân công; Admin không tự hạ quyền, luôn còn ít nhất một Admin | `a07.rbac-check.mjs`, `a07.scope-check.mjs`, `ticket.checkin-check.mjs`; IDOR rộng hơn ở PR #113 |
@@ -38,7 +38,7 @@ Mức độ do tác giả tự đánh giá cho một ứng dụng đồ án; ch�
 | 6 | **Đăng xuất không vô hiệu access token đang còn hạn** (tối đa 15 phút); chỉ đổi role hoặc đặt lại mật khẩu mới tăng `authorization_version` | Thấp | Chấp nhận có chủ đích; ghi trong testing.md §8.5 |
 | 7 | **Chưa có chức năng quên mật khẩu**; mật khẩu trên 128 ký tự đăng ký trước giới hạn sẽ không đăng nhập được | Thấp | Có bản sửa ở PR #133. Chưa merge |
 | 8 | **Khóa ký JWT, mã xác thực và mã đặt lại dùng chung bí mật cấu hình** (`AUTH_JWT_SECRET`, pepper); lộ một khóa ảnh hưởng nhiều thứ | Thấp | Chưa tách khóa; cần quản lý secret đúng ở staging và production |
-| 9 | **`Secure` của cookie chỉ bật khi `FRONTEND_ORIGIN` là https**; chưa kiểm chứng trên HTTPS thật | Chưa xác minh | Role D kiểm tra trên staging trước khi đóng #111 |
+| 9 | **`Secure` của cookie chỉ bật khi `FRONTEND_ORIGIN` là https**; chưa kiểm chứng trên HTTPS thật | Chưa xác minh | Đã bổ sung fail-closed ở A-16 bên dưới; Role D vẫn cần kiểm tra HTTPS thật trên staging trước khi đóng #111 |
 
 ## 3. Chưa kiểm tra
 
@@ -58,3 +58,9 @@ Mức độ do tác giả tự đánh giá cho một ứng dụng đồ án; ch�
 ## A-16 JWT configuration (local work)
 
 User access-token issuance, Core verification and Payment verification reject an `AUTH_JWT_SECRET` shorter than 32 UTF-8 bytes at runtime, returning `AUTH_NOT_CONFIGURED` on protected paths. This does not change internal service-token authentication. Existing signature, algorithm, issuer, audience and expiry checks remain in place. Production browser, SMTP, CI, and PostgreSQL evidence have not been run for this change. The other A-16 acceptance gates remain open.
+
+## A-16 refresh cookie and origin (local work)
+
+The existing 48-byte random refresh tokens are stored as SHA-256 hashes; rotation marks the old token revoked, and replay revokes its descendants while independent login chains remain valid. Logout revokes the presented active session; password reset revokes all user sessions. There is no authenticated password-change or account-lock feature in this tree, so those future flows must revoke sessions when introduced. Access tokens remain in memory; reload recovery stores only the user ID in sessionStorage.
+
+Login, refresh and logout now require an exact Origin, including when a trusted Referer is present. In production these endpoints fail closed with 503 `AUTH_NOT_CONFIGURED` for missing, invalid or HTTP frontend origin, including `STAGING_LOCAL`; forwarded headers cannot enable insecure cookies. Development HTTP remains supported. Production HTTPS cookies retain HttpOnly, Secure, SameSite=Strict and the auth path. CORS uses the exact configured origin and credentials. This changes the previous Referer-only behavior (403), and HTTP production cookie endpoints now return 503 rather than issuing insecure cookies. The existing production startup origin check remains in place. No browser, real SMTP, PostgreSQL or CI was run for this work; HTTPS deployment and proxy behavior still need independent verification.

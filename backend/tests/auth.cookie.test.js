@@ -3,8 +3,8 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 
 const origin = 'http://localhost:5173';
-function setup() {
-  const app = createApp();
+function setup(options) {
+  const app = createApp(options);
   const service = {
     login: vi.fn().mockResolvedValue({ accessToken: 'access', refreshToken: 'secret-refresh', expiresIn: 900, userId: '11111111-1111-4111-8111-111111111111' }),
     refresh: vi.fn().mockResolvedValue({ accessToken: 'next-access', refreshToken: 'next-refresh', expiresIn: 900, userId: '11111111-1111-4111-8111-111111111111' }),
@@ -32,7 +32,7 @@ describe('refresh cookie and CSRF protection', () => {
     expect(refresh.body.data).toEqual({ accessToken: 'next-access', expiresIn: 900, userId: '11111111-1111-4111-8111-111111111111' });
     const rotated = refresh.headers['set-cookie'][0];
     expect(rotated).toContain('next-refresh');
-    const logout = await request(app).post('/api/v1/auth/logout').set('Referer', `${origin}/profile`).set('Cookie', rotated.split(';')[0]).set('X-Session-User', '11111111-1111-4111-8111-111111111111');
+    const logout = await request(app).post('/api/v1/auth/logout').set('Origin', origin).set('Cookie', rotated.split(';')[0]).set('X-Session-User', '11111111-1111-4111-8111-111111111111');
     expect(logout.status).toBe(200);
     expect(service.logout).toHaveBeenCalledWith({ refreshToken: 'next-refresh', userId: '11111111-1111-4111-8111-111111111111' });
     expect(logout.headers['set-cookie'][0]).toContain('Expires=Thu, 01 Jan 1970');
@@ -49,6 +49,36 @@ describe('refresh cookie and CSRF protection', () => {
     expect(service.refresh).not.toHaveBeenCalled();
     expect(service.logout).not.toHaveBeenCalled();
   });
+  it.each(['/login', '/refresh', '/logout'])('rejects a missing Origin even with a trusted Referer for %s', async (path) => {
+    const { app, service } = setup();
+    const response = await request(app).post(`/api/v1/auth${path}`).set('Referer', `${origin}/profile`)
+      .send({ email: 'user@example.com', password: 'Password1' });
+    expect(response.status).toBe(403);
+    expect(service.login).not.toHaveBeenCalled();
+    expect(service.refresh).not.toHaveBeenCalled();
+    expect(service.logout).not.toHaveBeenCalled();
+  });
+  it('fails closed for production HTTP even when local staging and forwarded HTTPS headers are supplied', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('STAGING_LOCAL', 'true');
+    vi.stubEnv('FRONTEND_ORIGIN', origin);
+    const { app, service } = setup({ proxyEnv: { NODE_ENV: 'test', FRONTEND_ORIGIN: origin } });
+    const response = await request(app).post('/api/v1/auth/login').set('Origin', origin)
+      .set('X-Forwarded-Proto', 'https').send({ email: 'user@example.com', password: 'Password1' });
+    expect(response.status).toBe(503);
+    expect(response.body.error.code).toBe('AUTH_NOT_CONFIGURED');
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(service.login).not.toHaveBeenCalled();
+  });
+  it('sets a Secure cookie in production with a configured HTTPS origin', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('FRONTEND_ORIGIN', 'https://cinema.example');
+    const { app } = setup({ proxyEnv: { NODE_ENV: 'test', FRONTEND_ORIGIN: 'https://cinema.example' } });
+    const response = await request(app).post('/api/v1/auth/login').set('Origin', 'https://cinema.example')
+      .send({ email: 'user@example.com', password: 'Password1' });
+    expect(response.status).toBe(200);
+    expect(response.headers['set-cookie'][0]).toContain('Secure');
+  });
   it('clears an invalid session cookie but does not clear another account cookie', async () => {
     const { app, service } = setup();
     service.logout.mockResolvedValueOnce({ error: 'UNAUTHORIZED' }).mockResolvedValueOnce({ error: 'SESSION_MISMATCH' });
@@ -60,6 +90,13 @@ describe('refresh cookie and CSRF protection', () => {
     const mismatch = await call();
     expect(mismatch.status).toBe(401);
     expect(mismatch.headers['set-cookie']).toBeUndefined();
+  });
+  it.each(['cinema_refresh=first; cinema_refresh=second', 'cinema_refresh=%E0%A4%A'])('rejects duplicate or malformed cookies', async (cookie) => {
+    const { app, service } = setup();
+    const response = await request(app).post('/api/v1/auth/refresh').set('Origin', origin)
+      .set('Cookie', cookie).set('X-Session-User', '11111111-1111-4111-8111-111111111111');
+    expect(response.status).toBe(400);
+    expect(service.refresh).not.toHaveBeenCalled();
   });
   it('sets Secure for an HTTPS frontend and rejects body-only refresh tokens', async () => {
     vi.stubEnv('FRONTEND_ORIGIN', 'https://cinema.example');
