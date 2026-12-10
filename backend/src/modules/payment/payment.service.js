@@ -45,6 +45,13 @@ function assertUuid(value, code) {
   }
 }
 
+async function lockPaymentMutation(trx, paymentId) {
+  await trx.raw(
+    'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+    [`refund:${paymentId.toLowerCase()}`],
+  );
+}
+
 function toIso(value) {
   return value ? new Date(value).toISOString() : null;
 }
@@ -152,6 +159,7 @@ async function confirmWithCore(
 
 async function markSimulatedRefund(database, payment, reason, leaseToken) {
   return database.transaction(async (trx) => {
+    await lockPaymentMutation(trx, payment.id);
     const ownedLease = await trx('payment_confirmation_outbox')
       .where({ payment_id: payment.id, status: 'processing', lease_token: leaseToken })
       .forUpdate()
@@ -188,6 +196,7 @@ export async function reconcilePaymentConfirmation(
   { outboundHeaders } = {},
 ) {
   const lease = await database.transaction(async (trx) => {
+    await lockPaymentMutation(trx, paymentId);
     const now = await trx.select(trx.raw('clock_timestamp() as now')).first();
     const outbox = await trx('payment_confirmation_outbox')
       .where({ payment_id: paymentId })
@@ -235,19 +244,22 @@ export async function reconcilePaymentConfirmation(
       lease.eventId,
       outboundHeaders,
     );
-    await database('payment_confirmation_outbox')
-      .where({
-        payment_id: paymentId,
-        status: 'processing',
-        lease_token: lease.leaseToken,
-      })
-      .update({
-        status: 'completed',
-        lease_token: null,
-        last_error: null,
-        completed_at: database.fn.now(),
-        next_attempt_at: database.fn.now(),
-      });
+    await database.transaction(async (trx) => {
+      await lockPaymentMutation(trx, paymentId);
+      await trx('payment_confirmation_outbox')
+        .where({
+          payment_id: paymentId,
+          status: 'processing',
+          lease_token: lease.leaseToken,
+        })
+        .update({
+          status: 'completed',
+          lease_token: null,
+          last_error: null,
+          completed_at: trx.fn.now(),
+          next_attempt_at: trx.fn.now(),
+        });
+    });
   } catch (error) {
     if (
       lease.payment.status === 'succeeded'
@@ -264,20 +276,23 @@ export async function reconcilePaymentConfirmation(
       const delayMs = lease.attempts >= UNKNOWN_OUTCOME_BACKOFF_THRESHOLD
         ? UNKNOWN_OUTCOME_RETRY_MS
         : 5000;
-      await database('payment_confirmation_outbox')
-        .where({
-          payment_id: paymentId,
-          status: 'processing',
-          lease_token: lease.leaseToken,
-        })
-        .update({
-          status: 'pending',
-          lease_token: null,
-          last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
-          next_attempt_at: database.raw(
-            `clock_timestamp() + interval '${delayMs} milliseconds'`,
-          ),
-        });
+      await database.transaction(async (trx) => {
+        await lockPaymentMutation(trx, paymentId);
+        await trx('payment_confirmation_outbox')
+          .where({
+            payment_id: paymentId,
+            status: 'processing',
+            lease_token: lease.leaseToken,
+          })
+          .update({
+            status: 'pending',
+            lease_token: null,
+            last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
+            next_attempt_at: trx.raw(
+              `clock_timestamp() + interval '${delayMs} milliseconds'`,
+            ),
+          });
+      });
       throw error;
     }
   }
@@ -553,10 +568,7 @@ export async function processInternalRefund(database, {
   }
 
   const result = await database.transaction(async (trx) => {
-    await trx.raw(
-      'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-      [idempotencyKey],
-    );
+    await lockPaymentMutation(trx, paymentId);
     const existing = await trx('payment_refunds')
       .where({ refund_idempotency_key: idempotencyKey })
       .forUpdate()

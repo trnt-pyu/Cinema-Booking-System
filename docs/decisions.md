@@ -74,6 +74,9 @@ check-in; chưa có writer, API hay recovery cho trạng thái mới. FK Core �
 hiện vẫn được giữ cho luồng cũ, chưa có cutover hoặc backfill; không bật restricted
 C10 hay tạo intent `preparing` trước khi các service mới được triển khai đồng bộ.
 Rollback bị từ chối nếu có dữ liệu reservation hoặc intent mới cần bảo toàn.
+Payment hiện serialize refund, compensation và chuyển lease confirmation bằng cùng
+advisory transaction lock theo payment; không giữ lock qua HTTP. Reservation và
+fencing chưa được wiring nên thay đổi này chưa đáp ứng restricted C10.
 
 Mục tiêu là thay **mọi** truy cập Payment trực tiếp trong request, replay, finalize,
 notification và recovery của C-10; không dựa vào projection tạm thời của C-08.

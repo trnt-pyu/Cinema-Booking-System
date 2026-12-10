@@ -537,6 +537,89 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     assert.equal(replay.body.data.status, 'refunded');
   });
 
+  await t.test('confirmation leases and outcomes serialize with the refund lock without holding it over HTTP', async () => {
+    for (const phase of ['lease', 'completed', 'pending', 'compensation']) {
+      const bookingId = await createBooking();
+      const [payment] = await db('payments').insert({
+        booking_id: bookingId,
+        amount_vnd: 85000,
+        status: 'succeeded',
+      }).returning(['id']);
+      await db('payment_confirmation_outbox').insert({
+        payment_id: payment.id,
+        event_id: randomUUID(),
+        payload: { bookingId, paymentId: payment.id, status: 'succeeded' },
+      });
+
+      let held;
+      let notify;
+      const callbackEntered = new Promise((resolve) => { notify = resolve; });
+      async function holdRefundLock() {
+        held = await db.transaction();
+        await held.raw("SET LOCAL statement_timeout = '3s'");
+        await held.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`refund:${payment.id}`]);
+      }
+      if (phase === 'lease') await holdRefundLock();
+      const client = {
+        async confirmPayment() {
+          if (phase !== 'lease') await holdRefundLock();
+          notify();
+          if (phase === 'pending') {
+            throw new PaymentServiceError('CORE_CONFIRMATION_UNAVAILABLE', 'Synthetic outage', 503);
+          }
+          if (phase === 'compensation') {
+            throw new PaymentServiceError('BOOKING_HOLD_EXPIRED', 'Synthetic expiration', 409);
+          }
+          return { bookingId, status: 'confirmed' };
+        },
+      };
+      const operation = reconcilePaymentConfirmation(paymentDatabase, client, payment.id);
+      operation.catch(() => {});
+      try {
+        if (phase !== 'lease') {
+          await Promise.race([
+            callbackEntered,
+            operation.then(
+              () => { throw new Error('Confirmation completed before the callback acquired its lock'); },
+              (error) => { throw error; },
+            ),
+          ]);
+        }
+        const { rows: [{ pid }] } = await held.raw('SELECT pg_backend_pid() AS pid');
+        let waiting = false;
+        for (let attempt = 0; attempt < 100 && !waiting; attempt += 1) {
+          const result = await db.raw(`
+            SELECT EXISTS (
+              SELECT 1 FROM pg_locks holder
+              JOIN pg_locks waiter ON waiter.locktype = holder.locktype
+                AND waiter.database IS NOT DISTINCT FROM holder.database
+                AND waiter.classid = holder.classid AND waiter.objid = holder.objid
+                AND waiter.objsubid = holder.objsubid
+              WHERE holder.pid = ? AND holder.locktype = 'advisory'
+                AND holder.granted AND NOT waiter.granted
+            ) AS waiting
+          `, [pid]);
+          waiting = result.rows[0].waiting;
+          if (!waiting) await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.equal(waiting, true, `${phase} must wait for the per-payment lock`);
+      } finally {
+        if (held) await held.commit();
+      }
+      if (phase === 'pending' || phase === 'compensation') {
+        await assert.rejects(operation, (error) => error.code === (
+          phase === 'pending' ? 'CORE_CONFIRMATION_UNAVAILABLE' : 'BOOKING_HOLD_EXPIRED'
+        ));
+      } else {
+        await operation;
+      }
+      const outbox = await db('payment_confirmation_outbox').where({ payment_id: payment.id }).first();
+      assert.equal(outbox.status, {
+        lease: 'completed', completed: 'completed', pending: 'pending', compensation: 'refunded',
+      }[phase]);
+    }
+  });
+
   await t.test('durable reconciliation confirms a payment after a Core outage without client retry', async () => {
     unavailableCoreBookingId = unavailableBooking;
     let response;
