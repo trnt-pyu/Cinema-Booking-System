@@ -1,44 +1,29 @@
-import { randomUUID } from 'node:crypto';
-import { loadNotificationSender } from '../../security/service-token.js';
-import { createNotificationClient } from './notification-client.js';
 import { createTicketMailer } from './ticket.mailer.js';
 
 export function createCancellationNotifier({
-  baseUrl = process.env.D11_NOTIFICATION_URL,
-  apiKey = process.env.D11_INTERNAL_API_KEY,
-  hmacSecret = process.env.D11_INTERNAL_HMAC_SECRET,
-  identity,
-  fetchImpl = globalThis.fetch,
-  mailer = createTicketMailer(),
+  businessNotifications,
+  requestId,
+  env = process.env,
+  mailerFactory = createTicketMailer,
 } = {}) {
-  if (baseUrl) {
-    let sender = identity;
-    if (!sender) {
-      try {
-        sender = loadNotificationSender();
-      } catch {
-        return { configured: false };
-      }
-    }
-    try {
-      const client = createNotificationClient({
-        baseUrl,
-        apiKey,
-        hmacSecret,
-        identity: sender,
-        fetchImpl,
-      });
-      return {
-        configured: true,
-        sendCancellation: (payload, intentId) => client.sendCancellation(payload, {
-          eventId: intentId,
-          requestId: randomUUID(),
-        }),
-      };
-    } catch {
-      return { configured: false };
-    }
+  if (env.NOTIFICATION_SERVICE_URL) {
+    throw new Error('NOTIFICATION_SERVICE_URL is unsupported; configure D11_NOTIFICATION_URL');
   }
-  if (mailer.configured && typeof mailer.sendCancellation === 'function') return mailer;
-  return { configured: false };
+  if (businessNotifications) {
+    const adapter = businessNotifications.cancellationNotifier({ requestId });
+    return {
+      configured: true,
+      transport: 'rest',
+      sendCancellation: (payload, intentId) => adapter.sendCancellation({ ...payload, intentId }),
+    };
+  }
+
+  if (['D11_NOTIFICATION_URL', 'D11_INTERNAL_API_KEY', 'D11_INTERNAL_HMAC_SECRET'].some((name) => env[name])) {
+    throw new Error('Incomplete Core Notification configuration');
+  }
+  const mailer = mailerFactory(env);
+  if (!mailer.configured || typeof mailer.sendCancellation !== 'function') {
+    return { configured: false };
+  }
+  return { configured: true, transport: 'smtp', sendCancellation: (payload) => mailer.sendCancellation(payload) };
 }

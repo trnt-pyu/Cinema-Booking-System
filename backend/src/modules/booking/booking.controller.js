@@ -10,7 +10,7 @@ import {
   idempotencyKeySchema,
 } from './booking.schema.js';
 import { validationDetails } from '../../utils/validation.js';
-import { logModuleError } from '../../config/security-logger.js';
+import { logModuleError, outboundRequestIdHeaders } from '../../config/security-logger.js';
 import { createPaymentRefundClient } from './payment-refund.client.js';
 import { createCancellationProcessor } from './booking.cancellation.service.js';
 import { createCancellationNotifier } from '../notification/cancellation.notifier.js';
@@ -216,8 +216,10 @@ export async function cancelBookingHandler(req, res) {
     req.app.set('paymentRefundClient', refundClient);
   }
   const notifier = req.app.get('cancellationNotifier')
-    || createCancellationNotifier();
-  if (!req.app.get('cancellationNotifier')) req.app.set('cancellationNotifier', notifier);
+    || createCancellationNotifier({
+      businessNotifications: req.app.locals.businessNotifications,
+      requestId: outboundRequestIdHeaders(req)['X-Request-Id'],
+    });
 
   const input = {
     bookingId: parsedId.data.id,

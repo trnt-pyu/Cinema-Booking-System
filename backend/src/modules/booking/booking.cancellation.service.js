@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { BookingError } from './booking.service.js';
 import {
   createCancellationIntent,
@@ -11,10 +12,11 @@ import {
 } from '../ticket/ticket.lookup.service.js';
 import { CANCELLATION_INTENT_STATUS } from '../ticket/ticket.contract.js';
 import { PaymentRefundError } from './payment-refund.client.js';
+import { NotificationClientError } from '../notification/notification-client.js';
 import { logger, safeErrorMetadata } from '../../config/security-logger.js';
 
 const CANCELLATION_WINDOW_MS = 120 * 60 * 1000;
-const REFUND_RETRY_MS = 5000;
+const NOTIFICATION_MAX_ATTEMPTS = 5;
 
 const ticketErrorMap = {
   BOOKING_NOT_FOUND: [404, 'BOOKING_NOT_FOUND', 'Không tìm thấy booking.'],
@@ -188,8 +190,9 @@ async function markRefundPending(db, intentId, refundId = null) {
     .where({ id: intentId, status: CANCELLATION_INTENT_STATUS.REFUND_PENDING })
     .update({
       refund_id: refundId,
-      refund_reconcile_after: db.raw(`clock_timestamp() + interval '${REFUND_RETRY_MS} milliseconds'`),
-      refund_reconcile_attempts: db.raw('refund_reconcile_attempts + 1'),
+      refund_reconcile_after: db.raw(
+        "clock_timestamp() + LEAST(300, 10 * POWER(2, LEAST(refund_reconcile_attempts, 5))) * interval '1 second'",
+      ),
     });
 }
 
@@ -296,12 +299,14 @@ async function prepareCancellation(db, {
 
 export async function deliverCancellationNotification(db, notifier, intentId) {
   if (!notifier?.configured) return false;
+  const claimToken = randomUUID();
   const claim = await db.transaction(async (trx) => {
     const intent = await trx('booking_cancellation_intents as i')
       .join('bookings as b', 'b.id', 'i.booking_id')
       .leftJoin('users as u', 'u.id', 'b.user_id')
       .join('showtimes as st', 'st.id', 'b.showtime_id')
       .join('movies as m', 'm.id', 'st.movie_id')
+      .join('payments as p', 'p.id', 'i.payment_id')
       .where('i.id', intentId)
       .forUpdate('i')
       .first({
@@ -312,15 +317,48 @@ export async function deliverCancellationNotification(db, notifier, intentId) {
         guestEmail: 'b.guest_email',
         userEmail: 'u.email',
         movieTitle: 'm.title',
-        amountVnd: 'b.total_amount_vnd',
+        amountVnd: 'p.amount_vnd',
         completedAt: 'i.completed_at',
+        payload: 'i.notification_payload',
+        transport: 'i.notification_transport',
+        attempts: 'i.notification_attempts',
+        reconcileAfter: 'i.notification_reconcile_after',
       });
-    if (
-      !intent
-      || intent.status !== CANCELLATION_INTENT_STATUS.COMPLETED
-      || intent.notificationStatus === 'sent'
-      || !['pending', 'unknown'].includes(intent.notificationStatus)
-    ) {
+    if (!intent || intent.status !== CANCELLATION_INTENT_STATUS.COMPLETED) return null;
+    const now = new Date();
+    const stale = intent.notificationStatus === 'processing'
+      && intent.reconcileAfter && new Date(intent.reconcileAfter) <= now;
+    const dueUnknown = intent.notificationStatus === 'unknown'
+      && intent.reconcileAfter && new Date(intent.reconcileAfter) <= now;
+    if ((stale || dueUnknown) && (intent.transport !== 'rest' || notifier.transport !== 'rest'
+      || intent.attempts >= NOTIFICATION_MAX_ATTEMPTS || !intent.payload)) {
+      await trx('booking_cancellation_intents').where({ id: intentId }).update({
+        notification_status: 'unknown',
+        notification_reconcile_after: null,
+        notification_claim_token: null,
+      });
+      return null;
+    }
+    const retry = (dueUnknown || stale)
+      && intent.transport === 'rest' && notifier.transport === 'rest'
+      && intent.payload && intent.attempts < NOTIFICATION_MAX_ATTEMPTS;
+    if (intent.notificationStatus !== 'pending' && !retry) return null;
+    if (intent.transport && intent.transport !== notifier.transport) return null;
+    const payload = intent.payload || {
+      email: intent.userEmail || intent.guestEmail,
+      referenceCode: intent.bookingReference,
+      movieTitle: intent.movieTitle,
+      refundAmountVnd: Number(intent.amountVnd),
+      cancelledAt: intent.completedAt instanceof Date && Number.isFinite(intent.completedAt.getTime())
+        ? intent.completedAt.toISOString() : null,
+    };
+    if (!payload.email || !payload.referenceCode || !payload.movieTitle || !payload.cancelledAt
+      || !Number.isSafeInteger(payload.refundAmountVnd) || payload.refundAmountVnd < 0) {
+      await trx('booking_cancellation_intents').where({ id: intentId }).update({
+        notification_status: 'unknown',
+        notification_reconcile_after: null,
+      });
+      logger.warn({ event: 'cancellation_notification_invalid_payload' });
       return null;
     }
     await trx('booking_cancellation_intents')
@@ -328,45 +366,56 @@ export async function deliverCancellationNotification(db, notifier, intentId) {
       .update({
         notification_status: 'processing',
         notification_attempts: trx.raw('notification_attempts + 1'),
-        notification_reconcile_after: null,
+        notification_payload: JSON.stringify(payload),
+        notification_transport: notifier.transport,
+        notification_claim_token: claimToken,
+        notification_reconcile_after: trx.raw("clock_timestamp() + interval '90 seconds'"),
       });
-    return {
-      ...intent,
-      email: intent.userEmail || intent.guestEmail,
-      completedAt: new Date(intent.completedAt).toISOString(),
-    };
+    return { payload, attempts: intent.attempts + 1 };
   });
-  if (!claim || !claim.email) return false;
+  if (!claim) return false;
 
   try {
-    await notifier.sendCancellation({
-      email: claim.email,
-      referenceCode: claim.bookingReference,
-      movieTitle: claim.movieTitle,
-      refundAmountVnd: Number(claim.amountVnd),
-      cancelledAt: claim.completedAt,
-    }, claim.intentId);
-    await db('booking_cancellation_intents')
-      .where({ id: claim.intentId, notification_status: 'processing' })
+    await notifier.sendCancellation(claim.payload, intentId);
+    const updated = await db('booking_cancellation_intents')
+      .where({ id: intentId, notification_status: 'processing', notification_claim_token: claimToken })
       .update({
         notification_status: 'sent',
         notification_sent_at: db.fn.now(),
         notification_reconcile_after: null,
+        notification_claim_token: null,
       });
+    if (updated !== 1) throw new Error('Cancellation notification claim changed');
     return true;
   } catch (error) {
+    const retry = notifier.transport === 'rest'
+      && error instanceof NotificationClientError
+      && ['NOTIFICATION_DELIVERY_UNCONFIRMED', 'NOTIFICATION_RATE_LIMITED'].includes(error.code)
+      && claim.attempts < NOTIFICATION_MAX_ATTEMPTS;
     await db('booking_cancellation_intents')
-      .where({ id: claim.intentId, notification_status: 'processing' })
+      .where({ id: intentId, notification_status: 'processing', notification_claim_token: claimToken })
       .update({
         notification_status: 'unknown',
-        notification_reconcile_after: db.raw("clock_timestamp() + interval '30 seconds'"),
+        notification_reconcile_after: retry
+          ? db.raw("clock_timestamp() + LEAST(300, 30 * POWER(2, LEAST(notification_reconcile_attempts, 4))) * interval '1 second'")
+          : null,
         notification_reconcile_attempts: db.raw('notification_reconcile_attempts + 1'),
+        notification_claim_token: null,
       });
     logger.warn(
       { event: 'cancellation_notification_unconfirmed', ...safeErrorMetadata(error) },
       'cancellation notification outcome is unknown',
     );
     return false;
+  }
+}
+
+async function notifySafely(db, notifier, intentId) {
+  if (!notifier?.configured) return;
+  try {
+    await deliverCancellationNotification(db, notifier, intentId);
+  } catch (error) {
+    logger.warn({ event: 'cancellation_notification_recovery_failed', ...safeErrorMetadata(error) });
   }
 }
 
@@ -397,14 +446,14 @@ export function createCancellationProcessor(
       throw new BookingError(422, 'REFUND_FAILED', 'Hoàn tiền bị từ chối dứt khoát.');
     }
     if (prepared.httpStatus === 200) {
-      if (notifier) await deliverCancellationNotification(db, notifier, prepared.intentId);
+      await notifySafely(db, notifier, prepared.intentId);
       return prepared;
     }
 
     if (prepared.intent.status === CANCELLATION_INTENT_STATUS.REFUNDED) {
       const completed = await finalizeCancellation(db, bookingId, prepared.intent.id);
       if (completed) {
-        if (notifier) await deliverCancellationNotification(db, notifier, prepared.intent.id);
+        await notifySafely(db, notifier, prepared.intent.id);
         return completed;
       }
     }
@@ -452,7 +501,7 @@ export function createCancellationProcessor(
         notificationDue: false,
       };
     }
-    if (notifier) await deliverCancellationNotification(db, notifier, prepared.intent.id);
+    await notifySafely(db, notifier, prepared.intent.id);
     return completed;
   };
 }
@@ -460,15 +509,14 @@ export function createCancellationProcessor(
 export async function reconcilePendingCancellations(
   db,
   refundClient,
-  notifier,
   { limit = 25 } = {},
 ) {
   const intents = await db('booking_cancellation_intents as i')
     .join('payments as p', 'p.id', 'i.payment_id')
-    .where({ 'i.status': CANCELLATION_INTENT_STATUS.REFUND_PENDING })
-    .whereNotNull('i.refund_reconcile_after')
-    .andWhere('i.refund_reconcile_after', '<=', db.fn.now())
-    .orderBy('i.refund_reconcile_after', 'asc')
+    .whereIn('i.status', [CANCELLATION_INTENT_STATUS.REFUND_PENDING, CANCELLATION_INTENT_STATUS.REFUNDED])
+    .where((query) => query.whereNull('i.refund_reconcile_after').orWhere('i.refund_reconcile_after', '<=', db.fn.now()))
+    .orderByRaw('COALESCE(??, ??) ASC', ['i.refund_reconcile_after', 'i.created_at'])
+    .orderBy('i.id')
     .limit(limit)
     .select({
       intentId: 'i.id',
@@ -476,10 +524,26 @@ export async function reconcilePendingCancellations(
       paymentId: 'i.payment_id',
       idempotencyKey: 'i.refund_idempotency_key',
       amountVnd: 'p.amount_vnd',
+      status: 'i.status',
     });
   let reconciled = 0;
   for (const intent of intents) {
     try {
+      const claimed = await db('booking_cancellation_intents')
+        .where({ id: intent.intentId })
+        .whereIn('status', [CANCELLATION_INTENT_STATUS.REFUND_PENDING, CANCELLATION_INTENT_STATUS.REFUNDED])
+        .where((query) => query.whereNull('refund_reconcile_after').orWhere('refund_reconcile_after', '<=', db.fn.now()))
+        .update({
+          refund_reconcile_after: db.raw(
+            "clock_timestamp() + LEAST(300, 60 * POWER(2, LEAST(refund_reconcile_attempts, 3))) * interval '1 second'",
+          ),
+          refund_reconcile_attempts: db.raw('LEAST(refund_reconcile_attempts + 1, 1000000)'),
+        });
+      if (claimed !== 1) continue;
+      if (intent.status === CANCELLATION_INTENT_STATUS.REFUNDED) {
+        if (await finalizeCancellation(db, intent.bookingId, intent.intentId)) reconciled += 1;
+        continue;
+      }
       const outcome = await refundClient.refund({
         paymentId: intent.paymentId,
         bookingId: intent.bookingId,
@@ -490,7 +554,6 @@ export async function reconcilePendingCancellations(
         const completed = await finalizeCancellation(db, intent.bookingId, intent.intentId);
         if (completed) {
           reconciled += 1;
-          await deliverCancellationNotification(db, notifier, intent.intentId);
         } else {
           await markRefundPending(db, intent.intentId, outcome.refundId);
         }
@@ -498,29 +561,33 @@ export async function reconcilePendingCancellations(
         await markRefundPending(db, intent.intentId, outcome.refundId);
       }
     } catch (error) {
-      if (error instanceof PaymentRefundError && error.definitive) {
-        await markRefundFailed(db, intent.intentId);
-      } else {
-        await markRefundPending(db, intent.intentId);
-        logger.warn(
-          { event: 'cancellation_reconciliation_unconfirmed', ...safeErrorMetadata(error) },
-          'cancellation reconciliation outcome is unknown',
-        );
+      try {
+        if (error instanceof PaymentRefundError && error.definitive) {
+          await markRefundFailed(db, intent.intentId);
+        }
+      } catch (updateError) {
+        logger.warn({ event: 'cancellation_reconciliation_update_failed', ...safeErrorMetadata(updateError) });
       }
+      logger.warn({ event: 'cancellation_reconciliation_unconfirmed', ...safeErrorMetadata(error) });
     }
   }
 
-  if (notifier?.configured) {
-    const notifications = await db('booking_cancellation_intents')
-      .whereIn('notification_status', ['pending', 'unknown'])
-      .whereNotNull('notification_reconcile_after')
-      .andWhere('notification_reconcile_after', '<=', db.fn.now())
-      .orderBy('notification_reconcile_after', 'asc')
-      .limit(limit)
-      .select(['id']);
-    for (const intent of notifications) {
-      await deliverCancellationNotification(db, notifier, intent.id);
-    }
-  }
   return { reconciled };
+}
+
+export async function reconcileCancellationNotifications(db, notifier, { limit = 25 } = {}) {
+  if (!notifier?.configured) return;
+  const notifications = await db('booking_cancellation_intents')
+    .where({ status: CANCELLATION_INTENT_STATUS.COMPLETED })
+    .whereIn('notification_status', ['pending', 'unknown', 'processing'])
+    .where((query) => query
+      .where((pending) => pending.where({ notification_status: 'pending' }).whereNull('notification_reconcile_after'))
+      .orWhere('notification_reconcile_after', '<=', db.fn.now()))
+    .orderByRaw('COALESCE(??, ??) ASC', ['notification_reconcile_after', 'completed_at'])
+    .orderBy('id')
+    .limit(limit)
+    .select(['id']);
+  for (const intent of notifications) {
+    await notifySafely(db, notifier, intent.id);
+  }
 }

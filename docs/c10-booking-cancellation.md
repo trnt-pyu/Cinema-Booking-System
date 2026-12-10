@@ -21,8 +21,10 @@
 4. Core gọi internal refund của Payment Service ngoài transaction bằng chính key đó.
 5. `202 refund_pending` không đổi Booking/Payment/Ticket/Seat trong Core. Timeout/lost
    response không được hiểu là refund failure.
-   Worker 5 giây của Core quét các intent đến hạn, gọi refund lại bằng đúng key và
-   chỉ hoàn tất khi Payment DB đã phản ánh `refunded`.
+   Worker 5 giây của Core claim nguyên tử các intent đến hạn (kể cả `refunded`
+   hoặc lịch cũ null), gọi refund lại bằng đúng key và chỉ hoàn tất khi Payment DB
+   đã phản ánh `refunded`. Retry có backoff tối đa 300 giây; lỗi một intent không
+   ngăn các intent khác.
 6. Chỉ explicit `422 REFUND_FAILED` mới đánh dấu intent `failed`; trạng thái này terminal,
    Booking/Payment/Ticket giữ nguyên và check-in được mở lại.
 7. Refund `refunded` được xác nhận rồi mới khóa lại Booking → Ticket → Seat và commit
@@ -41,17 +43,31 @@ Khi completion transaction thành công, intent lưu durable:
 - `notification_status = pending`
 - `notification_attempts`
 - `notification_sent_at`
+- snapshot payload, transport và claim token khi bắt đầu gửi; payload gồm email,
+  mã booking, tên phim, số tiền refund thực tế và `completed_at`. Snapshot được giữ
+  trong DB cùng intent và cần áp dụng chính sách truy cập/lưu giữ dữ liệu cá nhân.
 
 Core ưu tiên `POST /internal/v1/notifications/send-cancellation` tới
-`D11_NOTIFICATION_URL`, giữ stable internal event ID của intent. Nếu URL
-Notification chưa được cấu hình, triển khai hiện tại dùng SMTP module local của Core
-với cùng stable Message-ID. SMTP/Notification lỗi chỉ giữ pending để request hoàn tất
-tiếp theo retry; không đảo trạng thái hủy/refund.
+`D11_NOTIFICATION_URL` qua adapter tại composition root, dùng UUID intent làm event ID
+và giữ correlation của request. Cấu hình D11 một phần bị từ chối, không fallback SMTP;
+`NOTIFICATION_SERVICE_URL` cũ không được hỗ trợ và phải đổi sang cấu hình D11 đầy đủ.
+Khi không cấu hình D11, Core có thể dùng SMTP local. Worker notification độc lập với
+refund, claim nguyên tử và có fencing token; lỗi gửi không đảo trạng thái hủy/refund.
+
+SMTP với kết quả không rõ, kể cả `processing` bị gián đoạn, được cách ly `unknown`
+và không tự gửi lại. REST chỉ retry lỗi chưa xác nhận hoặc rate limit, tối đa 5 lần,
+với cùng event ID và snapshot payload; các lỗi khác được cách ly. Receiver không bảo
+đảm exactly-once. Thiếu dữ liệu bắt buộc, gồm email, cũng được cách ly chứ không giả
+`sent`. Migration cách ly các attempt lịch sử không có payload/transport tin cậy;
+rollback bị chặn khi còn outcome chưa rõ. Cần đối soát thủ công các trường hợp này.
+
+Hai worker dừng và drain trước khi đóng DB. Restricted C10 vẫn bị chặn bởi quyền lock
+Payment row; phần này không chứng minh D12/SOA rollout hay chấp nhận D11.
 
 ## Frontend
 
-- Customer: `/bookings` tải lịch sử thật từ `/api/v1/bookings/me`, hiển thị điều kiện,
-  xác nhận, trạng thái 202 và retry.
+- Customer: lịch sử dùng `/account/bookings`; giao diện hủy Customer thuộc công việc A11
+  riêng, không được khẳng định đã hoàn tất ở đây.
 - Guest: sau lookup OTP để xem vé, Ticket detail yêu cầu một challenge OTP mới dành riêng
   cho hủy và gửi trực tiếp tới cancellation endpoint. 202 vẫn giữ QR hợp lệ và thông báo
   "đang chờ"; giao diện chỉ bỏ QR sau phản hồi 200 đã xác nhận refund.
@@ -70,3 +86,6 @@ Nội dung cần cập nhật:
 
 Xem phần C-10 trong `docs/testing.md`. PostgreSQL/Playwright chỉ được đánh dấu PASS khi
 đã chạy trên môi trường `cinema_test` và browser thật; không suy luận từ unit test.
+Với root Compose và Notification overlay **cô lập**, có thể chạy
+`docker compose -f docker-compose.yml -f docker-compose.notification.yml exec -T -e C10_QA_ONLY=1 backend node scripts/c10-compose-smoke.mjs`
+để kiểm tra email cancellation success, pending, failed và replay qua Mailpit.

@@ -6,19 +6,29 @@ import { db } from './config/db.js';
 import { logger, safeErrorMetadata } from './config/security-logger.js';
 import { createPaymentRefundClient } from './modules/booking/payment-refund.client.js';
 import { createCancellationNotifier } from './modules/notification/cancellation.notifier.js';
-import { reconcilePendingCancellations } from './modules/booking/booking.cancellation.service.js';
+import {
+  reconcileCancellationNotifications,
+  reconcilePendingCancellations,
+} from './modules/booking/booking.cancellation.service.js';
 
 const serviceIdentity = loadServiceIdentity('core-service');
 const app = createApp({ database: db });
 app.locals.serviceIdentity = serviceIdentity;
 const workers = [];
+const notifier = createCancellationNotifier({ businessNotifications: app.locals.businessNotifications });
+if (notifier.transport !== 'rest') app.set('cancellationNotifier', notifier);
+workers.push(createRecoveryWorker({
+  recover: () => reconcileCancellationNotifications(db, notifier),
+  onError: (error) => logger.warn({
+    event: 'cancellation_notification_reconciliation_failed',
+    ...safeErrorMetadata(error),
+  }),
+}));
 try {
   const refundClient = createPaymentRefundClient({ serviceIdentity });
-  const notifier = createCancellationNotifier();
   app.set('paymentRefundClient', refundClient);
-  app.set('cancellationNotifier', notifier);
   workers.push(createRecoveryWorker({
-    recover: () => reconcilePendingCancellations(db, refundClient, notifier),
+    recover: () => reconcilePendingCancellations(db, refundClient),
     onError: (error) => logger.warn({
       event: 'cancellation_reconciliation_failed',
       ...safeErrorMetadata(error),

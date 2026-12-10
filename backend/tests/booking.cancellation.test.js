@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cancelBookingBodySchema } from '../src/modules/booking/booking.schema.js';
 import { createPaymentRefundClient } from '../src/modules/booking/payment-refund.client.js';
+import { createCancellationNotifier } from '../src/modules/notification/cancellation.notifier.js';
 import { testServiceIdentities } from './helpers/service-identities.js';
 import {
   SERVICE_SCOPES,
@@ -12,6 +13,31 @@ afterEach(() => vi.unstubAllGlobals());
 describe('booking cancellation contract', () => {
   const identities = testServiceIdentities();
   const serviceIdentity = identities.core;
+
+  it('uses the D11 adapter without constructing SMTP and fails closed on partial configuration', async () => {
+    const sendCancellation = vi.fn();
+    const cancellationNotifier = vi.fn(() => ({ sendCancellation }));
+    const mailerFactory = vi.fn();
+    const notifier = createCancellationNotifier({
+      businessNotifications: { cancellationNotifier },
+      requestId: 'request-id',
+      mailerFactory,
+      env: { D11_NOTIFICATION_URL: 'http://notification-service:3002' },
+    });
+    await notifier.sendCancellation({ email: 'guest@example.test' }, 'intent-id');
+    expect(cancellationNotifier).toHaveBeenCalledWith({ requestId: 'request-id' });
+    expect(sendCancellation).toHaveBeenCalledWith({ email: 'guest@example.test', intentId: 'intent-id' });
+    expect(mailerFactory).not.toHaveBeenCalled();
+    expect(() => createCancellationNotifier({
+      env: { D11_INTERNAL_API_KEY: 'partial' },
+      mailerFactory,
+    })).toThrow('Incomplete Core Notification configuration');
+    expect(() => createCancellationNotifier({
+      env: { NOTIFICATION_SERVICE_URL: 'http://legacy-notification:3002' },
+      mailerFactory,
+    })).toThrow('NOTIFICATION_SERVICE_URL is unsupported');
+    expect(mailerFactory).not.toHaveBeenCalled();
+  });
 
   it('accepts an empty Customer body or a complete Guest OTP body', () => {
     expect(cancelBookingBodySchema.safeParse({}).success).toBe(true);
