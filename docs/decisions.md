@@ -83,6 +83,16 @@ Reservation chấp nhận đúng một payment `succeeded` cùng các attempt `f
 nếu outbox của các attempt đó không còn xử lý; `pending`, `refunded`, nhiều payment
 thành công hoặc outbox chưa hoàn tất vẫn giữ pending. Điều này không bật retry payment.
 
+Sau khi dừng admission và drain worker, chạy `cd backend && node scripts/c10-cutover-preflight.mjs`
+với `DATABASE_URL` của Core được inject an toàn. Lệnh chỉ đọc, in số lượng không chứa
+PII và trả mã khác 0 nếu còn refund legacy chưa hoàn tất hoặc notification legacy
+chưa gửi/xác định. Xử lý các mục tồn đọng theo quy trình được duyệt, không xóa hoặc
+backfill proof giả; chạy lại trên cùng database trước khi bật đồng bộ hai service.
+Kết quả là snapshot, không bảo vệ nếu admission/worker cũ tiếp tục chạy. Các số lượng
+Payment-owned còn mở là cảnh báo vận hành cần forward recovery, không chứng minh
+rollback hoặc cho phép chạy lại binary cũ. Sau khi tạo dữ liệu Payment-owned, không
+rollback về binary thiếu guard; tiếp tục dùng phiên bản có guard hoặc forward-fix.
+
 Mục tiêu là thay **mọi** truy cập Payment trực tiếp trong request, replay, finalize,
 notification và recovery của C-10; không dựa vào projection tạm thời của C-08.
 Các bước runtime dưới đây vẫn cần cross-review và kiểm thử acceptance đầy đủ.

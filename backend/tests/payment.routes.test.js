@@ -106,6 +106,7 @@ describe('Payment API authorization and validation', () => {
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.code).toBe('RATE_LIMITED');
     expect(blocked.headers['cache-control']).toBe('no-store');
+    expect(blocked.headers['retry-after']).toBeDefined();
   });
 
   it('fails closed when the Guest capability secret is too short', async () => {

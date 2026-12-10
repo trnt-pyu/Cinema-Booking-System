@@ -124,6 +124,9 @@ async function finalizeCancellation(db, bookingId, intentId, { paymentOwned = fa
     if (!intent) {
       throw new BookingError(503, 'CANCELLATION_UNAVAILABLE', 'Không tìm thấy yêu cầu hủy.');
     }
+    if (intent.payment_owned !== paymentOwned) {
+      throw new BookingError(503, 'CANCELLATION_UNAVAILABLE', 'Yêu cầu hủy cần đúng giao thức thanh toán.');
+    }
     if (intent.status === CANCELLATION_INTENT_STATUS.COMPLETED) {
       const payment = paymentOwned ? null : await loadLatestPayment(trx, bookingId);
       return successResult(intent, booking, payment);
@@ -196,7 +199,7 @@ async function finalizeCancellation(db, bookingId, intentId, { paymentOwned = fa
 
 async function markRefundPending(db, intentId, refundId = null) {
   await db('booking_cancellation_intents')
-    .where({ id: intentId, status: CANCELLATION_INTENT_STATUS.REFUND_PENDING })
+    .where({ id: intentId, status: CANCELLATION_INTENT_STATUS.REFUND_PENDING, payment_owned: false })
     .update({
       refund_id: refundId,
       refund_reconcile_after: db.raw(
@@ -210,8 +213,9 @@ async function markRefundFailed(db, intentId) {
     const intent = await trx('booking_cancellation_intents')
       .where({ id: intentId })
       .forUpdate()
-      .first(['id', 'status']);
+      .first(['id', 'status', 'payment_owned']);
     if (!intent) return 0;
+    if (intent.payment_owned) return 0;
     if (intent.status === CANCELLATION_INTENT_STATUS.FAILED) return 1;
     if (intent.status !== CANCELLATION_INTENT_STATUS.REFUND_PENDING) return 0;
     return trx('booking_cancellation_intents')
@@ -245,6 +249,9 @@ async function prepareCancellation(db, {
       .where({ booking_id: bookingId })
       .forUpdate()
       .first();
+    if (existingIntent?.payment_owned) {
+      throw new BookingError(503, 'CANCELLATION_UNAVAILABLE', 'Yêu cầu hủy cần đúng giao thức thanh toán.');
+    }
     if (booking.status === 'cancelled' && !existingIntent) {
       throw new BookingError(409, 'ALREADY_CANCELLED', 'Booking đã được hủy.');
     }
@@ -454,6 +461,7 @@ export async function deliverCancellationNotification(db, notifier, intentId, {
       .first({
         intentId: 'i.id',
         status: 'i.status',
+        paymentOwned: 'i.payment_owned',
         notificationStatus: 'i.notification_status',
         bookingReference: 'b.reference_code',
         guestEmail: 'b.guest_email',
@@ -468,6 +476,10 @@ export async function deliverCancellationNotification(db, notifier, intentId, {
         reconcileAfter: 'i.notification_reconcile_after',
       });
     if (!intent || intent.status !== CANCELLATION_INTENT_STATUS.COMPLETED) return null;
+    if (intent.paymentOwned === allowLegacyPaymentRead) {
+      logger.warn({ event: 'cancellation_notification_protocol_mismatch' });
+      return null;
+    }
     const now = new Date();
     const stale = intent.notificationStatus === 'processing'
       && intent.reconcileAfter && new Date(intent.reconcileAfter) <= now;
@@ -715,8 +727,17 @@ export async function reconcilePendingCancellations(
     }
     return { reconciled };
   }
+  const ownedPending = await db('booking_cancellation_intents')
+    .where({ payment_owned: true })
+    .whereIn('status', [
+      CANCELLATION_INTENT_STATUS.PREPARING,
+      CANCELLATION_INTENT_STATUS.REFUND_PENDING,
+      CANCELLATION_INTENT_STATUS.REFUNDED,
+    ]).first('id');
+  if (ownedPending) logger.warn({ event: 'cancellation_owned_legacy_runtime_blocked' });
   const intents = await db('booking_cancellation_intents as i')
     .join('payments as p', 'p.id', 'i.payment_id')
+    .where('i.payment_owned', false)
     .whereIn('i.status', [CANCELLATION_INTENT_STATUS.REFUND_PENDING, CANCELLATION_INTENT_STATUS.REFUNDED])
     .where((query) => query.whereNull('i.refund_reconcile_after').orWhere('i.refund_reconcile_after', '<=', db.fn.now()))
     .orderByRaw('COALESCE(??, ??) ASC', ['i.refund_reconcile_after', 'i.created_at'])
@@ -734,7 +755,7 @@ export async function reconcilePendingCancellations(
   for (const intent of intents) {
     try {
       const claimed = await db('booking_cancellation_intents')
-        .where({ id: intent.intentId })
+        .where({ id: intent.intentId, payment_owned: false })
         .whereIn('status', [CANCELLATION_INTENT_STATUS.REFUND_PENDING, CANCELLATION_INTENT_STATUS.REFUNDED])
         .where((query) => query.whereNull('refund_reconcile_after').orWhere('refund_reconcile_after', '<=', db.fn.now()))
         .update({
@@ -790,7 +811,11 @@ export async function reconcileCancellationNotifications(db, notifier, { limit =
     .orderByRaw('COALESCE(??, ??) ASC', ['notification_reconcile_after', 'completed_at'])
     .orderBy('id')
     .limit(limit);
-  if (process.env.C10_PAYMENT_OWNERSHIP_ENABLED === 'true') query.whereNotNull('reservation_version');
+  if (process.env.C10_PAYMENT_OWNERSHIP_ENABLED === 'true') {
+    query.where({ payment_owned: true }).whereNotNull('reservation_version');
+  } else {
+    query.where({ payment_owned: false });
+  }
   const notifications = await query.select(['id']);
   for (const intent of notifications) {
     await notifySafely(db, notifier, intent.id);

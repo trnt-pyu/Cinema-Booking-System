@@ -27,7 +27,7 @@ export function createPaymentCancellationRouter(options = {}) {
   const limiter = rateLimit({
     windowMs: options.windowMs ?? 60000,
     limit: options.limit ?? 600,
-    standardHeaders: false,
+    standardHeaders: 'draft-6',
     legacyHeaders: false,
     handler: (_req, res) => sendError(res, 429, 'RATE_LIMITED'),
   });

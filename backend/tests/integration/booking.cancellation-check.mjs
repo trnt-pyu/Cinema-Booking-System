@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHmac, generateKeyPairSync, randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import knex from 'knex';
 import nodemailer from 'nodemailer';
@@ -24,6 +25,7 @@ import { createNotificationApp } from '../../src/notification-app.js';
 import { createNotificationSender, createNotificationVerifier } from '../../src/security/service-token.js';
 import { createPaymentRefundClient, PaymentRefundError } from '../../src/modules/booking/payment-refund.client.js';
 import { createPaymentCancellationClient } from '../../src/modules/booking/payment-cancellation.client.js';
+import { inspectCancellationCutover } from '../../src/modules/booking/cancellation-cutover.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { testServiceIdentities } from '../helpers/service-identities.js';
 import { openD12RuntimePool } from '../helpers/d12-role-pools.js';
@@ -172,6 +174,7 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
     let coreRestricted;
     let paymentRestricted;
     let server;
+    let legacyServer;
     try {
       coreRestricted = await openD12RuntimePool(connection, 'core');
       paymentRestricted = await openD12RuntimePool(connection, 'payment');
@@ -185,6 +188,17 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
       paymentApp.locals.serviceIdentity = identities.payment;
       server = paymentApp.listen(0, '127.0.0.1');
       await once(server, 'listening');
+      const legacyApp = createPaymentApp({
+        database: paymentRestricted || db, internalApiKey: apiKey, internalHmacSecret: hmacSecret,
+        c10PaymentOwnershipEnabled: false,
+      });
+      legacyApp.locals.serviceIdentity = identities.payment;
+      legacyServer = legacyApp.listen(0, '127.0.0.1');
+      await once(legacyServer, 'listening');
+      const legacyClient = createPaymentRefundClient({
+        baseUrl: `http://127.0.0.1:${legacyServer.address().port}`,
+        internalApiKey: apiKey, serviceIdentity: identities.core,
+      });
       await db('payment_confirmation_outbox').insert({
         payment_id: data.payment.id,
         event_id: randomUUID(),
@@ -218,6 +232,24 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
       assert.equal(replay.httpStatus, 200);
       assert.equal(replay.data.refundedAt, result.data.refundedAt);
       assert.equal(deliveries.length, 1);
+      let legacyNotifications = 0;
+      const legacyNotifier = {
+        configured: true, transport: 'rest',
+        async sendCancellation() { legacyNotifications += 1; },
+      };
+      await db('booking_cancellation_intents').where({ id: intent.id }).update({ notification_status: 'pending' });
+      assert.equal(await deliverCancellationNotification(db, legacyNotifier, intent.id, { allowLegacyPaymentRead: true }), false);
+      const previousFlag = process.env.C10_PAYMENT_OWNERSHIP_ENABLED;
+      process.env.C10_PAYMENT_OWNERSHIP_ENABLED = 'false';
+      try {
+        await reconcileCancellationNotifications(db, legacyNotifier);
+      } finally {
+        if (previousFlag === undefined) delete process.env.C10_PAYMENT_OWNERSHIP_ENABLED;
+        else process.env.C10_PAYMENT_OWNERSHIP_ENABLED = previousFlag;
+      }
+      assert.equal(legacyNotifications, 0);
+      assert.equal((await db('booking_cancellation_intents').where({ id: intent.id }).first('notification_status')).notification_status, 'pending');
+      await db('booking_cancellation_intents').where({ id: intent.id }).update({ notification_status: 'sent' });
       if (notification) {
         assert.equal(intent.notification_status, 'sent');
         const receipts = await notification.notificationDb('notification_receipts').where({ event_id: intent.id });
@@ -265,6 +297,19 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         assert.equal(pending.httpStatus, 202);
         assert.equal(lost, true);
         assert.equal((await db('bookings').where({ id: interrupted.bookingId }).first('status')).status, 'confirmed');
+        let legacyCalls = 0;
+        const observedLegacyClient = {
+          async refund(input) { legacyCalls += 1; return legacyClient.refund(input); },
+        };
+        await assert.rejects(() => createCancellationProcessor(db, observedLegacyClient)({
+          bookingId: interrupted.bookingId, actor: { type: 'customer', userId: interrupted.customer.userId },
+        }), (error) => error.code === 'CANCELLATION_UNAVAILABLE');
+        assert.deepEqual(await reconcilePendingCancellations(db, observedLegacyClient), { reconciled: 0 });
+        assert.equal(legacyCalls, 0);
+        await assert.rejects(() => legacyClient.refund({
+          bookingId: interrupted.bookingId, paymentId: interrupted.payment.id,
+          amountVnd: 85000, idempotencyKey: `refund:${interrupted.payment.id}`,
+        }), (error) => error.code === 'CANCELLATION_RESERVATION_REQUIRED');
         await assert.rejects(
           () => coreDatabase.transaction((trx) => assertBookingAllowsCheckin(trx, interrupted.bookingId)),
           (error) => error.code === 'CANCELLATION_IN_PROGRESS',
@@ -272,9 +317,21 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         await db('showtimes').where({ id: interrupted.showtimes[1] }).update({ starts_at: new Date(Date.now() + 60000) });
         await db('booking_cancellation_intents').where({ booking_id: interrupted.bookingId })
           .update({ refund_reconcile_after: null });
-        assert.equal((await reconcilePendingCancellations(coreDatabase, interruptedClient)).reconciled, 1);
+        const recoveries = await Promise.all([
+          reconcilePendingCancellations(coreDatabase, interruptedClient),
+          reconcilePendingCancellations(coreDatabase, interruptedClient),
+        ]);
+        assert.equal(recoveries.reduce((sum, recovery) => sum + recovery.reconciled, 0), 1);
         assert.equal((await db('bookings').where({ id: interrupted.bookingId }).first('status')).status, 'cancelled');
         assert.equal((await db('payment_refunds').where({ payment_id: interrupted.payment.id })).length, 1);
+        await assert.rejects(() => createCancellationProcessor(db, observedLegacyClient)({
+          bookingId: interrupted.bookingId, actor: { type: 'customer', userId: interrupted.customer.userId },
+        }), (error) => error.code === 'CANCELLATION_UNAVAILABLE');
+        assert.equal(legacyCalls, 0);
+        await assert.rejects(() => legacyClient.refund({
+          bookingId: interrupted.bookingId, paymentId: interrupted.payment.id,
+          amountVnd: 85000, idempotencyKey: `refund:${interrupted.payment.id}`,
+        }), (error) => error.code === 'CANCELLATION_RESERVATION_REQUIRED');
       }
       const guest = await fixture();
       additionalFixtures.push(guest);
@@ -323,6 +380,7 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
       assert.ok(cancellation.status === 'fulfilled' || checkin.status === 'fulfilled');
     } finally {
       if (server?.listening) await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+      if (legacyServer?.listening) await new Promise((resolve, reject) => legacyServer.close((error) => (error ? reject(error) : resolve())));
       await Promise.all([coreRestricted?.destroy(), paymentRestricted?.destroy()]);
       if (challengeIds.length) await db('ticket_lookup_challenges').whereIn('id', challengeIds).del();
       for (const record of [data, ...additionalFixtures]) {
@@ -331,6 +389,45 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         await db('payment_cancellation_reservations').where({ booking_id: record.bookingId }).del();
         await cleanup(record);
       }
+    }
+  });
+
+  await t.test('cutover inventory blocks unresolved legacy refunds and notifications', async () => {
+    const records = [];
+    const coreRestricted = await openD12RuntimePool(connection, 'core');
+    try {
+      const database = coreRestricted || db;
+      const baseline = await inspectCancellationCutover(database);
+      for (const [status, notificationStatus] of [
+        ['refund_pending', null], ['refunded', null], ['completed', 'unknown'], ['completed', null],
+      ]) {
+        const data = await fixture({ customer: true });
+        records.push(data);
+        await db('booking_cancellation_intents').insert({
+          booking_id: data.bookingId, payment_id: data.payment.id,
+          refund_idempotency_key: `refund:${data.payment.id}`, status,
+          notification_status: notificationStatus,
+        });
+      }
+      const blocked = await inspectCancellationCutover(database);
+      assert.equal(blocked.ready, false);
+      assert.equal(blocked.legacyRefunds, baseline.legacyRefunds + 2);
+      assert.equal(blocked.legacyNotifications, baseline.legacyNotifications + 2);
+      const preflight = () => spawnSync(process.execPath, [
+        fileURLToPath(new URL('../../scripts/c10-cutover-preflight.mjs', import.meta.url)),
+      ], {
+        env: { ...process.env, DATABASE_URL: process.env.D12_CORE_TEST_URL || connection },
+        encoding: 'utf8',
+        timeout: 10000,
+      });
+      assert.equal(preflight().status, 1);
+      await db('booking_cancellation_intents').whereIn('booking_id', records.map((record) => record.bookingId))
+        .update({ status: 'completed', notification_status: 'sent' });
+      assert.deepEqual(await inspectCancellationCutover(database), baseline);
+      if (baseline.ready) assert.equal(preflight().status, 0);
+    } finally {
+      await coreRestricted?.destroy();
+      for (const record of records) await cleanup(record);
     }
   });
 
