@@ -413,7 +413,7 @@ Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_OR
 
 - Chưa có rate limit cho login/register/verify-email trên nhánh này; PR `#98` đang bổ sung rate limit login.
 - Mật khẩu trên 128 ký tự đã đăng ký trước khi thêm giới hạn sẽ không đăng nhập được; chưa có chức năng đặt lại mật khẩu.
-- Đăng ký email đã tồn tại trả `409`, cho phép dò email đã đăng ký.
+- Đăng ký không còn lộ email đã tồn tại (#110): luôn trả `202` cùng nội dung. Còn lại: thời gian phản hồi giữa email mới và email đã có chưa được đo; đăng ký lại email chưa xác thực thay mật khẩu và vô hiệu mã cũ (tối đa 3 mã mỗi 15 phút mỗi email), còn tài khoản `staff`, `manager`, `admin` chưa xác thực không bị đổi qua đăng ký công khai.
 - Access token chỉ bị thu hồi khi đổi role; logout không vô hiệu hóa access token đang còn hạn (tối đa 15 phút).
 - Kiểm tra stored XSS chỉ bao phủ tên/địa chỉ rạp; đây không phải penetration test.
 - Chưa kiểm chứng trên môi trường staging; Booking/Payment chưa được tích hợp.
@@ -450,6 +450,16 @@ The V4 local-verification gate above is complete on merge commit `595a63980beaf9
 - Dùng Tab và Enter để tìm kiếm và truy cập liên kết. Kiểm tra văn bản chứa HTML hiển thị nguyên dạng, giao diện không có nút quản trị và tên hoặc địa chỉ dài xuống dòng ở chiều rộng 360 px.
 
 Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đạt; `npx vitest run` 170/170 (thêm 16 test, trước là 154); `npm run build` thành công. Kiểm tra độ nhạy: đổi tên tham số `cinemaId` của liên kết hoặc bỏ việc về trang 1 khi tìm kiếm thì test tương ứng fail, đã khôi phục. Chạy với backend và PostgreSQL 17 thật (14 rạp, 2 trang) bằng Chrome headless: 29/31 kiểm tra đạt ở lần chạy đầu. Một kiểm tra lỗi do script đếm trước khi danh sách tải xong (kiểm tra lại đúng cách: đạt, 9 thẻ). Một kiểm tra lỗi thật nằm ngoài A-10: ô lọc "Cụm rạp" ở `/movies` chỉ có 10 rạp đầu, nên rạp từ thứ 11 trở đi hiển thị "Tất cả rạp" (code của Role B, issue follow-up #115). Chi tiết, ảnh 360/768/1280 và giới hạn: [docs/evidence/A-10](evidence/A-10/README.md).
+
+## A-09 registration review (#110)
+
+Unverified re-register REPLACES password, older codes invalidated. The password change, invalidation, and new code are in one transaction. Verification takes the same user-row lock before reading codes. Verified accounts receive an account-exists notice and retain their credentials. An Admin creating Staff still receives a conflict for an existing account.
+
+The same scrypt password hashing runs before the public registration paths diverge. Database queries, lock contention, and SMTP delivery still vary by path. End-to-end timing was not measured. The recipient budget counts committed verification code issuances, including the initial registration, and allows up to three per email per rolling 15 minutes alongside D-09's per-IP limit. At the recipient limit the API returns its usual 202 without issuing a code or changing the password.
+
+Run `npm run lint && npx vitest run` from `backend`. Unit coverage exercises the recipient limit, password replacement, token invalidation, and HTTP 202 on SMTP failure with no committed state changes (503 remains only when SMTP is not configured, or for an Admin creating Staff). Against a migrated PostgreSQL `cinema_test`, run `node --test tests/integration/auth.db-check.mjs tests/integration/auth.rollback-check.mjs` with `TEST_DATABASE_URL` set. The integration check rejects the old code, verifies with the latest code, rejects the original password after verification, and confirms a verified account remains unchanged. `auth.rollback-check.mjs` also compares one SMTP outage across new, unverified, verified, quota-exhausted and Admin-created Staff accounts: all answer the same 202, the new account is rolled back and the others keep their password hash and token rows.
+
+Role isolation: public `register` only replaces credentials of an unverified `customer`. For an unverified `staff`, `manager` or `admin` account created by an Admin, it changes no password or code, sends no email and still answers 202. Unit tests cover all three roles; `auth.db-check.mjs` covers them on PostgreSQL, plus the three-codes-per-15-minutes limit against real SQL (both call the service directly, because five HTTP registers from one IP reach D-09's rate limit).
 
 ### A-12 — Trang chia sẻ phim (SSR)
 
@@ -491,6 +501,16 @@ Kết quả (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 t
 - Trang được bảo vệ hiển thị trạng thái chờ khi khôi phục. Nếu phiên hợp lệ, URL vẫn giữ nguyên. Nếu trở về Guest, trang đăng nhập nhận đường dẫn ban đầu qua `state.from`.
 
 Kết quả (local, ngày 2026-12-06): trên `main` `b0d033c` cộng mã khôi phục phiên, frontend lint đạt; `npx vitest run` 181/181 (thêm 11 test, trước là 170); `npm run build` thành công. Chạy với backend và PostgreSQL 17 thật bằng Chrome headless (trên `main` `92900f6` cộng mã khôi phục phiên, chưa chạy lại sau khi cập nhật `main`): 20/20 kiểm tra đạt, gồm reload giữ phiên với đúng một lần refresh, cookie hết hạn về Guest không lặp request, hai tab reload cùng lúc không làm hỏng chuỗi xoay vòng, và không có token trong `sessionStorage`/`localStorage`. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/session-recovery](evidence/A-11/session-recovery/README.md).
+
+## Thông báo "tài khoản đã tồn tại" (#110, P2)
+
+Email thông báo cho tài khoản đã xác thực được gửi **sau khi** transaction nhả khoá dòng `users`, nên độ trễ SMTP không giữ khoá. Mỗi người nhận nhận tối đa 3 thông báo trong 15 phút (cùng mức với mã xác thực); các lần đăng ký sau vẫn nhận cùng phản hồi `accepted`. Bộ đếm nằm trong bộ nhớ của tiến trình, nên mất khi khởi động lại và không chia sẻ giữa nhiều instance. Email chứa mã OTP vẫn gửi trong transaction để lỗi SMTP rollback toàn bộ (Role D xác nhận). Test: `auth.service.test.js` (thứ tự nhả khoá và giới hạn theo người nhận; bỏ giới hạn thì 1 test đỏ).
+
+## Xác thực email sau khi đăng ký lại
+
+Trước đây, người khác có thể đăng ký lại email khách hàng chưa xác thực bằng mật khẩu của họ. Khi chủ email nhập mã mới, tài khoản được kích hoạt với mật khẩu của người đăng ký lại.
+
+Bài kiểm thử PostgreSQL trong `backend/tests/integration/auth.db-check.mjs` tái hiện hai lần đăng ký và kiểm tra `verify-email` yêu cầu cả mã và mật khẩu đang lưu. Mật khẩu không khớp trả cùng `400 INVALID_CODE` như mã sai và giữ mã chưa dùng. Chủ email có thể đăng ký lại bằng mật khẩu của mình, xác thực bằng mã mới và đăng nhập. Mật khẩu do người khác đặt bị từ chối sau khi khôi phục.
 
 ### A-11 — Tài khoản và lịch sử đặt vé
 

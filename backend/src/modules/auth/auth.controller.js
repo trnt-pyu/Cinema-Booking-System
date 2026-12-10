@@ -17,7 +17,6 @@ function sendValidationError(res, error) {
 
 function sendServiceError(res, error) {
   const responses = {
-    CONFLICT: [409, 'CONFLICT', 'Email already registered'],
     INVALID_CODE: [400, 'INVALID_CODE', 'Invalid or expired verification code'],
     UNAUTHORIZED: [401, 'UNAUTHORIZED', 'Invalid credentials or refresh token'],
     SESSION_MISMATCH: [401, 'UNAUTHORIZED', 'Invalid credentials or refresh token'],
@@ -40,8 +39,9 @@ export function createAuthController(authService) {
       if (!result.success) return sendValidationError(res, result.error);
       const output = await authService.register(result.data);
       if (sendServiceError(res, output.error)) return;
-      return res.status(201).json({
-        data: { userId: output.userId, email: result.data.email, emailVerified: false },
+      // Same response whether or not the email already has an account (#110).
+      return res.status(202).json({
+        data: { email: result.data.email, message: 'If the address can be used, an email with the next steps has been sent.' },
       });
     },
 

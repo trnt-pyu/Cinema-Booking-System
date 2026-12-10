@@ -38,10 +38,14 @@ describe('auth input validation', () => {
     expect(loginSchema.safeParse({ email: value, password: 'Password1' }).success).toBe(false);
   });
 
+  it.each([undefined, 'password1', passwordOf(7), passwordOf(129)])('rejects an invalid verification password %s', (password) => {
+    expect(verifyEmailSchema.safeParse({ email, code: '123456', password }).success).toBe(false);
+  });
+
   it('requires a six-digit code and a UUID session user', () => {
-    expect(verifyEmailSchema.safeParse({ email, code: '123456' }).success).toBe(true);
+    expect(verifyEmailSchema.safeParse({ email, code: '123456', password: 'Password1' }).success).toBe(true);
     for (const code of ['12345', '1234567', 'abcdef', 123456]) {
-      expect(verifyEmailSchema.safeParse({ email, code }).success).toBe(false);
+      expect(verifyEmailSchema.safeParse({ email, code, password: 'Password1' }).success).toBe(false);
     }
     expect(sessionUserSchema.safeParse('1 OR 1=1').success).toBe(false);
   });
