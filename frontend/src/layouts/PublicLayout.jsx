@@ -16,6 +16,7 @@ export function PublicLayout() {
     { to: '/cinemas', label: 'Cụm Rạp' },
     { to: '/booking/demo', label: 'Đặt vé' },
     { to: '/tickets', label: 'Tra cứu vé' },
+    ...(user?.role === 'customer' ? [{ to: '/account/bookings', label: 'Vé của tôi' }] : []),
     { to: '/ui-showcase', label: 'UI Showcase' },
     ...(user?.role === 'customer' ? [{ to: '/bookings', label: 'Booking của tôi' }] : []),
   ];

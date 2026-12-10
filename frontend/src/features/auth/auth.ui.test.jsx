@@ -15,6 +15,7 @@ function setup(path = '/login') {
   return render(<QueryClientProvider client={client}><AuthProvider><MemoryRouter initialEntries={[path]}><Routes>
     <Route path="/login" element={<AuthForm key="login" mode="login" />} />
     <Route path="/register" element={<AuthForm key="register" mode="register" />} />
+    <Route path="/verify-email" element={<AuthForm key="verify" mode="verify" />} />
     <Route path="/profile" element={<ProtectedRoute><p>Hồ sơ đã bảo vệ</p></ProtectedRoute>} />
     <Route path="/admin" element={<ProtectedRoute roles={['admin']}><p>Quản trị bí mật</p></ProtectedRoute>} />
   </Routes></MemoryRouter></AuthProvider></QueryClientProvider>);
@@ -36,6 +37,53 @@ describe('authentication UI', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
     expect(await screen.findByText('Email không hợp lệ')).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
+  });
+  it('shows the sender error when registration gets 503 NOTIFICATION_UNAVAILABLE', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ error: { code: 'NOTIFICATION_UNAVAILABLE', message: 'x' } }) })));
+    setup('/register');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@example.com');
+    await userEvent.type(screen.getByLabelText('Mật khẩu'), 'Password1');
+    await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringMatching(/Không thể gửi email xác thực/));
+  });
+  it('shows one neutral notice after registration and never says the email is taken (#110)', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, status: 202, json: async () => ({ data: { email: 'a@example.com', message: 'If the address can be used, an email with the next steps has been sent.' } }) }));
+    vi.stubGlobal('fetch', fetch);
+    setup('/register');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@example.com');
+    await userEvent.type(screen.getByLabelText('Mật khẩu'), 'Password1');
+    await userEvent.click(screen.getByRole('button', { name: 'Tạo tài khoản' }));
+    expect(await screen.findByRole('status')).toHaveProperty('textContent', expect.stringMatching(/email hướng dẫn tiếp theo/));
+    expect(screen.getByRole('status').textContent).toContain('mật khẩu bạn vừa chọn');
+    expect(screen.getByRole('link', { name: 'đăng nhập' }).getAttribute('href')).toBe('/login');
+    expect(screen.queryByText(/đã được đăng ký/)).toBeNull();
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+  it('tells a customer to register again and staff to contact an admin when verification fails', () => {
+    setup('/verify-email');
+    expect(screen.getByRole('link', { name: 'đăng ký lại' }).getAttribute('href')).toBe('/register');
+    expect(screen.getByText(/Staff, Manager, Admin liên hệ Admin/)).toBeTruthy();
+  });
+  it('requires a password for email verification and sends it with the code', async () => {
+    const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ data: { emailVerified: true } }) }));
+    vi.stubGlobal('fetch', fetch);
+    setup('/verify-email');
+    await userEvent.type(screen.getByLabelText('Email'), 'a@example.com');
+    await userEvent.type(screen.getByLabelText('Mã xác thực'), '123456');
+    const password = screen.getByLabelText('Mật khẩu');
+    expect(password.getAttribute('autocomplete')).toBe('current-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Xác thực email' }));
+    expect(await screen.findByText('Mật khẩu cần ít nhất 8 ký tự')).toBeTruthy();
+    expect(fetch).not.toHaveBeenCalled();
+
+    await userEvent.type(password, 'Password1');
+    await userEvent.click(screen.getByRole('button', { name: 'Xác thực email' }));
+    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeTruthy();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledWith('/api/v1/auth/verify-email', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ email: 'a@example.com', code: '123456', password: 'Password1' }),
+    }));
   });
   it('revokes the new refresh session if loading the profile fails', async () => {
     const fetch = vi.fn(async (url) => {

@@ -1,0 +1,50 @@
+name: D12 Phase 3 role isolation
+'on':
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  database-role-isolation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: cinema_test
+          POSTGRES_USER: d12_bootstrap
+          POSTGRES_PASSWORD: isolated-ci-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U d12_bootstrap -d cinema_test"
+          --health-interval 5s --health-timeout 3s --health-retries 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Fresh PostgreSQL role boundary and original business regressions
+        env:
+          D12_ROLE_QA: '1'
+          D12_BOOTSTRAP_URL: postgres://d12_bootstrap:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cinema_test
+        run: node scripts/d12-role-qa.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        # Guard failures intentionally produce no evidence; preserve the original failure.
+        if: always() && hashFiles('backend/d12-role-evidence/summary.json') != ''
+        with:
+          name: d12-phase3-role-evidence
+          path: backend/d12-role-evidence/summary.json
+          if-no-files-found: error
+          retention-days: 7

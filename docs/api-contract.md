@@ -116,7 +116,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `503 Unavailable`   | `AUTH_DATABASE_UNAVAILABLE`   | Không thể xác minh quyền tài khoản từ database (fail-closed).                      |
 | `503 Unavailable`   | `ADMIN_USER_DATABASE_UNAVAILABLE` | Không thể truy cập dữ liệu quản lý tài khoản (`/admin/users`).                 |
 | `503 Unavailable`   | `LOOKUP_UNAVAILABLE`          | Dịch vụ tra cứu vé OTP chưa cấu hình secret hoặc mailer.                           |
-| `503 Unavailable`   | `NOTIFICATION_UNAVAILABLE`    | Dịch vụ gửi email xác thực chưa được cấu hình hoặc gửi thất bại.                   |
+| `503 Unavailable`   | `NOTIFICATION_UNAVAILABLE`    | Dịch vụ gửi email xác thực chưa được cấu hình (`SMTP_HOST`/`SMTP_FROM`), hoặc Admin tạo Staff mà gửi mã thất bại. `POST /auth/register` công khai không trả mã này khi SMTP đang lỗi, xem `docs/a06-auth-cinema.md` (#110). |
 | `503 Unavailable`   | `DATABASE_UNAVAILABLE`        | Database chưa khả dụng cho D-07.                                                   |
 | `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu chưa sẵn sàng; bao gồm public Auth gate hoặc D-09 limiter saturation.              |
 
@@ -144,7 +144,7 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
 | Method   | Endpoint                          | Quyền hạn              | Mô tả                                                         |
 | -------- | --------------------------------- | ---------------------- | ------------------------------------------------------------- |
 | `POST`   | `/api/v1/auth/register`           | Public                 | Đăng ký tài khoản Customer                                    |
-| `POST`   | `/api/v1/auth/verify-email`       | Public                 | Xác thực email bằng mã OTP / Token                            |
+| `POST`   | `/api/v1/auth/verify-email`       | Public                 | Xác thực email bằng mã OTP và mật khẩu                            |
 | `POST`   | `/api/v1/auth/login`              | Public                 | Đăng nhập lấy Access Token và cookie refresh                      |
 | `POST`   | `/api/v1/auth/refresh`            | Public                 | Đổi Refresh Token lấy Access Token mới                        |
 | `POST`   | `/api/v1/auth/logout`             | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB                   |
@@ -180,15 +180,14 @@ Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoản
 ```json
 // request
 { "email": "customer@example.com", "password": "P@ssw0rd123" }
-// 201 response
+// 202 response (giống hệt dù email đã có tài khoản hay chưa, và cả khi SMTP đang lỗi, không có userId)
 {
   "data": {
-    "userId": "c1f7b9e2-4d5a-4e89-a1b2-c3d4e5f6a7b8",
     "email": "customer@example.com",
-    "emailVerified": false
+    "message": "If the address can be used, an email with the next steps has been sent."
   }
 }
-// 503 response — chưa cấu hình dịch vụ gửi email xác thực
+// 503 response — chưa cấu hình dịch vụ gửi email xác thực (cấu hình thiếu giống nhau cho mọi tài khoản)
 {
   "error": {
     "code": "NOTIFICATION_UNAVAILABLE",
@@ -198,14 +197,18 @@ Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoản
 }
 ```
 
+Quyết định bảo mật (#110): `register` không bao giờ trả `409` cho email đã có tài khoản. Đăng ký lại email chưa xác thực thay mật khẩu và vô hiệu mã cũ khi gửi mã mới (tối đa 3 mã mỗi 15 phút trên mỗi email); email đã xác thực nhận email thông báo và tài khoản không đổi. Admin tạo Staff (`POST /api/v1/admin/users`) vẫn nhận `409` vì đã xác thực quyền Admin.
+
 `POST /api/v1/auth/verify-email`
 
 ```json
 // request
-{ "email": "customer@example.com", "code": "849201" }
+{ "email": "customer@example.com", "code": "849201", "password": "P@ssw0rd123" }
 // 200 response
 { "data": { "email": "customer@example.com", "emailVerified": true } }
 ```
+
+Mật khẩu tuân theo cùng quy tắc với đăng ký và phải khớp mật khẩu hiện tại. Mã sai, hết hạn, đã dùng hoặc mật khẩu không khớp đều trả `400 INVALID_CODE` với cùng nội dung. Mật khẩu không khớp không làm mất hiệu lực mã. Tài khoản do Admin tạo dùng mật khẩu Admin đã đặt.
 
 `POST /api/v1/auth/login`
 
