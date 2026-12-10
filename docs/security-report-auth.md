@@ -64,3 +64,19 @@ User access-token issuance, Core verification and Payment verification reject an
 The existing 48-byte random refresh tokens are stored as SHA-256 hashes; rotation marks the old token revoked, and replay revokes its descendants while independent login chains remain valid. Logout revokes the presented active session; password reset revokes all user sessions. There is no authenticated password-change or account-lock feature in this tree, so those future flows must revoke sessions when introduced. Access tokens remain in memory; reload recovery stores only the user ID in sessionStorage.
 
 Login, refresh and logout now require an exact Origin, including when a trusted Referer is present. In production these endpoints fail closed with 503 `AUTH_NOT_CONFIGURED` for missing, invalid or HTTP frontend origin, including `STAGING_LOCAL`; forwarded headers cannot enable insecure cookies. Development HTTP remains supported. Production HTTPS cookies retain HttpOnly, Secure, SameSite=Strict and the auth path. CORS uses the exact configured origin and credentials. This changes the previous Referer-only behavior (403), and HTTP production cookie endpoints now return 503 rather than issuing insecure cookies. The existing production startup origin check remains in place. No browser, real SMTP, PostgreSQL or CI was run for this work; HTTPS deployment and proxy behavior still need independent verification.
+
+## A-16 mục 3 — chính sách giới hạn theo route (audit 2026-12-10, `main` + #133)
+
+Rà theo #158 mục "DoS theo user route". Chỉ ghi bảng audit, không đổi code: phần đã đạt giữ nguyên theo yêu cầu của issue.
+
+| Yêu cầu | Hiện trạng | Bằng chứng | Kết luận |
+| --- | --- | --- | --- |
+| `pageSize`/`limit` ≤ 100 | movie 50, cinema 50, product 100, check-in 100, booking 100 (zod `.max`); `GET /admin/users` cố định 50/trang, `page` ≤ 100000 | `*.schema.js`, `admin-user.routes.js` | Đạt |
+| Giới hạn body, 413 | `express.json({ limit: '100kb' })`, handler trả `413 PAYLOAD_TOO_LARGE` | `app.js:72-82`; `d09-security.test.js`, `health.test.js` | Đạt |
+| 429 `login` 30, `register` 5, `verify-email` 10, `forgot-password` 5, `reset-password` 10 (mỗi 15 phút), `POST /bookings` 20/phút | `createRateLimiter` ở `app.js:63-69`, có `Retry-After` | `d09-security.test.js` (login), `d09-review-v2.test.js` (register, verify-email, booking), `auth.password-reset.test.js` (forgot, reset, thêm ở #133) | Đạt |
+| Lạm dụng OTP | giới hạn theo IP có sẵn; giới hạn theo tài khoản làm ở #140 (PR riêng) | PR #163 | Phụ thuộc #163 |
+| Lookup vé | giới hạn bền trong DB (`ticket_lookup_rate_limits`) | `ticket.*` PG tests | Đạt |
+| Giữ ghế (hold) | trong giới hạn `POST /bookings` 20/phút theo IP và test 429 PG | `booking.hold-check.mjs` | Đạt |
+| Check-in (`POST /tickets/check-in`) | chỉ có limiter chung 600 request/phút theo IP; sau xác thực staff, mã QR entropy cao | `app.js:45`, `ticket.routes.js:15` | **Chưa có chính sách riêng** — cần quyết định ngưỡng với Role C/D (nhiều nhân viên cùng IP rạp); không đặt số tùy ý |
+
+Không chạy: trình duyệt, CI, đo tải. Limiter dùng chung/phân tán và nén thuộc D12/D13, không đổi ở đây.
