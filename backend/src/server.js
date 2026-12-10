@@ -1,30 +1,34 @@
 import { loadServiceIdentity } from './security/service-token.js';
-import { clearInterval, setInterval } from 'node:timers';
 import { createApp } from './app.js';
 import { db } from './config/db.js';
 import { logger, safeErrorMetadata } from './config/security-logger.js';
 import { createPaymentRefundClient } from './modules/booking/payment-refund.client.js';
 import { createCancellationNotifier } from './modules/notification/cancellation.notifier.js';
-import {
-  reconcileCancellationNotifications,
-  reconcilePendingCancellations,
-} from './modules/booking/booking.cancellation.service.js';
+import { reconcilePendingCancellations } from './modules/booking/booking.cancellation.service.js';
 
 const serviceIdentity = loadServiceIdentity('core-service');
 const app = createApp({ database: db });
 app.locals.serviceIdentity = serviceIdentity;
-let cancellationRefundClient;
-const cancellationNotifier = createCancellationNotifier();
-if (!cancellationNotifier.configured) {
-  logger.warn({
-    event: 'cancellation_notification_unavailable',
-    reason: cancellationNotifier.reason || 'NOT_CONFIGURED',
-  });
-}
+let cancellationTimer;
 try {
-  cancellationRefundClient = createPaymentRefundClient({ serviceIdentity });
+  const refundClient = createPaymentRefundClient({ serviceIdentity });
+  const notifier = createCancellationNotifier();
+  app.set('paymentRefundClient', refundClient);
+  app.set('cancellationNotifier', notifier);
+  let reconciling = false;
+  cancellationTimer = setInterval(() => {
+    if (reconciling) return;
+    reconciling = true;
+    void reconcilePendingCancellations(db, refundClient, notifier)
+      .catch((error) => logger.warn({
+        event: 'cancellation_reconciliation_failed',
+        ...safeErrorMetadata(error),
+      }))
+      .finally(() => { reconciling = false; });
+  }, 5000);
+  cancellationTimer.unref?.();
 } catch (error) {
-  logger.warn({ event: 'cancellation_refund_unavailable', errorCode: error.code });
+  logger.warn({ event: 'cancellation_runtime_unconfigured', ...safeErrorMetadata(error) });
 }
 const port = Number(process.env.PORT) || 3000;
 const server = app.listen(port, '0.0.0.0', () => {
@@ -37,37 +41,9 @@ server.on('error', async (error) => {
   process.exitCode = 1;
 });
 
-function startRecoveryTimer(event, recover) {
-  let running = false;
-  const timer = setInterval(async () => {
-    if (running) return;
-    running = true;
-    try {
-      await recover();
-    } catch (error) {
-      logger.error({ event, ...safeErrorMetadata(error) }, 'cancellation recovery failed');
-    } finally {
-      running = false;
-    }
-  }, 5000);
-  timer.unref();
-  return timer;
-}
-
-const cancellationRecoveryTimers = [
-  ...(cancellationRefundClient ? [startRecoveryTimer(
-    'cancellation_refund_recovery_failure',
-    () => reconcilePendingCancellations(db, cancellationRefundClient),
-  )] : []),
-  startRecoveryTimer(
-    'cancellation_notification_recovery_failure',
-    () => reconcileCancellationNotifications(db, cancellationNotifier),
-  ),
-];
-
 async function shutdown(signal) {
   logger.info({ event: 'server_shutdown', signal });
-  cancellationRecoveryTimers.forEach(clearInterval);
+  clearInterval(cancellationTimer);
   server.close(async () => {
     try { await db.destroy(); process.exitCode = 0; } catch { logger.error({ event: 'server_shutdown_failed' }); process.exitCode = 1; }
   });

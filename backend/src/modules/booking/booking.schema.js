@@ -15,11 +15,11 @@ export const idempotencyKeySchema = z.uuid('Idempotency-Key phải là UUID hợ
   .transform((value) => value.toLowerCase());
 
 export const cancelBookingBodySchema = z.union([
+  z.object({}).strict(),
   z.object({
     lookupId: z.uuid('lookupId phải là UUID hợp lệ'),
     code: z.string().regex(/^\d{6}$/, 'Mã xác minh phải gồm 6 chữ số'),
   }).strict(),
-  z.object({}).strict(),
 ]);
 
 const optionalCalendarDate = (field) => z.string()

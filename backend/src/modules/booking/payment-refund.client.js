@@ -1,4 +1,4 @@
-import { createPaymentRefundClient as createRefundTransport } from '../../security/refund-client.js';
+import { createPaymentRefundClient as createTransport } from '../../security/refund-client.js';
 
 export class PaymentRefundError extends Error {
   constructor(code, message, { status = 503, definitive = false } = {}) {
@@ -19,7 +19,7 @@ export function createPaymentRefundClient({
 } = {}) {
   let transport;
   try {
-    transport = createRefundTransport({
+    transport = createTransport({
       baseUrl,
       internalApiKey,
       serviceIdentity,
@@ -38,12 +38,7 @@ export function createPaymentRefundClient({
       let response;
       try {
         response = await transport.requestRefund(
-          {
-            paymentId,
-            bookingId,
-            amountVnd,
-            reason: 'customer_cancellation',
-          },
+          { paymentId, bookingId, amountVnd, reason: 'customer_cancellation' },
           idempotencyKey,
         );
       } catch {
@@ -52,7 +47,6 @@ export function createPaymentRefundClient({
           'Payment refund outcome is unknown',
         );
       }
-
       let payload;
       try {
         payload = await response.json();
@@ -63,7 +57,6 @@ export function createPaymentRefundClient({
           { status: 502 },
         );
       }
-
       if (!response.ok) {
         const code = payload.error?.code;
         if (response.status === 422 && code === 'REFUND_FAILED') {
@@ -78,7 +71,6 @@ export function createPaymentRefundClient({
           'Payment refund outcome is unknown',
         );
       }
-
       if (payload.status === 'pending') {
         return { status: 'pending', refundId: payload.refundId || null };
       }
@@ -87,7 +79,7 @@ export function createPaymentRefundClient({
         && payload.paymentId === paymentId
         && typeof payload.refundId === 'string'
         && typeof payload.refundedAt === 'string'
-        && !Number.isNaN(Date.parse(payload.refundedAt))
+        && Number.isFinite(Date.parse(payload.refundedAt))
       ) {
         return payload;
       }

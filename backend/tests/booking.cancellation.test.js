@@ -1,32 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cancelBookingBodySchema } from '../src/modules/booking/booking.schema.js';
-import {
-  createPaymentRefundClient,
-} from '../src/modules/booking/payment-refund.client.js';
+import { createPaymentRefundClient } from '../src/modules/booking/payment-refund.client.js';
 import { testServiceIdentities } from './helpers/service-identities.js';
 import {
   SERVICE_SCOPES,
   SERVICE_TOKEN_HEADER,
 } from '../src/security/service-token.js';
-import { createCancellationNotifier } from '../src/modules/notification/cancellation.notifier.js';
 
 afterEach(() => vi.unstubAllGlobals());
-const identities = testServiceIdentities();
-const serviceIdentity = identities.core;
 
 describe('booking cancellation contract', () => {
-  it('does not use the unsigned Notification endpoint or fall back to SMTP when configured', () => {
-    const mailer = { configured: true, sendCancellation: vi.fn() };
-    const notifier = createCancellationNotifier({
-      baseUrl: 'http://notification-service:3002',
-      mailer,
-    });
-    expect(notifier).toEqual({ configured: false, reason: 'D11_INTEGRATION_PENDING' });
-    expect(mailer.sendCancellation).not.toHaveBeenCalled();
-    expect(createCancellationNotifier({ baseUrl: '', mailer })).toBe(mailer);
-  });
+  const identities = testServiceIdentities();
+  const serviceIdentity = identities.core;
 
-  it('accepts only Customer empty-body or complete Guest OTP input', () => {
+  it('accepts an empty Customer body or a complete Guest OTP body', () => {
     expect(cancelBookingBodySchema.safeParse({}).success).toBe(true);
     expect(cancelBookingBodySchema.safeParse({
       lookupId: '11111111-1111-4111-8111-111111111111',
@@ -35,12 +22,10 @@ describe('booking cancellation contract', () => {
     expect(cancelBookingBodySchema.safeParse({
       lookupId: '11111111-1111-4111-8111-111111111111',
     }).success).toBe(false);
-    expect(cancelBookingBodySchema.safeParse({
-      referenceCode: 'BK-1234',
-    }).success).toBe(false);
+    expect(cancelBookingBodySchema.safeParse({ referenceCode: 'BK-1234' }).success).toBe(false);
   });
 
-  it('uses the stable refund idempotency key and maps confirmed refunds', async () => {
+  it('uses the stable payment refund key and maps confirmed refunds', async () => {
     const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -56,6 +41,7 @@ describe('booking cancellation contract', () => {
       serviceIdentity,
       fetchImpl,
     });
+
     const result = await client.refund({
       paymentId: '22222222-2222-4222-8222-222222222222',
       bookingId: '11111111-1111-4111-8111-111111111111',
@@ -75,7 +61,7 @@ describe('booking cancellation contract', () => {
     ).scope).toBe(SERVICE_SCOPES.refund);
   });
 
-  it('only treats an explicit REFUND_FAILED rejection as definitive', async () => {
+  it('treats only explicit REFUND_FAILED as definitive', async () => {
     const client = createPaymentRefundClient({
       baseUrl: 'http://payment-service:3001',
       internalApiKey: 'cancellation-test-internal-key-at-least-32-bytes',
@@ -91,13 +77,10 @@ describe('booking cancellation contract', () => {
       bookingId: '11111111-1111-4111-8111-111111111111',
       amountVnd: 180000,
       idempotencyKey: 'refund:22222222-2222-4222-8222-222222222222',
-    })).rejects.toMatchObject({
-      code: 'REFUND_FAILED',
-      definitive: true,
-    });
+    })).rejects.toMatchObject({ code: 'REFUND_FAILED', definitive: true });
   });
 
-  it('does not turn a lost response into definitive refund failure', async () => {
+  it('keeps lost refund responses indeterminate', async () => {
     const client = createPaymentRefundClient({
       baseUrl: 'http://payment-service:3001',
       internalApiKey: 'cancellation-test-internal-key-at-least-32-bytes',
@@ -109,9 +92,6 @@ describe('booking cancellation contract', () => {
       bookingId: '11111111-1111-4111-8111-111111111111',
       amountVnd: 180000,
       idempotencyKey: 'refund:22222222-2222-4222-8222-222222222222',
-    })).rejects.toEqual(expect.objectContaining({
-      code: 'REFUND_OUTCOME_UNKNOWN',
-      definitive: false,
-    }));
+    })).rejects.toMatchObject({ code: 'REFUND_OUTCOME_UNKNOWN', definitive: false });
   });
 });

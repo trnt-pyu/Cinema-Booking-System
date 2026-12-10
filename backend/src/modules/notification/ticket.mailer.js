@@ -52,25 +52,19 @@ export function createTicketMailer(env = process.env) {
         attachments,
       });
     },
-    async sendCancellation({
-      email,
-      referenceCode,
-      movieTitle,
-      refundAmountVnd,
-      cancelledAt,
-      idempotencyKey,
-    }) {
-      const amount = Number(refundAmountVnd).toLocaleString('vi-VN');
-      const completedAt = new Date(cancelledAt).toLocaleString('vi-VN', {
+    async sendCancellation({ to, booking, email, referenceCode, movieTitle, refundAmountVnd, cancelledAt }) {
+      const recipient = to || email;
+      const reference = referenceCode || booking?.referenceCode;
+      const amount = new Intl.NumberFormat('vi-VN').format(Number(refundAmountVnd || 0));
+      const cancelled = new Date(cancelledAt).toLocaleString('vi-VN', {
         timeZone: 'Asia/Ho_Chi_Minh',
       });
       await transport.sendMail({
         from: env.SMTP_FROM,
-        to: email,
-        messageId: `<${idempotencyKey}@cinema-booking.local>`,
-        subject: `Hủy vé và hoàn tiền thành công – ${referenceCode}`,
-        text: `Booking ${referenceCode} (${movieTitle}) đã được hủy lúc ${completedAt}. Số tiền hoàn lại: ${amount} VND.`,
-        html: `<h2>Hủy vé thành công</h2><p>Mã đặt vé: <strong>${escapeHtml(referenceCode)}</strong></p><p>Phim: ${escapeHtml(movieTitle)}</p><p>Số tiền hoàn: <strong>${amount} VND</strong></p><p>Hoàn tất lúc: ${escapeHtml(completedAt)}</p>`,
+        to: recipient,
+        subject: `Xác nhận hủy vé – ${reference}`,
+        text: `Mã đặt chỗ: ${reference}\nPhim: ${movieTitle}\nSố tiền hoàn: ${amount} VND\nThời điểm hủy: ${cancelled}`,
+        html: `<h2>Xác nhận hủy vé</h2><p>Mã đặt chỗ: <strong>${escapeHtml(reference)}</strong></p><p>Phim: ${escapeHtml(movieTitle)}</p><p>Số tiền hoàn: ${escapeHtml(amount)} VND</p><p>Thời điểm hủy: ${escapeHtml(cancelled)}</p>`,
       });
     },
   };
