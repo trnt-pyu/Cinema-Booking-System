@@ -10,6 +10,7 @@ const DashboardLayoutLazy = lazyNamed(() => import('../layouts/DashboardLayout.j
 const CinemaListPage = lazyNamed(() => import('../features/cinema/CinemaListPage.jsx'), 'CinemaListPage');
 const AuthForm = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'AuthForm');
 const ProfilePage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ProfilePage');
+const BookingHistoryPage = lazyNamed(() => import('../features/account/BookingHistoryPage.jsx'), 'BookingHistoryPage');
 const BookingDetailPage = lazyNamed(() => import('../features/account/BookingDetailPage.jsx'), 'BookingDetailPage');
 const AdminCinemasPage = lazyNamed(() => import('../features/cinema/AdminCinemaPages.jsx'), 'AdminCinemasPage');
 const AdminRoomsPage = lazyNamed(() => import('../features/cinema/AdminCinemaPages.jsx'), 'AdminRoomsPage');
@@ -17,7 +18,6 @@ const MovieListPage = lazyNamed(() => import('../features/movies/MovieListPage.j
 const MovieDetailPage = lazyNamed(() => import('../features/movies/MovieDetailPage.jsx'), 'MovieDetailPage');
 const SeatMapPreview = lazyNamed(() => import('../features/booking/SeatMapPreview.jsx'), 'SeatMapPreview');
 const ShowtimeSeatMapPage = lazyNamed(() => import('../features/booking/ShowtimeSeatMapPage.jsx'), 'ShowtimeSeatMapPage');
-const BookingHistoryPage = lazyNamed(() => import('../features/booking/BookingHistoryPage.jsx'), 'BookingHistoryPage');
 const TicketLookupPage = lazyNamed(() => import('../features/tickets/TicketLookupPage.jsx'), 'TicketLookupPage');
 const TicketDetailPage = lazyNamed(() => import('../features/tickets/TicketDetailPage.jsx'), 'TicketDetailPage');
 const UiShowcase = lazyNamed(() => import('../features/showcase/UiShowcase.jsx'), 'UiShowcase');

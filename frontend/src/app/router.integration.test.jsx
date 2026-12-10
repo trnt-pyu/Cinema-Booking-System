@@ -190,20 +190,6 @@ const historyPath = '/account/bookings';
 const bookingDetailPath = historyPath + '/ABC123';
 
 function setupAccount(path, role) {
-  const mockBooking = {
-    bookingId: 'booking-123',
-    referenceCode: 'ABC123',
-    status: 'confirmed',
-    totalAmountVnd: 100000,
-    showtime: {
-      movieTitle: 'Test Movie',
-      cinemaName: 'Test Cinema',
-      roomName: 'Room 1',
-      startsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-    },
-    seats: [{ label: 'A1' }, { label: 'A2' }],
-    tickets: { byStatus: { valid: 2, used: 0 } },
-  };
   const fetch = vi.fn(async (url) => {
     const response = (payload) => ({ ok: true, json: async () => payload });
     if (url === '/api/v1/auth/login') {
@@ -213,10 +199,10 @@ function setupAccount(path, role) {
       return response({ data: { id: role, email: 'test@example.test', role, emailVerified: true } });
     }
     if (url.startsWith('/api/v1/bookings/me?')) {
-      return response({ data: [mockBooking] });
+      return response({ data: [{ referenceCode: 'ABC123', status: 'confirmed', totalAmountVnd: 100000 }] });
     }
     if (url === '/api/v1/bookings/ABC123') {
-      return response({ data: mockBooking });
+      return response({ data: { referenceCode: 'ABC123', status: 'confirmed', totalAmountVnd: 100000 } });
     }
     throw new Error('Unexpected test request');
   });
@@ -261,7 +247,7 @@ it.each([
 it('opens both lazy customer routes and shows the links in navigation and profile', async () => {
   const { user, fetch } = setupAccount(historyPath, 'customer');
   await loginAccount(user);
-  expect(await screen.findByRole('heading', { name: 'Test Movie' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'ABC123' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Vé của tôi' }).getAttribute('href')).toBe(historyPath);
   await user.click(screen.getByRole('button', { name: 'Mở menu' }));
   expect(screen.getAllByRole('link', { name: 'Vé của tôi' })).toHaveLength(2);
@@ -269,8 +255,12 @@ it('opens both lazy customer routes and shows the links in navigation and profil
   const profileLink = await screen.findByRole('link', { name: 'Lịch sử đặt vé' });
   expect(profileLink.getAttribute('href')).toBe(historyPath);
   await user.click(profileLink);
-  expect(await screen.findByRole('heading', { name: 'Booking của tôi' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Hủy vé/ })).toBeTruthy();
+  await user.click(await screen.findByRole('link', { name: 'Xem chi tiết' }));
+  expect(await screen.findByRole('heading', { name: 'Chi tiết đặt vé' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'ABC123' })).toBeTruthy();
+  expect(fetch).toHaveBeenCalledWith('/api/v1/bookings/ABC123', expect.objectContaining({
+    headers: { Authorization: 'Bearer test-access' },
+  }));
 });
 
 it.each([

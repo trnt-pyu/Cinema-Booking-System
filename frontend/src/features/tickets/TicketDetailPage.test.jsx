@@ -28,7 +28,7 @@ function renderDetail() {
       cinemaName: 'Cinema QA',
       roomName: 'Room 1',
       qrDataUrl: 'data:image/png;base64,AA==',
-      manualCode: 'ctm_v1_0123456789abcdef0123456789abcdef',
+      manualCode: `ctm_v1_${'0123456789abcdef'.repeat(2)}`,
     }],
   };
   return render(

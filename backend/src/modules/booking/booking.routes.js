@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import {
   createBookingHandler,
   getAdminBookingsHandler,
@@ -28,7 +29,6 @@ function strictAuthorization(req, res, next) {
 
 bookingRouter.get('/showtimes/:id/seats', getShowtimeSeatsHandler);
 bookingRouter.post('/bookings', noStore, strictAuthorization, optionalAuthenticate, createBookingHandler);
-bookingRouter.post('/bookings/:id/cancel', noStore, strictAuthorization, optionalAuthenticate, cancelBookingHandler);
 bookingRouter.delete('/bookings/:id/hold', noStore, strictAuthorization, optionalAuthenticate, releaseBookingHoldHandler);
 bookingRouter.get('/products', listProductsHandler);
 bookingRouter.get(
@@ -55,4 +55,23 @@ bookingRouter.get(
 
 export function createBookingRouter() {
   return bookingRouter;
+}
+
+export function createCancellationRouter(options = {}) {
+  const router = Router();
+  // The app-level limiter also protects requests before JSON parsing.
+  const limiter = rateLimit({
+    windowMs: options.windowMs ?? 60000,
+    limit: options.limit ?? 20,
+    standardHeaders: 'draft-6',
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.set('Cache-Control', 'no-store');
+      return res.status(429).json({
+        error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.', details: null },
+      });
+    },
+  });
+  router.post('/bookings/:id/cancel', noStore, limiter, strictAuthorization, optionalAuthenticate, cancelBookingHandler);
+  return router;
 }

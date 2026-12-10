@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import express from 'express';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { BookingError } from '../src/modules/booking/booking.service.js';
+import { createCancellationRouter } from '../src/modules/booking/booking.routes.js';
 import { bearer, fixtureUsers, TEST_JWT_SECRET } from './helpers/auth-token.js';
 import { createAuthDatabase } from './helpers/auth-database.js';
 
@@ -93,5 +95,19 @@ describe('C-10 cancellation route', () => {
       });
     expect(response.status).toBe(401);
     expect(processor).not.toHaveBeenCalled();
+  });
+
+  it('limits cancellation requests even when the router is mounted independently', async () => {
+    const isolatedApp = express();
+    isolatedApp.use(createCancellationRouter({ limit: 1, windowMs: 60000 }));
+
+    const first = await request(isolatedApp).post(`/bookings/${bookingId}/cancel`).set('Authorization', '');
+    const second = await request(isolatedApp).post(`/bookings/${bookingId}/cancel`).set('Authorization', '');
+
+    expect(first.status).toBe(401);
+    expect(second.status).toBe(429);
+    expect(second.body.error.code).toBe('RATE_LIMITED');
+    expect(second.headers['cache-control']).toBe('no-store');
+    expect(second.headers['retry-after']).toBeDefined();
   });
 });
