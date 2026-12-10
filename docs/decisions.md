@@ -62,6 +62,60 @@ Một quyết định chỉ được đánh dấu đã thống nhất khi các o
 - Chưa có phê duyệt hợp đồng, restricted C-10 PASS hay cho phép chuyển deployment;
   giữ #122 mở và phối hợp trên #156.
 
+#### Bản đề xuất để Role C/D review — chưa phải hợp đồng được phê duyệt
+
+Mục tiêu là thay **mọi** truy cập Payment trực tiếp trong request, replay, finalize,
+notification và recovery của C-10; không dựa vào projection tạm thời của C-08.
+Đề xuất dưới đây cần được thống nhất trước khi đổi API hoặc schema runtime.
+
+1. **Core chuẩn bị:** Trong transaction chỉ thuộc Core, khóa Booking → Ticket →
+   intent, xác minh ownership/OTP và policy 120 phút, rồi tạo intent bền vững có
+   UUID ổn định ở trạng thái chuẩn bị chặn check-in. Consume OTP cùng commit intent.
+   Không gọi Payment trong transaction. Intent cũ được replay theo cùng booking và
+   intent; request đồng thời không tạo intent khác.
+2. **Payment reservation:** Core gọi API nội bộ đã xác thực với bookingId và intentId.
+   Payment tự xác định và kiểm tra payment/refundability, serial hóa với tất cả
+   luồng refund và compensation, rồi commit reservation bền vững gắn một-một với
+   bookingId/paymentId/intentId. Response có paymentId, amountVnd và reservation
+   version/token do Payment cấp. Replay cùng binding trả cùng kết quả; binding khác
+   hoặc trạng thái chưa thể quyết định không được coi là refund thành công. Payment
+   phải xử lý cả confirmation outbox đang chạy hoặc response callback bị mất; chỉ
+   snapshot trạng thái không đủ để ngăn compensation cạnh tranh.
+3. **Refund và hoàn tất:** Core lưu binding/reservation được xác thực, gọi refund
+   ngoài transaction với `refund:<paymentId>` và reservation version. Payment tự
+   kiểm tra binding, token và số tiền, bảo đảm một kết quả refund bền vững dùng chung
+   với compensation. Chỉ một response/replay Payment đã commit, gắn đúng binding,
+   chứa refundId, amountVnd và refundedAt hợp lệ mới cho phép Core lưu kết quả và
+   finalize Booking/Ticket/Seat trong transaction Core. Notification dùng dữ liệu
+   đã xác thực và chỉ gửi sau commit; kết quả mail không thay đổi refund.
+4. **Crash và fencing:** Timeout/lost response là unknown, không mở check-in, không
+   báo failed/success giả. Worker Core và Payment dùng claim bền vững, fencing và
+   replay cùng intent/key với backoff giới hạn; kết quả của worker cũ không được ghi
+   đè kết quả mới. Không tự giải phóng reservation chỉ vì hết TTL: Core có thể đã
+   commit intent hoặc refund đang chạy. C/D phải chốt giao thức đối soát orphan,
+   điều kiện giải phóng có fencing và xử lý terminal failure; cho đến khi xác minh
+   an toàn, giữ trạng thái pending và cảnh báo vận hành.
+5. **Migration và bảo mật:** Schema hiện tại yêu cầu `payment_id NOT NULL` và FK
+   tới Payment; cần migration tiến được review cho giai đoạn chuẩn bị, backfill các
+   intent lịch sử qua Payment có xác thực, và kế hoạch rollback/cutover. Không sửa
+   migration đã chạy. Core/Payment dùng runtime role riêng; không thêm grants. Chốt
+   API key, Ed25519 audience/scope/TTL, HMAC/replay và correlation cho từng operation
+   theo contract được duyệt; không mặc định transport refund hiện tại đã cung cấp
+   mọi bảo đảm này.
+
+**Điểm cần C/D quyết định trước khi code:** lựa chọn schema intent chuẩn bị và FK;
+thứ tự khóa/chuyển trạng thái giữa reservation, `payment_refunds` và confirmation
+outbox; cách xử lý compensation đã commit hoặc đang in-flight; nguyên tắc release
+orphan và xử lý lịch sử không xác minh được; DTO/error/status, scope và versioning
+của API; retention dữ liệu snapshot; kế hoạch rollout/rollback và test với mixed
+versions. Không xem các bước trên là approval hay đảm bảo exactly-once của provider.
+
+**Gate không đổi:** negative SQL 42501 và future-table default deny; C06/C08 giữ
+assertions; actual C10 qua signed HTTP và các runtime roles tách biệt, Notification DB
+riêng, Mailpit, lost response, crash/restart, concurrency với check-in/compensation
+và shutdown nhiều tác vụ. Chỉ bỏ nhãn `C10_PAYMENT_ROW_LOCK` BLOCKED sau khi thiết kế
+được review và restricted C10 thực sự PASS; không suy luận từ CI shared-DB.
+
 ---
 
 ## 3. Thiết kế đã thống nhất trước khi triển khai nghiệp vụ (Milestone S-02)
