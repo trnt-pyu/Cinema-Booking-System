@@ -537,8 +537,9 @@ Kết quả trên Chrome thật (2026-12-06, chạy khi backend C-08 chưa có, 
 
 ## Thời gian đăng nhập với email không tồn tại (#139)
 
-Chạy local 2026-12-10, Node 24, trên `main` `dba1abb` cộng thay đổi này. Chưa chạy trên CI, chưa chạy với trình duyệt hay Compose.
+Chạy local 2026-12-11, Node 24, trên `main` `dba1abb` cộng thay đổi này. Chưa chạy trên CI sau lần sửa này, chưa chạy với trình duyệt hay Compose.
 
-- `login` với email không tồn tại luôn chạy một lần `scrypt` với hash giả (tạo một lần mỗi tiến trình) rồi trả cùng `UNAUTHORIZED`. Test `tests/auth.login-timing.test.js` đếm số lần gọi `scrypt` thực (1 cho email lạ, 1 cho email có thật sai mật khẩu); test này đỏ trên mã cũ.
-- Đo trong tiến trình, không DB, 40 lần, trung vị: trước — email có thật 63,5 ms, email lạ 0,0 ms (chênh 63,5 ms); sau — 64,8 ms và 63,9 ms (chênh 0,9 ms). Số đo không gồm truy vấn DB và mạng, và không chứng minh hằng thời gian.
+- `login` với email không tồn tại xác minh mật khẩu với một hash giả **cố định** (`MISSING_USER_PASSWORD_HASH`, cùng tham số scrypt với hash thật) rồi trả cùng `UNAUTHORIZED`. Không tạo hash lúc chạy nên không có công việc khởi tạo, không có hai lần `scrypt` ở request đầu sau khi khởi động và không có promise lỗi bị giữ lại. Plaintext của hash giả không thuộc tài khoản nào; email lạ không bao giờ có session, kể cả khi gửi đúng plaintext đó.
+- Test `tests/auth.login-timing.test.js` đếm số lần gọi `scrypt` thực, không warm-up: request đầu tiên với email lạ chạy đúng 1 lần (đỏ trên bản hash lười trước đó); email có thật sai mật khẩu 1 lần với cùng response; 6 request song song với email lạ chạy 6 lần; mật khẩu trùng plaintext của hash giả vẫn `UNAUTHORIZED`.
+- Đo trong tiến trình, không DB, 40 lần, trung vị, Node 24: trước — email có thật 64,6 ms, email lạ 0,0 ms (chênh 64,6 ms); sau — 65,3 ms và 65,0 ms (chênh 0,3 ms). Số đo không gồm truy vấn DB và mạng, không phải bằng chứng thời gian hằng định, và không thay thế đo trên môi trường thật.
 - Không đổi OpenAPI vì phản hồi giữ nguyên.
