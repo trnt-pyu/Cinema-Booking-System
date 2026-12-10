@@ -3,6 +3,7 @@ import knex from 'knex';
 import nodemailer from 'nodemailer';
 import QRCode from 'qrcode';
 import { createNotificationApp } from './notification-app.js';
+import { createNotificationWorkTracker, createNotificationShutdown } from './modules/notification/notification-work.js';
 import { drainNotificationServer, readNotificationRateLimit } from './modules/notification/notification-runtime.js';
 import { loadNotificationVerifier } from './security/service-token.js';
 import { createDeliveryTransport } from './modules/notification/delivery-transport.js';
@@ -10,21 +11,12 @@ import { createNotificationReceiptStore, validNotificationSecret } from './modul
 import { createSecurityLogger, safeErrorMetadata } from './config/security-logger.js';
 
 const logger=createSecurityLogger(undefined,'cinema-notification');
-let database,transport,server,shutdownPromise;
-function shutdown(){
-  if(!shutdownPromise)shutdownPromise=(async()=>{
-    try{
-      if(server){
-        const result=await drainNotificationServer(server);
-        if(result.forced)logger.warn({event:'notification_shutdown_grace_exceeded'});
-      }
-    }finally{
-      try{transport?.close()}catch{logger.error({event:'notification_shutdown_failed'})}
-      await database?.destroy();
-    }
-  })();
-  return shutdownPromise;
-}
+let database,transport,server;
+const work=createNotificationWorkTracker();
+const shutdown=createNotificationShutdown({
+  getServer:()=>server,work,getTransport:()=>transport,getDatabase:()=>database,
+  drainServer:drainNotificationServer,logger,
+});
 async function start(){
   const env=process.env;
   const rateLimitPerMinute=readNotificationRateLimit(env);
@@ -39,10 +31,10 @@ async function start(){
   const store=createNotificationReceiptStore(database,secrets[2]);
   transport=createDeliveryTransport(env,nodemailer.createTransport);
   await store.ping();await transport.verify();
-  const app=createNotificationApp({identity,apiKey:secrets[0],hmacSecret:secrets[1],store,transport,toPng:QRCode.toBuffer,rateLimitPerMinute,logger});
+  const app=createNotificationApp({identity,apiKey:secrets[0],hmacSecret:secrets[1],store,transport,toPng:QRCode.toBuffer,rateLimitPerMinute,logger,work});
   server=app.listen(port,'0.0.0.0',()=>logger.info({event:'notification_started',port}));
   server.requestTimeout=30000;server.headersTimeout=10000;
   server.on('error',async error=>{logger.error({event:'notification_startup_failed',...safeErrorMetadata(error)});await shutdown().catch(()=>{});process.exitCode=1});
-  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{void shutdown().catch(()=>{process.exitCode=1})});
+  for(const signal of ['SIGINT','SIGTERM'])process.on(signal,()=>{void shutdown().catch(()=>{logger.error({event:'notification_shutdown_failed'});process.exitCode=1})});
 }
 start().catch(async error=>{logger.error({event:'notification_startup_failed',...safeErrorMetadata(error)});await shutdown().catch(()=>{});process.exitCode=1});

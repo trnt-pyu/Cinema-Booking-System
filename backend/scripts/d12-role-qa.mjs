@@ -8,6 +8,8 @@ import path from 'node:path';
 import pg from 'pg';
 import knex from 'knex';
 import { coreTables, paymentTables, migrationTables, corePaymentRead } from './d12-db-ownership.mjs';
+import { verifyRestrictedRuntime } from '../src/config/db-runtime-role.js';
+import { createDatabase } from '../src/config/db.js';
 const root = fileURLToPath(new URL('../',import.meta.url));
 const report = { scope: 'fresh disposable CI database only', checks: [], suites: [], knownBlockers: [], result: 'FAIL' };
 const dir = path.join(root,'d12-role-evidence');
@@ -123,6 +125,24 @@ try{
   core=await connect(credentials.core.url);payment=await connect(credentials.payment.url);
   stage = 'matrix';
   await verifyRuntime(core,names.core);await verifyRuntime(payment,names.payment);
+  await verifyRestrictedRuntime(core,names.core,10000);
+  await verifyRestrictedRuntime(payment,names.payment,10000);
+  await assert.rejects(verifyRestrictedRuntime(core,names.payment,10000),/identity rejected/);
+  await assert.rejects(verifyRestrictedRuntime(payment,names.core,10000),/identity rejected/);
+  await assert.rejects(verifyRestrictedRuntime(admin,names.core,10000),/identity rejected/);
+  await assert.rejects(verifyRestrictedRuntime(core,names.core,9999),/identity rejected/);
+  // Exercise the application pool's per-connection opt-in with actual restricted credentials.
+  for (const kind of ['core','payment']) {
+    const runtime = createDatabase(undefined, {
+      connectionString: credentials[kind].url, env: { DB_STATEMENT_TIMEOUT_MS: '10000' },
+      runtimeRole: names[kind],
+    });
+    try {
+      const result = await runtime.raw('SELECT current_user AS role');
+      assert.equal(result.rows[0].role,names[kind]);
+    } finally { await runtime.destroy(); }
+  }
+  note('Runtime pool identity guard: real restricted connections and wrong-role/timeout denials');
   note('Distinct non-owner runtime logins, no role membership or elevation, 10s timeout');
   let assertions=0;
   for (const [role, own] of [[names.core, coreTables], [names.payment, paymentTables]]) {

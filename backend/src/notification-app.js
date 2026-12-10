@@ -10,20 +10,22 @@ import { createRateLimiter } from './middleware/api-hardening.js';
 import { readNotificationRateLimit, validateNotificationRateLimit } from './modules/notification/notification-runtime.js';
 import { notificationContracts, renderNotification } from './modules/notification/notification-contract.js';
 import { validNotificationSecret } from './modules/notification/notification-receipts.js';
+import { createNotificationWorkTracker } from './modules/notification/notification-work.js';
 
 const sendError=(res,status,code)=>res.status(status).json({error:{code,message:'Notification request could not be completed.',details:null}});
-export function createNotificationApp({identity,apiKey,hmacSecret,store,transport,toPng,rateLimitPerMinute=readNotificationRateLimit(),logger=createSecurityLogger(undefined,'cinema-notification')}={}){
+export function createNotificationApp({identity,apiKey,hmacSecret,store,transport,toPng,rateLimitPerMinute=readNotificationRateLimit(),logger=createSecurityLogger(undefined,'cinema-notification'),work=createNotificationWorkTracker()}={}){
   if(typeof identity?.verify!=='function'||!validNotificationSecret(apiKey)||!validNotificationSecret(hmacSecret)
     ||apiKey===hmacSecret||typeof store?.reserve!=='function'||typeof store?.finish!=='function'
     ||typeof store?.ping!=='function'||typeof transport?.send!=='function'||typeof toPng!=='function')throw new Error('Invalid notification service configuration');
   const app=express();
   app.disable('x-powered-by');
   app.locals.serviceIdentity=identity;
+  app.locals.notificationWork=work;
   app.use(requestLogging(logger));
   app.use(helmet());
   app.use((_req,res,next)=>{res.set('Cache-Control','no-store');next()});
   app.get('/api/v1/health',(_req,res)=>res.json({status:'ok'}));
-  app.get('/api/v1/ready',async(_req,res)=>{try{await store.ping();res.json({status:'ready'})}catch{sendError(res,503,'NOTIFICATION_UNAVAILABLE')}});
+  app.get('/api/v1/ready',(_req,res)=>{const task=work.run(async()=>{try{await store.ping();res.json({status:'ready'})}catch{sendError(res,503,'NOTIFICATION_UNAVAILABLE')}});return task ?? sendError(res,503,'NOTIFICATION_UNAVAILABLE')});
   const limiter=createRateLimiter({limit:validateNotificationRateLimit(rateLimitPerMinute),windowMs:60000});
   const raw=express.raw({type:'application/json',limit:'100kb',inflate:false});
   function read(req,res,next){
@@ -31,7 +33,8 @@ export function createNotificationApp({identity,apiKey,hmacSecret,store,transpor
     return raw(req,res,error=>error?sendError(res,error.type==='entity.too.large'?413:400,error.type==='entity.too.large'?'PAYLOAD_TOO_LARGE':'INVALID_REQUEST_BODY'):next());
   }
   for(const [kind,contract] of Object.entries(notificationContracts)){
-    app.post(contract.path,requireInternalApiKey(apiKey),limiter,read,requireServiceToken(contract.scope),async(req,res)=>{
+    app.post(contract.path,requireInternalApiKey(apiKey),limiter,read,requireServiceToken(contract.scope),(req,res)=>{
+      const task=work.run(async()=>{
       let event;
       try{
         if(!Buffer.isBuffer(req.body)||req.originalUrl!==contract.path)return sendError(res,400,'INVALID_REQUEST_BODY');
@@ -68,6 +71,8 @@ export function createNotificationApp({identity,apiKey,hmacSecret,store,transpor
         req.log.info({event:'notification_smtp_accepted',kind});
         return res.status(202).json({accepted:true});
       }catch{return sendError(res,503,'NOTIFICATION_DELIVERY_UNCONFIRMED')}
+      });
+      return task ?? sendError(res,503,'NOTIFICATION_UNAVAILABLE');
     });
   }
   app.use((_req,res)=>sendError(res,404,'NOT_FOUND'));
