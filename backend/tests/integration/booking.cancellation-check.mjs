@@ -22,6 +22,7 @@ import { BookingError } from '../../src/modules/booking/booking.service.js';
 import { assertDatabase, cleanupFixtures, makeFixtures } from '../../scripts/d07-fixtures.mjs';
 import notificationRecoveryMigration from '../../db/migrations/20261210000100_c10_notification_recovery.cjs';
 import guestRecoveryMigration from '../../db/migrations/20261210000200_c10_guest_challenge_recovery.cjs';
+import reservationFoundationMigration from '../../db/migrations/20261210000300_c10_payment_reservation_foundation.cjs';
 
 const connection = process.env.TEST_DATABASE_URL;
 if (connection) assertDatabase(connection, ['/cinema_test']);
@@ -88,6 +89,63 @@ function confirmedRefund(data) {
 }
 
 test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
+  await t.test('reservation foundation rejects partial bindings and protects rollback', async () => {
+    const data = await fixture({ customer: true });
+    try {
+      await assert.rejects(() => db('booking_cancellation_intents').insert({
+        booking_id: data.bookingId,
+        status: 'preparing',
+        payment_id: data.payment.id,
+      }), (error) => error.code === '23514');
+      await assert.rejects(() => db('booking_cancellation_intents').insert({
+        booking_id: data.bookingId,
+        status: 'refund_pending',
+      }), (error) => error.code === '23514');
+      const [intent] = await db('booking_cancellation_intents')
+        .insert({ booking_id: data.bookingId, status: 'preparing' })
+        .returning('id');
+      await assert.rejects(() => db('booking_cancellation_intents').where({ id: intent.id }).update({
+        status: 'completed',
+        payment_id: data.payment.id,
+        refund_idempotency_key: `refund:${data.payment.id}`,
+      }), (error) => error.code === '23514');
+      await assert.rejects(() => reservationFoundationMigration.down(db), /Resolve C10 reservation data/);
+      await assert.rejects(
+        () => db.transaction((trx) => assertBookingAllowsCheckin(trx, data.bookingId)),
+        (error) => error.code === 'CANCELLATION_IN_PROGRESS',
+      );
+      await assert.rejects(
+        () => db('booking_cancellation_intents').where({ booking_id: data.bookingId }).update({ status: 'failed' }),
+        (error) => error.code === '23514',
+      );
+      await db('booking_cancellation_intents').where({ id: intent.id }).update({
+        status: 'refund_pending',
+        payment_id: data.payment.id,
+        refund_idempotency_key: `refund:${data.payment.id}`,
+      });
+      await assert.rejects(
+        () => db('booking_cancellation_intents').where({ id: intent.id }).update({ refund_idempotency_key: 'changed' }),
+        (error) => error.code === '23514',
+      );
+      await db('booking_cancellation_intents').where({ id: intent.id }).del();
+      await db('payment_cancellation_reservations').insert({
+        booking_id: data.bookingId,
+        intent_id: intent.id,
+        payment_id: data.payment.id,
+        amount_vnd: 85000,
+      });
+      await assert.rejects(
+        () => db('payment_cancellation_reservations')
+          .where({ intent_id: intent.id }).update({ status: 'refunded' }),
+        (error) => error.code === '23514',
+      );
+      await assert.rejects(() => reservationFoundationMigration.down(db), /Resolve C10 reservation data/);
+    } finally {
+      await db('payment_cancellation_reservations').where({ booking_id: data.bookingId }).del();
+      await cleanup(data);
+    }
+  });
+
   await t.test('Customer cancellation completes once and atomically releases seats', async () => {
     const data = await fixture({ customer: true });
     try {

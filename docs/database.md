@@ -269,7 +269,7 @@ Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nh
 
 ### 2.2.1. C-06 internal service boundary
 
-- `payment-service` chỉ đọc/ghi `payments`, `payment_confirmation_outbox` và `payment_refunds`.
+- `payment-service` chỉ đọc/ghi `payments`, `payment_confirmation_outbox`, `payment_refunds` và `payment_cancellation_reservations`.
 - Trước khi tạo Payment hoặc trả lịch sử Payment, Payment gọi
   `POST /internal/v1/bookings/:id/payment-access`. Core xác thực API key/HMAC,
   ownership, tổng tiền, trạng thái Booking và hold còn hiệu lực rồi trả DTO

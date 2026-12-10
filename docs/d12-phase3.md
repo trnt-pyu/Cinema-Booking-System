@@ -8,7 +8,7 @@ Original ownership baseline `52cf69519e317901a4908808aced493c6750427b`; synchron
 |---|---|
 | Database/schema/migrations | Separate non-superuser migrator; runtime cannot migrate, create schema objects or temporary tables |
 | Core business tables (21 explicit tables) | Core SELECT/INSERT/UPDATE/DELETE; Payment no grants |
-| Payment tables | Payment SELECT/INSERT/UPDATE only on payments, payment_refunds, payment_confirmation_outbox |
+| Payment tables | Payment SELECT/INSERT/UPDATE only on payments, payment_refunds, payment_confirmation_outbox, payment_cancellation_reservations |
 | Transitional Core read projection | payments.id, booking_id, status, created_at; payment_confirmation_outbox.payment_id, status (C08 actual query) |
 | Notification receipts | Existing separate D11 database/network; outside this business database |
 | Migration metadata/sequences | Migrator only |

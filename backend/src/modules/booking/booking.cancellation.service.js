@@ -30,6 +30,7 @@ const ticketErrorMap = {
   CANCELLATION_PAYMENT_STATE_MISMATCH: [503, 'CANCELLATION_UNAVAILABLE', 'Trạng thái hoàn tiền chưa thể đối soát.'],
   PAYMENT_REFUND_TIMESTAMP_MISSING: [503, 'CANCELLATION_UNAVAILABLE', 'Thiếu thời điểm hoàn tiền cần để đối soát.'],
   CANCELLATION_INTENT_NOT_FOUND: [503, 'CANCELLATION_UNAVAILABLE', 'Không thể cập nhật yêu cầu hủy.'],
+  CANCELLATION_RESERVATION_UNAVAILABLE: [503, 'CANCELLATION_UNAVAILABLE', 'Chưa thể đối soát yêu cầu hủy.'],
 };
 
 function mapTicketError(error) {

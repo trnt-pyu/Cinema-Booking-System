@@ -6,7 +6,7 @@ export const coreTables = Object.freeze([
   'ticket_lookup_challenges','ticket_lookup_rate_limits','booking_cancellation_intents',
   'internal_event_receipts',
 ]);
-export const paymentTables = Object.freeze(['payments','payment_refunds','payment_confirmation_outbox']);
+export const paymentTables = Object.freeze(['payments','payment_refunds','payment_confirmation_outbox','payment_cancellation_reservations']);
 export const migrationTables = Object.freeze(['knex_migrations','knex_migrations_lock']);
 export const corePaymentRead = Object.freeze({
   payments:Object.freeze(['id','booking_id','status','created_at']),

@@ -69,6 +69,12 @@ Role D đã thống nhất hướng có điều kiện tại
 Đây không phải approval PR hay bằng chứng restricted C-10 PASS. Các operation bên
 dưới là contract dự kiến, **chưa có trên runtime hiện tại**.
 
+Migration foundation chỉ bổ sung schema reservation và trạng thái `preparing` chặn
+check-in; chưa có writer, API hay recovery cho trạng thái mới. FK Core → Payment
+hiện vẫn được giữ cho luồng cũ, chưa có cutover hoặc backfill; không bật restricted
+C10 hay tạo intent `preparing` trước khi các service mới được triển khai đồng bộ.
+Rollback bị từ chối nếu có dữ liệu reservation hoặc intent mới cần bảo toàn.
+
 Mục tiêu là thay **mọi** truy cập Payment trực tiếp trong request, replay, finalize,
 notification và recovery của C-10; không dựa vào projection tạm thời của C-08.
 Đề xuất dưới đây cần được thống nhất trước khi đổi API hoặc schema runtime.
