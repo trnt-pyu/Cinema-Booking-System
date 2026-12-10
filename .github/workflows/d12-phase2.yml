@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.22.0'
+      - name: Verify narrow synthetic fixture classification
+        run: python3 -m unittest discover -s scripts -p test_d12_compliance_audit.py
       - name: Reachable history credential patterns
         run: python3 scripts/d12-compliance-audit.py history d12-audit/history.json
       - name: Audit every tracked npm lockfile

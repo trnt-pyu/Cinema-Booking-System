@@ -1,9 +1,11 @@
-# Opt-in receiver sandbox; combine with docker-compose.yml. No Core caller is switched.
+# Opt-in sandbox: combine with docker-compose.yml to enable D11 Ticket issuance and D06 callers in Core.
 services:
   backend:
+    stop_grace_period: 45s
     networks: [default, notification-requests]
     environment:
       D11_NOTIFICATION_URL: http://notification-service:3002
+      TICKET_LOOKUP_SECRET: ${TICKET_LOOKUP_SECRET:-}
       D11_INTERNAL_API_KEY: ${D11_INTERNAL_API_KEY:?Set dedicated API key}
       D11_INTERNAL_HMAC_SECRET: ${D11_INTERNAL_HMAC_SECRET:?Set dedicated HMAC secret}
   notification-db:
