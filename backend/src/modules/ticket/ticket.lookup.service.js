@@ -233,16 +233,17 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
         randomInt(0, 1_000_000),
       ).padStart(6, '0');
 
+      const expiresAt = new Date(Date.now() + CHALLENGE_TTL_MS);
       await db('ticket_lookup_challenges').insert({
         id: lookupId,
         booking_id: booking.id,
         delivery_email: email,
         otp_hash: hmac(secret, `${lookupId}:${code}`),
-        expires_at: new Date(Date.now() + CHALLENGE_TTL_MS),
+        expires_at: expiresAt,
       });
 
       try {
-        await mailer.sendOtp({ to: email, code });
+        await mailer.sendOtp({ to: email, code, expiresAt, lookupId });
       } catch {
         await db('ticket_lookup_challenges')
           .where({ id: lookupId })
@@ -310,7 +311,7 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
       if (typeof mailer?.sendConfirmation === 'function') {
         try {
           // SMTP is best-effort after the committed credential rotation.
-          await mailer.sendConfirmation({ to: result.deliveryEmail, booking: result.booking, tickets });
+          await mailer.sendConfirmation({ to: result.deliveryEmail, booking: result.booking, tickets, eventId: randomUUID() });
           emailSent = true;
         } catch {
           logger.warn('TICKET_CONFIRMATION_EMAIL_FAILED');

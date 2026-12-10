@@ -1,5 +1,7 @@
 import { loadServiceIdentity } from './security/service-token.js';
 import { createApp } from './app.js';
+import { createCoreShutdown } from './core-shutdown.js';
+import { createRecoveryWorker } from './core-recovery-worker.js';
 import { db } from './config/db.js';
 import { logger, safeErrorMetadata } from './config/security-logger.js';
 import { createPaymentRefundClient } from './modules/booking/payment-refund.client.js';
@@ -9,24 +11,19 @@ import { reconcilePendingCancellations } from './modules/booking/booking.cancell
 const serviceIdentity = loadServiceIdentity('core-service');
 const app = createApp({ database: db });
 app.locals.serviceIdentity = serviceIdentity;
-let cancellationTimer;
+const workers = [];
 try {
   const refundClient = createPaymentRefundClient({ serviceIdentity });
   const notifier = createCancellationNotifier();
   app.set('paymentRefundClient', refundClient);
   app.set('cancellationNotifier', notifier);
-  let reconciling = false;
-  cancellationTimer = setInterval(() => {
-    if (reconciling) return;
-    reconciling = true;
-    void reconcilePendingCancellations(db, refundClient, notifier)
-      .catch((error) => logger.warn({
-        event: 'cancellation_reconciliation_failed',
-        ...safeErrorMetadata(error),
-      }))
-      .finally(() => { reconciling = false; });
-  }, 5000);
-  cancellationTimer.unref?.();
+  workers.push(createRecoveryWorker({
+    recover: () => reconcilePendingCancellations(db, refundClient, notifier),
+    onError: (error) => logger.warn({
+      event: 'cancellation_reconciliation_failed',
+      ...safeErrorMetadata(error),
+    }),
+  }));
 } catch (error) {
   logger.warn({ event: 'cancellation_runtime_unconfigured', ...safeErrorMetadata(error) });
 }
@@ -41,12 +38,19 @@ server.on('error', async (error) => {
   process.exitCode = 1;
 });
 
-async function shutdown(signal) {
-  logger.info({ event: 'server_shutdown', signal });
-  clearInterval(cancellationTimer);
-  server.close(async () => {
-    try { await db.destroy(); process.exitCode = 0; } catch { logger.error({ event: 'server_shutdown_failed' }); process.exitCode = 1; }
+const shutdown = createCoreShutdown({
+  server,
+  delivery: app.locals.issuedTicketDelivery,
+  database: db,
+  logger,
+  workers,
+});
+function handleShutdown(signal) {
+  void shutdown(signal).then(() => {
+    process.exitCode = 0;
+  }, () => {
+    process.exitCode = 1;
   });
 }
-process.on('SIGINT', () => { void shutdown('SIGINT'); });
-process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+process.on('SIGINT', () => handleShutdown('SIGINT'));
+process.on('SIGTERM', () => handleShutdown('SIGTERM'));

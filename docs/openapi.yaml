@@ -2648,88 +2648,148 @@ paths:
 
   /internal/v1/notifications/send-verification:
     post:
-      summary: Gửi mã OTP xác thực email từ Core sang Notification Service
+      summary: Gửi mã OTP đăng ký hoặc tra cứu vé
+      description: >-
+        Mã 6 chữ số, purpose mặc định registration; expiresAt phải còn hạn và không quá 905 giây kể từ lúc kiểm tra.
+        Chỉ server-to-server, không expose qua public proxy. Scope notification:verification, issuer core-service, audience notification-service, JWT Ed25519 TTL tối đa 60 giây. Raw JSON tối đa 100 KiB, không nén. Chỉ trả 202 khi SMTP acceptance đã được ghi receipt sent hoặc replay chính xác của receipt sent; không phải xác nhận inbox delivery. Không retry mù processing/unknown.
+      servers:
+        - url: http://notification-service:3002
+          description: Notification Service nội bộ trong Compose
       security:
         - internalApiKey: []
+          internalServiceToken: []
+      parameters:
+        - $ref: "#/components/parameters/NotificationSource"
+        - $ref: "#/components/parameters/NotificationEventId"
+        - $ref: "#/components/parameters/NotificationTimestamp"
+        - $ref: "#/components/parameters/NotificationSignature"
+        - $ref: "#/components/parameters/NotificationRequestId"
+        - $ref: "#/components/parameters/NotificationRequestIdProof"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [email, verificationCode]
-              properties:
-                email: { type: string, format: email }
-                fullName: { type: string }
-                verificationCode: { type: string }
-                expiresAt: { type: string, format: date-time }
+            schema: { $ref: "#/components/schemas/NotificationVerificationRequest" }
       responses:
-        "202":
-          description: Đã tiếp nhận yêu cầu gửi email xác thực
+        "202": { $ref: "#/components/responses/NotificationAcceptedResponse" }
+        "400": { $ref: "#/components/responses/NotificationInvalidRequest" }
+        "401": { $ref: "#/components/responses/NotificationUnauthorized" }
+        "409": { $ref: "#/components/responses/NotificationIdempotencyConflict" }
+        "413": { $ref: "#/components/responses/NotificationPayloadTooLarge" }
+        "415": { $ref: "#/components/responses/NotificationUnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/NotificationRateLimited" }
+        "500": { $ref: "#/components/responses/NotificationInternalError" }
+        "503": { $ref: "#/components/responses/NotificationUnavailable" }
 
   /internal/v1/notifications/send-ticket:
     post:
-      summary: Yêu cầu gửi email vé QR từ Core Service sang Notification Service
+      summary: Gửi email vé QR từ Core
+      description: >-
+        Payload gồm 1 đến 20 vé với dữ liệu trình bày của Core. Vé valid cần QR; vé used/cancelled không được mang QR hay manual credential.
+        Chỉ server-to-server, không expose qua public proxy. Scope notification:ticket, issuer core-service, audience notification-service, JWT Ed25519 TTL tối đa 60 giây. Raw JSON tối đa 100 KiB, không nén. Chỉ trả 202 khi SMTP acceptance đã được ghi receipt sent hoặc replay chính xác của receipt sent; không phải xác nhận inbox delivery. Không retry mù processing/unknown.
+      servers:
+        - url: http://notification-service:3002
+          description: Notification Service nội bộ trong Compose
       security:
         - internalApiKey: []
+          internalServiceToken: []
+      parameters:
+        - $ref: "#/components/parameters/NotificationSource"
+        - $ref: "#/components/parameters/NotificationEventId"
+        - $ref: "#/components/parameters/NotificationTimestamp"
+        - $ref: "#/components/parameters/NotificationSignature"
+        - $ref: "#/components/parameters/NotificationRequestId"
+        - $ref: "#/components/parameters/NotificationRequestIdProof"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [email, referenceCode, tickets]
-              properties:
-                email: { type: string, format: email }
-                referenceCode: { type: string }
-                movieTitle: { type: string }
-                cinemaName: { type: string }
-                roomName: { type: string }
-                startsAt: { type: string, format: date-time }
-                seats:
-                  type: array
-                  items: { type: string }
-                totalAmountVnd: { type: integer, minimum: 0 }
-                tickets:
-                  type: array
-                  items:
-                    type: object
-                    properties:
-                      ticketId: { type: string, format: uuid }
-                      seatLabel: { type: string }
-                      qrCodePayload: { type: string }
+            schema: { $ref: "#/components/schemas/NotificationTicketRequest" }
       responses:
-        "202":
-          description: Đã tiếp nhận yêu cầu gửi email
+        "202": { $ref: "#/components/responses/NotificationAcceptedResponse" }
+        "400": { $ref: "#/components/responses/NotificationInvalidRequest" }
+        "401": { $ref: "#/components/responses/NotificationUnauthorized" }
+        "409": { $ref: "#/components/responses/NotificationIdempotencyConflict" }
+        "413": { $ref: "#/components/responses/NotificationPayloadTooLarge" }
+        "415": { $ref: "#/components/responses/NotificationUnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/NotificationRateLimited" }
+        "500": { $ref: "#/components/responses/NotificationInternalError" }
+        "503": { $ref: "#/components/responses/NotificationUnavailable" }
 
   /internal/v1/notifications/send-cancellation:
     post:
-      summary: Gửi email thông báo hủy vé và hoàn tiền từ Core sang Notification Service
-      parameters:
-        - name: Idempotency-Key
-          in: header
-          required: true
-          schema: { type: string, pattern: '^cancellation:[0-9a-f-]{36}$' }
+      summary: Gửi email thông báo hủy vé và hoàn tiền
+      description: >-
+        Caller chỉ gửi sau khi cancellation/refund hoàn tất; intent UUID ổn định, số tiền VND nguyên không âm và thời điểm hủy thực tế.
+        Chỉ server-to-server, không expose qua public proxy. Scope notification:cancellation, issuer core-service, audience notification-service, JWT Ed25519 TTL tối đa 60 giây. Raw JSON tối đa 100 KiB, không nén. Chỉ trả 202 khi SMTP acceptance đã được ghi receipt sent hoặc replay chính xác của receipt sent; không phải xác nhận inbox delivery. Không retry mù processing/unknown.
+      servers:
+        - url: http://notification-service:3002
+          description: Notification Service nội bộ trong Compose
       security:
         - internalApiKey: []
+          internalServiceToken: []
+      parameters:
+        - $ref: "#/components/parameters/NotificationSource"
+        - $ref: "#/components/parameters/NotificationEventId"
+        - $ref: "#/components/parameters/NotificationTimestamp"
+        - $ref: "#/components/parameters/NotificationSignature"
+        - $ref: "#/components/parameters/NotificationRequestId"
+        - $ref: "#/components/parameters/NotificationRequestIdProof"
       requestBody:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [email, referenceCode, refundAmountVnd]
-              properties:
-                email: { type: string, format: email }
-                referenceCode: { type: string }
-                movieTitle: { type: string }
-                refundAmountVnd: { type: integer }
-                cancelledAt: { type: string, format: date-time }
+            schema: { $ref: "#/components/schemas/NotificationCancellationRequest" }
       responses:
-        "202":
-          description: Đã tiếp nhận yêu cầu gửi thông báo hủy vé
+        "202": { $ref: "#/components/responses/NotificationAcceptedResponse" }
+        "400": { $ref: "#/components/responses/NotificationInvalidRequest" }
+        "401": { $ref: "#/components/responses/NotificationUnauthorized" }
+        "409": { $ref: "#/components/responses/NotificationIdempotencyConflict" }
+        "413": { $ref: "#/components/responses/NotificationPayloadTooLarge" }
+        "415": { $ref: "#/components/responses/NotificationUnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/NotificationRateLimited" }
+        "500": { $ref: "#/components/responses/NotificationInternalError" }
+        "503": { $ref: "#/components/responses/NotificationUnavailable" }
 
 components:
+  parameters:
+    NotificationSource:
+      in: header
+      name: X-Internal-Source
+      required: true
+      description: Nguồn cố định của signed event.
+      schema: {"type":"string","const":"core-service"}
+    NotificationEventId:
+      in: header
+      name: X-Internal-Event-Id
+      required: true
+      description: UUIDv4 lowercase ổn định của sự kiện nghiệp vụ.
+      schema: {"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}
+    NotificationTimestamp:
+      in: header
+      name: X-Internal-Timestamp
+      required: true
+      description: Unix seconds, sai lệch tối đa 300 giây.
+      schema: {"type":"string","pattern":"^[0-9]{10}$"}
+    NotificationSignature:
+      in: header
+      name: X-Internal-Signature
+      required: true
+      description: HMAC-SHA256 trên canonical envelope chứa hash của exact raw body.
+      schema: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+    NotificationRequestId:
+      in: header
+      name: X-Request-Id
+      required: true
+      description: UUIDv4 lowercase do caller tạo; receiver có request ID riêng.
+      schema: {"type":"string","format":"uuid","pattern":"^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$"}
+    NotificationRequestIdProof:
+      in: header
+      name: X-Internal-Request-Id-Proof
+      required: true
+      description: HMAC correlation proof gắn request ID với chữ ký event; bắt buộc cho Notification.
+      schema: {"type":"string","pattern":"^[a-f0-9]{64}$"}
+
   headers:
     SeatMapNoStore:
       description: Không lưu snapshot ghế hoặc phản hồi lỗi vào cache.
@@ -2759,6 +2819,62 @@ components:
       description: Khóa bí mật giao tiếp giữa các dịch vụ Express nội bộ.
 
   schemas:
+    NotificationVerificationRequest:
+      type: object
+      additionalProperties: false
+      required: ["email","verificationCode","expiresAt"]
+      properties:
+        email: {"type":"string","format":"email","maxLength":254,"description":"Một địa chỉ nhận duy nhất; runtime từ chối danh sách địa chỉ, display name và ký tự điều khiển."}
+        fullName: {"type":"string","minLength":1,"maxLength":256,"pattern":"^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"}
+        verificationCode: {"type":"string","pattern":"^[0-9]{6}$"}
+        expiresAt: {"type":"string","format":"date-time","description":"ISO 8601 có múi giờ rõ ràng; runtime kiểm tra giá trị ngày giờ hợp lệ."}
+        purpose: {"type":"string","enum":["registration","ticket-lookup"],"default":"registration"}
+
+    NotificationTicketRequest:
+      type: object
+      additionalProperties: false
+      required: ["email","referenceCode","movieTitle","cinemaName","roomName","startsAt","tickets"]
+      properties:
+        email: {"type":"string","format":"email","maxLength":254,"description":"Một địa chỉ nhận duy nhất; runtime từ chối danh sách địa chỉ, display name và ký tự điều khiển."}
+        referenceCode: {"type":"string","minLength":1,"maxLength":128,"pattern":"^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"}
+        movieTitle: {"type":"string","minLength":1,"maxLength":256,"pattern":"^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"}
+        cinemaName: {"type":"string","minLength":1,"maxLength":256,"pattern":"^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"}
+        roomName: {"type":"string","minLength":1,"maxLength":256,"pattern":"^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"}
+        startsAt: {"type":"string","format":"date-time","description":"ISO 8601 có múi giờ rõ ràng; runtime kiểm tra giá trị ngày giờ hợp lệ."}
+        seats: {"type":"array","maxItems":20,"items":{"type":"string","minLength":1,"maxLength":64,"pattern":"^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"}}
+        totalAmountVnd: {"type":"integer","minimum":0,"maximum":9007199254740991}
+        tickets: {"type":"array","minItems":1,"maxItems":20,"items":{"$ref":"#/components/schemas/NotificationTicketItem"},"description":"ticketId và seatLabel không trùng trong cùng payload; runtime kiểm tra tính duy nhất theo từng trường."}
+
+    NotificationTicketItem:
+      type: object
+      additionalProperties: false
+      required: ["ticketId","seatLabel","status"]
+      properties:
+        ticketId: {"type":"string","format":"uuid"}
+        seatLabel: {"type":"string","minLength":1,"maxLength":64,"pattern":"^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"}
+        status: {"type":"string","enum":["valid","used","cancelled"]}
+        qrCodePayload: {"type":["string","null"],"pattern":"^ctk_v1_[A-Za-z0-9_-]{43}$"}
+        manualCode: {"type":["string","null"],"pattern":"^ctm_v1_[0-9a-f]{32}$"}
+      allOf: [{"if":{"properties":{"status":{"const":"valid"}},"required":["status"]},"then":{"required":["qrCodePayload"],"properties":{"qrCodePayload":{"type":"string"}}},"else":{"properties":{"qrCodePayload":{"type":"null"},"manualCode":{"type":"null"}}}}]
+
+    NotificationCancellationRequest:
+      type: object
+      additionalProperties: false
+      required: ["email","referenceCode","movieTitle","refundAmountVnd","cancelledAt"]
+      properties:
+        email: {"type":"string","format":"email","maxLength":254,"description":"Một địa chỉ nhận duy nhất; runtime từ chối danh sách địa chỉ, display name và ký tự điều khiển."}
+        referenceCode: {"type":"string","minLength":1,"maxLength":128,"pattern":"^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"}
+        movieTitle: {"type":"string","minLength":1,"maxLength":256,"pattern":"^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"}
+        refundAmountVnd: {"type":"integer","minimum":0,"maximum":9007199254740991}
+        cancelledAt: {"type":"string","format":"date-time","description":"ISO 8601 có múi giờ rõ ràng; runtime kiểm tra giá trị ngày giờ hợp lệ."}
+
+    NotificationAccepted:
+      type: object
+      additionalProperties: false
+      required: ["accepted"]
+      properties:
+        accepted: {"type":"boolean","const":true}
+
     AuthTokens:
       type: object
       required: [accessToken, userId, expiresIn]
@@ -3254,6 +3370,76 @@ components:
               items: { type: object }
 
   responses:
+    NotificationAcceptedResponse:
+      description: SMTP accepted và receipt sent đã lưu, hoặc exact replay của sent receipt.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/NotificationAccepted" }
+    NotificationInvalidRequest:
+      description: Payload, JSON, timestamp nghiệp vụ hoặc DTO không hợp lệ.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationUnauthorized:
+      description: API key, service token, signed envelope hoặc correlation proof không hợp lệ.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationIdempotencyConflict:
+      description: Event ID đã tồn tại với fingerprint khác (IDEMPOTENCY_CONFLICT).
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationPayloadTooLarge:
+      description: Raw body vượt 100 KiB.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationUnsupportedMediaType:
+      description: Content-Type không phải application/json hoặc Content-Encoding không được hỗ trợ.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationRateLimited:
+      description: Vượt quota theo limiter D11; có Retry-After.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+        Retry-After:
+          description: Có khi phản hồi phát sinh từ rate limiter.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationInternalError:
+      description: Lỗi nội bộ không mong đợi.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotificationUnavailable:
+      description: Authentication, receipt store, limiter hoặc delivery không khả dụng/chưa xác nhận; processing/unknown không được tự gửi lại.
+      headers:
+        Cache-Control: { schema: { type: string, const: no-store } }
+        Retry-After:
+          description: Có khi phản hồi phát sinh từ rate limiter.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+
     ValidationError:
       description: Dữ liệu gửi lên không hợp lệ
       content:
