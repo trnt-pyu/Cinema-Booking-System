@@ -12,6 +12,7 @@ import {
 import { validationDetails } from '../../utils/validation.js';
 import { logModuleError, outboundRequestIdHeaders } from '../../config/security-logger.js';
 import { createPaymentRefundClient } from './payment-refund.client.js';
+import { createPaymentCancellationClient } from './payment-cancellation.client.js';
 import { createCancellationProcessor } from './booking.cancellation.service.js';
 import { createCancellationNotifier } from '../notification/cancellation.notifier.js';
 
@@ -205,7 +206,9 @@ export async function cancelBookingHandler(req, res) {
   let refundClient = req.app.get('paymentRefundClient');
   if (!refundClient) {
     try {
-      refundClient = createPaymentRefundClient({
+      const createClient = process.env.C10_PAYMENT_OWNERSHIP_ENABLED === 'true'
+        ? createPaymentCancellationClient : createPaymentRefundClient;
+      refundClient = createClient({
         serviceIdentity: req.app.locals.serviceIdentity,
       });
     } catch {

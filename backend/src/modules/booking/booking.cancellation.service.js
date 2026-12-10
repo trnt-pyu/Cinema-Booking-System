@@ -58,13 +58,17 @@ function assertActor(booking, actor) {
 }
 
 function successResult(intent, booking, payment) {
+  const refundedAt = intent.refunded_at || payment?.refunded_at;
+  if (!refundedAt || !Number.isFinite(new Date(refundedAt).getTime())) {
+    throw new BookingError(503, 'CANCELLATION_UNAVAILABLE', 'Chưa thể đối soát thời điểm hoàn tiền.');
+  }
   return {
     httpStatus: 200,
     data: {
       bookingId: booking.id,
       status: 'cancelled',
       paymentStatus: 'refunded',
-      refundedAt: new Date(intent.refunded_at || payment.refunded_at).toISOString(),
+      refundedAt: new Date(refundedAt).toISOString(),
     },
     notificationDue: true,
     intentId: intent.id,
@@ -107,7 +111,7 @@ async function lockTickets(trx, bookingId) {
     .select(['id', 'status']);
 }
 
-async function finalizeCancellation(db, bookingId, intentId) {
+async function finalizeCancellation(db, bookingId, intentId, { paymentOwned = false } = {}) {
   return db.transaction(async (trx) => {
     const booking = await lockCancellationBooking(trx, bookingId);
     if (!booking) throw new BookingError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy booking.');
@@ -121,7 +125,7 @@ async function finalizeCancellation(db, bookingId, intentId) {
       throw new BookingError(503, 'CANCELLATION_UNAVAILABLE', 'Không tìm thấy yêu cầu hủy.');
     }
     if (intent.status === CANCELLATION_INTENT_STATUS.COMPLETED) {
-      const payment = await loadLatestPayment(trx, bookingId);
+      const payment = paymentOwned ? null : await loadLatestPayment(trx, bookingId);
       return successResult(intent, booking, payment);
     }
     if (intent.status === CANCELLATION_INTENT_STATUS.FAILED) {
@@ -134,10 +138,14 @@ async function finalizeCancellation(db, bookingId, intentId) {
       throw new BookingError(409, 'BOOKING_NOT_CANCELLABLE', 'Booking hoặc vé đã thay đổi trong lúc xử lý.');
     }
 
-    const payment = await trx('payments')
-      .where({ id: intent.payment_id, booking_id: bookingId })
-      .forUpdate()
-      .first(['id', 'booking_id', 'amount_vnd', 'status', 'refunded_at']);
+    const payment = paymentOwned
+      ? (intent.status === CANCELLATION_INTENT_STATUS.REFUNDED
+        && intent.reservation_version && intent.authoritative_amount_vnd != null
+        ? { status: 'refunded', refunded_at: intent.refunded_at } : null)
+      : await trx('payments')
+        .where({ id: intent.payment_id, booking_id: bookingId })
+        .forUpdate()
+        .first(['id', 'booking_id', 'amount_vnd', 'status', 'refunded_at']);
     if (payment?.status !== 'refunded' || !payment.refunded_at) {
       return null;
     }
@@ -240,8 +248,9 @@ async function prepareCancellation(db, {
     if (booking.status === 'cancelled' && !existingIntent) {
       throw new BookingError(409, 'ALREADY_CANCELLED', 'Booking đã được hủy.');
     }
+    let challenge;
     if (actor.type === 'guest') {
-      const challenge = await verifyCancellationChallenge(trx, lookupSecret, {
+      challenge = await verifyCancellationChallenge(trx, lookupSecret, {
         bookingId,
         guestEmail: booking.guest_email,
         ...guestAccess,
@@ -284,12 +293,6 @@ async function prepareCancellation(db, {
       paymentId: payment.id,
     });
     if (actor.type === 'guest' && !existingIntent) {
-      const challenge = await verifyCancellationChallenge(trx, lookupSecret, {
-        bookingId,
-        guestEmail: booking.guest_email,
-        ...guestAccess,
-      });
-      if (!challenge) return { invalidChallenge: true };
       await consumeCancellationChallenge(trx, challenge, intent.id);
     }
     return { booking, payment, intent };
@@ -298,7 +301,146 @@ async function prepareCancellation(db, {
   });
 }
 
-export async function deliverCancellationNotification(db, notifier, intentId) {
+async function prepareOwnedCancellation(db, { bookingId, actor, guestAccess, lookupSecret, requestIp }) {
+  if (actor.type === 'guest') {
+    await applyCancellationVerificationRateLimits(db, lookupSecret, guestAccess, requestIp);
+  }
+  return db.transaction(async (trx) => {
+    const booking = await lockCancellationBooking(trx, bookingId);
+    if (!booking) throw new BookingError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy booking.');
+    assertActor(booking, actor);
+    const tickets = await lockTickets(trx, bookingId);
+    let intent = await trx('booking_cancellation_intents')
+      .where({ booking_id: bookingId }).forUpdate().first();
+    if (booking.status === 'cancelled' && !intent) {
+      throw new BookingError(409, 'ALREADY_CANCELLED', 'Booking đã được hủy.');
+    }
+    let challenge;
+    if (actor.type === 'guest') {
+      challenge = await verifyCancellationChallenge(trx, lookupSecret, {
+        bookingId, guestEmail: booking.guest_email, ...guestAccess, intentId: intent?.id || null,
+      });
+      if (!challenge) return { invalidChallenge: true };
+    }
+    if (!intent) {
+      if (booking.status !== 'confirmed' || !tickets.length) {
+        throw new BookingError(409, 'BOOKING_NOT_CANCELLABLE', 'Booking hoặc vé hiện không thể hủy.');
+      }
+      if (tickets.some((ticket) => ticket.status !== 'valid')) {
+        throw new BookingError(409, 'TICKET_ALREADY_CHECKED_IN', 'Vé đã được sử dụng, không thể hủy.');
+      }
+      const { now } = await trx.select(trx.raw('clock_timestamp() as now')).first();
+      if (new Date(booking.startsAt).getTime() - new Date(now).getTime() < CANCELLATION_WINDOW_MS) {
+        throw new BookingError(422, 'CANCELLATION_TOO_CLOSE', 'Chỉ có thể hủy trước giờ chiếu ít nhất 120 phút.');
+      }
+      [intent] = await trx('booking_cancellation_intents')
+        .insert({ booking_id: bookingId, status: CANCELLATION_INTENT_STATUS.PREPARING, payment_owned: true })
+        .returning('*');
+    }
+    if (challenge) await consumeCancellationChallenge(trx, challenge, intent.id);
+    return { booking, intent };
+  });
+}
+
+async function bindOwnedReservation(db, bookingId, intentId, reservation) {
+  return db.transaction(async (trx) => {
+    const booking = await lockCancellationBooking(trx, bookingId);
+    if (!booking) throw new BookingError(503, 'CANCELLATION_UNAVAILABLE', 'Không tìm thấy booking.');
+    await lockTickets(trx, bookingId);
+    const intent = await trx('booking_cancellation_intents').where({ id: intentId, booking_id: bookingId })
+      .forUpdate().first();
+    if (!intent) throw new BookingError(503, 'CANCELLATION_UNAVAILABLE', 'Không tìm thấy yêu cầu hủy.');
+    if (intent.status === CANCELLATION_INTENT_STATUS.PREPARING) {
+      const [bound] = await trx('booking_cancellation_intents').where({ id: intentId })
+        .update({
+          status: CANCELLATION_INTENT_STATUS.REFUND_PENDING,
+          payment_id: reservation.paymentId,
+          refund_idempotency_key: `refund:${reservation.paymentId}`,
+          reservation_version: reservation.reservationVersion,
+          authoritative_amount_vnd: reservation.amountVnd,
+        }).returning('*');
+      return bound;
+    }
+    if (intent.authoritative_amount_vnd == null || intent.payment_id !== reservation.paymentId
+      || intent.reservation_version !== reservation.reservationVersion
+      || Number(intent.authoritative_amount_vnd) !== reservation.amountVnd) {
+      throw new BookingError(503, 'CANCELLATION_UNAVAILABLE', 'Thông tin hoàn tiền không nhất quán.');
+    }
+    return intent;
+  });
+}
+
+async function scheduleOwnedReconciliation(db, intentId) {
+  await db('booking_cancellation_intents').where({ id: intentId })
+    .whereIn('status', [CANCELLATION_INTENT_STATUS.PREPARING, CANCELLATION_INTENT_STATUS.REFUND_PENDING])
+    .update({
+      refund_reconcile_after: db.raw(
+        "clock_timestamp() + LEAST(300, 10 * POWER(2, LEAST(refund_reconcile_attempts, 5))) * interval '1 second'",
+      ),
+    });
+}
+
+async function continueOwnedCancellation(db, paymentClient, bookingId, initialIntent) {
+  let intent = initialIntent;
+  const pending = { httpStatus: 202, data: { bookingId, cancellationStatus: 'refund_pending' }, notificationDue: false };
+  try {
+    if (!intent.payment_owned) {
+      logger.warn({ event: 'cancellation_legacy_intent_quarantined' });
+      await scheduleOwnedReconciliation(db, intent.id);
+      return pending;
+    }
+    if (intent.status === CANCELLATION_INTENT_STATUS.PREPARING) {
+      const reservation = await paymentClient.reserve({ bookingId, intentId: intent.id });
+      if (reservation.status === 'pending') {
+        await scheduleOwnedReconciliation(db, intent.id);
+        return pending;
+      }
+      intent = await bindOwnedReservation(db, bookingId, intent.id, reservation);
+    }
+    if (intent.status === CANCELLATION_INTENT_STATUS.COMPLETED) {
+      const booking = await db('bookings').where({ id: bookingId }).first('id');
+      return successResult(intent, booking);
+    }
+    if (!intent.reservation_version || intent.authoritative_amount_vnd == null) {
+      logger.warn({ event: 'cancellation_legacy_intent_quarantined' });
+      await scheduleOwnedReconciliation(db, intent.id);
+      return pending;
+    }
+    if (intent.status === CANCELLATION_INTENT_STATUS.REFUNDED) {
+      return await finalizeCancellation(db, bookingId, intent.id, { paymentOwned: true }) || pending;
+    }
+    const outcome = await paymentClient.refund({
+      bookingId, intentId: intent.id, paymentId: intent.payment_id,
+      amountVnd: Number(intent.authoritative_amount_vnd), reservationVersion: intent.reservation_version,
+    });
+    if (outcome.status !== 'refunded') {
+      await scheduleOwnedReconciliation(db, intent.id);
+      return pending;
+    }
+    const updated = await db('booking_cancellation_intents')
+      .where({
+        id: intent.id, status: CANCELLATION_INTENT_STATUS.REFUND_PENDING,
+        payment_id: outcome.paymentId, reservation_version: outcome.reservationVersion,
+        authoritative_amount_vnd: outcome.amountVnd,
+      })
+      .update({ status: CANCELLATION_INTENT_STATUS.REFUNDED, refund_id: outcome.refundId, refunded_at: outcome.refundedAt });
+    if (!updated) {
+      const current = await db('booking_cancellation_intents').where({ id: intent.id }).first();
+      if (![CANCELLATION_INTENT_STATUS.REFUNDED, CANCELLATION_INTENT_STATUS.COMPLETED].includes(current?.status)) {
+        throw new BookingError(503, 'CANCELLATION_UNAVAILABLE', 'Thông tin hoàn tiền đã thay đổi.');
+      }
+    }
+    return await finalizeCancellation(db, bookingId, intent.id, { paymentOwned: true }) || pending;
+  } catch (error) {
+    await scheduleOwnedReconciliation(db, intent.id);
+    logger.warn({ event: 'cancellation_owned_reconciliation_unconfirmed', ...safeErrorMetadata(error) });
+    return pending;
+  }
+}
+
+export async function deliverCancellationNotification(db, notifier, intentId, {
+  allowLegacyPaymentRead = process.env.C10_PAYMENT_OWNERSHIP_ENABLED !== 'true',
+} = {}) {
   if (!notifier?.configured) return false;
   const claimToken = randomUUID();
   const claim = await db.transaction(async (trx) => {
@@ -307,7 +449,6 @@ export async function deliverCancellationNotification(db, notifier, intentId) {
       .leftJoin('users as u', 'u.id', 'b.user_id')
       .join('showtimes as st', 'st.id', 'b.showtime_id')
       .join('movies as m', 'm.id', 'st.movie_id')
-      .join('payments as p', 'p.id', 'i.payment_id')
       .where('i.id', intentId)
       .forUpdate('i')
       .first({
@@ -318,7 +459,8 @@ export async function deliverCancellationNotification(db, notifier, intentId) {
         guestEmail: 'b.guest_email',
         userEmail: 'u.email',
         movieTitle: 'm.title',
-        amountVnd: 'p.amount_vnd',
+        amountVnd: 'i.authoritative_amount_vnd',
+        paymentId: 'i.payment_id',
         completedAt: 'i.completed_at',
         payload: 'i.notification_payload',
         transport: 'i.notification_transport',
@@ -345,11 +487,15 @@ export async function deliverCancellationNotification(db, notifier, intentId) {
       && intent.payload && intent.attempts < NOTIFICATION_MAX_ATTEMPTS;
     if (intent.notificationStatus !== 'pending' && !retry) return null;
     if (intent.transport && intent.transport !== notifier.transport) return null;
+    if (!intent.payload && intent.amountVnd == null && allowLegacyPaymentRead) {
+      const payment = await trx('payments').where({ id: intent.paymentId }).first('amount_vnd');
+      intent.amountVnd = payment?.amount_vnd;
+    }
     const payload = intent.payload || {
       email: intent.userEmail || intent.guestEmail,
       referenceCode: intent.bookingReference,
       movieTitle: intent.movieTitle,
-      refundAmountVnd: Number(intent.amountVnd),
+      refundAmountVnd: intent.amountVnd == null ? null : Number(intent.amountVnd),
       cancelledAt: intent.completedAt instanceof Date && Number.isFinite(intent.completedAt.getTime())
         ? intent.completedAt.toISOString() : null,
     };
@@ -411,10 +557,10 @@ export async function deliverCancellationNotification(db, notifier, intentId) {
   }
 }
 
-async function notifySafely(db, notifier, intentId) {
+async function notifySafely(db, notifier, intentId, options) {
   if (!notifier?.configured) return;
   try {
-    await deliverCancellationNotification(db, notifier, intentId);
+    await deliverCancellationNotification(db, notifier, intentId, options);
   } catch (error) {
     logger.warn({ event: 'cancellation_notification_recovery_failed', ...safeErrorMetadata(error) });
   }
@@ -430,6 +576,33 @@ export function createCancellationProcessor(
 ) {
   if (!db || typeof refundClient?.refund !== 'function') {
     throw new BookingError(503, 'CANCELLATION_UNAVAILABLE', 'Dịch vụ hủy vé chưa được cấu hình.');
+  }
+  if (typeof refundClient.reserve === 'function') {
+    return async function cancelBookingOwned({ bookingId, actor, guestAccess = {}, requestIp }) {
+      bookingId = bookingId.toLowerCase();
+      if (actor.type === 'guest') assertCancellationLookupSecret(lookupSecret);
+      const prepared = await prepareOwnedCancellation(db, {
+        bookingId, actor, guestAccess, lookupSecret, requestIp,
+      });
+      if (prepared.invalidChallenge) {
+        throw new BookingError(400, 'INVALID_OR_EXPIRED_CODE', 'Mã xác minh không đúng hoặc đã hết hạn.');
+      }
+      if (prepared.intent.status === CANCELLATION_INTENT_STATUS.FAILED) {
+        throw new BookingError(422, 'REFUND_FAILED', 'Hoàn tiền bị từ chối dứt khoát.');
+      }
+      if (prepared.intent.status === CANCELLATION_INTENT_STATUS.COMPLETED) {
+        const result = successResult(prepared.intent, prepared.booking);
+        if (prepared.intent.reservation_version) {
+          await notifySafely(db, notifier, prepared.intent.id, { allowLegacyPaymentRead: false });
+        }
+        return result;
+      }
+      const result = await continueOwnedCancellation(db, refundClient, bookingId, prepared.intent);
+      if (result.httpStatus === 200) {
+        await notifySafely(db, notifier, prepared.intent.id, { allowLegacyPaymentRead: false });
+      }
+      return result;
+    };
   }
   return async function cancelBooking({ bookingId, actor, guestAccess = {}, requestIp }) {
     if (actor.type === 'guest') assertCancellationLookupSecret(lookupSecret);
@@ -512,6 +685,36 @@ export async function reconcilePendingCancellations(
   refundClient,
   { limit = 25 } = {},
 ) {
+  if (typeof refundClient?.reserve === 'function') {
+    const intents = await db('booking_cancellation_intents')
+      .whereIn('status', [
+        CANCELLATION_INTENT_STATUS.PREPARING,
+        CANCELLATION_INTENT_STATUS.REFUND_PENDING,
+        CANCELLATION_INTENT_STATUS.REFUNDED,
+      ])
+      .where((query) => query.whereNull('refund_reconcile_after').orWhere('refund_reconcile_after', '<=', db.fn.now()))
+      .orderByRaw('COALESCE(??, ??) ASC', ['refund_reconcile_after', 'created_at'])
+      .orderBy('id').limit(limit).select('*');
+    let reconciled = 0;
+    for (const intent of intents) {
+      try {
+        const claimed = await db('booking_cancellation_intents').where({ id: intent.id, status: intent.status })
+          .where((query) => query.whereNull('refund_reconcile_after').orWhere('refund_reconcile_after', '<=', db.fn.now()))
+          .update({
+            refund_reconcile_after: db.raw(
+              "clock_timestamp() + LEAST(300, 60 * POWER(2, LEAST(refund_reconcile_attempts, 3))) * interval '1 second'",
+            ),
+            refund_reconcile_attempts: db.raw('LEAST(refund_reconcile_attempts + 1, 1000000)'),
+          });
+        if (claimed !== 1) continue;
+        const result = await continueOwnedCancellation(db, refundClient, intent.booking_id, intent);
+        if (result.httpStatus === 200) reconciled += 1;
+      } catch (error) {
+        logger.warn({ event: 'cancellation_owned_reconciliation_failed', ...safeErrorMetadata(error) });
+      }
+    }
+    return { reconciled };
+  }
   const intents = await db('booking_cancellation_intents as i')
     .join('payments as p', 'p.id', 'i.payment_id')
     .whereIn('i.status', [CANCELLATION_INTENT_STATUS.REFUND_PENDING, CANCELLATION_INTENT_STATUS.REFUNDED])
@@ -578,7 +781,7 @@ export async function reconcilePendingCancellations(
 
 export async function reconcileCancellationNotifications(db, notifier, { limit = 25 } = {}) {
   if (!notifier?.configured) return;
-  const notifications = await db('booking_cancellation_intents')
+  const query = db('booking_cancellation_intents')
     .where({ status: CANCELLATION_INTENT_STATUS.COMPLETED })
     .whereIn('notification_status', ['pending', 'unknown', 'processing'])
     .where((query) => query
@@ -586,8 +789,9 @@ export async function reconcileCancellationNotifications(db, notifier, { limit =
       .orWhere('notification_reconcile_after', '<=', db.fn.now()))
     .orderByRaw('COALESCE(??, ??) ASC', ['notification_reconcile_after', 'completed_at'])
     .orderBy('id')
-    .limit(limit)
-    .select(['id']);
+    .limit(limit);
+  if (process.env.C10_PAYMENT_OWNERSHIP_ENABLED === 'true') query.whereNotNull('reservation_version');
+  const notifications = await query.select(['id']);
   for (const intent of notifications) {
     await notifySafely(db, notifier, intent.id);
   }

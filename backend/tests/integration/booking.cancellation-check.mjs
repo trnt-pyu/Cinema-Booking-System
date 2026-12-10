@@ -3,18 +3,30 @@ import { createHmac, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
+import { setTimeout as sleep } from 'node:timers/promises';
 import test from 'node:test';
 import knex from 'knex';
+import nodemailer from 'nodemailer';
+import QRCode from 'qrcode';
 import {
   createCancellationProcessor,
   deliverCancellationNotification,
   reconcileCancellationNotifications,
   reconcilePendingCancellations,
 } from '../../src/modules/booking/booking.cancellation.service.js';
-import { NotificationClientError } from '../../src/modules/notification/notification-client.js';
+import { createNotificationClient, NotificationClientError } from '../../src/modules/notification/notification-client.js';
+import { createBusinessNotificationAdapters } from '../../src/modules/notification/business-notification.js';
+import { createCancellationNotifier } from '../../src/modules/notification/cancellation.notifier.js';
+import { createNotificationReceiptStore } from '../../src/modules/notification/notification-receipts.js';
+import { createDeliveryTransport } from '../../src/modules/notification/delivery-transport.js';
+import { createNotificationApp } from '../../src/notification-app.js';
+import { createNotificationSender, createNotificationVerifier } from '../../src/security/service-token.js';
 import { createPaymentRefundClient, PaymentRefundError } from '../../src/modules/booking/payment-refund.client.js';
+import { createPaymentCancellationClient } from '../../src/modules/booking/payment-cancellation.client.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { testServiceIdentities } from '../helpers/service-identities.js';
+import { openD12RuntimePool } from '../helpers/d12-role-pools.js';
 import { createTicketLookupService } from '../../src/modules/ticket/ticket.lookup.service.js';
 import { checkInTicket } from '../../src/modules/ticket/ticket.checkin.service.js';
 import { assertBookingAllowsCheckin } from '../../src/modules/ticket/ticket.service.js';
@@ -23,6 +35,7 @@ import { assertDatabase, cleanupFixtures, makeFixtures } from '../../scripts/d07
 import notificationRecoveryMigration from '../../db/migrations/20261210000100_c10_notification_recovery.cjs';
 import guestRecoveryMigration from '../../db/migrations/20261210000200_c10_guest_challenge_recovery.cjs';
 import reservationFoundationMigration from '../../db/migrations/20261210000300_c10_payment_reservation_foundation.cjs';
+import ownedBindingGuardMigration from '../../db/migrations/20261210000600_c10_owned_binding_guard.cjs';
 
 const connection = process.env.TEST_DATABASE_URL;
 if (connection) assertDatabase(connection, ['/cinema_test']);
@@ -88,7 +101,241 @@ function confirmedRefund(data) {
   };
 }
 
+async function realCancellationNotification(t) {
+  const url = new URL(process.env.D12_NOTIFICATION_TEST_URL);
+  assert.ok(url.protocol === 'postgres:' && url.hostname === '127.0.0.1'
+    && url.pathname === '/cinema_notification_test' && url.username === 'notification_test'
+    && !url.search && !url.hash, 'Separate isolated Notification database required');
+  const smtpPort = Number(process.env.MAILPIT_SMTP_PORT);
+  const httpPort = Number(process.env.MAILPIT_HTTP_PORT);
+  assert.ok([smtpPort, httpPort].every((port) => Number.isInteger(port) && port > 0 && port <= 65535));
+  const notificationDb = knex({ client: 'pg', connection: url.href, pool: { min: 0, max: 4 } });
+  t.after(() => notificationDb.destroy());
+  const tables = await notificationDb.raw("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'");
+  assert.equal(tables.rows[0].n, 0, 'Notification test database must be empty');
+  await notificationDb.raw(await readFile(new URL('../../../deploy/notification/init.sql', import.meta.url), 'utf8'));
+  const transport = createDeliveryTransport({
+    NODE_ENV: 'test', SMTP_HOST: '127.0.0.1', SMTP_PORT: String(smtpPort),
+    SMTP_FROM: 'sandbox@example.invalid', SMTP_SECURE: 'false',
+  }, nodemailer.createTransport);
+  t.after(() => transport.close());
+  const mailbox = async () => {
+    const response = await fetch(`http://127.0.0.1:${httpPort}/api/v1/messages`, { signal: AbortSignal.timeout(3000) });
+    assert.ok(response.ok, 'Mailpit API must be available');
+    return (await response.json()).messages ?? [];
+  };
+  let ready = false;
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    try {
+      await transport.verify();
+      await mailbox();
+      ready = true;
+      break;
+    } catch {
+      await sleep(1000);
+    }
+  }
+  assert.ok(ready, 'Mailpit must be ready');
+  assert.equal((await mailbox()).length, 0, 'Mailpit must be isolated and empty');
+  const keys = generateKeyPairSync('ed25519');
+  const apiKey = `${randomUUID()}${randomUUID()}`;
+  const hmacSecret = `${randomUUID()}${randomUUID()}`;
+  const receiptSecret = `${randomUUID()}${randomUUID()}`;
+  const app = createNotificationApp({
+    identity: createNotificationVerifier(keys.publicKey), apiKey, hmacSecret,
+    store: createNotificationReceiptStore(notificationDb, receiptSecret),
+    transport, toPng: QRCode.toBuffer,
+  });
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))));
+  await once(server, 'listening');
+  const client = createNotificationClient({
+    baseUrl: `http://127.0.0.1:${server.address().port}`, apiKey, hmacSecret,
+    identity: createNotificationSender(keys.privateKey),
+  });
+  return {
+    notifier: createCancellationNotifier({ businessNotifications: createBusinessNotificationAdapters(client) }),
+    notificationDb,
+    mailbox,
+  };
+}
+
 test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
+  t.after(() => db.destroy());
+  await t.test('Payment-owned cancellation uses signed reservation and authoritative refund', async (t) => {
+    const data = await fixture({ customer: true });
+    const additionalFixtures = [];
+    const challengeIds = [];
+    const identities = testServiceIdentities();
+    const apiKey = 'c10-test-internal-api-key-at-least-32-bytes';
+    const hmacSecret = 'c10-test-internal-hmac-secret-at-least-32-bytes';
+    let coreRestricted;
+    let paymentRestricted;
+    let server;
+    try {
+      coreRestricted = await openD12RuntimePool(connection, 'core');
+      paymentRestricted = await openD12RuntimePool(connection, 'payment');
+      const coreDatabase = coreRestricted || db;
+      const paymentApp = createPaymentApp({
+        database: paymentRestricted || db,
+        internalApiKey: apiKey,
+        internalHmacSecret: hmacSecret,
+        c10PaymentOwnershipEnabled: true,
+      });
+      paymentApp.locals.serviceIdentity = identities.payment;
+      server = paymentApp.listen(0, '127.0.0.1');
+      await once(server, 'listening');
+      await db('payment_confirmation_outbox').insert({
+        payment_id: data.payment.id,
+        event_id: randomUUID(),
+        payload: { bookingId: data.bookingId, paymentId: data.payment.id, status: 'succeeded' },
+        status: 'completed',
+      });
+      const client = createPaymentCancellationClient({
+        baseUrl: `http://127.0.0.1:${server.address().port}`,
+        internalApiKey: apiKey, internalHmacSecret: hmacSecret, serviceIdentity: identities.core,
+      });
+      const deliveries = [];
+      const notification = process.env.D12_C10_ONLY === '1' ? await realCancellationNotification(t) : null;
+      const cancel = createCancellationProcessor(coreDatabase, client, {
+        notifier: { configured: true, transport: 'rest', async sendCancellation(payload, intentId) {
+          deliveries.push(payload);
+          if (notification) await notification.notifier.sendCancellation(payload, intentId);
+        } },
+      });
+      const result = await cancel({ bookingId: data.bookingId, actor: { type: 'customer', userId: data.customer.userId } });
+      assert.equal(result.httpStatus, 200);
+      assert.equal((await db('bookings').where({ id: data.bookingId }).first('status')).status, 'cancelled');
+      const intent = await db('booking_cancellation_intents').where({ booking_id: data.bookingId }).first();
+      assert.equal(intent.status, 'completed');
+      assert.equal(intent.payment_owned, true);
+      assert.equal(intent.authoritative_amount_vnd, 85000);
+      assert.ok(intent.reservation_version);
+      assert.equal((await db('payment_refunds').where({ payment_id: data.payment.id })).length, 1);
+      assert.equal(deliveries.length, 1);
+      assert.equal(deliveries[0].refundAmountVnd, 85000);
+      const replay = await cancel({ bookingId: data.bookingId, actor: { type: 'customer', userId: data.customer.userId } });
+      assert.equal(replay.httpStatus, 200);
+      assert.equal(replay.data.refundedAt, result.data.refundedAt);
+      assert.equal(deliveries.length, 1);
+      if (notification) {
+        assert.equal(intent.notification_status, 'sent');
+        const receipts = await notification.notificationDb('notification_receipts').where({ event_id: intent.id });
+        assert.equal(receipts.length, 1);
+        assert.equal(receipts[0].status, 'sent');
+        let messages = [];
+        for (let attempt = 0; attempt < 25; attempt += 1) {
+          messages = await notification.mailbox();
+          if (messages.length) break;
+          await sleep(200);
+        }
+        assert.equal(messages.length, 1);
+        assert.equal(messages[0].To[0].Address, data.customer.email);
+      }
+      for (const phase of ['cancellation-reservations', 'cancellation-refunds']) {
+        const interrupted = await fixture({ customer: true });
+        additionalFixtures.push(interrupted);
+        await db('payment_confirmation_outbox').insert({
+          payment_id: interrupted.payment.id,
+          event_id: randomUUID(),
+          payload: { bookingId: interrupted.bookingId, paymentId: interrupted.payment.id, status: 'succeeded' },
+          status: 'completed',
+        });
+        let lost = false;
+        const interruptedClient = createPaymentCancellationClient({
+          baseUrl: `http://127.0.0.1:${server.address().port}`,
+          internalApiKey: apiKey, internalHmacSecret: hmacSecret, serviceIdentity: identities.core,
+          async fetchImpl(url, options) {
+            const response = await fetch(url, options);
+            if (!lost && url.endsWith(phase)) {
+              assert.equal(response.status, 200);
+              lost = true;
+              throw new Error('Synthetic lost response');
+            }
+            return response;
+          },
+        });
+        const interruptedCancel = createCancellationProcessor(coreDatabase, interruptedClient);
+        await assert.rejects(() => interruptedCancel({
+          bookingId: interrupted.bookingId, actor: { type: 'customer', userId: randomUUID() },
+        }), (error) => error.code === 'INVALID_BOOKING_ACCESS');
+        const pending = await interruptedCancel({
+          bookingId: interrupted.bookingId, actor: { type: 'customer', userId: interrupted.customer.userId },
+        });
+        assert.equal(pending.httpStatus, 202);
+        assert.equal(lost, true);
+        assert.equal((await db('bookings').where({ id: interrupted.bookingId }).first('status')).status, 'confirmed');
+        await assert.rejects(
+          () => coreDatabase.transaction((trx) => assertBookingAllowsCheckin(trx, interrupted.bookingId)),
+          (error) => error.code === 'CANCELLATION_IN_PROGRESS',
+        );
+        await db('showtimes').where({ id: interrupted.showtimes[1] }).update({ starts_at: new Date(Date.now() + 60000) });
+        await db('booking_cancellation_intents').where({ booking_id: interrupted.bookingId })
+          .update({ refund_reconcile_after: null });
+        assert.equal((await reconcilePendingCancellations(coreDatabase, interruptedClient)).reconciled, 1);
+        assert.equal((await db('bookings').where({ id: interrupted.bookingId }).first('status')).status, 'cancelled');
+        assert.equal((await db('payment_refunds').where({ payment_id: interrupted.payment.id })).length, 1);
+      }
+      const guest = await fixture();
+      additionalFixtures.push(guest);
+      const lookupId = randomUUID();
+      challengeIds.push(lookupId);
+      await db('ticket_lookup_challenges').insert({
+        id: lookupId, booking_id: guest.bookingId, delivery_email: 'd07-guest@example.test',
+        otp_hash: createHmac('sha256', lookupSecret).update(`${lookupId}:123456`).digest('hex'),
+        expires_at: new Date(Date.now() + 600000),
+      });
+      await db('payment_confirmation_outbox').insert({
+        payment_id: guest.payment.id, event_id: randomUUID(),
+        payload: { bookingId: guest.bookingId, paymentId: guest.payment.id, status: 'succeeded' },
+        status: 'completed',
+      });
+      const guestCancel = createCancellationProcessor(coreDatabase, client, { lookupSecret });
+      const guestInput = {
+        bookingId: guest.bookingId, actor: { type: 'guest' },
+        guestAccess: { lookupId, code: '654321' }, requestIp: '192.0.2.31',
+      };
+      await assert.rejects(() => guestCancel(guestInput), (error) => error.code === 'INVALID_OR_EXPIRED_CODE');
+      guestInput.guestAccess.code = '123456';
+      assert.equal((await guestCancel(guestInput)).httpStatus, 200);
+      const challenge = await db('ticket_lookup_challenges').where({ id: lookupId }).first();
+      assert.ok(challenge.used_at);
+      assert.ok(challenge.cancellation_intent_id);
+
+      const racing = await fixture({ customer: true });
+      additionalFixtures.push(racing);
+      await db('payment_confirmation_outbox').insert({
+        payment_id: racing.payment.id, event_id: randomUUID(),
+        payload: { bookingId: racing.bookingId, paymentId: racing.payment.id, status: 'succeeded' },
+        status: 'completed',
+      });
+      const [cancellation, checkin] = await Promise.allSettled([
+        createCancellationProcessor(coreDatabase, client)({
+          bookingId: racing.bookingId, actor: { type: 'customer', userId: racing.customer.userId },
+        }),
+        checkInTicket(coreDatabase, {
+          userId: racing.staffB.userId, role: racing.staffB.role, cinemaId: racing.staffB.cinemaId,
+        }, { ticketCode: racing.ticketsB[0].manualCode }),
+      ]);
+      const racingBooking = await db('bookings').where({ id: racing.bookingId }).first('status');
+      const racingTicket = await db('tickets').where({ id: racing.ticketsB[0].ticketId }).first('status');
+      assert.equal(Number(racingBooking.status === 'cancelled') + Number(racingTicket.status === 'used'), 1);
+      assert.ok(cancellation.status === 'fulfilled' || checkin.status === 'fulfilled');
+    } finally {
+      if (server?.listening) await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+      await Promise.all([coreRestricted?.destroy(), paymentRestricted?.destroy()]);
+      if (challengeIds.length) await db('ticket_lookup_challenges').whereIn('id', challengeIds).del();
+      for (const record of [data, ...additionalFixtures]) {
+        const intent = await db('booking_cancellation_intents').where({ booking_id: record.bookingId }).first('id');
+        if (intent) await db('payment_internal_event_receipts').where({ event_id: intent.id }).del();
+        await db('payment_cancellation_reservations').where({ booking_id: record.bookingId }).del();
+        await cleanup(record);
+      }
+    }
+  });
+
+  if (process.env.D12_C10_ONLY === '1') return;
+
   await t.test('reservation foundation rejects partial bindings and protects rollback', async () => {
     const data = await fixture({ customer: true });
     try {
@@ -102,8 +349,9 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         status: 'refund_pending',
       }), (error) => error.code === '23514');
       const [intent] = await db('booking_cancellation_intents')
-        .insert({ booking_id: data.bookingId, status: 'preparing' })
+        .insert({ booking_id: data.bookingId, status: 'preparing', payment_owned: true })
         .returning('id');
+      await assert.rejects(() => ownedBindingGuardMigration.down(db), /Resolve Payment-owned cancellation intents/);
       await assert.rejects(() => db('booking_cancellation_intents').where({ id: intent.id }).update({
         status: 'completed',
         payment_id: data.payment.id,
@@ -118,11 +366,29 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         () => db('booking_cancellation_intents').where({ booking_id: data.bookingId }).update({ status: 'failed' }),
         (error) => error.code === '23514',
       );
+      await assert.rejects(() => db('booking_cancellation_intents').where({ id: intent.id }).update({
+        status: 'refund_pending',
+        payment_id: data.payment.id,
+        refund_idempotency_key: `refund:${data.payment.id}`,
+      }), (error) => error.code === '23514');
+      await assert.rejects(() => db('booking_cancellation_intents').where({ id: intent.id }).update({
+        status: 'refund_pending',
+        payment_id: data.payment.id,
+        refund_idempotency_key: 'invalid',
+        reservation_version: randomUUID(),
+        authoritative_amount_vnd: 85000,
+      }), (error) => error.code === '23514');
       await db('booking_cancellation_intents').where({ id: intent.id }).update({
         status: 'refund_pending',
         payment_id: data.payment.id,
         refund_idempotency_key: `refund:${data.payment.id}`,
+        reservation_version: randomUUID(),
+        authoritative_amount_vnd: 85000,
       });
+      await assert.rejects(
+        () => db('booking_cancellation_intents').where({ id: intent.id }).update({ payment_owned: false }),
+        (error) => error.code === '23514',
+      );
       await assert.rejects(
         () => db('booking_cancellation_intents').where({ id: intent.id }).update({ refund_idempotency_key: 'changed' }),
         (error) => error.code === '23514',
@@ -750,5 +1016,4 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
     }
   });
 
-  await db.destroy();
 });

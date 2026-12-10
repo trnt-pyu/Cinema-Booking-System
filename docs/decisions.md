@@ -37,19 +37,20 @@ Một quyết định chỉ được đánh dấu đã thống nhất khi các o
 | ADR-013 | Docker Compose cho môi trường tích hợp; GitHub Actions cho lint/test/build; cloud cho bản nộp | Theo đề bài |
 | ADR-014 | Giao diện tiếng Việt, mã nguồn và dữ liệu API tiếng Anh; thời gian Asia/Ho_Chi_Minh, tiền VND | Theo đề bài |
 | ADR-015 | Sử dụng `@radix-ui/react-dialog` cho Shared `Dialog` (`frontend/src/components/ui/dialog.jsx`) để chuẩn hóa focus trap, Escape, focus restoration và tên/mô tả truy cập, giữ nguyên API `open`/`onClose` và responsive 360px | Đã thống nhất giữa Role A, Role B và Role D (tích hợp tại PR #81 / #79) |
-| ADR-016 | C-10: hướng hợp đồng Payment-owned qua API nội bộ có xác thực thay cho Core khóa trực tiếp Payment | Đề xuất của Role C cho #122; chờ Role D review và nghiệm thu; chưa triển khai |
+| ADR-016 | C-10: hợp đồng Payment-owned qua API nội bộ có xác thực thay cho Core khóa trực tiếp Payment | Đã triển khai sau feature gate; chờ review và nghiệm thu đầy đủ |
 
 ---
 
 ### ADR-016 — Ranh giới Payment cho C-10 (hướng được thống nhất có điều kiện)
 
-- Hiện tại Core đọc `payments` và `createCancellationIntent` khóa hàng Payment; profile
-  #156 cố ý từ chối khóa này. Không cấp Core quyền UPDATE Payment và không bỏ khóa chỉ
+- Luồng shared-DB cũ đọc `payments` và `createCancellationIntent` khóa hàng Payment; profile
+  #156 cố ý từ chối khóa này. Luồng mới phía sau feature gate không dùng truy cập đó.
+  Không cấp Core quyền UPDATE Payment và không bỏ khóa chỉ
   để qua kiểm thử. C-08 vẫn có read projection tạm thời riêng, chưa đạt REST-only.
 - Hướng được chọn là hợp đồng trạng thái/refund do Payment sở hữu, qua API nội bộ xác
   thực theo D-12; Payment là nguồn thẩm quyền về payment và idempotency refund. Không
   coi snapshot trạng thái không có bảo đảm đồng bộ là tương đương khóa hiện tại.
-- Trước khi thay thế luồng cũ, Role C/D cần thống nhất giao thức bền vững cho việc
+- Role C/D đã thống nhất có điều kiện giao thức bền vững cho việc
   phối hợp trạng thái Payment với intent Core, xử lý crash/timeout ở từng bước,
   fencing và thu hồi hoặc khôi phục reservation mồ côi. Phải kiểm tra cả race với
   refund bồi hoàn của Payment, check-in và retry đồng thời; không giữ transaction
@@ -57,30 +58,31 @@ Một quyết định chỉ được đánh dấu đã thống nhất khi các o
 - Các cổng nghiệm thu gồm C-06/C-08/C-10 với Core và Payment dùng runtime roles thực,
   phủ nhận truy cập trái quyền, mất response sau refund, refund duy nhất theo
   `refund:<paymentId>`, reconciliation sau restart, và đúng trạng thái Booking/Ticket/Seat.
-  Foreign key `booking_cancellation_intents.payment_id` còn phụ thuộc database chung;
-  cần quyết định migration và tính tương thích trước khi khẳng định tách database.
-- Chưa có phê duyệt hợp đồng, restricted C-10 PASS hay cho phép chuyển deployment;
+  FK `booking_cancellation_intents.payment_id` đã được bỏ bằng migration tiến,
+  nhưng các FK khác vẫn dùng database chung; không khẳng định tách database.
+- Chưa có approval PR, restricted C-10 đầy đủ hay cho phép chuyển deployment;
   giữ #122 mở và phối hợp trên #156.
 
 #### Hướng triển khai
 
 Role D đã thống nhất hướng có điều kiện tại
 [review phối hợp](https://github.com/trnt-pyu/Cinema-Booking-System/pull/143#issuecomment-7589863571).
-Đây không phải approval PR hay bằng chứng restricted C-10 PASS. Các operation bên
-dưới là contract dự kiến, **chưa có trên runtime hiện tại**.
+Đây không phải approval PR hay bằng chứng restricted C-10 đầy đủ. Hai operation
+bên dưới và recovery đã được triển khai sau `C10_PAYMENT_OWNERSHIP_ENABLED=true`.
+Mặc định vẫn dùng luồng shared-DB cũ; **không bật restricted deployment** trước khi
+hoàn tất review và các gate bên dưới.
 
-Migration foundation chỉ bổ sung schema reservation và trạng thái `preparing` chặn
-check-in; chưa có writer, API hay recovery cho trạng thái mới. FK Core → Payment
-hiện vẫn được giữ cho luồng cũ, chưa có cutover hoặc backfill; không bật restricted
-C10 hay tạo intent `preparing` trước khi các service mới được triển khai đồng bộ.
-Rollback bị từ chối nếu có dữ liệu reservation hoặc intent mới cần bảo toàn.
-Payment hiện serialize refund, compensation và chuyển lease confirmation bằng cùng
-advisory transaction lock theo payment; không giữ lock qua HTTP. Reservation và
-fencing chưa được wiring nên thay đổi này chưa đáp ứng restricted C10.
+Cutover phải dừng admission và drain worker phiên bản cũ, migrate, triển khai cả hai
+service rồi bật cùng flag; Payment từ chối legacy refund khi flag bật. Không chạy
+mixed-version hay giả định zero-downtime. Intent cũ chưa có reservation proof được
+giữ để đối soát, không tạo refund hoặc notification mới. Rollback migration bị từ
+chối nếu dữ liệu reservation/receipt hoặc intent mới cần bảo toàn; ưu tiên forward
+recovery. Payment serialize reservation, refund, compensation và chuyển lease
+confirmation bằng advisory transaction lock theo payment, không giữ lock qua HTTP.
 
 Mục tiêu là thay **mọi** truy cập Payment trực tiếp trong request, replay, finalize,
 notification và recovery của C-10; không dựa vào projection tạm thời của C-08.
-Đề xuất dưới đây cần được thống nhất trước khi đổi API hoặc schema runtime.
+Các bước runtime dưới đây vẫn cần cross-review và kiểm thử acceptance đầy đủ.
 
 1. **Core chuẩn bị:** Trong transaction chỉ thuộc Core, khóa Booking → Ticket →
    intent, xác minh ownership/OTP và policy 120 phút, rồi tạo intent bền vững có
@@ -109,15 +111,14 @@ notification và recovery của C-10; không dựa vào projection tạm thời 
    commit intent hoặc refund đang chạy. C/D phải chốt giao thức đối soát orphan,
    điều kiện giải phóng có fencing và xử lý terminal failure; cho đến khi xác minh
    an toàn, giữ trạng thái pending và cảnh báo vận hành.
-5. **Migration và bảo mật:** Schema hiện tại yêu cầu `payment_id NOT NULL` và FK
-   tới Payment; cần migration tiến được review cho giai đoạn chuẩn bị, backfill các
-   intent lịch sử qua Payment có xác thực, và kế hoạch rollback/cutover. Không sửa
+5. **Migration và bảo mật:** Migration tiến cho phép binding trống khi chuẩn bị và
+   bỏ FK Payment; intent lịch sử thiếu proof được cách ly, chưa được backfill. Không sửa
    migration đã chạy. Core/Payment dùng runtime role riêng; không thêm grants. Chốt
    API key, Ed25519 audience/scope/TTL, HMAC/replay và correlation cho từng operation
    theo contract được duyệt; không mặc định transport refund hiện tại đã cung cấp
    mọi bảo đảm này.
 
-#### Contract v1 dự kiến
+#### Contract v1 sau feature gate
 
 Hai operation là internal POST Core → Payment, không public; DTO strict, UUID
 canonical lowercase và `Cache-Control: no-store`. Tất cả amount là số nguyên VND
@@ -159,6 +160,11 @@ Khi outbox pending/processing, bảo toàn callback/reconciliation cùng event t
 vô hiệu lease hoặc chờ vòng tròn. Phương án chuyển trạng thái chi tiết, backfill
 legacy không đủ proof, cutover/rollback và mixed-version vẫn cần được review cùng
 implementation; không xem contract dự kiến là bảo đảm exactly-once của provider.
+
+Migration tiến đánh dấu intent mới là Payment-owned và bắt buộc binding đầy đủ,
+key canonical, version và amount trước `refund_pending`; intent legacy không được
+gán proof giả. V1 chưa có terminal proof hoặc chuyển `preparing` sang `failed`:
+khi chưa thể chứng minh an toàn, intent tiếp tục pending và chặn check-in.
 
 **Gate không đổi:** negative SQL 42501 và future-table default deny; C06/C08 giữ
 assertions; actual C10 qua signed HTTP và các runtime roles tách biệt, Notification DB

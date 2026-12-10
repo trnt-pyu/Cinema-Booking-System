@@ -5,6 +5,7 @@ import { createRecoveryWorker } from './core-recovery-worker.js';
 import { db } from './config/db.js';
 import { logger, safeErrorMetadata } from './config/security-logger.js';
 import { createPaymentRefundClient } from './modules/booking/payment-refund.client.js';
+import { createPaymentCancellationClient } from './modules/booking/payment-cancellation.client.js';
 import { createCancellationNotifier } from './modules/notification/cancellation.notifier.js';
 import {
   reconcileCancellationNotifications,
@@ -25,7 +26,9 @@ workers.push(createRecoveryWorker({
   }),
 }));
 try {
-  const refundClient = createPaymentRefundClient({ serviceIdentity });
+  const createClient = process.env.C10_PAYMENT_OWNERSHIP_ENABLED === 'true'
+    ? createPaymentCancellationClient : createPaymentRefundClient;
+  const refundClient = createClient({ serviceIdentity });
   app.set('paymentRefundClient', refundClient);
   workers.push(createRecoveryWorker({
     recover: () => reconcilePendingCancellations(db, refundClient),
