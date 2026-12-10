@@ -1,3 +1,4 @@
+import { duplicateRegistrationDatabase } from './helpers/registration-database.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import crypto from 'node:crypto';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
@@ -35,37 +36,42 @@ function registrationDatabase() {
   return { database, state };
 }
 
-function verificationDatabase(whereCalls, token) {
-  const database = (table) => {
+function verificationDatabase(whereCalls) {
+  const salt = 'test-salt';
+  const hash = crypto.scryptSync('Password1', salt, 64).toString('hex');
+  const token = { id: 'token-1', used: false };
+  const codeHash = crypto.createHmac('sha256', 'test-pepper').update('123456').digest('hex');
+  const updateUser = vi.fn(async () => 1);
+  const trx = (table) => {
     if (table === 'users') {
       return {
         where: () => ({
-          first: async () => ({ id: 'user-1', email: 'customer@example.com' }),
+          forUpdate: () => ({ first: async () => ({ id: 'user-1', password_hash: `scrypt$${salt}$${hash}` }) }),
+          update: updateUser,
         }),
       };
     }
-    if (table === 'email_verification_tokens') {
-      return {
-        where(criteria) {
-          whereCalls.push(criteria);
-          return this;
-        },
-        orderBy() {
-          return this;
-        },
-        first: async () => token,
-      };
-    }
-    throw new Error(`unexpected table ${table}`);
+    return {
+      where(criteria) {
+        whereCalls.push(criteria);
+        return {
+          where: () => ({
+            orderBy: () => ({
+              first: async () => criteria.code_hash === codeHash && !token.used ? token : undefined,
+            }),
+          }),
+          update: async (patch) => {
+            Object.assign(token, patch);
+            return 1;
+          },
+        };
+      },
+    };
   };
-  const trx = () => ({
-    where() {
-      return { update: async () => 1 };
-    },
-    update: async () => 1,
-  });
+  const database = () => { throw new Error('unexpected query outside transaction'); };
   database.transaction = async (callback) => callback(trx);
-  return database;
+  const service = createAuthService(database, { verificationCodePepper: 'test-pepper' });
+  return { service, token, updateUser };
 }
 
 describe('authentication service', () => {
@@ -102,7 +108,7 @@ describe('authentication service', () => {
 
     await expect(
       service.register({ email: 'customer@example.com', password: 'Password1' }),
-    ).resolves.toEqual({ userId: 'user-1' });
+    ).resolves.toEqual({ accepted: true });
 
     expect(state.committed).toBe(true);
     expect(delivered).toHaveLength(1);
@@ -113,6 +119,126 @@ describe('authentication service', () => {
     expect(state.tokens[0].code_hash).toBe(
       crypto.createHmac('sha256', 'test-pepper').update(delivered[0].code).digest('hex'),
     );
+  });
+
+  describe('registering an email that already has an account (#110)', () => {
+    const input = { email: 'customer@example.com', password: 'Password1' };
+    const options = { jwtSecret: 'test-secret', verificationCodePepper: 'test-pepper' };
+
+    it('sends a notice, not a code, to a verified owner and reports the same result as a new account', async () => {
+      const { database, state } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: true });
+      const notices = [];
+      const codes = [];
+      const service = createAuthService(database, {
+        ...options,
+        sendVerificationCode: async (payload) => codes.push(payload),
+        sendAccountExistsNotice: async (payload) => notices.push(payload),
+      });
+
+      await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      expect(notices).toEqual([{ email: 'customer@example.com' }]);
+      expect(codes).toHaveLength(0);
+      expect(state.tokens).toHaveLength(0);
+      expect(state.user.password_hash).toBe('original-hash');
+    });
+
+    it('sends the notice only after the user row lock is released', async () => {
+      const { database } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: true });
+      const run = database.transaction;
+      let open = false;
+      database.transaction = async (callback) => {
+        open = true;
+        try { return await run(callback); } finally { open = false; }
+      };
+      const openDuringNotice = [];
+      const service = createAuthService(database, {
+        ...options,
+        sendVerificationCode: async () => {},
+        sendAccountExistsNotice: async () => openDuringNotice.push(open),
+      });
+
+      await service.register(input);
+      expect(openDuringNotice).toEqual([false]);
+    });
+
+    it('caps notices per recipient while every attempt still gets the same answer', async () => {
+      const { database } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: true });
+      const notices = [];
+      const service = createAuthService(database, {
+        ...options,
+        sendVerificationCode: async () => {},
+        sendAccountExistsNotice: async (p) => notices.push(p),
+      });
+
+      for (let i = 0; i < 5; i += 1) {
+        await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      }
+      expect(notices).toHaveLength(3);
+      await expect(service.register({ ...input, email: 'other@example.com' })).resolves.toEqual({ accepted: true });
+    });
+
+    it('replaces the unverified password and invalidates older codes when sending a fresh code', async () => {
+      const oldToken = { used: false, code_hash: 'old-code-hash' };
+      const { database, state } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: false }, [oldToken]);
+      const codes = [];
+      const service = createAuthService(database, {
+        ...options,
+        sendVerificationCode: async (payload) => codes.push(payload),
+      });
+
+      await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      expect(codes).toHaveLength(1);
+      expect(state.tokens).toHaveLength(2);
+      expect(state.tokens[0]).toEqual({ ...oldToken, used: true });
+      expect(state.tokens[1].user_id).toBe('user-9');
+      expect(state.tokens[1].code_hash).toBe(
+        crypto.createHmac('sha256', 'test-pepper').update(codes[0].code).digest('hex'),
+      );
+      expect(state.user.password_hash).toMatch(/^scrypt\$/);
+      const [, salt, digest] = state.user.password_hash.split('$');
+      expect(crypto.scryptSync(input.password, salt, 64).toString('hex')).toBe(digest);
+    });
+
+    it.each(['staff', 'manager', 'admin'])('leaves an unverified %s account untouched and answers the same', async (role) => {
+      const tokens = [{ used: false, code_hash: 'old-code-hash' }];
+      const { database, state } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: false, role }, tokens);
+      const sendVerificationCode = vi.fn();
+      const service = createAuthService(database, { ...options, sendVerificationCode });
+
+      await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      expect(sendVerificationCode).not.toHaveBeenCalled();
+      expect(state.user.password_hash).toBe('original-hash');
+      expect(state.tokens).toEqual(tokens);
+    });
+
+    it('returns the same result at the recipient limit without sending or changing state', async () => {
+      const tokens = [{ used: true }, { used: true }, { used: false }];
+      const { database, state } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: false }, tokens);
+      const sendVerificationCode = vi.fn();
+      const service = createAuthService(database, { ...options, sendVerificationCode });
+
+      await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      expect(sendVerificationCode).not.toHaveBeenCalled();
+      expect(state.user.password_hash).toBe('original-hash');
+      expect(state.tokens).toEqual(tokens);
+    });
+
+    it.each([true, false])('answers an SMTP outage with the public 202 outcome and logs it (verified=%s)', async (verified) => {
+      const { database } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: verified });
+      const fail = async () => { throw new Error('SMTP unavailable'); };
+      const onDeliveryFailure = vi.fn();
+      const service = createAuthService(database, { ...options, sendVerificationCode: fail, sendAccountExistsNotice: fail, onDeliveryFailure });
+
+      await expect(service.register(input)).resolves.toEqual({ accepted: true });
+      expect(onDeliveryFailure).toHaveBeenCalledOnce();
+    });
+
+    it('still lets an admin see the conflict when creating a staff account', async () => {
+      const { database } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: true });
+      const service = createAuthService(database, { ...options, sendVerificationCode: async () => {} });
+
+      await expect(service.createStaff(input)).resolves.toEqual({ error: 'CONFLICT' });
+    });
   });
 
   it('fails registration instead of silently skipping verification delivery', async () => {
@@ -128,7 +254,19 @@ describe('authentication service', () => {
     expect(state.committed).toBe(false);
   });
 
-  it('rolls back registration when the verification sender fails', async () => {
+  it('keeps 503 on an SMTP outage when an Admin creates Staff, since that caller is already authorised', async () => {
+    const { database, state } = registrationDatabase();
+    const service = createAuthService(database, {
+      jwtSecret: 'test-secret',
+      verificationCodePepper: 'test-pepper',
+      sendVerificationCode: async () => { throw new Error('SMTP unavailable'); },
+    });
+
+    await expect(service.createStaff({ email: 'staff@example.com', password: 'Password1' })).resolves.toEqual({ error: 'NOTIFICATION_UNAVAILABLE' });
+    expect(state.committed).toBe(false);
+  });
+
+  it('rolls back a new registration on SMTP failure but still answers 202', async () => {
     const { database, state } = registrationDatabase();
     const service = createAuthService(database, {
       jwtSecret: 'test-secret',
@@ -140,21 +278,19 @@ describe('authentication service', () => {
 
     await expect(
       service.register({ email: 'customer@example.com', password: 'Password1' }),
-    ).resolves.toEqual({ error: 'NOTIFICATION_UNAVAILABLE' });
+    ).resolves.toEqual({ accepted: true });
     expect(state.committed).toBe(false);
   });
 
-  it('verifies email by comparing the hash of the submitted code', async () => {
+  it('verifies email with the correct code hash and password', async () => {
     const whereCalls = [];
-    const database = verificationDatabase(whereCalls, { id: 'token-1' });
-    const service = createAuthService(database, {
-      jwtSecret: 'test-secret',
-      verificationCodePepper: 'test-pepper',
-    });
+    const { service, token, updateUser } = verificationDatabase(whereCalls);
 
     await expect(
-      service.verifyEmail({ email: 'customer@example.com', code: '123456' }),
+      service.verifyEmail({ email: 'customer@example.com', code: '123456', password: 'Password1' }),
     ).resolves.toEqual({ email: 'customer@example.com', emailVerified: true });
+    expect(token.used).toBe(true);
+    expect(updateUser).toHaveBeenCalledWith(expect.objectContaining({ email_verified: true }));
 
     expect(whereCalls[0]).toEqual({
       user_id: 'user-1',
@@ -162,6 +298,18 @@ describe('authentication service', () => {
       used: false,
     });
     expect(whereCalls[0]).not.toHaveProperty('code');
+  });
+
+  it.each([
+    ['correct code and different password', '123456', 'Different1Password'],
+    ['wrong code and correct password', '654321', 'Password1'],
+  ])('rejects %s without using the token', async (_scenario, code, password) => {
+    const { service, token, updateUser } = verificationDatabase([]);
+
+    await expect(service.verifyEmail({ email: 'customer@example.com', code, password }))
+      .resolves.toEqual({ error: 'INVALID_CODE' });
+    expect(token.used).toBe(false);
+    expect(updateUser).not.toHaveBeenCalled();
   });
 
   it('returns AUTH_NOT_CONFIGURED without inserting a refresh session when AUTH_JWT_SECRET is missing', async () => {

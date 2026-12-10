@@ -175,6 +175,14 @@ paths:
   /api/v1/auth/register:
     post:
       summary: Đăng ký tài khoản Customer
+      description: >-
+        Phản hồi giống hệt nhau dù email đã có tài khoản hay chưa (#110), để không dò được email đã đăng ký.
+        Email mới nhận mã xác thực. Đăng ký lại email chưa xác thực thay mật khẩu và vô hiệu mã cũ
+        khi gửi mã mới, tối đa 3 mã mỗi 15 phút. Email đã xác thực nhận thông báo và tài khoản không đổi.
+        Tài khoản Staff, Manager hoặc Admin chưa xác thực do Admin tạo vẫn nhận phản hồi 202 khi đăng ký lại,
+        nhưng mật khẩu và mã xác thực giữ nguyên, và không có email nào được gửi.
+        Khi SMTP đã cấu hình nhưng đang lỗi, mọi nhóm tài khoản vẫn nhận 202 (email mới được rollback, tài khoản có sẵn không đổi);
+        503 chỉ trả khi chưa cấu hình SMTP.
       security: []
       requestBody:
         required: true
@@ -192,8 +200,8 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
-        "201":
-          description: Đăng ký thành công, cần xác thực email
+        "202":
+          description: Yêu cầu đã được tiếp nhận; hướng dẫn tiếp theo được gửi tới email nếu trong giới hạn
           content:
             application/json:
               schema:
@@ -202,13 +210,11 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [userId, email, emailVerified]
+                    required: [email, message]
                     properties:
-                      userId: { type: string, format: uuid }
                       email: { type: string, format: email }
-                      emailVerified: { type: boolean, example: false }
+                      message: { type: string }
         "400": { $ref: "#/components/responses/ValidationError" }
-        "409": { $ref: "#/components/responses/ConflictError" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/auth/verify-email:
@@ -221,10 +227,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [email, code]
+              required: [email, code, password]
               properties:
                 email: { type: string, format: email, maxLength: 254 }
                 code: { type: string, pattern: '^\d{6}$', example: "849201" }
+                password: { type: string, minLength: 8, maxLength: 128, description: "Mật khẩu hiện tại với ít nhất một chữ hoa, một chữ thường và một chữ số", example: P@ssw0rd123 }
       responses:
         '429':
           $ref: '#/components/responses/TooManyRequests'
@@ -245,7 +252,7 @@ paths:
                       email: { type: string, format: email }
                       emailVerified: { type: boolean, example: true }
         "400":
-          description: Dữ liệu không hợp lệ (VALIDATION_ERROR) hoặc mã xác thực sai, hết hạn hay đã dùng (INVALID_CODE)
+          description: Dữ liệu không hợp lệ (VALIDATION_ERROR) hoặc mã xác thực sai, hết hạn, đã dùng hoặc mật khẩu không khớp (INVALID_CODE)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }

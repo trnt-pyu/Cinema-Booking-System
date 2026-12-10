@@ -7,6 +7,7 @@ import { ACCESS_TOKEN_TTL_SECONDS, JWT_AUDIENCE, JWT_ISSUER } from '../../config
 const scrypt = promisify(crypto.scrypt);
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const VERIFICATION_CODE_TTL_MS = 15 * 60 * 1000;
+const VERIFICATION_EMAIL_LIMIT = 3;
 
 class NotificationUnavailableError extends Error {
   constructor(cause) {
@@ -73,6 +74,7 @@ export function createAuthService(database, options = {}) {
   const getVerificationPepper = () =>
     options.verificationCodePepper || process.env.AUTH_VERIFICATION_PEPPER || getSecret();
   const sendVerificationCode = options.sendVerificationCode;
+  const sendAccountExistsNotice = options.sendAccountExistsNotice;
 
   if (!database) {
     return {
@@ -104,52 +106,131 @@ export function createAuthService(database, options = {}) {
     };
   }
 
-  async function registerAccount({ email, password, role = 'customer', cinemaIds = [] }) {
-      if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
-      const passwordHash = await hashPassword(password);
-      const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-      const codeHash = hashVerificationCode(code, getVerificationPepper());
-      try {
-        return await database.transaction(async (trx) => {
-          const [user] = await trx('users').insert({
-            email,
-            password_hash: passwordHash,
-            role,
-            email_verified: false,
-          }).returning(['id']);
-          if (role === 'staff' && cinemaIds.length) {
-            const cinemas = await trx('cinemas').whereIn('id', cinemaIds).select('id');
-            if (cinemas.length !== cinemaIds.length) {
-              const error = new Error('Invalid cinema');
-              error.code = 'INVALID_CINEMA';
-              throw error;
-            }
-            await trx('staff_assignments').insert(cinemaIds.map((cinemaId) => ({ user_id: user.id, cinema_id: cinemaId, role })));
-          }
-          await trx('email_verification_tokens').insert({
-            user_id: user.id,
-            code_hash: codeHash,
-            expires_at: new Date(Date.now() + VERIFICATION_CODE_TTL_MS),
-          });
-          try {
-            await sendVerificationCode({ email, code });
-          } catch (error) {
-            throw new NotificationUnavailableError(error);
-          }
-          return { userId: user.id };
-        });
-      } catch (error) {
-        if (error?.code === '23505') return { error: 'CONFLICT' };
-        if (error?.code === 'INVALID_CINEMA') return { error: 'INVALID_CINEMA' };
-        if (error?.code === 'NOTIFICATION_UNAVAILABLE') {
-          return { error: 'NOTIFICATION_UNAVAILABLE' };
+  async function deliverVerificationCode(trx, userId, email, issuedAt, previousTokens = []) {
+    let code;
+    let codeHash;
+    do {
+      code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+      codeHash = hashVerificationCode(code, getVerificationPepper());
+    } while (previousTokens.some((token) => token.code_hash === codeHash));
+
+    await trx('email_verification_tokens').insert({
+      user_id: userId,
+      code_hash: codeHash,
+      created_at: new Date(issuedAt),
+      expires_at: new Date(issuedAt + VERIFICATION_CODE_TTL_MS),
+    });
+    try {
+      await sendVerificationCode({ email, code });
+    } catch (error) {
+      options.onDeliveryFailure?.(error);
+      throw new NotificationUnavailableError(error);
+    }
+  }
+
+  // At most VERIFICATION_EMAIL_LIMIT account-exists notices per recipient per code lifetime, so register cannot mail-bomb a victim.
+  // shortcut: in-memory per process, resets on restart and is not shared across instances; move to a table when Core runs more than one instance.
+  const noticeLog = new Map();
+  function takeNoticeSlot(email, now = Date.now()) {
+    for (const [key, times] of noticeLog) {
+      if (times.every((time) => now - time >= VERIFICATION_CODE_TTL_MS)) noticeLog.delete(key);
+    }
+    const recent = (noticeLog.get(email) || []).filter((time) => now - time < VERIFICATION_CODE_TTL_MS);
+    if (recent.length >= VERIFICATION_EMAIL_LIMIT) return false;
+    noticeLog.set(email, [...recent, now]);
+    return true;
+  }
+
+  // Serialize replacements and verification on the user row before touching tokens.
+  async function answerExistingAccount({ email, passwordHash }) {
+    let sendNotice = false;
+    try {
+      await database.transaction(async (trx) => {
+        const user = await trx('users').where({ email }).forUpdate().first('id', 'email_verified', 'role');
+        if (!user) return;
+        if (user.email_verified) {
+          sendNotice = true; // sent after the row lock is released, so SMTP latency never holds it
+          return;
         }
-        throw error;
+        // Public sign-up must never touch credentials of an admin-created Staff/Manager/Admin account.
+        if (user.role !== 'customer') return;
+        const issuedAt = Date.now();
+        const recentTokens = await trx('email_verification_tokens')
+          .where({ user_id: user.id })
+          .where('created_at', '>', new Date(issuedAt - VERIFICATION_CODE_TTL_MS))
+          .limit(VERIFICATION_EMAIL_LIMIT)
+          .select('code_hash');
+        if (recentTokens.length >= VERIFICATION_EMAIL_LIMIT) return;
+
+        await trx('users').where({ id: user.id }).update({
+          password_hash: passwordHash,
+          updated_at: new Date(),
+        });
+        const invalidated = await trx('email_verification_tokens')
+          .where({ user_id: user.id, used: false })
+          .update({ used: true })
+          .returning('code_hash');
+        await deliverVerificationCode(trx, user.id, email, issuedAt, [...recentTokens, ...invalidated]);
+      });
+    } catch (error) {
+      if (error?.code === 'NOTIFICATION_UNAVAILABLE') return { error: 'NOTIFICATION_UNAVAILABLE' };
+      throw error;
+    }
+    if (sendNotice && takeNoticeSlot(email)) {
+      try {
+        await sendAccountExistsNotice?.({ email });
+      } catch (error) {
+        options.onDeliveryFailure?.(error);
+        return { error: 'NOTIFICATION_UNAVAILABLE' };
       }
+    }
+    return { accepted: true };
+  }
+
+  async function registerAccount({ email, password, role = 'customer', cinemaIds = [] }, { concealExisting = false } = {}) {
+    if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
+    const passwordHash = await hashPassword(password);
+    try {
+      return await database.transaction(async (trx) => {
+        const [user] = await trx('users').insert({
+          email,
+          password_hash: passwordHash,
+          role,
+          email_verified: false,
+        }).returning(['id']);
+        if (role === 'staff' && cinemaIds.length) {
+          const cinemas = await trx('cinemas').whereIn('id', cinemaIds).select('id');
+          if (cinemas.length !== cinemaIds.length) {
+            const error = new Error('Invalid cinema');
+            error.code = 'INVALID_CINEMA';
+            throw error;
+          }
+          await trx('staff_assignments').insert(cinemaIds.map((cinemaId) => ({ user_id: user.id, cinema_id: cinemaId, role })));
+        }
+        const issuedAt = Date.now();
+        await deliverVerificationCode(trx, user.id, email, issuedAt);
+        return { userId: user.id };
+      });
+    } catch (error) {
+      if (error?.code === '23505') {
+        return concealExisting ? answerExistingAccount({ email, passwordHash }) : { error: 'CONFLICT' };
+      }
+      if (error?.code === 'INVALID_CINEMA') return { error: 'INVALID_CINEMA' };
+      if (error?.code === 'NOTIFICATION_UNAVAILABLE') {
+        return { error: 'NOTIFICATION_UNAVAILABLE' };
+      }
+      throw error;
+    }
   }
 
   return {
-    async register(input) { return registerAccount(input); },
+    async register(input) {
+      const output = await registerAccount(input, { concealExisting: true });
+      // A runtime SMTP outage must not make the public status depend on account state (#110): privileged and
+      // quota-exhausted accounts never attempt delivery. A missing sender is configuration, the same for every account, so it keeps 503.
+      if (output.error === 'NOTIFICATION_UNAVAILABLE' && sendVerificationCode) return { accepted: true };
+      return output.error ? output : { accepted: true };
+    },
     async createStaff(input) { return registerAccount({ ...input, role: 'staff' }); },
 
     async login({ email, password }) {
@@ -168,20 +249,17 @@ export function createAuthService(database, options = {}) {
       });
     },
 
-    async verifyEmail({ email, code }) {
-      const user = await database('users').where({ email }).first();
-      if (!user) return { error: 'INVALID_CODE' };
-      const token = await database('email_verification_tokens')
-        .where({
-          user_id: user.id,
-          code_hash: hashVerificationCode(code, getVerificationPepper()),
-          used: false,
-        })
-        .where('expires_at', '>', new Date())
-        .orderBy('created_at', 'desc')
-        .first();
-      if (!token) return { error: 'INVALID_CODE' };
+    async verifyEmail({ email, code, password }) {
+      const codeHash = hashVerificationCode(code, getVerificationPepper());
       const updated = await database.transaction(async (trx) => {
+        const user = await trx('users').where({ email }).forUpdate().first('id', 'password_hash');
+        if (!user) return false;
+        const token = await trx('email_verification_tokens')
+          .where({ user_id: user.id, code_hash: codeHash, used: false })
+          .where('expires_at', '>', new Date())
+          .orderBy('created_at', 'desc')
+          .first();
+        if (!token || !(await verifyPassword(password, user.password_hash))) return false;
         const count = await trx('email_verification_tokens')
           .where({ id: token.id, used: false })
           .update({ used: true });

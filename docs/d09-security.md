@@ -79,3 +79,5 @@ Baseline `92900f6`; earlier sections and reports are historical. Core mounts the
 ## D-09 V4 — verified local integration (2026-12-05)
 
 The V4 local-verification gate above is complete on merge commit `595a63980beaf9c8844536892c80efa045812b91`, exact tree `0ffa377bdd96f202555ec3b8d3b29e30c7b2b857`. All 25 local QA groups passed. See [final integration evidence](evidence/D-09/final-integration/README.md) for results and limitations. Final HEAD CI, formal reviews and applicable cloud/deployment acceptance remain separate. Earlier reports are historical.
+
+Email verification requires the mailbox code and the current account password. An incorrect password returns the same `400 INVALID_CODE` as an incorrect code and leaves the token unused.

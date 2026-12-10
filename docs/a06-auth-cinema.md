@@ -6,7 +6,7 @@
 - `/account/bookings` (lịch sử đặt vé) và `/account/bookings/:referenceCode` (chi tiết đặt vé) chỉ dành cho khách hàng đã đăng nhập.
 - `/cinemas` mở cho khách và khách hàng, chỉ xem danh sách cụm rạp, tìm theo tên hoặc địa chỉ và phân trang. Mỗi cụm rạp có liên kết đến `/movies?cinemaId=<uuid>`.
 - `/admin` yêu cầu admin/manager/staff; `/admin/cinemas`, `/admin/rooms` và `/admin/users` chỉ dành cho admin. Các trang Role B cũng được giới hạn theo vai trò của chúng. Backend vẫn là nơi thực thi phân quyền.
-- Màn hình quản lý dùng API Cinema/Room/Seat của A-05 (#72). Đăng ký cần SMTP sender A-03 (`SMTP_HOST`/`SMTP_FROM`), nếu thiếu trả `503 NOTIFICATION_UNAVAILABLE`.
+- Màn hình quản lý dùng API Cinema/Room/Seat của A-05 (#72). Đăng ký cần SMTP sender A-03 (`SMTP_HOST`/`SMTP_FROM`), nếu thiếu trả `503 NOTIFICATION_UNAVAILABLE`; nếu đã cấu hình mà SMTP lỗi lúc chạy, đăng ký công khai vẫn trả `202` (xem mục #110 bên dưới).
 - `GET /users/me` trả hồ sơ từ database cho người dùng trong access token, không trả password hash. Staff/Manager nhận thêm `cinemaIds`; `cinemaId` chỉ có giá trị khi đúng một rạp. Response có `Cache-Control: no-store`.
 - `PATCH /users/me` ngoài phạm vi, chưa triển khai.
 
@@ -22,6 +22,21 @@
 - Mọi thay đổi role tăng `authorization_version` và thu hồi refresh sessions, người dùng phải đăng nhập lại. Chỉ đổi phân công thì không thu hồi phiên; quyền mới có hiệu lực ở request tiếp theo.
 - Manager có nhiều rạp chọn "Rạp đang quản lý" trên header; đây là bộ lọc giao diện, không cấp thêm quyền. Client xóa cache khi role hoặc danh sách rạp thay đổi.
 - Chi tiết migration: [a07-auth-version-migration.md](a07-auth-version-migration.md). Giới hạn đầu vào và ma trận phân quyền: [api-contract.md](api-contract.md), [testing.md](testing.md) mục 8.
+
+## Quyết định: không lộ email đã đăng ký (#110)
+
+Nhóm ưu tiên bảo mật hơn việc báo "email trùng" ở màn hình đăng ký (quyết định ngày 2026-12-06). Đề bài (Flow 02) liệt kê "email trùng" là trường hợp cần xử lý; trường hợp này được xử lý ở phía chủ email thay vì ở phản hồi API:
+
+- `POST /auth/register` luôn trả `202` cùng nội dung, kể cả khi email đã có tài khoản; không có `userId`.
+- Email chưa xác thực (role `customer`): **thay mật khẩu** bằng mật khẩu của yêu cầu mới, vô hiệu mã cũ chưa dùng rồi gửi mã mới. Tài khoản `staff`, `manager`, `admin` chưa xác thực (do Admin tạo) không bao giờ bị đổi mật khẩu hay mã qua đăng ký công khai; response vẫn là `202` như cũ.
+- Email đã xác thực: gửi email thông báo "đã có tài khoản"; không tạo gì, không đổi mật khẩu.
+- Khi SMTP đã cấu hình nhưng đang lỗi, đăng ký công khai vẫn trả `202` cho mọi nhóm tài khoản: email mới được rollback, tài khoản có sẵn giữ nguyên mật khẩu và mã, lỗi được ghi log `verification_delivery_failed` phía server. Nhờ vậy mã trạng thái không lộ việc có thử gửi mail hay không. Hệ quả: người dùng thật không biết mail chưa gửi được. Chưa cấu hình SMTP thì `503 NOTIFICATION_UNAVAILABLE` cho mọi tài khoản. Admin tạo Staff vẫn nhận `409` hoặc `503` (đã xác thực quyền Admin).
+- Chưa làm: cân bằng thời gian phản hồi giữa hai trường hợp (cả hai đều chờ gửi SMTP đồng bộ nên gần nhau, chưa đo).
+- Giới hạn gửi mã: mỗi email được cấp tối đa 3 mã mỗi 15 phút (quá giới hạn vẫn trả `202`, không gửi mã, không đổi mật khẩu), cộng với rate limit 5 lần mỗi 15 phút theo IP của D-09.
+
+## Xác thực email bằng mã và mật khẩu
+
+Trang `/verify-email` yêu cầu mã trong email và mật khẩu hiện tại. Nếu một yêu cầu đăng ký khác đã thay mật khẩu của tài khoản khách hàng chưa xác thực, hãy đăng ký lại bằng mật khẩu của bạn rồi dùng mã mới nhất. Tài khoản `staff`, `manager` và `admin` do Admin tạo cần mật khẩu Admin đã đặt để hoàn thành bước xác thực.
 
 ## Trạng thái phiên
 

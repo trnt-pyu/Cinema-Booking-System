@@ -17,5 +17,6 @@ export const registerSchema = z.object({
 });
 export const verifySchema = z.object({
   email,
+  password: registerSchema.shape.password,
   code: z.string().regex(/^\d{6}$/, "Mã xác thực gồm 6 chữ số"),
 });

@@ -40,13 +40,13 @@ test('A-08 secret leakage, injection and stored XSS on PostgreSQL', async (t) =>
 
   await t.test('auth and user responses expose no secrets and storage holds only hashes', async () => {
     const register = await request(app).post('/api/v1/auth/register').send({ email, password });
-    assert.equal(register.status, 201);
+    assert.equal(register.status, 202);
     assertNoSecrets(register, password, code);
     const stored = await db('users').where({ email }).first();
     assert.ok(!stored.password_hash.includes(password));
     const verification = await db('email_verification_tokens').where({ user_id: stored.id }).first();
     assert.notEqual(verification.code_hash, code);
-    assert.equal((await request(app).post('/api/v1/auth/verify-email').send({ email, code })).status, 200);
+    assert.equal((await request(app).post('/api/v1/auth/verify-email').send({ email, code, password })).status, 200);
 
     const login = await request(app).post('/api/v1/auth/login').set('Origin', origin).send({ email, password });
     assert.equal(login.status, 200);
