@@ -54,3 +54,7 @@ Mức độ do tác giả tự đánh giá cho một ứng dụng đồ án; ch�
 2. Sửa phát hiện 2 (một dòng, có test) và phát hiện 3 nếu nhóm muốn; mỗi cái cần Issue riêng.
 3. Role D kiểm tra `Secure` cookie, `trust proxy` và header bảo mật trên staging.
 4. Nhờ một thành viên khác chạy lại các script trong mục 1 để chuyển trạng thái từ "tác giả tự chạy" sang "đã kiểm chứng độc lập".
+
+## A-16 JWT configuration (local work)
+
+User access-token issuance, Core verification and Payment verification reject an `AUTH_JWT_SECRET` shorter than 32 UTF-8 bytes at runtime, returning `AUTH_NOT_CONFIGURED` on protected paths. This does not change internal service-token authentication. Existing signature, algorithm, issuer, audience and expiry checks remain in place. Production browser, SMTP, CI, and PostgreSQL evidence have not been run for this change. The other A-16 acceptance gates remain open.

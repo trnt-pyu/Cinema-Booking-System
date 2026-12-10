@@ -21,7 +21,7 @@ const codes = [];
 const resets = [];
 const origin = 'http://localhost:5173';
 const cookieOf = (res) => res.headers['set-cookie'][0].split(';')[0];
-const JWT_SECRET = 'a09-ci-secret-not-real';
+const JWT_SECRET = 'synthetic-a09-ci-secret-not-real-32-bytes';
 // Let the concurrency regression reach the database past the fixture's single IP.
 const app = createApp({ database: runtime, securityOptions: { forgotPassword: { limit: 20 } } });
 app.locals.jwtSecret = JWT_SECRET;

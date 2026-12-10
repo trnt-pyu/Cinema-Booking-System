@@ -1,6 +1,6 @@
 import { jwtVerify } from 'jose';
 import { TextEncoder } from 'node:util';
-import { JWT_AUDIENCE, JWT_ISSUER } from '../config/auth.js';
+import { isUserJwtSecretConfigured, JWT_AUDIENCE, JWT_ISSUER } from '../config/auth.js';
 import { logModuleError } from '../config/security-logger.js';
 
 /**
@@ -17,7 +17,7 @@ function sendError(res, status, code, message) {
 }
 
 function getSecret(req) {
-  return req.app?.locals?.jwtSecret || process.env.AUTH_JWT_SECRET || null;
+  return req.app?.locals?.jwtSecret ?? process.env.AUTH_JWT_SECRET ?? null;
 }
 
 /**
@@ -25,7 +25,7 @@ function getSecret(req) {
  * @returns {Promise<{ userId: string, role: string, cinemaId: string|null, authVersion: number } | null>}
  */
 export async function verifyAccessToken(token, secret) {
-  if (!token || !secret) return null;
+  if (!token || !isUserJwtSecretConfigured(secret)) return null;
   try {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(secret), {
       issuer: JWT_ISSUER,
@@ -52,7 +52,7 @@ export async function verifyAccessToken(token, secret) {
  */
 export async function authenticate(req, res, next) {
   const secret = getSecret(req);
-  if (!secret) {
+  if (!isUserJwtSecretConfigured(secret)) {
     logModuleError(req, 'auth_not_configured');
     return sendError(res, 503, 'AUTH_NOT_CONFIGURED', 'Dịch vụ xác thực chưa được cấu hình.');
   }

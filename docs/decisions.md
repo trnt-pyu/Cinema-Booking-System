@@ -302,3 +302,7 @@ Một Issue phát triển chỉ được chuyển sang **Done** khi đáp ứng 
 | R-08 | Phân công và Estimate | **Đã chốt kế hoạch 28 ngày (S-01 đã đóng)** | `docs/roles.md` đã ghi nhận đủ 4 thành viên và cả 4 Role (`@trnt-pyu`, `@ntnghia1612`, `@thandan1241`, `@ciroz217`) đã xác nhận khung **28 ngày** tại `#43`; PR `#106` đã merge vào `main` ngày 2026-11-30, `#43` đã đóng, Target Date/Estimate trên GitHub Project đã cập nhật (`2026-12-09`) | Cả nhóm |
 | R-09 | Sửa chung file gây conflict | Đã kiểm soát | Chia nhánh theo Issue, review kỹ trước khi merge | Cả nhóm |
 | R-10 | Hướng dẫn cài đặt và lockfile | Đã rà soát | Thống nhất dùng `npm ci` do lockfile đã có sẵn trong repo | A/D |
+
+### A-16 user JWT secret length
+
+Require at least 32 UTF-8 bytes for user JWT signing and verification at runtime, including Payment. Explicitly configured invalid keys do not fall back to environment values. This is independent of internal Ed25519 service authentication; deployment must provide a separate real secret. Production and integration evidence remains pending.

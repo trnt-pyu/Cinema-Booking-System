@@ -90,7 +90,7 @@ describe('authentication service', () => {
     });
 
     await expect(
-      createAuthService(database, { jwtSecret: 'test-secret' }).login({
+      createAuthService(database, { jwtSecret: 'synthetic-test-jwt-secret-not-real-32-bytes' }).login({
         email: 'customer@example.com',
         password: 'Password1',
       }),
@@ -101,7 +101,7 @@ describe('authentication service', () => {
     const { database, state } = registrationDatabase();
     const delivered = [];
     const service = createAuthService(database, {
-      jwtSecret: 'test-secret',
+      jwtSecret: 'synthetic-test-jwt-secret-not-real-32-bytes',
       verificationCodePepper: 'test-pepper',
       sendVerificationCode: async (payload) => delivered.push(payload),
     });
@@ -123,7 +123,7 @@ describe('authentication service', () => {
 
   describe('registering an email that already has an account (#110)', () => {
     const input = { email: 'customer@example.com', password: 'Password1' };
-    const options = { jwtSecret: 'test-secret', verificationCodePepper: 'test-pepper' };
+    const options = { jwtSecret: 'synthetic-test-jwt-secret-not-real-32-bytes', verificationCodePepper: 'test-pepper' };
 
     it('sends a notice, not a code, to a verified owner and reports the same result as a new account', async () => {
       const { database, state } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: true });
@@ -244,7 +244,7 @@ describe('authentication service', () => {
   it('fails registration instead of silently skipping verification delivery', async () => {
     const { database, state } = registrationDatabase();
     const service = createAuthService(database, {
-      jwtSecret: 'test-secret',
+      jwtSecret: 'synthetic-test-jwt-secret-not-real-32-bytes',
       verificationCodePepper: 'test-pepper',
     });
 
@@ -257,7 +257,7 @@ describe('authentication service', () => {
   it('keeps 503 on an SMTP outage when an Admin creates Staff, since that caller is already authorised', async () => {
     const { database, state } = registrationDatabase();
     const service = createAuthService(database, {
-      jwtSecret: 'test-secret',
+      jwtSecret: 'synthetic-test-jwt-secret-not-real-32-bytes',
       verificationCodePepper: 'test-pepper',
       sendVerificationCode: async () => { throw new Error('SMTP unavailable'); },
     });
@@ -269,7 +269,7 @@ describe('authentication service', () => {
   it('rolls back a new registration on SMTP failure but still answers 202', async () => {
     const { database, state } = registrationDatabase();
     const service = createAuthService(database, {
-      jwtSecret: 'test-secret',
+      jwtSecret: 'synthetic-test-jwt-secret-not-real-32-bytes',
       verificationCodePepper: 'test-pepper',
       sendVerificationCode: async () => {
         throw new Error('SMTP unavailable');

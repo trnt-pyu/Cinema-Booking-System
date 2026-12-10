@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { promisify, TextEncoder } from 'node:util';
 import { SignJWT } from 'jose';
-import { ACCESS_TOKEN_TTL_SECONDS, JWT_AUDIENCE, JWT_ISSUER } from '../../config/auth.js';
+import { ACCESS_TOKEN_TTL_SECONDS, isUserJwtSecretConfigured, JWT_AUDIENCE, JWT_ISSUER } from '../../config/auth.js';
 
 const scrypt = promisify(crypto.scrypt);
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -52,7 +52,7 @@ async function verifyPassword(password, storedHash) {
 const MISSING_USER_PASSWORD_HASH = 'scrypt$a16d0c5e1b7f4a3c9d2e6f8a0b1c3d5e$09bc9366898e6b4fd3fe91d6c061f3b6ea3cfbf3b26cdd735f9e43c902646d59d4e7385f179281100664abb61165d194f205bdf2503ca399dab96811a3f6f2ab';
 
 async function createAccessToken(user, secret) {
-  if (!secret) throw new Error('AUTH_JWT_SECRET is not configured');
+  if (!isUserJwtSecretConfigured(secret)) throw new Error('AUTH_JWT_SECRET is not configured');
   return new SignJWT({
     userId: user.id,
     role: user.role,
@@ -104,7 +104,7 @@ export function createAuthService(database, options = {}) {
 
   async function issueSession(user, trx = database) {
     const activeSecret = getSecret();
-    if (!activeSecret) return { error: 'AUTH_NOT_CONFIGURED' };
+    if (!isUserJwtSecretConfigured(activeSecret)) return { error: 'AUTH_NOT_CONFIGURED' };
     const refreshToken = createRefreshToken();
     const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
     const accessToken = await createAccessToken(user, activeSecret);
@@ -266,7 +266,7 @@ export function createAuthService(database, options = {}) {
     async createStaff(input) { return registerAccount({ ...input, role: 'staff' }); },
 
     async login({ email, password }) {
-      if (!getSecret()) return { error: 'AUTH_NOT_CONFIGURED' };
+      if (!isUserJwtSecretConfigured(getSecret())) return { error: 'AUTH_NOT_CONFIGURED' };
       const user = await database('users').where({ email }).first();
       const passwordOk = await verifyPassword(password, user ? user.password_hash : MISSING_USER_PASSWORD_HASH);
       if (!user || !passwordOk) {
@@ -390,7 +390,7 @@ export function createAuthService(database, options = {}) {
     },
 
     async refresh({ refreshToken, userId }) {
-      if (!getSecret()) return { error: 'AUTH_NOT_CONFIGURED' };
+      if (!isUserJwtSecretConfigured(getSecret())) return { error: 'AUTH_NOT_CONFIGURED' };
       const tokenHash = hashToken(refreshToken);
       return database.transaction(async (trx) => {
         const candidate = await trx('refresh_sessions').where({ token_hash: tokenHash }).first('user_id');

@@ -644,3 +644,9 @@ Chạy local 2026-12-11, Node 24, trên `main` `dba1abb` cộng thay đổi này
 - Test `tests/auth.login-timing.test.js` đếm số lần gọi `scrypt` thực, không warm-up: request đầu tiên với email lạ chạy đúng 1 lần (đỏ trên bản hash lười trước đó); email có thật sai mật khẩu 1 lần với cùng response; 6 request song song với email lạ chạy 6 lần; mật khẩu trùng plaintext của hash giả vẫn `UNAUTHORIZED`.
 - Đo trong tiến trình, không DB, 40 lần, trung vị, Node 24: trước — email có thật 64,6 ms, email lạ 0,0 ms (chênh 64,6 ms); sau — 65,3 ms và 65,0 ms (chênh 0,3 ms). Số đo không gồm truy vấn DB và mạng, không phải bằng chứng thời gian hằng định, và không thay thế đo trên môi trường thật.
 - Không đổi OpenAPI vì phản hồi giữ nguyên.
+
+### A-16 local JWT evidence
+
+On the starting tree, `cd backend && npm run lint && npm test -- --run` produced 0 lint errors, 1 warning and 507/507 Vitest tests; `cd frontend && npm test -- --run` produced 357/357. The new short-key verifier regression was run against the old implementation with `cd backend && npx vitest run tests/auth.security.test.js -t 'rejects missing and short UTF-8 secrets'`: 1 failed, 24 skipped, as expected. PostgreSQL integration, browser, real SMTP and CI were not run in this environment. Integration fixtures changed: `auth.db-check.mjs`, `auth.reset-check.mjs`, `auth.rollback-check.mjs` and the shared `helpers/auth-token.js` use longer synthetic JWT secrets; no PostgreSQL test cases were added.
+
+After the JWT change, `cd backend && npm run lint && npm test -- --run` produced 0 lint errors, 1 existing warning and 510/510 Vitest tests (47 files).

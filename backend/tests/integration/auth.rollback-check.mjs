@@ -23,7 +23,7 @@ test('registration rolls back user and verification token when email delivery fa
   const pepper = `test-pepper-${randomUUID()}`;
   let tokenHash;
   app.locals.authService = createAuthService(db, {
-    jwtSecret: 'a03-ci-secret-not-real',
+    jwtSecret: 'synthetic-a03-ci-secret-not-real-32-bytes',
     verificationCodePepper: pepper,
     sendVerificationCode: async ({ code }) => {
       tokenHash = createHmac('sha256', pepper).update(code).digest('hex');
