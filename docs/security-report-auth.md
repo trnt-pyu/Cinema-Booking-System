@@ -80,3 +80,21 @@ Rà theo #158 mục "DoS theo user route". Chỉ ghi bảng audit, không đổi
 | Check-in (`POST /tickets/check-in`) | chỉ có limiter chung 600 request/phút theo IP; sau xác thực staff, mã QR entropy cao | `app.js:45`, `ticket.routes.js:15` | **Chưa có chính sách riêng** — cần quyết định ngưỡng với Role C/D (nhiều nhân viên cùng IP rạp); không đặt số tùy ý |
 
 Không chạy: trình duyệt, CI, đo tải. Limiter dùng chung/phân tán và nén thuộc D12/D13, không đổi ở đây.
+
+## A-16 mục 4 — authorize, phạm vi rạp và IDOR (audit 2026-12-10, `main` + #133)
+
+Rà từng route trong `backend/src` và đối chiếu với test hiện có. Đây là audit đọc mã và ánh xạ test; **không** thăm dò từng route bằng request (black-box) và không đổi code.
+
+| Nhóm route | Bảo vệ | Phạm vi theo rạp / sở hữu | Test hiện có |
+| --- | --- | --- | --- |
+| `POST/PATCH/DELETE` movies, cinemas, rooms, seats, products, `GET /admin/products` | `authenticate` + `requireRole('admin')` (`adminOnly`) | Toàn hệ thống (admin) | `a07.rbac-check.mjs`, `a07.scope-check.mjs` |
+| `POST/PATCH` showtimes, prices | `adminOrManager` | `assertCinemaScope(actor, cinema_id)` trong `showtime.service.js` cho tạo/sửa/đổi trạng thái/giá, kể cả phòng đích | `s05.idor-check.mjs` (403 khi ghi vào rạp khác, đổi sang phòng rạp khác) |
+| `GET /reports/revenue`, `/occupancy` | `authenticate` + `requireRole('admin','manager')` | `ReportService.verifyScope`: manager chỉ thấy `cinemaIds` được gán, rạp khác 403 | `s05.idor-check.mjs`, `a07.scope-check.mjs` |
+| `GET /admin/bookings` | `requireRole('admin','manager')` | `BookingService.resolveCinemaScope` | `a07.scope-check.mjs` |
+| `GET /bookings/me`, `GET /bookings/:referenceCode` | `authenticate` + `requireRole('customer')` | Booking của người khác trả **404 `BOOKING_NOT_FOUND`** (không phải 403) | `booking.history-check.mjs:328` (PG), `booking.history.test.js` |
+| `POST /tickets/check-in`, `GET /showtimes/:id/attendees`, `GET /check-in/showtimes` | `checkinAuth` | Staff/manager lọc theo `staff_assignments` (`ticket.checkin.service.js`) | `ticket.checkin-check.mjs` |
+| `GET/POST /admin/users` | `authenticate` + kiểm lại `role = admin` trong DB | Chỉ admin; tạo staff yêu cầu `cinemaIds` hợp lệ | `s05.idor-check.mjs` (403 cho customer) |
+| `POST/DELETE /bookings` (hold), thanh toán | `strictAuthorization` + `optionalAuthenticate` (khách có token guest) | Gắn danh tính khách/guest; liên quan C10/D11/D12 | `booking.hold-check.mjs`, `payment.*` |
+| Công khai (`GET` movies, cinemas, showtimes, prices, seat map) | Không cần đăng nhập, có chủ đích | DTO không chứa dữ liệu cá nhân | `*.test.js` từng module |
+
+**Chưa kiểm / để ngỏ:** huỷ vé của khách (#143 chưa merge, Role C chịu C10); quyền sở hữu của route thanh toán và guest token (thuộc Payment/D11/D12); ranh giới Knex bind/allowlist sort, DTO không lộ hash/token và lỗi không lộ stack chưa rà trong lượt này; không chạy trình duyệt hay CI. Không phát hiện route ghi nào thiếu guard vai trò trong danh sách trên.
