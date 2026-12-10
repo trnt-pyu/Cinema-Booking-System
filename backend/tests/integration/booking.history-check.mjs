@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import knex from 'knex';
+import { openD12RuntimePool } from '../helpers/d12-role-pools.js';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { signTestToken, TEST_JWT_SECRET } from '../helpers/auth-token.js';
@@ -13,10 +14,9 @@ if (decodeURIComponent(new URL(connection).pathname.slice(1)) !== 'cinema_test')
 }
 
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 6 } });
-const app = createApp({ database: db });
-app.locals.jwtSecret = TEST_JWT_SECRET;
 
 test('C-08: booking history ownership, manager scope and state read model', async (t) => {
+  let coreRestricted;
   const tag = randomUUID();
   const created = {
     cinemas: [],
@@ -33,38 +33,46 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   };
 
   t.after(async () => {
-    const bookingIds = created.bookings.map((row) => row.id);
-    const userIds = created.users.map((row) => row.id);
-    const showtimeIds = created.showtimes.map((row) => row.id);
-    const roomIds = created.rooms.map((row) => row.id);
-    const cinemaIds = created.cinemas.map((row) => row.id);
-    if (bookingIds.length) {
-      await db('tickets').whereIn('booking_id', bookingIds).del();
-      const paymentIds = db('payments').whereIn('booking_id', bookingIds).select('id');
-      await db('payment_confirmation_outbox').whereIn('payment_id', paymentIds).del();
-      await db('payments').whereIn('booking_id', bookingIds).del();
-      await db('booking_items').whereIn('booking_id', bookingIds).del();
-      await db('booking_seats').whereIn('booking_id', bookingIds).del();
-      await db('bookings').whereIn('id', bookingIds).del();
+    try {
+      const bookingIds = created.bookings.map((row) => row.id);
+      const userIds = created.users.map((row) => row.id);
+      const showtimeIds = created.showtimes.map((row) => row.id);
+      const roomIds = created.rooms.map((row) => row.id);
+      const cinemaIds = created.cinemas.map((row) => row.id);
+      if (bookingIds.length) {
+        await db('tickets').whereIn('booking_id', bookingIds).del();
+        const paymentIds = db('payments').whereIn('booking_id', bookingIds).select('id');
+        await db('payment_confirmation_outbox').whereIn('payment_id', paymentIds).del();
+        await db('payments').whereIn('booking_id', bookingIds).del();
+        await db('booking_items').whereIn('booking_id', bookingIds).del();
+        await db('booking_seats').whereIn('booking_id', bookingIds).del();
+        await db('bookings').whereIn('id', bookingIds).del();
+      }
+      if (showtimeIds.length) {
+        await db('showtime_seats').whereIn('showtime_id', showtimeIds).del();
+        await db('prices').whereIn('showtime_id', showtimeIds).del();
+        await db('showtimes').whereIn('id', showtimeIds).del();
+      }
+      if (roomIds.length) await db('seats').whereIn('room_id', roomIds).del();
+      if (userIds.length) await db('staff_assignments').whereIn('user_id', userIds).del();
+      if (userIds.length) await db('users').whereIn('id', userIds).del();
+      if (roomIds.length) await db('rooms').whereIn('id', roomIds).del();
+      if (created.movies.length) {
+        await db('movies').whereIn('id', created.movies.map((row) => row.id)).del();
+      }
+      if (created.products.length) {
+        await db('products').whereIn('id', created.products.map((row) => row.id)).del();
+      }
+      if (cinemaIds.length) await db('cinemas').whereIn('id', cinemaIds).del();
+    } finally {
+      await Promise.all([db.destroy(), coreRestricted?.destroy()]);
     }
-    if (showtimeIds.length) {
-      await db('showtime_seats').whereIn('showtime_id', showtimeIds).del();
-      await db('prices').whereIn('showtime_id', showtimeIds).del();
-      await db('showtimes').whereIn('id', showtimeIds).del();
-    }
-    if (roomIds.length) await db('seats').whereIn('room_id', roomIds).del();
-    if (userIds.length) await db('staff_assignments').whereIn('user_id', userIds).del();
-    if (userIds.length) await db('users').whereIn('id', userIds).del();
-    if (roomIds.length) await db('rooms').whereIn('id', roomIds).del();
-    if (created.movies.length) {
-      await db('movies').whereIn('id', created.movies.map((row) => row.id)).del();
-    }
-    if (created.products.length) {
-      await db('products').whereIn('id', created.products.map((row) => row.id)).del();
-    }
-    if (cinemaIds.length) await db('cinemas').whereIn('id', cinemaIds).del();
-    await db.destroy();
   });
+
+  // Register cleanup before opening runtime connections or constructing the app.
+  coreRestricted = await openD12RuntimePool(connection, 'core');
+  const app = createApp({ database: coreRestricted ?? db });
+  app.locals.jwtSecret = TEST_JWT_SECRET;
 
   const createBookingFixture = async ({
     customer,
