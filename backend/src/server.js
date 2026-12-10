@@ -1,5 +1,6 @@
 import { loadServiceIdentity } from './security/service-token.js';
 import { createApp } from './app.js';
+import { createCoreShutdown } from './core-shutdown.js';
 import { db } from './config/db.js';
 import { logger, safeErrorMetadata } from './config/security-logger.js';
 
@@ -17,11 +18,18 @@ server.on('error', async (error) => {
   process.exitCode = 1;
 });
 
-async function shutdown(signal) {
-  logger.info({ event: 'server_shutdown', signal });
-  server.close(async () => {
-    try { await db.destroy(); process.exitCode = 0; } catch { logger.error({ event: 'server_shutdown_failed' }); process.exitCode = 1; }
+const shutdown = createCoreShutdown({
+  server,
+  delivery: app.locals.issuedTicketDelivery,
+  database: db,
+  logger,
+});
+function handleShutdown(signal) {
+  void shutdown(signal).then(() => {
+    process.exitCode = 0;
+  }, () => {
+    process.exitCode = 1;
   });
 }
-process.on('SIGINT', () => { void shutdown('SIGINT'); });
-process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+process.on('SIGINT', () => handleShutdown('SIGINT'));
+process.on('SIGTERM', () => handleShutdown('SIGTERM'));
