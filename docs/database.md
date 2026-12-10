@@ -334,7 +334,14 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Tạo bảng `booking_cancellation_intents` để lưu intent hủy/refund bền vững.
    - Khóa một intent duy nhất theo `booking_id`, gắn với đúng `payment_id` và dùng `refund:<paymentId>` làm refund idempotency key; retry cùng cặp trả cùng shape, payment mismatch bị từ chối.
    - Trạng thái: `refund_pending -> refunded -> completed`; nếu Payment đã `refunded`, reconciliation đồng bộ timestamp từ `payments.refunded_at` và không tạo refund mới.
-   - `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund; đây là terminal, không tự động retry sau khi mở lại check-in. `completed` được ghi cùng transaction cập nhật Booking, Ticket và Seat sau khi Payment Service đã commit refund.
+   - `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund; đây là terminal, không tự động retry sau khi mở lại check-in. `completed` phải được ghi cùng transaction cập nhật Payment, Booking, Ticket và Seat.
+10. **`20261206000100_c10_cancellation_notifications.cjs` và `20261206000200_c10_cancellation_challenge_replay.cjs`:**
+    - Bổ sung durable notification outbox/idempotency cho intent và bind đúng Guest OTP đã tiêu thụ với intent hủy.
+    - `notification_status` cho phép `pending/sent` trước khi migration claim tiếp theo mở thêm `processing/unknown`.
+    - Mỗi intent có tối đa một challenge hủy; challenge đã dùng chỉ được replay cho chính intent đã bind.
+11. **`20261207000100_c10_notification_claim.cjs` và `20261207000200_c10_recovery_schedule.cjs`:**
+    - Lưu trạng thái claim `processing/unknown`, attempt và thời điểm reconciliation cho refund/notification.
+    - Không tự động đổi `unknown` thành thành công; caller retry bằng cùng event/idempotency key và đối soát receiver.
    - D-07 phải kiểm tra intent sau khi khóa Booking/Ticket. Chỉ `refund_pending` và `refunded` chặn check-in; `failed` và `completed` không chặn.
 
 10. **`20261129000100_d07_manual_credential.cjs` (Role D):**
@@ -347,24 +354,6 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
 
 11. **`20261129000200_a07_authorization_version.cjs` (Role A):**
    - Bổ sung `users.authorization_version` (`integer`, `NOT NULL`, mặc định 0). Giá trị tăng mỗi khi role thay đổi để vô hiệu hóa access token đã cấp; xem `docs/a07-auth-version-migration.md`.
-
-12. **`20261206000100_c10_cancellation_notifications.cjs` (Role C):**
-   - Không sửa migration intent đã áp dụng; bổ sung durable notification state trên `booking_cancellation_intents`.
-   - `notification_idempotency_key = cancellation:<intentId>` duy nhất một phần; `notification_status`, `notification_attempts` và `notification_sent_at` không thay đổi Booking/Payment/Ticket/Seat sau completion.
-
-13. **`20261206000200_c10_cancellation_challenge_replay.cjs` (Role C):**
-   - Gắn OTP challenge đã consume với đúng `booking_cancellation_intents.id`.
-   - Cho phép Guest retry lost response bằng cùng challenge đã bind nhưng không cho challenge
-     khác hoặc đã bind sang intent khác tái sử dụng.
-
-14. **`20261207000100_c10_notification_claim.cjs` (Role C):**
-   - Cho phép `pending | processing | sent | unknown`; claim atomically trước SMTP.
-   - `pending` đã có attempts được chuyển `unknown` vì kết quả gửi cũ không rõ.
-   - Không tự retry `processing`/`unknown`; rollback bị chặn nếu còn trạng thái này.
-
-15. **`20261207000200_c10_recovery_schedule.cjs` (Role C):**
-   - Bổ sung thời điểm và số lần reconciliation riêng cho refund và notification trên `booking_cancellation_intents`.
-   - Rollback xóa bốn cột lịch reconciliation này.
 
 ---
 

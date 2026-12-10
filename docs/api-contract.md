@@ -106,7 +106,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `410 Gone`          | `LOOKUP_VERIFICATION_REQUIRED` | Endpoint `GET /api/v1/tickets/lookup` đã ngừng hỗ trợ; cần xác minh OTP qua `POST`. |
 | `413 Payload Large` | `PAYLOAD_TOO_LARGE`           | Kích thước request body vượt quá giới hạn cho phép (`100kb`).                      |
 | `415 Unsupported Media Type` | `UNSUPPORTED_MEDIA_TYPE` | Charset hoặc Content-Encoding của JSON không được hỗ trợ. |
-| `422 Unprocessable` | `CANCELLATION_WINDOW_EXPIRED` | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
+| `422 Unprocessable` | `CANCELLATION_TOO_CLOSE`      | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
 | `422 Unprocessable` | `INVALID_STATUS_TRANSITION`   | Chuyển trạng thái suất chiếu không đúng luồng (`draft → on_sale → started → completed`) hoặc sửa suất đã chiếu. |
 | `429 Too Many Req.` | `RATE_LIMITED` | Vượt quota Core/D-09 hoặc giới hạn độc lập D-06 (tra cứu vé, OTP, hủy vé). |
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |

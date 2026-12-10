@@ -1911,8 +1911,9 @@ paths:
         check-in bị chặn trong khi intent đang xử lý. Trả 202 khi đang chờ refund; chỉ hoàn tất hủy và giải phóng ghế sau khi Payment xác nhận refund.
         Timeout hoặc kết quả chưa xác định phải giữ intent refund_pending. Chỉ dùng failed khi Payment Service xác nhận dứt khoát không có refund;
         trường hợp này trả REFUND_FAILED, giữ Booking confirmed, Payment succeeded và Ticket valid, đồng thời cho phép check-in.
-        Không tự động thử refund lại cho intent failed. Chuyển intent sang completed cùng transaction cập nhật Payment refunded,
-        Booking cancelled, Ticket cancelled và Seat available.
+        Không tự động thử refund lại cho intent failed. Payment Service sở hữu chuyển `payments.status = refunded`.
+        Sau khi đối soát refund đã commit, Core chuyển intent sang completed cùng transaction với
+        Booking cancelled, Ticket cancelled và Seat available; Core không ghi trực tiếp bảng Payment.
       security:
         - bearerAuth: []
         - {}
@@ -3335,7 +3336,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     UnprocessableEntityError:
-      description: Vi phạm quy tắc nghiệp vụ hoặc chuyển trạng thái không hợp lệ (ví dụ `INVALID_STATUS_TRANSITION`, `CANCELLATION_WINDOW_EXPIRED` và các mã lỗi nghiệp vụ riêng của từng module)
+      description: Vi phạm quy tắc nghiệp vụ hoặc chuyển trạng thái không hợp lệ (ví dụ `INVALID_STATUS_TRANSITION`, `CANCELLATION_TOO_CLOSE` và các mã lỗi nghiệp vụ riêng của từng module)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

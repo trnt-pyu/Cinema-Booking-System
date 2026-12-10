@@ -17,6 +17,7 @@ export function PublicLayout() {
     { to: '/booking/demo', label: 'Đặt vé' },
     { to: '/tickets', label: 'Tra cứu vé' },
     { to: '/ui-showcase', label: 'UI Showcase' },
+    ...(user?.role === 'customer' ? [{ to: '/bookings', label: 'Booking của tôi' }] : []),
   ];
 
   return (

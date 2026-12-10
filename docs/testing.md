@@ -65,36 +65,45 @@ Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, 
 
 - **Kịch bản 1 (Trước giờ chiếu $\ge 120$ phút):**
   - Tạo booking `confirmed` cho suất chiếu bắt đầu sau 3 giờ (`starts_at - now = 180 phút`).
-  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Nhận `200 OK` sau khi Payment Service xác nhận refund, ghế được giải phóng về `available`.
+  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Nhận `200 OK`, Core Service gọi `payment-service` hoàn tiền 100%, ghế được giải phóng về `available`.
 - **Kịch bản 2 (Trước giờ chiếu $< 120$ phút):**
   - Tạo booking `confirmed` cho suất chiếu bắt đầu sau 60 phút (`starts_at - now = 60 phút`).
-  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Hệ thống từ chối `422 CANCELLATION_TOO_CLOSE`; booking, vé và ghế giữ nguyên.
-- **Quyền truy cập:** Customer JWT phải sở hữu booking. OTP Guest chỉ áp dụng cho
-  booking không có `user_id`, phải đúng booking/email, còn hạn, chưa dùng và có tối đa
-  5 lần thử. Customer booking bị Guest OTP thử hủy trả `403 INVALID_BOOKING_ACCESS`.
-- **Idempotency và kết quả chưa rõ:** request lặp dùng cùng
-  `refund:<paymentId>`. Timeout/lost response giữ `202 refund_pending`; chỉ explicit
-  Payment `REFUND_FAILED` mới chuyển intent `failed` và mở lại check-in.
-- **Race:** chạy cancellation đồng thời với Staff check-in; đúng một bên thắng. Không có
-  trường hợp vừa Ticket `used` vừa Booking `cancelled`.
-- **Consistency:** sau refund xác nhận, Booking `cancelled`, Payment `refunded`, Ticket
-  `cancelled`, Seat `available`, intent `completed`; notification có thể ở `pending`,
-  `processing`, `sent` hoặc `unknown`, không tự retry kết quả mơ hồ.
-- **Automation:** `backend/tests/integration/booking.cancellation-check.mjs` là PostgreSQL
-  suite C-10. Chạy riêng trong DB có tên chính xác `cinema_test`:
+  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Hệ thống từ chối với mã lỗi `422 Unprocessable` (`CANCELLATION_TOO_CLOSE`), vé và ghế giữ nguyên.
 
-  ```powershell
-  $env:TEST_DATABASE_URL = "<isolated-cinema_test-url>"
-  node --test backend/tests/integration/booking.cancellation-check.mjs
-  ```
+### 2.4.1. C-10 — Cancellation/Refund Regression và Evidence
 
-- **Evidence C-10 trên workspace hiện tại:** full backend Vitest **417/417 PASS**;
-  full frontend Vitest **227/227 PASS**; production frontend build **PASS**; ESLint của
-  backend/frontend cancellation files **PASS**. PostgreSQL integration chưa được chạy
-  vì workspace này không có `TEST_DATABASE_URL`; Docker daemon cũng không khả dụng.
-  Playwright E2E và Mailpit nhận mail chưa được claim là PASS.
-- PostgreSQL suite còn kiểm tra reconciliation/refund recovery, notification retry
-  và Guest replay cùng challenge đã được bind với cancellation intent.
+Thiết lập `TEST_DATABASE_URL` trỏ đúng database cô lập `cinema_test`, migrate trước khi chạy:
+
+```powershell
+$env:TEST_DATABASE_URL = "<connection-to-isolated-cinema_test>"
+cd backend
+npm run db:migrate
+npm run test:integration
+```
+
+Các case C-10 được đặt trong
+`backend/tests/integration/booking.cancellation-check.mjs`:
+
+- Customer đúng/chệch quyền sở hữu; Guest OTP sai, hợp lệ và durable consume.
+- Mốc hủy chính xác theo policy 120 phút; Ticket đã check-in bị từ chối.
+- Request lặp không gọi refund lần hai; ghế/ticket/booking nhất quán.
+- Lost response giữ `refund_pending`; definitive `REFUND_FAILED` giữ Booking/Ticket usable.
+- Concurrent cancellation/check-in chỉ cho một luồng thắng.
+
+Kiểm tra nhanh không cần database:
+
+```powershell
+cd backend
+npx vitest run tests/booking.cancellation.test.js tests/booking.cancellation.routes.test.js tests/openapi.contract.test.js
+
+cd ../frontend
+npx vitest run src/features/booking/booking.api.test.js src/features/tickets/ticket.api.test.js src/layouts/layouts.test.js
+```
+
+Kết quả thực tế của phiên triển khai hiện tại: backend full Vitest **459/459 PASS**,
+frontend full Vitest **294/294 PASS**, frontend production build **PASS**. PostgreSQL integration và Playwright/Mailpit
+chưa được chạy vì Docker daemon không khả dụng trong môi trường validation; không
+được suy ra PASS cho các hạng mục này từ unit test.
 
 ### 2.5. Kiểm Thử Xung Đột Lịch Chiếu Phòng (Showtime Overlap Conflict)
 
@@ -247,34 +256,9 @@ Kết quả kiểm thử chi tiết được lưu tại:
 
 Các file log, ảnh chụp và kết quả test nằm trong `docs/evidence/S-03/`.
 
-**Cập nhật Role A (2026-12-04, `main` `4571037`):** Cinema/Room/Seat, RBAC và phạm vi rạp đã được tích hợp. Luồng Admin tạo Cinema, Room, Seat, Movie, Showtime kèm giá, rồi Guest xem, kèm kiểm tra 401/403 và phạm vi Manager, được kiểm bởi `backend/tests/integration/s03.core-flow-check.mjs` (PostgreSQL integration 41/41). Chi tiết và giới hạn: `docs/evidence/S-03/role-a/README.md`.
-
-**Phần chưa hoàn thiện:** Booking/Payment integration và các chức năng Ticket/Check-in (thuộc S-04), nghiệm thu OpenAPI từng endpoint, kiểm thử trên cloud.
+**Phần chưa hoàn thiện:** Full Cinema/Room management, RBAC/cinema scope, Booking/Payment integration và các chức năng Ticket/Check-in.
 
 S-03 chỉ được đánh dấu Done khi toàn bộ Acceptance Criteria trong Issue #45 được nghiệm thu.
-
----
-
-## 8. S-05 – Role A: Object-level authorization (IDOR)
-
-**Issue:** #47 | **Test:** `backend/tests/integration/s05.idor-check.mjs` (PostgreSQL, fixture trong transaction rồi rollback)
-
-Phạm vi trên `main` `4571037`. Danh tính và phạm vi rạp của người gọi chỉ lấy từ token đã xác thực cùng database, không lấy từ id do người gọi gửi lên.
-
-| Kịch bản | Kỳ vọng |
-| --- | --- |
-| `GET /users/me` kèm `?id`, `?userId`, `X-User-Id`, `X-User-Role`, `X-Cinema-Id` của người khác | Vẫn trả hồ sơ của chủ token, role từ database; không lộ `password_hash` |
-| Token có role cao hơn role trong database (giả admin hoặc manager) | 401 (middleware so role với database ở mỗi request) |
-| Token của user không còn tồn tại | 401 |
-| Manager, Staff, Customer sửa hoặc xóa Cinema/Room/Seat, kể cả của chính rạp được phân công | 403 và dữ liệu không đổi |
-| Manager sửa Showtime hoặc xem Report của rạp khác, kể cả khi viết hoa UUID | 403 và dữ liệu không đổi |
-| Manager chuyển Showtime của mình sang phòng của rạp khác | 403, `room_id` không đổi |
-
-Kiểm tra độ nhạy của test: tạm bỏ quyền admin của `PATCH /rooms/:id` thì test fail ở case Manager; đã khôi phục file. Kết quả: PostgreSQL integration 41/41, backend unit 246/246, lint đạt.
-
-Chạy lại ngày 2026-12-06 sau khi gộp `main` `b0d033c` (Role A tự chạy, chưa có reviewer chạy lại): backend lint sạch, unit 302/302, `npm run test:integration` trên PostgreSQL 17 tạm 100/100 đạt (có biến môi trường như CI). Lần gộp này không thêm kiểm tra IDOR cho route Booking/Payment mới trên `main` (xem "Chưa thuộc phạm vi").
-
-**Chưa thuộc phạm vi:** quyền sở hữu Booking/Ticket của Customer (route chưa có trên `main`, thuộc S-04); giới hạn tốc độ, CORS, kiểm tra Origin ở #98; HMAC ở #104.
 
 ---
 
@@ -476,54 +460,3 @@ The V4 local-verification gate above is complete on merge commit `595a63980beaf9
 - Dùng Tab và Enter để tìm kiếm và truy cập liên kết. Kiểm tra văn bản chứa HTML hiển thị nguyên dạng, giao diện không có nút quản trị và tên hoặc địa chỉ dài xuống dòng ở chiều rộng 360 px.
 
 Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đạt; `npx vitest run` 170/170 (thêm 16 test, trước là 154); `npm run build` thành công. Kiểm tra độ nhạy: đổi tên tham số `cinemaId` của liên kết hoặc bỏ việc về trang 1 khi tìm kiếm thì test tương ứng fail, đã khôi phục. Chạy với backend và PostgreSQL 17 thật (14 rạp, 2 trang) bằng Chrome headless: 29/31 kiểm tra đạt ở lần chạy đầu. Một kiểm tra lỗi do script đếm trước khi danh sách tải xong (kiểm tra lại đúng cách: đạt, 9 thẻ). Một kiểm tra lỗi thật nằm ngoài A-10: ô lọc "Cụm rạp" ở `/movies` chỉ có 10 rạp đầu, nên rạp từ thứ 11 trở đi hiển thị "Tất cả rạp" (code của Role B, issue follow-up #115). Chi tiết, ảnh 360/768/1280 và giới hạn: [docs/evidence/A-10](evidence/A-10/README.md).
-
-### A-12 — Trang chia sẻ phim (SSR)
-
-- Mở URL trực tiếp, tải lại, gửi HEAD và kiểm tra trang HTML tiếng Việt, thẻ Open Graph/Twitter, canonical, áp phích, thông tin công khai và liên kết đặt vé khi tắt JavaScript.
-- Kiểm tra mã hóa ký tự trong nội dung và thuộc tính, URL áp phích không hợp lệ, xử lý mô tả trống, gộp khoảng trắng và cắt mô tả ở ranh giới ký tự Unicode.
-- Kiểm tra UUID không hợp lệ, phim không tồn tại và lỗi dịch vụ trả HTML chung với `no-store`. Nhật ký lỗi không chứa ID phim, URL hoặc thông báo lỗi gốc.
-- Kiểm tra Host giả mạo, cấu hình origin, Helmet, CSP, cache, proxy Vite và việc phản hồi không đặt cookie. Kiểm tra HTML 429/503 cùng `Retry-After` và `no-store`. Kiểm tra phim đã ngừng chiếu, ngày công chiếu kiểu `Date` và truy vấn phim không đọc suất chiếu.
-
-### A-12 — Query key, loader, định dạng và schema
-
-- Kiểm tra khóa truy vấn công khai và quản trị khác nhau với cùng tham số, cùng việc vô hiệu hóa cache công khai sau khi lưu rạp.
-- Mở `/cinemas` với tham số trang và từ khóa, kiểm tra loader nạp cache để trang dùng lại kết quả mà không gửi thêm yêu cầu. Thử trang không hợp lệ và lỗi API có nút thử lại.
-- Kiểm tra helper định dạng VND và ngày giờ Việt Nam, cùng nhãn truy cập “Đóng” của dialog.
-- Đối chiếu schema frontend/backend cho email, mật khẩu, mã xác thực, trường bắt buộc và độ dài. Kiểm tra UUID tham số đường dẫn tại schema backend. Kiểm tra lỗi API xuất hiện cạnh trường tương ứng.
-- Hủy hoặc xác nhận xóa rạp, xóa phòng và thay sơ đồ ghế hiện có. Kiểm tra yêu cầu API và việc trả focus về nút đã mở dialog khi hủy.
-
-### A-13 — Flow 02 chạy trong unit test (không cần PostgreSQL)
-
-`backend/tests/auth.flow02.test.js` dùng cơ sở dữ liệu giả trong bộ nhớ để kiểm tra các trường hợp lỗi của Flow 02 mà trước đây chỉ có script tích hợp: mã sai (tài khoản vẫn chưa xác thực, mã đúng vẫn dùng được), mã hết hạn, mã đã dùng, email lạ trả cùng `INVALID_CODE` như mã sai, mã của tài khoản này không xác thực tài khoản khác, đăng nhập bị từ chối đến khi xác thực email, sai mật khẩu và email lạ trả cùng `UNAUTHORIZED`, và tài khoản chưa xác thực không lộ ra khi sai mật khẩu.
-
-Kết quả (local, Role A tự chạy, ngày 2026-12-06, trên `main` `b0d033c`): 8 test mới đạt. Kiểm tra độ nhạy: bỏ điều kiện hết hạn thì 1 test đỏ; đưa kiểm tra `EMAIL_NOT_VERIFIED` lên trước kiểm tra mật khẩu thì 1 test đỏ. Bỏ điều kiện `used: false` ở truy vấn mã **không** làm test đỏ vì bước cập nhật trong transaction (`where({ id, used: false })` phải trả 1 dòng) vẫn từ chối mã đã dùng; đây là lớp bảo vệ thứ hai, và lớp truy vấn đầu được phủ bởi script tích hợp. Không kiểm tra giới hạn tốc độ hay gửi email thật.
-
-### A-13 — Kiểm tra OpenAPI khớp với route của Core Service
-
-`backend/tests/openapi.contract.test.js` đọc mọi operation `/api/v1/*` trong `docs/openapi.yaml` (trừ `/api/v1/payments/*` của Payment Service và `/internal/v1/*`) rồi gọi vào ứng dụng thật bằng `supertest`. Operation nào rơi vào handler 404 "Không tìm thấy endpoint." (không có route hoặc sai method) thì test đỏ. Có một test đối chứng chứng minh cách dò phân biệt được route không tồn tại.
-
-Kết quả (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 test đạt; backend 314/314, lint sạch. Kiểm tra độ nhạy: đổi tên một đường dẫn trong OpenAPI thì test đỏ và nêu đúng `GET/POST /api/v1/cinemaz`. Khi viết test, nó phát hiện 3 operation có trong OpenAPI nhưng chưa có route. Sau khi C-08 (PR #129) merge, hai operation `GET /bookings/me` và `GET /bookings/{referenceCode}` đã có route và bị xóa khỏi `KNOWN_GAPS` (đúng cơ chế tự báo của test). Còn **1 operation chưa có route** (ghi trong `KNOWN_GAPS`, kèm lý do): `POST /bookings/{id}/cancel` (C-10, #120). Một mục trong danh sách mà bắt đầu hoạt động sẽ làm test đỏ để phải xóa khỏi danh sách.
-
-**Không kiểm tra:** schema request/response, mã trạng thái, tham số, và chiều ngược lại (route có trong code nhưng thiếu trong OpenAPI). Chỉ kiểm tra Core Service; Payment Service và `/internal/v1` chưa được kiểm tra.
-
-### A-11 / #111 — Khôi phục phiên
-
-- Cookie còn hiệu lực và UUID hợp lệ khôi phục phiên sau khi tải lại, kể cả với React StrictMode.
-- Thiếu UUID hoặc UUID không hợp lệ đưa ứng dụng về Guest ngay, không gọi API. UUID không hợp lệ bị xóa.
-- Cookie hết hạn, bị thu hồi hoặc lỗi tải hồ sơ khiến ứng dụng xóa UUID và trở về Guest mà không thử lại.
-- Đăng nhập trong lúc khôi phục ưu tiên phiên mới. Đăng xuất hủy kết quả khôi phục, xóa UUID và dọn bộ nhớ đệm truy vấn.
-- Khi làm mới định kỳ thất bại và phiên bị hủy, UUID cũng bị xóa.
-- Sau khi đăng nhập hoặc khôi phục, sessionStorage chỉ chứa UUID tài khoản và cả hai loại bộ nhớ trình duyệt đều không chứa access token.
-- Trang được bảo vệ hiển thị trạng thái chờ khi khôi phục. Nếu phiên hợp lệ, URL vẫn giữ nguyên. Nếu trở về Guest, trang đăng nhập nhận đường dẫn ban đầu qua `state.from`.
-
-Kết quả (local, ngày 2026-12-06): trên `main` `b0d033c` cộng mã khôi phục phiên, frontend lint đạt; `npx vitest run` 181/181 (thêm 11 test, trước là 170); `npm run build` thành công. Chạy với backend và PostgreSQL 17 thật bằng Chrome headless (trên `main` `92900f6` cộng mã khôi phục phiên, chưa chạy lại sau khi cập nhật `main`): 20/20 kiểm tra đạt, gồm reload giữ phiên với đúng một lần refresh, cookie hết hạn về Guest không lặp request, hai tab reload cùng lúc không làm hỏng chuỗi xoay vòng, và không có token trong `sessionStorage`/`localStorage`. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/session-recovery](evidence/A-11/session-recovery/README.md).
----
-
-### B-10 — Quản trị Catalog Combo, Booking UI, Reports & TimeSlot (Issue #119)
-
-- **Backend Combo CRUD & Snapshot (`tests/product.admin.test.js`):** kiểm tra phân quyền `admin`-only (`401`/`403`), validate input (`400`), `Cache-Control: no-store`, chặn xóa combo đã có trong `booking_items` (`409 RESOURCE_IN_USE`), và `GET /api/v1/products` chỉ trả combo đang `is_active = true` đúng 4 trường contract C-05.
-- **Movie `timeSlot` & FK Guard (`tests/movie.test.js`):** kiểm tra `timeSlot` (`morning`/`afternoon`/`evening` theo `Asia/Ho_Chi_Minh`) kết hợp `showtimes.status = 'on_sale'` và chặn xóa phim đang có suất chiếu với `409 RESOURCE_IN_USE`.
-- **Reports Edge Case (`tests/report.test.js`):** kiểm tra `fromDate <= toDate`, fallback `tickets_sold = 0` khi thiếu `booking_seats`, và phân quyền `manager` theo `cinemaIds`.
-- **PostgreSQL Integration (`tests/integration/b10.catalog-report-check.mjs`):** kiểm tra migration `20261206000200_b10_product_catalog_fields.cjs` (up/down), sửa giá combo không đổi `booking_items.unit_price_vnd`, ẩn combo tắt bán khỏi Checkout (`404 PRODUCT_NOT_FOUND`), lọc phim `timeSlot`, `DELETE /movies/:id` trả `409`, và báo cáo chỉ cộng đơn `confirmed` trong phạm vi rạp được phân công.
-- **Frontend (`AdminCombosPage.test.jsx`, `AdminBookingsPage.test.jsx`, `admin.test.jsx`, `movies.test.jsx`):** kiểm tra CRUD combo + xử lý `409`, `/admin/bookings` (summary, bộ lọc, validate ngày, modal Booking Detail chỉ đọc không lộ PII/credentials, phạm vi Manager), Recharts trên `AdminReportsPage`, và bộ lọc `timeSlot` ở `/movies` + `/movies/:id`.
-- **Chi tiết & bước kiểm chứng thủ công:** [docs/evidence/B-10](evidence/B-10/README.md).

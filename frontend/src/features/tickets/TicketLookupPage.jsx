@@ -29,13 +29,7 @@ export function TicketLookupPage() {
     setBusy(true); setError('');
     try {
       const result = await verifyTicketLookup({ lookupId, code });
-      setVerifiedData({
-        ...result,
-        cancellation: {
-          referenceCode: referenceCode.trim(),
-          email: email.trim().toLowerCase(),
-        },
-      });
+      setVerifiedData(result);
       setCode('');
       navigate('/tickets/detail', { replace: true });
     } catch (err) { setError(err.message); }

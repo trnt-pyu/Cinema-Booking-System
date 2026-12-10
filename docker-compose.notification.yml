@@ -1,4 +1,4 @@
-# Opt-in receiver sandbox; combine with docker-compose.yml. No Core caller is switched.
+# Opt-in receiver sandbox; combine with docker-compose.yml for D11 delivery.
 services:
   backend:
     networks: [default, notification-requests]

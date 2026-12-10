@@ -15,44 +15,35 @@ const AdminRoomsPage = lazyNamed(() => import('../features/cinema/AdminCinemaPag
 const MovieListPage = lazyNamed(() => import('../features/movies/MovieListPage.jsx'), 'MovieListPage');
 const MovieDetailPage = lazyNamed(() => import('../features/movies/MovieDetailPage.jsx'), 'MovieDetailPage');
 const SeatMapPreview = lazyNamed(() => import('../features/booking/SeatMapPreview.jsx'), 'SeatMapPreview');
-const BookingCheckoutRoute = lazyNamed(() => import('../features/booking/BookingFlowPage.jsx'), 'BookingCheckoutRoute');
 const ShowtimeSeatMapPage = lazyNamed(() => import('../features/booking/ShowtimeSeatMapPage.jsx'), 'ShowtimeSeatMapPage');
+const BookingHistoryPage = lazyNamed(() => import('../features/booking/BookingHistoryPage.jsx'), 'BookingHistoryPage');
 const TicketLookupPage = lazyNamed(() => import('../features/tickets/TicketLookupPage.jsx'), 'TicketLookupPage');
 const TicketDetailPage = lazyNamed(() => import('../features/tickets/TicketDetailPage.jsx'), 'TicketDetailPage');
 const UiShowcase = lazyNamed(() => import('../features/showcase/UiShowcase.jsx'), 'UiShowcase');
 const AdminPlaceholder = lazyNamed(() => import('../features/admin/AdminPlaceholder.jsx'), 'AdminPlaceholder');
 const AdminUsersPage = lazyNamed(() => import('../features/admin/AdminUsersPage.jsx'), 'AdminUsersPage');
 const AdminMoviesPage = lazyNamed(() => import('../features/admin/AdminMoviesPage.jsx'), 'AdminMoviesPage');
+const AdminCombosPage = lazyNamed(() => import('../features/admin/AdminCombosPage.jsx'), 'AdminCombosPage');
 const AdminShowtimesPage = lazyNamed(() => import('../features/admin/AdminShowtimesPage.jsx'), 'AdminShowtimesPage');
 const AdminPricesPage = lazyNamed(() => import('../features/admin/AdminPricesPage.jsx'), 'AdminPricesPage');
 const AdminReportsPage = lazyNamed(() => import('../features/admin/AdminReportsPage.jsx'), 'AdminReportsPage');
-const AdminCombosPage = lazyNamed(() => import('../features/admin/AdminCombosPage.jsx'), 'AdminCombosPage');
-const AdminBookingsPage = lazyNamed(() => import('../features/admin/AdminBookingsPage.jsx'), 'AdminBookingsPage');
 const CheckinPage = lazyNamed(() => import('../features/checkin/CheckinPage.jsx'), 'CheckinPage');
 function withSuspense(element) { return <Suspense fallback={<LoadingState message="Đang tải trang..." />}>{element}</Suspense>; }
 
-export const createAppRoutes = (queryClient) => [
+export const routes = [
   {
     element: <PublicLayout />,
     children: [
       { path: '/', element: <HomePage /> },
-      {
-        path: '/cinemas',
-        element: withSuspense(<CinemaListPage />),
-        hydrateFallbackElement: <LoadingState message="Đang tải trang..." />,
-        loader: queryClient ? async (args) => {
-          const { createCinemaListLoader } = await import('../features/cinema/cinema-list.query.js');
-          return createCinemaListLoader(queryClient)(args);
-        } : undefined,
-      },
+      { path: '/cinemas', element: withSuspense(<CinemaListPage />) },
       { path: '/login', element: withSuspense(<AuthForm key="login" mode="login" />) },
       { path: '/register', element: withSuspense(<AuthForm key="register" mode="register" />) },
       { path: '/verify-email', element: withSuspense(<AuthForm key="verify" mode="verify" />) },
       { path: '/profile', element: <ProtectedRoute>{withSuspense(<ProfilePage />)}</ProtectedRoute> },
+      { path: '/bookings', element: <ProtectedRoute roles={['customer']}>{withSuspense(<BookingHistoryPage />)}</ProtectedRoute> },
       { path: '/movies', element: withSuspense(<MovieListPage />) },
       { path: '/movies/:id', element: withSuspense(<MovieDetailPage />) },
       { path: '/booking/demo', element: withSuspense(<SeatMapPreview />) },
-      { path: '/booking/checkout', element: withSuspense(<BookingCheckoutRoute />) },
       { path: '/booking/showtimes/:showtimeId/seats', element: withSuspense(<ShowtimeSeatMapPage />) },
       { path: '/tickets', element: withSuspense(<TicketLookupPage />) },
       { path: '/tickets/detail', element: withSuspense(<TicketDetailPage />) },
@@ -80,11 +71,11 @@ export const createAppRoutes = (queryClient) => [
       { path: 'rooms', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminRoomsPage />)}</ProtectedRoute> },
       { path: 'users', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminUsersPage />)}</ProtectedRoute> },
       { path: 'movies', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminMoviesPage />)}</ProtectedRoute> },
+      { path: 'combos', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminCombosPage />)}</ProtectedRoute> },
       { path: 'showtimes', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminShowtimesPage />)}</ProtectedRoute> },
       { path: 'prices', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminPricesPage />)}</ProtectedRoute> },
-      { path: 'combos', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminCombosPage />)}</ProtectedRoute> },
       { path: 'reports', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminReportsPage />)}</ProtectedRoute> },
-      { path: 'bookings', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminBookingsPage />)}</ProtectedRoute> },
+      { path: 'bookings', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminPlaceholder title="Quản Lý Đơn Đặt Chỗ" moduleOwner="Role C (Booking)" />)}</ProtectedRoute> },
       { path: 'payments', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminPlaceholder title="Quản Lý Giao Dịch Thanh Toán" moduleOwner="Role C (Payment)" />)}</ProtectedRoute> },
       { path: 'checkin', element: <ProtectedRoute roles={['manager', 'staff']}>{withSuspense(<CheckinPage />)}</ProtectedRoute> },
       { path: 'system', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminPlaceholder title="Giám Sát Hệ Thống & Nhật Ký Log" moduleOwner="Role D (DevOps)" />)}</ProtectedRoute> },
@@ -92,8 +83,12 @@ export const createAppRoutes = (queryClient) => [
   },
 ];
 
-export const routes = createAppRoutes();
-
-export function createAppRouter(queryClient) {
-  return createBrowserRouter(createAppRoutes(queryClient));
+export function createAppRoutes() {
+  return routes;
 }
+
+export function createAppRouter() {
+  return createBrowserRouter(routes);
+}
+
+export const router = typeof window !== 'undefined' ? createAppRouter() : null;
