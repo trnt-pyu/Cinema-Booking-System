@@ -3,13 +3,24 @@ import { Buffer } from 'node:buffer';
 
 const digest = value => createHash('sha256').update(value).digest();
 const usableKey = value => typeof value === 'string' && Buffer.byteLength(value) >= 32 && !/[\r\n,]/.test(value);
-const safeEqual = (a, b) => timingSafeEqual(digest(a), digest(b));
+// API keys are provisioned service credentials, not stored user password hashes.
+// Compare UTF-8 bytes in a buffer of the configured key's length. Always perform
+// the native comparison for string inputs, and separately require exact byte length
+// so a truncated prefix or a zero-padded shorter value cannot authenticate.
+function matchesApiKey(supplied, expected) {
+  const bytes = Buffer.from(supplied, 'utf8');
+  const candidate = Buffer.alloc(expected.length);
+  bytes.copy(candidate);
+  const equal = timingSafeEqual(candidate, expected);
+  return equal && bytes.length === expected.length;
+}
 export function requireInternalApiKey(secret = process.env.INTERNAL_API_KEY) {
+  const expected = usableKey(secret) ? Buffer.from(secret, 'utf8') : null;
   return (req, res, next) => {
     res.set('Cache-Control', 'no-store');
-    if (!usableKey(secret)) return res.status(503).json({ error: { code: 'INTERNAL_AUTH_UNAVAILABLE', message: 'Internal authentication unavailable', details: null } });
+    if (!expected) return res.status(503).json({ error: { code: 'INTERNAL_AUTH_UNAVAILABLE', message: 'Internal authentication unavailable', details: null } });
     const supplied = req.get('X-Internal-Api-Key');
-    if (typeof supplied !== 'string' || !safeEqual(supplied, secret)) return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Invalid internal credentials', details: null } });
+    if (typeof supplied !== 'string' || !matchesApiKey(supplied, expected)) return res.status(401).json({ error: { code: 'UNAUTHORIZED', message: 'Invalid internal credentials', details: null } });
     return next();
   };
 }

@@ -21,6 +21,11 @@ Baseline main `dba1abb09cfca520dd836ad28a55393e78db5b8c` (2026-12-10). This is o
 - Exercise the optional previous receipt secret in actual isolated Compose, confirm it is only present in Notification, not Core/Payment.
 - Backup/restore execution is not yet verified. Before credential or schema changes, stop writers; preserve encrypted backups and key material separately; restore to a fresh isolated environment, compare schema, effective role/column privileges, receipt rows/statuses and synthetic data; do not overwrite production or delete source history. Full retention and live migration/rollback remain separate gates.
 
+## Internal API-key guard remediation (2026-12-10)
+- Exact historical HEAD `44c5678`: 5/5 Actions workflows SUCCESS, but PR check UI still reported one High `js/insufficient-password-hash` at `backend/src/security/internal-security.js:4`. Source was identical to main; CodeQL paths include configured service API keys and the supplied header, not a demonstrated user-password database hash.
+- Compare the presented UTF-8 bytes to the configured key using Node's native timingSafeEqual with an expected-length buffer and separate exact-length requirement. Never accept a truncated prefix or padded shorter input. No ordinary string equality for credential content, no password KDF on each request, and no alert suppression. The configured byte length is not treated as a secret; do not claim that all surrounding JS/HTTP processing is constant-time. Deploy high-entropy randomly generated service keys; keep existing minimum-size/fail-closed validation and 401/503/no-store contract. No change to HMAC-SHA256 canonical message, raw body digest, fingerprint or persisted receipts, sender formats, user password hashing, or runtime privileges.
+- Add HTTP and middleware regressions for valid, incorrect, same-length altered, prefix, oversized, duplicate-style comma, multibyte and zero-padding cases, missing/non-string input and invalid configuration. Shared Core/Payment/Notification regression and fresh CodeQL results required before marking remediation accepted. Reference: https://codeql.github.com/codeql-query-help/javascript/js-insufficient-password-hash/ and https://nodejs.org/docs/latest-v22.x/api/crypto.html#cryptotimingsafeequala-b.
+
 ## Gates remaining (not accepted)
 | Gate | Required implementation / evidence |
 |---|---|

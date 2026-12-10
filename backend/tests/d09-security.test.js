@@ -121,4 +121,36 @@ describe('D-09 Core HTTP hardening', () => {
     expect((await request(app).post('/fixture').set('X-Internal-Api-Key', secret)).status).toBe(204);
     expect((await request(app).post('/missing')).status).toBe(503);
   });
+  it('internal API key comparison rejects wrong lengths, prefixes and same-length changes without changing the response', async () => {
+    const app = express();
+    app.post('/fixture', requireInternalApiKey(secret), (_req, res) => res.sendStatus(204));
+    const send = value => request(app).post('/fixture').set('X-Internal-Api-Key', value);
+    const rejected = [
+      secret.slice(0,-1), secret+'x', 'x'+secret, 'X'+secret.slice(1),
+      secret.slice(0,-1)+'X', secret+','+secret,
+    ];
+    for (const value of rejected) {
+      const res = await send(value);
+      expect(res.status).toBe(401);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({error:{code:'UNAUTHORIZED',message:'Invalid internal credentials',details:null}});
+    }
+    expect((await send(secret)).status).toBe(204);
+  });
+  it('internal API key comparison preserves UTF-8 byte semantics and fails closed on non-string input or invalid configuration', () => {
+    function call(configured, supplied) {
+      let status = 200, nextCalled = false;
+      const res = {set(){},status(n){status=n;return this;},json(){}};
+      requireInternalApiKey(configured)({get:()=>supplied},res,()=>{nextCalled=true;});
+      return {status,nextCalled};
+    }
+    const multibyte = 'é'.repeat(16);
+    expect(call(multibyte,multibyte)).toEqual({status:200,nextCalled:true});
+    expect(call(multibyte,'e'.repeat(32))).toEqual({status:401,nextCalled:false});
+    expect(call(multibyte,multibyte+'\u0000')).toEqual({status:401,nextCalled:false});
+    const padded = secret+'\u0000';
+    expect(call(padded,secret)).toEqual({status:401,nextCalled:false});
+    for (const value of [null,{},[secret]]) expect(call(secret,value)).toEqual({status:401,nextCalled:false});
+    for (const value of ['', 'short', secret+',', secret+'\r\n', null]) expect(call(value,secret)).toEqual({status:503,nextCalled:false});
+  });
 });
