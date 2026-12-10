@@ -39,6 +39,11 @@ async function verifyPassword(password, storedHash) {
   return expected.length === derivedKey.length && crypto.timingSafeEqual(expected, derivedKey);
 }
 
+// #139: an unknown email still pays one scrypt, so response time does not reveal which emails have accounts.
+// shortcut: this narrows the gap, it does not make timing constant; measure before claiming more.
+let missingUserHash;
+const getMissingUserHash = () => (missingUserHash ??= hashPassword(crypto.randomBytes(16).toString('hex')));
+
 async function createAccessToken(user, secret) {
   if (!secret) throw new Error('AUTH_JWT_SECRET is not configured');
   return new SignJWT({
@@ -236,7 +241,8 @@ export function createAuthService(database, options = {}) {
     async login({ email, password }) {
       if (!getSecret()) return { error: 'AUTH_NOT_CONFIGURED' };
       const user = await database('users').where({ email }).first();
-      if (!user || !(await verifyPassword(password, user.password_hash))) {
+      const passwordOk = await verifyPassword(password, user ? user.password_hash : await getMissingUserHash());
+      if (!user || !passwordOk) {
         return { error: 'UNAUTHORIZED' };
       }
       if (!user.email_verified) return { error: 'EMAIL_NOT_VERIFIED' };

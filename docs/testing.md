@@ -534,3 +534,11 @@ Kết quả trên Chrome thật (2026-12-06, chạy khi backend C-08 chưa có, 
 - **PostgreSQL Integration (`tests/integration/b10.catalog-report-check.mjs`):** kiểm tra migration `20261206000200_b10_product_catalog_fields.cjs` (up/down), sửa giá combo không đổi `booking_items.unit_price_vnd`, ẩn combo tắt bán khỏi Checkout (`404 PRODUCT_NOT_FOUND`), lọc phim `timeSlot`, `DELETE /movies/:id` trả `409`, và báo cáo chỉ cộng đơn `confirmed` trong phạm vi rạp được phân công.
 - **Frontend (`AdminCombosPage.test.jsx`, `AdminBookingsPage.test.jsx`, `admin.test.jsx`, `movies.test.jsx`):** kiểm tra CRUD combo + xử lý `409`, `/admin/bookings` (summary, bộ lọc, validate ngày, modal Booking Detail chỉ đọc không lộ PII/credentials, phạm vi Manager), Recharts trên `AdminReportsPage`, và bộ lọc `timeSlot` ở `/movies` + `/movies/:id`.
 - **Chi tiết & bước kiểm chứng thủ công:** [docs/evidence/B-10](evidence/B-10/README.md).
+
+## Thời gian đăng nhập với email không tồn tại (#139)
+
+Chạy local 2026-12-10, Node 24, trên `main` `dba1abb` cộng thay đổi này. Chưa chạy trên CI, chưa chạy với trình duyệt hay Compose.
+
+- `login` với email không tồn tại luôn chạy một lần `scrypt` với hash giả (tạo một lần mỗi tiến trình) rồi trả cùng `UNAUTHORIZED`. Test `tests/auth.login-timing.test.js` đếm số lần gọi `scrypt` thực (1 cho email lạ, 1 cho email có thật sai mật khẩu); test này đỏ trên mã cũ.
+- Đo trong tiến trình, không DB, 40 lần, trung vị: trước — email có thật 63,5 ms, email lạ 0,0 ms (chênh 63,5 ms); sau — 64,8 ms và 63,9 ms (chênh 0,9 ms). Số đo không gồm truy vấn DB và mạng, và không chứng minh hằng thời gian.
+- Không đổi OpenAPI vì phản hồi giữ nguyên.
