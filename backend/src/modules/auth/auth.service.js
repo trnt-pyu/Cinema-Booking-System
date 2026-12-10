@@ -340,7 +340,11 @@ export function createAuthService(database, options = {}) {
           .then(() => sendPasswordReset({ email, token: issued.token }))
           .then(
             () => settlePasswordResetDelivery(issued, true),
-            () => settlePasswordResetDelivery(issued, false),
+            (error) => {
+              // Logged only: the HTTP answer is already decided and must not depend on the account.
+              try { options.onPasswordResetDeliveryFailure?.(error); } catch { /* logging must not break settle */ }
+              return settlePasswordResetDelivery(issued, false);
+            },
           )
           .catch(() => {});
       }

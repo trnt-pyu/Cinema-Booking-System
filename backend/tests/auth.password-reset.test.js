@@ -182,6 +182,29 @@ describe('requestPasswordReset (#109)', () => {
     await expect(reset(first)).resolves.toEqual({ passwordReset: true });
   });
 
+  it.each([
+    ['reports', () => vi.fn()],
+    ['survives a throwing logger while it reports', () => vi.fn(() => { throw new Error('log sink down'); })],
+  ])('%s a failed reset delivery to onPasswordResetDeliveryFailure and still voids the link', async (_label, makeHook) => {
+    const hook = makeHook();
+    const tokens = [];
+    const deliveries = [];
+    const { database } = recordingDatabase({ users: { id: 'u1', email_verified: true }, tokens });
+    const service = createAuthService(database, {
+      ...options,
+      onPasswordResetDeliveryFailure: hook,
+      sendPasswordReset: () => new Promise((_resolve, reject) => deliveries.push(() => reject(new Error('SMTP down')))),
+    });
+    await expect(service.requestPasswordReset({ email: 'a@example.com' })).resolves.toEqual({ accepted: true });
+    await tick();
+    deliveries[0]();
+    await tick();
+
+    expect(hook).toHaveBeenCalledTimes(1);
+    expect(hook.mock.calls[0][0].message).toBe('SMTP down');
+    expect(tokens.map(({ used }) => used)).toEqual([true]);
+  });
+
   it('enforces the cooldown after each consecutive SMTP failure', async () => {
     const { issue, reset } = deliveryFixture();
     const first = await issue();

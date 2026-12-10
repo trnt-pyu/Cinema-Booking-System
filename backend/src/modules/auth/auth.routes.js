@@ -16,6 +16,7 @@ export function getAuthService(req) {
       sendAccountExistsNotice: createAccountExistsNoticeSender(),
       sendPasswordReset: createPasswordResetSender(),
       onDeliveryFailure: (error) => logger.error({ event: 'verification_delivery_failed', ...safeErrorMetadata(error) }, 'verification email delivery failed'),
+      onPasswordResetDeliveryFailure: (error) => logger.error({ event: 'password_reset_delivery_failed', ...safeErrorMetadata(error) }, 'password reset email delivery failed'),
     });
   }
   return req.app.locals.authService;
