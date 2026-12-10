@@ -342,6 +342,26 @@ describe('password reset routes (#109)', () => {
     return request(app).post(`/api/v1/auth/${path}`).send(body);
   };
 
+  // CodeQL js/missing-rate-limiting does not model createRateLimiter in app.js (the same
+  // alert is open for register/login on main), so this proves the limits at runtime.
+  it('rate-limits forgot-password at 5 and reset-password at 10 per window', async () => {
+    const requestPasswordReset = vi.fn(async () => ({ accepted: true }));
+    const resetPassword = vi.fn(async () => ({ error: 'INVALID_OR_EXPIRED_TOKEN' }));
+    const app = createApp({ database: () => { throw new Error('unexpected query'); } });
+    app.locals.authService = { requestPasswordReset, resetPassword };
+    const hit = (path, body) => request(app).post(`/api/v1/auth/${path}`).send(body);
+
+    for (let i = 0; i < 5; i += 1) expect((await hit('forgot-password', { email: 'a@example.com' })).status).toBe(202);
+    const blocked = await hit('forgot-password', { email: 'a@example.com' });
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBeDefined();
+    expect(requestPasswordReset).toHaveBeenCalledTimes(5);
+
+    for (let i = 0; i < 10; i += 1) expect((await hit('reset-password', {})).status).toBe(400);
+    expect((await hit('reset-password', {})).status).toBe(429);
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
   it('forgot-password answers 202 with one body for any email', async () => {
     const requestPasswordReset = vi.fn(async () => ({ accepted: true }));
     const first = await post({ requestPasswordReset }, 'forgot-password', { email: 'A@Example.com ' });
