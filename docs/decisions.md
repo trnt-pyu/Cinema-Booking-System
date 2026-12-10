@@ -41,7 +41,7 @@ Một quyết định chỉ được đánh dấu đã thống nhất khi các o
 
 ---
 
-### ADR-016 — Ranh giới Payment cho C-10 (đề xuất, chưa phê duyệt)
+### ADR-016 — Ranh giới Payment cho C-10 (hướng được thống nhất có điều kiện)
 
 - Hiện tại Core đọc `payments` và `createCancellationIntent` khóa hàng Payment; profile
   #156 cố ý từ chối khóa này. Không cấp Core quyền UPDATE Payment và không bỏ khóa chỉ
@@ -62,7 +62,12 @@ Một quyết định chỉ được đánh dấu đã thống nhất khi các o
 - Chưa có phê duyệt hợp đồng, restricted C-10 PASS hay cho phép chuyển deployment;
   giữ #122 mở và phối hợp trên #156.
 
-#### Bản đề xuất để Role C/D review — chưa phải hợp đồng được phê duyệt
+#### Hướng triển khai
+
+Role D đã thống nhất hướng có điều kiện tại
+[review phối hợp](https://github.com/trnt-pyu/Cinema-Booking-System/pull/143#issuecomment-7589863571).
+Đây không phải approval PR hay bằng chứng restricted C-10 PASS. Các operation bên
+dưới là contract dự kiến, **chưa có trên runtime hiện tại**.
 
 Mục tiêu là thay **mọi** truy cập Payment trực tiếp trong request, replay, finalize,
 notification và recovery của C-10; không dựa vào projection tạm thời của C-08.
@@ -103,12 +108,48 @@ notification và recovery của C-10; không dựa vào projection tạm thời 
    theo contract được duyệt; không mặc định transport refund hiện tại đã cung cấp
    mọi bảo đảm này.
 
-**Điểm cần C/D quyết định trước khi code:** lựa chọn schema intent chuẩn bị và FK;
-thứ tự khóa/chuyển trạng thái giữa reservation, `payment_refunds` và confirmation
-outbox; cách xử lý compensation đã commit hoặc đang in-flight; nguyên tắc release
-orphan và xử lý lịch sử không xác minh được; DTO/error/status, scope và versioning
-của API; retention dữ liệu snapshot; kế hoạch rollout/rollback và test với mixed
-versions. Không xem các bước trên là approval hay đảm bảo exactly-once của provider.
+#### Contract v1 dự kiến
+
+Hai operation là internal POST Core → Payment, không public; DTO strict, UUID
+canonical lowercase và `Cache-Control: no-store`. Tất cả amount là số nguyên VND
+an toàn; timestamp là ISO 8601 có timezone. Không dùng snapshot client làm nguồn
+thẩm quyền Payment.
+
+| Operation | Scope | Request | Response được chấp nhận |
+|---|---|---|---|
+| `/internal/v1/payments/cancellation-reservations` | `payment:cancellation-reserve` | `{ bookingId, intentId }` | `200 { status: "reserved", bookingId, intentId, paymentId, amountVnd, reservationVersion }`; `202 { status: "pending", bookingId, intentId }` |
+| `/internal/v1/payments/cancellation-refunds` | `payment:refund` | `{ bookingId, intentId, paymentId, amountVnd, reservationVersion }` và `Idempotency-Key: refund:<paymentId>` | `200 { status: "refunded", bookingId, intentId, paymentId, amountVnd, reservationVersion, refundId, refundedAt }`; `202 { status: "pending", bookingId, intentId, paymentId, reservationVersion }` |
+
+`reservationVersion` là UUID fencing do Payment cấp và lưu bền vững. Binding khác,
+proof thiếu/sai, unknown 4xx/5xx, timeout và response sai shape không chứng minh
+terminal: Core giữ intent chặn check-in để đối soát. Chỉ một mã terminal được định
+nghĩa rõ trong implementation, do Payment xác nhận đã ngăn mọi refund cũ/in-flight,
+mới cho phép chuyển `failed`. V1 không yêu cầu operation release tự động: reservation
+không hết hạn chỉ theo TTL; trường hợp chưa chứng minh an toàn giữ pending và báo
+vận hành. Không suy diễn compensation refund cho booking không confirm là cancellation
+thành công.
+
+Mỗi operation dùng API key **và** Ed25519 service JWT Core → Payment với đúng scope,
+audience, TTL ≤ 60 giây; HMAC raw-body theo D09, timestamp lệch tối đa 300 giây,
+event logic ổn định theo operation/intent và correlation được xác thực. Retry giữ
+event, body và business key, nhưng dùng JWT/timestamp/correlation mới. Receiver
+phải phát hiện event/payload conflict; receipt replay không thay business idempotency
+và không được làm kẹt một lần reserve `pending` mãi mãi. Không log token, signature,
+raw payload hay email.
+
+| Core state | Cho phép | Chuyển trạng thái |
+|---|---|---|
+| `preparing` | Chặn check-in; reserve/reconcile cùng intent | Sang `refund_pending` chỉ sau binding/version Payment xác thực; sang `failed` chỉ với terminal proof |
+| `refund_pending` | Chặn check-in; refund/replay cùng binding/key | Sang `refunded` chỉ sau kết quả committed được kiểm tra; `failed` chỉ với terminal proof |
+| `refunded` | Chặn check-in; finalize/retry | Sang `completed` cùng transaction Booking/Ticket/Seat |
+| `completed` / `failed` | Replay kết quả đã lưu | Terminal; không tự refund hoặc tạo mail mới |
+
+Payment phải serialize reservation, refund, compensation và chuyển lease outbox liên
+quan theo cùng khóa per-payment và thứ tự khóa thống nhất; không giữ lock qua HTTP.
+Khi outbox pending/processing, bảo toàn callback/reconciliation cùng event thay vì
+vô hiệu lease hoặc chờ vòng tròn. Phương án chuyển trạng thái chi tiết, backfill
+legacy không đủ proof, cutover/rollback và mixed-version vẫn cần được review cùng
+implementation; không xem contract dự kiến là bảo đảm exactly-once của provider.
 
 **Gate không đổi:** negative SQL 42501 và future-table default deny; C06/C08 giữ
 assertions; actual C10 qua signed HTTP và các runtime roles tách biệt, Notification DB

@@ -401,6 +401,12 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 
 ### 3.2. `POST /internal/v1/payments/refund`
 
+**ADR-016 in progress:** Hợp đồng dưới đây mô tả runtime hiện tại, không chứng minh
+restricted C10. Hai operation reservation/refund dự kiến cùng DTO, state và security
+được đặc tả tại [ADR-016](./decisions.md#adr-016--ranh-giới-payment-cho-c-10-hướng-được-thống-nhất-có-điều-kiện)
+và extension `x-proposed-c10-ownership` trong OpenAPI; chúng **chưa được triển khai**.
+Legacy refund không được phép bỏ qua reservation/fence sau cutover.
+
 - **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `payment-service`
 - **Mục đích:** Yêu cầu hoàn tiền khi khách hủy vé hợp lệ trước giờ chiếu $\ge 120$ phút.
 - **Xác thực:** Header `X-Internal-Api-Key` hợp lệ và `X-Internal-Service-Token` với scope `payment:refund` (Core → Payment).
