@@ -10,7 +10,6 @@ const DashboardLayoutLazy = lazyNamed(() => import('../layouts/DashboardLayout.j
 const CinemaListPage = lazyNamed(() => import('../features/cinema/CinemaListPage.jsx'), 'CinemaListPage');
 const AuthForm = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'AuthForm');
 const ProfilePage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ProfilePage');
-const BookingHistoryPage = lazyNamed(() => import('../features/account/BookingHistoryPage.jsx'), 'BookingHistoryPage');
 const BookingDetailPage = lazyNamed(() => import('../features/account/BookingDetailPage.jsx'), 'BookingDetailPage');
 const AdminCinemasPage = lazyNamed(() => import('../features/cinema/AdminCinemaPages.jsx'), 'AdminCinemasPage');
 const AdminRoomsPage = lazyNamed(() => import('../features/cinema/AdminCinemaPages.jsx'), 'AdminRoomsPage');

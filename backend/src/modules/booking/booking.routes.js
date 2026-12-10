@@ -11,7 +11,7 @@ import {
 import { getShowtimeSeatsHandler } from './seat-map.controller.js';
 import { authenticate, optionalAuthenticate, requireRole } from '../../middleware/auth.middleware.js';
 
-const bookingRouter = Router();
+export const bookingRouter = Router();
 
 function noStore(_req, res, next) {
   res.set('Cache-Control', 'no-store');
@@ -56,5 +56,3 @@ bookingRouter.get(
 export function createBookingRouter() {
   return bookingRouter;
 }
-
-export { bookingRouter };

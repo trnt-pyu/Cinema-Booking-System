@@ -13,7 +13,7 @@ import { renderShareErrorPage } from './modules/share/share.render.js';
 import { createShareRouter } from './modules/share/share.routes.js';
 import { movieRouter } from './modules/movie/movie.routes.js';
 import { showtimeRouter } from './modules/showtime/showtime.routes.js';
-import { createBookingRouter } from './modules/booking/booking.routes.js';
+import { bookingRouter } from './modules/booking/booking.routes.js';
 import { paymentConfirmationRouter } from './modules/booking/payment-confirmation.routes.js';
 import { ticketRouter } from './modules/ticket/ticket.routes.js';
 import { checkinNoStore } from './modules/ticket/ticket.checkin.controller.js';
@@ -110,7 +110,7 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   api.use(captureRouterErrors(cinemaRouter, '/api/v1'));
   api.use(captureRouterErrors(movieRouter, '/api/v1'));
   api.use(captureRouterErrors(showtimeRouter, '/api/v1'));
-  api.use(captureRouterErrors(createBookingRouter(), '/api/v1'));
+  api.use(captureRouterErrors(bookingRouter, '/api/v1'));
   api.use(captureRouterErrors(ticketRouter, '/api/v1'));
   api.use(captureRouterErrors(reportRouter, '/api/v1'));
   api.use(captureRouterErrors(productRouter, '/api/v1'));
