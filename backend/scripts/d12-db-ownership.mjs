@@ -2,7 +2,7 @@
 export const coreTables = Object.freeze([
   'users','cinemas','rooms','seats','movies','showtimes','prices','showtime_seats',
   'bookings','booking_seats','products','booking_items','tickets','ticket_checkins',
-  'email_verification_tokens','refresh_sessions','staff_assignments',
+  'email_verification_tokens','password_reset_tokens','refresh_sessions','staff_assignments',
   'ticket_lookup_challenges','ticket_lookup_rate_limits','booking_cancellation_intents',
   'internal_event_receipts',
 ]);
