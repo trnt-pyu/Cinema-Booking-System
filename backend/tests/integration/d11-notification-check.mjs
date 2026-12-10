@@ -104,6 +104,17 @@ test('D11 actual HTTP, PostgreSQL receipts and Mailpit delivery',{timeout:120000
       assert.equal((await mailbox()).length,0);
     }finally{await limited.close()}
   });
+  await t.test('pre-auth ingress cap rejects invalid credentials before expensive work',async()=>{
+    const limited=await start(makeApp(transport,1));
+    try{
+      for(let i=0;i<10;i++)assert.equal((await signed(limited.origin,body,{headers:{'X-Internal-Api-Key':'wrong'}})).status,401);
+      const blocked=await signed(limited.origin,body,{headers:{'X-Internal-Api-Key':'wrong'}});
+      assert.equal(blocked.status,429);assert.equal(blocked.cache,'no-store');
+      assert.equal((await fetch(limited.origin+'/api/v1/ready')).status,200);
+      assert.equal(Number((await db('notification_receipts').count('* as n'))[0].n),0);
+      assert.equal((await mailbox()).length,0);
+    }finally{await limited.close()}
+  });
   let client=createNotificationClient({baseUrl:runtime.origin,apiKey,hmacSecret,identity:sender});
   const eventId=randomUUID(),payload=data();
   await t.test('concurrent exact replay and conflict persist one receipt',async()=>{
@@ -157,6 +168,26 @@ test('D11 actual HTTP, PostgreSQL receipts and Mailpit delivery',{timeout:120000
     assert.equal((await mailbox()).length,4);
     safe(![apiKey,hmacSecret,receiptSecret,otp,email].some(v=>logs.includes(v)),'no sensitive log values');
     safe(logs.includes('parentReqId'),'authenticated correlation');
+  });
+  await t.test('receipt key transition preserves replay, conflict and ambiguity without rewriting rows',async()=>{
+    const rotatedSecret=secret();
+    assert.throws(()=>createNotificationReceiptStore(db,receiptSecret,{previousSecret:receiptSecret}));
+    const rotated=createNotificationReceiptStore(db,rotatedSecret,{previousSecret:receiptSecret});
+    const oldEvent={source:'core-service',eventId:randomUUID(),fingerprint:secret()};
+    const ambiguousEvent={source:'core-service',eventId:randomUUID(),fingerprint:secret()};
+    assert.equal(await store.reserve(oldEvent),'new');await store.finish(oldEvent,'sent');
+    assert.equal(await store.reserve(ambiguousEvent),'new');await store.finish(ambiguousEvent,'unknown');
+    const before=await db('notification_receipts').where({event_id:oldEvent.eventId}).first();
+    assert.equal(await rotated.reserve(oldEvent),'sent');
+    assert.equal(await rotated.reserve({...oldEvent,fingerprint:secret()}),'conflict');
+    assert.equal(await rotated.reserve(ambiguousEvent),'unknown');
+    const after=await db('notification_receipts').where({event_id:oldEvent.eventId}).first();
+    safe(before.fingerprint===after.fingerprint,'old receipt digest preserved');
+    const newEvent={source:'core-service',eventId:randomUUID(),fingerprint:secret()};
+    assert.equal(await rotated.reserve(newEvent),'new');await rotated.finish(newEvent,'sent');
+    assert.equal(await rotated.reserve(newEvent),'sent');
+    assert.equal(await store.reserve(newEvent),'conflict');
+    assert.equal((await mailbox()).length,4);
   });
   console.log('D11 integration verified: actual HTTP + isolated PostgreSQL + Mailpit, four synthetic emails, replay and ambiguity checks');
 });

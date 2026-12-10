@@ -22,13 +22,15 @@ async function start(){
   const rateLimitPerMinute=readNotificationRateLimit(env);
   let url;try{url=new URL(env.NOTIFICATION_DATABASE_URL)}catch{throw new Error('Invalid notification database configuration')}
   if(!['postgres:','postgresql:'].includes(url.protocol)||!['/cinema_notification','/cinema_notification_test'].includes(url.pathname)||env.NOTIFICATION_DATABASE_URL===env.DATABASE_URL)throw new Error('Invalid notification database configuration');
+  const previousSecret=env.D11_PREVIOUS_RECEIPT_SECRET||undefined;
   const secrets=[env.D11_INTERNAL_API_KEY,env.D11_INTERNAL_HMAC_SECRET,env.D11_RECEIPT_SECRET];
-  if(secrets.some(x=>!validNotificationSecret(x))||new Set(secrets).size!==3)throw new Error('Invalid notification secret configuration');
+  if(previousSecret!==undefined)secrets.push(previousSecret);
+  if(secrets.some(x=>!validNotificationSecret(x))||new Set(secrets).size!==secrets.length)throw new Error('Invalid notification secret configuration');
   const identity=loadNotificationVerifier(env);
   if(env.D12_CORE_PRIVATE_KEY||env.D12_PAYMENT_PRIVATE_KEY||env.DATABASE_URL)throw new Error('Notification must not receive Core/Payment database or signing credentials');
   const port=Number(env.PORT??3002);if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid notification port');
   database=knex({client:'pg',connection:{connectionString:env.NOTIFICATION_DATABASE_URL,statement_timeout:5000},pool:{min:0,max:4},log:{warn:()=>logger.warn({event:'notification_db_warning'}),error:()=>logger.error({event:'notification_db_error'}),debug:()=>{},deprecate:()=>{}}});
-  const store=createNotificationReceiptStore(database,secrets[2]);
+  const store=createNotificationReceiptStore(database,secrets[2],{previousSecret});
   transport=createDeliveryTransport(env,nodemailer.createTransport);
   await store.ping();await transport.verify();
   const app=createNotificationApp({identity,apiKey:secrets[0],hmacSecret:secrets[1],store,transport,toPng:QRCode.toBuffer,rateLimitPerMinute,logger,work});

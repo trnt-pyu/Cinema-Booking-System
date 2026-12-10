@@ -1,5 +1,6 @@
 import express from 'express';
 import helmet from 'helmet';
+import { rateLimit } from 'express-rate-limit';
 import { Buffer } from 'node:buffer';
 import { TextDecoder } from 'node:util';
 import { requireInternalApiKey, verifySignedEvent, InternalSecurityError } from './security/internal-security.js';
@@ -24,16 +25,23 @@ export function createNotificationApp({identity,apiKey,hmacSecret,store,transpor
   app.use(requestLogging(logger));
   app.use(helmet());
   app.use((_req,res,next)=>{res.set('Cache-Control','no-store');next()});
+  // A fixed service-wide bucket bounds unauthenticated work without allocating a key per attacker IP.
+  // Keep the established per-IP authenticated quota below; readiness has its own budget.
+  const quota=validateNotificationRateLimit(rateLimitPerMinute);
+  const ingressLimiter=rateLimit({windowMs:60000,limit:quota*10,keyGenerator:()=> 'notification-ingress',
+    standardHeaders:false,legacyHeaders:false,handler:(_req,res)=>sendError(res,429,'RATE_LIMITED')});
+  const readinessLimiter=rateLimit({windowMs:60000,limit:600,keyGenerator:()=> 'notification-readiness',
+    standardHeaders:false,legacyHeaders:false,handler:(_req,res)=>sendError(res,429,'RATE_LIMITED')});
   app.get('/api/v1/health',(_req,res)=>res.json({status:'ok'}));
-  app.get('/api/v1/ready',(_req,res)=>{const task=work.run(async()=>{try{await store.ping();res.json({status:'ready'})}catch{sendError(res,503,'NOTIFICATION_UNAVAILABLE')}});return task ?? sendError(res,503,'NOTIFICATION_UNAVAILABLE')});
-  const limiter=createRateLimiter({limit:validateNotificationRateLimit(rateLimitPerMinute),windowMs:60000});
+  app.get('/api/v1/ready',readinessLimiter,(_req,res)=>{const task=work.run(async()=>{try{await store.ping();res.json({status:'ready'})}catch{sendError(res,503,'NOTIFICATION_UNAVAILABLE')}});return task ?? sendError(res,503,'NOTIFICATION_UNAVAILABLE')});
+  const limiter=createRateLimiter({limit:quota,windowMs:60000});
   const raw=express.raw({type:'application/json',limit:'100kb',inflate:false});
   function read(req,res,next){
     if(!/^application\/json(?:\s*;.*)?$/i.test(req.get('Content-Type')||'')||(req.get('Content-Encoding')||'identity').toLowerCase()!=='identity')return sendError(res,415,'UNSUPPORTED_MEDIA_TYPE');
     return raw(req,res,error=>error?sendError(res,error.type==='entity.too.large'?413:400,error.type==='entity.too.large'?'PAYLOAD_TOO_LARGE':'INVALID_REQUEST_BODY'):next());
   }
   for(const [kind,contract] of Object.entries(notificationContracts)){
-    app.post(contract.path,requireInternalApiKey(apiKey),limiter,read,requireServiceToken(contract.scope),(req,res)=>{
+    app.post(contract.path,ingressLimiter,requireInternalApiKey(apiKey),limiter,read,requireServiceToken(contract.scope),(req,res)=>{
       const task=work.run(async()=>{
       let event;
       try{

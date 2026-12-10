@@ -27,6 +27,16 @@ describe('D11 actual work admission and shutdown', () => {
     expect(close).toHaveBeenCalledTimes(1);
     expect(destroy).toHaveBeenCalledTimes(1);
   });
+  it('bounds in-flight handler work, releases capacity and refuses work after stop',async()=>{
+    const work=createNotificationWorkTracker({maxActive:1}), gate=deferred();
+    const task=work.run(()=>gate.promise);
+    expect(work.run(()=>{})).toBeNull();
+    gate.resolve(); await task;
+    await expect(work.run(()=>42)).resolves.toBe(42);
+    work.stop(); expect(work.run(()=>{})).toBeNull();
+    await work.drain();
+    expect(()=>createNotificationWorkTracker({maxActive:0})).toThrow('Invalid Notification work capacity');
+  });
   it('drains rejected work without suppressing the caller error', async () => {
     const work=createNotificationWorkTracker(), gate=deferred();
     const task=work.run(()=>gate.promise), assertion=expect(task).rejects.toThrow('failed');

@@ -1,10 +1,11 @@
 // Track handler promises, not sockets: SMTP/receipt work can outlive a disconnected client.
-export function createNotificationWorkTracker() {
+export function createNotificationWorkTracker({ maxActive = 64 } = {}) {
+  if (!Number.isSafeInteger(maxActive) || maxActive < 1 || maxActive > 1024) throw new Error('Invalid Notification work capacity');
   let accepting = true;
   const active = new Set();
   return Object.freeze({
     run(task) {
-      if (!accepting) return null;
+      if (!accepting || active.size >= maxActive) return null;
       const pending = Promise.resolve().then(task);
       active.add(pending);
       // Observe both outcomes without creating an unhandled rejected finally promise.
