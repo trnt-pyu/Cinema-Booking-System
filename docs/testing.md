@@ -537,8 +537,11 @@ Kết quả trên Chrome thật (2026-12-06, chạy khi backend C-08 chưa có, 
 
 ## Giới hạn lần nhập sai mã xác thực email (#140)
 
-Chạy local 2026-12-10, Node 24, PostgreSQL 17 sạch, trên `main` `dba1abb` cộng thay đổi này. Chưa chạy trên CI, chưa chạy với trình duyệt hay Compose.
+Chạy local 2026-12-11, Node 24, PostgreSQL 17 sạch, trên `main` `dba1abb` cộng thay đổi này. Chưa chạy trên CI sau lần sửa này, chưa chạy với trình duyệt hay Compose.
 
-- Mỗi mã sai cộng 1 vào `failed_attempts` của mã còn hiệu lực mới nhất, sau khóa dòng `users` (cùng thứ tự khóa với `verifyEmail`); đủ 5 thì `used = true`. Mã đúng kèm sai mật khẩu không tính.
-- Test đơn vị (`auth.flow02.test.js`, đỏ trên mã cũ) và PostgreSQL (`auth.verify-attempts-check.mjs`: 12 lần sai song song, bộ đếm dừng ở 5, mã đúng sau đó bị từ chối, đăng ký lại cấp mã mới dùng được). `auth.db-check.mjs` được sửa: hàng token không còn "không đổi gì" sau mã sai, `failed_attempts` tăng 1.
-- Thêm migration `email_verification_tokens.failed_attempts` (mặc định 0). Không đổi OpenAPI vì phản hồi giữ nguyên.
+- `verifyEmail` khóa dòng `users`, **kiểm tra mật khẩu trước**; chỉ khi mật khẩu đúng, mỗi mã sai mới cộng 1 vào `failed_attempts` của mã còn hiệu lực mới nhất (cùng thứ tự khóa với `verifyEmail` cũ); đủ 5 thì `used = true`. Sai mật khẩu (kèm mã đúng hay sai) không tính, nên người chỉ biết email không thể vô hiệu mã của tài khoản chưa xác thực, kể cả Staff. Mọi nhánh sai vẫn trả `INVALID_CODE`.
+- Mọi yêu cầu của tài khoản có thật nay chạy một lần `scrypt` trước khi so mã (trước đây chỉ khi mã đúng), nên chênh lệch thời gian giữa mã đúng và sai giảm; vẫn dưới giới hạn IP 10 lần/15 phút. Không đo.
+- Test đơn vị (`auth.flow02.test.js`: 5 lần sai khóa mã, sai mật khẩu không tính, đỏ trên thứ tự cũ) và PostgreSQL (`auth.verify-attempts-check.mjs`: 12 lần sai song song dừng ở 5; 12 lần sai mật khẩu vào tài khoản Staff chưa xác thực không làm đổi bộ đếm và Staff vẫn xác thực được; ràng buộc 0..5). `auth.db-check.mjs`: mã sai tăng `failed_attempts` thêm 1.
+- Migration `email_verification_tokens.failed_attempts` (mặc định 0, `CHECK` 0..5, ràng buộc cứng bằng giới hạn trong code); đã chạy `migrate:rollback` rồi `migrate:latest` lại thành công. Giới hạn theo từng mã, quota cấp lại mã không đổi.
+- **Chưa giải quyết:** nếu chính chủ (biết mật khẩu) nhập sai 5 lần, mã bị vô hiệu: Customer đăng ký lại để lấy mã mới; Staff/Manager/Admin chưa xác thực chưa có API cấp lại mã công khai, cần Admin/DB hoặc luồng cấp lại thống nhất với #161 (không làm trong PR này).
+- Backend lint 0 lỗi, vitest 476/476, `npm run test:integration` 114/114 (22 migration). Không đổi schema OpenAPI, chỉ thêm mô tả.

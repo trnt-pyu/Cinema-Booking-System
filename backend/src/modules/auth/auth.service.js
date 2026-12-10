@@ -257,6 +257,9 @@ export function createAuthService(database, options = {}) {
       const updated = await database.transaction(async (trx) => {
         const user = await trx('users').where({ email }).forUpdate().first('id', 'password_hash');
         if (!user) return false;
+        // The password comes first: only someone who knows it can spend attempts on the code (#140 review), so an
+        // outsider who only knows the email cannot void a pending code, e.g. of an unverified Staff account.
+        if (!(await verifyPassword(password, user.password_hash))) return false;
         const token = await trx('email_verification_tokens')
           .where({ user_id: user.id, code_hash: codeHash, used: false })
           .where('expires_at', '>', new Date())
@@ -277,7 +280,6 @@ export function createAuthService(database, options = {}) {
           }
           return false;
         }
-        if (!(await verifyPassword(password, user.password_hash))) return false;
         const count = await trx('email_verification_tokens')
           .where({ id: token.id, used: false })
           .update({ used: true });

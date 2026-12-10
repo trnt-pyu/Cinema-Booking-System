@@ -96,6 +96,19 @@ describe('Flow 02: verify email', () => {
     expect(tables.users[0].email_verified).toBe(false);
   });
 
+  it('does not spend attempts when the password is wrong, so an outsider cannot void a pending code (#140 review)', async () => {
+    const { service, tables, code } = await registered();
+    const wrong = code === '000000' ? '111111' : '000000';
+
+    for (let i = 0; i < 12; i += 1) {
+      await expect(service.verifyEmail({ email: EMAIL, password: 'Wrong-Passw0rd!', code: wrong })).resolves.toEqual({ error: 'INVALID_CODE' });
+    }
+    // The in-memory fake has no column default, so an untouched counter is undefined here (0 in PostgreSQL).
+    expect(tables.email_verification_tokens[0].failed_attempts ?? 0).toBe(0);
+    expect(tables.email_verification_tokens[0].used).toBe(false);
+    await expect(service.verifyEmail({ email: EMAIL, password: PASSWORD, code })).resolves.toEqual({ email: EMAIL, emailVerified: true });
+  });
+
   it('rejects an expired code', async () => {
     const { service, tables, code } = await registered();
     tables.email_verification_tokens[0].expires_at = new Date(Date.now() - 1000);
