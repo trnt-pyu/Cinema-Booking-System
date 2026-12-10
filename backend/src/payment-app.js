@@ -15,7 +15,7 @@ import {
 import { loadProxyPolicy } from './middleware/proxy-policy.js';
 import { paymentRouter } from './modules/payment/payment.routes.js';
 import { paymentRefundRouter } from './modules/payment/payment.refund.routes.js';
-import { paymentCancellationRouter } from './modules/payment/payment.cancellation.routes.js';
+import { createPaymentCancellationRouter } from './modules/payment/payment.cancellation.routes.js';
 
 export const trustedPaymentOrigin = trustedOrigin;
 
@@ -66,7 +66,9 @@ export function createPaymentApp({
     windowMs: 60000,
     ...securityOptions.internalCancellation,
   }));
-  app.use('/internal/v1', captureRouterErrors(paymentCancellationRouter, '/internal/v1'));
+  app.use('/internal/v1', captureRouterErrors(
+    createPaymentCancellationRouter(securityOptions.internalCancellation), '/internal/v1',
+  ));
   app.use(express.json({ limit: '100kb' }));
   app.use((error, _req, res, next) => {
     if (error?.type === 'entity.parse.failed') {
