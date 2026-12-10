@@ -692,36 +692,44 @@ export async function reserveCancellationPayment(database, { bookingId, intentId
       'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
       [`payment-booking:${bookingId}`],
     );
-    const intentReservation = await trx('payment_cancellation_reservations')
-      .where({ intent_id: intentId }).first(['booking_id']);
-    if (intentReservation && intentReservation.booking_id !== bookingId) {
-      throw new PaymentServiceError('CANCELLATION_BINDING_CONFLICT', 'Cancellation intent is already bound to another booking');
-    }
-    const payments = await trx('payments').where({ booking_id: bookingId })
-      .select(['id', 'booking_id', 'amount_vnd', 'status']);
-    if (payments.length !== 1) return { status: 'pending', bookingId, intentId };
-    const paymentId = payments[0].id;
-    await lockPaymentMutation(trx, paymentId);
-
     const existing = await trx('payment_cancellation_reservations')
       .where((query) => query.where({ booking_id: bookingId })
-        .orWhere({ intent_id: intentId }).orWhere({ payment_id: paymentId }))
+        .orWhere({ intent_id: intentId }))
       .first();
     if (existing) {
-      if (existing.booking_id !== bookingId || existing.intent_id !== intentId || existing.payment_id !== paymentId) {
+      if (existing.booking_id !== bookingId || existing.intent_id !== intentId) {
         throw new PaymentServiceError('CANCELLATION_BINDING_CONFLICT', 'Cancellation binding conflicts with an existing reservation');
       }
-      if (existing.status === 'failed') return { status: 'pending', bookingId, intentId };
+      await lockPaymentMutation(trx, existing.payment_id);
+      const current = await trx('payment_cancellation_reservations').where({ id: existing.id }).first();
+      if (!current) throw new PaymentServiceError('CANCELLATION_BINDING_CONFLICT', 'Cancellation reservation is unavailable');
+      if (current.status === 'failed') return { status: 'pending', bookingId, intentId };
       return {
         status: 'reserved',
         bookingId,
         intentId,
-        paymentId,
-        amountVnd: existing.amount_vnd,
-        reservationVersion: existing.version,
+        paymentId: current.payment_id,
+        amountVnd: current.amount_vnd,
+        reservationVersion: current.version,
       };
     }
 
+    const paymentIds = await trx('payments').where({ booking_id: bookingId }).orderBy('id').pluck('id');
+    for (const id of paymentIds) await lockPaymentMutation(trx, id);
+    const payments = await trx('payments').where({ booking_id: bookingId }).select(['id', 'status']);
+    const succeeded = payments.filter((payment) => payment.status === 'succeeded');
+    if (succeeded.length !== 1 || payments.some((payment) => !['succeeded', 'failed'].includes(payment.status))) {
+      return { status: 'pending', bookingId, intentId };
+    }
+    const failedIds = payments.filter((payment) => payment.status === 'failed').map((payment) => payment.id);
+    if (failedIds.length && await trx('payment_confirmation_outbox')
+      .whereIn('payment_id', failedIds).whereNot('status', 'completed').first('payment_id')) {
+      return { status: 'pending', bookingId, intentId };
+    }
+    const paymentId = succeeded[0].id;
+    if (await trx('payment_cancellation_reservations').where({ payment_id: paymentId }).first('id')) {
+      throw new PaymentServiceError('CANCELLATION_BINDING_CONFLICT', 'Payment is already reserved');
+    }
     const payment = await trx('payments').where({ id: paymentId, booking_id: bookingId })
       .forUpdate().first(['status', 'amount_vnd']);
     const confirmation = await trx('payment_confirmation_outbox')

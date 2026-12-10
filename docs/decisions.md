@@ -79,6 +79,9 @@ giữ để đối soát, không tạo refund hoặc notification mới. Rollbac
 chối nếu dữ liệu reservation/receipt hoặc intent mới cần bảo toàn; ưu tiên forward
 recovery. Payment serialize reservation, refund, compensation và chuyển lease
 confirmation bằng advisory transaction lock theo payment, không giữ lock qua HTTP.
+Reservation chấp nhận đúng một payment `succeeded` cùng các attempt `failed` lịch sử
+nếu outbox của các attempt đó không còn xử lý; `pending`, `refunded`, nhiều payment
+thành công hoặc outbox chưa hoàn tất vẫn giữ pending. Điều này không bật retry payment.
 
 Mục tiêu là thay **mọi** truy cập Payment trực tiếp trong request, replay, finalize,
 notification và recovery của C-10; không dựa vào projection tạm thời của C-08.

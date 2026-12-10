@@ -26,4 +26,5 @@ it('rejects correctly signed oversized body, malformed timestamp and malformed p
 
 it('rejects array values rather than treating them as raw request bytes', () => {
   expect(() => verifySignedEvent({ ...input(), rawBody: ['{}'] })).toThrow('INVALID_SIGNATURE');
+  expect(() => verifySignedEvent({ ...input(), method: ['PATCH'] })).toThrow('INVALID_SIGNATURE');
 });
