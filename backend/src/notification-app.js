@@ -14,6 +14,12 @@ import { validNotificationSecret } from './modules/notification/notification-rec
 import { createNotificationWorkTracker } from './modules/notification/notification-work.js';
 
 const sendError=(res,status,code)=>res.status(status).json({error:{code,message:'Notification request could not be completed.',details:null}});
+function sendRateLimitError(req,res){
+  const reset=req.rateLimit?.resetTime?.getTime();
+  const seconds=Number.isFinite(reset)?Math.min(60,Math.max(1,Math.ceil((reset-Date.now())/1000))):60;
+  res.set('Retry-After',String(seconds));
+  return sendError(res,429,'RATE_LIMITED');
+}
 export function createNotificationApp({identity,apiKey,hmacSecret,store,transport,toPng,rateLimitPerMinute=readNotificationRateLimit(),logger=createSecurityLogger(undefined,'cinema-notification'),work=createNotificationWorkTracker()}={}){
   if(typeof identity?.verify!=='function'||!validNotificationSecret(apiKey)||!validNotificationSecret(hmacSecret)
     ||apiKey===hmacSecret||typeof store?.reserve!=='function'||typeof store?.finish!=='function'
@@ -29,9 +35,9 @@ export function createNotificationApp({identity,apiKey,hmacSecret,store,transpor
   // Keep the established per-IP authenticated quota below; readiness has its own budget.
   const quota=validateNotificationRateLimit(rateLimitPerMinute);
   const ingressLimiter=rateLimit({windowMs:60000,limit:quota*10,keyGenerator:()=> 'notification-ingress',
-    standardHeaders:false,legacyHeaders:false,handler:(_req,res)=>sendError(res,429,'RATE_LIMITED')});
+    standardHeaders:false,legacyHeaders:false,handler:sendRateLimitError});
   const readinessLimiter=rateLimit({windowMs:60000,limit:600,keyGenerator:()=> 'notification-readiness',
-    standardHeaders:false,legacyHeaders:false,handler:(_req,res)=>sendError(res,429,'RATE_LIMITED')});
+    standardHeaders:false,legacyHeaders:false,handler:sendRateLimitError});
   app.get('/api/v1/health',(_req,res)=>res.json({status:'ok'}));
   app.get('/api/v1/ready',readinessLimiter,(_req,res)=>{const task=work.run(async()=>{try{await store.ping();res.json({status:'ready'})}catch{sendError(res,503,'NOTIFICATION_UNAVAILABLE')}});return task ?? sendError(res,503,'NOTIFICATION_UNAVAILABLE')});
   const limiter=createRateLimiter({limit:quota,windowMs:60000});

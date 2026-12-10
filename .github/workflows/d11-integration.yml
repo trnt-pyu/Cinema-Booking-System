@@ -94,13 +94,15 @@ jobs:
           apikey="$(openssl rand -hex 32)"
           hmac="$(openssl rand -hex 32)"
           receipt="$(openssl rand -hex 32)"
-          for value in "$dbpass" "$apikey" "$hmac" "$receipt"; do echo "::add-mask::$value"; done
+          prior_receipt="$(openssl rand -hex 32)"
+          for value in "$dbpass" "$apikey" "$hmac" "$receipt" "$prior_receipt"; do echo "::add-mask::$value"; done
           {
             printf 'D11_DB_PASSWORD=%s\n' "$dbpass"
             printf 'D11_DATABASE_URL=postgres://notification:%s@notification-db:5432/cinema_notification\n' "$dbpass"
             printf 'D11_INTERNAL_API_KEY=%s\n' "$apikey"
             printf 'D11_INTERNAL_HMAC_SECRET=%s\n' "$hmac"
             printf 'D11_RECEIPT_SECRET=%s\n' "$receipt"
+            printf 'D11_PREVIOUS_RECEIPT_SECRET=%s\n' "$prior_receipt"
           } >> "$GITHUB_ENV"
       - name: Start real Core, Payment and Notification processes
         run: docker compose -f docker-compose.yml -f docker-compose.notification.yml up --build -d --wait --wait-timeout 240
@@ -130,9 +132,9 @@ jobs:
           const core=inspect('backend'),payment=inspect('payment-service'),businessDb=inspect('db'),notification=inspect('notification-service'),receiptDb=inspect('notification-db');
           const envNames=c=>new Set(c.Config.Env.map(v=>v.split('=')[0]));
           const keys=envNames(notification);
-          for(const k of ['D12_CORE_PUBLIC_KEY','D11_INTERNAL_API_KEY','D11_INTERNAL_HMAC_SECRET','D11_RECEIPT_SECRET','NOTIFICATION_DATABASE_URL'])assert.ok(keys.has(k),'Notification config present');
+          for(const k of ['D12_CORE_PUBLIC_KEY','D11_INTERNAL_API_KEY','D11_INTERNAL_HMAC_SECRET','D11_RECEIPT_SECRET','D11_PREVIOUS_RECEIPT_SECRET','NOTIFICATION_DATABASE_URL'])assert.ok(keys.has(k),'Notification config present');
           for(const k of ['D12_CORE_PRIVATE_KEY','D12_PAYMENT_PRIVATE_KEY','DATABASE_URL','AUTH_JWT_SECRET','BOOKING_ACCESS_TOKEN_SECRET'])assert.ok(!keys.has(k),'Notification must not receive business credentials');
-          for(const c of [core,payment])for(const k of ['D11_RECEIPT_SECRET','NOTIFICATION_DATABASE_URL','D11_DB_PASSWORD'])assert.ok(!envNames(c).has(k),'receipt credentials isolated');
+          for(const c of [core,payment])for(const k of ['D11_RECEIPT_SECRET','D11_PREVIOUS_RECEIPT_SECRET','NOTIFICATION_DATABASE_URL','D11_DB_PASSWORD'])assert.ok(!envNames(c).has(k),'receipt credentials isolated');
           const nets=c=>Object.keys(c.NetworkSettings.Networks);
           assert.ok(nets(notification).some(n=>nets(receiptDb).includes(n)),'receipt network shared with receiver');
           for(const c of [core,payment,businessDb])assert.ok(!nets(c).some(n=>nets(receiptDb).includes(n)),'receipt DB network isolated');

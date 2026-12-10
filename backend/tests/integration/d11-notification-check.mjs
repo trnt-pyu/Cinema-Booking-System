@@ -8,6 +8,8 @@ import knex from 'knex';
 import nodemailer from 'nodemailer';
 import QRCode from 'qrcode';
 import { createNotificationApp } from '../../src/notification-app.js';
+import { createNotificationShutdown } from '../../src/modules/notification/notification-work.js';
+import { drainNotificationServer } from '../../src/modules/notification/notification-runtime.js';
 import { createNotificationSender, createNotificationVerifier, createServiceIdentity, SERVICE_SCOPES, SERVICE_TOKEN_HEADER } from '../../src/security/service-token.js';
 import { createNotificationReceiptStore } from '../../src/modules/notification/notification-receipts.js';
 import { createNotificationClient } from '../../src/modules/notification/notification-client.js';
@@ -30,7 +32,7 @@ const safe=(condition,label)=>assert.ok(condition,label);
 async function start(app){
   const server=app.listen(0,'127.0.0.1');
   await new Promise((resolve,reject)=>{server.once('listening',resolve);server.once('error',reject)});
-  return {origin:'http://127.0.0.1:'+server.address().port,close:()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections()})};
+  return {server,origin:'http://127.0.0.1:'+server.address().port,close:()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections()})};
 }
 async function signed(origin,body,{eventId=randomUUID(),token=sender.issue(S.notificationVerification),timestamp=Math.floor(Date.now()/1000).toString(),mutate,headers={}}={}){
   const requestId=randomUUID(),signature=signInternalRequest({body,eventId,timestamp,method:'POST',path,source:'core-service'},hmacSecret);
@@ -108,8 +110,11 @@ test('D11 actual HTTP, PostgreSQL receipts and Mailpit delivery',{timeout:120000
     const limited=await start(makeApp(transport,1));
     try{
       for(let i=0;i<10;i++)assert.equal((await signed(limited.origin,body,{headers:{'X-Internal-Api-Key':'wrong'}})).status,401);
-      const blocked=await signed(limited.origin,body,{headers:{'X-Internal-Api-Key':'wrong'}});
-      assert.equal(blocked.status,429);assert.equal(blocked.cache,'no-store');
+      const blocked=await fetch(limited.origin+path,{method:'POST',headers:{'Content-Type':'application/json','X-Internal-Api-Key':'wrong'},body,signal:AbortSignal.timeout(3000)});
+      assert.equal(blocked.status,429);assert.equal(blocked.headers.get('cache-control'),'no-store');
+      const retry=Number(blocked.headers.get('retry-after'));
+      assert.ok(Number.isInteger(retry)&&retry>=1&&retry<=60,'bounded Retry-After');
+      assert.equal((await blocked.json()).error.code,'RATE_LIMITED');
       assert.equal((await fetch(limited.origin+'/api/v1/ready')).status,200);
       assert.equal(Number((await db('notification_receipts').count('* as n'))[0].n),0);
       assert.equal((await mailbox()).length,0);
@@ -188,6 +193,37 @@ test('D11 actual HTTP, PostgreSQL receipts and Mailpit delivery',{timeout:120000
     assert.equal(await rotated.reserve(newEvent),'sent');
     assert.equal(await store.reserve(newEvent),'conflict');
     assert.equal((await mailbox()).length,4);
+  });
+  await t.test('forced HTTP disconnect drains admitted work before closing actual receipt pool',{timeout:15000},async()=>{
+    const gate=Promise.withResolvers(),entered=Promise.withResolvers(),forced=Promise.withResolvers();
+    const deliveryPool=knex({client:'pg',connection:{connectionString:url,statement_timeout:5000},pool:{min:0,max:2}});
+    const app=createNotificationApp({identity,apiKey,hmacSecret,store:createNotificationReceiptStore(deliveryPool,receiptSecret),
+      transport:{async send(){entered.resolve();await gate.promise;return {accepted:true}}},toPng:QRCode.toBuffer,logger});
+    let running;
+    try{running=await start(app)}catch(error){await deliveryPool.destroy();throw error}
+    let destroyed=false;
+    const shutdown=createNotificationShutdown({
+      getServer:()=>running.server,work:app.locals.notificationWork,logger,
+      getTransport:()=>({close(){}}),
+      getDatabase:()=>({async destroy(){await deliveryPool.destroy();destroyed=true}}),
+      drainServer:async server=>{try{const result=await drainNotificationServer(server,50);forced.resolve(result);return result}
+        catch(error){forced.reject(error);throw error}},
+    });
+    const id=randomUUID(),payload=data();
+    const pending=signed(running.origin,JSON.stringify(payload),{eventId:id}).then(()=> 'response',()=> 'disconnected');
+    try{
+      await Promise.race([entered.promise,pending.then(()=>{throw new Error('Handler was not admitted')})]);
+      const draining=shutdown();
+      void draining.catch(()=>{});
+      assert.equal((await forced.promise).forced,true);
+      assert.equal(await pending,'disconnected');
+      assert.equal(destroyed,false);
+      assert.equal((await db('notification_receipts').where({event_id:id}).first()).status,'processing');
+      gate.resolve();await draining;
+      assert.equal(destroyed,true);
+      assert.equal((await db('notification_receipts').where({event_id:id}).first()).status,'sent');
+      assert.equal((await mailbox()).length,4);
+    }finally{gate.resolve();await shutdown()}
   });
   console.log('D11 integration verified: actual HTTP + isolated PostgreSQL + Mailpit, four synthetic emails, replay and ambiguity checks');
 });

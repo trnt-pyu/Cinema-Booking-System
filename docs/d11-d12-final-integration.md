@@ -15,6 +15,12 @@ Baseline main `dba1abb09cfca520dd836ad28a55393e78db5b8c` (2026-12-10). This is o
 - Receipt rotation supports exactly one optional previous receipt HMAC secret for replay comparison only. New receipts use the current key; old rows are not rewritten or deleted; unknown/processing still never resend. A rotation must stop old writers, drain, back up the receipt database and configure the new current plus old previous key (all distinct from API/HMAC keys). An old-only rollback fails closed on new receipts; use the two-key configuration with roles reversed only after stopping writers. Do not discard a previous key or rotate again while matching receipts may still be replayed. No automatic expiry/deletion: fresh signed envelopes can reuse old event IDs, so timestamp window alone cannot justify deleting a receipt. Full retention/retirement requires a reviewed sender retry horizon and durable tombstone policy; no production rotation performed.
 - Real PG/Mailpit test added for historical sent/unknown, new writes, conflicting payload, unchanged fingerprint and no extra SMTP delivery. New candidate results pending; historical results are not proof of this HEAD.
 
+## Additional independent acceptance candidates
+- `ce0e8d2` historical: 5/5 Actions workflows and 11/11 returned jobs SUCCESS; actual D11 native 39/39 and receiver 9/9 (including ingress and receipt key transition). GitHub marked the visible CodeQL discussion resolved/outdated; the complete code-scanning check collection is not exposed by the connector, so final zero-new-alert certification is still required on the next HEAD.
+- Ensure ingress 429 retains bounded Retry-After; test actual HTTP force-disconnect with a held transport and real receipt pool, then check the durable receipt transitions processing → sent before pool destruction. The held transport is intentionally synthetic; the existing separate Mailpit tests continue to prove actual SMTP.
+- Exercise the optional previous receipt secret in actual isolated Compose, confirm it is only present in Notification, not Core/Payment.
+- Backup/restore execution is not yet verified. Before credential or schema changes, stop writers; preserve encrypted backups and key material separately; restore to a fresh isolated environment, compare schema, effective role/column privileges, receipt rows/statuses and synthetic data; do not overwrite production or delete source history. Full retention and live migration/rollback remain separate gates.
+
 ## Gates remaining (not accepted)
 | Gate | Required implementation / evidence |
 |---|---|
