@@ -4,6 +4,7 @@ import * as frontend from './user.schemas.js';
 
 const id = 'abcdefab-1234-4abc-8abc-abcdefabcdef';
 const ids101 = Array.from({ length: 101 }, (_, i) => `00000000-0000-4000-8000-${i.toString(16).padStart(12, '0')}`);
+const ids100 = ids101.slice(0, 100);
 const staff = { email: ' User@example.com ', password: 'Abcdefg1', cinemaIds: [id] };
 
 it.each([
@@ -15,6 +16,7 @@ it.each([
   ['createStaffSchema', 'bad UUID', { ...staff, cinemaIds: ['bad'] }, false],
   ['createStaffSchema', 'duplicates', { ...staff, cinemaIds: [id, id] }, false],
   ['createStaffSchema', 'case-insensitive duplicates', { ...staff, cinemaIds: [id, id.toUpperCase()] }, false],
+  ['createStaffSchema', '100 IDs', { ...staff, cinemaIds: ids100 }, true],
   ['createStaffSchema', '101 IDs', { ...staff, cinemaIds: ids101 }, false],
   ['updateSchema', 'staff without scope', { role: 'staff', cinemaIds: [] }, true],
   ['updateSchema', 'manager with scope', { role: 'manager', cinemaIds: [id] }, true],
@@ -23,6 +25,7 @@ it.each([
   ['updateSchema', 'bad UUID', { role: 'staff', cinemaIds: ['bad'] }, false],
   ['updateSchema', 'duplicates', { role: 'staff', cinemaIds: [id, id] }, false],
   ['updateSchema', 'case-insensitive duplicates', { role: 'staff', cinemaIds: [id, id.toUpperCase()] }, false],
+  ['updateSchema', '100 IDs', { role: 'staff', cinemaIds: ids100 }, true],
   ['updateSchema', '101 IDs', { role: 'staff', cinemaIds: ids101 }, false],
   ['updateSchema', 'missing scope', { role: 'staff' }, false],
   ['patchSchema', 'role only', { role: 'staff' }, true],
@@ -30,6 +33,7 @@ it.each([
   ['patchSchema', 'empty', {}, false],
   ['patchSchema', 'unknown key', { role: 'staff', extra: true }, false],
   ['patchSchema', 'bad UUID', { cinemaIds: ['bad'] }, false],
+  ['patchSchema', '100 IDs', { cinemaIds: ids100 }, true],
   ['patchSchema', '101 IDs', { cinemaIds: ids101 }, false],
   ['patchSchema', 'duplicates checked after merge', { cinemaIds: [id, id.toUpperCase()] }, true],
   ['patchSchema', 'role and scope checked after merge', { role: 'customer', cinemaIds: [id] }, true],
