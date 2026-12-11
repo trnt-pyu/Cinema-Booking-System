@@ -197,11 +197,10 @@ export async function reconcilePaymentConfirmation(
 ) {
   const lease = await database.transaction(async (trx) => {
     await lockPaymentMutation(trx, paymentId);
-    const now = await trx.select(trx.raw('clock_timestamp() as now')).first();
     const outbox = await trx('payment_confirmation_outbox')
       .where({ payment_id: paymentId })
       .whereIn('status', ['pending', 'processing'])
-      .where('next_attempt_at', '<=', now.now)
+      .where('next_attempt_at', '<=', trx.raw('clock_timestamp()'))
       .forUpdate()
       .first();
     if (!outbox) return null;
