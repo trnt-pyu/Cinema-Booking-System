@@ -7,7 +7,7 @@ import { loadProxyPolicy, publicAuthGate } from './middleware/proxy-policy.js';
 
 import { loadCoreNotificationClient, createBusinessNotificationAdapters } from './modules/notification/business-notification.js';
 import { createIssuedTicketDispatcher } from './modules/notification/issued-ticket-delivery.js';
-import { authRouter } from './modules/auth/auth.routes.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { userRouter } from './modules/user/user.routes.js';
 import { adminUserRouter } from './modules/user/admin-user.routes.js';
 import { cinemaRouter } from './modules/cinema/cinema.routes.js';
@@ -105,7 +105,7 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   });
 
   const api = express.Router();
-  api.use('/auth', captureRouterErrors(authRouter, '/api/v1/auth'));
+  api.use('/auth', captureRouterErrors(createAuthRouter({ forgotPassword: securityOptions.forgotPassword, resetPassword: securityOptions.resetPassword }), '/api/v1/auth'));
   api.use(captureRouterErrors(userRouter, '/api/v1'));
   api.use(captureRouterErrors(adminUserRouter, '/api/v1'));
   api.use(captureRouterErrors(cinemaRouter, '/api/v1'));

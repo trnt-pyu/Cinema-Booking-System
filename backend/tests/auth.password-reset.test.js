@@ -1,8 +1,10 @@
 import crypto from 'node:crypto';
 import { setImmediate } from 'node:timers';
+import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
+import { createAuthRouter } from '../src/modules/auth/auth.routes.js';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
 import { createPasswordResetSender } from '../src/modules/notification/email.sender.js';
 
@@ -365,24 +367,81 @@ describe('password reset routes (#109)', () => {
     return request(app).post(`/api/v1/auth/${path}`).send(body);
   };
 
-  // CodeQL js/missing-rate-limiting does not model createRateLimiter in app.js (the same
-  // alert is open for register/login on main), so this proves the limits at runtime.
-  it('rate-limits forgot-password at 5 and reset-password at 10 per window', async () => {
-    const requestPasswordReset = vi.fn(async () => ({ accepted: true }));
-    const resetPassword = vi.fn(async () => ({ error: 'INVALID_OR_EXPIRED_TOKEN' }));
-    const app = createApp({ database: () => { throw new Error('unexpected query'); } });
-    app.locals.authService = { requestPasswordReset, resetPassword };
-    const hit = (path, body) => request(app).post(`/api/v1/auth/${path}`).send(body);
+  // The per-route express-rate-limit in auth.routes.js is what CodeQL js/missing-rate-limiting can see; the
+  // pre-parser guard in app.js stays as the edge budget. Both use the same limit, so the effective quota is
+  // 5 (forgot) / 10 (reset) per 15 minutes per IP. These tests prove the limits at runtime.
+  describe('password reset rate limits (#133 review)', () => {
+    const token = 'A'.repeat(43);
+    const validForgot = { email: 'a@example.com' };
+    const validReset = { token, password: 'NewPassw0rd' };
+    const newApp = (service, securityOptions) => {
+      const app = createApp({ database: () => { throw new Error('unexpected query'); }, securityOptions });
+      app.locals.authService = service;
+      return app;
+    };
+    const hit = (app, path, body, headers = {}) => request(app).post(`/api/v1/auth/${path}`).set(headers).send(body);
 
-    for (let i = 0; i < 5; i += 1) expect((await hit('forgot-password', { email: 'a@example.com' })).status).toBe(202);
-    const blocked = await hit('forgot-password', { email: 'a@example.com' });
-    expect(blocked.status).toBe(429);
-    expect(blocked.headers['retry-after']).toBeDefined();
-    expect(requestPasswordReset).toHaveBeenCalledTimes(5);
+    it('lets 5 valid forgot-password requests reach the handler and blocks the 6th', async () => {
+      const requestPasswordReset = vi.fn(async () => ({ accepted: true }));
+      const app = newApp({ requestPasswordReset });
+      for (let i = 0; i < 5; i += 1) expect((await hit(app, 'forgot-password', validForgot)).status).toBe(202);
+      const blocked = await hit(app, 'forgot-password', validForgot);
+      expect(blocked.status).toBe(429);
+      expect(blocked.body.error.code).toBe('RATE_LIMITED');
+      expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+      expect(blocked.headers['cache-control']).toBe('no-store');
+      expect(requestPasswordReset).toHaveBeenCalledTimes(5);
+    });
 
-    for (let i = 0; i < 10; i += 1) expect((await hit('reset-password', {})).status).toBe(400);
-    expect((await hit('reset-password', {})).status).toBe(429);
-    expect(resetPassword).not.toHaveBeenCalled();
+    it('lets 10 valid reset-password requests reach the handler and blocks the 11th', async () => {
+      const resetPassword = vi.fn(async () => ({ error: 'INVALID_RESET_TOKEN' }));
+      const app = newApp({ resetPassword });
+      for (let i = 0; i < 10; i += 1) expect((await hit(app, 'reset-password', validReset)).status).toBe(400);
+      const blocked = await hit(app, 'reset-password', validReset);
+      expect(blocked.status).toBe(429);
+      expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+      expect(blocked.headers['cache-control']).toBe('no-store');
+      expect(resetPassword).toHaveBeenCalledTimes(10);
+    });
+
+    it('counts invalid bodies without reaching the handler', async () => {
+      const resetPassword = vi.fn();
+      const app = newApp({ resetPassword });
+      for (let i = 0; i < 10; i += 1) expect((await hit(app, 'reset-password', {})).status).toBe(400);
+      expect((await hit(app, 'reset-password', validReset)).status).toBe(429);
+      expect(resetPassword).not.toHaveBeenCalled();
+    });
+
+    it('the route-level limiter blocks on its own and ignores a spoofed X-Forwarded-For', async () => {
+      // Bare Express app without the app.js edge guard, so only the limiter in the route chain can answer 429.
+      const requestPasswordReset = vi.fn(async () => ({ accepted: true }));
+      const bare = express();
+      bare.locals.authService = { requestPasswordReset };
+      bare.use(express.json());
+      bare.use('/api/v1/auth', createAuthRouter({ forgotPassword: { limit: 2 } }));
+      const statuses = [];
+      for (let i = 0; i < 4; i += 1) statuses.push((await hit(bare, 'forgot-password', validForgot, { 'X-Forwarded-For': `203.0.113.${i}` })).status);
+      expect(statuses).toEqual([202, 202, 429, 429]);
+      expect(requestPasswordReset).toHaveBeenCalledTimes(2);
+    });
+
+    it('starts a new window after windowMs', async () => {
+      const requestPasswordReset = vi.fn(async () => ({ accepted: true }));
+      const app = newApp({ requestPasswordReset }, { forgotPassword: { limit: 1, windowMs: 300 } });
+      expect((await hit(app, 'forgot-password', validForgot)).status).toBe(202);
+      expect((await hit(app, 'forgot-password', validForgot)).status).toBe(429);
+      await new Promise((resolve) => setTimeout(resolve, 450));
+      expect((await hit(app, 'forgot-password', validForgot)).status).toBe(202);
+    });
+
+    it('keeps counters per app instance', async () => {
+      const requestPasswordReset = vi.fn(async () => ({ accepted: true }));
+      const first = newApp({ requestPasswordReset });
+      const second = newApp({ requestPasswordReset });
+      for (let i = 0; i < 5; i += 1) await hit(first, 'forgot-password', validForgot);
+      expect((await hit(first, 'forgot-password', validForgot)).status).toBe(429);
+      expect((await hit(second, 'forgot-password', validForgot)).status).toBe(202);
+    });
   });
 
   it('forgot-password answers 202 with one body for any email', async () => {

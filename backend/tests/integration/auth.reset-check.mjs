@@ -6,21 +6,26 @@ import request from 'supertest';
 import knex from 'knex';
 import { createApp } from '../../src/app.js';
 import { createAuthService } from '../../src/modules/auth/auth.service.js';
+import { openD12RuntimePool } from '../helpers/d12-role-pools.js';
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection || new URL(connection).pathname !== '/cinema_test') {
   throw new Error('A-09 password reset integration tests only run on cinema_test');
 }
+// `db` is the fixture owner: setup, inspection and cleanup only. The app and service below run on `runtime`,
+// which is the restricted Core pool under D12_ROLE_QA=1 (d12-role-qa.mjs) and the same connection otherwise.
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 4 } });
+const restricted = await openD12RuntimePool(connection, 'core');
+const runtime = restricted ?? db;
 const codes = [];
 const resets = [];
 const origin = 'http://localhost:5173';
 const cookieOf = (res) => res.headers['set-cookie'][0].split(';')[0];
 const JWT_SECRET = 'a09-ci-secret-not-real';
 // Let the concurrency regression reach the database past the fixture's single IP.
-const app = createApp({ database: db, securityOptions: { forgotPassword: { limit: 20 } } });
+const app = createApp({ database: runtime, securityOptions: { forgotPassword: { limit: 20 } } });
 app.locals.jwtSecret = JWT_SECRET;
-app.locals.authService = createAuthService(db, {
+app.locals.authService = createAuthService(runtime, {
   jwtSecret: JWT_SECRET,
   verificationCodePepper: 'a09-ci-pepper-not-real',
   sendVerificationCode: async (message) => codes.push(message),
@@ -128,7 +133,7 @@ test('A-09 hourly quota and retention of an undelivered link, on PostgreSQL', as
   const { id: userId } = await db('users').where({ email }).first('id');
   const sent = [];
   let failing = false;
-  const service = createAuthService(db, {
+  const service = createAuthService(runtime, {
     jwtSecret: JWT_SECRET,
     verificationCodePepper: 'a09-ci-pepper-not-real',
     sendPasswordReset: async (message) => {
@@ -176,7 +181,7 @@ test('A-09 pending reset deliveries, on PostgreSQL', async (t) => {
     const tokens = () => db('password_reset_tokens').where({ user_id: user.id });
     subtest.after(() => db('users').where({ id: user.id }).del());
     const deliveries = [];
-    const service = createAuthService(db, {
+    const service = createAuthService(runtime, {
       jwtSecret: JWT_SECRET,
       verificationCodePepper: 'a09-ci-pepper-not-real',
       sendPasswordReset: ({ token }) => new Promise((resolve, reject) => deliveries.push({
@@ -276,4 +281,10 @@ test('A-09 pending reset deliveries, on PostgreSQL', async (t) => {
   });
 });
 
-test.after(() => db.destroy());
+test('A-09 restricted runtime identity when D12 role QA is on', async () => {
+  if (!restricted) return;
+  const row = (await runtime.raw('SELECT current_user AS role, session_user AS login')).rows[0];
+  assert.deepEqual(row, { role: 'd12_core_runtime', login: 'd12_core_runtime' });
+});
+
+test.after(() => Promise.all([db.destroy(), restricted?.destroy()]));
