@@ -27,7 +27,7 @@ it('loads user management through the protected admin route', async () => {
 it('assigns a role and cinema through the authenticated admin API', async () => {
   const fetch = vi.fn(async (url, options) => {
     if (options.method === 'PUT') return { ok: true, json: async () => ({ data: {} }) };
-    if (url.includes('/cinemas')) return { ok: true, json: async () => ({ data: [{ id: 'cinema-1', name: 'Rạp Một' }], pagination: { totalPages: 1 } }) };
+    if (url.includes('/cinemas')) return { ok: true, json: async () => ({ data: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Rạp Một' }], pagination: { totalPages: 1 } }) };
     return { ok: true, json: async () => ({ data: [{ id: 'user-1', email: 'user@example.test', role: 'customer', cinemaIds: [] }], pagination: { totalPages: 1 } }) };
   });
   vi.stubGlobal('fetch', fetch);
@@ -39,18 +39,18 @@ it('assigns a role and cinema through the authenticated admin API', async () => 
   await userEvent.click(screen.getByRole('button', { name: 'Lưu quyền' }));
   await userEvent.click(screen.getByRole('button', { name: 'Xác nhận' }));
   await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/v1/admin/users/user-1', expect.objectContaining({
-    method: 'PUT', headers: expect.objectContaining({ Authorization: 'Bearer admin-token' }), body: JSON.stringify({ role: 'manager', cinemaIds: ['cinema-1'] }),
+    method: 'PUT', headers: expect.objectContaining({ Authorization: 'Bearer admin-token' }), body: JSON.stringify({ role: 'manager', cinemaIds: ['00000000-0000-4000-8000-000000000001'] }),
   })));
 });
 
 it('reflects newer role and assignments when the user list refreshes', async () => {
   vi.stubGlobal('fetch', vi.fn(async (url) => ({ ok: true, json: async () => url.includes('/cinemas')
-    ? { data: [{ id: 'cinema-1', name: 'Rạp Một' }], pagination: { totalPages: 1 } }
+    ? { data: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Rạp Một' }], pagination: { totalPages: 1 } }
     : { data: [{ id: 'user-1', email: 'user@example.test', role: 'customer', cinemaIds: [] }], pagination: { totalPages: 1 } } })));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><AdminUsersPage /></QueryClientProvider>);
   await screen.findByText('user@example.test');
-  act(() => client.setQueryData(['admin-users', 1], { data: [{ id: 'user-1', email: 'user@example.test', role: 'manager', cinemaIds: ['cinema-1'] }], pagination: { totalPages: 1 } }));
+  act(() => client.setQueryData(['admin-users', 1], { data: [{ id: 'user-1', email: 'user@example.test', role: 'manager', cinemaIds: ['00000000-0000-4000-8000-000000000001'] }], pagination: { totalPages: 1 } }));
   await waitFor(() => expect(screen.getByLabelText('Vai trò').value).toBe('manager'));
   expect(screen.getAllByLabelText('Rạp Một')[1].checked).toBe(true);
 });
@@ -58,7 +58,7 @@ it('reflects newer role and assignments when the user list refreshes', async () 
 it('creates a staff account with cinema assignments', async () => {
   const fetchMock = vi.fn(async (url, options) => {
     if (options.method === 'POST') return { ok: true, json: async () => ({ data: { userId: 'new-staff' } }) };
-    if (url.includes('/cinemas')) return { ok: true, json: async () => ({ data: [{ id: 'cinema-1', name: 'Rạp Một' }], pagination: { totalPages: 1 } }) };
+    if (url.includes('/cinemas')) return { ok: true, json: async () => ({ data: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Rạp Một' }], pagination: { totalPages: 1 } }) };
     return { ok: true, json: async () => ({ data: [], pagination: { totalPages: 0 } }) };
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -70,7 +70,7 @@ it('creates a staff account with cinema assignments', async () => {
   await userEvent.click(screen.getByLabelText('Rạp Một'));
   await userEvent.click(screen.getByRole('button', { name: 'Tạo Staff' }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/admin/users', expect.objectContaining({
-    method: 'POST', body: JSON.stringify({ email: 'staff@example.test', password: 'Password1', cinemaIds: ['cinema-1'] }),
+    method: 'POST', body: JSON.stringify({ email: 'staff@example.test', password: 'Password1', cinemaIds: ['00000000-0000-4000-8000-000000000001'] }),
   })));
   expect((await screen.findByRole('status')).textContent).toContain('Đã tạo Staff');
 });

@@ -656,3 +656,11 @@ After the JWT change, `cd backend && npm run lint && npm test -- --run` produced
 Starting tree: `cd backend && npm run lint && npm test -- --run` passed lint with 0 errors and 1 existing warning, and 510/510 Vitest tests (47 files). Before the fix, `cd backend && npx vitest run tests/auth.cookie.test.js -t 'missing Origin|fails closed for production HTTP'` failed all 4 targeted cases (6 skipped), as expected. The tests cover missing Origin despite a trusted Referer on login/refresh/logout, production HTTP with a spoofed forwarded protocol, and production HTTPS cookie flags. Existing CORS and frontend restore tests cover exact origins and recovery. No PostgreSQL test was added or changed for this work; PostgreSQL, browser, real SMTP and CI were not run.
 
 After the change, `cd backend && npm run lint && npm test -- --run` passed with 0 lint errors, 1 existing warning and 517/517 Vitest tests (47 files). A final `cd backend && npm run lint` after the added cookie preservation tests also passed with the same warning.
+
+### Schema dùng chung User (#158 mục 5a)
+
+Schema FE và BE được duy trì tương ứng và đối chiếu bằng parity test. Docker build dùng hai context riêng `./backend` và `./frontend`; một package dùng chung tại gốc cần root build context, thuộc quyết định của Role D và chưa thực hiện ở đây. PATCH kiểm tra payload từng phần trước, sau đó BE kiểm tra lại khi đã gộp với vai trò và rạp hiện tại.
+
+Kết quả local: `cd backend && npm run lint && npx vitest run` đạt lint (0 lỗi, 1 cảnh báo có sẵn) và 517/517 test. `cd frontend && npm run lint && npx vitest run && npm run build` đạt lint, nhưng test có 381 đạt và 2 lỗi trong 383 test: hai test `AdminUsersPage.test.jsx` dùng `cinema-1` không phải UUID; lệnh build trong chuỗi không chạy. Chạy riêng `cd frontend && npm run build` thành công (3041 module). Test parity và test validation mới đều đạt trong lần chạy đầy đủ.
+
+Sau khi bổ sung kiểm tra chuẩn hóa email, `cd frontend && npm run lint && npx vitest run` đạt lint và có 382 test đạt, 2 lỗi như trên (384 test). `cd frontend && npm run lint && npm run build` đạt cả hai; build xử lý 3041 module. Một lệnh Python sửa file chạy nhầm từ thư mục `frontend` thất bại với `FileNotFoundError` trước khi sửa file; sau đó đã sửa từ thư mục gốc.

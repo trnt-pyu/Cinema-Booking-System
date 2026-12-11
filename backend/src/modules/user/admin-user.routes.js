@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { z } from 'zod';
 import { authenticate } from '../../middleware/auth.middleware.js';
 import { getAuthService } from '../auth/auth.routes.js';
-import { registerSchema } from '../auth/auth.validation.js';
+import { createStaffSchema, patchSchema, updateSchema, userIdSchema } from './user.schema.js';
 
 export const adminUserRouter = Router();
 async function databaseOperation(operation) {
@@ -14,16 +13,6 @@ async function databaseOperation(operation) {
     throw error;
   }
 }
-const updateSchema = z.object({
-  role: z.enum(['customer', 'staff', 'manager', 'admin']),
-  cinemaIds: z.array(z.string().uuid()).max(100),
-}).strict().superRefine((value, ctx) => {
-  if (new Set(value.cinemaIds.map((id) => id.toLowerCase())).size !== value.cinemaIds.length ||
-      (!['staff', 'manager'].includes(value.role) && value.cinemaIds.length)) {
-    ctx.addIssue({ code: 'custom', message: 'Danh sách rạp không hợp lệ cho vai trò này.' });
-  }
-});
-
 adminUserRouter.use('/admin/users', authenticate, async (req, res, next) => {
   const db = req.app.locals.db;
   if (!db) return res.status(503).json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Dịch vụ chưa sẵn sàng.', details: null } });
@@ -46,12 +35,6 @@ adminUserRouter.get('/admin/users', async (req, res) => {
   return res.json({ data: users.map((user) => ({ id: user.id, email: user.email, role: user.role, emailVerified: user.email_verified, cinemaIds: assignments.filter((a) => a.user_id === user.id).map((a) => a.cinema_id) })), pagination: { page, limit: 50, total, totalPages: Math.ceil(total / 50) } });
 });
 
-const createStaffSchema = registerSchema.extend({ cinemaIds: z.array(z.string().uuid()).max(100) }).strict().superRefine((value, ctx) => {
-  if (new Set(value.cinemaIds.map((id) => id.toLowerCase())).size !== value.cinemaIds.length) {
-    ctx.addIssue({ code: 'custom', message: 'Danh sách rạp bị trùng.' });
-  }
-});
-
 adminUserRouter.post('/admin/users', async (req, res) => {
   const parsed = createStaffSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu không hợp lệ.', details: parsed.error.issues.map((issue) => ({ field: issue.path.join('.'), message: issue.message })) } });
@@ -63,15 +46,10 @@ adminUserRouter.post('/admin/users', async (req, res) => {
   return res.status(201).json({ data: { userId: result.userId, email: parsed.data.email, role: 'staff', emailVerified: false } });
 });
 
-const patchSchema = z.object({
-  role: z.enum(['customer', 'staff', 'manager', 'admin']).optional(),
-  cinemaIds: z.array(z.string().uuid()).max(100).optional(),
-}).strict().refine((value) => value.role !== undefined || value.cinemaIds !== undefined);
-
 adminUserRouter.route('/admin/users/:id').put(updateUser).patch(updateUser);
 async function updateUser(req, res) {
   const parsed = (req.method === 'PATCH' ? patchSchema : updateSchema).safeParse(req.body);
-  if (!z.string().uuid().safeParse(req.params.id).success || !parsed.success) {
+  if (!userIdSchema.safeParse(req.params.id).success || !parsed.success) {
     return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu không hợp lệ.', details: parsed.success ? [{ field: 'id', message: 'UUID không hợp lệ.' }] : parsed.error.issues.map((issue) => ({ field: issue.path.join('.'), message: issue.message })) } });
   }
   if (req.params.id.toLowerCase() === req.user.userId.toLowerCase()) {
