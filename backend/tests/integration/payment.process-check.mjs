@@ -585,6 +585,8 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       };
       const operation = reconcilePaymentConfirmation(paymentDatabase, client, payment.id);
       operation.catch(() => {});
+      const intentId = randomUUID();
+      let reservationOperation;
       try {
         if (phase !== 'lease') {
           await Promise.race([
@@ -595,24 +597,27 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
             ),
           ]);
         }
+        if (phase === 'compensation') {
+          reservationOperation = reserveCancellationPayment(paymentDatabase, { bookingId, intentId });
+          reservationOperation.catch(() => {});
+        }
         const { rows: [{ pid }] } = await held.raw('SELECT pg_backend_pid() AS pid');
-        let waiting = false;
-        for (let attempt = 0; attempt < 100 && !waiting; attempt += 1) {
+        let waiting = 0;
+        const expectedWaiters = phase === 'compensation' ? 2 : 1;
+        for (let attempt = 0; attempt < 100 && waiting < expectedWaiters; attempt += 1) {
           const result = await db.raw(`
-            SELECT EXISTS (
-              SELECT 1 FROM pg_locks holder
+            SELECT count(*)::int AS waiting FROM pg_locks holder
               JOIN pg_locks waiter ON waiter.locktype = holder.locktype
                 AND waiter.database IS NOT DISTINCT FROM holder.database
                 AND waiter.classid = holder.classid AND waiter.objid = holder.objid
                 AND waiter.objsubid = holder.objsubid
               WHERE holder.pid = ? AND holder.locktype = 'advisory'
                 AND holder.granted AND NOT waiter.granted
-            ) AS waiting
           `, [pid]);
           waiting = result.rows[0].waiting;
-          if (!waiting) await new Promise((resolve) => setTimeout(resolve, 20));
+          if (waiting < expectedWaiters) await new Promise((resolve) => setTimeout(resolve, 20));
         }
-        assert.equal(waiting, true, `${phase} must wait for the per-payment lock`);
+        assert.ok(waiting >= expectedWaiters, `${phase} must wait for the per-payment lock`);
       } finally {
         if (held) await held.commit();
       }
@@ -627,6 +632,11 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       assert.equal(outbox.status, {
         lease: 'completed', completed: 'completed', pending: 'pending', compensation: 'refunded',
       }[phase]);
+      if (reservationOperation) {
+        assert.deepEqual(await reservationOperation, { status: 'pending', bookingId, intentId });
+        assert.equal(await db('payment_cancellation_reservations').where({ booking_id: bookingId }).first(), undefined);
+        assert.equal((await db('payment_refunds').where({ payment_id: payment.id })).length, 1);
+      }
     }
   });
 
