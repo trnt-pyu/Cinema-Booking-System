@@ -4,7 +4,7 @@ import express from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
-import { createAuthRouter } from '../src/modules/auth/auth.routes.js';
+import { createPasswordResetRouter } from '../src/modules/auth/auth.routes.js';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
 import { createPasswordResetSender } from '../src/modules/notification/email.sender.js';
 
@@ -418,7 +418,7 @@ describe('password reset routes (#109)', () => {
       const bare = express();
       bare.locals.authService = { requestPasswordReset };
       bare.use(express.json());
-      bare.use('/api/v1/auth', createAuthRouter({ forgotPassword: { limit: 2 } }));
+      bare.use('/api/v1/auth', createPasswordResetRouter({ forgotPassword: { limit: 2 } }));
       const statuses = [];
       for (let i = 0; i < 4; i += 1) statuses.push((await hit(bare, 'forgot-password', validForgot, { 'X-Forwarded-For': `203.0.113.${i}` })).status);
       expect(statuses).toEqual([202, 202, 429, 429]);

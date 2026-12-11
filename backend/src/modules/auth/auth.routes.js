@@ -6,6 +6,9 @@ import { createAuthService } from './auth.service.js';
 import { logger, safeErrorMetadata } from '../../config/security-logger.js';
 import { createAccountExistsNoticeSender, createPasswordResetSender, createVerificationCodeSender } from '../notification/email.sender.js';
 
+export const authRouter = Router();
+authRouter.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
 export function getAuthService(req) {
   if (!req.app.locals.authService) {
     req.app.locals.authService = createAuthService(req.app.locals.db, {
@@ -19,6 +22,12 @@ export function getAuthService(req) {
   }
   return req.app.locals.authService;
 }
+
+authRouter.post('/register', (req, res) => createAuthController(getAuthService(req)).register(req, res));
+authRouter.post('/login', requireTrustedOrigin, (req, res) => createAuthController(getAuthService(req)).login(req, res));
+authRouter.post('/verify-email', (req, res) => createAuthController(getAuthService(req)).verifyEmail(req, res));
+authRouter.post('/refresh', requireTrustedOrigin, (req, res) => createAuthController(getAuthService(req)).refresh(req, res));
+authRouter.post('/logout', requireTrustedOrigin, (req, res) => createAuthController(getAuthService(req)).logout(req, res));
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 
@@ -42,16 +51,11 @@ function routeQuota({ limit, windowMs = FIFTEEN_MINUTES_MS }) {
   });
 }
 
-export function createAuthRouter({ forgotPassword = {}, resetPassword = {} } = {}) {
-  const authRouter = Router();
-  authRouter.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-
-  authRouter.post('/register', (req, res) => createAuthController(getAuthService(req)).register(req, res));
-  authRouter.post('/forgot-password', routeQuota({ limit: 5, ...forgotPassword }), (req, res) => createAuthController(getAuthService(req)).forgotPassword(req, res));
-  authRouter.post('/reset-password', routeQuota({ limit: 10, ...resetPassword }), (req, res) => createAuthController(getAuthService(req)).resetPassword(req, res));
-  authRouter.post('/login', requireTrustedOrigin, (req, res) => createAuthController(getAuthService(req)).login(req, res));
-  authRouter.post('/verify-email', (req, res) => createAuthController(getAuthService(req)).verifyEmail(req, res));
-  authRouter.post('/refresh', requireTrustedOrigin, (req, res) => createAuthController(getAuthService(req)).refresh(req, res));
-  authRouter.post('/logout', requireTrustedOrigin, (req, res) => createAuthController(getAuthService(req)).logout(req, res));
-  return authRouter;
+// Mounted next to authRouter, once per app, so each app gets its own counters.
+export function createPasswordResetRouter({ forgotPassword = {}, resetPassword = {} } = {}) {
+  const router = Router();
+  router.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+  router.post('/forgot-password', routeQuota({ limit: 5, ...forgotPassword }), (req, res) => createAuthController(getAuthService(req)).forgotPassword(req, res));
+  router.post('/reset-password', routeQuota({ limit: 10, ...resetPassword }), (req, res) => createAuthController(getAuthService(req)).resetPassword(req, res));
+  return router;
 }
