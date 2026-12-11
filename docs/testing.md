@@ -89,6 +89,7 @@ Các case C-10 được đặt trong
 - Request lặp không gọi refund lần hai; ghế/ticket/booking nhất quán.
 - Lost response giữ `refund_pending`; definitive `REFUND_FAILED` giữ Booking/Ticket usable.
 - Concurrent cancellation/check-in chỉ cho một luồng thắng.
+- `payment.reconciliation-runner.test.js` xác nhận shutdown dừng timer, chờ reconciliation đang chạy và chỉ đóng database sau khi HTTP/reconciliation drain xong.
 
 Smoke public API qua Core, Payment, Notification và Mailpit dùng project Compose
 cô lập theo #146. Seed/cleanup fixture bằng owner của database thử nghiệm, không
@@ -102,13 +103,36 @@ Chạy riêng với `C10_PAYMENT_OWNERSHIP_ENABLED=true` cho cả Core và Payme
 và với `false` nếu kiểm tra legacy. Owned giữ pending khi thiếu confirmation
 hoặc có refund chưa có terminal proof; không suy ra 422. Xóa project/volumes
 thử nghiệm sau khi kiểm tra; receipt Notification nằm ở database riêng.
-Smoke này không thay thế restricted-role hoặc joint shutdown acceptance.
+Smoke này không thay thế restricted-role hoặc joint shutdown/restart acceptance trên Compose.
+
+Joint graceful shutdown và restart acceptance cần một Compose project mới, dùng
+`C10_PAYMENT_OWNERSHIP_ENABLED=true`, D12 signing keys, Notification DB và Mailpit
+riêng. Project name bắt buộc theo dạng `c10-drain-<8 hex>`; env file chứa credentials
+phải nằm ngoài Git. Script khóa Payment advisory lock và Notification receipts,
+xác nhận refund recovery, cancellation notification và hai Ticket delivery request
+đang thực sự chờ, gửi SIGTERM cho Core, kiểm tra drain trước grace period 45 giây,
+sau đó restart và xác nhận intent durable được recover. Đây là smoke một lần trên
+project mới; script chỉ xóa Mailpit mailbox của project QA được chỉ định.
+
+```bash
+docker compose --project-name "$C10_COMPOSE_PROJECT" --env-file "$C10_COMPOSE_ENV_FILE" \
+  -f docker-compose.yml -f docker-compose.notification.yml \
+  up -d --build backend payment-service notification-service notification-db mailpit
+C10_QA_ONLY=1 C10_COMPOSE_PROJECT="$C10_COMPOSE_PROJECT" \
+  C10_COMPOSE_ENV_FILE="$C10_COMPOSE_ENV_FILE" \
+  node backend/scripts/c10-compose-drain-check.mjs
+docker compose --project-name "$C10_COMPOSE_PROJECT" --env-file "$C10_COMPOSE_ENV_FILE" \
+  -f docker-compose.yml -f docker-compose.notification.yml down -v
+```
+
+Acceptance нь restricted-role deployment blocker-ийг арилгахгүй; `C10_PAYMENT_ROW_LOCK`
+fail-closed хэвээр тусад нь шийдэгдэнэ.
 
 Kiểm tra nhanh không cần database:
 
 ```powershell
 cd backend
-npx vitest run tests/booking.cancellation.test.js tests/booking.cancellation.routes.test.js tests/openapi.contract.test.js
+npx vitest run tests/booking.cancellation.test.js tests/booking.cancellation.routes.test.js tests/openapi.contract.test.js tests/payment.reconciliation-runner.test.js
 
 cd ../frontend
 npx vitest run src/features/booking/booking.api.test.js src/features/tickets/ticket.api.test.js src/layouts/layouts.test.js
