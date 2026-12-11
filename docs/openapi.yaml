@@ -223,7 +223,7 @@ paths:
       description: |
         Mật khẩu được kiểm tra trước. Chỉ khi mật khẩu đúng, mỗi mã sai mới được đếm theo mã còn hiệu lực mới nhất của tài khoản;
         đủ 5 lần sai thì mã đó bị vô hiệu và mọi lần thử sau (kể cả mã đúng) vẫn trả `INVALID_CODE`, cùng lỗi với mã sai hoặc hết hạn,
-        nên phản hồi không cho biết trạng thái tài khoản. Sai mật khẩu không tiêu hao lượt. Khách hàng nhận mã mới bằng cách đăng ký lại
+        nên nội dung và mã lỗi phản hồi đồng nhất giữa các trường hợp này (không khẳng định thời gian xử lý tuyệt đối). Sai mật khẩu không tiêu hao lượt. Khách hàng nhận mã mới bằng cách đăng ký lại
         (`POST /auth/register`, trong hạn mức gửi mã); tài khoản Staff/Manager/Admin chưa xác thực chưa có API cấp lại mã công khai.
       security: []
       requestBody:

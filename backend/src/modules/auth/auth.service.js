@@ -39,6 +39,11 @@ async function verifyPassword(password, storedHash) {
   return expected.length === derivedKey.length && crypto.timingSafeEqual(expected, derivedKey);
 }
 
+// #139: an unknown email verifies against this fixed placeholder hash (same scrypt parameters as real hashes),
+// so it runs exactly one scrypt like a known email. It is constant on purpose: no lazy build, so no cold-start
+// double work and no cached failure. Its plaintext belongs to no account and an unknown email never gets a session.
+// shortcut: this narrows the timing gap, it does not make timing constant; the benchmark is in-process only.
+const MISSING_USER_PASSWORD_HASH = 'scrypt$a16d0c5e1b7f4a3c9d2e6f8a0b1c3d5e$09bc9366898e6b4fd3fe91d6c061f3b6ea3cfbf3b26cdd735f9e43c902646d59d4e7385f179281100664abb61165d194f205bdf2503ca399dab96811a3f6f2ab';
 // #140: wrong codes are counted on the account's newest live code; this many voids it (user must request a new one).
 const MAX_VERIFICATION_ATTEMPTS = 5;
 
@@ -239,7 +244,8 @@ export function createAuthService(database, options = {}) {
     async login({ email, password }) {
       if (!getSecret()) return { error: 'AUTH_NOT_CONFIGURED' };
       const user = await database('users').where({ email }).first();
-      if (!user || !(await verifyPassword(password, user.password_hash))) {
+      const passwordOk = await verifyPassword(password, user ? user.password_hash : MISSING_USER_PASSWORD_HASH);
+      if (!user || !passwordOk) {
         return { error: 'UNAUTHORIZED' };
       }
       if (!user.email_verified) return { error: 'EMAIL_NOT_VERIFIED' };
@@ -256,7 +262,11 @@ export function createAuthService(database, options = {}) {
       const codeHash = hashVerificationCode(code, getVerificationPepper());
       const updated = await database.transaction(async (trx) => {
         const user = await trx('users').where({ email }).forUpdate().first('id', 'password_hash');
-        if (!user) return false;
+        if (!user) {
+          // Same single scrypt as a known email, so unknown and known emails cost the same (#163 review).
+          await verifyPassword(password, MISSING_USER_PASSWORD_HASH);
+          return false;
+        }
         // The password comes first: only someone who knows it can spend attempts on the code (#140 review), so an
         // outsider who only knows the email cannot void a pending code, e.g. of an unverified Staff account.
         if (!(await verifyPassword(password, user.password_hash))) return false;
