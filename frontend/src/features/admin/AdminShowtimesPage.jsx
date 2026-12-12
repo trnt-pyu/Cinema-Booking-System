@@ -46,7 +46,7 @@ export function AdminShowtimesPage() {
     queryFn: getCinemas,
   });
 
-  const { data: showtimes = [], isLoading, isError: showtimesFailed, error: showtimesError } = useQuery({
+  const { data: showtimes = [], isLoading, isError: showtimesFailed, error: showtimesError, refetch: refetchShowtimes } = useQuery({
     queryKey: ['admin-showtimes', effectiveCinemaId, selectedMovieId, statusFilter],
     queryFn: () =>
       getAdminShowtimes({
@@ -131,10 +131,10 @@ export function AdminShowtimesPage() {
     const resolvedCinemaId = isManager ? (assignedCinemaId || '') : formCinemaId;
     const resolvedRoomId = formRoomId || availableRooms[0]?.id || '';
     const startsAtIso = vietnamLocalInputToIso(formStartsAt);
-    const bufferVal = Number(formBufferMin);
-    const stdVal = Number(formStandardPrice);
-    const vipVal = Number(formVipPrice);
-    const cplVal = Number(formCouplePrice);
+    const rawBuffer = String(formBufferMin).trim();
+    const bufferVal = Number(rawBuffer);
+    const rawPrices = [formStandardPrice, formVipPrice, formCouplePrice].map((v) => String(v).trim());
+    const [stdVal, vipVal, cplVal] = rawPrices.map(Number);
 
     const errs = {};
     if (!formMovieId) errs.movieId = 'Vui lòng chọn phim chiếu';
@@ -143,11 +143,11 @@ export function AdminShowtimesPage() {
     if (!startsAtIso) {
       errs.startsAt = 'Vui lòng nhập giờ bắt đầu chiếu hợp lệ';
     }
-    if (Number.isNaN(bufferVal) || bufferVal < 0 || bufferVal > 120) {
+    if (rawBuffer === '' || !Number.isInteger(bufferVal) || bufferVal < 0 || bufferVal > 120) {
       errs.buffer = 'Thời gian dọn phòng phải từ 0 đến 120 phút';
     }
-    if ([stdVal, vipVal, cplVal].some((p) => Number.isNaN(p) || p < 0)) {
-      errs.prices = 'Giá vé tất cả các loại ghế phải lớn hơn hoặc bằng 0 VND';
+    if (rawPrices.some((s) => s === '' || !Number.isInteger(Number(s)) || Number(s) < 0)) {
+      errs.prices = 'Giá vé tất cả các loại ghế phải là số nguyên lớn hơn hoặc bằng 0 VND';
     }
 
     setFormErrors(errs);
@@ -191,8 +191,15 @@ export function AdminShowtimesPage() {
   return (
     <div className="space-y-6" data-testid="admin-showtimes-page">
       {showtimesFailed && (
-        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
-          Không tải được suất chiếu từ API: {showtimesError?.message || 'Lỗi không xác định'}
+        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg flex flex-wrap items-center justify-between gap-2">
+          <span>Không tải được suất chiếu từ API: {showtimesError?.message || 'Lỗi không xác định'}</span>
+          <button
+            type="button"
+            onClick={() => refetchShowtimes()}
+            className="px-3 py-1 rounded-lg bg-red-700 text-white text-xs font-semibold hover:bg-red-800 transition"
+          >
+            Thử lại
+          </button>
         </div>
       )}
       {/* Toast Alert */}
@@ -331,7 +338,7 @@ export function AdminShowtimesPage() {
                       <div className="flex flex-col gap-0.5 text-[11px]">
                         {st.prices?.map((p) => (
                           <span key={p.seatType || p.id} className="text-slate-600">
-                            <strong className="capitalize">{p.seatType}</strong>: {formatVnd(p.amountVnd || p.amount_vnd)}
+                            <strong className="capitalize">{p.seatType}</strong>: {formatVnd(p.amountVnd ?? p.amount_vnd)}
                           </span>
                         ))}
                       </div>
@@ -523,6 +530,7 @@ export function AdminShowtimesPage() {
                 <input
                   id="showtime-price-standard"
                   type="number"
+                  min="0"
                   step="5000"
                   aria-invalid={Boolean(formErrors.prices)}
                   value={formStandardPrice}
@@ -535,6 +543,7 @@ export function AdminShowtimesPage() {
                 <input
                   id="showtime-price-vip"
                   type="number"
+                  min="0"
                   step="5000"
                   aria-invalid={Boolean(formErrors.prices)}
                   value={formVipPrice}
@@ -547,6 +556,7 @@ export function AdminShowtimesPage() {
                 <input
                   id="showtime-price-couple"
                   type="number"
+                  min="0"
                   step="5000"
                   aria-invalid={Boolean(formErrors.prices)}
                   value={formCouplePrice}

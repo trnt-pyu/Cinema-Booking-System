@@ -68,6 +68,7 @@ export function AdminCombosPage() {
   const invalidateProducts = () => {
     queryClient.invalidateQueries({ queryKey: ['admin-products'] });
     queryClient.invalidateQueries({ queryKey: ['products'] });
+    queryClient.invalidateQueries({ queryKey: ['booking-products'] });
   };
 
   const createMutation = useMutation({
