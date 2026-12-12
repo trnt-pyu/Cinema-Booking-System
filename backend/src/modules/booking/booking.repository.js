@@ -379,10 +379,12 @@ async function persistSeatHold(
 export class BookingRepository {
   constructor(
     db,
-    { bookingAccessTokenSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET } = {},
+    { bookingAccessTokenSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET, paymentHistory, requirePaymentHistory = process.env.D12_RUNTIME_ROLE !== undefined } = {},
   ) {
     this.db = db;
     this.bookingAccessTokenSecret = bookingAccessTokenSecret;
+    this.paymentHistory = paymentHistory;
+    this.requirePaymentHistory = requirePaymentHistory;
   }
 
   createGuestCheckoutToken(bookingId, expiresAt, now = Date.now()) {
@@ -495,6 +497,17 @@ export class BookingRepository {
     return query;
   }
 
+  async loadPaymentHistory(bookingIds) {
+    if (this.paymentHistory) return this.paymentHistory(bookingIds);
+    if (this.requirePaymentHistory) throw new BookingError(503, 'PAYMENT_HISTORY_UNAVAILABLE', 'Dịch vụ thanh toán tạm không khả dụng.');
+    // Compatibility only for the legacy shared-DB profile. Restricted Core
+    // never uses this query and has no corresponding SQL grants.
+    return this.db('payments as p')
+      .leftJoin('payment_confirmation_outbox as pco', 'pco.payment_id', 'p.id')
+      .whereIn('p.booking_id', bookingIds).orderBy('p.booking_id').orderBy('p.created_at', 'desc').orderBy('p.id', 'desc')
+      .select('p.booking_id','p.status as payment_status','pco.status as confirmation_status');
+  }
+
   async hydrateBookingRows(rows) {
     if (rows.length === 0) return rows;
     const bookingIds = rows.map((row) => row.booking_id);
@@ -524,17 +537,7 @@ export class BookingRepository {
           'bi.quantity',
           'bi.unit_price_vnd',
         ),
-      this.db('payments as p')
-        .leftJoin('payment_confirmation_outbox as pco', 'pco.payment_id', 'p.id')
-        .whereIn('p.booking_id', bookingIds)
-        .orderBy('p.booking_id')
-        .orderBy('p.created_at', 'desc')
-        .orderBy('p.id', 'desc')
-        .select(
-          'p.booking_id',
-          'p.status as payment_status',
-          'pco.status as confirmation_status',
-        ),
+      this.loadPaymentHistory(bookingIds),
       this.db('tickets as t')
         .whereIn('t.booking_id', bookingIds)
         .orderBy('t.booking_id')

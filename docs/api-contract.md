@@ -675,3 +675,12 @@ Payment sends a locally generated `X-Request-Id` and optional `X-Internal-Reques
 ### D-12 Phase 1 — service authentication
 
 See [D-12 service authentication](d12-service-auth.md) for the additive Ed25519 header and scope matrix. Existing API key, HMAC, event IDs and refund Idempotency-Key remain mandatory where previously required.
+
+### C08 restricted Payment history (D12 candidate, cross-role review required)
+POST /internal/v1/payments/booking-history, Core → Payment, scope payment:booking-history. API key, Ed25519 TTL <=60s, raw-body HMAC +/-300s and authenticated request correlation required. Strict request {bookingIds: UUID[1..100]} unique lowercase; Core derives IDs only after user/cinema authorization and pagination. Response {data:[{bookingId,payment:{status,confirmationStatus}|null}]} in input order, one row per ID. Latest payment order created_at DESC, id DESC; no amounts, provider refs, user identifiers or credentials. Bounded read-only operation; replay inside the freshness window is a new read, no persistent mutation receipt. Restricted runtime fails closed 503 on missing/invalid response or outage, no direct SQL fallback. Legacy unrestricted profile retains existing query until reviewed cutover; no public success DTO changes.
+
+### D11 Auth Notification contract — Role A/D alignment
+- Existing verification DTO unchanged; required UUIDv4 event ID is the header, never a duplicate body property. Registration/Staff uses committed token ID and actual expiry, network outside transaction.
+- `POST /internal/v1/notifications/send-password-reset`, scope `notification:password-reset`: strict `{email,resetToken,expiresAt}`, canonical 32-byte base64url (43 chars), <=1805s remaining; Notification builds /reset-password#token= from trusted FRONTEND_ORIGIN (HTTPS in production, HTTP loopback only in dev). Missing origin returns 503. Adapter `sendPasswordReset({email,token,expiresAt,eventId},{requestId})`.
+- `POST /internal/v1/notifications/send-account-exists`, scope `notification:account-exists`: strict `{email}`. Adapter `sendAccountExistsNotice({email,eventId},{requestId})`. Core owns quota and stable UUID per admitted slot, not email-derived raw identifiers.
+- Same API key + HMAC + Ed25519 + UUID receipt/correlation rules. 202 only SMTP acceptance / exact replay of sent; 409 conflict including retired-key receipts; 503 unknown, never automatic SMTP resend. No plaintext token/OTP in receipt or logs. Receiver/client tested independently; Role A caller remains separate under #158/#163/#167.

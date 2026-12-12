@@ -56,5 +56,5 @@ export function createNotificationClient({baseUrl,apiKey,hmacSecret,identity,fet
       return Object.freeze({accepted:true});
     }catch{throw new NotificationClientError(UNCONFIRMED,202)}
   }
-  return Object.freeze({sendVerification:(p,o)=>send('verification',p,o),sendTicket:(p,o)=>send('ticket',p,o),sendCancellation:(p,o)=>send('cancellation',p,o)});
+  return Object.freeze({sendVerification:(p,o)=>send('verification',p,o),sendPasswordReset:(p,o)=>send('passwordReset',p,o),sendAccountExists:(p,o)=>send('accountExists',p,o),sendTicket:(p,o)=>send('ticket',p,o),sendCancellation:(p,o)=>send('cancellation',p,o)});
 }

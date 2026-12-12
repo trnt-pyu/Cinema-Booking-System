@@ -8,7 +8,14 @@ import { loadServiceIdentity } from '../src/security/service-token.js';
 import { hashTicketManualCode } from '../src/modules/ticket/ticket.crypto.js';
 
 const mode=process.argv[2], url=new URL(process.env.DATABASE_URL || 'http://invalid');
-if(process.env.D11_QA_ONLY!=='1'||process.env.NODE_ENV!=='development'||url.hostname!=='db'||url.pathname!=='/cinema_dev'||!['payment','mailbox','outage'].includes(mode))throw new Error('Isolated D11 Compose CI only');
+const hostFixture=process.env.D12_RESTRICTED_COMPOSE_QA==='1';
+const hostCore=hostFixture?new URL(process.env.CORE_SERVICE_URL):null;
+const hostAllowed=hostFixture&&process.env.CI==='true'&&process.env.GITHUB_ACTIONS==='true'&&
+  url.hostname==='127.0.0.1'&&url.username==='d12_bootstrap'&&url.port&&
+  hostCore.protocol==='http:'&&hostCore.hostname==='127.0.0.1'&&hostCore.port&&
+  hostCore.pathname==='/'&&!hostCore.username&&!hostCore.password&&!hostCore.search&&!hostCore.hash&&mode==='payment';
+if(process.env.D11_QA_ONLY!=='1'||process.env.NODE_ENV!=='development'||url.pathname!=='/cinema_dev'||url.search||url.hash||
+  (hostFixture?!hostAllowed:url.hostname!=='db')||!['payment','mailbox','outage'].includes(mode))throw new Error('Isolated D11 Compose CI only');
 const db=knex({client:'pg',connection:process.env.DATABASE_URL,pool:{min:0,max:2}});
 const check=(v,label)=>assert.ok(v,label);
 const address=kind=>'d11-business-'+kind+'@example.invalid';
