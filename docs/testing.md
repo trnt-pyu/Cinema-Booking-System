@@ -114,10 +114,17 @@ xác nhận refund recovery, cancellation notification và hai Ticket delivery r
 sau đó restart và xác nhận intent durable được recover. Đây là smoke một lần trên
 project mới; script chỉ xóa Mailpit mailbox của project QA được chỉ định.
 
-Kết quả local/manual đã xác nhận trên SHA `af718a8` và project cô lập
-`c10-drain-f03efb52`: pre-stop Core exit `0` trong `1191ms`, joint graceful shutdown
-exit `0` trong `695ms`, restart state trước recovery có outbox `processing`, và
-restart state sau recovery hoàn tất. Hạ project và volume sau khi chạy.
+Kết quả local/manual trước đó tại project cô lập `c10-drain-f03efb52` được chạy trên
+working tree `af718a8` với harness trong diff `d4236d5`; mốc này ghi pre-stop Core
+exit `0` trong `1191ms`, joint graceful shutdown exit `0` trong `695ms`, restart
+state trước recovery có outbox `processing`, và restart state sau recovery hoàn tất.
+
+Kết quả fresh rerun cuối cùng tại project cô lập `c10-drain-3c2ff571` đã thêm snapshot
+ngay sau joint exit `0` và trước `startCore()`: intent `completed`, outbox
+`completed`, reservation `refunded`, notification `sent`, `3` notification receipts,
+`1` cancellation mail, và `1` Ticket mail cho guest cùng `1` cho customer.
+Joint stop `749ms`; pre-stop `883ms`; stopped restart `346ms`. Đây là bằng chứng
+tách rõ drain khỏi recovery sau restart. Hạ project và volume sau khi chạy.
 
 ```bash
 docker compose --project-name "$C10_COMPOSE_PROJECT" --env-file "$C10_COMPOSE_ENV_FILE" \
@@ -131,7 +138,8 @@ docker compose --project-name "$C10_COMPOSE_PROJECT" --env-file "$C10_COMPOSE_EN
 ```
 
 Nghiệm thu này không loại bỏ restricted-role deployment blocker. `C10_PAYMENT_ROW_LOCK`
-vẫn được giữ ở chế độ fail-closed cho đến khi được owner triển khai grant hoặc redesign được duyệt.
+vẫn được giữ ở chế độ fail-closed. Việc gỡ blocker thuộc cutover/role configuration
+được owner runtime phê duyệt; không cấp quyền truy cập Payment cho Core để bỏ negative SQL.
 
 Kiểm tra nhanh không cần database:
 

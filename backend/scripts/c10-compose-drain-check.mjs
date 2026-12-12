@@ -329,6 +329,67 @@ try {
   assert.equal(coreState.ExitCode, 0, 'joint drain must finish within the Compose grace period');
   console.log(`C10 joint drain PASS: Core exit=${coreState.ExitCode}, stop=${jointStopElapsedMs}ms`);
 
+  stage = 'joint stopped snapshot';
+  const stoppedRefundIntent = await db('booking_cancellation_intents')
+    .where({ id: refundIntent.id })
+    .first('status', 'notification_status');
+  const stoppedCancellationIntent = await db('booking_cancellation_intents')
+    .where({ booking_id: notificationData.bookingId })
+    .first('status', 'notification_status');
+  const stoppedRefundOutbox = await db('payment_confirmation_outbox')
+    .where({ payment_id: refundData.payment.id })
+    .first('status');
+  const stoppedRefundReservation = await db('payment_cancellation_reservations')
+    .where({ booking_id: refundData.bookingId })
+    .first('status');
+  const stoppedRefund = await db('payments')
+    .where({ id: refundData.payment.id })
+    .first('status', 'refunded_at');
+  const stoppedBooking = await db('bookings')
+    .where({ id: refundData.bookingId })
+    .first('status');
+  if (stoppedRefundIntent.status === 'completed') {
+    assert.equal(stoppedRefund.status, 'refunded');
+    assert.ok(stoppedRefund.refunded_at);
+    assert.equal(stoppedRefundReservation.status, 'refunded');
+    assert.equal(stoppedBooking.status, 'cancelled');
+  } else {
+    assert.ok(['preparing', 'refund_pending'].includes(stoppedRefundIntent.status),
+      'a non-completed joint refund must remain durable');
+    assert.notEqual(stoppedRefund.status, 'refunded',
+      'refunded Payment cannot precede a completed cancellation intent');
+  }
+  assert.ok(['pending', 'processing', 'sent', 'unknown'].includes(stoppedCancellationIntent.notification_status),
+    'joint cancellation notification has a valid stopped state');
+  assert.ok(['pending', 'processing', 'completed', 'refund_pending', 'refunded'].includes(stoppedRefundOutbox.status),
+    'joint refund outbox has a valid stopped state');
+  const stoppedNotificationReceipts = Number(await command([...composeArgs, 'exec', '-T',
+    'notification-db', 'psql', '-U', 'notification', '-d', 'cinema_notification',
+    '-qAt', '-c', 'SELECT count(*) FROM notification_receipts']));
+  const stoppedMessages = await mailMessages();
+  const stoppedCancellationMail = messagesFor(
+    stoppedMessages, notificationData.customer.email, 'Xác nhận hủy vé',
+  ).length;
+  const stoppedTicketMail = {
+    guest: messagesFor(stoppedMessages, 'd11-business-guest@example.invalid', 'Vé điện tử').length,
+    customer: messagesFor(stoppedMessages, 'd11-business-customer@example.invalid', 'Vé điện tử').length,
+  };
+  assert.ok(stoppedCancellationMail <= 1, 'joint cancellation mail must not be duplicated');
+  assert.ok(stoppedTicketMail.guest <= 1 && stoppedTicketMail.customer <= 1,
+    'joint Ticket mail must not be duplicated');
+  console.log(JSON.stringify({
+    event: 'C10_joint_stopped_snapshot',
+    coreExitCode: coreState.ExitCode,
+    stopMs: jointStopElapsedMs,
+    refundIntentStatus: stoppedRefundIntent.status,
+    refundOutboxStatus: stoppedRefundOutbox.status,
+    refundReservationStatus: stoppedRefundReservation?.status || 'missing',
+    notificationStatus: stoppedCancellationIntent.notification_status,
+    notificationReceiptCount: stoppedNotificationReceipts,
+    cancellationMailCount: stoppedCancellationMail,
+    ticketMailCount: stoppedTicketMail,
+  }));
+
   stage = 'joint drain state';
   await startCore();
   let jointState;
