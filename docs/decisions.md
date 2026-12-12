@@ -38,6 +38,7 @@ Một quyết định chỉ được đánh dấu đã thống nhất khi các o
 | ADR-014 | Giao diện tiếng Việt, mã nguồn và dữ liệu API tiếng Anh; thời gian Asia/Ho_Chi_Minh, tiền VND | Theo đề bài |
 | ADR-015 | Sử dụng `@radix-ui/react-dialog` cho Shared `Dialog` (`frontend/src/components/ui/dialog.jsx`) để chuẩn hóa focus trap, Escape, focus restoration và tên/mô tả truy cập, giữ nguyên API `open`/`onClose` và responsive 360px | Đã thống nhất giữa Role A, Role B và Role D (tích hợp tại PR #81 / #79) |
 | ADR-016 | C-10: hợp đồng Payment-owned qua API nội bộ có xác thực thay cho Core khóa trực tiếp Payment | Đã triển khai sau feature gate; chờ review và nghiệm thu đầy đủ |
+| ADR-017 | Băm mật khẩu giữ `scrypt` của Node (N=16384, r=8, p=1, định dạng `scrypt$salt$hash`), không chuyển sang bcrypt; mục 2.3 của đặc tả không bắt buộc thư viện cụ thể. Dịch vụ từ chối khởi động khi `NODE_ENV=production` mà `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8 | Đã thống nhất với Role A (A-16, #158); xác nhận từ phía đề bài: không bắt buộc |
 
 ---
 
