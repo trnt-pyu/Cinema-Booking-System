@@ -54,8 +54,8 @@ export function AdminPricesPage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (standardPrice <= 0 || vipPrice <= 0 || couplePrice <= 0) {
-      setErrorMsg('Giá vé tất cả các loại ghế phải lớn hơn 0 VND');
+    if ([standardPrice, vipPrice, couplePrice].some((v) => Number.isNaN(Number(v)) || Number(v) < 0)) {
+      setErrorMsg('Giá vé tất cả các loại ghế phải lớn hơn hoặc bằng 0 VND');
       return;
     }
     if (vipPrice < standardPrice) {

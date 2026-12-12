@@ -30,8 +30,11 @@ const PAYMENT_STATUS_LABELS = {
 const CONFIRMATION_STATUS_LABELS = {
   not_required: 'Không cần xác nhận',
   pending: 'Đang chờ xác nhận',
+  processing: 'Đang đồng bộ',
+  completed: 'Đã đồng bộ',
   confirmed: 'Đã đồng bộ',
   failed: 'Đồng bộ lỗi',
+  refund_pending: 'Đang chờ hoàn tiền',
   refunded: 'Đã hoàn tiền',
 };
 

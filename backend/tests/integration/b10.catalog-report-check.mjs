@@ -363,7 +363,56 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   assert.equal(mgrDeniedOccupancy.status, 403);
   assert.equal(mgrDeniedOccupancy.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
 
-  // 5c. Admin Bookings management API enforces Admin/Manager scope, no-store, and redacts payment/auth secrets
+  // 5c. Admin Bookings management API enforces Admin/Manager scope, no-store, and redacts PII/payment/ticket secrets
+  const [showtimeCinema2] = await db('showtimes').insert({
+    movie_id: movieEvening.id,
+    room_id: room2.id,
+    starts_at: '2027-02-01T12:30:00.000Z',
+    ends_at: '2027-02-01T14:10:00.000Z',
+    status: 'on_sale',
+  }).returning('*');
+  cleanup.showtimeIds.push(showtimeCinema2.id);
+
+  const guestEmailRaw = `guest-b10-${tag}@example.test`;
+  const guestPhoneRaw = '0909888777';
+  const qrTokenHashRaw = `qr-secret-${tag}`;
+  const manualCodeHashRaw = `manual-${tag}`;
+  const guestBookingId = randomUUID();
+  const cinema2BookingId = randomUUID();
+  cleanup.bookingIds.push(guestBookingId, cinema2BookingId);
+
+  await db('bookings').insert([
+    {
+      id: guestBookingId,
+      reference_code: `B10G-${tag.slice(0, 8)}`,
+      showtime_id: showtime1.id,
+      user_id: null,
+      guest_full_name: 'Khach B10',
+      guest_email: guestEmailRaw,
+      guest_phone: guestPhoneRaw,
+      status: 'confirmed',
+      total_amount_vnd: 90000,
+    },
+    {
+      id: cinema2BookingId,
+      reference_code: `B10C2-${tag.slice(0, 8)}`,
+      showtime_id: showtimeCinema2.id,
+      user_id: customerId,
+      status: 'confirmed',
+      total_amount_vnd: 110000,
+    },
+  ]);
+
+  const bookingSeatRow = await db('booking_seats').where({ booking_id: bookingId }).first();
+  assert.ok(bookingSeatRow);
+  await db('tickets').insert({
+    booking_id: bookingId,
+    booking_seat_id: bookingSeatRow.id,
+    qr_token_hash: qrTokenHashRaw,
+    manual_code_hash: manualCodeHashRaw,
+    status: 'valid',
+  });
+
   const adminBookingsRes = await request(app)
     .get(`/api/v1/admin/bookings?query=${encodeURIComponent(bookingRes.body.data.referenceCode)}`)
     .set('Authorization', adminAuth);
@@ -372,18 +421,35 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   assert.equal(adminBookingsRes.body.data.some((b) => b.bookingId === bookingId), true);
 
   const adminAllBookingsRes = await request(app)
-    .get('/api/v1/admin/bookings')
+    .get('/api/v1/admin/bookings?limit=100')
     .set('Authorization', adminAuth);
   assert.equal(adminAllBookingsRes.status, 200);
-  assert.ok(adminAllBookingsRes.body.summary.totalBookings >= 3);
+  assert.ok(adminAllBookingsRes.body.summary.totalBookings >= 5);
+  assert.equal(adminAllBookingsRes.body.data.some((b) => b.bookingId === cinema2BookingId), true);
 
   const mgrBookingsRes = await request(app)
-    .get('/api/v1/admin/bookings')
+    .get('/api/v1/admin/bookings?limit=100')
     .set('Authorization', managerAuth);
   assert.equal(mgrBookingsRes.status, 200);
-  assert.ok(mgrBookingsRes.body.data.length >= 1);
+  assert.equal(mgrBookingsRes.body.data.some((b) => b.bookingId === bookingId), true);
+  assert.equal(mgrBookingsRes.body.data.some((b) => b.bookingId === guestBookingId), true);
+  assert.equal(mgrBookingsRes.body.data.some((b) => b.bookingId === cinema2BookingId), false);
   assert.equal(mgrBookingsRes.body.data.every((b) => b.showtime.cinemaId === cinema1.id), true);
+
+  const mgrGuestBooking = mgrBookingsRes.body.data.find((b) => b.bookingId === guestBookingId);
+  assert.ok(mgrGuestBooking.customer?.emailMasked);
+  assert.equal(mgrGuestBooking.customer.emailMasked.includes('@example.test'), true);
+  assert.notEqual(mgrGuestBooking.customer.emailMasked, guestEmailRaw);
+
+  const mgrConfirmedBooking = mgrBookingsRes.body.data.find((b) => b.bookingId === bookingId);
+  assert.equal(mgrConfirmedBooking.tickets?.count, 1);
+  assert.equal(mgrConfirmedBooking.tickets?.byStatus?.valid, 1);
+
   const serializedMgrBookings = JSON.stringify(mgrBookingsRes.body);
+  assert.equal(serializedMgrBookings.includes(guestEmailRaw), false);
+  assert.equal(serializedMgrBookings.includes(guestPhoneRaw), false);
+  assert.equal(serializedMgrBookings.includes(qrTokenHashRaw), false);
+  assert.equal(serializedMgrBookings.includes(manualCodeHashRaw), false);
   assert.equal(serializedMgrBookings.includes(`SIM_OK_${tag}`), false);
   assert.equal(serializedMgrBookings.includes(`SIM_FAIL_${tag}`), false);
   assert.equal(serializedMgrBookings.includes(`SIM_REFUND_${tag}`), false);

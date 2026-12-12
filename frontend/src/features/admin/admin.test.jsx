@@ -450,29 +450,53 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       expect(alert.textContent).toContain('Phim đã có suất chiếu, không thể xóa.');
     });
 
-    it('renders 0 VND seat prices without falling back to 90k/120k/220k on AdminPricesPage', async () => {
-      vi.stubGlobal('fetch', vi.fn(async (url) => ({
-        ok: true,
-        json: async () => ({
-          data: String(url).includes('status=draft') ? [{
-            id: 'st-free',
-            movieTitle: 'Suất Chiếu Miễn Phí',
-            cinemaName: 'CGV Vincom',
-            roomName: 'Phòng 1',
-            startsAt: '2026-12-20T12:00:00.000Z',
-            status: 'draft',
-            prices: [
-              { seatType: 'standard', amountVnd: 0 },
-              { seatType: 'vip', amountVnd: 0 },
-              { seatType: 'couple', amountVnd: 0 },
-            ],
-          }] : [],
-        }),
-      })));
+    it('renders and saves 0 VND seat prices on AdminPricesPage and renders 0 VND cleanly on AdminShowtimesPage', async () => {
+      const postedPrices = [];
+      vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
+        const target = String(url);
+        const method = (init.method || 'GET').toUpperCase();
+        if (target.endsWith('/prices') && method === 'POST') {
+          const body = JSON.parse(init.body);
+          postedPrices.push(body);
+          return { ok: true, json: async () => ({ data: body }) };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            data: target.includes('status=draft') ? [{
+              id: 'st-free',
+              movieTitle: 'Suất Chiếu Miễn Phí',
+              cinemaName: 'CGV Vincom',
+              roomName: 'Phòng 1',
+              startsAt: '2026-12-20T12:00:00.000Z',
+              endsAt: '2026-12-20T14:00:00.000Z',
+              status: 'draft',
+              prices: [
+                { seatType: 'standard', amountVnd: 0 },
+                { seatType: 'vip', amountVnd: 0 },
+                { seatType: 'couple', amountVnd: 0 },
+              ],
+            }] : [],
+          }),
+        };
+      }));
 
+      const user = userEvent.setup();
       renderDomWithProviders(<AdminPricesPage />);
       const row = (await screen.findByText('Suất Chiếu Miễn Phí')).closest('tr');
       expect(within(row).getAllByText(/^0\s*₫$/)).toHaveLength(3);
+
+      await user.click(within(row).getByRole('button', { name: /Điều Chỉnh Giá/i }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: /Lưu Thay Đổi/i }));
+      await waitFor(() => expect(postedPrices).toHaveLength(3));
+      expect(postedPrices.every((p) => p.amountVnd === 0)).toBe(true);
+
+      cleanup();
+      renderDomWithProviders(<AdminShowtimesPage />);
+      const showtimeRow = (await screen.findByText('Suất Chiếu Miễn Phí')).closest('tr');
+      expect(showtimeRow.textContent).not.toContain('NaN');
+      expect(showtimeRow.textContent).toMatch(/0\s*₫/);
     });
   });
 });

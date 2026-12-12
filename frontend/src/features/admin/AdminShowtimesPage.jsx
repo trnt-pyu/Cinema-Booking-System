@@ -338,7 +338,7 @@ export function AdminShowtimesPage() {
                       <div className="flex flex-col gap-0.5 text-[11px]">
                         {st.prices?.map((p) => (
                           <span key={p.seatType || p.id} className="text-slate-600">
-                            <strong className="capitalize">{p.seatType}</strong>: {formatVnd(p.amountVnd || p.amount_vnd)}
+                            <strong className="capitalize">{p.seatType}</strong>: {formatVnd(p.amountVnd ?? p.amount_vnd)}
                           </span>
                         ))}
                       </div>

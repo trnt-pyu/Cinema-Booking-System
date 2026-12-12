@@ -579,7 +579,7 @@ describe('AdminBookingsPage', () => {
       items: [{ product_name: 'Combo đơn', quantity: 1, unit_price_vnd: 79000 }],
       payment: {
         payment_status: 'succeeded',
-        confirmation_status: 'confirmed',
+        confirmation_status: 'completed',
         provider_reference: 'SIM_SECRET_REF_999',
         idempotency_key: 'idem-secret-key',
       },
@@ -602,8 +602,12 @@ describe('AdminBookingsPage', () => {
     expect(screen.getByText('se**********@example.com')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Chi tiết' }));
     const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Trần Văn Khách/)).toBeTruthy();
     expect(within(dialog).getByText(/Ghế A1/)).toBeTruthy();
     expect(within(dialog).getByText(/Combo đơn/)).toBeTruthy();
+    expect(within(dialog).getByText('Thành công')).toBeTruthy();
+    expect(within(dialog).getByText('Đã đồng bộ')).toBeTruthy();
+    expect(within(dialog).getByText(/1 vé \(1 hợp lệ · 0 đã dùng · 0 đã hủy\)/)).toBeTruthy();
 
     const fullText = document.body.textContent;
     expect(fullText).not.toContain('secret.guest@example.com');

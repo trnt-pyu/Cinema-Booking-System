@@ -312,7 +312,7 @@ export async function updateShowtimePrices(id, prices = []) {
           body: JSON.stringify({
             showtimeId: id,
             seatType: p.seatType,
-            amountVnd: Number(p.amountVnd || p.amount_vnd),
+            amountVnd: Number(p.amountVnd ?? p.amount_vnd),
           }),
         });
         if (!res.ok) {
