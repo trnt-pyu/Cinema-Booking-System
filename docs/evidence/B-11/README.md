@@ -17,7 +17,7 @@
 | **Branches** | `48.48%` | **`71.53%`** (`2201 / 3077`) | `+23.05%` | `>= 60%` | **PASS** |
 | **Functions** | `57.55%` | **`79.27%`** (`635 / 801`) | `+21.72%` | `>= 60%` | **PASS** |
 | **Lines** | `57.87%` | **`78.65%`** (`2823 / 3589`) | `+20.78%` | `>= 60%` (CI gate) | **PASS** |
-| **Vitest Suites / Tests** | `47 files / 478 tests` | **`55 files / 549 tests`** *(+1 showtime pagination test in Task 6)* | `+8 files / +71 tests` | 0 failures | **PASS** |
+| **Vitest Suites / Tests** | `47 files / 478 tests` | **`56 files / 553 tests`** *(+showtime pagination & benchmark safety suites)* | `+9 files / +75 tests` | 0 failures | **PASS** |
 | **Native `node:test` (`test:d11` + `service-token.native.mjs`)** | `26 + 53` | **`26/26 PASS` + `53/53 PASS`** (untouched) | `0` removed | Preserved | **PASS** |
 
 ---

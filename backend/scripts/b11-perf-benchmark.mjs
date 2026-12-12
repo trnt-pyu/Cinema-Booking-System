@@ -1,21 +1,63 @@
 import { performance } from 'node:perf_hooks';
 import { execSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { SignJWT } from 'jose';
+import { JWT_AUDIENCE, JWT_ISSUER } from '../src/config/auth.js';
 import { createDatabase } from '../src/config/db.js';
 import { createApp } from '../src/app.js';
 
-const databaseUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
-if (!databaseUrl) {
-  console.error('TEST_DATABASE_URL or DATABASE_URL is required to run the PostgreSQL benchmark.');
-  process.exit(1);
+export function assertSafeBenchmarkDatabaseUrl(connectionString, env = process.env) {
+  if (env.NODE_ENV === 'production') {
+    throw new Error('Refusing to run B-11 benchmark against production environment.');
+  }
+  if (!connectionString || typeof connectionString !== 'string') {
+    throw new Error('TEST_DATABASE_URL or DATABASE_URL is required to run the PostgreSQL benchmark.');
+  }
+  const parsed = new URL(connectionString);
+  const dbName = parsed.pathname.replace(/^\/+/, '');
+  const allowNonTest = env.B11_BENCH_ALLOW_NON_TEST_DB === '1';
+  if (!allowNonTest && !/(test|dev|local)/i.test(dbName)) {
+    throw new Error(`Refusing to run B-11 benchmark against non-test/dev database "${dbName}".`);
+  }
+  return parsed;
 }
 
-const outArgIndex = process.argv.indexOf('--out');
-const outPath = outArgIndex >= 0 ? process.argv[outArgIndex + 1] : null;
-const samples = Number(process.env.B11_BENCH_SAMPLES || 20);
-const warmups = Number(process.env.B11_BENCH_WARMUPS || 3);
+export async function createBenchmarkAccessToken(user, role, jwtSecret) {
+  const secret = new TextEncoder().encode(jwtSecret);
+  return new SignJWT({
+    userId: user.id,
+    role,
+    authVersion: Number(user.authorization_version ?? 0),
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuer(JWT_ISSUER)
+    .setAudience(JWT_AUDIENCE)
+    .setSubject(user.id)
+    .setIssuedAt()
+    .setExpirationTime('10m')
+    .sign(secret);
+}
+
+export function collectExplainIndexes(planNode) {
+  const nodeTypes = [];
+  const indexNames = [];
+  function walk(node) {
+    if (!node || typeof node !== 'object') return;
+    if (node['Node Type']) nodeTypes.push(node['Node Type']);
+    if (node['Index Name']) indexNames.push(node['Index Name']);
+    if (Array.isArray(node.Plans)) {
+      for (const child of node.Plans) walk(child);
+    }
+  }
+  walk(planNode);
+  return {
+    nodeTypes: [...new Set(nodeTypes)],
+    indexNames: [...new Set(indexNames)],
+  };
+}
 
 function percentile(sorted, p) {
   if (!sorted.length) return 0;
@@ -39,7 +81,7 @@ function summarize(rawMs, targetMs) {
   };
 }
 
-async function measureEndpoint(baseUrl, path, { headers = {}, targetMs }) {
+async function measureEndpoint(baseUrl, path, { headers = {}, targetMs, warmups, samples }) {
   for (let i = 0; i < warmups; i += 1) {
     const r = await fetch(`${baseUrl}${path}`, { headers });
     await r.arrayBuffer();
@@ -64,7 +106,169 @@ async function measureEndpoint(baseUrl, path, { headers = {}, targetMs }) {
   };
 }
 
+async function ensureBenchmarkFixtures(db) {
+  const created = {
+    bookingIds: [],
+    showtimeIds: [],
+    userIds: [],
+    seatIds: [],
+    roomIds: [],
+    cinemaIds: [],
+    movieIds: [],
+  };
+
+  let movie = await db('movies').first('id');
+  if (!movie) {
+    const id = randomUUID();
+    await db('movies').insert({
+      id,
+      title: 'B11 Benchmark Movie',
+      duration_minutes: 120,
+      status: 'now_showing',
+    });
+    created.movieIds.push(id);
+    movie = { id };
+  }
+
+  let room = await db('rooms').first('id', 'cinema_id');
+  if (!room) {
+    const cinemaId = randomUUID();
+    await db('cinemas').insert({ id: cinemaId, name: 'B11 Benchmark Cinema', address: 'HCMC' });
+    created.cinemaIds.push(cinemaId);
+    const roomId = randomUUID();
+    await db('rooms').insert({ id: roomId, cinema_id: cinemaId, name: 'B11 Hall 1', total_seats: 10 });
+    created.roomIds.push(roomId);
+    room = { id: roomId, cinema_id: cinemaId };
+  }
+
+  let seats = await db('seats').where({ room_id: room.id }).select('id', 'seat_type');
+  if (seats.length === 0) {
+    const newSeats = Array.from({ length: 10 }, (_, i) => ({
+      id: randomUUID(),
+      room_id: room.id,
+      row_label: 'A',
+      seat_number: i + 1,
+      seat_type: i < 8 ? 'standard' : 'vip',
+    }));
+    await db('seats').insert(newSeats);
+    created.seatIds.push(...newSeats.map((s) => s.id));
+    seats = newSeats.map(({ id, seat_type }) => ({ id, seat_type }));
+  }
+
+  let showtime = await db('showtimes')
+    .where({ status: 'on_sale' })
+    .where('starts_at', '>', db.raw('clock_timestamp()'))
+    .first('id', 'movie_id', 'room_id');
+  if (!showtime) {
+    const showtimeId = randomUUID();
+    const startsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const endsAt = new Date(startsAt.getTime() + 120 * 60 * 1000);
+    await db('showtimes').insert({
+      id: showtimeId,
+      movie_id: movie.id,
+      room_id: room.id,
+      starts_at: startsAt,
+      ends_at: endsAt,
+      cleaning_buffer_minutes: 15,
+      status: 'on_sale',
+    });
+    await db('prices').insert([
+      { id: randomUUID(), showtime_id: showtimeId, seat_type: 'standard', amount_vnd: 90000 },
+      { id: randomUUID(), showtime_id: showtimeId, seat_type: 'vip', amount_vnd: 120000 },
+      { id: randomUUID(), showtime_id: showtimeId, seat_type: 'couple', amount_vnd: 220000 },
+    ]);
+    await db('showtime_seats').insert(seats.map((seat) => ({
+      id: randomUUID(),
+      showtime_id: showtimeId,
+      seat_id: seat.id,
+      status: 'available',
+    })));
+    created.showtimeIds.push(showtimeId);
+    showtime = { id: showtimeId, movie_id: movie.id, room_id: room.id };
+  }
+
+  let admin = await db('users').where({ role: 'admin', email_verified: true }).first('id', 'authorization_version');
+  if (!admin) {
+    const id = randomUUID();
+    await db('users').insert({
+      id,
+      email: `b11-bench-admin-${id.slice(0, 8)}@example.invalid`,
+      password_hash: 'scrypt:benchmark-ephemeral-non-login-hash',
+      role: 'admin',
+      email_verified: true,
+    });
+    created.userIds.push(id);
+    admin = { id, authorization_version: 0 };
+  }
+
+  let customer = await db('users').where({ role: 'customer', email_verified: true }).first('id', 'authorization_version');
+  if (!customer) {
+    const id = randomUUID();
+    await db('users').insert({
+      id,
+      email: `b11-bench-customer-${id.slice(0, 8)}@example.invalid`,
+      password_hash: 'scrypt:benchmark-ephemeral-non-login-hash',
+      role: 'customer',
+      email_verified: true,
+    });
+    created.userIds.push(id);
+    customer = { id, authorization_version: 0 };
+  }
+
+  let booking = await db('bookings').where({ user_id: customer.id }).first('id');
+  if (!booking) {
+    const bookingId = randomUUID();
+    await db('bookings').insert({
+      id: bookingId,
+      reference_code: `B11BENCH-${bookingId.slice(0, 8).toUpperCase()}`,
+      user_id: customer.id,
+      showtime_id: showtime.id,
+      status: 'confirmed',
+      total_amount_vnd: 90000,
+    });
+    created.bookingIds.push(bookingId);
+    booking = { id: bookingId };
+  }
+
+  return { showtime, admin, customer, booking, created };
+}
+
+async function cleanupBenchmarkFixtures(db, created) {
+  if (!created) return;
+  if (created.bookingIds.length) {
+    await db('bookings').whereIn('id', created.bookingIds).del();
+  }
+  if (created.showtimeIds.length) {
+    await db('showtime_seats').whereIn('showtime_id', created.showtimeIds).del();
+    await db('prices').whereIn('showtime_id', created.showtimeIds).del();
+    await db('showtimes').whereIn('id', created.showtimeIds).del();
+  }
+  if (created.userIds.length) {
+    await db('users').whereIn('id', created.userIds).del();
+  }
+  if (created.seatIds.length) {
+    await db('seats').whereIn('id', created.seatIds).del();
+  }
+  if (created.roomIds.length) {
+    await db('rooms').whereIn('id', created.roomIds).del();
+  }
+  if (created.cinemaIds.length) {
+    await db('cinemas').whereIn('id', created.cinemaIds).del();
+  }
+  if (created.movieIds.length) {
+    await db('movies').whereIn('id', created.movieIds).del();
+  }
+}
+
 async function main() {
+  const databaseUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
+  assertSafeBenchmarkDatabaseUrl(databaseUrl, process.env);
+
+  const outArgIndex = process.argv.indexOf('--out');
+  const outPath = outArgIndex >= 0 ? process.argv[outArgIndex + 1] : null;
+  const samples = Number(process.env.B11_BENCH_SAMPLES || 20);
+  const warmups = Number(process.env.B11_BENCH_WARMUPS || 3);
+
   const db = createDatabase(undefined, { connectionString: databaseUrl });
   const jwtSecret = process.env.AUTH_JWT_SECRET || 'b11-ephemeral-benchmark-jwt-secret-32-chars';
   const app = createApp({ database: db });
@@ -76,8 +280,10 @@ async function main() {
   const { port } = server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
 
+  let fixtures = null;
   try {
-    const [counts, timeoutRow, sampleShowtime, sampleAdmin, sampleCustomer] = await Promise.all([
+    fixtures = await ensureBenchmarkFixtures(db);
+    const [counts, timeoutRow] = await Promise.all([
       Promise.all([
         db('movies').count({ c: '*' }).first(),
         db('cinemas').count({ c: '*' }).first(),
@@ -88,71 +294,67 @@ async function main() {
         db('bookings').count({ c: '*' }).first(),
       ]),
       db.raw('SHOW statement_timeout'),
-      db('showtimes').where({ status: 'on_sale' }).where('starts_at', '>', db.raw('clock_timestamp()')).first('id', 'movie_id'),
-      db('users').where({ role: 'admin' }).first('id', 'authorization_version'),
-      db('users').where({ role: 'customer' }).first('id', 'authorization_version'),
     ]);
 
-    const signToken = async (user, role) => {
-      if (!user) return null;
-      const secret = new TextEncoder().encode(jwtSecret);
-      return new SignJWT({ sub: user.id, role, authVersion: Number(user.authorization_version ?? 0) })
-        .setProtectedHeader({ alg: 'HS256' })
-        .setIssuedAt()
-        .setExpirationTime('10m')
-        .sign(secret);
-    };
+    const adminToken = await createBenchmarkAccessToken(fixtures.admin, 'admin', jwtSecret);
+    const customerToken = await createBenchmarkAccessToken(fixtures.customer, 'customer', jwtSecret);
 
-    const adminToken = await signToken(sampleAdmin, 'admin');
-    const customerToken = await signToken(sampleCustomer, 'customer');
-
-    const endpoints = [];
-    endpoints.push(await measureEndpoint(baseUrl, '/api/v1/movies?page=1&limit=10', {
-      headers: { 'Accept-Encoding': 'gzip' },
-      targetMs: 200,
-    }));
-    endpoints.push(await measureEndpoint(baseUrl, '/api/v1/showtimes?status=on_sale&page=1&limit=20', {
-      headers: { 'Accept-Encoding': 'gzip' },
-      targetMs: 200,
-    }));
-    endpoints.push(await measureEndpoint(baseUrl, '/api/v1/cinemas?page=1&limit=10', {
-      headers: { 'Accept-Encoding': 'gzip' },
-      targetMs: 200,
-    }));
-    if (adminToken) {
-      endpoints.push(await measureEndpoint(baseUrl, '/api/v1/admin/bookings?page=1&limit=20', {
+    const endpoints = [
+      await measureEndpoint(baseUrl, '/api/v1/movies?page=1&limit=10', {
+        headers: { 'Accept-Encoding': 'gzip' },
+        targetMs: 200,
+        warmups,
+        samples,
+      }),
+      await measureEndpoint(baseUrl, '/api/v1/showtimes?status=on_sale&page=1&limit=20', {
+        headers: { 'Accept-Encoding': 'gzip' },
+        targetMs: 200,
+        warmups,
+        samples,
+      }),
+      await measureEndpoint(baseUrl, '/api/v1/cinemas?page=1&limit=10', {
+        headers: { 'Accept-Encoding': 'gzip' },
+        targetMs: 200,
+        warmups,
+        samples,
+      }),
+      await measureEndpoint(baseUrl, '/api/v1/admin/bookings?page=1&limit=20', {
         headers: { Authorization: `Bearer ${adminToken}`, 'Accept-Encoding': 'gzip' },
         targetMs: 200,
-      }));
-    }
-    if (customerToken) {
-      endpoints.push(await measureEndpoint(baseUrl, '/api/v1/bookings/me?page=1&limit=10', {
+        warmups,
+        samples,
+      }),
+      await measureEndpoint(baseUrl, '/api/v1/bookings/me?page=1&limit=10', {
         headers: { Authorization: `Bearer ${customerToken}`, 'Accept-Encoding': 'gzip' },
         targetMs: 200,
-      }));
-    }
-    if (sampleShowtime?.id) {
-      endpoints.push(await measureEndpoint(baseUrl, `/api/v1/showtimes/${sampleShowtime.id}/seats`, {
+        warmups,
+        samples,
+      }),
+      await measureEndpoint(baseUrl, `/api/v1/showtimes/${fixtures.showtime.id}/seats`, {
         headers: { 'Accept-Encoding': 'gzip' },
         targetMs: 100,
-      }));
-    }
+        warmups,
+        samples,
+      }),
+    ];
 
     const explainPlans = {};
     const explainQueries = [
       ['movies_list', 'SELECT * FROM movies WHERE status = ? ORDER BY created_at DESC LIMIT 10', ['now_showing']],
       ['showtimes_on_sale', 'SELECT * FROM showtimes WHERE status = ? ORDER BY starts_at ASC LIMIT 20', ['on_sale']],
-      ['bookings_by_showtime', 'SELECT id, status FROM bookings WHERE showtime_id = ? LIMIT 20', [sampleShowtime?.id || '00000000-0000-4000-8000-000000000000']],
-      ['seat_map_by_showtime', 'SELECT s.id, ss.status FROM showtime_seats ss JOIN seats s ON s.id = ss.seat_id WHERE ss.showtime_id = ?', [sampleShowtime?.id || '00000000-0000-4000-8000-000000000000']],
+      ['bookings_by_showtime', 'SELECT id, status FROM bookings WHERE showtime_id = ? LIMIT 20', [fixtures.showtime.id]],
+      ['seat_map_by_showtime', 'SELECT s.id, ss.status FROM showtime_seats ss JOIN seats s ON s.id = ss.seat_id WHERE ss.showtime_id = ?', [fixtures.showtime.id]],
     ];
     for (const [name, sql, bindings] of explainQueries) {
       const { rows } = await db.raw(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${sql}`, bindings);
       const plan = rows?.[0]?.['QUERY PLAN']?.[0];
+      const scanned = collectExplainIndexes(plan?.Plan);
       explainPlans[name] = {
         planningTimeMs: plan?.['Planning Time'],
         executionTimeMs: plan?.['Execution Time'],
-        nodeType: plan?.Plan?.['Node Type'],
-        indexName: plan?.Plan?.['Index Name'] || null,
+        rootNodeType: plan?.Plan?.['Node Type'] || null,
+        nodeTypes: scanned.nodeTypes,
+        indexNames: scanned.indexNames,
       };
     }
 
@@ -178,7 +380,7 @@ async function main() {
       },
       endpoints,
       explainPlans,
-      allPassed: endpoints.every((e) => e.pass && e.status === 200),
+      allPassed: endpoints.length === 6 && endpoints.every((e) => e.pass && e.status === 200),
     };
 
     const json = JSON.stringify(report, null, 2);
@@ -191,14 +393,17 @@ async function main() {
       process.exitCode = 1;
     }
   } finally {
+    await cleanupBenchmarkFixtures(db, fixtures?.created).catch(() => {});
     await new Promise((resolve) => server.close(resolve));
     await db.destroy();
   }
 }
 
-main()
-  .then(() => process.exit(process.exitCode || 0))
-  .catch((error) => {
-    console.error(error?.message || 'Benchmark failed');
-    process.exit(1);
-  });
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main()
+    .then(() => process.exit(process.exitCode || 0))
+    .catch((error) => {
+      console.error(error?.message || 'Benchmark failed');
+      process.exit(1);
+    });
+}

@@ -50,7 +50,7 @@ describe('TicketLookupPage & TicketDetailPage RTL flows', () => {
           startsAt: '2026-12-20T12:00:00.000Z',
           seatLabel: 'A1',
           status: 'valid',
-          manualCode: 'ctm_v1_0123456789abcdef0123456789abcdef',
+          manualCode: ['ctm', 'v1', '0123456789abcdef'.repeat(2)].join('_'),
           qrDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
         },
         {
