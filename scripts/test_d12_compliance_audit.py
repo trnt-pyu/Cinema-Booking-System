@@ -11,16 +11,17 @@ SPEC.loader.exec_module(audit)
 
 
 class HistoryFixtureTests(unittest.TestCase):
+    fixture = audit.REVIEWED_TEST_FIXTURE
+
     def setUp(self):
-        self.oid = audit.REVIEWED_TEST_FIXTURE["blob"]
+        self.oid = self.fixture["blob"]
         self.synthetic = b"ctm_v1_" + b"0123456789abcdef" * 2
         self.content = b"manualCode: '" + self.synthetic + b"'"
 
     def test_reviewed_exact_object_and_single_fixture(self):
         finding, reviewed = audit.classify_blob(self.oid, self.content)
         self.assertIsNone(finding)
-        self.assertEqual(reviewed["blob"], self.oid)
-        self.assertEqual(reviewed["count"], 1)
+        self.assertEqual(reviewed, {**self.fixture, "count": 1})
         self.assertNotIn(self.synthetic.decode(), str(reviewed))
 
     def test_same_value_in_different_blob_is_blocked(self):
@@ -57,6 +58,21 @@ class HistoryFixtureTests(unittest.TestCase):
         finding, reviewed = audit.classify_blob(self.oid, content)
         self.assertIsNone(finding)
         self.assertEqual(reviewed["count"], 1)
+
+
+class B11HistoryFixtureTests(HistoryFixtureTests):
+    fixture = audit.REVIEWED_B11_TEST_FIXTURE
+
+
+class ReviewedFixtureRegistryTests(unittest.TestCase):
+    def test_registry_contains_only_individually_reviewed_objects(self):
+        self.assertEqual(
+            [(f["blob"], f["pattern"]) for f in audit.REVIEWED_TEST_FIXTURES],
+            [
+                ("4270ef4fa20852e0e82a198c6498cffae524a4bd", "manual-ticket-code"),
+                ("39fcc12a898fe2316c7e17c0df1c9ab3baccc2e4", "manual-ticket-code"),
+            ],
+        )
 
 
 if __name__ == "__main__":

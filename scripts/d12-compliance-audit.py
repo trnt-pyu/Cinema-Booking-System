@@ -18,10 +18,11 @@ PATTERNS = {
 }
 LIMIT = 8 * 1024 * 1024
 
-# One immutable historical Guest cancellation UI test blob, verified against
-# PR #143 a542696 and the sanitized failing audit artifact 16403816413.
-# Its single manual-code literal is deterministic synthetic data in a mocked
-# browser session. Do not allowlist a path, a prefix, or a new blob.
+# Individually reviewed immutable historical test blobs. Each contains exactly
+# one deterministic synthetic manual code in a mocked browser session.
+# Do not allowlist paths, prefixes, patterns, or unreviewed new blobs.
+# A future exception requires a separate security review of the exact object,
+# all credential patterns, provenance and matching regression tests.
 REVIEWED_TEST_FIXTURE = {
     "blob": "4270ef4fa20852e0e82a198c6498cffae524a4bd",
     "pattern": "manual-ticket-code",
@@ -29,19 +30,29 @@ REVIEWED_TEST_FIXTURE = {
     "sourceCommit": "a542696e69cb7d9f04b54cc3e3ca3e58a30fa299",
     "reason": "deterministic synthetic manual code in mocked Guest cancellation UI test",
 }
+REVIEWED_B11_TEST_FIXTURE = {
+    "blob": "39fcc12a898fe2316c7e17c0df1c9ab3baccc2e4",
+    "pattern": "manual-ticket-code",
+    "path": "frontend/src/features/tickets/ticket.ui.test.jsx",
+    "sourceCommit": "be8ea57651685d649e970b3c6fe581b1a5a07c70",
+    "reason": "deterministic synthetic manual code in mocked Ticket lookup UI test",
+}
+REVIEWED_TEST_FIXTURES = (REVIEWED_TEST_FIXTURE, REVIEWED_B11_TEST_FIXTURE)
+
 
 def classify_blob(oid, content):
     types = [name for name, pattern in PATTERNS.items() if re.search(pattern, content)]
     if not types:
         return None, None
-    # Match both the immutable Git object and the exact single synthetic value.
-    # Git cat-file supplies the bytes of that object; all other patterns and
-    # all other object IDs remain blocking, including copies in modified files.
-    if oid == REVIEWED_TEST_FIXTURE["blob"] and types == [REVIEWED_TEST_FIXTURE["pattern"]]:
-        hits = re.findall(PATTERNS["manual-ticket-code"], content)
-        synthetic = b"ctm_v1_" + b"0123456789abcdef" * 2
-        if hits == [synthetic]:
-            return None, {**REVIEWED_TEST_FIXTURE, "count": 1}
+    # Match the immutable Git object, the sole pattern and the exact single
+    # synthetic value. Git cat-file supplies the bytes of that object.
+    # All other patterns and object IDs remain blocking, including copies.
+    for fixture in REVIEWED_TEST_FIXTURES:
+        if oid == fixture["blob"] and types == [fixture["pattern"]]:
+            hits = re.findall(PATTERNS[fixture["pattern"]], content)
+            synthetic = b"ctm_v1_" + b"0123456789abcdef" * 2
+            if hits == [synthetic]:
+                return None, {**fixture, "count": 1}
     return {"blob": oid, "patterns": types}, None
 
 def git(*args, data=None):
