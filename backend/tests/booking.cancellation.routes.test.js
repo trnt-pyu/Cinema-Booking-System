@@ -110,4 +110,30 @@ describe('C-10 cancellation route', () => {
     expect(second.headers['cache-control']).toBe('no-store');
     expect(second.headers['retry-after']).toBeDefined();
   });
+
+  it('limits malformed cancellation requests before JSON parsing', async () => {
+    const limited = createApp({ securityOptions: { cancellation: { limit: 1, windowMs: 60000 } } });
+    const first = await request(limited).post(`/api/v1/bookings/${bookingId}/cancel`)
+      .set('Content-Type', 'application/json').send('{');
+    const second = await request(limited).post(`/api/v1/bookings/${bookingId}/cancel`)
+      .set('Content-Type', 'application/json').send('{');
+    expect(first.status).toBe(400);
+    expect(second.status).toBe(429);
+    expect(second.headers['cache-control']).toBe('no-store');
+  });
+
+  it('returns cancellation unavailable for invalid notifier configuration', async () => {
+    vi.stubEnv('NOTIFICATION_SERVICE_URL', 'http://invalid.example.test');
+    try {
+      const response = await request(app)
+        .post(`/api/v1/bookings/${bookingId}/cancel`)
+        .set('Authorization', bearer({ userId: customerId, role: 'customer' }))
+        .send({});
+      expect(response.status).toBe(503);
+      expect(response.body.error.code).toBe('CANCELLATION_UNAVAILABLE');
+      expect(processor).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

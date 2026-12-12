@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
+import yaml from 'js-yaml';
 import { createApp } from '../src/app.js';
+import { createPaymentApp } from '../src/payment-app.js';
 
 // Every Core Service operation in docs/openapi.yaml must reach a real route. An operation that
 // falls through to the 404 "endpoint not found" handler means the contract and the code disagree.
@@ -48,6 +50,29 @@ describe('OpenAPI contract against the Core Service routes', () => {
   it('reads the operations from the spec', () => {
     expect(spec.length).toBeGreaterThan(40);
     expect(spec).toContainEqual({ method: 'post', path: '/api/v1/auth/login' });
+    expect(spec).toContainEqual({ method: 'post', path: '/api/v1/bookings/{id}/cancel' });
+  });
+
+  describe('OpenAPI C-10 Payment ownership contract', () => {
+    it('documents both internal operations and serves them behind authentication', async () => {
+      const spec = yaml.load(SPEC);
+      const app = createPaymentApp({ internalApiKey: 'payment-cancellation-test-key-at-least-32-bytes' });
+      for (const [operation, path] of Object.entries({
+        reserve: '/internal/v1/payments/cancellation-reservations',
+        refund: '/internal/v1/payments/cancellation-refunds',
+      })) {
+        const definition = spec.paths[path]?.post;
+        expect(definition).toBeDefined();
+        expect(spec['x-c10-ownership'].operations[operation].path).toBe(path);
+        expect(definition.responses['200']).toBeDefined();
+        expect(definition.responses['202']).toBeDefined();
+        const response = await request(app).post(path).send({});
+        expect(response.status).toBe(401);
+        expect(response.headers['cache-control']).toBe('no-store');
+      }
+      expect(spec['x-c10-ownership'].operations.refund.request.required)
+        .toEqual(expect.arrayContaining(['bookingId', 'intentId', 'paymentId', 'amountVnd', 'reservationVersion']));
+    });
   });
 
   it('serves every documented operation except the listed gaps', async () => {

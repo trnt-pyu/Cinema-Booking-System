@@ -218,11 +218,20 @@ export async function cancelBookingHandler(req, res) {
     }
     req.app.set('paymentRefundClient', refundClient);
   }
-  const notifier = req.app.get('cancellationNotifier')
-    || createCancellationNotifier({
-      businessNotifications: req.app.locals.businessNotifications,
-      requestId: outboundRequestIdHeaders(req)['X-Request-Id'],
-    });
+  let notifier = req.app.get('cancellationNotifier');
+  if (!notifier) {
+    try {
+      notifier = createCancellationNotifier({
+        businessNotifications: req.app.locals.businessNotifications,
+        requestId: outboundRequestIdHeaders(req)['X-Request-Id'],
+      });
+    } catch (error) {
+      logUnexpectedBookingError('BOOKING_CANCELLATION_NOTIFIER_CONFIG_ERROR', error, req);
+      return res.status(503).json({
+        error: { code: 'CANCELLATION_UNAVAILABLE', message: 'Dịch vụ thông báo hủy chưa được cấu hình.', details: null },
+      });
+    }
+  }
 
   const input = {
     bookingId: parsedId.data.id,

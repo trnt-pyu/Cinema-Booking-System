@@ -67,6 +67,7 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   app.post('/api/v1/auth/forgot-password', createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000, ...securityOptions.forgotPassword }));
   app.post('/api/v1/auth/reset-password', createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, ...securityOptions.resetPassword }));
   app.post('/api/v1/bookings', createRateLimiter({ limit: 20, windowMs: 60000, ...securityOptions.booking }));
+  app.post('/api/v1/bookings/:id/cancel', createRateLimiter({ limit: 20, windowMs: 60000, ...securityOptions.cancellation }));
   // C-06 must preserve exact signed bytes before the global JSON parser.
   app.use('/internal/v1', captureRouterErrors(paymentConfirmationRouter, '/internal/v1'));
   app.use(express.json({ limit: '100kb' }));
@@ -112,7 +113,7 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   api.use(captureRouterErrors(cinemaRouter, '/api/v1'));
   api.use(captureRouterErrors(movieRouter, '/api/v1'));
   api.use(captureRouterErrors(showtimeRouter, '/api/v1'));
-  api.use(captureRouterErrors(createCancellationRouter(), '/api/v1'));
+  api.use(captureRouterErrors(createCancellationRouter(securityOptions.cancellation), '/api/v1'));
   api.use(captureRouterErrors(bookingRouter, '/api/v1'));
   api.use(captureRouterErrors(ticketRouter, '/api/v1'));
   api.use(captureRouterErrors(reportRouter, '/api/v1'));
