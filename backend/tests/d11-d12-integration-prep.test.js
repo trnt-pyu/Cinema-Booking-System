@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createNotificationWorkTracker, createNotificationShutdown } from '../src/modules/notification/notification-work.js';
+import { createNotificationWorkTracker, createNotificationShutdown, createNotificationLifecycle } from '../src/modules/notification/notification-work.js';
 import { verifyRestrictedRuntime } from '../src/config/db-runtime-role.js';
 
 function deferred() {
@@ -62,10 +62,48 @@ describe('D11 actual work admission and shutdown', () => {
   });
 });
 
+describe('D11 startup and signal ordering',()=>{
+  it('does not allocate or listen if stop precedes startup',async()=>{
+    const start=vi.fn(), shutdown=vi.fn();
+    const lifecycle=createNotificationLifecycle({start,shutdown});
+    const stopped=lifecycle.stop();
+    expect(lifecycle.stop()).toBe(stopped);
+    await lifecycle.run(); await stopped;
+    expect(start).not.toHaveBeenCalled(); expect(shutdown).toHaveBeenCalledTimes(1);
+  });
+  it('waits for an in-flight startup probe and never listens after stop',async()=>{
+    const gate=deferred(), entered=deferred(), listen=vi.fn(), shutdown=vi.fn();
+    const lifecycle=createNotificationLifecycle({
+      async start(isStopping){entered.resolve();await gate.promise;if(!isStopping())listen();},
+      shutdown,
+    });
+    const started=lifecycle.run();
+    expect(lifecycle.run()).toBe(started);
+    await entered.promise;
+    const stopped=lifecycle.stop();
+    expect(lifecycle.stop()).toBe(stopped);
+    expect(shutdown).not.toHaveBeenCalled();
+    gate.resolve(); await started; await stopped;
+    expect(listen).not.toHaveBeenCalled();expect(shutdown).toHaveBeenCalledTimes(1);
+  });
+  it('cleans partial startup resources after probe failure while retaining startup rejection',async()=>{
+    const gate=deferred(), entered=deferred(), shutdown=vi.fn();
+    const lifecycle=createNotificationLifecycle({async start(){entered.resolve();await gate.promise;},shutdown});
+    const started=lifecycle.run();
+    const rejected=expect(started).rejects.toThrow('probe failed');
+    await entered.promise;
+    const stopped=lifecycle.stop();
+    gate.reject(new Error('probe failed'));
+    await rejected; await stopped;
+    expect(shutdown).toHaveBeenCalledTimes(1);
+  });
+});
+
 const role='d12_core_runtime';
 const valid={role,login:role,timeout_ms:10000,rolsuper:false,rolcreaterole:false,
   rolcreatedb:false,rolreplication:false,rolbypassrls:false,rolinherit:false,
-  no_membership:true,no_db_create:true,no_temp:true,no_schema_create:true};
+  rolcanlogin:true,no_membership:true,no_db_owner:true,no_schema_owner:true,no_relation_owner:true,
+  can_connect:true,can_use_schema:true,no_db_create:true,no_temp:true,no_schema_create:true};
 const connection = row => ({query:vi.fn(async()=>({rows:[row]}))});
 describe('D12 runtime connection preflight',()=>{
   it('accepts only the expected restricted identity and timeout',async()=>{
@@ -75,7 +113,9 @@ describe('D12 runtime connection preflight',()=>{
     {role:'d12_payment_runtime'},{login:'d12_migrator'},{timeout_ms:0},
     {rolsuper:true},{rolcreaterole:true},{rolcreatedb:true},{rolreplication:true},
     {rolbypassrls:true},{rolinherit:true},{no_membership:false},{no_db_create:false},
-    {no_temp:false},{no_schema_create:false},{rolsuper:undefined},
+    {no_temp:false},{no_schema_create:false},{rolsuper:undefined},{rolcanlogin:false},
+    {no_db_owner:false},{no_schema_owner:false},{no_relation_owner:false},
+    {can_connect:false},{can_use_schema:false},{no_relation_owner:undefined},
   ])('rejects unsafe or missing metadata %j',async patch=>{
     await expect(verifyRestrictedRuntime(connection({...valid,...patch}),role,10000)).rejects.toThrow('Restricted database identity rejected');
   });
@@ -83,6 +123,9 @@ describe('D12 runtime connection preflight',()=>{
     const c=connection(valid);
     await expect(verifyRestrictedRuntime(c,'d12_migrator',10000)).rejects.toThrow('Invalid restricted database role configuration');
     expect(c.query).not.toHaveBeenCalled();
+  });
+  it('rejects absent identity rows without exposing driver values',async()=>{
+    await expect(verifyRestrictedRuntime(connection(null),role,10000)).rejects.toThrow('Restricted database identity rejected');
   });
   it('sanitizes database errors',async()=>{
     const c={query:vi.fn(async()=>{throw new Error('sensitive connection data');})};

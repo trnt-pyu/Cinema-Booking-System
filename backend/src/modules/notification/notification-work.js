@@ -47,3 +47,23 @@ export function createNotificationShutdown({ getServer, work, getTransport, getD
     return pending;
   };
 }
+
+// Register signal handlers before asynchronous startup. A stop during a DB/SMTP
+// probe waits for that probe to settle; startup observes the stop before listen.
+export function createNotificationLifecycle({ start, shutdown }) {
+  let stopping = false;
+  let startup, closing;
+  return Object.freeze({
+    run() {
+      if (!startup) startup = Promise.resolve().then(() => {
+        if (!stopping) return start(() => stopping);
+      });
+      return startup;
+    },
+    stop() {
+      stopping = true;
+      if (!closing) closing = Promise.resolve(startup).catch(() => {}).then(shutdown);
+      return closing;
+    },
+  });
+}

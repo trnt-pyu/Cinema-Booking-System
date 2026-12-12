@@ -14,7 +14,13 @@ export async function verifyRestrictedRuntime(connection, role, timeoutMs) {
     const result = await connection.query(`
       SELECT current_user AS role, session_user AS login,
         r.rolsuper, r.rolcreaterole, r.rolcreatedb, r.rolreplication, r.rolbypassrls, r.rolinherit,
+        r.rolcanlogin,
         NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member = r.oid) AS no_membership,
+        NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = current_database() AND datdba = r.oid) AS no_db_owner,
+        NOT EXISTS (SELECT 1 FROM pg_namespace WHERE nspowner = r.oid) AS no_schema_owner,
+        NOT EXISTS (SELECT 1 FROM pg_class WHERE relowner = r.oid) AS no_relation_owner,
+        has_database_privilege(current_user, current_database(), 'CONNECT') AS can_connect,
+        has_schema_privilege(current_user, 'public', 'USAGE') AS can_use_schema,
         NOT has_database_privilege(current_user, current_database(), 'CREATE') AS no_db_create,
         NOT has_database_privilege(current_user, current_database(), 'TEMP') AS no_temp,
         NOT has_schema_privilege(current_user, 'public', 'CREATE') AS no_schema_create,
@@ -27,8 +33,9 @@ export async function verifyRestrictedRuntime(connection, role, timeoutMs) {
     throw new Error('Restricted database identity could not be verified');
   }
   const disabled = ['rolsuper','rolcreaterole','rolcreatedb','rolreplication','rolbypassrls','rolinherit'];
-  const required = ['no_membership','no_db_create','no_temp','no_schema_create'];
-  if (row.role !== role || row.login !== role || row.timeout_ms !== timeoutMs ||
+  const required = ['rolcanlogin','no_membership','no_db_owner','no_schema_owner','no_relation_owner',
+    'can_connect','can_use_schema','no_db_create','no_temp','no_schema_create'];
+  if (!row || row.role !== role || row.login !== role || row.timeout_ms !== timeoutMs ||
       disabled.some(key => row[key] !== false) || required.some(key => row[key] !== true)) {
     throw new Error('Restricted database identity rejected');
   }

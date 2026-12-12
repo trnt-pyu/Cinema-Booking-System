@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { generateKeyPairSync, randomUUID, randomBytes } from 'node:crypto';
+import { Buffer } from 'node:buffer';
+import { verifySignedEvent } from '../../src/security/internal-security.js';
 import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Writable } from 'node:stream';
@@ -193,6 +195,31 @@ test('D11 actual HTTP, PostgreSQL receipts and Mailpit delivery',{timeout:120000
     assert.equal(await rotated.reserve(newEvent),'sent');
     assert.equal(await store.reserve(newEvent),'conflict');
     assert.equal((await mailbox()).length,4);
+  });
+  await t.test('persisted processing receipt after restart is quarantined, including previous-key replay',async()=>{
+    const id=randomUUID(),body=JSON.stringify(data()),timestamp=Math.floor(Date.now()/1000).toString();
+    const signature=signInternalRequest({body,eventId:id,timestamp,method:'POST',path,source:'core-service'},hmacSecret);
+    const event=verifySignedEvent({secret:hmacSecret,source:'core-service',eventId:id,timestamp,signature,method:'POST',path,rawBody:Buffer.from(body)});
+    // Model a process that reserved successfully but disappeared before settlement.
+    assert.equal(await store.reserve(event),'new');
+    const before=await db('notification_receipts').where({event_id:id}).first();
+    assert.equal(before.status,'processing');
+    const rotated=createNotificationReceiptStore(db,secret(),{previousSecret:receiptSecret});
+    let sends=0;
+    const restarted=await start(createNotificationApp({identity,apiKey,hmacSecret,store:rotated,
+      transport:{async send(){sends++;return {accepted:true}}},toPng:QRCode.toBuffer,logger}));
+    try{
+      for(let attempt=0;attempt<2;attempt++){
+        const response=await signed(restarted.origin,body,{eventId:id});
+        assert.equal(response.status,503);assert.equal(response.code,'NOTIFICATION_DELIVERY_UNCONFIRMED');
+      }
+      assert.equal((await signed(restarted.origin,JSON.stringify({...JSON.parse(body),verificationCode:'999999'}),{eventId:id})).status,409);
+      const after=await db('notification_receipts').where({event_id:id}).first();
+      assert.equal(sends,0);assert.equal(after.status,'processing');
+      assert.equal(after.fingerprint,before.fingerprint);
+      assert.equal(after.updated_at.getTime(),before.updated_at.getTime());
+      assert.equal((await mailbox()).length,4);
+    }finally{await restarted.close()}
   });
   await t.test('forced HTTP disconnect drains admitted work before closing actual receipt pool',{timeout:15000},async()=>{
     const gate=Promise.withResolvers(),entered=Promise.withResolvers(),forced=Promise.withResolvers();
