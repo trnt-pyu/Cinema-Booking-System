@@ -37,13 +37,13 @@ export function TicketDetailPage() {
             {t.qrDataUrl ? (
               <div className="flex flex-col items-center gap-2 border-t pt-4">
                 <img src={t.qrDataUrl} alt={`Mã QR cho ghế ${t.seatLabel}`} width="240" height="240" />
-                <span className="text-xs text-slate-500">Xuất trình mã QR tại rạp</span>
+                <span className="text-xs text-slate-600">Xuất trình mã QR tại rạp</span>
               </div>
             ) : <p className="text-amber-700 text-sm">Không có QR khả dụng cho vé này.</p>}
           </article>
         ))}
       </div>
-      <p className="text-sm text-slate-500">Vì lý do bảo mật, mã QR và mã nhập tay chỉ được giữ trong bộ nhớ trang này. Khi tải lại trang, bạn cần tra cứu và xác minh lại.</p>
+      <p className="text-sm text-slate-600">Vì lý do bảo mật, mã QR và mã nhập tay chỉ được giữ trong bộ nhớ trang này. Khi tải lại trang, bạn cần tra cứu và xác minh lại.</p>
       <Link to="/tickets" className="text-blue-700 underline">Tra cứu vé khác</Link>
     </section>
   );

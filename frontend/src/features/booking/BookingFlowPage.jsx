@@ -580,7 +580,7 @@ export function BookingFlowPage() {
         <ol className="flex items-center gap-2 text-xs font-semibold" aria-label="Tiến trình đặt vé">
           {['Ghế', 'Checkout', 'Thanh toán'].map((label, index) => {
             const active = ['seats', 'checkout', 'payment'].indexOf(state.step);
-            return <li key={label} className={`flex items-center gap-2 ${index <= active ? 'text-blue-700' : 'text-slate-400'}`}><span className={`grid h-6 w-6 place-items-center rounded-full ${index <= active ? 'bg-blue-100' : 'bg-slate-100'}`}>{index + 1}</span>{label}{index < 2 && <span className="text-slate-300">›</span>}</li>;
+            return <li key={label} className={`flex items-center gap-2 ${index <= active ? 'text-blue-700' : 'text-slate-600'}`}><span className={`grid h-6 w-6 place-items-center rounded-full ${index <= active ? 'bg-blue-100' : 'bg-slate-100 text-slate-700'}`}>{index + 1}</span>{label}{index < 2 && <span className="text-slate-500" aria-hidden="true">›</span>}</li>;
           })}
         </ol>
       </div>
