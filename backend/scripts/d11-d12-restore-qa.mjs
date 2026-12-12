@@ -51,7 +51,7 @@ try{
           FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
           WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f','S','i','I')
         UNION ALL
-        SELECT jsonb_build_array('constraint',c.relname,k.conname,pg_get_constraintdef(k.oid))::text
+        SELECT jsonb_build_array('constraint',c.relname,k.conname,pg_get_constraintdef(k.oid),k.contype,k.convalidated,k.condeferrable,k.condeferred)::text
           FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'
         UNION ALL
         SELECT jsonb_build_array('column',c.relname,a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull,pg_get_expr(d.adbin,d.adrelid))::text
@@ -96,7 +96,27 @@ try{
   stage='compare';
   const after=snapshot(profile.target);
   // Report only mismatch categories/counts, not raw data, digests or catalog definitions.
-  const facts=value=>value===null?[]:JSON.parse(value).map(row=>JSON.parse(row));
+  // pg_dump/pg_restore can distribute a varchar-array -> text-array cast to
+  // each element. Canonicalize ONLY this exact CHECK shape and simple literals.
+  // Preserve the column, operator, literal values/order, and all other facts.
+  function normalizeConstraint(definition){
+    const source=/^CHECK \(\(\(([a-z][a-z0-9_]*)\)::text = ANY \(\(ARRAY\[('(?:[a-zA-Z0-9_-]+)'::character varying(?:, '[a-zA-Z0-9_-]+'::character varying)*)\]\)::text\[\]\)\)\)$/;
+    const match=source.exec(definition);
+    if(!match)return definition;
+    const values=match[2].split(', ').map(literal=>'('+literal+')::text').join(', ');
+    return 'CHECK ((('+match[1]+')::text = ANY (ARRAY['+values+'])))';
+  }
+  const castArray="CHECK (((status)::text = ANY ((ARRAY['sent'::character varying, 'unknown'::character varying])::text[])))";
+  const castElements="CHECK (((status)::text = ANY (ARRAY[('sent'::character varying)::text, ('unknown'::character varying)::text])))";
+  assert.equal(normalizeConstraint(castArray),castElements,'Known equivalent PostgreSQL cast rendering');
+  assert.notEqual(normalizeConstraint(castArray.replace("'unknown'","'processing'")),castElements);
+  assert.notEqual(normalizeConstraint(castArray.replace('status','role')),castElements);
+  assert.notEqual(normalizeConstraint(castArray.replace(' = ANY ',' <> ANY ')),castElements);
+  const facts=value=>value===null?[]:JSON.parse(value).map(row=>{
+    const fact=JSON.parse(row);
+    if(fact[0]==='constraint')fact[3]=normalizeConstraint(fact[3]);
+    return fact;
+  });
   const compare=(label,left,right)=>{
     const data=JSON.stringify(left.data)===JSON.stringify(right.data);
     const categories=value=>{
