@@ -50,6 +50,8 @@ async function verifyPassword(password, storedHash) {
 // double work and no cached failure. Its plaintext belongs to no account and an unknown email never gets a session.
 // shortcut: this narrows the timing gap, it does not make timing constant; the benchmark is in-process only.
 const MISSING_USER_PASSWORD_HASH = 'scrypt$a16d0c5e1b7f4a3c9d2e6f8a0b1c3d5e$09bc9366898e6b4fd3fe91d6c061f3b6ea3cfbf3b26cdd735f9e43c902646d59d4e7385f179281100664abb61165d194f205bdf2503ca399dab96811a3f6f2ab';
+// #140: wrong codes are counted on the account's newest live code; this many voids it (user must request a new one).
+const MAX_VERIFICATION_ATTEMPTS = 5;
 
 async function createAccessToken(user, secret) {
   if (!secret) throw new Error('AUTH_JWT_SECRET is not configured');
@@ -286,13 +288,34 @@ export function createAuthService(database, options = {}) {
       const codeHash = hashVerificationCode(code, getVerificationPepper());
       const updated = await database.transaction(async (trx) => {
         const user = await trx('users').where({ email }).forUpdate().first('id', 'password_hash');
-        if (!user) return false;
+        if (!user) {
+          // Same single scrypt as a known email, so unknown and known emails cost the same (#163 review).
+          await verifyPassword(password, MISSING_USER_PASSWORD_HASH);
+          return false;
+        }
+        // The password comes first: only someone who knows it can spend attempts on the code (#140 review), so an
+        // outsider who only knows the email cannot void a pending code, e.g. of an unverified Staff account.
+        if (!(await verifyPassword(password, user.password_hash))) return false;
         const token = await trx('email_verification_tokens')
           .where({ user_id: user.id, code_hash: codeHash, used: false })
           .where('expires_at', '>', new Date())
           .orderBy('created_at', 'desc')
           .first();
-        if (!token || !(await verifyPassword(password, user.password_hash))) return false;
+        if (!token) {
+          // Counted under the user row lock taken above, so parallel guesses cannot skip the limit.
+          const newest = await trx('email_verification_tokens')
+            .where({ user_id: user.id, used: false })
+            .where('expires_at', '>', new Date())
+            .orderBy('created_at', 'desc')
+            .first('id');
+          if (newest) {
+            await trx('email_verification_tokens').where({ id: newest.id }).update({
+              failed_attempts: trx.raw('failed_attempts + 1'),
+              used: trx.raw('failed_attempts + 1 >= ?', [MAX_VERIFICATION_ATTEMPTS]),
+            });
+          }
+          return false;
+        }
         const count = await trx('email_verification_tokens')
           .where({ id: token.id, used: false })
           .update({ used: true });
