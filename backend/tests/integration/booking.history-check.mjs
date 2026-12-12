@@ -100,7 +100,12 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       'X-Internal-Source':'core-service','X-Internal-Event-Id':eventId,'X-Internal-Timestamp':timestamp,'X-Internal-Signature':signature,
       'X-Request-Id':requestId,'X-Request-Id-Proof':signRequestCorrelation(hmacSecret,signature,requestId)};
   }
-  const send=(body,headers)=>request(receiver).post(paymentHistoryPath).set(headers).send(body);
+  // Fetch sends the precise signed JSON bytes, without SuperAgent serialization.
+  const send=async(body,headers)=>{
+    const response=await fetch('http://127.0.0.1:'+paymentServer.address().port+paymentHistoryPath,
+      {method:'POST',headers,body,signal:AbortSignal.timeout(5000)});
+    return {status:response.status,headers:Object.fromEntries(response.headers),body:await response.json()};
+  };
   const sample=JSON.stringify({bookingIds:[sampleId]});
   const authCases=[
     [sample,{...envelope(sample),'X-Internal-Api-Key':'wrong'},401],
@@ -114,7 +119,8 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
     const rejected=await send(body,headers);assert.equal(rejected.status,status);assert.equal(rejected.headers['cache-control'],'no-store');
   }
   for(const payload of [{bookingIds:[]},{bookingIds:[sampleId,sampleId]},{bookingIds:Array.from({length:101},()=>randomUUID())},{bookingIds:[sampleId],userId:sampleId}]){
-    const body=JSON.stringify(payload);assert.equal((await send(body,envelope(body))).status,400);
+    const body=JSON.stringify(payload);const result=await send(body,envelope(body));
+    assert.equal(result.status,400,'signed invalid DTO: '+String(result.body?.error?.code));
   }
   const readOnlyHeaders=envelope(sample);
   for(let i=0;i<2;i++){
