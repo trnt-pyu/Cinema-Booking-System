@@ -119,12 +119,13 @@ working tree `af718a8` với harness trong diff `d4236d5`; mốc này ghi pre-st
 exit `0` trong `1191ms`, joint graceful shutdown exit `0` trong `695ms`, restart
 state trước recovery có outbox `processing`, và restart state sau recovery hoàn tất.
 
-Kết quả fresh rerun cuối cùng tại project cô lập `c10-drain-3c2ff571` đã thêm snapshot
-ngay sau joint exit `0` và trước `startCore()`: intent `completed`, outbox
-`completed`, reservation `refunded`, notification `sent`, `3` notification receipts,
-`1` cancellation mail, và `1` Ticket mail cho guest cùng `1` cho customer.
-Joint stop `749ms`; pre-stop `883ms`; stopped restart `346ms`. Đây là bằng chứng
-tách rõ drain khỏi recovery sau restart. Hạ project và volume sau khi chạy.
+Kết quả fresh rerun tại project cô lập `c10-drain-2956a495` được chạy đúng HEAD
+`bdf759e6c4fe9ac3252eb5a088851ed0fece4b8c` đã thêm snapshot ngay sau joint exit `0`
+và trước `startCore()`: intent `completed`, outbox `completed`, reservation `refunded`,
+notification `sent`, `3` notification receipts, `1` cancellation mail, và `1` Ticket
+mail cho guest cùng `1` cho customer. Joint stop `747ms`; pre-stop `427ms`; stopped
+restart `315ms`. Đây là bằng chứng tách rõ drain khỏi recovery sau restart.
+Hạ project và volume sau khi chạy.
 
 ```bash
 docker compose --project-name "$C10_COMPOSE_PROJECT" --env-file "$C10_COMPOSE_ENV_FILE" \
