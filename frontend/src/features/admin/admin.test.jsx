@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Suspense } from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
@@ -407,6 +407,72 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       expect(screen.getByTestId('revenue-date-chart')).toBeTruthy();
       await user.click(screen.getByRole('tab', { name: /Tỷ Lệ Lấp Đầy Theo Suất Chiếu/i }));
       expect(await screen.findByTestId('occupancy-cinema-chart')).toBeTruthy();
+    });
+
+    it('closes AdminMoviesPage delete modal and shows alert on 409 RESOURCE_IN_USE and displays pagination total', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
+        const method = (init.method || 'GET').toUpperCase();
+        if (String(url).includes('/movies/') && method === 'DELETE') {
+          return {
+            ok: false,
+            status: 409,
+            json: async () => ({
+              error: { code: 'RESOURCE_IN_USE', message: 'Phim đã có suất chiếu, không thể xóa.' },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            data: [{
+              id: '11111111-1111-4111-8111-111111111111',
+              title: 'Mai',
+              durationMinutes: 131,
+              status: 'now_showing',
+              format: '2D',
+              rating: 'T18',
+            }],
+            pagination: { page: 1, limit: 50, total: 42, totalPages: 1 },
+          }),
+        };
+      }));
+
+      const user = userEvent.setup();
+      renderDomWithProviders(<AdminMoviesPage />);
+      expect(await screen.findByText('42')).toBeTruthy();
+
+      await user.click(screen.getByRole('button', { name: 'Xóa' }));
+      const confirmDialog = await screen.findByRole('dialog');
+      await user.click(within(confirmDialog).getByRole('button', { name: 'Xóa Phim' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain('Phim đã có suất chiếu, không thể xóa.');
+    });
+
+    it('renders 0 VND seat prices without falling back to 90k/120k/220k on AdminPricesPage', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url) => ({
+        ok: true,
+        json: async () => ({
+          data: String(url).includes('status=draft') ? [{
+            id: 'st-free',
+            movieTitle: 'Suất Chiếu Miễn Phí',
+            cinemaName: 'CGV Vincom',
+            roomName: 'Phòng 1',
+            startsAt: '2026-12-20T12:00:00.000Z',
+            status: 'draft',
+            prices: [
+              { seatType: 'standard', amountVnd: 0 },
+              { seatType: 'vip', amountVnd: 0 },
+              { seatType: 'couple', amountVnd: 0 },
+            ],
+          }] : [],
+        }),
+      })));
+
+      renderDomWithProviders(<AdminPricesPage />);
+      const row = (await screen.findByText('Suất Chiếu Miễn Phí')).closest('tr');
+      expect(within(row).getAllByText(/^0\s*₫$/)).toHaveLength(3);
     });
   });
 });

@@ -397,4 +397,54 @@ describe('AdminCombosPage', () => {
       expect(fetchMock.mock.calls.some(([u]) => String(u).includes('q=T%E1%BA%A1m') && String(u).includes('isActive=false'))).toBe(true);
     });
   });
+
+  it('invalidates Checkout booking-products query cache when creating or updating a combo', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+    vi.stubGlobal('fetch', vi.fn(async (_url, init = {}) => {
+      const method = (init.method || 'GET').toUpperCase();
+      if (method === 'POST') {
+        return {
+          ok: true,
+          status: 201,
+          json: async () => ({
+            data: {
+              productId: 'ffffffff-ffff-4fff-8fff-fffffffffff9',
+              name: 'Combo Mới',
+              priceVnd: 65000,
+              isActive: true,
+              usedInBookings: 0,
+            },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ data: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } }) };
+    }));
+
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/admin/combos']}>
+          <Routes>
+            <Route path="/admin/combos" element={<AdminCombosPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText(/Chưa có combo nào/i);
+    await user.click(screen.getByRole('button', { name: /\+ Thêm Combo Mới/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Tên combo/i), 'Combo Mới');
+    const priceInput = within(dialog).getByLabelText(/Giá bán/i);
+    await user.clear(priceInput);
+    await user.type(priceInput, '65000');
+    await user.click(within(dialog).getByRole('button', { name: /Lưu Combo/i }));
+
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['booking-products'] });
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['products'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['admin-products'] });
+  });
 });

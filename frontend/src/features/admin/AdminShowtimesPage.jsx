@@ -46,7 +46,7 @@ export function AdminShowtimesPage() {
     queryFn: getCinemas,
   });
 
-  const { data: showtimes = [], isLoading, isError: showtimesFailed, error: showtimesError } = useQuery({
+  const { data: showtimes = [], isLoading, isError: showtimesFailed, error: showtimesError, refetch: refetchShowtimes } = useQuery({
     queryKey: ['admin-showtimes', effectiveCinemaId, selectedMovieId, statusFilter],
     queryFn: () =>
       getAdminShowtimes({
@@ -191,8 +191,15 @@ export function AdminShowtimesPage() {
   return (
     <div className="space-y-6" data-testid="admin-showtimes-page">
       {showtimesFailed && (
-        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
-          Không tải được suất chiếu từ API: {showtimesError?.message || 'Lỗi không xác định'}
+        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg flex flex-wrap items-center justify-between gap-2">
+          <span>Không tải được suất chiếu từ API: {showtimesError?.message || 'Lỗi không xác định'}</span>
+          <button
+            type="button"
+            onClick={() => refetchShowtimes()}
+            className="px-3 py-1 rounded-lg bg-red-700 text-white text-xs font-semibold hover:bg-red-800 transition"
+          >
+            Thử lại
+          </button>
         </div>
       )}
       {/* Toast Alert */}

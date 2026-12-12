@@ -24,7 +24,7 @@ export function AdminPricesPage() {
     setTimeout(() => setToast(null), 3000);
   };
 
-  const { data: showtimes = [], isLoading, isError: pricesFailed, error: pricesError } = useQuery({
+  const { data: showtimes = [], isLoading, isError: pricesFailed, error: pricesError, refetch: refetchPrices } = useQuery({
     queryKey: ['admin-showtimes-prices', effectiveCinemaId],
     queryFn: () => getAdminShowtimes({ cinemaId: effectiveCinemaId }),
     enabled: !managerMissingScope,
@@ -44,9 +44,9 @@ export function AdminPricesPage() {
   const handleOpenEdit = (st) => {
     setEditingShowtime(st);
     setErrorMsg('');
-    const std = st.prices?.find((p) => p.seatType === 'standard')?.amountVnd || 90000;
-    const vip = st.prices?.find((p) => p.seatType === 'vip')?.amountVnd || 120000;
-    const cpl = st.prices?.find((p) => p.seatType === 'couple')?.amountVnd || 220000;
+    const std = st.prices?.find((p) => p.seatType === 'standard')?.amountVnd ?? 90000;
+    const vip = st.prices?.find((p) => p.seatType === 'vip')?.amountVnd ?? 120000;
+    const cpl = st.prices?.find((p) => p.seatType === 'couple')?.amountVnd ?? 220000;
     setStandardPrice(std);
     setVipPrice(vip);
     setCouplePrice(cpl);
@@ -84,8 +84,15 @@ export function AdminPricesPage() {
   return (
     <div className="space-y-6" data-testid="admin-prices-page">
       {pricesFailed && (
-        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
-          Không tải được bảng giá từ API: {pricesError?.message || 'Lỗi không xác định'}
+        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg flex flex-wrap items-center justify-between gap-2">
+          <span>Không tải được bảng giá từ API: {pricesError?.message || 'Lỗi không xác định'}</span>
+          <button
+            type="button"
+            onClick={() => refetchPrices()}
+            className="px-3 py-1 rounded-lg bg-red-700 text-white text-xs font-semibold hover:bg-red-800 transition"
+          >
+            Thử lại
+          </button>
         </div>
       )}
       {/* Toast Alert */}
@@ -163,9 +170,9 @@ export function AdminPricesPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-800 font-medium">
                 {showtimes.map((st) => {
-                  const std = st.prices?.find((p) => p.seatType === 'standard')?.amountVnd || 90000;
-                  const vip = st.prices?.find((p) => p.seatType === 'vip')?.amountVnd || 120000;
-                  const cpl = st.prices?.find((p) => p.seatType === 'couple')?.amountVnd || 220000;
+                  const std = st.prices?.find((p) => p.seatType === 'standard')?.amountVnd ?? 90000;
+                  const vip = st.prices?.find((p) => p.seatType === 'vip')?.amountVnd ?? 120000;
+                  const cpl = st.prices?.find((p) => p.seatType === 'couple')?.amountVnd ?? 220000;
 
                   return (
                     <tr key={st.id} className="hover:bg-slate-50/70 transition">
