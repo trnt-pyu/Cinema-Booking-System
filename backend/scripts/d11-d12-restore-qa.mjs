@@ -95,9 +95,29 @@ try{
   exec(['pg_restore','--no-password','-U',profile.user,'--exit-on-error','--dbname='+profile.target],dump);
   stage='compare';
   const after=snapshot(profile.target);
-  // Use booleans to avoid assertion output exposing even synthetic rows/metadata.
-  assert.ok(JSON.stringify(before)===JSON.stringify(after),'Restored schema, data or ACL mismatch');
-  assert.ok(JSON.stringify(before)===JSON.stringify(snapshot(profile.source)),'Source changed during restore exercise');
+  // Report only mismatch categories/counts, not raw data, digests or catalog definitions.
+  const facts=value=>value===null?[]:JSON.parse(value).map(row=>JSON.parse(row));
+  const compare=(label,left,right)=>{
+    const data=JSON.stringify(left.data)===JSON.stringify(right.data);
+    const categories=value=>{
+      const out={};
+      for(const fact of facts(value)){
+        const type=fact[0];
+        (out[type]??=[]).push(JSON.stringify(fact));
+      }
+      for(const group of Object.values(out))group.sort();
+      return out;
+    };
+    const changed=(a,b)=>[...new Set([...Object.keys(a),...Object.keys(b)])].filter(key=>JSON.stringify(a[key]??[])!==JSON.stringify(b[key]??[]));
+    const schemaChanges=changed(categories(left.structure),categories(right.structure));
+    const aclChanges=changed(categories(left.acl),categories(right.acl));
+    if(!data||schemaChanges.length||aclChanges.length){
+      console.log(JSON.stringify({comparison:label,dataParity:data,schemaMismatchCategories:schemaChanges,aclMismatchCategories:aclChanges}));
+      throw new Error('Isolated restore parity mismatch');
+    }
+  };
+  compare('restored target',before,after);
+  compare('source unchanged',before,snapshot(profile.source));
   const report={scope:'disposable CI PostgreSQL 17 same-cluster logical restore',mode,tableCount:sourceTables.length,
     schemaParity:true,dataParity:true,roleAclParity:mode==='roles'?true:null,sourceUnchanged:true,
     rawDumpPublished:false,productionRestore:false,result:'PASS'};
