@@ -27,6 +27,9 @@ export function normalizeBooking(raw) {
     : [];
 
   return {
+    bookingId: text(booking?.bookingId),
+    usedTickets: count(booking?.tickets?.byStatus?.used),
+    cancelledTickets: count(booking?.tickets?.byStatus?.cancelled),
     referenceCode: text(booking?.referenceCode),
     status: text(booking?.status),
     totalAmountVnd: count(booking?.totalAmountVnd),

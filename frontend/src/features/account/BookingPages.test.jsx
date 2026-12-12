@@ -174,9 +174,9 @@ it('shows loading, generic error and retry without changing browser storage on l
   }
 });
 
-it('renders detail without ticket credentials, QR or a cancel action', async () => {
+it('renders detail without ticket credentials or QR and offers cancellation when eligible', async () => {
   const { container } = setup(detailPath, vi.fn().mockResolvedValue(detail({
-    ...booking, movieTitle: 'Phim A', holdExpiresAt: date, seats: ['A1'], qrDataUrl: 'secret-qr', ticketToken: 'secret-token',
+    ...booking, bookingId: 'booking-id', tickets: { byStatus: { used: 0, cancelled: 0 } }, movieTitle: 'Phim A', holdExpiresAt: date, seats: ['A1'], qrDataUrl: 'secret-qr', ticketToken: 'secret-token',
   })));
   expect(await screen.findByRole('heading', { name: 'ABC123' })).toBeTruthy();
   expect(screen.getByText('Phim A')).toBeTruthy();
@@ -187,7 +187,7 @@ it('renders detail without ticket credentials, QR or a cancel action', async () 
   expect(within(ticket).getByText('Chưa khả dụng')).toBeTruthy();
   expect(container.querySelector('img, svg, canvas')).toBeNull();
   expect(container.textContent).not.toMatch(/secret-qr|secret-token/);
-  expect(screen.queryByRole('button', { name: /hủy/i })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Hủy đặt vé' })).toBeTruthy();
 });
 
 it.each([detailPath, listPath + '?page=2&status=confirmed'])('offers a login link that returns to %s after a 401', async (path) => {
@@ -262,4 +262,101 @@ it.each([
   expect(screen.queryByRole('heading', { name: 'FIRST' })).toBeNull();
   await screen.findByRole('heading', { name: 'SECOND' });
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+const cancellable = { ...booking, bookingId: '33333333-3333-4333-8333-333333333333',
+  tickets: { count: 1, byStatus: { valid: 1, used: 0, cancelled: 0 } } };
+const cancelUrl = '/api/v1/bookings/33333333-3333-4333-8333-333333333333/cancel';
+const cancelResponse = (status, data) => ({ ok: true, status, json: async () => ({ data }) });
+const cancellationFailure = (status, code) => ({ ok: false, status, json: async () => ({ error: { code } }) });
+
+async function openCancellation(fetch) {
+  const context = setup(detailPath, fetch);
+  await context.user.click(await screen.findByRole('button', { name: 'Hủy đặt vé' }));
+  expect(screen.getByRole('dialog', { name: 'Xác nhận hủy đặt vé' })).toBeTruthy();
+  return context;
+}
+
+it.each([
+  ['confirmed with unused tickets', cancellable, 'customer', true],
+  ['pending', { ...cancellable, status: 'pending' }, 'customer', false],
+  ['cancelled', { ...cancellable, status: 'cancelled' }, 'customer', false],
+  ['used ticket', { ...cancellable, tickets: { byStatus: { used: 1, cancelled: 0 } } }, 'customer', false],
+  ['cancelled ticket', { ...cancellable, tickets: { byStatus: { used: 0, cancelled: 1 } } }, 'customer', false],
+  ['missing ticket status', { ...cancellable, tickets: undefined }, 'customer', false],
+  ['missing booking id', { ...cancellable, bookingId: undefined }, 'customer', false],
+  ['refund pending', { ...cancellable, confirmationStatus: 'refund_pending' }, 'customer', false],
+  ['refunded', { ...cancellable, payment: { status: 'refunded' } }, 'customer', false],
+  ['other role', cancellable, 'admin', false],
+])('shows cancellation eligibility for %s', async (_label, value, role, shown) => {
+  useAuth.mockReturnValue({ user: { id: 'first', role }, token: 'first-token' });
+  setup(detailPath, vi.fn().mockResolvedValue(detail(value)));
+  await screen.findByRole('heading', { name: 'ABC123' });
+  expect(Boolean(screen.queryByRole('button', { name: 'Hủy đặt vé' }))).toBe(shown);
+});
+
+it('confirms a 200 cancellation and refund with the customer token and refreshes booking', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(detail(cancellable))
+    .mockResolvedValueOnce(cancelResponse(200, { status: 'cancelled', paymentStatus: 'refunded' }))
+    .mockResolvedValueOnce(detail({ ...cancellable, status: 'cancelled' }));
+  const { user } = await openCancellation(fetch);
+  await user.click(button('Xác nhận hủy'));
+  expect(await screen.findByText('Đã hủy đặt vé và hoàn tiền.')).toBeTruthy();
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+  expect(fetch.mock.calls[1][0]).toBe(cancelUrl);
+  expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer first-token' } });
+  expect(screen.queryByRole('button', { name: 'Hủy đặt vé' })).toBeNull();
+});
+
+it('reports a 202 as pending and refreshes the server state without success wording', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(detail(cancellable))
+    .mockResolvedValueOnce(cancelResponse(202, { cancellationStatus: 'refund_pending' }))
+    .mockResolvedValueOnce(detail({ ...cancellable, confirmationStatus: 'refund_pending' }));
+  const { user } = await openCancellation(fetch);
+  await user.click(button('Xác nhận hủy'));
+  expect(await screen.findByText('Đã gửi yêu cầu hủy, đang chờ hoàn tiền.')).toBeTruthy();
+  expect(await screen.findByText('Hoàn tiền: Đang chờ hoàn tiền.')).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(screen.queryByText('Đã hủy đặt vé và hoàn tiền.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Hủy đặt vé' })).toBeNull();
+});
+
+it.each([
+  [422, 'CANCELLATION_TOO_CLOSE', 'Chỉ có thể hủy trước giờ chiếu ít nhất 120 phút.'],
+  [409, 'ALREADY_CANCELLED', 'Booking đã được hủy.'],
+  [409, 'TICKET_ALREADY_CHECKED_IN', 'Vé đã được sử dụng, không thể hủy.'],
+  [409, 'CANCELLATION_IN_PROGRESS', 'Yêu cầu hủy đang được xử lý. Vui lòng thử lại sau.'],
+  [422, 'REFUND_FAILED', 'Hoàn tiền bị từ chối. Booking vẫn còn hiệu lực.'],
+  [401, 'UNAUTHORIZED', 'Vui lòng đăng nhập lại để hủy đặt vé.'],
+  [403, 'INVALID_BOOKING_ACCESS', 'Bạn không có quyền hủy booking này.'],
+  [404, 'BOOKING_NOT_FOUND', 'Không tìm thấy đơn đặt vé.'],
+])('shows cancellation error %s %s without success', async (status, code, expected) => {
+  const fetch = vi.fn().mockResolvedValueOnce(detail(cancellable)).mockResolvedValueOnce(cancellationFailure(status, code));
+  const { user } = await openCancellation(fetch);
+  await user.click(button('Xác nhận hủy'));
+  expect((await screen.findByRole('alert')).textContent).toBe(expected);
+  expect(screen.queryByText('Đã hủy đặt vé và hoàn tiền.')).toBeNull();
+  expect(screen.queryByText('Đã gửi yêu cầu hủy, đang chờ hoàn tiền.')).toBeNull();
+});
+
+it('prevents duplicate submission while cancellation is in flight', async () => {
+  let finish;
+  const fetch = vi.fn().mockResolvedValueOnce(detail(cancellable))
+    .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+    .mockResolvedValueOnce(detail({ ...cancellable, status: 'cancelled' }));
+  const { user } = await openCancellation(fetch);
+  await user.dblClick(button('Xác nhận hủy'));
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(button('Đang xử lý...').disabled).toBe(true);
+  expect(button('Quay lại').disabled).toBe(true);
+  finish(cancelResponse(200, { status: 'cancelled', paymentStatus: 'refunded' }));
+  expect(await screen.findByText('Đã hủy đặt vé và hoàn tiền.')).toBeTruthy();
+});
+
+it('does not claim success for an unexpected successful response', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(detail(cancellable)).mockResolvedValueOnce(cancelResponse(200, {}));
+  const { user } = await openCancellation(fetch);
+  await user.click(button('Xác nhận hủy'));
+  expect((await screen.findByRole('alert')).textContent).toContain('Không thể xác định kết quả hủy');
+  expect(screen.queryByText('Đã hủy đặt vé và hoàn tiền.')).toBeNull();
 });
