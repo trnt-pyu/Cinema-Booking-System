@@ -1,0 +1,55 @@
+{
+  "sha": "59a31f3",
+  "measuredAt": "2026-12-12T12:17:07.153Z",
+  "route": "/",
+  "budgetKb": 250,
+  "budgetBytes": 256000,
+  "totalRawKb": 434.92,
+  "totalGzipKb": 136.25,
+  "totalGzipBytes": 139517,
+  "pass": true,
+  "chunks": [
+    {
+      "file": "assets/index-MQ4jqagB.js",
+      "rawBytes": 350018,
+      "rawKb": 341.81,
+      "gzipBytes": 107465,
+      "gzipKb": 104.95
+    },
+    {
+      "file": "assets/hooks-CfN0NJNf.js",
+      "rawBytes": 74325,
+      "rawKb": 72.58,
+      "gzipBytes": 24193,
+      "gzipKb": 23.63
+    },
+    {
+      "file": "assets/movie.api-DR_NkXU1.js",
+      "rawBytes": 11623,
+      "rawKb": 11.35,
+      "gzipBytes": 4020,
+      "gzipKb": 3.93
+    },
+    {
+      "file": "assets/jsx-runtime-C3cWAN_r.js",
+      "rawBytes": 8243,
+      "rawKb": 8.05,
+      "gzipBytes": 3115,
+      "gzipKb": 3.04
+    },
+    {
+      "file": "assets/rolldown-runtime-XKyaHtl9.js",
+      "rawBytes": 726,
+      "rawKb": 0.71,
+      "gzipBytes": 429,
+      "gzipKb": 0.42
+    },
+    {
+      "file": "assets/QueryClientProvider-Cbuvb-QH.js",
+      "rawBytes": 424,
+      "rawKb": 0.41,
+      "gzipBytes": 295,
+      "gzipKb": 0.29
+    }
+  ]
+}

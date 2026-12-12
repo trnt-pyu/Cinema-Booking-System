@@ -123,11 +123,12 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm run test:ci 2>&1 | tee ci-logs/frontend-unit.log
-      - name: Production build
+      - name: Production build and initial JS bundle budget (<=250KB gzip, B-11)
         run: |
           mkdir -p ci-logs
           set -o pipefail
           npm run build 2>&1 | tee ci-logs/frontend-build.log
+          node scripts/check-bundle-budget.mjs --out ci-logs/bundle-budget.json 2>&1 | tee ci-logs/frontend-bundle-budget.log
       - name: Upload frontend test logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
