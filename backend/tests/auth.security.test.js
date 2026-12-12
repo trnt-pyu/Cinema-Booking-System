@@ -7,7 +7,8 @@ import { Buffer } from 'node:buffer';
 import { authenticate, optionalAuthenticate, requireRole, verifyAccessToken } from '../src/middleware/auth.middleware.js';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../src/config/auth.js';
 import { TEST_JWT_SECRET } from './helpers/auth-token.js';
-import { authenticatePaymentStateless } from '../src/modules/payment/payment.auth.js';
+import { createApp } from '../src/app.js';
+import { createPaymentApp } from '../src/payment-app.js';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
 
 const key = (secret) => new TextEncoder().encode(secret);
@@ -103,18 +104,23 @@ describe('user JWT configuration', () => {
     }
   });
 
-  it('returns 503 for short configured keys in Core and Payment, even with an environment fallback', async () => {
+  it('returns 503 for short configured keys in the real Core and Payment apps, even with an environment fallback', async () => {
+    // The real apps (with their own rate limiters) are used, not ad-hoc routes: a short key must stop every protected route.
     vi.stubEnv('AUTH_JWT_SECRET', TEST_JWT_SECRET);
     try {
-    const app = express();
-    app.locals.jwtSecret = 'short';
-    app.get('/core', authenticate, (_req, res) => res.sendStatus(200));
-    app.get('/payment', authenticatePaymentStateless, (_req, res) => res.sendStatus(200));
-    for (const path of ['/core', '/payment']) {
-      const response = await request(app).get(path).set('Authorization', 'Bearer invalid');
-      expect(response.status).toBe(503);
-      expect(response.body.error.code).toBe('AUTH_NOT_CONFIGURED');
-    }
+      const database = () => { throw new Error('unexpected database access'); };
+      const core = createApp({ database });
+      core.locals.jwtSecret = 'short';
+      const payment = createPaymentApp({ database, jwtSecret: 'short' });
+      const targets = [
+        [core, '/api/v1/admin/users'],
+        [payment, '/api/v1/payments/00000000-0000-4000-8000-000000000000'],
+      ];
+      for (const [app, path] of targets) {
+        const response = await request(app).get(path).set('Authorization', 'Bearer invalid');
+        expect(response.status).toBe(503);
+        expect(response.body.error.code).toBe('AUTH_NOT_CONFIGURED');
+      }
     } finally {
       vi.unstubAllEnvs();
     }

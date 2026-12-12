@@ -76,7 +76,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `401 Unauthorized`  | `UNAUTHORIZED`                | Thiếu hoặc JWT token hết hạn / không hợp lệ.                                       |
 | `401 Unauthorized` | `INVALID_SERVICE_TOKEN` | Thiếu hoặc sai service JWT Ed25519 (với receiver đã cấu hình và API key hợp lệ). |
 | `403 Forbidden`     | `EMAIL_NOT_VERIFIED`          | Tài khoản phải xác thực email trước khi đăng nhập.                                 |
-| `403 Forbidden`     | `FORBIDDEN_ORIGIN`            | Header `Origin`/`Referer` không khớp `FRONTEND_ORIGIN` trên endpoint Auth cookie.  |
+| `403 Forbidden`     | `FORBIDDEN_ORIGIN`            | Thiếu hoặc sai header `Origin` so với `FRONTEND_ORIGIN` trên login/refresh/logout; `Referer` một mình không đủ. |
 | `403 Forbidden`     | `FORBIDDEN_CINEMA_SCOPE`      | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
 | `403 Forbidden`     | `FORBIDDEN_ROLE`              | Vai trò người dùng không có quyền truy cập endpoint này.                           |
 | `403 Forbidden`     | `BOOKING_FORBIDDEN`           | Tài khoản không sở hữu Booking trong luồng Payment.                                 |
@@ -264,7 +264,7 @@ Mật khẩu tuân theo cùng quy tắc với đăng ký và phải khớp mật
 
 `POST /api/v1/auth/logout`
 
-Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp `FRONTEND_ORIGIN`; không yêu cầu Bearer Access Token.
+Logout dùng cookie HttpOnly, header `X-Session-User` và header `Origin` khớp chính xác `FRONTEND_ORIGIN` (không chấp nhận chỉ `Referer`); không yêu cầu Bearer Access Token. Ở production, login/refresh/logout trả `503 AUTH_NOT_CONFIGURED` khi `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc không phải HTTPS, và khi `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8.
 
 ```json
 // Cookie: cinema_refresh=<HttpOnly>; X-Session-User: <UUID>; Origin: <FRONTEND_ORIGIN>

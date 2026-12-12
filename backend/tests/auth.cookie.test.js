@@ -70,6 +70,26 @@ describe('refresh cookie and CSRF protection', () => {
     expect(response.headers['set-cookie']).toBeUndefined();
     expect(service.login).not.toHaveBeenCalled();
   });
+  it.each([
+    ['missing', undefined],
+    ['invalid', 'not a url'],
+    ['HTTP', origin],
+  ])('returns 503 without calling the service for a %s production FRONTEND_ORIGIN on all three cookie endpoints', async (_label, configured) => {
+    vi.stubEnv('NODE_ENV', 'production');
+    if (configured === undefined) vi.stubEnv('FRONTEND_ORIGIN', '');
+    else vi.stubEnv('FRONTEND_ORIGIN', configured);
+    const { app, service } = setup({ proxyEnv: { NODE_ENV: 'test', FRONTEND_ORIGIN: origin } });
+    for (const path of ['/login', '/refresh', '/logout']) {
+      const response = await request(app).post(`/api/v1/auth${path}`).set('Origin', origin).set('Cookie', 'cinema_refresh=secret-refresh')
+        .send({ email: 'user@example.com', password: 'Password1' });
+      expect(response.status).toBe(503);
+      expect(response.body.error.code).toBe('AUTH_NOT_CONFIGURED');
+      expect(response.headers['set-cookie']).toBeUndefined();
+    }
+    expect(service.login).not.toHaveBeenCalled();
+    expect(service.refresh).not.toHaveBeenCalled();
+    expect(service.logout).not.toHaveBeenCalled();
+  });
   it('sets a Secure cookie in production with a configured HTTPS origin', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('FRONTEND_ORIGIN', 'https://cinema.example');

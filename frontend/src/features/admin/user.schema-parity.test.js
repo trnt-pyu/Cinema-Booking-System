@@ -10,6 +10,8 @@ const staff = { email: ' User@example.com ', password: 'Abcdefg1', cinemaIds: [i
 it.each([
   ['createStaffSchema', 'valid', staff, true],
   ['createStaffSchema', 'email normalized before validation', { ...staff, email: 'K@example.com' }, true],
+  ['createStaffSchema', 'upper-case UUID kept as sent', { ...staff, cinemaIds: [id.toUpperCase()] }, true],
+  ['createStaffSchema', 'upper-case email with inner plus and tab', { ...staff, email: '  A.B+Tag@EXAMPLE.COM\t' }, true],
   ['createStaffSchema', 'invalid email', { ...staff, email: 'bad' }, false],
   ['createStaffSchema', 'weak password', { ...staff, password: 'abcdefgh' }, false],
   ['createStaffSchema', 'unknown key', { ...staff, extra: true }, false],
@@ -38,6 +40,10 @@ it.each([
   ['patchSchema', 'duplicates checked after merge', { cinemaIds: [id, id.toUpperCase()] }, true],
   ['patchSchema', 'role and scope checked after merge', { role: 'customer', cinemaIds: [id] }, true],
 ])('%s / %s', (schema, _scenario, input, expected) => {
-  expect(frontend[schema].safeParse(input).success).toBe(expected);
-  expect(backend[schema].safeParse(input).success).toBe(expected);
+  const fe = frontend[schema].safeParse(input);
+  const be = backend[schema].safeParse(input);
+  expect(fe.success).toBe(expected);
+  expect(be.success).toBe(expected);
+  // What the form would send must be exactly what the backend would act on (normalized email, UUIDs untouched).
+  if (expected) expect(fe.data).toEqual(be.data);
 });

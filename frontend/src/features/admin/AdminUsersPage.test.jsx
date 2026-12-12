@@ -74,3 +74,23 @@ it('creates a staff account with cinema assignments', async () => {
   })));
   expect((await screen.findByRole('status')).textContent).toContain('Đã tạo Staff');
 });
+
+it('sends the parsed (normalized) staff email, not the raw input (#158)', async () => {
+  const fetchMock = vi.fn(async (url, options) => {
+    if (options.method === 'POST') return { ok: true, json: async () => ({ data: { userId: 'new-staff' } }) };
+    if (url.includes('/cinemas')) return { ok: true, json: async () => ({ data: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Rạp Một' }], pagination: { totalPages: 1 } }) };
+    return { ok: true, json: async () => ({ data: [], pagination: { totalPages: 0 } }) };
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><AdminUsersPage /></QueryClientProvider>);
+  await screen.findByText('Tạo tài khoản Staff');
+  await userEvent.type(screen.getByLabelText('Email'), 'Staff@Example.TEST');
+  await userEvent.type(screen.getByLabelText('Mật khẩu ban đầu'), 'Password1');
+  await userEvent.click(screen.getByLabelText('Rạp Một'));
+  await userEvent.click(screen.getByRole('button', { name: 'Tạo Staff' }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/v1/admin/users', expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ email: 'staff@example.test', password: 'Password1', cinemaIds: ['00000000-0000-4000-8000-000000000001'] }),
+  })));
+  expect((await screen.findByRole('status')).textContent).toContain('Đã tạo Staff');
+});
