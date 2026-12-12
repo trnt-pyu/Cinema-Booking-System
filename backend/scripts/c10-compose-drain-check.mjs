@@ -10,6 +10,8 @@ import { signTestToken } from '../tests/helpers/auth-token.js';
 
 const project = process.env.C10_COMPOSE_PROJECT;
 const envFile = process.env.C10_COMPOSE_ENV_FILE;
+const restricted = process.env.D12_RESTRICTED_COMPOSE_QA === '1';
+if (restricted && (process.env.CI !== 'true' || process.env.GITHUB_ACTIONS !== 'true')) throw new Error('Restricted Compose CI only');
 if (process.env.C10_QA_ONLY !== '1' || !/^c10-drain-[a-f0-9]{8}$/.test(project || '') || !envFile) {
   throw new Error('Isolated C10 Compose drain acceptance only');
 }
@@ -17,6 +19,7 @@ if (process.env.C10_QA_ONLY !== '1' || !/^c10-drain-[a-f0-9]{8}$/.test(project |
 const composeArgs = [
   'compose', '--project-name', project, '--env-file', envFile,
   '-f', 'docker-compose.yml', '-f', 'docker-compose.notification.yml',
+  ...(restricted ? ['-f', 'docker-compose.restricted.yml'] : []),
 ];
 
 function command(args, { input } = {}) {
@@ -291,8 +294,23 @@ try {
   }, 'both recovery workers blocked on their downstreams', 10000);
 
   stage = 'Ticket dispatcher';
-  await compose('exec', '-T', '-e', 'D11_QA_ONLY=1', 'payment-service',
-    'node', 'scripts/d11-business-smoke.mjs', 'payment');
+  if (restricted) {
+    // Fixture ownership stays in the isolated host QA process; no elevated
+    // credential is injected into any runtime container, even via docker exec.
+    const child = spawn(process.execPath, ['backend/scripts/d11-business-smoke.mjs', 'payment'], {
+      env: { ...env, PATH: process.env.PATH, CI:'true', GITHUB_ACTIONS:'true',
+        NODE_ENV:'development', D11_QA_ONLY:'1', D12_RESTRICTED_COMPOSE_QA:'1',
+        DATABASE_URL:databaseUrl, CORE_SERVICE_URL:backendUrl },
+      stdio:['ignore','ignore','ignore'],
+    });
+    await new Promise((resolve,reject)=>{
+      child.once('error',()=>reject(new Error('Host fixture process failed')));
+      child.once('close',code=>code===0?resolve():reject(new Error('Host fixture process failed')));
+    });
+  } else {
+    await compose('exec', '-T', '-e', 'D11_QA_ONLY=1', 'payment-service',
+      'node', 'scripts/d11-business-smoke.mjs', 'payment');
+  }
   let blockedNotifications = 0;
   for (let attempt = 0; attempt < 5 && blockedNotifications < 3; attempt += 1) {
     blockedNotifications = Number(await command([...composeArgs, 'exec', '-T',
@@ -477,7 +495,7 @@ try {
     'restart recovery must release every booking seat consistently');
   console.log('C10 Compose drain/restart PASS: refund, notification and Ticket delivery drained together; durable recovery completed after restart');
 } catch (error) {
-  console.error(`C10 Compose drain acceptance failed at ${stage}${error?.message ? `: ${error.message}` : ''}`);
+  console.error(`C10 Compose drain acceptance failed at ${stage}${!restricted && error?.message ? `: ${error.message}` : ''}`);
   process.exitCode = 1;
 } finally {
   if (paymentLock) {

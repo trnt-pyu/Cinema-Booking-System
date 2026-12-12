@@ -1,0 +1,183 @@
+// Fresh GitHub-hosted runner and disposable Compose project only. Never target an existing database.
+import assert from 'node:assert/strict';
+import { randomBytes, generateKeyPairSync } from 'node:crypto';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import knex from 'knex';
+import { coreTables,paymentTables,migrationTables,corePaymentRead } from './d12-db-ownership.mjs';
+import { verifyRestrictedRuntime } from '../src/config/db-runtime-role.js';
+
+assert.ok(process.env.CI==='true'&&process.env.GITHUB_ACTIONS==='true'&&process.env.RUNNER_ENVIRONMENT==='github-hosted','GitHub-hosted CI only');
+const root=fileURLToPath(new URL('../../',import.meta.url));
+const backend=path.join(root,'backend');
+const temp=mkdtempSync(path.join(tmpdir(),'d12-compose-'));
+const envFile=path.join(temp,'qa.env');
+const project='c10-drain-'+randomBytes(4).toString('hex');
+const evidence=path.join(backend,'d12-compose-evidence');
+const report={scope:'fresh isolated GitHub-hosted Compose only',result:'FAIL',checks:[]};
+const secret=()=>randomBytes(32).toString('hex');
+const roles={migrator:'d12_migrator',core:'d12_core_runtime',payment:'d12_payment_runtime'};
+const passwords={migrator:secret(),core:secret(),payment:secret()};
+const env={
+  POSTGRES_USER:'d12_bootstrap',POSTGRES_PASSWORD:secret(),POSTGRES_DB:'cinema_dev',
+  DB_PORT:'5433',BACKEND_PORT:'3000',PAYMENT_PORT:'3001',FRONTEND_PORT:'5173',D11_MAILPIT_PORT:'8025',
+  C10_PAYMENT_OWNERSHIP_ENABLED:'true',PAYMENT_SIMULATOR_ENABLED:'true',
+  AUTH_JWT_SECRET:secret(),BOOKING_ACCESS_TOKEN_SECRET:secret(),TICKET_LOOKUP_SECRET:secret(),
+  INTERNAL_API_KEY:secret(),INTERNAL_HMAC_SECRET:secret(),
+  D11_DB_PASSWORD:secret(),D11_INTERNAL_API_KEY:secret(),D11_INTERNAL_HMAC_SECRET:secret(),
+  D11_RECEIPT_SECRET:secret(),D11_PREVIOUS_RECEIPT_SECRET:secret(),DB_STATEMENT_TIMEOUT_MS:'10000',
+};
+for(const name of ['CORE','PAYMENT']){
+  const pair=generateKeyPairSync('ed25519');
+  env['D12_'+name+'_PRIVATE_KEY']=pair.privateKey.export({format:'der',type:'pkcs8'}).toString('base64');
+  env['D12_'+name+'_PUBLIC_KEY']=pair.publicKey.export({format:'der',type:'spki'}).toString('base64');
+}
+const url=(name,password,host='127.0.0.1',port=env.DB_PORT)=>'postgres://'+name+':'+password+'@'+host+':'+port+'/cinema_dev';
+const updateUrls=()=>{
+  env.D12_CORE_DATABASE_URL=url(roles.core,passwords.core,'db','5432');
+  env.D12_PAYMENT_DATABASE_URL=url(roles.payment,passwords.payment,'db','5432');
+  env.D11_DATABASE_URL='postgres://notification:'+env.D11_DB_PASSWORD+'@notification-db:5432/cinema_notification';
+};
+function save(){
+  updateUrls();
+  writeFileSync(envFile,Object.entries(env).map(([k,v])=>k+'='+v).join('\n')+'\n',{mode:0o600});
+}
+const dockerEnv={PATH:process.env.PATH,HOME:process.env.HOME,...(process.env.DOCKER_CONFIG?{DOCKER_CONFIG:process.env.DOCKER_CONFIG}:{})};
+const args=['compose','--project-name',project,'--env-file',envFile,'-f','docker-compose.yml','-f','docker-compose.notification.yml','-f','docker-compose.restricted.yml'];
+const docker=(a,timeout=240000)=>execFileSync('docker',a,{cwd:root,env:dockerEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout,maxBuffer:8*1024*1024}).trim();
+const compose=(...a)=>docker([...args,...a],420000);
+const note=s=>{report.checks.push(s);console.log('PASS '+s)};
+const ident=s=>{assert.match(s,/^[a-z][a-z0-9_]*$/);return '"'+s+'"'};
+const tables=xs=>xs.map(x=>'public.'+ident(x)).join(', ');
+const passwordLiteral=s=>{assert.match(s,/^[a-f0-9]{64}$/);return "'"+s+"'"};
+let admin,migrator,started=false,stage='configuration';
+async function verifyLogin(kind){
+  const c=new pg.Client({connectionString:url(roles[kind],passwords[kind]),statement_timeout:10000});
+  await c.connect();
+  try{
+    await verifyRestrictedRuntime(c,roles[kind],10000);
+    const denied=kind==='core'?"UPDATE public.payments SET status='succeeded' WHERE false":"SELECT * FROM public.users";
+    await assert.rejects(c.query(denied),e=>e.code==='42501');
+    await assert.rejects(c.query('SELECT * FROM public.knex_migrations'),e=>e.code==='42501');
+  }finally{await c.end()}
+}
+async function verifyContainers(){
+  const inspect=name=>JSON.parse(docker(['inspect',compose('ps','-q',name)]))[0];
+  const core=inspect('backend'),payment=inspect('payment-service'),notification=inspect('notification-service'),store=inspect('notification-db'),business=inspect('db');
+  for(const [kind,c] of [['core',core],['payment',payment]]){
+    const values=Object.fromEntries(c.Config.Env.map(x=>[x.slice(0,x.indexOf('=')),x.slice(x.indexOf('=')+1)]));
+    assert.equal(values.DATABASE_URL,env['D12_'+kind.toUpperCase()+'_DATABASE_URL']);
+    assert.equal(values.D12_RUNTIME_ROLE,roles[kind]);
+    assert.equal(values.C10_PAYMENT_OWNERSHIP_ENABLED,'true');
+    for(const k of ['D12_BOOTSTRAP_URL','D12_MIGRATOR_URL','POSTGRES_PASSWORD','D11_RECEIPT_SECRET','NOTIFICATION_DATABASE_URL'])assert.ok(!(k in values));
+    assert.equal(c.Config.StopTimeout,45);
+  }
+  const names=c=>new Set(c.Config.Env.map(x=>x.split('=')[0]));
+  for(const k of ['DATABASE_URL','AUTH_JWT_SECRET','D12_CORE_PRIVATE_KEY','D12_PAYMENT_PRIVATE_KEY'])assert.ok(!names(notification).has(k));
+  const nets=c=>Object.keys(c.NetworkSettings.Networks);
+  for(const c of [core,payment,business])assert.ok(!nets(c).some(n=>nets(store).includes(n)));
+  assert.ok(!nets(notification).some(n=>nets(business).includes(n)));
+  for(const c of [notification,store])assert.ok(Object.values(c.NetworkSettings.Ports||{}).every(v=>v===null));
+  const activity=await admin.query("SELECT DISTINCT usename,application_name FROM pg_stat_activity WHERE application_name IN ('d12_core_runtime','d12_payment_runtime')");
+  assert.ok([roles.core,roles.payment].every(name=>activity.rows.some(row=>row.usename===name&&row.application_name===name)));
+  for(const port of [env.BACKEND_PORT,env.PAYMENT_PORT]){
+    const response=await fetch('http://127.0.0.1:'+port+'/api/v1/ready',{signal:AbortSignal.timeout(5000)});
+    assert.ok(response.ok&&(await response.json()).status==='ready');
+  }
+}
+try{
+  save();
+  assert.equal(docker(['ps','-aq','--filter','label=com.docker.compose.project='+project]),'');
+  assert.equal(docker(['volume','ls','-q','--filter','label=com.docker.compose.project='+project]),'');
+  started=true;
+  stage='fresh database';
+  compose('up','-d','--wait','--wait-timeout','120','db');
+  admin=new pg.Client({connectionString:url(env.POSTGRES_USER,env.POSTGRES_PASSWORD),statement_timeout:10000});
+  await admin.connect();
+  const identity=(await admin.query("SELECT current_database() AS db,current_user AS role,rolsuper FROM pg_roles WHERE rolname=current_user")).rows[0];
+  assert.deepEqual(identity,{db:'cinema_dev',role:'d12_bootstrap',rolsuper:true});
+  assert.equal((await admin.query("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'")).rows[0].n,0);
+  assert.equal((await admin.query('SELECT count(*)::int AS n FROM pg_roles WHERE rolname=ANY($1)',[Object.values(roles)])).rows[0].n,0);
+  stage='provision';
+  await admin.query('BEGIN');
+  try{
+    for(const [kind,name] of Object.entries(roles))await admin.query('CREATE ROLE '+ident(name)+' LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD '+passwordLiteral(passwords[kind]));
+    await admin.query('ALTER DATABASE cinema_dev OWNER TO '+ident(roles.migrator));
+    await admin.query('REVOKE ALL ON DATABASE cinema_dev FROM PUBLIC');
+    await admin.query('GRANT CONNECT ON DATABASE cinema_dev TO '+ident(roles.core)+', '+ident(roles.payment));
+    await admin.query('ALTER SCHEMA public OWNER TO '+ident(roles.migrator));
+    await admin.query('REVOKE ALL ON SCHEMA public FROM PUBLIC');
+    await admin.query('GRANT USAGE ON SCHEMA public TO '+ident(roles.core)+', '+ident(roles.payment));
+    await admin.query('COMMIT');
+  }catch(e){await admin.query('ROLLBACK');throw e}
+  migrator=knex({client:'pg',connection:url(roles.migrator,passwords.migrator),migrations:{directory:path.join(backend,'db/migrations'),loadExtensions:['.cjs']},seeds:{directory:path.join(backend,'db/seeds'),loadExtensions:['.cjs']}});
+  const [batch,migrations]=await migrator.migrate.latest();assert.ok(batch===1&&migrations.length>0);
+  await migrator.seed.run();
+  await migrator.destroy();migrator=null;
+  const actual=(await admin.query("SELECT c.relname,c.relowner::regrole::text AS owner FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f')")).rows;
+  assert.deepEqual(actual.map(x=>x.relname).sort(),[...coreTables,...paymentTables,...migrationTables].sort());
+  assert.ok(actual.every(x=>x.owner===roles.migrator));
+  await admin.query('BEGIN');
+  try{
+    await admin.query('REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC');
+    await admin.query('REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC');
+    await admin.query('GRANT SELECT, INSERT, UPDATE, DELETE ON '+tables(coreTables)+' TO '+ident(roles.core));
+    await admin.query('GRANT SELECT, INSERT, UPDATE ON '+tables(paymentTables)+' TO '+ident(roles.payment));
+    for(const [table,columns] of Object.entries(corePaymentRead))await admin.query('GRANT SELECT ('+columns.map(ident).join(', ')+') ON public.'+ident(table)+' TO '+ident(roles.core));
+    await admin.query('COMMIT');
+  }catch(e){await admin.query('ROLLBACK');throw e}
+  await verifyLogin('core');await verifyLogin('payment');
+  note('Separate migrator and actual restricted credentials; migrations, seed, inventory and negative SQL');
+  stage='restricted stack';
+  compose('up','--build','-d','--wait','--wait-timeout','240');
+  await verifyContainers();
+  const frontend=await fetch('http://127.0.0.1:'+env.FRONTEND_PORT,{signal:AbortSignal.timeout(5000)});
+  assert.ok(frontend.ok);
+  note('Full restricted Compose running; live identity, network and secret separation, frontend HTTP');
+  stage='C10 joint drain';
+  const run=spawnSync(process.execPath,['backend/scripts/c10-compose-drain-check.mjs'],{
+    cwd:root,env:{...dockerEnv,CI:'true',GITHUB_ACTIONS:'true',C10_QA_ONLY:'1',D12_RESTRICTED_COMPOSE_QA:'1',C10_COMPOSE_PROJECT:project,C10_COMPOSE_ENV_FILE:envFile},
+    encoding:'utf8',timeout:240000,maxBuffer:1024*1024,
+  });
+  const out=(run.stdout||'')+'\n'+(run.stderr||'');
+  // The child emits fixed labels/counters. Do not forward arbitrary errors or secrets.
+  for(const line of out.split('\n'))if(/^C10 (pre-stop state PASS:|joint drain PASS:|stopped restart state PASS:|Compose drain\/restart PASS:|Compose drain acceptance failed at )/.test(line)&&/^[A-Za-z0-9 ,;:_=/.-]+$/.test(line))console.log(line);
+  assert.equal(run.status,0,'C10 restricted drain failed');
+  assert.ok(out.includes('C10 Compose drain/restart PASS'));
+  note('Restricted C10 real refund, Ticket and Notification joint Core drain, replay and restart recovery');
+  stage='runtime password rotation';
+  compose('stop','--timeout','45','frontend','backend','payment-service','notification-service');
+  for(const name of ['backend','payment-service','notification-service']){
+    const state=JSON.parse(docker(['inspect','--format','{{json .State}}',compose('ps','-a','-q',name)]));
+    assert.equal(state.ExitCode,0);
+  }
+  for(const kind of ['core','payment']){
+    const old=passwords[kind];
+    passwords[kind]=secret();
+    await admin.query('ALTER ROLE '+ident(roles[kind])+' PASSWORD '+passwordLiteral(passwords[kind]));
+    const stale=new pg.Client({connectionString:url(roles[kind],old),connectionTimeoutMillis:3000});
+    try{await assert.rejects(stale.connect(),e=>e.code==='28P01')}finally{await stale.end().catch(()=>{})}
+    await verifyLogin(kind);
+  }
+  save();
+  compose('up','-d','--wait','--wait-timeout','180');
+  await verifyContainers();
+  note('Actual downstream SIGTERM, credential rotation, stale password rejection and restricted restart');
+  report.result='PASS';
+}catch(e){
+  report.failedStage=stage;
+  report.category=typeof e?.code==='string'&&/^[A-Z0-9_]{1,32}$/.test(e.code)?e.code:'CHECK_FAILED';
+  console.error('Restricted Compose QA failed at '+stage+' ('+report.category+')');
+  process.exitCode=1;
+}finally{
+  if(migrator)await migrator.destroy().catch(()=>{});
+  if(admin)await admin.end().catch(()=>{});
+  if(started)try{compose('down','-v','--remove-orphans')}catch{report.result='FAIL';report.cleanupFailed=true;process.exitCode=1}
+  rmSync(temp,{recursive:true,force:true});
+  mkdirSync(evidence,{recursive:true});
+  writeFileSync(path.join(evidence,'summary.json'),JSON.stringify(report,null,2)+'\n');
+}
