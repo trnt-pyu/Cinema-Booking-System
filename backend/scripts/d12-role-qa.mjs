@@ -10,6 +10,7 @@ import knex from 'knex';
 import { coreTables, paymentTables, migrationTables, corePaymentRead } from './d12-db-ownership.mjs';
 import { verifyRestrictedRuntime } from '../src/config/db-runtime-role.js';
 import { createDatabase } from '../src/config/db.js';
+import { runRestrictedProcessQa } from './d12-restricted-process-qa.mjs';
 const root = fileURLToPath(new URL('../',import.meta.url));
 const report = { scope: 'fresh disposable CI database only', checks: [], suites: [], knownBlockers: [], result: 'FAIL' };
 const dir = path.join(root,'d12-role-evidence');
@@ -212,7 +213,7 @@ try{
   await deny(payment,"UPDATE public.users SET role='admin' WHERE false");
   await deny(payment,"UPDATE public.bookings SET status='confirmed' WHERE false");
   await deny(payment,"UPDATE public.tickets SET status='valid' WHERE false");
-  // Known C10 deployment blocker, NOT a passing cancellation business test.
+  // Legacy C10 lock remains denied; owned C10 is tested separately below.
   // A successful lock would mean the boundary was weakened. Change this
   // assertion deliberately with the reviewed C10 ownership redesign; never
   // remove the lock or expand Core grants simply to make the suite green.
@@ -224,8 +225,11 @@ try{
   await migrator.raw('CREATE TABLE public.d12_future_table(id integer)');
   try{for(const c of [core,payment])await deny(c,'SELECT * FROM public.d12_future_table')}finally{await migrator.raw('DROP TABLE public.d12_future_table')}
   note('Actual cross-role SQL denied (42501); history projection works; new tables fail closed');
-  console.log('KNOWN BLOCKER C10_PAYMENT_ROW_LOCK: expected 42501; restricted deployment blocked pending reviewed C10 redesign');
+  console.log('KNOWN BLOCKER C10_PAYMENT_ROW_LOCK: expected 42501; legacy/default deployment blocked pending restricted Compose and integrated cutover acceptance');
   note('Cancellation lock denial verified (privilege boundary only; not C10 acceptance)');
+  stage = 'restricted entrypoint smoke';
+  await runRestrictedProcessQa({root,admin,credentials});
+  note('Actual restricted Core/Payment/Notification startup, identity and idle SIGTERM; invalid Core configuration denied');
   stage = 'business regression';
   // Separate fixture owner and actual runtime connections. Do not pass bootstrap credentials to children.
   const env={...process.env,TEST_DATABASE_URL:credentials.migrator.url,D12_CORE_TEST_URL:credentials.core.url,D12_PAYMENT_TEST_URL:credentials.payment.url};

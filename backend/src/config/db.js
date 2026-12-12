@@ -21,7 +21,8 @@ export function createDatabase(serviceLogger = logger, { connectionString = data
   // Bound it independently of HTTP/request timeouts; never disable it with 0.
   return knex({
     client: 'pg',
-    connection: { connectionString, statement_timeout: timeoutMs },
+    connection: { connectionString, statement_timeout: timeoutMs,
+      ...(runtimeRole===undefined?{}:{application_name:runtimeRole}) },
     pool: {
       min: 0, max: 5,
       ...(runtimeRole===undefined?{}:{acquireTimeoutMillis:10000}),
