@@ -1,0 +1,45 @@
+name: D13 dependency lock preparation
+'on':
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/d13-dependency-resolve.yml'
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.0'
+      - name: Resolve new dependencies without executing package scripts
+        run: |
+          set -euo pipefail
+          cp package-lock.json /tmp/d13-original-lock.json
+          npm install --package-lock-only --ignore-scripts --save-exact --no-audit --no-fund compression@1.8.1 swagger-ui-express@5.0.1 @asteasolutions/zod-to-openapi@8
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact --no-audit --no-fund @redocly/cli@2
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const old=JSON.parse(fs.readFileSync('/tmp/d13-original-lock.json','utf8'));
+          const next=JSON.parse(fs.readFileSync('package-lock.json','utf8'));
+          const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
+          const delta={pkg,changed:Object.fromEntries(Object.entries(next.packages).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(old.packages[k]))),removed:Object.keys(old.packages).filter(k=>!Object.hasOwn(next.packages,k))};
+          const encoded=Buffer.from(JSON.stringify(delta)).toString('base64');
+          for(let i=0;i<encoded.length;i+=2000)console.log('D13_LOCK_DELTA '+i+' '+encoded.slice(i,i+2000));
+          console.log('D13_LOCK_END '+encoded.length);
+          NODE
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: d13-resolved-lock
+          path: |
+            backend/package.json
+            backend/package-lock.json
+          retention-days: 1
