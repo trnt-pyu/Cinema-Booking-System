@@ -25,6 +25,14 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run openapi:check
       - run: npm run openapi:generate
+      - name: Export initial generated manifest for review (temporary snapshot step)
+        run: |
+          node --input-type=module <<'NODE'
+          import {readFileSync} from 'node:fs';
+          const data=readFileSync('ci-logs/d13-openapi-manifest.json').toString('base64');
+          for(let i=0;i<data.length;i+=2000)console.log('D13_MANIFEST '+i+' '+data.slice(i,i+2000));
+          console.log('D13_MANIFEST_END '+data.length);
+          NODE
       - name: Compare mounted Core, Payment and Notification REST operations
         if: ${{ !cancelled() }}
         run: npm run openapi:inventory

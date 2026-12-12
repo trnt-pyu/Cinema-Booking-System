@@ -29,7 +29,8 @@
     "openapi:generate": "node scripts/d13-openapi-generate.mjs",
     "openapi:lint": "redocly lint ../docs/openapi.yaml --config ../redocly.yaml",
     "openapi:lint:generated": "redocly lint ci-logs/d13-openapi.json --config ../redocly.yaml",
-    "openapi:inventory": "node scripts/d13-route-inventory.mjs"
+    "openapi:inventory": "node scripts/d13-route-inventory.mjs",
+    "db:seed:catalog": "node scripts/d13-seed-catalog.mjs"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "8.5.0",

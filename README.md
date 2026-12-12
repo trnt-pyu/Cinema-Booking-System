@@ -189,3 +189,6 @@ Core logging, request limits, CORS/error handling and internal-auth primitives: 
 ### D-12 service authentication
 
 See [D-12 Phase 1](docs/d12-service-auth.md) for key provisioning, internal service scopes and verification.
+
+## D13 technical verification (draft, #169)
+From `backend/` after `npm ci`: `npm run openapi:check`, `npm run openapi:inventory`, `npm run openapi:generate`, `npm run openapi:lint`, `npm run openapi:lint:generated`, and `npm run test:coverage:report`. Coverage summary and LCOV are CI artifacts; the final 60% services/api mapping and threshold are not claimed by D13 alone. For an explicitly provisioned local demo database, `D13_DEMO_SEED=1` and an explicit `DATABASE_URL` enable `npm run db:seed:catalog` after migrations. This command refuses production, restricted runtime roles and non-local database hosts. Do not use it for production upgrades or QA fixtures. See [D13 technical compliance](docs/d13-technical-compliance.md). Full root three-service bootstrap remains dependent on #161; existing setup instructions are unchanged.
