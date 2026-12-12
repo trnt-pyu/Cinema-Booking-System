@@ -647,11 +647,11 @@ Chạy local 2026-12-11, Node 24, trên `main` `e363473` (đã gồm #162) cộn
 
 ## Giới hạn lần nhập sai mã xác thực email (#140)
 
-Chạy local 2026-12-11, Node 24, PostgreSQL 17 sạch, trên `main` `e363473` (đã gồm #162) cộng thay đổi này. Chưa chạy trên CI sau lần sửa này, chưa chạy với trình duyệt hay Compose.
+Chạy local 2026-12-13, Node 24, PostgreSQL 17 sạch, trên `main` `e2feb1f` (đã gồm #162, #133 và #143) cộng thay đổi này. Chưa chạy trên CI sau lần sửa này, chưa chạy với trình duyệt hay Compose.
 
 - `verifyEmail` khóa dòng `users`, **kiểm tra mật khẩu trước**; chỉ khi mật khẩu đúng, mỗi mã sai mới cộng 1 vào `failed_attempts` của mã còn hiệu lực mới nhất (cùng thứ tự khóa với `verifyEmail` cũ); đủ 5 thì `used = true`. Sai mật khẩu (kèm mã đúng hay sai) không tính, nên người chỉ biết email không thể vô hiệu mã của tài khoản chưa xác thực, kể cả Staff. Mọi nhánh sai vẫn trả `INVALID_CODE`.
 - Mỗi yêu cầu chạy đúng một lần `scrypt`: email lạ dùng `MISSING_USER_PASSWORD_HASH` (từ #139), email có thật kiểm tra mật khẩu thật; luôn trả `INVALID_CODE`, không ghi DB. Test `auth.verify-timing.test.js` đếm `scrypt` thật (email lạ, sai mật khẩu, đúng mật khẩu sai mã, 6 yêu cầu song song; đỏ khi bỏ nhánh email lạ). Không đo thời gian, không khẳng định constant time; vẫn dưới giới hạn IP 10 lần/15 phút.
 - Test đơn vị (`auth.flow02.test.js`: 5 lần sai khóa mã, sai mật khẩu không tính, đỏ trên thứ tự cũ) và PostgreSQL (`auth.verify-attempts-check.mjs`: 12 lần sai song song dừng ở 5; 12 lần sai mật khẩu vào tài khoản Staff chưa xác thực không làm đổi bộ đếm và Staff vẫn xác thực được; ràng buộc 0..5). `auth.db-check.mjs`: mã sai tăng `failed_attempts` thêm 1.
 - Migration `email_verification_tokens.failed_attempts` (mặc định 0, `CHECK` 0..5, ràng buộc cứng bằng giới hạn trong code); đã chạy `migrate:rollback` rồi `migrate:latest` lại thành công. Giới hạn theo từng mã, quota cấp lại mã không đổi.
 - **Chưa giải quyết:** nếu chính chủ (biết mật khẩu) nhập sai 5 lần, mã bị vô hiệu: Customer đăng ký lại để lấy mã mới; Staff/Manager/Admin chưa xác thực chưa có API cấp lại mã công khai, cần Admin/DB hoặc luồng cấp lại thống nhất với #161 (không làm trong PR này).
-- Backend lint 0 lỗi, vitest 476/476, `npm run test:integration` 114/114 (22 migration). Không đổi schema OpenAPI, chỉ thêm mô tả.
+- Backend lint 0 lỗi, vitest 543/543 (53 file), `npm run test:integration` 151/151 (33 migration, gồm `auth.verify-attempts-check.mjs` 3/3). Không đổi schema OpenAPI, chỉ thêm mô tả.
