@@ -24,6 +24,9 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run openapi:check
+      - run: npm run openapi:generate
+      - run: npm run openapi:lint
+      - run: npm run openapi:lint:generated
       - name: Coverage report (B11 owns final threshold)
         run: npm run test:coverage:report
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -33,5 +36,6 @@ jobs:
           path: |
             backend/coverage/coverage-summary.json
             backend/coverage/lcov.info
+            backend/ci-logs/d13-openapi.json
           if-no-files-found: error
           retention-days: 7

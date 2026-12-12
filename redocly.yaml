@@ -1,0 +1,8 @@
+# Explicit first-stage integrity rules; full recommended policy after owner sync.
+# No per-operation ignores. Structural rule failures must be fixed, not suppressed.
+rules:
+  struct: error
+  no-unresolved-refs: error
+  path-parameters-defined: error
+  operation-parameters-unique: error
+  operation-operationId-unique: error

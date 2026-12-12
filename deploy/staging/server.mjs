@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
 import { fileURLToPath } from 'node:url';
 import { basename } from 'node:path';
 import { verifyPublicBundle } from './bundle-check.mjs';
@@ -80,6 +81,15 @@ async function main() {
       index: 'index.html', cacheControl: false,
       setHeaders: (res, file) => res.setHeader('Cache-Control', /\.(?:js|css)$/i.test(file) ? 'public, max-age=3600' : 'no-store'),
     }));
+    // Keep the reviewed custom CSP-compatible index/initializer. Serve only the
+    // two required locked Swagger assets through swagger-ui-express; do not expose
+    // its default index, initializer or any internal execution configuration.
+    const swaggerAssets=express.Router();
+    swaggerAssets.use((req,res,next)=>{
+      if(!['GET','HEAD'].includes(req.method)||!['/swagger-ui.css','/swagger-ui-bundle.js'].includes(req.path))return next('router');
+      res.set('Cache-Control','public, max-age=3600');return next();
+    },...swaggerUi.serve);
+    app.use('/docs',swaggerAssets);
     const files = express.static(localFile('./public'), {
       index: false, redirect: false, cacheControl: false,
       setHeaders: (res, file) => {

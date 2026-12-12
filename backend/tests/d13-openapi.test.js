@@ -1,3 +1,4 @@
+import {describe,it,expect} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {checkSpec} from '../scripts/d13-openapi-check.mjs';
 const source=readFileSync(new URL('../../docs/openapi.yaml',import.meta.url),'utf8');
