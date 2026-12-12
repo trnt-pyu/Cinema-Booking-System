@@ -4,7 +4,6 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { createApp } from '../src/app.js';
 import { authTestDatabase, bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
 import {
-  TicketServiceError,
   assertBookingAllowsCheckin,
   createCancellationIntent,
   issueTicketsForConfirmedBooking,

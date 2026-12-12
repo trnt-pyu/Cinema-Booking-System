@@ -197,6 +197,13 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm run test:d11:integration 2>&1 | tee ci-logs/d11-delivery-integration.log
+      - name: B11 PostgreSQL latency and EXPLAIN ANALYZE benchmark
+        if: ${{ !cancelled() && steps.migrate.outcome == 'success' }}
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run db:seed
+          node scripts/b11-perf-benchmark.mjs --out ci-logs/b11-perf-benchmark.json 2>&1 | tee ci-logs/b11-perf-benchmark.log
       - name: Upload PostgreSQL integration logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

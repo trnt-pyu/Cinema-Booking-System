@@ -743,4 +743,31 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
       status: 400,
     });
   });
+
+  it('supports backward-compatible bounded pagination on GET /api/v1/showtimes and rejects limit > 100 or page < 1 (Review Focus #3)', async () => {
+    expect(listShowtimesQuerySchema.safeParse({ page: '0' }).success).toBe(false);
+    expect(listShowtimesQuerySchema.safeParse({ limit: '101' }).success).toBe(false);
+    expect(listShowtimesQuerySchema.parse({ page: '2', limit: '5' })).toMatchObject({ page: 2, limit: 5 });
+
+    const invalidLimit = await request(app).get('/api/v1/showtimes?limit=101');
+    expect(invalidLimit.status).toBe(400);
+    expect(invalidLimit.body.error.code).toBe('VALIDATION_ERROR');
+
+    const invalidPage = await request(app).get('/api/v1/showtimes?page=0');
+    expect(invalidPage.status).toBe(400);
+    expect(invalidPage.body.error.code).toBe('VALIDATION_ERROR');
+
+    const okDefault = await request(app).get('/api/v1/showtimes');
+    expect(okDefault.status).toBe(200);
+    expect(Array.isArray(okDefault.body.data)).toBe(true);
+    expect(okDefault.body.pagination).toMatchObject({
+      page: 1,
+      limit: 100,
+    });
+    expect(typeof okDefault.body.pagination.total).toBe('number');
+
+    const okPaged = await request(app).get('/api/v1/showtimes?page=2&limit=1');
+    expect(okPaged.status).toBe(200);
+    expect(okPaged.body.pagination).toMatchObject({ page: 2, limit: 1 });
+  });
 });
