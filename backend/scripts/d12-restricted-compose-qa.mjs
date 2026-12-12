@@ -52,7 +52,7 @@ const args=['compose','--project-name',project,'--env-file',envFile,'-f','docker
 const docker=(a,timeout=240000)=>execFileSync('docker',a,{cwd:root,env:dockerEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout,maxBuffer:8*1024*1024}).trim();
 const compose=(...a)=>docker([...args,...a],420000);
 const notificationSql=sql=>execFileSync('docker',[...args,'exec','-T','notification-db','psql','-U','notification','-d','cinema_notification','-qAt','-v','ON_ERROR_STOP=1'],{cwd:root,env:dockerEnv,input:sql,encoding:'utf8',stdio:['pipe','pipe','pipe'],timeout:30000}).trim();
-const notificationLogin=(password,sql)=>spawnSync('docker',[...args,'exec','-T','notification-db','sh','-c','IFS= read -r PGPASSWORD; export PGPASSWORD; exec psql -h 127.0.0.1 -U d12_notification_runtime -d cinema_notification -qAt -v ON_ERROR_STOP=1 -c "$1"','qa',sql],{cwd:root,env:dockerEnv,input:password+'\n',encoding:'utf8',timeout:15000});
+const notificationLogin=(password,sql)=>spawnSync('docker',[...args,'exec','-T','notification-db','sh','-c','IFS= read -r PGPASSWORD; export PGPASSWORD; exec psql -h notification-db -U d12_notification_runtime -d cinema_notification -qAt -v ON_ERROR_STOP=1 -c "$1"','qa',sql],{cwd:root,env:dockerEnv,input:password+'\n',encoding:'utf8',timeout:15000});
 function verifyNotificationLogin(){
   const good=notificationLogin(passwords.notification,'SELECT current_user');
   assert.ok(good.status===0&&good.stdout.trim()==='d12_notification_runtime','Notification login identity mismatch');
@@ -189,6 +189,7 @@ try{
     assert.equal(state.ExitCode,0);
   }
   for(const kind of ['core','payment']){
+    stage=kind+' password rotation';
     const old=passwords[kind];
     passwords[kind]=secret();
     await admin.query('ALTER ROLE '+ident(roles[kind])+' PASSWORD '+passwordLiteral(passwords[kind]));
@@ -196,12 +197,16 @@ try{
     try{await assert.rejects(stale.connect(),e=>e.code==='28P01')}finally{await stale.end().catch(()=>{})}
     await verifyLogin(kind);
   }
+  stage='Notification password rotation over non-loopback TCP';
+  // The image can trust local loopback in pg_hba.conf. Test the same network
+  // hostname that the runtime uses so stale passwords must actually authenticate.
   const oldNotification=passwords.notification;
   passwords.notification=secret();
   notificationSql('ALTER ROLE d12_notification_runtime PASSWORD '+passwordLiteral(passwords.notification)+';');
   const staleNotification=notificationLogin(oldNotification,'SELECT current_user');
   assert.ok(staleNotification.status!==0&&/password authentication failed/.test(staleNotification.stderr||''),'Stale Notification password not rejected');
   verifyNotificationLogin();
+  stage='restricted restart with rotated credentials';
   save();
   compose('up','-d','--wait','--wait-timeout','180');
   await verifyContainers();
