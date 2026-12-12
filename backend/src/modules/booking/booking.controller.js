@@ -43,6 +43,8 @@ function logUnexpectedBookingError(event, _error, req) {
 
 function createBookingRepository(req) {
   return new BookingRepository(req.app.locals.db, {
+    paymentHistory: req.app.locals.paymentHistory
+      ? (ids) => req.app.locals.paymentHistory(ids, outboundRequestIdHeaders(req)['X-Request-Id']) : undefined,
     bookingAccessTokenSecret: req.app.locals.bookingAccessTokenSecret
       || process.env.BOOKING_ACCESS_TOKEN_SECRET,
   });

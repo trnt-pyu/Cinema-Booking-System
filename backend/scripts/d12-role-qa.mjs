@@ -220,11 +220,11 @@ try{
   await deny(core,"SELECT id,status FROM public.payments WHERE false FOR UPDATE");
   report.knownBlockers.push({ id: 'C10_PAYMENT_ROW_LOCK', status: 'BLOCKED', expectedSqlstate: '42501', deploymentBlocked: true });
   for(const seq of sequences)for(const c of [core,payment])await deny(c,"SELECT nextval('public."+seq+"')");
-  await core.query('SELECT p.booking_id,p.status,o.status FROM public.payments p LEFT JOIN public.payment_confirmation_outbox o ON o.payment_id=p.id ORDER BY p.created_at,p.id');
+  await deny(core,'SELECT p.booking_id,p.status,o.status FROM public.payments p LEFT JOIN public.payment_confirmation_outbox o ON o.payment_id=p.id ORDER BY p.created_at,p.id');
   await payment.query('SELECT * FROM public.payments');
   await migrator.raw('CREATE TABLE public.d12_future_table(id integer)');
   try{for(const c of [core,payment])await deny(c,'SELECT * FROM public.d12_future_table')}finally{await migrator.raw('DROP TABLE public.d12_future_table')}
-  note('Actual cross-role SQL denied (42501); history projection works; new tables fail closed');
+  note('Actual cross-role SQL denied (42501); legacy history projection denied; new tables fail closed');
   console.log('KNOWN BLOCKER C10_PAYMENT_ROW_LOCK: expected 42501; legacy/default deployment blocked pending restricted Compose and integrated cutover acceptance');
   note('Cancellation lock denial verified (privilege boundary only; not C10 acceptance)');
   stage = 'restricted entrypoint smoke';

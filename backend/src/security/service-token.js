@@ -10,6 +10,7 @@ export const SERVICE_SCOPES = Object.freeze({
   paymentAccess: 'booking:payment-access',
   refund: 'payment:refund',
   cancellationReserve: 'payment:cancellation-reserve',
+  paymentHistory: 'payment:booking-history',
   notificationVerification: 'notification:verification',
   notificationTicket: 'notification:ticket',
   notificationCancellation: 'notification:cancellation',
@@ -17,7 +18,7 @@ export const SERVICE_SCOPES = Object.freeze({
 const policies = Object.freeze({
   'payment-service': Object.freeze({ 'core-service': Object.freeze([SERVICE_SCOPES.paymentResult, SERVICE_SCOPES.paymentAccess]) }),
   'core-service': Object.freeze({
-    'payment-service': Object.freeze([SERVICE_SCOPES.refund, SERVICE_SCOPES.cancellationReserve]),
+    'payment-service': Object.freeze([SERVICE_SCOPES.refund, SERVICE_SCOPES.cancellationReserve, SERVICE_SCOPES.paymentHistory]),
     'notification-service': Object.freeze([SERVICE_SCOPES.notificationVerification, SERVICE_SCOPES.notificationTicket, SERVICE_SCOPES.notificationCancellation]),
   }),
 });

@@ -5,6 +5,10 @@ import knex from 'knex';
 import { openD12RuntimePool } from '../helpers/d12-role-pools.js';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
+import { createPaymentApp } from '../../src/payment-app.js';
+import { createPaymentHistoryClient } from '../../src/modules/booking/payment-history.client.js';
+import { testServiceIdentities } from '../helpers/service-identities.js';
+import { once } from 'node:events';
 import { signTestToken, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -16,7 +20,7 @@ if (decodeURIComponent(new URL(connection).pathname.slice(1)) !== 'cinema_test')
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 6 } });
 
 test('C-08: booking history ownership, manager scope and state read model', async (t) => {
-  let coreRestricted;
+  let coreRestricted, paymentRestricted, paymentServer;
   const tag = randomUUID();
   const created = {
     cinemas: [],
@@ -65,7 +69,8 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       }
       if (cinemaIds.length) await db('cinemas').whereIn('id', cinemaIds).del();
     } finally {
-      await Promise.all([db.destroy(), coreRestricted?.destroy()]);
+      if(paymentServer?.listening)await new Promise((resolve,reject)=>paymentServer.close(error=>error?reject(error):resolve()));
+      await Promise.all([db.destroy(), coreRestricted?.destroy(),paymentRestricted?.destroy()]);
     }
   });
 
@@ -73,6 +78,20 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   coreRestricted = await openD12RuntimePool(connection, 'core');
   const app = createApp({ database: coreRestricted ?? db });
   app.locals.jwtSecret = TEST_JWT_SECRET;
+  // Real signed HTTP for both regular and restricted integration. No Core SQL fallback.
+  paymentRestricted=await openD12RuntimePool(connection,'payment');
+  const identities=testServiceIdentities(),apiKey='c08-test-api-key-at-least-32-bytes',hmacSecret='c08-test-hmac-secret-at-least-32-bytes';
+  const receiver=createPaymentApp({database:paymentRestricted??db,internalApiKey:apiKey,internalHmacSecret:hmacSecret});
+  receiver.locals.serviceIdentity=identities.payment;
+  paymentServer=receiver.listen(0,'127.0.0.1');
+  await once(paymentServer,'listening');
+  const client=createPaymentHistoryClient({baseUrl:'http://127.0.0.1:'+paymentServer.address().port,apiKey,hmacSecret,serviceIdentity:identities.core});
+  const batches=[];
+  app.locals.paymentHistory=(ids,requestId)=>{batches.push([...ids]);return client(ids,requestId)};
+  if(coreRestricted){
+    await assert.rejects(coreRestricted('payments').select('booking_id','status'),error=>error.code==='42501');
+    await assert.rejects(coreRestricted('payment_confirmation_outbox').select('payment_id','status'),error=>error.code==='42501');
+  }
 
   const createBookingFixture = async ({
     customer,
@@ -320,12 +339,14 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   assert.deepEqual(emptyHistory.body.data, []);
   assert.equal(emptyHistory.body.pagination.total, 0);
 
+  const batchCount=batches.length;
   const otherBooking = await request(app)
     .get(`/api/v1/bookings/${bookingB.reference_code}`)
     .set('Authorization', `Bearer ${customerToken}`);
   assert.equal(otherBooking.status, 404);
   assertNoStore(otherBooking);
   assert.equal(otherBooking.body.error.code, 'BOOKING_NOT_FOUND');
+  assert.equal(batches.length,batchCount,'IDOR denial must not call Payment');
 
   const guest = await request(app).get(`/api/v1/bookings/${bookingA.reference_code}`);
   assert.equal(guest.status, 401);
@@ -426,4 +447,15 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   assert.equal(injectedSort.status, 400);
   assert.equal(injectedSort.body.error.code, 'VALIDATION_ERROR');
   assert.equal(Number((await db('bookings').whereIn('id', [bookingA.id, bookingB.id]).count('* as count'))[0].count), 2);
+  assert.ok(batches.length>0&&batches.every(ids=>ids.length<=100));
+  // Add a later attempt to prove deterministic latest Payment semantics remain unchanged.
+  const [later]=await db('payments').insert({booking_id:bookingA.id,amount_vnd:180000,status:'failed',created_at:new Date(Date.now()+60000)}).returning('id');
+  const latest=await client([bookingA.id,randomUUID()]);
+  assert.deepEqual(latest,[{booking_id:bookingA.id,payment_status:'failed',confirmation_status:null}]);
+  await db('payments').where({id:later.id}).del();
+  app.locals.paymentHistory=createPaymentHistoryClient({baseUrl:'http://127.0.0.1:'+paymentServer.address().port,apiKey,hmacSecret,serviceIdentity:identities.core,fetchImpl:async()=>{throw new Error('synthetic outage')}});
+  const outage=await request(app).get('/api/v1/bookings/me').set('Authorization',`Bearer ${customerToken}`);
+  assert.equal(outage.status,503);
+  assert.equal(outage.body.error.code,'PAYMENT_HISTORY_UNAVAILABLE');
+  assertNoStore(outage);
 });

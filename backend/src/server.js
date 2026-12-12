@@ -8,6 +8,7 @@ import { inspectCancellationCutover } from './modules/booking/cancellation-cutov
 import { logger, safeErrorMetadata } from './config/security-logger.js';
 import { createPaymentRefundClient } from './modules/booking/payment-refund.client.js';
 import { createPaymentCancellationClient } from './modules/booking/payment-cancellation.client.js';
+import { createPaymentHistoryClient } from './modules/booking/payment-history.client.js';
 import { createCancellationNotifier } from './modules/notification/cancellation.notifier.js';
 import {
   reconcileCancellationNotifications,
@@ -22,6 +23,10 @@ if(runtimeRole){
 }
 const app = createApp({ database: db });
 app.locals.serviceIdentity = serviceIdentity;
+if(runtimeRole){
+  try{app.locals.paymentHistory=createPaymentHistoryClient({serviceIdentity})}
+  catch{await db.destroy().catch(()=>{});throw new Error('Restricted Core payment history transport unavailable')}
+}
 const workers = [];
 const notifier = createCancellationNotifier({ businessNotifications: app.locals.businessNotifications });
 if(runtimeRole&&notifier.transport!=='rest'){await db.destroy().catch(()=>{});throw new Error('Restricted Core requires Notification REST')}
