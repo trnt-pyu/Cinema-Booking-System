@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createNotificationWorkTracker, createNotificationShutdown, createNotificationLifecycle } from '../src/modules/notification/notification-work.js';
-import { verifyRestrictedRuntime, readRestrictedRuntimeRole, preflightRestrictedRuntime } from '../src/config/db-runtime-role.js';
+import { verifyRestrictedRuntime, readRestrictedRuntimeRole, readNotificationRuntimeRole, preflightRestrictedRuntime } from '../src/config/db-runtime-role.js';
 
 function deferred() {
   let resolve, reject;
@@ -103,7 +103,7 @@ const role='d12_core_runtime';
 const valid={role,login:role,timeout_ms:10000,rolsuper:false,rolcreaterole:false,
   rolcreatedb:false,rolreplication:false,rolbypassrls:false,rolinherit:false,
   rolcanlogin:true,no_membership:true,no_db_owner:true,no_schema_owner:true,no_relation_owner:true,
-  can_connect:true,can_use_schema:true,no_db_create:true,no_temp:true,no_schema_create:true};
+  can_connect:true,can_use_schema:true,no_db_create:true,no_temp:true,no_schema_create:true,no_extra_acl:true};
 const connection = row => ({query:vi.fn(async()=>({rows:[row]}))});
 describe('D12 runtime connection preflight',()=>{
   it('accepts only the expected restricted identity and timeout',async()=>{
@@ -113,7 +113,7 @@ describe('D12 runtime connection preflight',()=>{
     {role:'d12_payment_runtime'},{login:'d12_migrator'},{timeout_ms:0},
     {rolsuper:true},{rolcreaterole:true},{rolcreatedb:true},{rolreplication:true},
     {rolbypassrls:true},{rolinherit:true},{no_membership:false},{no_db_create:false},
-    {no_temp:false},{no_schema_create:false},{rolsuper:undefined},{rolcanlogin:false},
+    {no_temp:false},{no_schema_create:false},{no_extra_acl:false},{no_extra_acl:undefined},{rolsuper:undefined},{rolcanlogin:false},
     {no_db_owner:false},{no_schema_owner:false},{no_relation_owner:false},
     {can_connect:false},{can_use_schema:false},{no_relation_owner:undefined},
   ])('rejects unsafe or missing metadata %j',async patch=>{
@@ -151,5 +151,16 @@ describe('D12 opt-in deployment cutover preflight',()=>{
     }
     await expect(preflightRestrictedRuntime(database,'d12_payment_runtime')).rejects.toThrow('Restricted runtime preflight failed');
     await expect(preflightRestrictedRuntime({raw:async()=>{throw Error('secret')}},role)).rejects.toThrow('Restricted runtime preflight failed');
+  });
+});
+
+describe('Notification restricted runtime configuration',()=>{
+  const env={D11_RUNTIME_ROLE:'d12_notification_runtime',NOTIFICATION_DATABASE_URL:'postgres://d12_notification_runtime:synthetic@localhost/cinema_notification'};
+  it('accepts exact separate runtime identity and legacy opt-out',()=>{
+    expect(readNotificationRuntimeRole(env)).toBe('d12_notification_runtime');
+    expect(readNotificationRuntimeRole({})).toBeUndefined();
+  });
+  it.each([{D11_RUNTIME_ROLE:'notification'},{D11_DB_PASSWORD:'synthetic'},{NOTIFICATION_DATABASE_URL:'postgres://notification:synthetic@localhost/cinema_notification'},{NOTIFICATION_DATABASE_URL:env.NOTIFICATION_DATABASE_URL+'?options=bad'},{NOTIFICATION_DATABASE_URL:'postgres://d12_notification_runtime:synthetic@localhost/cinema_dev'}])('rejects unsafe Notification config %j',patch=>{
+    expect(()=>readNotificationRuntimeRole({...env,...patch})).toThrow('Invalid restricted Notification configuration');
   });
 });

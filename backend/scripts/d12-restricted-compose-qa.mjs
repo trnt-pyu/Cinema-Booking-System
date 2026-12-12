@@ -21,7 +21,7 @@ const evidence=path.join(backend,'d12-compose-evidence');
 const report={scope:'fresh isolated GitHub-hosted Compose only',result:'FAIL',checks:[]};
 const secret=()=>randomBytes(32).toString('hex');
 const roles={migrator:'d12_migrator',core:'d12_core_runtime',payment:'d12_payment_runtime'};
-const passwords={migrator:secret(),core:secret(),payment:secret()};
+const passwords={migrator:secret(),core:secret(),payment:secret(),notification:secret()};
 const env={
   POSTGRES_USER:'d12_bootstrap',POSTGRES_PASSWORD:secret(),POSTGRES_DB:'cinema_dev',
   DB_PORT:'5433',BACKEND_PORT:'3000',PAYMENT_PORT:'3001',FRONTEND_PORT:'5173',D11_MAILPIT_PORT:'8025',
@@ -40,7 +40,8 @@ const url=(name,password,host='127.0.0.1',port=env.DB_PORT)=>'postgres://'+name+
 const updateUrls=()=>{
   env.D12_CORE_DATABASE_URL=url(roles.core,passwords.core,'db','5432');
   env.D12_PAYMENT_DATABASE_URL=url(roles.payment,passwords.payment,'db','5432');
-  env.D11_DATABASE_URL='postgres://notification:'+env.D11_DB_PASSWORD+'@notification-db:5432/cinema_notification';
+  env.D11_RESTRICTED_DATABASE_URL='postgres://d12_notification_runtime:'+passwords.notification+'@notification-db:5432/cinema_notification';
+  env.D11_DATABASE_URL=env.D11_RESTRICTED_DATABASE_URL;
 };
 function save(){
   updateUrls();
@@ -50,6 +51,15 @@ const dockerEnv={PATH:process.env.PATH,HOME:process.env.HOME,...(process.env.DOC
 const args=['compose','--project-name',project,'--env-file',envFile,'-f','docker-compose.yml','-f','docker-compose.notification.yml','-f','docker-compose.restricted.yml'];
 const docker=(a,timeout=240000)=>execFileSync('docker',a,{cwd:root,env:dockerEnv,encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout,maxBuffer:8*1024*1024}).trim();
 const compose=(...a)=>docker([...args,...a],420000);
+const notificationSql=sql=>execFileSync('docker',[...args,'exec','-T','notification-db','psql','-U','notification','-d','cinema_notification','-qAt','-v','ON_ERROR_STOP=1'],{cwd:root,env:dockerEnv,input:sql,encoding:'utf8',stdio:['pipe','pipe','pipe'],timeout:30000}).trim();
+const notificationLogin=(password,sql)=>spawnSync('docker',[...args,'exec','-T','notification-db','sh','-c','IFS= read -r PGPASSWORD; export PGPASSWORD; exec psql -h 127.0.0.1 -U d12_notification_runtime -d cinema_notification -qAt -v ON_ERROR_STOP=1 -c "$1"','qa',sql],{cwd:root,env:dockerEnv,input:password+'\n',encoding:'utf8',timeout:15000});
+function verifyNotificationLogin(){
+  const good=notificationLogin(passwords.notification,'SELECT current_user');
+  assert.ok(good.status===0&&good.stdout.trim()==='d12_notification_runtime','Notification login identity mismatch');
+  for(const sql of ['DELETE FROM public.notification_receipts WHERE false','TRUNCATE public.notification_receipts','CREATE TABLE public.d12_forbidden(id int)','SET ROLE d12_notification_migrator']){
+    const denied=notificationLogin(passwords.notification,sql);assert.ok(denied.status!==0&&/permission denied/.test(denied.stderr||''),'Notification forbidden SQL not denied');
+  }
+}
 const note=s=>{report.checks.push(s);console.log('PASS '+s)};
 const ident=s=>{assert.match(s,/^[a-z][a-z0-9_]*$/);return '"'+s+'"'};
 const tables=xs=>xs.map(x=>'public.'+ident(x)).join(', ');
@@ -76,6 +86,10 @@ async function verifyContainers(){
     for(const k of ['D12_BOOTSTRAP_URL','D12_MIGRATOR_URL','POSTGRES_PASSWORD','D11_RECEIPT_SECRET','NOTIFICATION_DATABASE_URL'])assert.ok(!(k in values));
     assert.equal(c.Config.StopTimeout,45);
   }
+  const values=Object.fromEntries(notification.Config.Env.map(x=>[x.slice(0,x.indexOf('=')),x.slice(x.indexOf('=')+1)]));
+  assert.ok(values.NOTIFICATION_DATABASE_URL===env.D11_RESTRICTED_DATABASE_URL&&values.D11_RUNTIME_ROLE==='d12_notification_runtime','Notification runtime config mismatch');
+  assert.ok(!('D11_DB_PASSWORD' in values));
+  assert.equal(notificationSql("SELECT count(*) FROM pg_stat_activity WHERE usename='d12_notification_runtime' AND application_name='d12_notification_runtime';")!=='0',true);
   const names=c=>new Set(c.Config.Env.map(x=>x.split('=')[0]));
   for(const k of ['DATABASE_URL','AUTH_JWT_SECRET','D12_CORE_PRIVATE_KEY','D12_PAYMENT_PRIVATE_KEY'])assert.ok(!names(notification).has(k));
   const nets=c=>Object.keys(c.NetworkSettings.Networks);
@@ -95,7 +109,7 @@ try{
   assert.equal(docker(['volume','ls','-q','--filter','label=com.docker.compose.project='+project]),'');
   started=true;
   stage='fresh database';
-  compose('up','-d','--wait','--wait-timeout','120','db');
+  compose('up','-d','--wait','--wait-timeout','120','db','notification-db');
   admin=new pg.Client({connectionString:url(env.POSTGRES_USER,env.POSTGRES_PASSWORD),statement_timeout:10000});
   await admin.connect();
   const identity=(await admin.query("SELECT current_database() AS db,current_user AS role,rolsuper FROM pg_roles WHERE rolname=current_user")).rows[0];
@@ -132,6 +146,23 @@ try{
   }catch(e){await admin.query('ROLLBACK');throw e}
   await verifyLogin('core');await verifyLogin('payment');
   note('Separate migrator and actual restricted credentials; migrations, seed, inventory and negative SQL');
+  stage='notification provision';
+  assert.equal(notificationSql("SELECT current_user || ':' || current_database() || ':' || (SELECT count(*) FROM public.notification_receipts);"),'notification:cinema_notification:0');
+  notificationSql(`BEGIN;
+    CREATE ROLE d12_notification_migrator NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS;
+    CREATE ROLE d12_notification_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION NOBYPASSRLS PASSWORD ${passwordLiteral(passwords.notification)};
+    ALTER DATABASE cinema_notification OWNER TO d12_notification_migrator;
+    REVOKE ALL ON DATABASE cinema_notification FROM PUBLIC;
+    GRANT CONNECT ON DATABASE cinema_notification TO d12_notification_runtime;
+    ALTER SCHEMA public OWNER TO d12_notification_migrator;
+    REVOKE ALL ON SCHEMA public FROM PUBLIC;
+    GRANT USAGE ON SCHEMA public TO d12_notification_runtime;
+    ALTER TABLE public.notification_receipts OWNER TO d12_notification_migrator;
+    REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
+    GRANT SELECT, INSERT, UPDATE ON public.notification_receipts TO d12_notification_runtime;
+    COMMIT;`);
+  verifyNotificationLogin();
+  note('Notification non-owner runtime, separate owner and forbidden receipt deletion/DDL');
   stage='restricted stack';
   compose('up','--build','-d','--wait','--wait-timeout','240');
   await verifyContainers();
@@ -163,6 +194,12 @@ try{
     try{await assert.rejects(stale.connect(),e=>e.code==='28P01')}finally{await stale.end().catch(()=>{})}
     await verifyLogin(kind);
   }
+  const oldNotification=passwords.notification;
+  passwords.notification=secret();
+  notificationSql('ALTER ROLE d12_notification_runtime PASSWORD '+passwordLiteral(passwords.notification)+';');
+  const staleNotification=notificationLogin(oldNotification,'SELECT current_user');
+  assert.ok(staleNotification.status!==0&&/password authentication failed/.test(staleNotification.stderr||''),'Stale Notification password not rejected');
+  verifyNotificationLogin();
   save();
   compose('up','-d','--wait','--wait-timeout','180');
   await verifyContainers();

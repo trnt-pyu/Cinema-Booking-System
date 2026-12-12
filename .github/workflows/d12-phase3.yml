@@ -84,7 +84,8 @@ jobs:
           D12_CORE_DATABASE_URL: postgres://d12_core_runtime:synthetic@db:5432/cinema_dev
           D12_PAYMENT_DATABASE_URL: postgres://d12_payment_runtime:synthetic@db:5432/cinema_dev
           D11_DB_PASSWORD: synthetic
-          D11_DATABASE_URL: postgres://notification:synthetic@notification-db:5432/cinema_notification
+          D11_DATABASE_URL: postgres://d12_notification_runtime:synthetic@notification-db:5432/cinema_notification
+          D11_RESTRICTED_DATABASE_URL: postgres://d12_notification_runtime:synthetic@notification-db:5432/cinema_notification
           D12_CORE_PUBLIC_KEY: synthetic-config-validation-only
           D11_INTERNAL_API_KEY: synthetic-config-validation-only
           D11_INTERNAL_HMAC_SECRET: synthetic-config-validation-only

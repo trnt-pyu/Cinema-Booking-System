@@ -150,7 +150,12 @@ try{
       assert.equal(result.rows[0].role,names[kind]);
     } finally { await runtime.destroy(); }
   }
-  note('Runtime pool identity guard: real restricted connections and wrong-role/timeout denials');
+  // Mutation check on this disposable database only: a cross-column grant must fail the runtime guard.
+  await admin.query('GRANT SELECT (status) ON public.payments TO d12_core_runtime');
+  try{await assert.rejects(verifyRestrictedRuntime(core,names.core,10000),/identity rejected/)}
+  finally{await admin.query('REVOKE SELECT (status) ON public.payments FROM d12_core_runtime')}
+  await verifyRestrictedRuntime(core,names.core,10000);
+  note('Runtime pool identity guard: real restricted connections and wrong-role/timeout/cross-column denials');
   note('Distinct non-owner runtime logins, no role membership or elevation, 10s timeout');
   let assertions=0;
   for (const [role, own] of [[names.core, coreTables], [names.payment, paymentTables]]) {

@@ -10,6 +10,8 @@ import { createDeliveryTransport } from './modules/notification/delivery-transpo
 import { createNotificationReceiptStore, validNotificationSecret } from './modules/notification/notification-receipts.js';
 import { createSecurityLogger, safeErrorMetadata } from './config/security-logger.js';
 
+import {readNotificationRuntimeRole,verifyRestrictedRuntime} from './config/db-runtime-role.js';
+
 const logger=createSecurityLogger(undefined,'cinema-notification');
 let database,transport,server;
 const work=createNotificationWorkTracker();
@@ -29,7 +31,8 @@ async function start(isStopping){
   const identity=loadNotificationVerifier(env);
   if(env.D12_CORE_PRIVATE_KEY||env.D12_PAYMENT_PRIVATE_KEY||env.DATABASE_URL)throw new Error('Notification must not receive Core/Payment database or signing credentials');
   const port=Number(env.PORT??3002);if(!Number.isInteger(port)||port<1||port>65535)throw new Error('Invalid notification port');
-  database=knex({client:'pg',connection:{connectionString:env.NOTIFICATION_DATABASE_URL,statement_timeout:5000},pool:{min:0,max:4},log:{warn:()=>logger.warn({event:'notification_db_warning'}),error:()=>logger.error({event:'notification_db_error'}),debug:()=>{},deprecate:()=>{}}});
+  const runtimeRole=readNotificationRuntimeRole(env);
+  database=knex({client:'pg',connection:{connectionString:env.NOTIFICATION_DATABASE_URL,statement_timeout:5000,...(runtimeRole?{application_name:runtimeRole}:{})},acquireConnectionTimeout:10000,pool:{min:0,max:4,...(runtimeRole?{afterCreate:(connection,done)=>{verifyRestrictedRuntime(connection,runtimeRole,5000).then(()=>done(null,connection),error=>done(error,connection))}}:{})},log:{warn:()=>logger.warn({event:'notification_db_warning'}),error:()=>logger.error({event:'notification_db_error'}),debug:()=>{},deprecate:()=>{}}});
   const store=createNotificationReceiptStore(database,secrets[2],{previousSecret});
   transport=createDeliveryTransport(env,nodemailer.createTransport);
   await store.ping();

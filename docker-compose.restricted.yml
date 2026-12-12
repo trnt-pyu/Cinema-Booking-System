@@ -18,3 +18,7 @@ services:
       DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-10000}
     command: ["node", "src/payment-server.js"]
     stop_grace_period: 45s
+  notification-service:
+    environment:
+      NOTIFICATION_DATABASE_URL: ${D11_RESTRICTED_DATABASE_URL:?Set provisioned Notification runtime database URL}
+      D11_RUNTIME_ROLE: d12_notification_runtime

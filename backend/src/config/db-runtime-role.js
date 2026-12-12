@@ -1,6 +1,8 @@
 // Reusable restricted-connection assertion. Never use credentials or raw SQL errors in diagnostics.
 // The full ownership/column grant matrix remains a separate migration/acceptance gate.
-const roles = new Set(['d12_core_runtime', 'd12_payment_runtime']);
+import {coreTables,paymentTables,notificationTables} from './db-ownership.js';
+const allowedTables=Object.freeze({d12_core_runtime:coreTables,d12_payment_runtime:paymentTables,d12_notification_runtime:notificationTables});
+const roles=new Set(Object.keys(allowedTables));
 export function validateExpectedRuntimeRole(role, timeoutMs) {
   if (!roles.has(role) || !Number.isSafeInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 60000) {
     throw new Error('Invalid restricted database role configuration');
@@ -24,9 +26,22 @@ export async function verifyRestrictedRuntime(connection, role, timeoutMs) {
         NOT has_database_privilege(current_user, current_database(), 'CREATE') AS no_db_create,
         NOT has_database_privilege(current_user, current_database(), 'TEMP') AS no_temp,
         NOT has_schema_privilege(current_user, 'public', 'CREATE') AS no_schema_create,
+        NOT EXISTS (
+          SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND
+          CASE WHEN c.relkind='S' THEN has_sequence_privilege(current_user,c.oid,'USAGE,SELECT,UPDATE')
+          WHEN c.relkind IN ('r','p','v','m','f') THEN
+            CASE WHEN c.relname=ANY($1::text[]) THEN
+              has_table_privilege(current_user,c.oid,'TRUNCATE,REFERENCES,TRIGGER')
+              OR has_any_column_privilege(current_user,c.oid,'REFERENCES')
+              OR ($2::boolean AND has_table_privilege(current_user,c.oid,'DELETE'))
+            ELSE has_table_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+              OR has_any_column_privilege(current_user,c.oid,'SELECT,INSERT,UPDATE,REFERENCES') END
+          ELSE false END
+        ) AS no_extra_acl,
         (SELECT setting::integer FROM pg_settings WHERE name = 'statement_timeout') AS timeout_ms
       FROM pg_roles r WHERE r.rolname = current_user
-    `);
+    `,[allowedTables[role],role!=='d12_core_runtime']);
     if (result.rows.length !== 1) throw new Error('Missing database identity');
     [row] = result.rows;
   } catch {
@@ -34,7 +49,7 @@ export async function verifyRestrictedRuntime(connection, role, timeoutMs) {
   }
   const disabled = ['rolsuper','rolcreaterole','rolcreatedb','rolreplication','rolbypassrls','rolinherit'];
   const required = ['rolcanlogin','no_membership','no_db_owner','no_schema_owner','no_relation_owner',
-    'can_connect','can_use_schema','no_db_create','no_temp','no_schema_create'];
+    'can_connect','can_use_schema','no_db_create','no_temp','no_schema_create','no_extra_acl'];
   if (!row || row.role !== role || row.login !== role || row.timeout_ms !== timeoutMs ||
       disabled.some(key => row[key] !== false) || required.some(key => row[key] !== true)) {
     throw new Error('Restricted database identity rejected');
@@ -48,7 +63,7 @@ const serviceRoles=Object.freeze({'core-service':'d12_core_runtime','payment-ser
 export function readRestrictedRuntimeRole(env=process.env,service){
   const role=env.D12_RUNTIME_ROLE;
   if(role===undefined)return undefined;
-  if(!roles.has(role)||env.C10_PAYMENT_OWNERSHIP_ENABLED!=='true'||
+  if(!Object.values(serviceRoles).includes(role)||env.C10_PAYMENT_OWNERSHIP_ENABLED!=='true'||
     (service!==undefined&&serviceRoles[service]!==role)||
     typeof env.DATABASE_URL!=='string'||!env.DATABASE_URL||
     env.D12_BOOTSTRAP_URL!==undefined||env.D12_MIGRATOR_URL!==undefined){
@@ -81,4 +96,12 @@ export async function preflightRestrictedRuntime(database,role,inspectCutover){
   }catch{
     throw new Error('Restricted runtime preflight failed; startup blocked');
   }
+}
+
+export function readNotificationRuntimeRole(env=process.env){
+  const role=env.D11_RUNTIME_ROLE;
+  if(role===undefined)return undefined;
+  let url;try{url=new URL(env.NOTIFICATION_DATABASE_URL)}catch{throw new Error('Invalid restricted Notification configuration')}
+  if(role!=='d12_notification_runtime'||!['postgres:','postgresql:'].includes(url.protocol)||url.username!==role||!url.password||!url.hostname||!['/cinema_notification','/cinema_notification_test'].includes(url.pathname)||url.search||url.hash||env.D11_DB_PASSWORD!==undefined||env.D12_BOOTSTRAP_URL!==undefined||env.D12_MIGRATOR_URL!==undefined)throw new Error('Invalid restricted Notification configuration');
+  return role;
 }
