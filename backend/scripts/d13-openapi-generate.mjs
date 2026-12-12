@@ -5,9 +5,10 @@ import {dirname} from 'node:path';
 import {load} from 'js-yaml';
 import {z} from 'zod';
 import {extendZodWithOpenApi,OpenAPIRegistry,OpenApiGeneratorV31} from '@asteasolutions/zod-to-openapi';
-import {notificationContracts} from '../src/modules/notification/notification-contract.js';
-import {checkSpec} from './d13-openapi-check.mjs';
+// Extend Zod before any imported module constructs its runtime schemas.
 extendZodWithOpenApi(z);
+const {notificationContracts}=await import('../src/modules/notification/notification-contract.js');
+const {checkSpec}=await import('./d13-openapi-check.mjs');
 const input=new URL('../../docs/openapi.yaml',import.meta.url);
 const names={verification:'NotificationVerificationRequest',ticket:'NotificationTicketRequest',cancellation:'NotificationCancellationRequest',passwordReset:'NotificationPasswordResetRequest',accountExists:'NotificationAccountExistsRequest'};
 export function generate(source){

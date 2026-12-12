@@ -25,9 +25,17 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run openapi:check
       - run: npm run openapi:generate
-      - run: npm run openapi:lint
-      - run: npm run openapi:lint:generated
+      - name: Compare mounted Core, Payment and Notification REST operations
+        if: ${{ !cancelled() }}
+        run: npm run openapi:inventory
+      - name: Lint tracked contract with Redocly
+        if: ${{ !cancelled() }}
+        run: npm run openapi:lint
+      - name: Lint generated contract with Redocly
+        if: ${{ !cancelled() && hashFiles('backend/ci-logs/d13-openapi.json') != '' }}
+        run: npm run openapi:lint:generated
       - name: Coverage report (B11 owns final threshold)
+        if: ${{ !cancelled() }}
         run: npm run test:coverage:report
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && hashFiles('backend/coverage/coverage-summary.json') != ''
@@ -39,3 +47,19 @@ jobs:
             backend/ci-logs/d13-openapi.json
           if-no-files-found: error
           retention-days: 7
+
+  audit-diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.0'
+      - name: Diagnose audit findings without publishing raw audit output
+        run: node scripts/d13-audit-diagnostics.mjs
