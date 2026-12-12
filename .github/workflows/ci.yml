@@ -54,11 +54,13 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm exec -- vitest run tests/refund-client.test.js 2>&1 | tee ci-logs/d12-refund-transport.log
-      - name: Unit and contract tests
+      - name: Unit, contract tests and >=60% coverage gate (B-11)
         run: |
           mkdir -p ci-logs
           set -o pipefail
-          npm run test:ci 2>&1 | tee ci-logs/backend-unit.log
+          npm run test:coverage 2>&1 | tee ci-logs/backend-unit-coverage.log
+          npm run test:d11 2>&1 | tee ci-logs/backend-d11.log
+          if [ -f coverage/coverage-summary.json ]; then cp coverage/coverage-summary.json ci-logs/coverage-summary.json; fi
       - name: D11 isolated real SMTP and mixed-case recipient smoke
         run: |
           set -euo pipefail
@@ -121,11 +123,12 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm run test:ci 2>&1 | tee ci-logs/frontend-unit.log
-      - name: Production build
+      - name: Production build and initial JS bundle budget (<=250KB gzip, B-11)
         run: |
           mkdir -p ci-logs
           set -o pipefail
           npm run build 2>&1 | tee ci-logs/frontend-build.log
+          node scripts/check-bundle-budget.mjs --out ci-logs/bundle-budget.json 2>&1 | tee ci-logs/frontend-bundle-budget.log
       - name: Upload frontend test logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -195,6 +198,13 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm run test:d11:integration 2>&1 | tee ci-logs/d11-delivery-integration.log
+      - name: B11 PostgreSQL latency and EXPLAIN ANALYZE benchmark
+        if: ${{ !cancelled() && steps.migrate.outcome == 'success' }}
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run db:seed
+          node scripts/b11-perf-benchmark.mjs --out ci-logs/b11-perf-benchmark.json 2>&1 | tee ci-logs/b11-perf-benchmark.log
       - name: Upload PostgreSQL integration logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

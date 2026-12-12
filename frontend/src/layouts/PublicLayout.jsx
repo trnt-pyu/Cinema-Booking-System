@@ -180,7 +180,7 @@ export function PublicLayout() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-slate-900 text-slate-400 mt-auto border-t border-slate-800">
+      <footer className="bg-slate-900 text-slate-300 mt-auto border-t border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             {/* Col 1 */}
@@ -189,7 +189,7 @@ export function PublicLayout() {
                 <span className="w-6 h-6 rounded bg-blue-600 flex items-center justify-center text-xs">🎬</span>
                 <span>Cinema Booking System</span>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-xs text-slate-300 leading-relaxed">
                 Nền tảng đặt vé xem phim trực tuyến tiện lợi, nhanh chóng và an toàn. Phục vụ khán giả điện ảnh trên toàn quốc.
               </p>
             </div>

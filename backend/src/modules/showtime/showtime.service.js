@@ -65,8 +65,11 @@ export class ShowtimeService {
     }
   }
 
-  async listShowtimes(filters) {
-    const { rows, prices } = await this.repo.findMany(filters);
+  async listShowtimes(filters = {}) {
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 100;
+    const { rows, prices, total } = await this.repo.findMany({ ...filters, page, limit });
+    const resolvedTotal = Number.isInteger(total) ? total : rows.length;
     const pricesByShowtime = {};
     for (const p of prices) {
       if (!pricesByShowtime[p.showtime_id]) {
@@ -77,6 +80,12 @@ export class ShowtimeService {
 
     return {
       data: rows.map((r) => toShowtimeDto(r, pricesByShowtime[r.id] || [])),
+      pagination: {
+        page,
+        limit,
+        total: resolvedTotal,
+        totalPages: resolvedTotal === 0 ? 0 : Math.ceil(resolvedTotal / limit),
+      },
     };
   }
 

@@ -6,36 +6,48 @@ export class ShowtimeRepository {
     this.db = database;
   }
 
-  async findMany({ cinemaId, movieId, date, status } = {}) {
-    const query = this.db('showtimes')
+  async findMany({ cinemaId, movieId, date, status, page = 1, limit = 100 } = {}) {
+    const baseQuery = this.db('showtimes')
       .join('movies', 'movies.id', 'showtimes.movie_id')
       .join('rooms', 'rooms.id', 'showtimes.room_id')
-      .join('cinemas', 'cinemas.id', 'rooms.cinema_id')
+      .join('cinemas', 'cinemas.id', 'rooms.cinema_id');
+
+    if (cinemaId) {
+      baseQuery.where('cinemas.id', cinemaId);
+    }
+    if (movieId) {
+      baseQuery.where('showtimes.movie_id', movieId);
+    }
+    if (status) {
+      baseQuery.where('showtimes.status', status);
+    }
+    if (date) {
+      const dayBounds = requireVietnamDayBounds(date, 'date');
+      baseQuery.where('showtimes.starts_at', '>=', dayBounds.startIso)
+        .andWhere('showtimes.starts_at', '<', dayBounds.nextStartIso);
+    }
+
+    let total;
+    const dataQuery = typeof baseQuery.clone === 'function' ? baseQuery.clone() : baseQuery;
+    if (typeof baseQuery.clone === 'function') {
+      const countResult = await baseQuery.clone().count({ count: 'showtimes.id' }).first();
+      total = Number(countResult?.count || 0);
+    }
+
+    dataQuery
       .select(
         'showtimes.*',
         'movies.title as movie_title',
         'rooms.name as room_name',
         'cinemas.id as cinema_id',
         'cinemas.name as cinema_name',
-      );
-
-    if (cinemaId) {
-      query.where('cinemas.id', cinemaId);
+      )
+      .orderBy('showtimes.starts_at', 'asc');
+    if (typeof dataQuery.offset === 'function' && typeof dataQuery.limit === 'function') {
+      dataQuery.offset((page - 1) * limit).limit(limit);
     }
-    if (movieId) {
-      query.where('showtimes.movie_id', movieId);
-    }
-    if (status) {
-      query.where('showtimes.status', status);
-    }
-    if (date) {
-      const dayBounds = requireVietnamDayBounds(date, 'date');
-      query.where('showtimes.starts_at', '>=', dayBounds.startIso)
-        .andWhere('showtimes.starts_at', '<', dayBounds.nextStartIso);
-    }
-
-    query.orderBy('showtimes.starts_at', 'asc');
-    const rows = await query;
+    const rows = await dataQuery;
+    if (total === undefined) total = rows.length;
 
     const showtimeIds = rows.map((r) => r.id);
     let prices = [];
@@ -43,7 +55,7 @@ export class ShowtimeRepository {
       prices = await this.db('prices').whereIn('showtime_id', showtimeIds);
     }
 
-    return { rows, prices };
+    return { rows, prices, total };
   }
 
   async findById(id) {

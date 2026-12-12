@@ -981,6 +981,19 @@ paths:
             type: string
             enum: [draft, on_sale, started, completed]
             default: on_sale
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
       responses:
         '503':
           $ref: '#/components/responses/ServiceUnavailableError'
@@ -996,6 +1009,8 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/Showtime" }
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
         "400": { $ref: "#/components/responses/ValidationError" }
     post:
       summary: Tạo suất chiếu kèm bảng giá (Admin/Manager)

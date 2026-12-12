@@ -9,6 +9,8 @@ export const listShowtimesQuerySchema = z.object({
     .refine(isValidCalendarDate, 'date phải là ngày lịch hợp lệ')
     .optional(),
   status: z.enum(['draft', 'on_sale', 'started', 'completed']).default('on_sale'),
+  page: z.coerce.number().int().min(1, 'page phải >= 1').default(1),
+  limit: z.coerce.number().int().min(1, 'limit phải >= 1').max(100, 'limit tối đa 100').default(100),
 });
 
 export const showtimeIdParamSchema = z.object({

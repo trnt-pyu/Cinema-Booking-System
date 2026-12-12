@@ -16,91 +16,19 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 import { PaymentResultPage } from '../payment/PaymentResultPage.jsx';
 import { createBooking, getProducts, getShowtimeSeats, processPayment } from './checkout.api.js';
 import { reconcileSelectedSeatIds, SeatMap, SeatMapLegend, SelectedSeatsSummary } from './SeatMap.jsx';
+import {
+  bookingFlowReducer as reducer,
+  createIdempotencyKey,
+  initialBookingFlowState as initialState,
+} from './booking-flow.reducer.js';
 
 const STORAGE_PREFIX = 'cinema-booking-draft:';
-
-function createIdempotencyKey() {
-  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
-  const bytes = new Uint8Array(16);
-  if (typeof globalThis.crypto?.getRandomValues === 'function') globalThis.crypto.getRandomValues(bytes);
-  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = [...bytes].map((value) => value.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 
 const guestSchema = z.object({
   fullName: z.string().trim().min(2, 'Họ tên phải có ít nhất 2 ký tự.').max(255, 'Họ tên tối đa 255 ký tự.'),
   email: z.string().trim().max(255, 'Email tối đa 255 ký tự.').email('Email không hợp lệ.'),
   phone: z.string().trim().regex(/^0\d{8,10}$/, 'Số điện thoại không hợp lệ.'),
 });
-
-const initialState = {
-  step: 'seats',
-  selectedSeatIds: [],
-  combos: {},
-  draftOwnerUserId: null,
-  bookingIdempotencyKey: null,
-  booking: null,
-  payment: null,
-  message: '',
-  holdSeconds: 0,
-};
-
-function reducer(state, action) {
-  switch (action.type) {
-    case 'restore':
-      return { ...state, ...action.payload };
-    case 'clear-session':
-      return { ...initialState, message: 'Phiên Customer đã thay đổi. Vui lòng chọn ghế và bắt đầu lại.' };
-    case 'toggle-seat':
-      return { ...state, selectedSeatIds: action.selectedSeatIds, bookingIdempotencyKey: null, message: '' };
-    case 'set-combo':
-      return {
-        ...state,
-        combos: { ...state.combos, [action.productId]: action.quantity },
-        bookingIdempotencyKey: null,
-      };
-    case 'checkout':
-      return { ...state, step: 'checkout', message: '' };
-    case 'booked':
-      return { ...state, step: 'payment', draftOwnerUserId: null, bookingIdempotencyKey: null, booking: { ...action.booking, paymentIdempotencyKey: action.paymentIdempotencyKey }, holdSeconds: action.booking.holdRemainingSeconds || 600, message: '' };
-    case 'tick':
-      return { ...state, holdSeconds: Math.max(0, action.seconds) };
-    case 'expired':
-      if (state.booking?.paymentAttempted && !action.force) {
-        return {
-          ...state,
-          holdSeconds: 0,
-          message: 'Thời gian giữ ghế đã hết. Payment đã được gửi; hãy kiểm tra lại trạng thái bằng cùng khóa idempotency.',
-        };
-      }
-      return { ...state, step: 'seats', selectedSeatIds: [], combos: {}, draftOwnerUserId: null, bookingIdempotencyKey: null, booking: null, payment: null, holdSeconds: 0, message: 'Lượt giữ ghế đã hết hạn. Vui lòng chọn lại.' };
-    case 'payment-attempt':
-      return {
-        ...state,
-        booking: { ...state.booking, paymentAttempted: true, paymentOutcome: action.outcome },
-        message: '',
-      };
-    case 'payment':
-      return { ...state, step: 'result', payment: action.payment, message: '' };
-    case 'message':
-      return { ...state, message: action.message };
-    case 'back-to-seats':
-      return { ...state, step: 'seats', message: '' };
-    case 'conflict':
-      return { ...state, step: 'seats', selectedSeatIds: [], draftOwnerUserId: null, bookingIdempotencyKey: null, message: action.message };
-    case 'terminal-request-error':
-      return { ...initialState, message: action.message };
-    case 'reset-idempotency':
-      return { ...state, bookingIdempotencyKey: null };
-    case 'detach-stale-draft-owner':
-      return { ...state, draftOwnerUserId: null };
-    default:
-      return state;
-  }
-}
 
 function removeDraft(showtimeId) {
   try {
@@ -652,7 +580,7 @@ export function BookingFlowPage() {
         <ol className="flex items-center gap-2 text-xs font-semibold" aria-label="Tiến trình đặt vé">
           {['Ghế', 'Checkout', 'Thanh toán'].map((label, index) => {
             const active = ['seats', 'checkout', 'payment'].indexOf(state.step);
-            return <li key={label} className={`flex items-center gap-2 ${index <= active ? 'text-blue-700' : 'text-slate-400'}`}><span className={`grid h-6 w-6 place-items-center rounded-full ${index <= active ? 'bg-blue-100' : 'bg-slate-100'}`}>{index + 1}</span>{label}{index < 2 && <span className="text-slate-300">›</span>}</li>;
+            return <li key={label} className={`flex items-center gap-2 ${index <= active ? 'text-blue-700' : 'text-slate-600'}`}><span className={`grid h-6 w-6 place-items-center rounded-full ${index <= active ? 'bg-blue-100' : 'bg-slate-100 text-slate-700'}`}>{index + 1}</span>{label}{index < 2 && <span className="text-slate-500" aria-hidden="true">›</span>}</li>;
           })}
         </ol>
       </div>

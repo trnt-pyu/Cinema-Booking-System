@@ -160,7 +160,7 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
 
 ### 7.2. Kiểm thử
 
-- Unit test bằng Vitest cho các hàm nghiệp vụ; tối thiểu 2 trường hợp kiểm thử cho mỗi module theo đề bài.
+- Unit test bằng Vitest cho các hàm nghiệp vụ; tối thiểu 8 trường hợp kiểm thử cho mỗi module theo đề gốc (mục 3.2).
 - API integration test bằng Vitest, Supertest và cơ sở dữ liệu thử nghiệm.
 - Component test bằng React Testing Library cho tối thiểu 2 component.
 - End-to-end test bằng Playwright cho các luồng nghiệp vụ chính, chạy trên Docker Compose.

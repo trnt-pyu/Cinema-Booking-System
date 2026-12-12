@@ -173,8 +173,12 @@ describe('ShowtimeService Domain Logic (Overlap Conflict & Creation)', () => {
       prices: [
         { id: 'p-01', showtime_id: existingShowtimeId, seat_type: 'standard', amount_vnd: 80000 },
       ],
-      async findMany() {
-        return { rows: mockRepo.showtimes, prices: mockRepo.prices };
+      async findMany({ page = 1, limit = 100 } = {}) {
+        const start = (page - 1) * limit;
+        const rows = mockRepo.showtimes.slice(start, start + limit);
+        const ids = new Set(rows.map((r) => r.id));
+        const prices = mockRepo.prices.filter((p) => ids.has(p.showtime_id));
+        return { rows, prices, total: mockRepo.showtimes.length };
       },
       async findById(id) {
         const row = mockRepo.showtimes.find((s) => s.id === id);
@@ -461,8 +465,12 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
           amount_vnd: 85000,
         },
       ],
-      async findMany() {
-        return { rows: mockRepo.showtimes, prices: mockRepo.prices };
+      async findMany({ page = 1, limit = 100 } = {}) {
+        const start = (page - 1) * limit;
+        const rows = mockRepo.showtimes.slice(start, start + limit);
+        const ids = new Set(rows.map((r) => r.id));
+        const prices = mockRepo.prices.filter((p) => ids.has(p.showtime_id));
+        return { rows, prices, total: mockRepo.showtimes.length };
       },
       async findById(id) {
         const row = mockRepo.showtimes.find((s) => s.id === id);
@@ -742,5 +750,68 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
       code: 'VALIDATION_ERROR',
       status: 400,
     });
+  });
+
+  it('supports backward-compatible bounded pagination on GET /api/v1/showtimes and rejects limit > 100 or page < 1 (Review Focus #3)', async () => {
+    expect(listShowtimesQuerySchema.safeParse({ page: '0' }).success).toBe(false);
+    expect(listShowtimesQuerySchema.safeParse({ limit: '101' }).success).toBe(false);
+    expect(listShowtimesQuerySchema.parse({ page: '2', limit: '5' })).toMatchObject({ page: 2, limit: 5 });
+
+    const invalidLimit = await request(app).get('/api/v1/showtimes?limit=101');
+    expect(invalidLimit.status).toBe(400);
+    expect(invalidLimit.body.error.code).toBe('VALIDATION_ERROR');
+
+    const invalidPage = await request(app).get('/api/v1/showtimes?page=0');
+    expect(invalidPage.status).toBe(400);
+    expect(invalidPage.body.error.code).toBe('VALIDATION_ERROR');
+
+    const okDefault = await request(app).get('/api/v1/showtimes');
+    expect(okDefault.status).toBe(200);
+    expect(Array.isArray(okDefault.body.data)).toBe(true);
+    expect(okDefault.body.pagination).toMatchObject({
+      page: 1,
+      limit: 100,
+    });
+    expect(typeof okDefault.body.pagination.total).toBe('number');
+
+    const okPaged = await request(app).get('/api/v1/showtimes?page=2&limit=1');
+    expect(okPaged.status).toBe(200);
+    expect(okPaged.body.pagination).toMatchObject({ page: 2, limit: 1, total: 1, totalPages: 1 });
+    expect(okPaged.body.data).toHaveLength(0);
+  });
+
+  it('exercises ShowtimeRepository.findMany .clone().count() and .offset().limit() pagination SQL path (Important #2)', async () => {
+    const paginationCalls = { offset: null, limit: null, counted: false };
+    const sampleRow = { id: 'st-page-2', movie_id: 'm1', room_id: 'r1' };
+    const makeChain = () => {
+      const c = {
+        join() { return c; },
+        where() { return c; },
+        andWhere() { return c; },
+        select() { return c; },
+        orderBy() { return c; },
+        offset(val) { paginationCalls.offset = val; return c; },
+        limit(val) { paginationCalls.limit = val; return c; },
+        clone() { return makeChain(); },
+        count() {
+          paginationCalls.counted = true;
+          return { first: async () => ({ count: '7' }) };
+        },
+        then(resolve) { return Promise.resolve([sampleRow]).then(resolve); },
+      };
+      return c;
+    };
+    const db = (table) => {
+      if (table === 'prices') {
+        return { whereIn: async () => [{ id: 'p1', showtime_id: 'st-page-2', seat_type: 'standard', amount_vnd: 90000 }] };
+      }
+      return makeChain();
+    };
+    const repo = new ShowtimeRepository(db);
+    const result = await repo.findMany({ status: 'on_sale', page: 2, limit: 3 });
+    expect(paginationCalls).toEqual({ offset: 3, limit: 3, counted: true });
+    expect(result.total).toBe(7);
+    expect(result.rows).toHaveLength(1);
+    expect(result.prices).toHaveLength(1);
   });
 });
