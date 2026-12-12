@@ -98,7 +98,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
     const signature=signInternalRequest({body,source:'core-service',eventId,timestamp,method:'POST',path:paymentHistoryPath},hmacSecret);
     return {'Content-Type':'application/json','X-Internal-Api-Key':apiKey,[SERVICE_TOKEN_HEADER]:identities.core.issue(SERVICE_SCOPES.paymentHistory),
       'X-Internal-Source':'core-service','X-Internal-Event-Id':eventId,'X-Internal-Timestamp':timestamp,'X-Internal-Signature':signature,
-      'X-Request-Id':requestId,'X-Request-Id-Proof':signRequestCorrelation(hmacSecret,signature,requestId)};
+      'X-Request-Id':requestId,'X-Internal-Request-Id-Proof':signRequestCorrelation(hmacSecret,signature,requestId)};
   }
   // Fetch sends the precise signed JSON bytes, without SuperAgent serialization.
   const send=async(body,headers)=>{
@@ -113,7 +113,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
     [sample,{...envelope(sample),'X-Internal-Signature':'0'.repeat(64)},401],
     [JSON.stringify({bookingIds:[randomUUID()]}),envelope(sample),401],
     [sample,envelope(sample,String(Math.floor(Date.now()/1000)-3600)),401],
-    [sample,{...envelope(sample),'X-Request-Id-Proof':'0'.repeat(64)},401],
+    [sample,{...envelope(sample),'X-Internal-Request-Id-Proof':'0'.repeat(64)},401],
   ];
   for(const [body,headers,status] of authCases){
     const rejected=await send(body,headers);assert.equal(rejected.status,status);assert.equal(rejected.headers['cache-control'],'no-store');
