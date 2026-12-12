@@ -118,7 +118,7 @@ function resultCount(result) {
 }
 
 async function mailMessages() {
-  const output = await compose('exec', '-T', 'backend', 'node', '-e',
+  const output = await compose('exec', '-T', 'notification-service', 'node', '-e',
     "fetch('http://mailpit:8025/api/v1/messages').then(async response => { if (!response.ok) process.exit(1); console.log(JSON.stringify((await response.json()).messages || [])); })");
   return JSON.parse(output);
 }
@@ -202,10 +202,12 @@ try {
   }
 
   async function stopCore() {
+    const startedAt = Date.now();
     await compose('stop', '--timeout', '45', 'backend');
     const state = JSON.parse(await command(['inspect', '--format', '{{json .State}}',
       await compose('ps', '-a', '-q', 'backend')]));
     assert.equal(state.ExitCode, 0, 'Core must exit cleanly');
+    return { exitCode: state.ExitCode, elapsedMs: Date.now() - startedAt };
   }
 
   async function startCore() {
@@ -242,8 +244,29 @@ try {
     .where({ booking_id: refundData.bookingId }).first('id');
   assert.ok(refundIntent);
 
+  stage = 'pre-stop durable state';
+  const initialStop = await stopCore();
+  const preRestartRefund = await db('booking_cancellation_intents')
+    .where({ id: refundIntent.id })
+    .first('status', 'notification_status');
+  const preRestartOutbox = await db('payment_confirmation_outbox')
+    .where({ payment_id: refundData.payment.id })
+    .first('status');
+  const preRestartReservation = await db('payment_cancellation_reservations')
+    .where({ booking_id: refundData.bookingId }).first('status');
+  assert.ok(['preparing', 'refund_pending'].includes(preRestartRefund?.status),
+    'refund intent remains durable while Core is stopped');
+  assert.equal(preRestartOutbox?.status, 'processing');
+  assert.ok(!preRestartReservation || preRestartReservation.status !== 'refunded',
+    'refund must not be reported completed while Core is stopped');
+  const preRestartMessages = await mailMessages(env);
+  assert.equal(messagesFor(preRestartMessages, notificationData.customer.email, 'Xác nhận hủy vé').length, 1,
+    'the committed cancellation notification remains before restart');
+  assert.equal(messagesFor(preRestartMessages, refundData.customer.email, 'Xác nhận hủy vé').length, 0,
+    'an unrefunded cancellation must not emit a success mail while stopped');
+  console.log(`C10 pre-stop state PASS: Core exit=${initialStop.exitCode}, stop=${initialStop.elapsedMs}ms, intent=${preRestartRefund.status}, outbox=${preRestartOutbox.status}`);
+
   stage = 'active recovery tasks';
-  await stopCore();
   paymentLock = heldPaymentLock(db, refundData.payment.id);
   await paymentLock.ready;
   await db('payment_confirmation_outbox').where({ payment_id: refundData.payment.id }).update({
@@ -283,6 +306,7 @@ try {
   )) >= 1, 'Payment reservation recovery must be blocked');
 
   stage = 'joint graceful shutdown';
+  const jointStopStartedAt = Date.now();
   stopProcess = composeStart('stop', '--timeout', '45', 'backend');
   await sleep(200);
   assert.ok((await compose('logs', '--no-color', '--since', '5s', 'backend'))
@@ -298,10 +322,12 @@ try {
   paymentLock = null;
   receiptLock = null;
   await stopProcess.done;
+  const jointStopElapsedMs = Date.now() - jointStopStartedAt;
   stopProcess = null;
   const coreState = JSON.parse(await command(['inspect', '--format', '{{json .State}}',
     await compose('ps', '-a', '-q', 'backend')]));
   assert.equal(coreState.ExitCode, 0, 'joint drain must finish within the Compose grace period');
+  console.log(`C10 joint drain PASS: Core exit=${coreState.ExitCode}, stop=${jointStopElapsedMs}ms`);
 
   stage = 'joint drain state';
   await startCore();
@@ -323,11 +349,25 @@ try {
       .first('notification_status');
     return row?.notification_status === 'sent';
   }, 'notification worker completion after graceful drain');
-  const messages = await mailMessages();
+  const messages = await mailMessages(env);
   assert.equal(messagesFor(messages, notificationData.customer.email, 'Xác nhận hủy vé').length, 1, 'cancellation email is not duplicated');
   for (const address of ['d11-business-guest@example.invalid', 'd11-business-customer@example.invalid']) {
     assert.equal(messagesFor(messages, address, 'Vé điện tử').length, 1, 'Ticket email must be delivered once');
   }
+  const jointRefundCount = await db('payment_refunds').where({ payment_id: refundData.payment.id }).count('* as count').first();
+  const jointPayment = await db('payments').where({ id: refundData.payment.id }).first('status');
+  const jointBooking = await db('bookings').where({ id: refundData.bookingId }).first('status');
+  assert.equal(Number(jointRefundCount.count), 1, 'refund must complete exactly once');
+  assert.equal(jointPayment.status, 'refunded');
+  assert.equal(jointBooking.status, 'cancelled');
+  const jointTickets = await db('tickets').where({ booking_id: refundData.bookingId }).select('status');
+  assert.ok(jointTickets.length > 0 && jointTickets.every(ticket => ticket.status === 'cancelled'),
+    'all booking tickets must be cancelled consistently');
+  const jointSeats = await db('showtime_seats as ss')
+    .join('booking_seats as bs', 'bs.showtime_seat_id', 'ss.id')
+    .where('bs.booking_id', refundData.bookingId).select('ss.status');
+  assert.ok(jointSeats.length > 0 && jointSeats.every(seat => seat.status === 'available'),
+    'all booking seats must be released consistently');
   assert.equal((await cancel(refundData)).status, 200, 'replay after recovery succeeds');
 
   stage = 'restart recovery';
@@ -336,7 +376,17 @@ try {
   const restartIntent = await db('booking_cancellation_intents')
     .where({ booking_id: restartData.bookingId }).first('id', 'status');
   assert.equal(restartIntent.status, 'preparing');
-  await stopCore();
+  const restartStop = await stopCore();
+  const stoppedRestartOutbox = await db('payment_confirmation_outbox')
+    .where({ payment_id: restartData.payment.id }).first('status');
+  const stoppedRestartReservation = await db('payment_cancellation_reservations')
+    .where({ booking_id: restartData.bookingId }).first('status');
+  assert.equal(stoppedRestartOutbox?.status, 'processing');
+  assert.ok(!stoppedRestartReservation || stoppedRestartReservation.status !== 'refunded');
+  const stoppedRestartMessages = await mailMessages(env);
+  assert.equal(messagesFor(stoppedRestartMessages, restartData.customer.email, 'Xác nhận hủy vé').length, 0,
+    'restart recovery must not emit success mail before the stopped Core restarts');
+  console.log(`C10 stopped restart state PASS: Core exit=${restartStop.exitCode}, stop=${restartStop.elapsedMs}ms, outbox=${stoppedRestartOutbox.status}`);
   await startCore();
   await db('payment_confirmation_outbox').where({ payment_id: restartData.payment.id }).update({
     status: 'completed', lease_token: null, completed_at: db.fn.now(), next_attempt_at: db.fn.now(),
@@ -348,8 +398,22 @@ try {
       .first('status', 'notification_status');
     return row?.status === 'completed' && row.notification_status === 'sent';
   }, 'durable cancellation recovery after restart');
-  const finalMessages = await mailMessages();
+  const finalMessages = await mailMessages(env);
   assert.equal(messagesFor(finalMessages, restartData.customer.email, 'Xác nhận hủy vé').length, 1);
+  const restartRefundCount = await db('payment_refunds').where({ payment_id: restartData.payment.id }).count('* as count').first();
+  const restartPayment = await db('payments').where({ id: restartData.payment.id }).first('status');
+  const restartBooking = await db('bookings').where({ id: restartData.bookingId }).first('status');
+  assert.equal(Number(restartRefundCount.count), 1, 'restart recovery must refund exactly once');
+  assert.equal(restartPayment.status, 'refunded');
+  assert.equal(restartBooking.status, 'cancelled');
+  const restartTickets = await db('tickets').where({ booking_id: restartData.bookingId }).select('status');
+  assert.ok(restartTickets.length > 0 && restartTickets.every(ticket => ticket.status === 'cancelled'),
+    'restart recovery must cancel every booking ticket consistently');
+  const restartSeats = await db('showtime_seats as ss')
+    .join('booking_seats as bs', 'bs.showtime_seat_id', 'ss.id')
+    .where('bs.booking_id', restartData.bookingId).select('ss.status');
+  assert.ok(restartSeats.length > 0 && restartSeats.every(seat => seat.status === 'available'),
+    'restart recovery must release every booking seat consistently');
   console.log('C10 Compose drain/restart PASS: refund, notification and Ticket delivery drained together; durable recovery completed after restart');
 } catch (error) {
   console.error(`C10 Compose drain acceptance failed at ${stage}${error?.message ? `: ${error.message}` : ''}`);
