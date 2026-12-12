@@ -2,6 +2,7 @@ import { BookingRepository } from './booking.repository.js';
 import { BookingService, BookingError } from './booking.service.js';
 import {
   adminBookingListQuerySchema,
+  cancelBookingBodySchema,
   bookingIdParamSchema,
   bookingReferenceParamSchema,
   createBookingSchema,
@@ -9,7 +10,11 @@ import {
   idempotencyKeySchema,
 } from './booking.schema.js';
 import { validationDetails } from '../../utils/validation.js';
-import { logModuleError } from '../../config/security-logger.js';
+import { logModuleError, outboundRequestIdHeaders } from '../../config/security-logger.js';
+import { createPaymentRefundClient } from './payment-refund.client.js';
+import { createPaymentCancellationClient } from './payment-cancellation.client.js';
+import { createCancellationProcessor } from './booking.cancellation.service.js';
+import { createCancellationNotifier } from '../notification/cancellation.notifier.js';
 
 function getCustomer(req) {
   if (!req.user) return null;
@@ -135,6 +140,7 @@ export async function releaseBookingHoldHandler(req, res) {
       error: { code: 'VALIDATION_ERROR', message: 'Mã booking không hợp lệ.', details: null },
     });
   }
+
   const db = req.app.locals.db;
   if (!db) {
     return res.status(503).json({
@@ -156,6 +162,101 @@ export async function releaseBookingHoldHandler(req, res) {
     logUnexpectedBookingError('BOOKING_HOLD_RELEASE_ERROR', error, req);
     return res.status(500).json({
       error: { code: 'INTERNAL_SERVER_ERROR', message: 'Lỗi máy chủ.', details: null },
+    });
+  }
+}
+
+export async function cancelBookingHandler(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const parsedId = bookingIdParamSchema.safeParse(req.params);
+  const parsedBody = cancelBookingBodySchema.safeParse(req.body ?? {});
+  if (!parsedId.success || !parsedBody.success) {
+    return res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Dữ liệu yêu cầu hủy booking không hợp lệ.',
+        details: !parsedId.success
+          ? validationDetails(parsedId.error)
+          : validationDetails(parsedBody.error),
+      },
+    });
+  }
+  const actor = req.user
+    ? { type: 'customer', userId: req.user.userId }
+    : { type: 'guest' };
+  if (req.user?.role && req.user.role !== 'customer') {
+    return res.status(403).json({
+      error: { code: 'FORBIDDEN_ROLE', message: 'Chỉ Customer được đăng nhập để hủy booking.', details: null },
+    });
+  }
+  if (
+    (actor.type === 'customer' && Object.keys(parsedBody.data).length > 0)
+    || (actor.type === 'guest' && Object.keys(parsedBody.data).length === 0)
+  ) {
+    return res.status(400).json({
+      error: { code: 'VALIDATION_ERROR', message: 'Thông tin xác thực hủy booking không hợp lệ.', details: null },
+    });
+  }
+  if (!req.app.locals.db) {
+    return res.status(503).json({
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'Dịch vụ đặt vé tạm không khả dụng.', details: null },
+    });
+  }
+
+  let refundClient = req.app.get('paymentRefundClient');
+  if (!refundClient) {
+    try {
+      const createClient = process.env.C10_PAYMENT_OWNERSHIP_ENABLED === 'true'
+        ? createPaymentCancellationClient : createPaymentRefundClient;
+      refundClient = createClient({
+        serviceIdentity: req.app.locals.serviceIdentity,
+      });
+    } catch {
+      return res.status(503).json({
+        error: { code: 'CANCELLATION_UNAVAILABLE', message: 'Dịch vụ hoàn tiền chưa được cấu hình.', details: null },
+      });
+    }
+    req.app.set('paymentRefundClient', refundClient);
+  }
+  const notifier = req.app.get('cancellationNotifier')
+    || createCancellationNotifier({
+      businessNotifications: req.app.locals.businessNotifications,
+      requestId: outboundRequestIdHeaders(req)['X-Request-Id'],
+    });
+
+  const input = {
+    bookingId: parsedId.data.id,
+    actor,
+    guestAccess: actor.type === 'guest' ? parsedBody.data : {},
+    requestIp: req.ip,
+  };
+  const processor = req.app.get('cancellationProcessor');
+  try {
+    const result = processor
+      ? await processor(req.app.locals.db, { refundClient, notifier }, input)
+      : await createCancellationProcessor(req.app.locals.db, refundClient, { notifier })(input);
+    return res.status(result.httpStatus).json({ data: result.data });
+  } catch (error) {
+    if (error?.status === 429 && error?.code === 'RATE_LIMITED') {
+      return res.status(429).json({
+        error: { code: 'RATE_LIMITED', message: 'Bạn đã thực hiện quá nhiều yêu cầu.', details: null },
+      });
+    }
+    if (error?.status === 503 && error?.code === 'LOOKUP_UNAVAILABLE') {
+      return res.status(503).json({
+        error: { code: 'CANCELLATION_UNAVAILABLE', message: 'Dịch vụ xác minh Guest chưa được cấu hình.', details: null },
+      });
+    }
+    if (error?.code === 'INVALID_OR_EXPIRED_CODE') {
+      return res.status(400).json({
+        error: { code: 'INVALID_OR_EXPIRED_CODE', message: 'Mã xác minh không đúng hoặc đã hết hạn.', details: null },
+      });
+    }
+    const handled = sendBookingError(res, error);
+    if (handled) return handled;
+    logUnexpectedBookingError('BOOKING_CANCELLATION_ERROR', error, req);
+    return res.status(500).json({
+      error: { code: 'INTERNAL_SERVER_ERROR', message: 'Không thể xử lý yêu cầu hủy.', details: null },
     });
   }
 }
