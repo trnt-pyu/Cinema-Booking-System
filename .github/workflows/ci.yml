@@ -54,11 +54,13 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm exec -- vitest run tests/refund-client.test.js 2>&1 | tee ci-logs/d12-refund-transport.log
-      - name: Unit and contract tests
+      - name: Unit, contract tests and >=60% coverage gate (B-11)
         run: |
           mkdir -p ci-logs
           set -o pipefail
-          npm run test:ci 2>&1 | tee ci-logs/backend-unit.log
+          npm run test:coverage 2>&1 | tee ci-logs/backend-unit-coverage.log
+          npm run test:d11 2>&1 | tee ci-logs/backend-d11.log
+          if [ -f coverage/coverage-summary.json ]; then cp coverage/coverage-summary.json ci-logs/coverage-summary.json; fi
       - name: D11 isolated real SMTP and mixed-case recipient smoke
         run: |
           set -euo pipefail
