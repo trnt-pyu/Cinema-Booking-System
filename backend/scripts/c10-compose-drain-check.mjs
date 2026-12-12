@@ -241,6 +241,14 @@ try {
     return intent?.notification_status === 'sent';
   }, 'initial cancellation notification');
 
+  if(restricted){
+    const token=signTestToken({role:'customer',userId:notificationData.customer.userId},{secret:env.AUTH_JWT_SECRET});
+    const history=await fetch(`${backendUrl}/api/v1/bookings/me?limit=100`,{headers:{Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(10000)});
+    assert.equal(history.status,200);
+    const item=(await history.json()).data.find(row=>row.bookingId===notificationData.bookingId);
+    assert.ok(item&&item.payment?.status==='refunded','Restricted C08 history must read actual refunded Payment through REST');
+    console.log('C10 restricted C08 history PASS: actual container REST read');
+  }
   const refundData = await fixture('processing');
   assert.equal((await cancel(refundData)).status, 202);
   const refundIntent = await db('booking_cancellation_intents')

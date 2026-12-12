@@ -9,6 +9,10 @@ import { createPaymentApp } from '../../src/payment-app.js';
 import { createPaymentHistoryClient } from '../../src/modules/booking/payment-history.client.js';
 import { testServiceIdentities } from '../helpers/service-identities.js';
 import { once } from 'node:events';
+import { SERVICE_SCOPES,SERVICE_TOKEN_HEADER } from '../../src/security/service-token.js';
+import { signInternalRequest } from '../../src/modules/payment/internal-signing.js';
+import { signRequestCorrelation } from '../../src/security/request-correlation.js';
+import { paymentHistoryPath } from '../../src/modules/payment/payment-history-contract.js';
 import { signTestToken, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -87,6 +91,39 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   await once(paymentServer,'listening');
   const client=createPaymentHistoryClient({baseUrl:'http://127.0.0.1:'+paymentServer.address().port,apiKey,hmacSecret,serviceIdentity:identities.core});
   const batches=[];
+  // Exercise the actual new endpoint, not just the shared middleware tests.
+  const sampleId=randomUUID();
+  function envelope(body,timestamp=String(Math.floor(Date.now()/1000))){
+    const eventId=randomUUID(),requestId=randomUUID();
+    const signature=signInternalRequest({body,source:'core-service',eventId,timestamp,method:'POST',path:paymentHistoryPath},hmacSecret);
+    return {'Content-Type':'application/json','X-Internal-Api-Key':apiKey,[SERVICE_TOKEN_HEADER]:identities.core.issue(SERVICE_SCOPES.paymentHistory),
+      'X-Internal-Source':'core-service','X-Internal-Event-Id':eventId,'X-Internal-Timestamp':timestamp,'X-Internal-Signature':signature,
+      'X-Request-Id':requestId,'X-Request-Id-Proof':signRequestCorrelation(hmacSecret,signature,requestId)};
+  }
+  const send=(body,headers)=>request(receiver).post(paymentHistoryPath).set(headers).send(body);
+  const sample=JSON.stringify({bookingIds:[sampleId]});
+  const authCases=[
+    [sample,{...envelope(sample),'X-Internal-Api-Key':'wrong'},401],
+    [sample,{...envelope(sample),[SERVICE_TOKEN_HEADER]:identities.core.issue(SERVICE_SCOPES.refund)},401],
+    [sample,{...envelope(sample),'X-Internal-Signature':'0'.repeat(64)},401],
+    [JSON.stringify({bookingIds:[randomUUID()]}),envelope(sample),401],
+    [sample,envelope(sample,String(Math.floor(Date.now()/1000)-3600)),401],
+    [sample,{...envelope(sample),'X-Request-Id-Proof':'0'.repeat(64)},401],
+  ];
+  for(const [body,headers,status] of authCases){
+    const rejected=await send(body,headers);assert.equal(rejected.status,status);assert.equal(rejected.headers['cache-control'],'no-store');
+  }
+  for(const payload of [{bookingIds:[]},{bookingIds:[sampleId,sampleId]},{bookingIds:Array.from({length:101},()=>randomUUID())},{bookingIds:[sampleId],userId:sampleId}]){
+    const body=JSON.stringify(payload);assert.equal((await send(body,envelope(body))).status,400);
+  }
+  const readOnlyHeaders=envelope(sample);
+  for(let i=0;i<2;i++){
+    const result=await send(sample,readOnlyHeaders);
+    assert.equal(result.status,200);assert.deepEqual(result.body,{data:[{bookingId:sampleId,payment:null}]});
+  }
+  const mismatch=createPaymentHistoryClient({baseUrl:'http://127.0.0.1:1',apiKey,hmacSecret,serviceIdentity:identities.core,
+    fetchImpl:async()=>new Response(JSON.stringify({data:[{bookingId:randomUUID(),payment:null}]}),{status:200})});
+  await assert.rejects(mismatch([sampleId]),error=>error.code==='PAYMENT_HISTORY_UNAVAILABLE');
   app.locals.paymentHistory=(ids,requestId)=>{batches.push([...ids]);return client(ids,requestId)};
   if(coreRestricted){
     await assert.rejects(coreRestricted('payments').select('booking_id','status'),error=>error.code==='42501');

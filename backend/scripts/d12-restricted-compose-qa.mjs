@@ -176,9 +176,11 @@ try{
   });
   const out=(run.stdout||'')+'\n'+(run.stderr||'');
   // The child emits fixed labels/counters. Do not forward arbitrary errors or secrets.
-  for(const line of out.split('\n'))if(/^C10 (pre-stop state PASS:|joint drain PASS:|stopped restart state PASS:|Compose drain\/restart PASS:|Compose drain acceptance failed at )/.test(line)&&/^[A-Za-z0-9 ,;:_=/.-]+$/.test(line))console.log(line);
+  for(const line of out.split('\n'))if(/^C10 (restricted C08 history PASS:|pre-stop state PASS:|joint drain PASS:|stopped restart state PASS:|Compose drain\/restart PASS:|Compose drain acceptance failed at )/.test(line)&&/^[A-Za-z0-9 ,;:_=/.-]+$/.test(line))console.log(line);
   assert.equal(run.status,0,'C10 restricted drain failed');
   assert.ok(out.includes('C10 Compose drain/restart PASS'));
+  assert.ok(out.includes('C10 restricted C08 history PASS'));
+  note('Actual restricted C08 history HTTP read after C10 refund');
   note('Restricted C10 real refund, Ticket and Notification joint Core drain, replay and restart recovery');
   stage='runtime password rotation';
   compose('stop','--timeout','45','frontend','backend','payment-service','notification-service');
