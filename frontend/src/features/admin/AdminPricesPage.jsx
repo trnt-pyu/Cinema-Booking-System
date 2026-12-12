@@ -13,9 +13,9 @@ export function AdminPricesPage() {
   const managerMissingScope = currentRole === 'manager' && !assignedCinemaId;
   const effectiveCinemaId = currentRole === 'manager' ? (assignedCinemaId || undefined) : undefined;
   const [editingShowtime, setEditingShowtime] = useState(null);
-  const [standardPrice, setStandardPrice] = useState(90000);
-  const [vipPrice, setVipPrice] = useState(120000);
-  const [couplePrice, setCouplePrice] = useState(220000);
+  const [standardPrice, setStandardPrice] = useState('90000');
+  const [vipPrice, setVipPrice] = useState('120000');
+  const [couplePrice, setCouplePrice] = useState('220000');
   const [errorMsg, setErrorMsg] = useState('');
   const [toast, setToast] = useState(null);
 
@@ -47,22 +47,24 @@ export function AdminPricesPage() {
     const std = st.prices?.find((p) => p.seatType === 'standard')?.amountVnd ?? 90000;
     const vip = st.prices?.find((p) => p.seatType === 'vip')?.amountVnd ?? 120000;
     const cpl = st.prices?.find((p) => p.seatType === 'couple')?.amountVnd ?? 220000;
-    setStandardPrice(std);
-    setVipPrice(vip);
-    setCouplePrice(cpl);
+    setStandardPrice(String(std));
+    setVipPrice(String(vip));
+    setCouplePrice(String(cpl));
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if ([standardPrice, vipPrice, couplePrice].some((v) => !Number.isInteger(Number(v)) || Number(v) < 0)) {
+    const rawValues = [standardPrice, vipPrice, couplePrice].map((v) => String(v).trim());
+    if (rawValues.some((s) => s === '' || !Number.isInteger(Number(s)) || Number(s) < 0)) {
       setErrorMsg('Giá vé tất cả các loại ghế phải là số nguyên lớn hơn hoặc bằng 0 VND');
       return;
     }
-    if (vipPrice < standardPrice) {
+    const [stdVal, vipVal, cplVal] = rawValues.map(Number);
+    if (vipVal < stdVal) {
       setErrorMsg('Giá ghế VIP phải lớn hơn hoặc bằng giá ghế thường (Standard)');
       return;
     }
-    if (couplePrice < vipPrice) {
+    if (cplVal < vipVal) {
       setErrorMsg('Giá ghế Đôi (Couple) phải lớn hơn hoặc bằng giá ghế VIP');
       return;
     }
@@ -70,9 +72,9 @@ export function AdminPricesPage() {
     mutation.mutate({
       id: editingShowtime.id,
       prices: [
-        { seatType: 'standard', amountVnd: Number(standardPrice) },
-        { seatType: 'vip', amountVnd: Number(vipPrice) },
-        { seatType: 'couple', amountVnd: Number(couplePrice) },
+        { seatType: 'standard', amountVnd: stdVal },
+        { seatType: 'vip', amountVnd: vipVal },
+        { seatType: 'couple', amountVnd: cplVal },
       ],
     });
   };
@@ -252,7 +254,7 @@ export function AdminPricesPage() {
                   min="0"
                   step="5000"
                   value={standardPrice}
-                  onChange={(e) => setStandardPrice(Number(e.target.value))}
+                  onChange={(e) => setStandardPrice(e.target.value)}
                   className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
                 />
               </div>
@@ -267,7 +269,7 @@ export function AdminPricesPage() {
                   min="0"
                   step="5000"
                   value={vipPrice}
-                  onChange={(e) => setVipPrice(Number(e.target.value))}
+                  onChange={(e) => setVipPrice(e.target.value)}
                   className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
                 />
               </div>
@@ -282,7 +284,7 @@ export function AdminPricesPage() {
                   min="0"
                   step="5000"
                   value={couplePrice}
-                  onChange={(e) => setCouplePrice(Number(e.target.value))}
+                  onChange={(e) => setCouplePrice(e.target.value)}
                   className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
                 />
               </div>

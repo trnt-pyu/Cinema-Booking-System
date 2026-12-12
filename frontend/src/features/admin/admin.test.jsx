@@ -602,5 +602,80 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       expect(getShowtimesForPricesPage).toHaveBeenCalledTimes(2);
       expect(screen.queryByRole('alert')).toBeNull();
     });
+
+    it('rejects empty price inputs on AdminPricesPage and AdminShowtimesPage without calling API or saving 0 VND', async () => {
+      const fetchMock = vi.fn(async (url) => {
+        const target = String(url);
+        if (target.includes('/movies')) {
+          return { ok: true, json: async () => ({ data: [{ id: 'mov-1', title: 'Mai', durationMinutes: 131, format: '2D' }] }) };
+        }
+        if (target.includes('/cinemas')) {
+          return { ok: true, json: async () => ({ data: [{ id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', name: 'CGV Vincom' }] }) };
+        }
+        if (target.includes('/rooms')) {
+          return { ok: true, json: async () => ({ data: [{ id: 'room-01', name: 'Phòng 1', cinemaId: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa' }] }) };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            data: target.includes('status=on_sale') ? [{
+              id: 'st-price-check',
+              movieTitle: 'Phim Kiểm Tra Giá Trống',
+              cinemaName: 'CGV Vincom',
+              roomName: 'Phòng 1',
+              startsAt: '2026-12-20T12:00:00.000Z',
+              endsAt: '2026-12-20T14:00:00.000Z',
+              status: 'on_sale',
+              prices: [
+                { seatType: 'standard', amountVnd: 90000 },
+                { seatType: 'vip', amountVnd: 120000 },
+                { seatType: 'couple', amountVnd: 220000 },
+              ],
+            }] : [],
+          }),
+        };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const user = userEvent.setup();
+      renderDomWithProviders(<AdminPricesPage />);
+      const row = (await screen.findByText('Phim Kiểm Tra Giá Trống')).closest('tr');
+      await user.click(within(row).getByRole('button', { name: /Điều Chỉnh Giá/i }));
+      const priceDialog = await screen.findByRole('dialog');
+
+      const stdInput = within(priceDialog).getByLabelText(/Giá Ghế Thường/i);
+      await user.clear(stdInput);
+      expect(stdInput.value).toBe('');
+      await user.click(within(priceDialog).getByRole('button', { name: /Lưu Thay Đổi/i }));
+
+      const emptyAlert = await within(priceDialog).findByRole('alert');
+      expect(emptyAlert.textContent).toContain('số nguyên lớn hơn hoặc bằng 0 VND');
+      expect(fetchMock.mock.calls.some(([u, init]) => String(u).endsWith('/prices') && (init?.method || 'GET') === 'POST')).toBe(false);
+
+      // Verify numeric comparison (100000 > 20000 even though "20000" > "100000" lexicographically)
+      await user.type(stdInput, '100000');
+      const vipInput = within(priceDialog).getByLabelText(/Giá Ghế VIP/i);
+      await user.clear(vipInput);
+      await user.type(vipInput, '20000');
+      await user.click(within(priceDialog).getByRole('button', { name: /Lưu Thay Đổi/i }));
+      expect((await within(priceDialog).findByRole('alert')).textContent).toContain('Giá ghế VIP phải lớn hơn hoặc bằng giá ghế thường');
+      expect(fetchMock.mock.calls.some(([u, init]) => String(u).endsWith('/prices') && (init?.method || 'GET') === 'POST')).toBe(false);
+
+      // Also reject empty price input on AdminShowtimesPage create modal
+      cleanup();
+      renderDomWithProviders(<AdminShowtimesPage />);
+      await screen.findByRole('option', { name: 'CGV Vincom' });
+      await user.click(screen.getByRole('button', { name: '+ Tạo Suất Chiếu Mới' }));
+      const showtimeDialog = await screen.findByRole('dialog');
+      await screen.findByRole('option', { name: /Phòng Cinema 01/i });
+      const showtimeStdInput = within(showtimeDialog).getByLabelText('Ghế Standard');
+      await user.clear(showtimeStdInput);
+      expect(showtimeStdInput.value).toBe('');
+      await user.click(within(showtimeDialog).getByRole('button', { name: 'Lưu Suất Chiếu' }));
+
+      expect(showtimeStdInput.getAttribute('aria-invalid')).toBe('true');
+      expect(within(showtimeDialog).getByText(/số nguyên lớn hơn hoặc bằng 0 VND/i)).toBeTruthy();
+      expect(fetchMock.mock.calls.some(([u, init]) => String(u).endsWith('/showtimes') && (init?.method || 'GET') === 'POST')).toBe(false);
+    });
   });
 });
