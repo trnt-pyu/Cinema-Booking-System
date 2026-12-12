@@ -40,12 +40,13 @@ export function AdminMoviesPage() {
   };
 
   // Query Movies
-  const { data: moviesResponse, isLoading, isError: moviesFailed, error: moviesError } = useQuery({
+  const { data: moviesResponse, isLoading, isError: moviesFailed, error: moviesError, refetch: refetchMovies } = useQuery({
     queryKey: ['admin-movies', statusFilter, searchTerm],
     queryFn: () => getMovies({ status: statusFilter, search: searchTerm, limit: 50 }),
   });
 
   const movies = moviesResponse?.data || [];
+  const totalMovies = moviesResponse?.pagination?.total ?? movies.length;
 
   // Mutations
   const createMutation = useMutation({
@@ -79,7 +80,10 @@ export function AdminMoviesPage() {
       setDeletingId(null);
       showToast('Đã xóa phim khỏi hệ thống!');
     },
-    onError: (err) => showToast(`Lỗi xóa: ${err.message}`, 'error'),
+    onError: (err) => {
+      setDeletingId(null);
+      showToast(`Lỗi xóa: ${err.message}`, 'error');
+    },
   });
 
   const handleOpenCreate = () => {
@@ -135,13 +139,21 @@ export function AdminMoviesPage() {
   return (
     <div className="space-y-6" data-testid="admin-movies-page">
       {moviesFailed && (
-        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg">
-          Không tải được danh sách phim từ API: {moviesError?.message || 'Lỗi không xác định'}
+        <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg flex flex-wrap items-center justify-between gap-2">
+          <span>Không tải được danh sách phim từ API: {moviesError?.message || 'Lỗi không xác định'}</span>
+          <button
+            type="button"
+            onClick={() => refetchMovies()}
+            className="px-3 py-1 rounded-lg bg-red-700 text-white text-xs font-semibold hover:bg-red-800 transition"
+          >
+            Thử lại
+          </button>
         </div>
       )}
       {/* Toast Notification */}
       {toast && (
         <div
+          role={toast.type === 'error' ? 'alert' : 'status'}
           className={`fixed top-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border text-sm font-semibold flex items-center gap-2 transition animate-in fade-in duration-200 ${
             toast.type === 'error'
               ? 'bg-rose-50 text-rose-800 border-rose-200'
@@ -161,7 +173,7 @@ export function AdminMoviesPage() {
             <h2 className="text-xl font-bold text-slate-900">Quản Lý Danh Mục Phim</h2>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Tổng cộng: <strong>{movies.length}</strong> bộ phim trong cơ sở dữ liệu
+            Tổng cộng: <strong>{totalMovies}</strong> bộ phim trong cơ sở dữ liệu
           </p>
         </div>
 
