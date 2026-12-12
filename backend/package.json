@@ -23,7 +23,9 @@
     "db:rollback": "knex migrate:rollback --knexfile knexfile.cjs",
     "db:seed": "knex seed:run --knexfile knexfile.cjs",
     "test:d09": "vitest run tests/d09-integration.test.js tests/d09-security.test.js tests/d09-hmac.test.js tests/d09-proxy.test.js tests/d09-review-v2.test.js tests/d09-review-v3.test.js tests/d09-correlation.test.js",
-    "test:d09:integration": "node --test tests/integration/d09-replay-check.mjs"
+    "test:d09:integration": "node --test tests/integration/d09-replay-check.mjs",
+    "test:coverage:report": "vitest run --coverage --coverage.provider=v8 --coverage.include=\"src/**/*.js\" --coverage.exclude=\"src/server.js\" --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=lcov",
+    "openapi:check": "node scripts/d13-openapi-check.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

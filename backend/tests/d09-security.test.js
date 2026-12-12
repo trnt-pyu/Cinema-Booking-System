@@ -106,11 +106,15 @@ describe('D-09 Core HTTP hardening', () => {
     const big = await request(app).post('/api/v1/auth/login').send({ value: 'x'.repeat(103000) });
     expect(big.status).toBe(413);
   });
-  it('bounds limiter memory and recovers after expiry', () => {
+  it('bounds limiter memory and recovers after expiry', async () => {
     let now = 0;
-    const middleware = createRateLimiter({ limit: 1, windowMs: 1000, maxKeys: 1, now: () => now });
-    const call = ip => { let status = 200; const res = { set() {}, status(n) { status = n; return this; }, json() {} }; middleware({ ip, method: 'GET' }, res, () => {}); return status; };
-    expect(call('one')).toBe(200); expect(call('two')).toBe(503); expect(call('one')).toBe(429); now = 1000; expect(call('two')).toBe(200);
+    const app=express();app.set('trust proxy',['loopback']);
+    app.get('/fixture',createRateLimiter({limit:1,windowMs:1000,maxKeys:1,now:()=>now}),(_req,res)=>res.sendStatus(200));
+    const call=ip=>request(app).get('/fixture').set('X-Forwarded-For',ip);
+    expect((await call('192.0.2.1')).status).toBe(200);
+    expect((await call('192.0.2.2')).status).toBe(503);
+    expect((await call('192.0.2.1')).status).toBe(429);
+    now=1000;expect((await call('192.0.2.2')).status).toBe(200);
   });
   it('internal API-key guard fails closed and rejects wrong key (test-only route)', async () => {
     const app = express();
