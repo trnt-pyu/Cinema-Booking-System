@@ -3,7 +3,7 @@
 ## 1. Bối cảnh & Phạm vi nghiệm thu
 
 - **PR triển khai chính đã merge:** PR `#134` (`152b637`, nhánh `feat/B-10-admin-catalog-booking-ui`, đã được Role A và Role D approve trên `dc0700f`).
-- **Nhánh follow-up đóng nghiệm thu `#119`:** `feat/B-10-followup-acceptance` tách từ `upstream/main` (`e363473`), candidate SHA kiểm chứng mã nguồn: `1ac637a` (gồm `13923e5`, `8a64f5e`, `00acb06`, `1ac637a`).
+- **Nhánh follow-up đóng nghiệm thu `#119`:** `feat/B-10-followup-acceptance` tách từ `upstream/main` (`e363473`), candidate SHA kiểm chứng mã nguồn: `6ac7dba` (gồm `13923e5`, `8a64f5e`, `00acb06`, `1ac637a`, `6ac7dba`).
 
 ### 1.1. Administrative Catalog Audit Matrix (Issue `#119` mục 1)
 
@@ -25,18 +25,18 @@
 1. **Combo Checkout cache invalidation (`13923e5`):** `AdminCombosPage.jsx` gọi `invalidateQueries({ queryKey: ['booking-products'] })` cùng `['products']` và `['admin-products']` để bước Checkout (`BookingFlowPage.jsx`) luôn đồng bộ ngay trong cùng phiên SPA.
 2. **Admin Catalog UI polish (`13923e5`):**
    - `AdminMoviesPage.jsx`: tự đóng modal xác nhận xóa khi `DELETE` trả `409 RESOURCE_IN_USE`, hiển thị `role="alert"` rõ ràng, hiển thị `pagination.total` thay vì `movies.length`, và bổ sung nút `Thử lại`.
-   - `AdminShowtimesPage.jsx` & `AdminPricesPage.jsx`: bổ sung nút `Thử lại` khi tải API lỗi; `AdminPricesPage.jsx` dùng toán tử `??` để giữ đúng giá trị `0 ₫` thay vì fallback sang 90k/120k/220k.
-3. **Admin Bookings C-08 parity & live serializer PII test (`8a64f5e`):**
-   - `admin.api.js` & `AdminBookingsPage.jsx`: bổ sung sắp xếp `sortBy`/`sortOrder` theo contract `C-08` (`createdAt`, `startsAt`, `totalAmountVnd`) và nút `Xóa bộ lọc`.
-   - `AdminBookingsPage.test.jsx`: bổ sung test đọc output thật từ `BookingService.prototype.serializeBooking`, khẳng định không rò rỉ `guest_email` gốc, `guest_phone`, `provider_reference`, `idempotency_key`, `qr_token_hash`, `manual_code_hash`.
-4. **Mở rộng PostgreSQL integration suite (`00acb06`):** `backend/tests/integration/b10.catalog-report-check.mjs` bổ sung kiểm chứng thực tế trên `cinema_test` cho:
+   - `AdminShowtimesPage.jsx`, `AdminPricesPage.jsx` & `admin.api.js`: bổ sung nút `Thử lại` khi tải API lỗi; dùng toán tử `??` xuyên suốt hiển thị & submit giá vé (`>= 0` VND) để không biến `0 ₫` thành `90k`/`NaN`.
+3. **Admin Bookings C-08 parity & live serializer PII test (`8a64f5e`, `6ac7dba`):**
+   - `admin.api.js` & `AdminBookingsPage.jsx`: bổ sung sắp xếp `sortBy`/`sortOrder` theo contract `C-08` (`createdAt`, `startsAt`, `totalAmountVnd`), nút `Xóa bộ lọc`, và ánh xạ đầy đủ enum `confirmationStatus` (`not_required`, `pending`, `processing`, `completed`, `failed`, `refund_pending`, `refunded`).
+   - `AdminBookingsPage.test.jsx`: bổ sung test đọc output thật từ `BookingService.prototype.serializeBooking` với `confirmation_status: 'completed'`, khẳng định hiển thị đầy đủ nhãn tiếng Việt và không rò rỉ `guest_email` gốc, `guest_phone`, `provider_reference`, `idempotency_key`, `qr_token_hash`, `manual_code_hash`.
+4. **Mở rộng PostgreSQL integration suite (`00acb06`, `6ac7dba`):** `backend/tests/integration/b10.catalog-report-check.mjs` bổ sung kiểm chứng thực tế trên `cinema_test` cho:
    - RBAC `401`/`403`, lọc `q`/`isActive`, header `Cache-Control: no-store`, và xóa combo chưa sử dụng (`DELETE 200`) trên `/api/v1/admin/products`;
    - Autocomplete `GET /api/v1/movies/search` và lọc kết hợp `cinemaId + date + timeSlot` loại trừ suất `draft`;
    - Báo cáo tỷ lệ lấp đầy `GET /api/v1/reports/occupancy` (`sold / total = 50%`, Manager `200` trong scope và `403 FORBIDDEN_CINEMA_SCOPE` ngoài scope);
-   - Quản trị đặt chỗ `GET /api/v1/admin/bookings` (Admin/Manager scope, `403` cho Customer/ngoài scope, không lộ `provider_reference`/`password_hash`/`qr_token`).
+   - Quản trị đặt chỗ `GET /api/v1/admin/bookings` (seed cả đơn thuộc `cinema2`, đơn Guest có `guest_email`/`guest_phone`, và bản ghi `tickets` có `qr_token_hash`/`manual_code_hash`; xác minh Manager loại trừ đơn `cinema2`, mask `emailMasked`, và không lộ email/SĐT gốc, `qr_token_hash`, `manual_code_hash`, `provider_reference`, `password_hash`).
 5. **Đồng bộ ERD & Migration docs (`1ac637a`):** cập nhật bảng `PRODUCTS` trong Mermaid ERD và bổ sung mục migration số 12 (`20261206000200_b10_product_catalog_fields.cjs`) tại `docs/database.md`.
 
-## 2. Kết quả kiểm chứng tự động (local trên candidate `1ac637a`)
+## 2. Kết quả kiểm chứng tự động (local trên candidate `6ac7dba`)
 
 - **Môi trường local:** Windows, Node `v26.13.1`, npm `11.20.0`, Python `3.11.9` (không có Docker CLI và không có PostgreSQL `cinema_test` cục bộ).
 
@@ -48,8 +48,8 @@
 | OpenAPI YAML + route contract | `js-yaml` parse `docs/openapi.yaml` + `npx vitest run tests/openapi.contract.test.js` | **PASS** | `50` paths hợp lệ, đủ 7 path B-10/Catalog/Reports/Bookings; `4/4` contract tests PASS |
 | Integration script syntax & lint | `node --check tests/integration/b10.catalog-report-check.mjs` & `npx eslint` | **PASS** | `0 errors`, `0 warnings` |
 | Frontend lint | `cd frontend && npm run lint` | **PASS** | `0 errors` |
-| Frontend unit/component tests | `cd frontend && npx vitest run --pool=forks --maxWorkers=2` (+ re-run 2 file Node 26 webstorage với `NODE_OPTIONS='--no-experimental-webstorage'`) | **PASS** (xem ghi chú Node 26) | Chạy mặc định Node 26: **34/36 files, 346/351 tests PASS** (5 fail đều do Node 26 experimental `webstorage` khiến `localStorage` undefined dưới jsdom ở `auth.restore.test.jsx` [4] và `BookingPages.test.jsx` [1]). Chạy lại 2 file với `NODE_OPTIONS='--no-experimental-webstorage'`: **2/2 files, 39/39 tests PASS**. Toàn bộ suite Role B (`AdminCombosPage.test.jsx` 6/6, `AdminBookingsPage.test.jsx` 10/10, `admin.test.jsx` 28/28, `admin.scope.test.jsx` 3/3, `movies.test.jsx` 29/29) **PASS 100%**. |
-| Frontend production build | `cd frontend && npm run build` | **PASS** | Built in `8.81s`; `index` 108.82 kB gzip, `AdminReportsPage` 129.75 kB gzip, `AdminBookingsPage` 4.46 kB gzip, `AdminCombosPage` 3.92 kB gzip |
+| Frontend unit/component tests | `cd frontend && NODE_OPTIONS='--no-experimental-webstorage' npx vitest run --pool=forks --maxWorkers=2` | **PASS** | **36/36 files, 351/351 tests PASS** trên `6ac7dba` (toàn bộ suite Role B: `AdminCombosPage.test.jsx` 6/6, `AdminBookingsPage.test.jsx` 10/10, `admin.test.jsx` 28/28, `admin.scope.test.jsx` 3/3, `movies.test.jsx` 29/29; cần `--no-experimental-webstorage` trên Node 26 để tránh xung đột `localStorage` của jsdom ở `auth.restore`/`BookingPages`, không cần trên Node 22 CI). |
+| Frontend production build | `cd frontend && npm run build` | **PASS** | Built in `3.28s`; `index` 108.81 kB gzip, `AdminReportsPage` 129.75 kB gzip, `AdminBookingsPage` 4.49 kB gzip, `AdminCombosPage` 3.92 kB gzip |
 | Frontend dependency audit | `cd frontend && npm audit --omit=dev` | **PASS** | `0 vulnerabilities` (bảo toàn `recharts@3.11.3` & `cross-spawn@7.1.2`) |
 | PostgreSQL integration (`cinema_test`) | `npm run db:migrate && npm run test:integration` | **SKIP (local)** | Máy local không có Docker/PostgreSQL; xác minh tự động trên job `backend-db-integration` của GitHub Actions CI khi push PR |
 | Docker Compose & D-08 image QA | `docker compose ...` | **SKIP (local)** | Máy local không cài Docker CLI; phối hợp môi trường QA cô lập theo quy định nhóm |
