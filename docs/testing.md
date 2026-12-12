@@ -462,7 +462,7 @@ Kết quả chạy local trên candidate sau merge, liên kết CI lịch sử v
 | GET `/reports/*` | — | — | — | ✓* | ✓ |
 | Check-in, eligible showtimes, attendees | — | — | ✓* | ✓* | — |
 
-Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_ORIGIN`. GET `/showtimes/:id/seats` (C-03) là endpoint công khai như catalog. Booking (`/bookings`, C-04) chưa merge vào `main` nên không nằm trong ma trận.
+Login, refresh và logout còn yêu cầu `Origin` khớp chính xác `FRONTEND_ORIGIN`. GET `/showtimes/:id/seats` (C-03) là endpoint công khai như catalog. Booking (`/bookings`, C-04) chưa merge vào `main` nên không nằm trong ma trận.
 
 ### 8.2. Trường hợp IDOR và leo thang quyền
 
@@ -644,3 +644,23 @@ Chạy local 2026-12-11, Node 24, trên `main` `dba1abb` cộng thay đổi này
 - Test `tests/auth.login-timing.test.js` đếm số lần gọi `scrypt` thực, không warm-up: request đầu tiên với email lạ chạy đúng 1 lần (đỏ trên bản hash lười trước đó); email có thật sai mật khẩu 1 lần với cùng response; 6 request song song với email lạ chạy 6 lần; mật khẩu trùng plaintext của hash giả vẫn `UNAUTHORIZED`.
 - Đo trong tiến trình, không DB, 40 lần, trung vị, Node 24: trước — email có thật 64,6 ms, email lạ 0,0 ms (chênh 64,6 ms); sau — 65,3 ms và 65,0 ms (chênh 0,3 ms). Số đo không gồm truy vấn DB và mạng, không phải bằng chứng thời gian hằng định, và không thay thế đo trên môi trường thật.
 - Không đổi OpenAPI vì phản hồi giữ nguyên.
+
+### A-16 local JWT evidence
+
+On the starting tree, `cd backend && npm run lint && npm test -- --run` produced 0 lint errors, 1 warning and 507/507 Vitest tests; `cd frontend && npm test -- --run` produced 357/357. The new short-key verifier regression was run against the old implementation with `cd backend && npx vitest run tests/auth.security.test.js -t 'rejects missing and short UTF-8 secrets'`: 1 failed, 24 skipped, as expected. PostgreSQL integration, browser, real SMTP and CI were not run in this environment. Integration fixtures changed: `auth.db-check.mjs`, `auth.reset-check.mjs`, `auth.rollback-check.mjs` and the shared `helpers/auth-token.js` use longer synthetic JWT secrets; no PostgreSQL test cases were added.
+
+After the JWT change, `cd backend && npm run lint && npm test -- --run` produced 0 lint errors, 1 existing warning and 510/510 Vitest tests (47 files).
+
+### A-16 refresh cookie and origin evidence
+
+Starting tree: `cd backend && npm run lint && npm test -- --run` passed lint with 0 errors and 1 existing warning, and 510/510 Vitest tests (47 files). Before the fix, `cd backend && npx vitest run tests/auth.cookie.test.js -t 'missing Origin|fails closed for production HTTP'` failed all 4 targeted cases (6 skipped), as expected. The tests cover missing Origin despite a trusted Referer on login/refresh/logout, production HTTP with a spoofed forwarded protocol, and production HTTPS cookie flags. Existing CORS and frontend restore tests cover exact origins and recovery. No PostgreSQL test was added or changed for this work; PostgreSQL, browser, real SMTP and CI were not run.
+
+After the change, `cd backend && npm run lint && npm test -- --run` passed with 0 lint errors, 1 existing warning and 517/517 Vitest tests (47 files). A final `cd backend && npm run lint` after the added cookie preservation tests also passed with the same warning.
+
+### Schema dùng chung User (#158 mục 5a)
+
+Schema FE và BE được duy trì tương ứng và đối chiếu bằng parity test. Docker build dùng hai context riêng `./backend` và `./frontend`; một package dùng chung tại gốc cần root build context, thuộc quyết định của Role D và chưa thực hiện ở đây. PATCH kiểm tra payload từng phần trước, sau đó BE kiểm tra lại khi đã gộp với vai trò và rạp hiện tại.
+
+Kết quả local: `cd backend && npm run lint && npx vitest run` đạt lint (0 lỗi, 1 cảnh báo có sẵn) và 517/517 test. `cd frontend && npm run lint && npx vitest run && npm run build` đạt lint, nhưng test có 381 đạt và 2 lỗi trong 383 test: hai test `AdminUsersPage.test.jsx` dùng `cinema-1` không phải UUID; lệnh build trong chuỗi không chạy. Chạy riêng `cd frontend && npm run build` thành công (3041 module). Test parity và test validation mới đều đạt trong lần chạy đầy đủ.
+
+Sau khi bổ sung kiểm tra chuẩn hóa email, `cd frontend && npm run lint && npx vitest run` đạt lint và có 382 test đạt, 2 lỗi như trên (384 test). `cd frontend && npm run lint && npm run build` đạt cả hai; build xử lý 3041 module. Một lệnh Python sửa file chạy nhầm từ thư mục `frontend` thất bại với `FileNotFoundError` trước khi sửa file; sau đó đã sửa từ thư mục gốc.

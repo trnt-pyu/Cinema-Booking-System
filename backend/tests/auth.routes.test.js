@@ -20,7 +20,7 @@ describe('authentication API contract', () => {
   it('registers through the default route using the configured SMTP sender', async () => {
     vi.stubEnv('SMTP_HOST', 'smtp.test');
     vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
-    vi.stubEnv('AUTH_JWT_SECRET', 'test-secret');
+    vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
     const sendMail = vi.fn().mockResolvedValue({});
     vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
     const tokens = [];
@@ -46,7 +46,7 @@ describe('authentication API contract', () => {
   it('answers a repeated registration exactly like the first one, without exposing account data', async () => {
     vi.stubEnv('SMTP_HOST', 'smtp.test');
     vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
-    vi.stubEnv('AUTH_JWT_SECRET', 'test-secret');
+    vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
     const sendMail = vi.fn().mockResolvedValue({});
     vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
     const send = async (database) => request(createApp({ database })).post('/api/v1/auth/register')
@@ -75,7 +75,7 @@ describe('authentication API contract', () => {
   it.each(['missing', 'failure'])('rolls back registration when SMTP is %s (503 only when unconfigured)', async (scenario) => {
     vi.stubEnv('SMTP_HOST', scenario === 'missing' ? '' : 'smtp.test');
     vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
-    vi.stubEnv('AUTH_JWT_SECRET', 'test-secret');
+    vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
     const sendMail = vi.fn().mockRejectedValue(new Error('SMTP unavailable'));
     vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
     const saved = { users: [], email_verification_tokens: [] };
@@ -102,7 +102,7 @@ describe('authentication API contract', () => {
   it.each([true, false])('answers 202 on SMTP failure and preserves registration state (verified=%s)', async (verified) => {
     vi.stubEnv('SMTP_HOST', 'smtp.test');
     vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
-    vi.stubEnv('AUTH_JWT_SECRET', 'test-secret');
+    vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
     const sendMail = vi.fn().mockRejectedValue(new Error('SMTP unavailable'));
     vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
     const tokens = [{ used: false, code_hash: 'original-code' }];

@@ -41,7 +41,7 @@ function memoryDatabase() {
   return { database, tables };
 }
 
-const options = { jwtSecret: 'test-secret', verificationCodePepper: 'test-pepper' };
+const options = { jwtSecret: 'synthetic-test-jwt-secret-not-real-32-bytes', verificationCodePepper: 'test-pepper' };
 const EMAIL = 'customer@example.com';
 const PASSWORD = 'Password1';
 

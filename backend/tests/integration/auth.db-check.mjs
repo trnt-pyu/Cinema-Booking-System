@@ -18,7 +18,7 @@ const origin = 'http://localhost:5173';
 const cookieOf = (res) => res.headers['set-cookie'][0].split(';')[0];
 const app = createApp({ database: db });
 app.locals.authService = createAuthService(db, {
-  jwtSecret: 'a03-ci-secret-not-real',
+  jwtSecret: 'synthetic-a03-ci-secret-not-real-32-bytes',
   verificationCodePepper: 'a03-ci-pepper-not-real',
   sendVerificationCode: async (message) => delivered.push(message),
   sendAccountExistsNotice: async (message) => notices.push(message),
