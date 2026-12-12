@@ -7,7 +7,7 @@ import { loadProxyPolicy, publicAuthGate } from './middleware/proxy-policy.js';
 
 import { loadCoreNotificationClient, createBusinessNotificationAdapters } from './modules/notification/business-notification.js';
 import { createIssuedTicketDispatcher } from './modules/notification/issued-ticket-delivery.js';
-import { authRouter } from './modules/auth/auth.routes.js';
+import { authRouter, createPasswordResetRouter } from './modules/auth/auth.routes.js';
 import { userRouter } from './modules/user/user.routes.js';
 import { adminUserRouter } from './modules/user/admin-user.routes.js';
 import { cinemaRouter } from './modules/cinema/cinema.routes.js';
@@ -64,6 +64,8 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   app.post('/api/v1/auth/login', loginLimit);
   app.post('/api/v1/auth/register', createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000, ...securityOptions.register }));
   app.post('/api/v1/auth/verify-email', createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, ...securityOptions.verifyEmail }));
+  app.post('/api/v1/auth/forgot-password', createRateLimiter({ limit: 5, windowMs: 15 * 60 * 1000, ...securityOptions.forgotPassword }));
+  app.post('/api/v1/auth/reset-password', createRateLimiter({ limit: 10, windowMs: 15 * 60 * 1000, ...securityOptions.resetPassword }));
   app.post('/api/v1/bookings', createRateLimiter({ limit: 20, windowMs: 60000, ...securityOptions.booking }));
   // C-06 must preserve exact signed bytes before the global JSON parser.
   app.use('/internal/v1', captureRouterErrors(paymentConfirmationRouter, '/internal/v1'));
@@ -103,6 +105,7 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   });
 
   const api = express.Router();
+  api.use('/auth', captureRouterErrors(createPasswordResetRouter({ forgotPassword: securityOptions.forgotPassword, resetPassword: securityOptions.resetPassword }), '/api/v1/auth'));
   api.use('/auth', captureRouterErrors(authRouter, '/api/v1/auth'));
   api.use(captureRouterErrors(userRouter, '/api/v1'));
   api.use(captureRouterErrors(adminUserRouter, '/api/v1'));
