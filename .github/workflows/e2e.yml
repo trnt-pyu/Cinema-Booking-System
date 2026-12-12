@@ -1,0 +1,55 @@
+name: E2E Foundation
+
+"on":
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e-foundation:
+    name: Playwright E2E Foundation (Chromium)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.22.0"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium and system dependencies
+        run: npx playwright install --with-deps chromium
+      - name: QA runner helper regression
+        run: node --test scripts/qa-utils.test.mjs
+      - name: Run real browser tests on disposable Compose
+        run: npm run test:qa
+      - name: Verify SIGTERM cleanup against a real QA stack
+        run: node scripts/verify-lifecycle.mjs
+      - name: Upload QA reports and sanitized diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: d10-e2e-foundation-report
+          path: |
+            e2e/qa-runs/*/qa-summary.json
+            e2e/qa-runs/*/expected-interruption.json
+            e2e/qa-runs/*/compose-diagnostics.json
+            e2e/qa-runs/*/playwright-report/
+          if-no-files-found: error
+          retention-days: 7

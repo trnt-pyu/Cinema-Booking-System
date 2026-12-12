@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { choosePorts,execute,sanitizeLogs } from './qa-utils.mjs';
+test('distinct loopback ports',async()=>{const p=await choosePorts(3);assert.equal(new Set(p).size,3);for(const n of p)assert.ok(n>0&&n<65536)});
+test('log projection excludes secret text',()=>{
+  const raw='backend-1 | {"event":"http_request","statusCode":401,"password":"secret","msg":"OTP 123456"}\nnotification-service-1 | {"event":"notification_smtp_accepted","email":"private@example.test"}\ndb-1 | postgres://foo:bar@db/x\nbackend-1 | {"event":"secret-text"}';
+  const out=sanitizeLogs(raw),encoded=JSON.stringify(out);
+  assert.equal(out.backend.events.http_request,1);assert.equal(out.backend.httpStatus[401],1);
+  assert.equal(out['notification-service'].events.notification_smtp_accepted,1);assert.equal(out.db.unparsed,1);assert.equal(out.backend.unparsed,1);
+  for(const s of ['secret','123456','private@example.test','postgres://'])assert.ok(!encoded.includes(s));
+});
+test('nonzero child status fails closed',async()=>{assert.equal((await execute(process.execPath,['-e','process.exit(7)'])).status,7)});
+test('abort terminates long-lived child',async()=>{const ctl=new AbortController();const pending=execute(process.execPath,['-e','setInterval(()=>{},1000)'],{signal:ctl.signal,timeout:10000});setTimeout(()=>ctl.abort(),100);const r=await pending;assert.equal(r.status,1);assert.equal(r.aborted,true)});
