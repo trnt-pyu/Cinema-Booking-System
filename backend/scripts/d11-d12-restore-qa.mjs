@@ -1,0 +1,110 @@
+// GitHub Actions service containers only. Source is read-only for this exercise.
+// Restore into a new database; runner owns the disposable service lifecycle.
+// Never publish dump bytes, connection credentials, query results or driver errors.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const profiles=Object.freeze({
+  notification:{source:'cinema_notification_test',target:'cinema_notification_restore_qa',user:'notification_test',owner:'notification_test'},
+  roles:{source:'cinema_test',target:'cinema_role_restore_qa',user:'d12_bootstrap',owner:'d12_migrator'},
+});
+let stage='guard';
+try{
+  const mode=process.argv[2], profile=Object.hasOwn(profiles,mode)?profiles[mode]:null;
+  const id=process.env.D11_D12_RESTORE_CONTAINER;
+  assert.ok(profile&&process.env.CI==='true'&&process.env.GITHUB_ACTIONS==='true'&&
+    typeof id==='string'&&/^[a-f0-9]{64}$/.test(id),'Dedicated CI service required');
+  const run=(args,input)=>{
+    const result=spawnSync('docker',args,{input,timeout:120000,maxBuffer:32*1024*1024});
+    if(result.status!==0||result.error)throw new Error('Isolated restore command failed');
+    return result.stdout;
+  };
+  const inspect=JSON.parse(run(['inspect',id]).toString('utf8'))[0];
+  assert.equal(inspect.Config.Image,'postgres:17-alpine');
+  assert.equal(inspect.State.Running,true);
+  const envNames=new Map(inspect.Config.Env.map(x=>{const pos=x.indexOf('=');return [x.slice(0,pos),x.slice(pos+1)]}));
+  assert.equal(envNames.get('POSTGRES_DB'),profile.source);
+  assert.equal(envNames.get('POSTGRES_USER'),profile.user);
+  const exec=(args,input)=>run(['exec',...(input===undefined?[]:['-i']),id,...args],input);
+  const sql=(database,statement)=>exec(['psql','-X','-qAt','--no-password','-v','ON_ERROR_STOP=1','-U',profile.user,'-d',database,'-c',statement]).toString('utf8').trim();
+  assert.equal(sql(profile.source,"SELECT current_database() || ':' || current_user"),profile.source+':'+profile.user);
+  assert.equal(sql(profile.source,"SELECT count(*) FROM pg_database WHERE datname IN ('cinema_notification_restore_qa','cinema_role_restore_qa')"),'0');
+  const tableList=database=>sql(database,"SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename").split('\n').filter(Boolean);
+  const sourceTables=tableList(profile.source);
+  assert.ok(sourceTables.length>0&&sourceTables.every(x=>/^[a-z][a-z0-9_]*$/.test(x)));
+  if(mode==='notification')assert.deepEqual(sourceTables,['notification_receipts']);
+  else {
+    assert.ok(sourceTables.includes('knex_migrations')&&sourceTables.includes('users')&&sourceTables.includes('payments'));
+    assert.equal(sql(profile.source,"SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname=current_database()"),profile.owner);
+  }
+  const snapshot=database=>{
+    const tables=tableList(database);
+    const data=tables.map(name=>{
+      // Names originate in the isolated catalog and must match the narrow identifier grammar.
+      assert.ok(/^[a-z][a-z0-9_]*$/.test(name));
+      return [name,sql(database,'SELECT count(*)::text || chr(58) || md5(coalesce(string_agg(row_json,chr(10) ORDER BY row_json),\'\')) FROM (SELECT to_jsonb(t)::text AS row_json FROM public."'+name+'" t) rows')];
+    });
+    const structure=sql(database,`
+      SELECT coalesce(jsonb_agg(fact ORDER BY fact),'[]'::jsonb)::text FROM (
+        SELECT jsonb_build_array('relation',c.relname,c.relkind,pg_get_userbyid(c.relowner))::text fact
+          FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f','S','i','I')
+        UNION ALL
+        SELECT jsonb_build_array('constraint',c.relname,k.conname,pg_get_constraintdef(k.oid))::text
+          FROM pg_constraint k JOIN pg_class c ON c.oid=k.conrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'
+        UNION ALL
+        SELECT jsonb_build_array('column',c.relname,a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull,pg_get_expr(d.adbin,d.adrelid))::text
+          FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace LEFT JOIN pg_attrdef d ON d.adrelid=c.oid AND d.adnum=a.attnum
+          WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f') AND a.attnum>0 AND NOT a.attisdropped
+        UNION ALL
+        SELECT jsonb_build_array('index',tablename,indexname,indexdef)::text FROM pg_indexes WHERE schemaname='public'
+      ) facts`);
+    const acl=mode==='roles'?sql(database,`
+      WITH runtime(role) AS (VALUES ('d12_core_runtime'::name),('d12_payment_runtime'::name)),
+      rels AS (SELECT c.oid,c.relname,c.relkind FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','f','S')),
+      facts(fact) AS (
+        SELECT jsonb_build_array('table',c.relname,r.role,p.priv,has_table_privilege(r.role,c.oid,p.priv))::text FROM rels c CROSS JOIN runtime r CROSS JOIN (VALUES ('SELECT'),('INSERT'),('UPDATE'),('DELETE'),('TRUNCATE'),('REFERENCES'),('TRIGGER')) p(priv) WHERE c.relkind<>'S'
+        UNION ALL SELECT jsonb_build_array('column',c.relname,a.attname,r.role,p.priv,has_column_privilege(r.role,c.oid,a.attnum,p.priv))::text FROM rels c JOIN pg_attribute a ON a.attrelid=c.oid CROSS JOIN runtime r CROSS JOIN (VALUES ('SELECT'),('INSERT'),('UPDATE'),('REFERENCES')) p(priv) WHERE c.relkind<>'S' AND a.attnum>0 AND NOT a.attisdropped
+        UNION ALL SELECT jsonb_build_array('sequence',c.relname,r.role,p.priv,has_sequence_privilege(r.role,c.oid,p.priv))::text FROM rels c CROSS JOIN runtime r CROSS JOIN (VALUES ('USAGE'),('SELECT'),('UPDATE')) p(priv) WHERE c.relkind='S'
+        UNION ALL SELECT jsonb_build_array('database',r.role,p.priv,has_database_privilege(r.role,current_database(),p.priv))::text FROM runtime r CROSS JOIN (VALUES ('CONNECT'),('CREATE'),('TEMP')) p(priv)
+        UNION ALL SELECT jsonb_build_array('schema',r.role,p.priv,has_schema_privilege(r.role,'public'::name,p.priv))::text FROM runtime r CROSS JOIN (VALUES ('USAGE'),('CREATE')) p(priv)
+        UNION ALL SELECT jsonb_build_array('database-owner',pg_get_userbyid(datdba))::text FROM pg_database WHERE datname=current_database()
+        UNION ALL SELECT jsonb_build_array('schema-owner',pg_get_userbyid(nspowner))::text FROM pg_namespace WHERE nspname='public'
+      ) SELECT jsonb_agg(fact ORDER BY fact)::text FROM facts`):null;
+    return {data,structure,acl};
+  };
+  stage='source snapshot';
+  const before=snapshot(profile.source);
+  // Require meaningful non-empty data, not an empty-schema-only exercise.
+  const required=mode==='notification'?'notification_receipts':'knex_migrations';
+  assert.ok(before.data.some(([name,value])=>name===required&&/^[1-9][0-9]*:[a-f0-9]{32}$/.test(value)));
+  if(mode==='notification'){
+    const statuses=sql(profile.source,"SELECT string_agg(DISTINCT status,',' ORDER BY status) FROM public.notification_receipts");
+    assert.equal(statuses,'processing,sent,unknown');
+  }
+  stage='backup and isolated restore';
+  const dump=exec(['pg_dump','--no-password','-U',profile.user,'--format=custom',profile.source]);
+  assert.ok(dump.length>0);
+  exec(['createdb','--no-password','-U',profile.user,'-O',profile.owner,profile.target]);
+  if(mode==='roles'){
+    // A data dump without --create does not recreate database-level ACLs.
+    // Explicitly reprovision the reviewed boundary, then compare effective privileges.
+    sql(profile.target,'REVOKE ALL ON DATABASE cinema_role_restore_qa FROM PUBLIC; GRANT CONNECT ON DATABASE cinema_role_restore_qa TO d12_core_runtime,d12_payment_runtime; ALTER SCHEMA public OWNER TO d12_migrator; REVOKE ALL ON SCHEMA public FROM PUBLIC; GRANT USAGE ON SCHEMA public TO d12_core_runtime,d12_payment_runtime;');
+  }
+  exec(['pg_restore','--no-password','-U',profile.user,'--exit-on-error','--dbname='+profile.target],dump);
+  stage='compare';
+  const after=snapshot(profile.target);
+  // Use booleans to avoid assertion output exposing even synthetic rows/metadata.
+  assert.ok(JSON.stringify(before)===JSON.stringify(after),'Restored schema, data or ACL mismatch');
+  assert.ok(JSON.stringify(before)===JSON.stringify(snapshot(profile.source)),'Source changed during restore exercise');
+  const report={scope:'disposable CI PostgreSQL 17 same-cluster logical restore',mode,tableCount:sourceTables.length,
+    schemaParity:true,dataParity:true,roleAclParity:mode==='roles'?true:null,sourceUnchanged:true,
+    rawDumpPublished:false,productionRestore:false,result:'PASS'};
+  mkdirSync('restore-evidence',{recursive:true});
+  writeFileSync('restore-evidence/'+mode+'.json',JSON.stringify(report,null,2)+'\n');
+  console.log('PASS '+mode+' isolated logical restore: schema/data'+(mode==='roles'?'/ownership/effective ACL':'')+' parity; source unchanged');
+}catch{
+  console.error('Isolated restore QA failed at '+stage);
+  process.exitCode=1;
+}

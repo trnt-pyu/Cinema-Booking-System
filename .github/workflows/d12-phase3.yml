@@ -40,11 +40,17 @@ jobs:
           D12_ROLE_QA: '1'
           D12_BOOTSTRAP_URL: postgres://d12_bootstrap:isolated-ci-only@127.0.0.1:${{ job.services.postgres.ports[5432] }}/cinema_test
         run: node scripts/d12-role-qa.mjs
+      - name: Verify isolated business database backup and restore
+        env:
+          D11_D12_RESTORE_CONTAINER: ${{ job.services.postgres.id }}
+        run: node scripts/d11-d12-restore-qa.mjs roles
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         # Guard failures intentionally produce no evidence; preserve the original failure.
         if: always() && hashFiles('backend/d12-role-evidence/summary.json') != ''
         with:
           name: d12-phase3-role-evidence
-          path: backend/d12-role-evidence/summary.json
+          path: |
+            backend/d12-role-evidence/summary.json
+            backend/restore-evidence/roles.json
           if-no-files-found: error
           retention-days: 7

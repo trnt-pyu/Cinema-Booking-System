@@ -53,6 +53,11 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           node --test tests/integration/d11-notification-check.mjs 2>&1 | tee ci-logs/d11-notification.log
+      - name: Verify isolated receipt backup and restore
+        working-directory: backend
+        env:
+          D11_D12_RESTORE_CONTAINER: ${{ job.services.postgres.id }}
+        run: node scripts/d11-d12-restore-qa.mjs notification
       - name: Validate development receiver overlay
         env:
           D11_DB_PASSWORD: synthetic
@@ -67,7 +72,9 @@ jobs:
         if: always() && hashFiles('backend/ci-logs/d11-*.log') != ''
         with:
           name: d11-notification-integration
-          path: backend/ci-logs/d11-*.log
+          path: |
+            backend/ci-logs/d11-*.log
+            backend/restore-evidence/notification.json
           if-no-files-found: error
   notification-compose:
     runs-on: ubuntu-latest
