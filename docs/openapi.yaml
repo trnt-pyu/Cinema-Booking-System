@@ -2970,6 +2970,76 @@ paths:
         "500": { $ref: "#/components/responses/NotificationInternalError" }
         "503": { $ref: "#/components/responses/NotificationUnavailable" }
 
+  /internal/v1/notifications/send-password-reset:
+    post:
+      summary: Gửi email đặt lại mật khẩu
+      description: >-
+        Token base64url canonical 32 byte, expiry còn hạn và không quá 1805 giây; link dựng từ FRONTEND_ORIGIN, token chỉ nằm trong fragment.
+        Chỉ server-to-server, không expose qua public proxy. Scope notification:password-reset, issuer core-service, audience notification-service, JWT Ed25519 TTL tối đa 60 giây. Raw JSON tối đa 100 KiB, không nén. Chỉ trả 202 khi SMTP acceptance đã được ghi receipt sent hoặc replay chính xác của receipt sent; không phải xác nhận inbox delivery. Không retry mù processing/unknown.
+      servers:
+        - url: http://notification-service:3002
+          description: Notification Service nội bộ trong Compose
+      security:
+        - internalApiKey: []
+          internalServiceToken: []
+      parameters:
+        - $ref: "#/components/parameters/NotificationSource"
+        - $ref: "#/components/parameters/NotificationEventId"
+        - $ref: "#/components/parameters/NotificationTimestamp"
+        - $ref: "#/components/parameters/NotificationSignature"
+        - $ref: "#/components/parameters/NotificationRequestId"
+        - $ref: "#/components/parameters/NotificationRequestIdProof"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationPasswordResetRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/NotificationAcceptedResponse" }
+        "400": { $ref: "#/components/responses/NotificationInvalidRequest" }
+        "401": { $ref: "#/components/responses/NotificationUnauthorized" }
+        "409": { $ref: "#/components/responses/NotificationIdempotencyConflict" }
+        "413": { $ref: "#/components/responses/NotificationPayloadTooLarge" }
+        "415": { $ref: "#/components/responses/NotificationUnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/NotificationRateLimited" }
+        "500": { $ref: "#/components/responses/NotificationInternalError" }
+        "503": { $ref: "#/components/responses/NotificationUnavailable" }
+
+  /internal/v1/notifications/send-account-exists:
+    post:
+      summary: Gửi thông báo email đã có tài khoản
+      description: >-
+        Một địa chỉ nhận; event ID UUID ổn định cho slot quota đã cấp tại Core.
+        Chỉ server-to-server, không expose qua public proxy. Scope notification:account-exists, issuer core-service, audience notification-service, JWT Ed25519 TTL tối đa 60 giây. Raw JSON tối đa 100 KiB, không nén. Chỉ trả 202 khi SMTP acceptance đã được ghi receipt sent hoặc replay chính xác của receipt sent; không phải xác nhận inbox delivery. Không retry mù processing/unknown.
+      servers:
+        - url: http://notification-service:3002
+          description: Notification Service nội bộ trong Compose
+      security:
+        - internalApiKey: []
+          internalServiceToken: []
+      parameters:
+        - $ref: "#/components/parameters/NotificationSource"
+        - $ref: "#/components/parameters/NotificationEventId"
+        - $ref: "#/components/parameters/NotificationTimestamp"
+        - $ref: "#/components/parameters/NotificationSignature"
+        - $ref: "#/components/parameters/NotificationRequestId"
+        - $ref: "#/components/parameters/NotificationRequestIdProof"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationAccountExistsRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/NotificationAcceptedResponse" }
+        "400": { $ref: "#/components/responses/NotificationInvalidRequest" }
+        "401": { $ref: "#/components/responses/NotificationUnauthorized" }
+        "409": { $ref: "#/components/responses/NotificationIdempotencyConflict" }
+        "413": { $ref: "#/components/responses/NotificationPayloadTooLarge" }
+        "415": { $ref: "#/components/responses/NotificationUnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/NotificationRateLimited" }
+        "500": { $ref: "#/components/responses/NotificationInternalError" }
+        "503": { $ref: "#/components/responses/NotificationUnavailable" }
+
   /internal/v1/notifications/send-ticket:
     post:
       summary: Gửi email vé QR từ Core
@@ -3118,6 +3188,22 @@ components:
         verificationCode: {"type":"string","pattern":"^[0-9]{6}$"}
         expiresAt: {"type":"string","format":"date-time","description":"ISO 8601 có múi giờ rõ ràng; runtime kiểm tra giá trị ngày giờ hợp lệ."}
         purpose: {"type":"string","enum":["registration","ticket-lookup"],"default":"registration"}
+
+    NotificationPasswordResetRequest:
+      type: object
+      additionalProperties: false
+      required: ["email","resetToken","expiresAt"]
+      properties:
+        email: {"type":"string","format":"email","maxLength":254}
+        resetToken: {"type":"string","pattern":"^[A-Za-z0-9_-]{43}$","description":"Canonical base64url encoding of 32 random bytes"}
+        expiresAt: {"type":"string","format":"date-time"}
+
+    NotificationAccountExistsRequest:
+      type: object
+      additionalProperties: false
+      required: ["email"]
+      properties:
+        email: {"type":"string","format":"email","maxLength":254}
 
     NotificationTicketRequest:
       type: object

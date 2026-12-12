@@ -36,7 +36,7 @@ async function start(isStopping){
   if(isStopping())return;
   await transport.verify();
   if(isStopping())return;
-  const app=createNotificationApp({identity,apiKey:secrets[0],hmacSecret:secrets[1],store,transport,toPng:QRCode.toBuffer,rateLimitPerMinute,logger,work});
+  const app=createNotificationApp({identity,apiKey:secrets[0],hmacSecret:secrets[1],store,transport,toPng:QRCode.toBuffer,resetOrigin:env.FRONTEND_ORIGIN,rateLimitPerMinute,logger,work});
   server=app.listen(port,'0.0.0.0',()=>logger.info({event:'notification_started',port}));
   server.requestTimeout=30000;server.headersTimeout=10000;
   server.on('error',async error=>{logger.error({event:'notification_startup_failed',...safeErrorMetadata(error)});await lifecycle.stop().catch(()=>{});process.exitCode=1});

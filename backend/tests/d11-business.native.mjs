@@ -261,7 +261,7 @@ test('D11 OpenAPI matches runtime DTO shapes and mandatory signed envelope', () 
     'X-Request-Id': { type: 'string', format: 'uuid', pattern: uuidPattern },
     'X-Internal-Request-Id-Proof': { type: 'string', pattern: '^[a-f0-9]{64}$' },
   };
-  const names = { verification: 'NotificationVerificationRequest', ticket: 'NotificationTicketRequest', cancellation: 'NotificationCancellationRequest' };
+  const names = { verification: 'NotificationVerificationRequest', ticket: 'NotificationTicketRequest', cancellation: 'NotificationCancellationRequest', passwordReset: 'NotificationPasswordResetRequest', accountExists: 'NotificationAccountExistsRequest' };
   const expectedHeaders = ['X-Internal-Source', 'X-Internal-Event-Id', 'X-Internal-Timestamp', 'X-Internal-Signature', 'X-Request-Id', 'X-Internal-Request-Id-Proof'].sort();
   function shape(documented, runtime) {
     assert.equal(documented.type, 'object');

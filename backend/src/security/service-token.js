@@ -14,12 +14,14 @@ export const SERVICE_SCOPES = Object.freeze({
   notificationVerification: 'notification:verification',
   notificationTicket: 'notification:ticket',
   notificationCancellation: 'notification:cancellation',
+  notificationPasswordReset: 'notification:password-reset',
+  notificationAccountExists: 'notification:account-exists',
 });
 const policies = Object.freeze({
   'payment-service': Object.freeze({ 'core-service': Object.freeze([SERVICE_SCOPES.paymentResult, SERVICE_SCOPES.paymentAccess]) }),
   'core-service': Object.freeze({
     'payment-service': Object.freeze([SERVICE_SCOPES.refund, SERVICE_SCOPES.cancellationReserve, SERVICE_SCOPES.paymentHistory]),
-    'notification-service': Object.freeze([SERVICE_SCOPES.notificationVerification, SERVICE_SCOPES.notificationTicket, SERVICE_SCOPES.notificationCancellation]),
+    'notification-service': Object.freeze([SERVICE_SCOPES.notificationVerification, SERVICE_SCOPES.notificationTicket, SERVICE_SCOPES.notificationCancellation, SERVICE_SCOPES.notificationPasswordReset, SERVICE_SCOPES.notificationAccountExists]),
   }),
 });
 const names = Object.freeze({ 'core-service': 'CORE', 'payment-service': 'PAYMENT' });

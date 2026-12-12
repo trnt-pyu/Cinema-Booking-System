@@ -41,6 +41,7 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3002
+      FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
       D11_INTERNAL_RATE_LIMIT_PER_MINUTE: ${D11_INTERNAL_RATE_LIMIT_PER_MINUTE:-600}
       NOTIFICATION_DATABASE_URL: ${D11_DATABASE_URL:?Set isolated notification DB URL}
       D12_CORE_PUBLIC_KEY: ${D12_CORE_PUBLIC_KEY:?Set Core public key}

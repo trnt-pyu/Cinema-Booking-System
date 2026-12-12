@@ -14,6 +14,7 @@ import { createNotificationShutdown } from '../../src/modules/notification/notif
 import { drainNotificationServer } from '../../src/modules/notification/notification-runtime.js';
 import { createNotificationSender, createNotificationVerifier, createServiceIdentity, SERVICE_SCOPES, SERVICE_TOKEN_HEADER } from '../../src/security/service-token.js';
 import { createNotificationReceiptStore } from '../../src/modules/notification/notification-receipts.js';
+import { createBusinessNotificationAdapters } from '../../src/modules/notification/business-notification.js';
 import { createNotificationClient } from '../../src/modules/notification/notification-client.js';
 import { createDeliveryTransport } from '../../src/modules/notification/delivery-transport.js';
 import { createTicketQrCredential, createTicketManualCredential } from '../../src/modules/ticket/ticket.crypto.js';
@@ -44,7 +45,7 @@ async function signed(origin,body,{eventId=randomUUID(),token=sender.issue(S.not
   return {status:response.status,code:result.error?.code,cache:response.headers.get('cache-control')};
 }
 test('Notification identity only accepts Core -> Notification scopes',()=>{
-  for(const scope of [S.notificationVerification,S.notificationTicket,S.notificationCancellation]){
+  for(const scope of [S.notificationVerification,S.notificationTicket,S.notificationCancellation,S.notificationPasswordReset,S.notificationAccountExists]){
     assert.deepEqual(identity.verify(sender.issue(scope),scope),{issuer:'core-service',audience:'notification-service',scope});
   }
   assert.throws(()=>sender.issue(S.refund));
@@ -252,5 +253,66 @@ test('D11 actual HTTP, PostgreSQL receipts and Mailpit delivery',{timeout:120000
       assert.equal((await mailbox()).length,4);
     }finally{gate.resolve();await shutdown()}
   });
-  console.log('D11 integration verified: actual HTTP + isolated PostgreSQL + Mailpit, four synthetic emails, replay and ambiguity checks');
+  await t.test('Auth adapters: actual OTP, reset and account-exists email, strict DTO, expiry and replay',async()=>{
+    const auth=await start(createNotificationApp({identity,apiKey,hmacSecret,store,transport,toPng:QRCode.toBuffer,logger,resetOrigin:'https://cinema.example.invalid'}));
+    try{
+      const senderClient=createNotificationClient({baseUrl:auth.origin,apiKey,hmacSecret,identity:sender});
+      const adapters=createBusinessNotificationAdapters(senderClient);
+      const resetToken=randomBytes(32).toString('base64url'),resetId=randomUUID(),noticeId=randomUUID(),otpId=randomUUID();
+      const recipient='auth-sandbox@example.invalid',expiresAt=new Date(Date.now()+1800000);
+      const reset={email:recipient,token:resetToken,expiresAt,eventId:resetId};
+      await assert.rejects(adapters.sendPasswordReset({...reset,expiresAt:new Date(Date.now()-1000)}),{code:'NOTIFICATION_VALIDATION_ERROR'});
+      await assert.rejects(adapters.sendPasswordReset({...reset,expiresAt:new Date(Date.now()+1900000)}),{code:'NOTIFICATION_VALIDATION_ERROR'});
+      await assert.rejects(senderClient.sendPasswordReset({email:recipient,resetToken,expiresAt:expiresAt.toISOString(),url:'https://evil.example.invalid'},{eventId:resetId}),{code:'NOTIFICATION_VALIDATION_ERROR'});
+      await assert.rejects(adapters.sendPasswordReset({...reset,token:'x'.repeat(43)}),{code:'NOTIFICATION_VALIDATION_ERROR'});
+      await assert.rejects(adapters.sendAccountExistsNotice({email:recipient,eventId:'invalid'}),/Invalid persisted notification event ID/);
+      await adapters.sendVerificationCode({email:recipient,code:'098765',expiresAt:new Date(Date.now()+600000),eventId:otpId});
+      await adapters.sendPasswordReset(reset);await adapters.sendPasswordReset(reset);
+      await adapters.sendAccountExistsNotice({email:recipient,eventId:noticeId});await adapters.sendAccountExistsNotice({email:recipient,eventId:noticeId});
+      await assert.rejects(adapters.sendPasswordReset({...reset,token:randomBytes(32).toString('base64url')}),{code:'IDEMPOTENCY_CONFLICT'});
+      await assert.rejects(adapters.sendAccountExistsNotice({email:'different@example.invalid',eventId:noticeId}),{code:'IDEMPOTENCY_CONFLICT'});
+      await assert.rejects(adapters.sendAccountExistsNotice({email:recipient,eventId:resetId}),{code:'IDEMPOTENCY_CONFLICT'});
+      const rows=await db('notification_receipts').whereIn('event_id',[resetId,noticeId,otpId]);
+      safe(rows.length===3&&rows.every(r=>r.status==='sent'),'one receipt per Auth event');
+      safe(!JSON.stringify(rows).includes(resetToken)&&!JSON.stringify(rows).includes(recipient)&&!logs.includes(resetToken)&&!logs.includes(recipient),'no Auth secrets in receipts/logs');
+      let messages=[];for(let i=0;i<25;i++){messages=await mailbox();if(messages.length>=7)break;await sleep(200)}
+      const own=messages.filter(m=>m.To?.[0]?.Address===recipient);
+      safe(messages.length===7&&own.length===3,'one actual email for each Auth adapter');
+      const resetMessage=own.find(m=>m.Subject.startsWith('Đặt lại mật khẩu'));
+      safe(!!resetMessage,'reset mail received');
+      const detail=await(await fetch('http://127.0.0.1:'+httpPort+'/api/v1/message/'+encodeURIComponent(resetMessage.ID),{signal:AbortSignal.timeout(5000)})).json();
+      safe(detail.Text.includes('https://cinema.example.invalid/reset-password#token='+resetToken)&&!detail.Text.includes('?token='),'trusted reset origin and fragment token');
+      const missing=await start(createNotificationApp({identity,apiKey,hmacSecret,store,transport,toPng:QRCode.toBuffer,logger}));
+      try{
+        const c=createNotificationClient({baseUrl:missing.origin,apiKey,hmacSecret,identity:sender});
+        await assert.rejects(c.sendPasswordReset({email:recipient,resetToken,expiresAt:expiresAt.toISOString()},{eventId:randomUUID()}),{code:'NOTIFICATION_DELIVERY_UNCONFIRMED',status:503});
+      }finally{await missing.close()}
+      assert.throws(()=>createNotificationApp({identity,apiKey,hmacSecret,store,transport,toPng:QRCode.toBuffer,resetOrigin:'http://evil.example.invalid'}),/Invalid Notification frontend origin/);
+      assert.equal((await mailbox()).length,7);
+    }finally{await auth.close()}
+  });
+  await t.test('retire previous receipt key without deleting event tombstones or resending',async()=>{
+    const next=secret(),newId=randomUUID(),oldId=randomUUID();
+    const payload={email:'retirement@example.invalid',referenceCode:'D11-RETIRE',movieTitle:'Sandbox',refundAmountVnd:10000,cancelledAt:new Date().toISOString()};
+    await client.sendCancellation(payload,{eventId:oldId});
+    const before=await db('notification_receipts').where({event_id:oldId}).first();
+    const overlap=await start(createNotificationApp({identity,apiKey,hmacSecret,store:createNotificationReceiptStore(db,next,{previousSecret:receiptSecret}),transport,toPng:QRCode.toBuffer,logger}));
+    try{
+      const c=createNotificationClient({baseUrl:overlap.origin,apiKey,hmacSecret,identity:sender});
+      await c.sendCancellation(payload,{eventId:oldId});
+      await c.sendCancellation(payload,{eventId:newId});
+    }finally{await overlap.close()}
+    const retired=await start(createNotificationApp({identity,apiKey,hmacSecret,store:createNotificationReceiptStore(db,next),transport,toPng:QRCode.toBuffer,logger}));
+    try{
+      const c=createNotificationClient({baseUrl:retired.origin,apiKey,hmacSecret,identity:sender});
+      await assert.rejects(c.sendCancellation(payload,{eventId:oldId}),{code:'IDEMPOTENCY_CONFLICT',status:409});
+      await assert.rejects(c.sendCancellation({...payload,refundAmountVnd:20000},{eventId:oldId}),{code:'IDEMPOTENCY_CONFLICT',status:409});
+      await c.sendCancellation(payload,{eventId:newId});
+      const after=await db('notification_receipts').where({event_id:oldId}).first();
+      safe(before.fingerprint===after.fingerprint&&after.status==='sent'&&before.updated_at.getTime()===after.updated_at.getTime(),'retired event tombstone unchanged');
+      let messages=[];for(let i=0;i<25;i++){messages=await mailbox();if(messages.length>=9)break;await sleep(200)}
+      assert.equal(messages.length,9);
+    }finally{await retired.close()}
+  });
+  console.log('D11 integration verified: actual HTTP + isolated PostgreSQL + Mailpit, nine synthetic emails, Auth adapters, receipt retirement and ambiguity checks');
 });

@@ -9,6 +9,7 @@ import { verifyRequestCorrelation, isLocalRequestId } from './security/request-c
 import { createSecurityLogger, requestLogging, setVerifiedParentRequestId } from './config/security-logger.js';
 import { createRateLimiter } from './middleware/api-hardening.js';
 import { readNotificationRateLimit, validateNotificationRateLimit } from './modules/notification/notification-runtime.js';
+import { readResetOrigin } from './modules/notification/delivery-templates.js';
 import { notificationContracts, renderNotification } from './modules/notification/notification-contract.js';
 import { validNotificationSecret } from './modules/notification/notification-receipts.js';
 import { createNotificationWorkTracker } from './modules/notification/notification-work.js';
@@ -20,10 +21,15 @@ function sendRateLimitError(req,res){
   res.set('Retry-After',String(seconds));
   return sendError(res,429,'RATE_LIMITED');
 }
-export function createNotificationApp({identity,apiKey,hmacSecret,store,transport,toPng,rateLimitPerMinute=readNotificationRateLimit(),logger=createSecurityLogger(undefined,'cinema-notification'),work=createNotificationWorkTracker()}={}){
+export function createNotificationApp({identity,apiKey,hmacSecret,store,transport,toPng,resetOrigin,rateLimitPerMinute=readNotificationRateLimit(),logger=createSecurityLogger(undefined,'cinema-notification'),work=createNotificationWorkTracker()}={}){
   if(typeof identity?.verify!=='function'||!validNotificationSecret(apiKey)||!validNotificationSecret(hmacSecret)
     ||apiKey===hmacSecret||typeof store?.reserve!=='function'||typeof store?.finish!=='function'
     ||typeof store?.ping!=='function'||typeof transport?.send!=='function'||typeof toPng!=='function')throw new Error('Invalid notification service configuration');
+  const frontendOrigin=readResetOrigin(resetOrigin,{production:process.env.NODE_ENV==='production'});
+  const expiryInvalid=(kind,data,now=Date.now())=>{
+    const limit=kind==='verification'?905000:kind==='passwordReset'?1805000:null;
+    return limit!==null&&(Date.parse(data.expiresAt)<=now||Date.parse(data.expiresAt)>now+limit);
+  };
   const app=express();
   app.disable('x-powered-by');
   app.locals.serviceIdentity=identity;
@@ -62,17 +68,18 @@ export function createNotificationApp({identity,apiKey,hmacSecret,store,transpor
       let data;
       try{const parsed=contract.schema.safeParse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(req.body)));if(!parsed.success)return sendError(res,400,'VALIDATION_ERROR');data=parsed.data}
       catch{return sendError(res,400,'INVALID_JSON')}
-      if(kind==='verification'&&(Date.parse(data.expiresAt)<=Date.now()||Date.parse(data.expiresAt)>Date.now()+905000))return sendError(res,400,'VALIDATION_ERROR');
+      if(kind==='passwordReset'&&!frontendOrigin)return sendError(res,503,'NOTIFICATION_UNAVAILABLE');
+      if(expiryInvalid(kind,data))return sendError(res,400,'VALIDATION_ERROR');
       // Validate/render before reserving. No untrusted body, secret or exception is logged.
       let message;
-      try{message=await renderNotification(kind,data,toPng)}catch{return sendError(res,400,'VALIDATION_ERROR')}
+      try{message=await renderNotification(kind,data,toPng,{resetOrigin:frontendOrigin})}catch{return sendError(res,400,'VALIDATION_ERROR')}
       try{
         const state=await store.reserve(event);
         if(state==='conflict')return sendError(res,409,'IDEMPOTENCY_CONFLICT');
         if(state==='sent')return res.status(202).json({accepted:true});
         if(state!=='new')return sendError(res,503,'NOTIFICATION_DELIVERY_UNCONFIRMED');
         // Once reserved, a crash/timeout is ambiguous; do not retry automatically.
-        if(kind==='verification'&&(Date.parse(data.expiresAt)<=Date.now()||Date.parse(data.expiresAt)>Date.now()+905000)){
+        if(expiryInvalid(kind,data)){
           await store.finish(event,'unknown');
           return sendError(res,400,'VALIDATION_ERROR');
         }
