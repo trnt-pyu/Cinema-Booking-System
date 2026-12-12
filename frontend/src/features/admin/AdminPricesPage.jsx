@@ -54,8 +54,8 @@ export function AdminPricesPage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if ([standardPrice, vipPrice, couplePrice].some((v) => Number.isNaN(Number(v)) || Number(v) < 0)) {
-      setErrorMsg('Giá vé tất cả các loại ghế phải lớn hơn hoặc bằng 0 VND');
+    if ([standardPrice, vipPrice, couplePrice].some((v) => !Number.isInteger(Number(v)) || Number(v) < 0)) {
+      setErrorMsg('Giá vé tất cả các loại ghế phải là số nguyên lớn hơn hoặc bằng 0 VND');
       return;
     }
     if (vipPrice < standardPrice) {
@@ -249,6 +249,7 @@ export function AdminPricesPage() {
                 <input
                   id="price-edit-standard"
                   type="number"
+                  min="0"
                   step="5000"
                   value={standardPrice}
                   onChange={(e) => setStandardPrice(Number(e.target.value))}
@@ -263,6 +264,7 @@ export function AdminPricesPage() {
                 <input
                   id="price-edit-vip"
                   type="number"
+                  min="0"
                   step="5000"
                   value={vipPrice}
                   onChange={(e) => setVipPrice(Number(e.target.value))}
@@ -277,6 +279,7 @@ export function AdminPricesPage() {
                 <input
                   id="price-edit-couple"
                   type="number"
+                  min="0"
                   step="5000"
                   value={couplePrice}
                   onChange={(e) => setCouplePrice(Number(e.target.value))}

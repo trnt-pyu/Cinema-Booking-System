@@ -281,12 +281,14 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   assert.equal(deleteMovieWithShowtime.body.error.code, 'RESOURCE_IN_USE');
 
   // 5. Reports only count confirmed bookings (ignore failed/refunded payments) and enforce Manager scope
+  const paymentIdempotencyKeyRaw = `idem-b10-${tag}`;
   await db('bookings').where({ id: bookingId }).update({ status: 'confirmed' });
   await db('payments').insert({
     booking_id: bookingId,
     amount_vnd: 165000,
     status: 'succeeded',
     provider_reference: `SIM_OK_${tag}`,
+    idempotency_key: paymentIdempotencyKeyRaw,
     paid_at: new Date(),
   });
 
@@ -453,6 +455,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   assert.equal(serializedMgrBookings.includes(`SIM_OK_${tag}`), false);
   assert.equal(serializedMgrBookings.includes(`SIM_FAIL_${tag}`), false);
   assert.equal(serializedMgrBookings.includes(`SIM_REFUND_${tag}`), false);
+  assert.equal(serializedMgrBookings.includes(paymentIdempotencyKeyRaw), false);
   assert.equal(serializedMgrBookings.includes('password_hash'), false);
   assert.equal(serializedMgrBookings.includes('qr_token'), false);
 

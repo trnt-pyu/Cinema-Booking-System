@@ -29,6 +29,35 @@ import { routes } from '../../app/router.jsx';
 import { ProtectedRoute } from '../auth/ProtectedRoute.jsx';
 import { PublicLayout } from '../../layouts/PublicLayout.jsx';
 
+const apiOverrides = {
+  getMovies: null,
+  getAdminShowtimes: null,
+};
+
+vi.mock('./admin.api.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getAdminShowtimes: (...args) => (
+      apiOverrides.getAdminShowtimes
+        ? apiOverrides.getAdminShowtimes(...args)
+        : actual.getAdminShowtimes(...args)
+    ),
+  };
+});
+
+vi.mock('../movies/movie.api.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getMovies: (...args) => (
+      apiOverrides.getMovies
+        ? apiOverrides.getMovies(...args)
+        : actual.getMovies(...args)
+    ),
+  };
+});
+
 function renderWithProviders(ui) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -57,6 +86,8 @@ function renderDomWithProviders(ui) {
 
 afterEach(() => {
   cleanup();
+  apiOverrides.getMovies = null;
+  apiOverrides.getAdminShowtimes = null;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -497,6 +528,79 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       const showtimeRow = (await screen.findByText('Suất Chiếu Miễn Phí')).closest('tr');
       expect(showtimeRow.textContent).not.toContain('NaN');
       expect(showtimeRow.textContent).toMatch(/0\s*₫/);
+    });
+
+    it('recovers via Thử lại retry button after API failure on AdminMoviesPage, AdminShowtimesPage, and AdminPricesPage', async () => {
+      const user = userEvent.setup();
+
+      // 1. AdminMoviesPage
+      const getMoviesMock = vi.fn()
+        .mockRejectedValueOnce(new Error('Movies API tạm thời gián đoạn'))
+        .mockResolvedValueOnce({
+          data: [{
+            id: '11111111-1111-4111-8111-111111111111',
+            title: 'Phim Khôi Phục Thành Công',
+            durationMinutes: 120,
+            status: 'now_showing',
+            format: '2D',
+            rating: 'P',
+          }],
+          pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+        });
+      apiOverrides.getMovies = getMoviesMock;
+
+      renderDomWithProviders(<AdminMoviesPage />);
+      const moviesAlert = await screen.findByRole('alert');
+      expect(moviesAlert.textContent).toContain('Movies API tạm thời gián đoạn');
+      await user.click(within(moviesAlert).getByRole('button', { name: 'Thử lại' }));
+      expect(await screen.findByText('Phim Khôi Phục Thành Công')).toBeTruthy();
+      expect(getMoviesMock).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      // 2. AdminShowtimesPage
+      cleanup();
+      apiOverrides.getMovies = null;
+      const recoveredShowtime = {
+        id: 'st-recovered',
+        movieTitle: 'Suất Chiếu Khôi Phục',
+        cinemaName: 'CGV Vincom',
+        roomName: 'Phòng 1',
+        startsAt: '2026-12-20T12:00:00.000Z',
+        endsAt: '2026-12-20T14:00:00.000Z',
+        status: 'on_sale',
+        prices: [
+          { seatType: 'standard', amountVnd: 90000 },
+          { seatType: 'vip', amountVnd: 120000 },
+          { seatType: 'couple', amountVnd: 220000 },
+        ],
+      };
+      const getShowtimesForShowtimesPage = vi.fn()
+        .mockRejectedValueOnce(new Error('Showtimes API tạm thời gián đoạn'))
+        .mockResolvedValueOnce([recoveredShowtime]);
+      apiOverrides.getAdminShowtimes = getShowtimesForShowtimesPage;
+
+      renderDomWithProviders(<AdminShowtimesPage />);
+      const showtimesAlert = await screen.findByRole('alert');
+      expect(showtimesAlert.textContent).toContain('Showtimes API tạm thời gián đoạn');
+      await user.click(within(showtimesAlert).getByRole('button', { name: 'Thử lại' }));
+      expect(await screen.findByText('Suất Chiếu Khôi Phục')).toBeTruthy();
+      expect(getShowtimesForShowtimesPage).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      // 3. AdminPricesPage
+      cleanup();
+      const getShowtimesForPricesPage = vi.fn()
+        .mockRejectedValueOnce(new Error('Prices API tạm thời gián đoạn'))
+        .mockResolvedValueOnce([recoveredShowtime]);
+      apiOverrides.getAdminShowtimes = getShowtimesForPricesPage;
+
+      renderDomWithProviders(<AdminPricesPage />);
+      const pricesAlert = await screen.findByRole('alert');
+      expect(pricesAlert.textContent).toContain('Prices API tạm thời gián đoạn');
+      await user.click(within(pricesAlert).getByRole('button', { name: 'Thử lại' }));
+      expect(await screen.findByText('Suất Chiếu Khôi Phục')).toBeTruthy();
+      expect(getShowtimesForPricesPage).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).toBeNull();
     });
   });
 });

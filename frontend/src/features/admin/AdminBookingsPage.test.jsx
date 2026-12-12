@@ -549,9 +549,19 @@ describe('AdminBookingsPage', () => {
       })).toBe(true);
     });
 
+    const callsBeforeReset = fetchMock.mock.calls.length;
     await user.click(screen.getByRole('button', { name: /Xóa bộ lọc/i }));
     expect(screen.getByLabelText('Trạng thái').value).toBe('');
     expect(screen.getByLabelText('Sắp xếp').value).toBe('createdAt:desc');
+    expect(screen.queryByRole('button', { name: /Xóa bộ lọc/i })).toBeNull();
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBeforeReset);
+      const lastUrl = String(fetchMock.mock.calls.at(-1)?.[0] || '');
+      expect(lastUrl).toContain('/admin/bookings');
+      expect(lastUrl).not.toContain('status=');
+      expect(lastUrl).not.toContain('sortBy=');
+      expect(lastUrl).not.toContain('sortOrder=');
+    });
   });
 
   it('renders real BookingService.serializeBooking output without exposing raw PII or payment/ticket secrets', async () => {
