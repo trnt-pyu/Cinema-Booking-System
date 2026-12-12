@@ -113,6 +113,15 @@ try{
     const aclChanges=changed(categories(left.acl),categories(right.acl));
     if(!data||schemaChanges.length||aclChanges.length){
       console.log(JSON.stringify({comparison:label,dataParity:data,schemaMismatchCategories:schemaChanges,aclMismatchCategories:aclChanges}));
+      // This is a synthetic, isolated schema only. Constraint names/definitions
+      // are DDL, not row data. Bound output to approved catalog text.
+      if(schemaChanges.includes('constraint')){
+        const collect=value=>new Map(facts(value).filter(f=>f[0]==='constraint').map(f=>[f[1]+'.'+f[2],f[3]]));
+        const a=collect(left.structure),b=collect(right.structure);
+        const names=[...new Set([...a.keys(),...b.keys()])].filter(k=>a.get(k)!==b.get(k));
+        const safe=value=>typeof value==='string'&&value.length<=1600&&/^[\x20-\x7e]+$/.test(value)?value:null;
+        console.log(JSON.stringify({constraintDifferences:names.slice(0,8).filter(k=>/^[a-zA-Z0-9_.]+$/.test(k)).map(k=>({name:k,source:safe(a.get(k)),restored:safe(b.get(k))}))}));
+      }
       throw new Error('Isolated restore parity mismatch');
     }
   };
