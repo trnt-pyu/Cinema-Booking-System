@@ -34,7 +34,9 @@ function hashVerificationCode(code, pepper) {
 
 // #158: new hashes are bcrypt. bcrypt reads only the first 72 bytes, so the password is pre-hashed with SHA-256 first:
 // a long or non-ASCII password (the schema allows 128 characters) keeps every byte significant, and the input is a
-// fixed 44-character base64 string without NUL bytes.
+// fixed 44-character base64 string without NUL bytes. The SHA-256 here is only that pre-step: the stored value is the
+// bcrypt hash (cost 12, random salt); SHA-256 output is never stored or compared. CodeQL js/insufficient-password-hash
+// flags this pattern; it needs an owner triage (false positive), see the A-16 section in docs/testing.md.
 const BCRYPT_COST = 12;
 const bcryptInput = (password) => crypto.createHash('sha256').update(String(password), 'utf8').digest('base64');
 
