@@ -351,7 +351,7 @@ describe('resetPassword (#109)', () => {
 
     const byTable = (table) => ops.filter((op) => op.table === table && op.op === 'update');
     const userUpdate = byTable('users')[0].values;
-    expect(userUpdate.password_hash).toMatch(/^scrypt\$/);
+    expect(userUpdate.password_hash).toMatch(/^\$2b\$12\$/);
     expect(userUpdate.password_hash).not.toContain('NewPassw0rd');
     expect(userUpdate.authorization_version).toEqual({ raw: 'authorization_version + 1' });
     expect(byTable('refresh_sessions')[0].values).toHaveProperty('revoked_at');

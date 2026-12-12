@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { promisify, TextEncoder } from 'node:util';
+import bcrypt from 'bcrypt';
 import { SignJWT } from 'jose';
 import { ACCESS_TOKEN_TTL_SECONDS, isUserJwtSecretConfigured, JWT_AUDIENCE, JWT_ISSUER } from '../../config/auth.js';
 
@@ -31,13 +32,20 @@ function hashVerificationCode(code, pepper) {
   return crypto.createHmac('sha256', pepper).update(String(code)).digest('hex');
 }
 
+// #158: new hashes are bcrypt. bcrypt reads only the first 72 bytes, so the password is pre-hashed with SHA-256 first:
+// a long or non-ASCII password (the schema allows 128 characters) keeps every byte significant, and the input is a
+// fixed 44-character base64 string without NUL bytes.
+const BCRYPT_COST = 12;
+const bcryptInput = (password) => crypto.createHash('sha256').update(String(password), 'utf8').digest('base64');
+
 async function hashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const derivedKey = await scrypt(password, salt, 64);
-  return `scrypt$${salt}$${derivedKey.toString('hex')}`;
+  return bcrypt.hash(bcryptInput(password), BCRYPT_COST);
 }
 
-async function verifyPassword(password, storedHash) {
+// Hashes written before #158 are `scrypt$salt$hash`. They keep verifying, and login upgrades them to bcrypt.
+const isLegacyScryptHash = (storedHash) => String(storedHash).startsWith('scrypt$');
+
+async function verifyLegacyScrypt(password, storedHash) {
   const [, salt, hash] = String(storedHash).split('$');
   if (!salt || !hash) return false;
   const derivedKey = await scrypt(password, salt, 64);
@@ -45,11 +53,18 @@ async function verifyPassword(password, storedHash) {
   return expected.length === derivedKey.length && crypto.timingSafeEqual(expected, derivedKey);
 }
 
-// #139: an unknown email verifies against this fixed placeholder hash (same scrypt parameters as real hashes),
-// so it runs exactly one scrypt like a known email. It is constant on purpose: no lazy build, so no cold-start
-// double work and no cached failure. Its plaintext belongs to no account and an unknown email never gets a session.
-// shortcut: this narrows the timing gap, it does not make timing constant; the benchmark is in-process only.
-const MISSING_USER_PASSWORD_HASH = 'scrypt$a16d0c5e1b7f4a3c9d2e6f8a0b1c3d5e$09bc9366898e6b4fd3fe91d6c061f3b6ea3cfbf3b26cdd735f9e43c902646d59d4e7385f179281100664abb61165d194f205bdf2503ca399dab96811a3f6f2ab';
+async function verifyPassword(password, storedHash) {
+  if (isLegacyScryptHash(storedHash)) return verifyLegacyScrypt(password, storedHash);
+  return bcrypt.compare(bcryptInput(password), String(storedHash));
+}
+
+// #139: an unknown email verifies against this fixed placeholder hash (same bcrypt cost as real hashes), so it runs
+// exactly one bcrypt compare like a known email. It is constant on purpose: no lazy build, so no cold-start double
+// work and no cached failure. Its plaintext was random and thrown away: it belongs to no account and an unknown
+// email never gets a session.
+// shortcut: this narrows the timing gap, it does not make timing constant; accounts still on a legacy scrypt hash
+// take the scrypt path until their next login, and the benchmark is in-process only.
+const MISSING_USER_PASSWORD_HASH = '$2b$12$s/MMRayMuUaa1wdmEjGFs.c8f9/9asOvmf1KT3eiN3sBljxbYGFGm';
 
 async function createAccessToken(user, secret) {
   if (!isUserJwtSecretConfigured(secret)) throw new Error('AUTH_JWT_SECRET is not configured');
@@ -119,6 +134,18 @@ export function createAuthService(database, options = {}) {
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
       sessionId: session.id,
     };
+  }
+
+  // Best effort and compare-and-set on the old hash: the scrypt hash keeps working, so a failure here must not fail a
+  // login that already succeeded, and a password changed in the meantime is never overwritten. Retried at the next login.
+  async function upgradeLegacyPasswordHash(user, password) {
+    try {
+      await database('users')
+        .where({ id: user.id, password_hash: user.password_hash })
+        .update({ password_hash: await hashPassword(password), updated_at: new Date() });
+    } catch (error) {
+      try { options.onPasswordUpgradeFailure?.(error); } catch { /* logging must not break login */ }
+    }
   }
 
   async function deliverVerificationCode(trx, userId, email, issuedAt, previousTokens = []) {
@@ -273,13 +300,15 @@ export function createAuthService(database, options = {}) {
         return { error: 'UNAUTHORIZED' };
       }
       if (!user.email_verified) return { error: 'EMAIL_NOT_VERIFIED' };
-      return database.transaction(async (trx) => {
+      const session = await database.transaction(async (trx) => {
         const current = await trx('users').where({ id: user.id }).forUpdate().first();
         if (!current || current.password_hash !== user.password_hash || !current.email_verified) return { error: 'UNAUTHORIZED' };
         const tokens = await issueSession(current, trx);
         if (tokens.error) return tokens;
         return { ...withoutSessionId(tokens), userId: current.id };
       });
+      if (!session.error && isLegacyScryptHash(user.password_hash)) await upgradeLegacyPasswordHash(user, password);
+      return session;
     },
 
     async verifyEmail({ email, code, password }) {

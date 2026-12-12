@@ -26,6 +26,7 @@
     "test:d09:integration": "node --test tests/integration/d09-replay-check.mjs"
   },
   "dependencies": {
+    "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "dotenv": "^17.0.0",
     "express": "^5.0.0",

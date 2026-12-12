@@ -1,6 +1,7 @@
 import { duplicateRegistrationDatabase } from './helpers/registration-database.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import crypto from 'node:crypto';
+import bcrypt from 'bcrypt';
 import { createAuthService } from '../src/modules/auth/auth.service.js';
 
 function databaseReturning(user) {
@@ -194,9 +195,9 @@ describe('authentication service', () => {
       expect(state.tokens[1].code_hash).toBe(
         crypto.createHmac('sha256', 'test-pepper').update(codes[0].code).digest('hex'),
       );
-      expect(state.user.password_hash).toMatch(/^scrypt\$/);
-      const [, salt, digest] = state.user.password_hash.split('$');
-      expect(crypto.scryptSync(input.password, salt, 64).toString('hex')).toBe(digest);
+      expect(state.user.password_hash).toMatch(/^\$2b\$12\$/);
+      const prehash = crypto.createHash('sha256').update(input.password, 'utf8').digest('base64');
+      await expect(bcrypt.compare(prehash, state.user.password_hash)).resolves.toBe(true);
     });
 
     it.each(['staff', 'manager', 'admin'])('leaves an unverified %s account untouched and answers the same', async (role) => {
