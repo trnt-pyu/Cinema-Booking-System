@@ -23,3 +23,8 @@ export const patchSchema = z.object({
 }).strict().refine((value) => value.role !== undefined || value.cinemaIds !== undefined);
 
 export const userIdSchema = z.string().uuid();
+
+// GET /admin/users?page=: keeps the documented lenient behaviour (missing or invalid means page 1, capped at 100000).
+export const listQuerySchema = z.object({
+  page: z.any().optional().transform((value) => Math.max(1, Math.min(100000, Number.parseInt(value, 10) || 1))),
+});

@@ -20,6 +20,8 @@ export const updateSchema = z.object({
   }
 });
 
+export const userIdSchema = z.string().uuid();
+
 export const patchSchema = z.object({
   role: z.enum(['customer', 'staff', 'manager', 'admin']).optional(),
   cinemaIds: z.array(z.string().uuid()).max(100).optional(),

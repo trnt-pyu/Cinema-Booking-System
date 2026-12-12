@@ -1,11 +1,9 @@
 import crypto from 'node:crypto';
-import { Buffer } from 'node:buffer';
-import { promisify, TextEncoder } from 'node:util';
-import bcrypt from 'bcrypt';
+import { TextEncoder } from 'node:util';
 import { SignJWT } from 'jose';
+import { createPasswordHasher, PasswordConfigError } from './password.js';
 import { ACCESS_TOKEN_TTL_SECONDS, isUserJwtSecretConfigured, JWT_AUDIENCE, JWT_ISSUER } from '../../config/auth.js';
 
-const scrypt = promisify(crypto.scrypt);
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const VERIFICATION_CODE_TTL_MS = 15 * 60 * 1000;
 const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
@@ -32,42 +30,8 @@ function hashVerificationCode(code, pepper) {
   return crypto.createHmac('sha256', pepper).update(String(code)).digest('hex');
 }
 
-// #158: new hashes are bcrypt. bcrypt reads only the first 72 bytes, so the password is pre-hashed with SHA-256 first:
-// a long or non-ASCII password (the schema allows 128 characters) keeps every byte significant, and the input is a
-// fixed 44-character base64 string without NUL bytes. The SHA-256 here is only that pre-step: the stored value is the
-// bcrypt hash (cost 12, random salt); SHA-256 output is never stored or compared. CodeQL js/insufficient-password-hash
-// flags this pattern; it needs an owner triage (false positive), see the A-16 section in docs/testing.md.
-const BCRYPT_COST = 12;
-const bcryptInput = (password) => crypto.createHash('sha256').update(String(password), 'utf8').digest('base64');
-
-async function hashPassword(password) {
-  return bcrypt.hash(bcryptInput(password), BCRYPT_COST);
-}
-
-// Hashes written before #158 are `scrypt$salt$hash`. They keep verifying, and login upgrades them to bcrypt.
-const isLegacyScryptHash = (storedHash) => String(storedHash).startsWith('scrypt$');
-
-async function verifyLegacyScrypt(password, storedHash) {
-  const [, salt, hash] = String(storedHash).split('$');
-  if (!salt || !hash) return false;
-  const derivedKey = await scrypt(password, salt, 64);
-  const expected = Buffer.from(hash, 'hex');
-  return expected.length === derivedKey.length && crypto.timingSafeEqual(expected, derivedKey);
-}
-
-async function verifyPassword(password, storedHash) {
-  if (isLegacyScryptHash(storedHash)) return verifyLegacyScrypt(password, storedHash);
-  return bcrypt.compare(bcryptInput(password), String(storedHash));
-}
-
-// #139: an unknown email verifies against this fixed placeholder hash (same bcrypt cost as real hashes), so it runs
-// exactly one bcrypt compare like a known email. It is constant on purpose: no lazy build, so no cold-start double
-// work and no cached failure. Its plaintext was random and thrown away: it belongs to no account and an unknown
-// email never gets a session.
-// shortcut: this narrows the timing gap, it does not make timing constant; accounts still on a legacy scrypt hash
-// take the scrypt path until their next login, and the benchmark is in-process only.
-const MISSING_USER_PASSWORD_HASH = '$2b$12$s/MMRayMuUaa1wdmEjGFs.c8f9/9asOvmf1KT3eiN3sBljxbYGFGm';
-// #140: wrong codes are counted on the account's newest live code; this many voids it (user must request a new one).
+// #139: an unknown email runs the same work as a known one (see password.js); #140: wrong codes are counted on the
+// account's newest live code and this many voids it (the user must request a new one).
 const MAX_VERIFICATION_ATTEMPTS = 5;
 
 async function createAccessToken(user, secret) {
@@ -101,6 +65,11 @@ function withoutSessionId(tokens) {
 }
 
 export function createAuthService(database, options = {}) {
+  // Read per call so a pepper provisioned after start-up (or stubbed in a test) is honoured; a missing pepper fails closed.
+  const passwords = () => createPasswordHasher({
+    pepper: options.passwordPepper !== undefined ? options.passwordPepper : process.env.AUTH_PASSWORD_PEPPER,
+    writeBcrypt: (options.passwordHashWrite !== undefined ? options.passwordHashWrite : process.env.AUTH_PASSWORD_HASH_WRITE) === 'bcrypt',
+  });
   const getSecret = () => (options.jwtSecret !== undefined ? options.jwtSecret : process.env.AUTH_JWT_SECRET);
   const getVerificationPepper = () =>
     options.verificationCodePepper || process.env.AUTH_VERIFICATION_PEPPER || getSecret();
@@ -146,7 +115,7 @@ export function createAuthService(database, options = {}) {
     try {
       await database('users')
         .where({ id: user.id, password_hash: user.password_hash })
-        .update({ password_hash: await hashPassword(password), updated_at: new Date() });
+        .update({ password_hash: await passwords().hash(password), updated_at: new Date() });
     } catch (error) {
       try { options.onPasswordUpgradeFailure?.(error); } catch { /* logging must not break login */ }
     }
@@ -252,7 +221,7 @@ export function createAuthService(database, options = {}) {
 
   async function registerAccount({ email, password, role = 'customer', cinemaIds = [] }, { concealExisting = false } = {}) {
     if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await passwords().hash(password);
     try {
       return await database.transaction(async (trx) => {
         const [user] = await trx('users').insert({
@@ -286,7 +255,7 @@ export function createAuthService(database, options = {}) {
     }
   }
 
-  return {
+  const service = {
     async register(input) {
       const output = await registerAccount(input, { concealExisting: true });
       // A runtime SMTP outage must not make the public status depend on account state (#110): privileged and
@@ -299,7 +268,7 @@ export function createAuthService(database, options = {}) {
     async login({ email, password }) {
       if (!isUserJwtSecretConfigured(getSecret())) return { error: 'AUTH_NOT_CONFIGURED' };
       const user = await database('users').where({ email }).first();
-      const passwordOk = await verifyPassword(password, user ? user.password_hash : MISSING_USER_PASSWORD_HASH);
+      const passwordOk = await passwords().verify(password, user?.password_hash);
       if (!user || !passwordOk) {
         return { error: 'UNAUTHORIZED' };
       }
@@ -311,22 +280,22 @@ export function createAuthService(database, options = {}) {
         if (tokens.error) return tokens;
         return { ...withoutSessionId(tokens), userId: current.id };
       });
-      if (!session.error && isLegacyScryptHash(user.password_hash)) await upgradeLegacyPasswordHash(user, password);
+      if (!session.error && passwords().shouldUpgrade(user.password_hash)) await upgradeLegacyPasswordHash(user, password);
       return session;
     },
 
     async verifyEmail({ email, code, password }) {
       const codeHash = hashVerificationCode(code, getVerificationPepper());
+      // The password is checked first and outside the lock: only someone who knows it can spend attempts on the code
+      // (#140 review), so an outsider who only knows the email cannot void a pending code, e.g. of an unverified
+      // Staff account. An unknown email runs the same work. The hash work never holds the users row lock or a pool
+      // connection; the hash is compared again under the lock below.
+      const known = await database('users').where({ email }).first('id', 'password_hash');
+      const passwordOk = await passwords().verify(password, known?.password_hash);
+      if (!known || !passwordOk) return { error: 'INVALID_CODE' };
       const updated = await database.transaction(async (trx) => {
-        const user = await trx('users').where({ email }).forUpdate().first('id', 'password_hash');
-        if (!user) {
-          // Same single scrypt as a known email, so unknown and known emails cost the same (#163 review).
-          await verifyPassword(password, MISSING_USER_PASSWORD_HASH);
-          return false;
-        }
-        // The password comes first: only someone who knows it can spend attempts on the code (#140 review), so an
-        // outsider who only knows the email cannot void a pending code, e.g. of an unverified Staff account.
-        if (!(await verifyPassword(password, user.password_hash))) return false;
+        const user = await trx('users').where({ id: known.id }).forUpdate().first('id', 'password_hash');
+        if (!user || user.password_hash !== known.password_hash) return false; // the password changed meanwhile
         const token = await trx('email_verification_tokens')
           .where({ user_id: user.id, code_hash: codeHash, used: false })
           .where('expires_at', '>', new Date())
@@ -414,7 +383,7 @@ export function createAuthService(database, options = {}) {
 
     async resetPassword({ token, password }) {
       if (!getVerificationPepper()) return { error: 'AUTH_NOT_CONFIGURED' };
-      const passwordHash = await hashPassword(password);
+      const passwordHash = await passwords().hash(password);
       const tokenHash = hashVerificationCode(token, getVerificationPepper());
       return database.transaction(async (trx) => {
         // The lookup takes no row lock. Lock the user before claiming any token,
@@ -491,4 +460,17 @@ export function createAuthService(database, options = {}) {
       return revoked === 1 ? { loggedOut: true } : { error: 'UNAUTHORIZED' };
     },
   };
+  // A missing pepper must fail closed for every method that hashes or verifies a password.
+  for (const name of ['register', 'createStaff', 'login', 'verifyEmail', 'resetPassword']) {
+    const method = service[name];
+    service[name] = async (...args) => {
+      try {
+        return await method(...args);
+      } catch (error) {
+        if (error instanceof PasswordConfigError) return { error: 'AUTH_NOT_CONFIGURED' };
+        throw error;
+      }
+    };
+  }
+  return service;
 }

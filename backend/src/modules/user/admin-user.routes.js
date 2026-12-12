@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth.middleware.js';
 import { getAuthService } from '../auth/auth.routes.js';
-import { createStaffSchema, patchSchema, updateSchema, userIdSchema } from './user.schema.js';
+import { createStaffSchema, listQuerySchema, patchSchema, updateSchema, userIdSchema } from './user.schema.js';
 
 export const adminUserRouter = Router();
 async function databaseOperation(operation) {
@@ -25,7 +25,7 @@ adminUserRouter.use('/admin/users', authenticate, async (req, res, next) => {
 
 adminUserRouter.get('/admin/users', async (req, res) => {
   const db = req.app.locals.db;
-  const page = Math.max(1, Math.min(100000, Number.parseInt(req.query.page, 10) || 1));
+  const { page } = listQuerySchema.parse(req.query);
   const { users, assignments, total } = await databaseOperation(async () => {
     const users = await db('users').select('id', 'email', 'role', 'email_verified').orderBy('email').limit(50).offset((page - 1) * 50);
     const assignments = await db('staff_assignments').whereIn('user_id', users.map((user) => user.id)).orderBy('cinema_id').select('user_id', 'cinema_id');

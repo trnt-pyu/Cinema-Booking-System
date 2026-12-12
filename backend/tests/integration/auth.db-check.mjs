@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict';
 import crypto, { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import bcrypt from 'bcrypt';
 import request from 'supertest';
 import knex from 'knex';
 import { createApp } from '../../src/app.js';
 import { createAuthService } from '../../src/modules/auth/auth.service.js';
-
-// bcrypt input is the SHA-256 of the password (#158), so a password past 72 bytes keeps every byte significant.
-const prehash = (password) => crypto.createHash('sha256').update(password, 'utf8').digest('base64');
 
 const connection = process.env.TEST_DATABASE_URL;
 if (!connection || new URL(connection).pathname !== '/cinema_test') {
@@ -191,7 +187,8 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
     assert.equal((await db('email_verification_tokens').where({ user_id: user.id })).length, 3);
     assert.equal(delivered.filter((message) => message.email === limited).length, 3);
     // The fourth and fifth calls changed nothing, so the last accepted password is the third one.
-    assert.equal(await bcrypt.compare(prehash('Attempt2Password'), user.password_hash), true);
+    const [, salt, digest] = user.password_hash.split('$');
+    assert.equal(crypto.scryptSync('Attempt2Password', salt, 64).toString('hex'), digest);
   });
 
   await t.test('the verification quota counts recent tokens for the same user, including used tokens', async () => {
@@ -229,7 +226,8 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
     assert.equal(delivered.length, before + 1);
     assert.equal(delivered.at(-1).email, limited);
     const { password_hash: replacementHash } = await db('users').where({ id }).first('password_hash');
-    assert.equal(await bcrypt.compare(prehash(password), replacementHash), true);
+    const [, salt, digest] = replacementHash.split('$');
+    assert.equal(crypto.scryptSync(password, salt, 64).toString('hex'), digest);
     assert.equal((await tokens()).length, 6);
     assert.equal((await tokens().where('created_at', '>', new Date(now - 15 * 60 * 1000))).length, 3);
 

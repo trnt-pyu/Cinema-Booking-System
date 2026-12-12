@@ -12,3 +12,20 @@ export function assertUserJwtSecretForProduction(env = process.env) {
     throw new Error('AUTH_JWT_SECRET must be at least 32 UTF-8 bytes in production');
   }
 }
+
+// #158: the password pepper stays outside the database and is separate from the JWT, OTP and ticket keys.
+export function isPasswordPepperConfigured(pepper) {
+  return typeof pepper === 'string' && Buffer.byteLength(pepper, 'utf8') >= 32;
+}
+
+// Production boot: a configured-but-short pepper, or bcrypt writes without a pepper, is a configuration error.
+export function assertPasswordConfigForProduction(env = process.env) {
+  if (env.NODE_ENV !== 'production') return;
+  const pepper = env.AUTH_PASSWORD_PEPPER;
+  if (pepper !== undefined && pepper !== '' && !isPasswordPepperConfigured(pepper)) {
+    throw new Error('AUTH_PASSWORD_PEPPER must be at least 32 UTF-8 bytes in production');
+  }
+  if (env.AUTH_PASSWORD_HASH_WRITE === 'bcrypt' && !isPasswordPepperConfigured(pepper)) {
+    throw new Error('AUTH_PASSWORD_HASH_WRITE=bcrypt requires AUTH_PASSWORD_PEPPER of at least 32 UTF-8 bytes');
+  }
+}
