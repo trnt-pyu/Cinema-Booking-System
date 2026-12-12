@@ -273,7 +273,7 @@ Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nh
 
 ### 2.2.1. C-06 internal service boundary
 
-- `payment-service` chỉ đọc/ghi `payments`, `payment_confirmation_outbox`, `payment_refunds`, `payment_cancellation_reservations` và `payment_internal_event_receipts`.
+- `payment-service` chỉ đọc/ghi `payments`, `payment_confirmation_outbox` và `payment_refunds`.
 - Trước khi tạo Payment hoặc trả lịch sử Payment, Payment gọi
   `POST /internal/v1/bookings/:id/payment-access`. Core xác thực API key/HMAC,
   ownership, tổng tiền, trạng thái Booking và hold còn hiệu lực rồi trả DTO
@@ -339,13 +339,6 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Khóa một intent duy nhất theo `booking_id`, gắn với đúng `payment_id` và dùng `refund:<paymentId>` làm refund idempotency key; retry cùng cặp trả cùng shape, payment mismatch bị từ chối.
    - Trạng thái: `refund_pending -> refunded -> completed`; nếu Payment đã `refunded`, reconciliation đồng bộ timestamp từ `payments.refunded_at` và không tạo refund mới.
    - `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund; đây là terminal, không tự động retry sau khi mở lại check-in. `completed` phải được ghi cùng transaction cập nhật Payment, Booking, Ticket và Seat.
-10. **`20261206000100_c10_cancellation_notifications.cjs` và `20261206000200_c10_cancellation_challenge_replay.cjs`:**
-    - Bổ sung durable notification outbox/idempotency cho intent và bind đúng Guest OTP đã tiêu thụ với intent hủy.
-    - `notification_status` cho phép `pending/sent` trước khi migration claim tiếp theo mở thêm `processing/unknown`.
-    - Mỗi intent có tối đa một challenge hủy; challenge đã dùng chỉ được replay cho chính intent đã bind.
-11. **`20261207000100_c10_notification_claim.cjs` và `20261207000200_c10_recovery_schedule.cjs`:**
-    - Lưu trạng thái claim `processing/unknown`, attempt và thời điểm reconciliation cho refund/notification.
-    - Không tự động đổi `unknown` thành thành công; caller retry bằng cùng event/idempotency key và đối soát receiver.
    - D-07 phải kiểm tra intent sau khi khóa Booking/Ticket. Chỉ `refund_pending` và `refunded` chặn check-in; `failed` và `completed` không chặn.
 
 10. **`20261129000100_d07_manual_credential.cjs` (Role D):**

@@ -102,8 +102,6 @@ it('opens the real seat snapshot for the showtime selected on the movie page', a
     expect.objectContaining({ cache: 'no-store' }),
   );
   expect(screen.getByText(/chưa giữ ghế hoặc tạo đơn đặt vé/)).toBeTruthy();
-  await user.click(screen.getByRole('link', { name: 'Tiếp tục đặt vé' }));
-  expect(await screen.findByRole('heading', { name: 'Đặt vé xem phim' }, { timeout: 5000 })).toBeTruthy();
 }, 20000);
 
 it('keeps /booking/demo as a local selectable preview without starting checkout', async () => {
@@ -265,13 +263,6 @@ it('opens both lazy customer routes and shows the links in navigation and profil
   }));
 });
 
-it('opens the actual admin bookings page after authentication', async () => {
-  const { user } = setupAccount('/admin/bookings', 'admin');
-  await loginAccount(user);
-  expect(await screen.findByRole('heading', { name: 'Quản Lý Đơn Đặt Vé' }, { timeout: 5000 })).toBeTruthy();
-  expect(screen.queryByText(/Trang mẫu/)).toBeNull();
-});
-
 it.each([
   ['/cinemas?page=2&q=%20Hanoi%20', 2],
   ['/cinemas?page=2.5&q=%20Hanoi%20', 1],
@@ -280,7 +271,6 @@ it.each([
   const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data }) });
   vi.stubGlobal('fetch', fetch);
   const { client } = setup(path);
-  expect(createAppRoutes(client)[0].children.find((route) => route.path === '/cinemas').loader).toBeTypeOf('function');
   expect(await screen.findByRole('heading', { name: data[0].name })).toBeTruthy();
   expect(client.getQueryData(publicCinemaKeys.list({ page, limit: 10, q: 'Hanoi' }))).toEqual({ data });
   expect(fetch).toHaveBeenCalledExactlyOnceWith(

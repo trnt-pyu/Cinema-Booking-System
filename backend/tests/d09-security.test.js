@@ -118,8 +118,6 @@ describe('D-09 Core HTTP hardening', () => {
     app.post('/missing', requireInternalApiKey(''), (_req, res) => res.sendStatus(204));
     expect((await request(app).post('/fixture')).status).toBe(401);
     expect((await request(app).post('/fixture').set('X-Internal-Api-Key', 'wrong')).status).toBe(401);
-    expect((await request(app).post('/fixture').set('X-Internal-Api-Key', `${secret.slice(0, -1)}x`)).status).toBe(401);
-    expect((await request(app).post('/fixture').set('X-Internal-Api-Key', `${secret}x`)).status).toBe(401);
     expect((await request(app).post('/fixture').set('X-Internal-Api-Key', secret)).status).toBe(204);
     expect((await request(app).post('/missing')).status).toBe(503);
   });

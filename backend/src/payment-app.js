@@ -15,7 +15,6 @@ import {
 import { loadProxyPolicy } from './middleware/proxy-policy.js';
 import { paymentRouter } from './modules/payment/payment.routes.js';
 import { paymentRefundRouter } from './modules/payment/payment.refund.routes.js';
-import { createPaymentCancellationRouter } from './modules/payment/payment.cancellation.routes.js';
 
 export const trustedPaymentOrigin = trustedOrigin;
 
@@ -26,8 +25,6 @@ export function createPaymentApp({
   bookingAccessTokenSecret,
   paymentSimulatorEnabled,
   internalApiKey,
-  internalHmacSecret,
-  c10PaymentOwnershipEnabled = process.env.C10_PAYMENT_OWNERSHIP_ENABLED === 'true',
   logger = defaultLogger,
   proxyEnv = process.env,
   securityOptions = {},
@@ -39,8 +36,6 @@ export function createPaymentApp({
   app.locals.bookingAccessTokenSecret = bookingAccessTokenSecret;
   app.locals.paymentSimulatorEnabled = paymentSimulatorEnabled;
   app.locals.internalApiKey = internalApiKey;
-  app.locals.internalHmacSecret = internalHmacSecret;
-  app.locals.c10PaymentOwnershipEnabled = c10PaymentOwnershipEnabled;
 
   app.disable('x-powered-by');
   app.set('trust proxy', loadProxyPolicy(proxyEnv).trust);
@@ -55,20 +50,6 @@ export function createPaymentApp({
       ...securityOptions.payment,
     }),
   );
-  app.use([
-    '/internal/v1/payments/cancellation-reservations',
-    '/internal/v1/payments/cancellation-refunds',
-  ], (_req, res, next) => {
-    res.set('Cache-Control', 'no-store');
-    next();
-  }, createRateLimiter({
-    limit: 600,
-    windowMs: 60000,
-    ...securityOptions.internalCancellation,
-  }));
-  app.use('/internal/v1', captureRouterErrors(
-    createPaymentCancellationRouter(securityOptions.internalCancellation), '/internal/v1',
-  ));
   app.use(express.json({ limit: '100kb' }));
   app.use((error, _req, res, next) => {
     if (error?.type === 'entity.parse.failed') {

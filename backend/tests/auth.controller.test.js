@@ -85,7 +85,7 @@ describe('authentication controller', () => {
     expect(res.json).toHaveBeenCalledWith({
       error: {
         code: 'NOTIFICATION_UNAVAILABLE',
-        message: 'Verification email could not be sent',
+        message: 'Email could not be sent. Please try again later.',
         details: null,
       },
     });

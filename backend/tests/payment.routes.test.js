@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
-import express from 'express';
 import { createPaymentApp, trustedPaymentOrigin } from '../src/payment-app.js';
-import { createPaymentCancellationRouter } from '../src/modules/payment/payment.cancellation.routes.js';
 import { authTestDatabase, bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
 import { createGuestCheckoutToken } from '../src/modules/payment/guest-checkout-token.js';
 
@@ -78,7 +76,6 @@ describe('Payment API authorization and validation', () => {
         payment: { limit: 2, windowMs: 60000 },
       },
     });
-
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const response = await request(limitedApp)
         .post('/api/v1/payments/process')
@@ -92,21 +89,6 @@ describe('Payment API authorization and validation', () => {
     expect(blocked.body.error.code).toBe('RATE_LIMITED');
     expect(blocked.headers['retry-after']).toBeDefined();
     expect(blocked.headers['cache-control']).toBe('no-store');
-  });
-
-  it('limits unauthenticated cancellation attempts across both routes before authorization', async () => {
-    const isolated = express();
-    isolated.locals.internalApiKey = 'payment-cancellation-test-key-at-least-32-bytes';
-    isolated.use('/internal/v1', createPaymentCancellationRouter({ limit: 2, windowMs: 60000 }));
-    for (const path of ['cancellation-reservations', 'cancellation-refunds']) {
-      const response = await request(isolated).post(`/internal/v1/payments/${path}`);
-      expect(response.status).toBe(401);
-    }
-    const blocked = await request(isolated).post('/internal/v1/payments/cancellation-reservations');
-    expect(blocked.status).toBe(429);
-    expect(blocked.body.error.code).toBe('RATE_LIMITED');
-    expect(blocked.headers['cache-control']).toBe('no-store');
-    expect(blocked.headers['retry-after']).toBeDefined();
   });
 
   it('fails closed when the Guest capability secret is too short', async () => {

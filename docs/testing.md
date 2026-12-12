@@ -68,94 +68,7 @@ Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, 
   - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Nhận `200 OK`, Core Service gọi `payment-service` hoàn tiền 100%, ghế được giải phóng về `available`.
 - **Kịch bản 2 (Trước giờ chiếu $< 120$ phút):**
   - Tạo booking `confirmed` cho suất chiếu bắt đầu sau 60 phút (`starts_at - now = 60 phút`).
-  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Hệ thống từ chối với mã lỗi `422 Unprocessable` (`CANCELLATION_TOO_CLOSE`), vé và ghế giữ nguyên.
-
-### 2.4.1. C-10 — Cancellation/Refund Regression và Evidence
-
-Thiết lập `TEST_DATABASE_URL` trỏ đúng database cô lập `cinema_test`, migrate trước khi chạy:
-
-```powershell
-$env:TEST_DATABASE_URL = "<connection-to-isolated-cinema_test>"
-cd backend
-npm run db:migrate
-npm run test:integration
-```
-
-Các case C-10 được đặt trong
-`backend/tests/integration/booking.cancellation-check.mjs`:
-
-- Customer đúng/chệch quyền sở hữu; Guest OTP sai, hợp lệ và durable consume.
-- Mốc hủy chính xác theo policy 120 phút; Ticket đã check-in bị từ chối.
-- Request lặp không gọi refund lần hai; ghế/ticket/booking nhất quán.
-- Lost response giữ `refund_pending`; definitive `REFUND_FAILED` giữ Booking/Ticket usable.
-- Concurrent cancellation/check-in chỉ cho một luồng thắng.
-- `payment.reconciliation-runner.test.js` xác nhận shutdown dừng timer, chờ reconciliation đang chạy và chỉ đóng database sau khi HTTP/reconciliation drain xong.
-
-Smoke public API qua Core, Payment, Notification và Mailpit dùng project Compose
-cô lập theo #146. Seed/cleanup fixture bằng owner của database thử nghiệm, không
-nới quyền runtime. Với Compose và Notification overlay đã khởi động, chạy:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.notification.yml exec -T -e C10_QA_ONLY=1 backend node scripts/c10-compose-smoke.mjs
-```
-
-Chạy riêng với `C10_PAYMENT_OWNERSHIP_ENABLED=true` cho cả Core và Payment,
-và với `false` nếu kiểm tra legacy. Owned giữ pending khi thiếu confirmation
-hoặc có refund chưa có terminal proof; không suy ra 422. Xóa project/volumes
-thử nghiệm sau khi kiểm tra; receipt Notification nằm ở database riêng.
-Smoke này không thay thế restricted-role hoặc joint shutdown/restart acceptance trên Compose.
-
-Joint graceful shutdown và restart acceptance cần một Compose project mới, dùng
-`C10_PAYMENT_OWNERSHIP_ENABLED=true`, D12 signing keys, Notification DB và Mailpit
-riêng. Project name bắt buộc theo dạng `c10-drain-<8 hex>`; env file chứa credentials
-phải nằm ngoài Git. Script khóa Payment advisory lock và Notification receipts,
-xác nhận refund recovery, cancellation notification và hai Ticket delivery request
-đang thực sự chờ, gửi SIGTERM cho Core, kiểm tra drain trước grace period 45 giây,
-sau đó restart và xác nhận intent durable được recover. Đây là smoke một lần trên
-project mới; script chỉ xóa Mailpit mailbox của project QA được chỉ định.
-
-Kết quả local/manual trước đó tại project cô lập `c10-drain-f03efb52` được chạy trên
-working tree `af718a8` với harness trong diff `d4236d5`; mốc này ghi pre-stop Core
-exit `0` trong `1191ms`, joint graceful shutdown exit `0` trong `695ms`, restart
-state trước recovery có outbox `processing`, và restart state sau recovery hoàn tất.
-
-Kết quả fresh rerun tại project cô lập `c10-drain-2956a495` được chạy đúng HEAD
-`bdf759e6c4fe9ac3252eb5a088851ed0fece4b8c` đã thêm snapshot ngay sau joint exit `0`
-và trước `startCore()`: intent `completed`, outbox `completed`, reservation `refunded`,
-notification `sent`, `3` notification receipts, `1` cancellation mail, và `1` Ticket
-mail cho guest cùng `1` cho customer. Joint stop `747ms`; pre-stop `427ms`; stopped
-restart `315ms`. Đây là bằng chứng tách rõ drain khỏi recovery sau restart.
-Hạ project và volume sau khi chạy.
-
-```bash
-docker compose --project-name "$C10_COMPOSE_PROJECT" --env-file "$C10_COMPOSE_ENV_FILE" \
-  -f docker-compose.yml -f docker-compose.notification.yml \
-  up -d --build backend payment-service notification-service notification-db mailpit
-C10_QA_ONLY=1 C10_COMPOSE_PROJECT="$C10_COMPOSE_PROJECT" \
-  C10_COMPOSE_ENV_FILE="$C10_COMPOSE_ENV_FILE" \
-  node backend/scripts/c10-compose-drain-check.mjs
-docker compose --project-name "$C10_COMPOSE_PROJECT" --env-file "$C10_COMPOSE_ENV_FILE" \
-  -f docker-compose.yml -f docker-compose.notification.yml down -v
-```
-
-Nghiệm thu này không loại bỏ restricted-role deployment blocker. `C10_PAYMENT_ROW_LOCK`
-vẫn được giữ ở chế độ fail-closed. Việc gỡ blocker thuộc cutover/role configuration
-được owner runtime phê duyệt; không cấp quyền truy cập Payment cho Core để bỏ negative SQL.
-
-Kiểm tra nhanh không cần database:
-
-```powershell
-cd backend
-npx vitest run tests/booking.cancellation.test.js tests/booking.cancellation.routes.test.js tests/openapi.contract.test.js tests/payment.reconciliation-runner.test.js
-
-cd ../frontend
-npx vitest run src/features/booking/booking.api.test.js src/features/tickets/ticket.api.test.js src/layouts/layouts.test.js
-```
-
-Kết quả lịch sử của phiên triển khai trước: backend full Vitest **459/459 PASS**,
-frontend full Vitest **294/294 PASS**, frontend production build **PASS**. PostgreSQL integration và Playwright/Mailpit
-chưa được chạy vì Docker daemon không khả dụng trong môi trường validation; không
-được suy ra PASS cho các hạng mục này từ unit test.
+  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Hệ thống từ chối với mã lỗi `422 Unprocessable` (`CANCELLATION_WINDOW_EXPIRED`), vé và ghế giữ nguyên.
 
 ### 2.5. Kiểm Thử Xung Đột Lịch Chiếu Phòng (Showtime Overlap Conflict)
 
@@ -499,7 +412,8 @@ Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_OR
 ### 8.5. Rủi ro còn lại
 
 - Chưa có rate limit cho login/register/verify-email trên nhánh này; PR `#98` đang bổ sung rate limit login.
-- Mật khẩu trên 128 ký tự đã đăng ký trước khi thêm giới hạn sẽ không đăng nhập được; chưa có chức năng đặt lại mật khẩu.
+- Mật khẩu trên 128 ký tự đã đăng ký trước khi thêm giới hạn sẽ không đăng nhập được; người dùng đó dùng chức năng đặt lại mật khẩu (#109) để đặt mật khẩu mới.
+- Đặt lại mật khẩu (#109): email gửi nền không thử lại và không có hàng đợi; chưa gửi email xác nhận sau khi đổi; chưa chạy với SMTP thật.
 - Đăng ký không còn lộ email đã tồn tại (#110): luôn trả `202` cùng nội dung. Còn lại: thời gian phản hồi giữa email mới và email đã có chưa được đo; đăng ký lại email chưa xác thực thay mật khẩu và vô hiệu mã cũ (tối đa 3 mã mỗi 15 phút mỗi email), còn tài khoản `staff`, `manager`, `admin` chưa xác thực không bị đổi qua đăng ký công khai.
 - Access token chỉ bị thu hồi khi đổi role; logout không vô hiệu hóa access token đang còn hạn (tối đa 15 phút).
 - Kiểm tra stored XSS chỉ bao phủ tên/địa chỉ rạp; đây không phải penetration test.
@@ -598,6 +512,14 @@ Email thông báo cho tài khoản đã xác thực được gửi **sau khi** t
 Trước đây, người khác có thể đăng ký lại email khách hàng chưa xác thực bằng mật khẩu của họ. Khi chủ email nhập mã mới, tài khoản được kích hoạt với mật khẩu của người đăng ký lại.
 
 Bài kiểm thử PostgreSQL trong `backend/tests/integration/auth.db-check.mjs` tái hiện hai lần đăng ký và kiểm tra `verify-email` yêu cầu cả mã và mật khẩu đang lưu. Mật khẩu không khớp trả cùng `400 INVALID_CODE` như mã sai và giữ mã chưa dùng. Chủ email có thể đăng ký lại bằng mật khẩu của mình, xác thực bằng mã mới và đăng nhập. Mật khẩu do người khác đặt bị từ chối sau khi khôi phục.
+
+## A-09 password reset review (#109)
+
+Forgot-password locks the user row by ID before reading the cooldown or issuing a token. Issuance inserts the new token, and successful SMTP delivery invalidates older links in a separate transaction. Redemption looks up the token's owner without a row lock, locks the user, then locks and revalidates the token. The same order applies when requests to issue and redeem overlap.
+
+Run `npm run lint && npx vitest run` from `backend`. The unit tests check the query and lock order. With `TEST_DATABASE_URL` set to a migrated PostgreSQL `cinema_test`, run `node --test tests/integration/auth.reset-check.mjs`. The test raises the forgot-password IP budget in its fixture so ten parallel HTTP requests reach the cooldown logic. All ten should receive the generic 202 response, with exactly one email and one valid unused token. Concurrent redemption still permits just one successful reset and verifies that existing sessions are revoked.
+
+**Hạn mức và gửi liên kết đặt lại mật khẩu.** Mỗi tài khoản có tối đa 3 lượt gửi trong 60 phút, cách nhau ít nhất 60 giây. Nếu gửi thất bại, hệ thống giữ dòng token và đánh dấu `used: true`. Lượt gửi đó vẫn tính vào cả hai giới hạn. SMTP chạy sau khi transaction kết thúc, với timeout kết nối, lời chào và socket. Liên kết trước vẫn dùng được khi lượt gửi mới đang chờ hoặc thất bại. Khi gửi thành công, các liên kết cũ hơn hết hiệu lực. Khi đổi mật khẩu, mọi liên kết hiện có đều hết hiệu lực, kể cả lượt gửi đang chờ. Unit test và `auth.reset-check.mjs` kiểm tra cả hai giới hạn sau các lượt gửi lỗi liên tiếp, đổi mật khẩu bằng liên kết trước, hai lượt gửi chồng nhau cùng thất bại, đổi mật khẩu khi đang gửi và không kích hoạt lại token đã dùng. Nếu tiến trình khởi động lại trước khi ghi nhận kết quả gửi, cả hai liên kết có thể còn hiệu lực đến khi hết hạn hoặc có một lần đổi mật khẩu. Hàng đợi bền vững thuộc D-11.
 
 ### A-11 — Tài khoản và lịch sử đặt vé
 

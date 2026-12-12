@@ -9,6 +9,8 @@ function lazyNamed(loader, name) { return lazy(() => loader().then(module => ({ 
 const DashboardLayoutLazy = lazyNamed(() => import('../layouts/DashboardLayout.jsx'), 'DashboardLayout');
 const CinemaListPage = lazyNamed(() => import('../features/cinema/CinemaListPage.jsx'), 'CinemaListPage');
 const AuthForm = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'AuthForm');
+const ForgotPasswordPage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ForgotPasswordPage');
+const ResetPasswordPage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ResetPasswordPage');
 const ProfilePage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ProfilePage');
 const BookingHistoryPage = lazyNamed(() => import('../features/account/BookingHistoryPage.jsx'), 'BookingHistoryPage');
 const BookingDetailPage = lazyNamed(() => import('../features/account/BookingDetailPage.jsx'), 'BookingDetailPage');
@@ -25,10 +27,10 @@ const UiShowcase = lazyNamed(() => import('../features/showcase/UiShowcase.jsx')
 const AdminPlaceholder = lazyNamed(() => import('../features/admin/AdminPlaceholder.jsx'), 'AdminPlaceholder');
 const AdminUsersPage = lazyNamed(() => import('../features/admin/AdminUsersPage.jsx'), 'AdminUsersPage');
 const AdminMoviesPage = lazyNamed(() => import('../features/admin/AdminMoviesPage.jsx'), 'AdminMoviesPage');
-const AdminCombosPage = lazyNamed(() => import('../features/admin/AdminCombosPage.jsx'), 'AdminCombosPage');
 const AdminShowtimesPage = lazyNamed(() => import('../features/admin/AdminShowtimesPage.jsx'), 'AdminShowtimesPage');
 const AdminPricesPage = lazyNamed(() => import('../features/admin/AdminPricesPage.jsx'), 'AdminPricesPage');
 const AdminReportsPage = lazyNamed(() => import('../features/admin/AdminReportsPage.jsx'), 'AdminReportsPage');
+const AdminCombosPage = lazyNamed(() => import('../features/admin/AdminCombosPage.jsx'), 'AdminCombosPage');
 const AdminBookingsPage = lazyNamed(() => import('../features/admin/AdminBookingsPage.jsx'), 'AdminBookingsPage');
 const CheckinPage = lazyNamed(() => import('../features/checkin/CheckinPage.jsx'), 'CheckinPage');
 function withSuspense(element) { return <Suspense fallback={<LoadingState message="Đang tải trang..." />}>{element}</Suspense>; }
@@ -49,6 +51,8 @@ export const createAppRoutes = (queryClient) => [
       },
       { path: '/login', element: withSuspense(<AuthForm key="login" mode="login" />) },
       { path: '/register', element: withSuspense(<AuthForm key="register" mode="register" />) },
+      { path: '/forgot-password', element: withSuspense(<ForgotPasswordPage />) },
+      { path: '/reset-password', element: withSuspense(<ResetPasswordPage />) },
       { path: '/verify-email', element: withSuspense(<AuthForm key="verify" mode="verify" />) },
       { path: '/profile', element: <ProtectedRoute>{withSuspense(<ProfilePage />)}</ProtectedRoute> },
       { path: '/account/bookings', element: <ProtectedRoute roles={['customer']}>{withSuspense(<BookingHistoryPage />)}</ProtectedRoute> },
@@ -84,9 +88,9 @@ export const createAppRoutes = (queryClient) => [
       { path: 'rooms', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminRoomsPage />)}</ProtectedRoute> },
       { path: 'users', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminUsersPage />)}</ProtectedRoute> },
       { path: 'movies', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminMoviesPage />)}</ProtectedRoute> },
-      { path: 'combos', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminCombosPage />)}</ProtectedRoute> },
       { path: 'showtimes', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminShowtimesPage />)}</ProtectedRoute> },
       { path: 'prices', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminPricesPage />)}</ProtectedRoute> },
+      { path: 'combos', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminCombosPage />)}</ProtectedRoute> },
       { path: 'reports', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminReportsPage />)}</ProtectedRoute> },
       { path: 'bookings', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminBookingsPage />)}</ProtectedRoute> },
       { path: 'payments', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminPlaceholder title="Quản Lý Giao Dịch Thanh Toán" moduleOwner="Role C (Payment)" />)}</ProtectedRoute> },

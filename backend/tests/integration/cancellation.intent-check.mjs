@@ -77,20 +77,6 @@ test('C-02: cancellation intent helper distinguishes blocking and terminal state
         () => assertBookingAllowsCheckin(trx, booking.id),
       );
 
-      await trx('booking_cancellation_intents').insert({
-        booking_id: booking.id,
-        status: 'preparing',
-      });
-      await assert.rejects(
-        () => assertBookingAllowsCheckin(trx, booking.id),
-        (error) => error instanceof TicketServiceError && error.code === 'CANCELLATION_IN_PROGRESS',
-      );
-      await assert.rejects(
-        () => createCancellationIntent(trx, { bookingId: booking.id, paymentId: payment.id }),
-        (error) => error instanceof TicketServiceError && error.code === 'CANCELLATION_RESERVATION_UNAVAILABLE',
-      );
-      await trx('booking_cancellation_intents').where({ booking_id: booking.id }).del();
-
       const intent = await createCancellationIntent(trx, {
         bookingId: booking.id,
         paymentId: payment.id,

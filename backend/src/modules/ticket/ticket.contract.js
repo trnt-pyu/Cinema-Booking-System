@@ -7,7 +7,6 @@ export const TICKET_STATUS = Object.freeze({
 });
 
 export const CANCELLATION_INTENT_STATUS = Object.freeze({
-  PREPARING: 'preparing',
   REFUND_PENDING: 'refund_pending',
   REFUNDED: 'refunded',
   FAILED: 'failed',
@@ -15,7 +14,6 @@ export const CANCELLATION_INTENT_STATUS = Object.freeze({
 });
 
 export const CANCELLATION_INTENT_CHECKIN_BLOCKING_STATUSES = Object.freeze([
-  CANCELLATION_INTENT_STATUS.PREPARING,
   CANCELLATION_INTENT_STATUS.REFUND_PENDING,
   CANCELLATION_INTENT_STATUS.REFUNDED,
 ]);

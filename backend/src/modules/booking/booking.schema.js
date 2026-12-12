@@ -14,14 +14,6 @@ export const bookingReferenceParamSchema = z.object({
 export const idempotencyKeySchema = z.uuid('Idempotency-Key phải là UUID hợp lệ')
   .transform((value) => value.toLowerCase());
 
-export const cancelBookingBodySchema = z.union([
-  z.object({}).strict(),
-  z.object({
-    lookupId: z.uuid('lookupId phải là UUID hợp lệ'),
-    code: z.string().regex(/^\d{6}$/, 'Mã xác minh phải gồm 6 chữ số'),
-  }).strict(),
-]);
-
 const optionalCalendarDate = (field) => z.string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, `Định dạng ${field} phải là YYYY-MM-DD`)
   .refine(isValidCalendarDate, `${field} phải là ngày lịch hợp lệ`)
