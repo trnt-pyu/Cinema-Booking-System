@@ -98,3 +98,18 @@ Rà từng route trong `backend/src` và đối chiếu với test hiện có. �
 | Công khai (`GET` movies, cinemas, showtimes, prices, seat map) | Không cần đăng nhập, có chủ đích | DTO không chứa dữ liệu cá nhân | `*.test.js` từng module |
 
 **Chưa kiểm / để ngỏ:** huỷ vé của khách (#143 chưa merge, Role C chịu C10); quyền sở hữu của route thanh toán và guest token (thuộc Payment/D11/D12); ranh giới Knex bind/allowlist sort, DTO không lộ hash/token và lỗi không lộ stack chưa rà trong lượt này; không chạy trình duyệt hay CI. Không phát hiện route ghi nào thiếu guard vai trò trong danh sách trên.
+
+## A-16 mục 7 — Knex bind, DTO, lỗi và quyền sở hữu thanh toán (audit 2026-12-12, đọc mã, không sửa mã)
+
+**Phạm vi:** `grep` toàn bộ `backend/src` tìm `raw/whereRaw/orderByRaw/selectRaw/havingRaw`, `.first()/select('*')/returning('*')`, và nơi trả `error.message/stack`; đọc tay các điểm trúng.
+
+| Hạng mục | Kết quả |
+|---|---|
+| SQL raw dùng đầu vào người dùng | Mọi giá trị người dùng đi qua bind `?` (`booking.repository.js` LIKE đã escape bằng `escapeLikePattern ... ESCAPE '!'`, `showtime.repository.js` overlap, `ticket.lookup.service.js` rate-limit chỉ nhận digest HMAC, advisory lock bind khóa). |
+| Nội suy chuỗi vào SQL | 2 chỗ, đều không nhận đầu vào người dùng: `movie.repository.js` dùng `TIME_SLOT_CONDITIONS[timeSlot]` với `timeSlot` đã qua `z.enum([morning, afternoon, evening])` (bảng tra hằng); `payment.service.js:277` nội suy `delayMs` là hằng số (5000 hoặc 60 000). Không phải lỗ hổng; nếu muốn thuần bind, đổi sang `make_interval(secs => ?)`, chưa đổi vì đây là mã Role C. |
+| Sort/`orderBy` | Không có `orderBy` nhận tên cột từ query; các `orderBy` đều là cột cố định. |
+| DTO | Movie đi qua `toMovieDto`; admin user chỉ `select` `id,email,role,email_verified`; `password_hash` chỉ đọc trong `auth.service.js`, không trả ra response. Các `.first()` đầy đủ hàng nằm trong service nội bộ. |
+| Lỗi | Lỗi miền (`*Error`) trả `code/message` định nghĩa sẵn, `details: null`; lỗi không biết đi vào handler `app.js` trả `INTERNAL_SERVER_ERROR` chung, không có stack/SQL. Không tìm thấy `error.stack` hoặc `error.detail` trong `src`. |
+| Quyền sở hữu thanh toán | `POST /payments/process` yêu cầu actor (Customer JWT hoặc guest token) và chuyển `actor` cho Core; `GET /payments/:bookingId` chỉ Customer và gửi `userId/authVersion` cho Core. Việc so sánh chủ booking nằm ở Core (`BOOKING_FORBIDDEN` 403 trong `payment-confirmation.service.js`, `booking.repository.js`), có test sẵn ở các suite booking/payment. |
+
+**Chưa kiểm:** không chạy thêm test nào cho mục này, không dò runtime hay CI; chưa thử gửi token guest của booking khác vào Payment thật (cần PG + hai service); huỷ vé của khách (#143) và Notification/reissue không thuộc phạm vi.
