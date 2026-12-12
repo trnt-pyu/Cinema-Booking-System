@@ -1,19 +1,19 @@
 {
-  "sha": "a18be83",
-  "measuredAt": "2026-12-12T12:22:07.145Z",
+  "sha": "499c18e",
+  "measuredAt": "2026-12-12T12:25:35.874Z",
   "route": "/",
   "budgetKb": 250,
   "budgetBytes": 256000,
   "totalRawKb": 434.92,
   "totalGzipKb": 136.24,
-  "totalGzipBytes": 139514,
+  "totalGzipBytes": 139507,
   "pass": true,
   "chunks": [
     {
-      "file": "assets/index-CjbzwC4C.js",
+      "file": "assets/index-BQfY-_CW.js",
       "rawBytes": 350018,
       "rawKb": 341.81,
-      "gzipBytes": 107462,
+      "gzipBytes": 107455,
       "gzipKb": 104.94
     },
     {

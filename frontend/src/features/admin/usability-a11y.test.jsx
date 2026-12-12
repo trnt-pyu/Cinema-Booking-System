@@ -8,6 +8,7 @@ import { PublicLayout } from '../../layouts/PublicLayout.jsx';
 import { TicketDetailPage } from '../tickets/TicketDetailPage.jsx';
 import { TicketSessionProvider, useTicketSession } from '../tickets/TicketSession.jsx';
 import { AuthProvider } from '../auth/AuthProvider.jsx';
+import { ErrorState } from '../../components/common/ErrorState.jsx';
 import { useEffect } from 'react';
 
 afterEach(() => {
@@ -101,5 +102,12 @@ describe('B-11 Usability, CLS & WCAG AA contrast regressions', () => {
     );
     const qrHint = await screen.findByText(/Xuất trình mã QR tại rạp/i);
     expect(qrHint.className).toContain('text-slate-600');
+  });
+
+  it('uses WCAG AA red-700 contrast for ErrorState body message on bg-red-50', () => {
+    render(<ErrorState message="Lỗi tải dữ liệu." />);
+    const msg = screen.getByText('Lỗi tải dữ liệu.');
+    expect(msg.className).toContain('text-red-700');
+    expect(msg.className).not.toContain('text-red-600');
   });
 });
