@@ -84,6 +84,12 @@ export async function createCancellationIntent(
   const observedIntent = await trx('booking_cancellation_intents')
     .where({ booking_id: bookingId })
     .first(CANCELLATION_INTENT_COLUMNS);
+  if (observedIntent && !observedIntent.payment_id) {
+    throw new TicketServiceError(
+      'CANCELLATION_RESERVATION_UNAVAILABLE',
+      'Cancellation reservation recovery is not available',
+    );
+  }
   if (
     observedIntent
     && observedIntent.payment_id.toLowerCase() !== paymentId.toLowerCase()

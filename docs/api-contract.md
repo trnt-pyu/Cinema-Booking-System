@@ -107,7 +107,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `410 Gone`          | `LOOKUP_VERIFICATION_REQUIRED` | Endpoint `GET /api/v1/tickets/lookup` đã ngừng hỗ trợ; cần xác minh OTP qua `POST`. |
 | `413 Payload Large` | `PAYLOAD_TOO_LARGE`           | Kích thước request body vượt quá giới hạn cho phép (`100kb`).                      |
 | `415 Unsupported Media Type` | `UNSUPPORTED_MEDIA_TYPE` | Charset hoặc Content-Encoding của JSON không được hỗ trợ. |
-| `422 Unprocessable` | `CANCELLATION_WINDOW_EXPIRED` | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
+| `422 Unprocessable` | `CANCELLATION_TOO_CLOSE`      | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
 | `422 Unprocessable` | `INVALID_STATUS_TRANSITION`   | Chuyển trạng thái suất chiếu không đúng luồng (`draft → on_sale → started → completed`) hoặc sửa suất đã chiếu. |
 | `429 Too Many Req.` | `RATE_LIMITED` | Vượt quota Core/D-09 hoặc giới hạn độc lập D-06 (tra cứu vé, OTP, hủy vé). |
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
@@ -121,7 +121,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `503 Unavailable`   | `DATABASE_UNAVAILABLE`        | Database chưa khả dụng cho D-07.                                                   |
 | `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu chưa sẵn sàng; bao gồm public Auth gate hoặc D-09 limiter saturation.              |
 
-D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/login` 30/15 phút, register 5/15 phút, verify-email 10/15 phút, `POST /auth/forgot-password` 5/15 phút, `POST /auth/reset-password` 10/15 phút và `POST /bookings` 20/phút. Health/readiness, D-06 lookup request/verify và OPTIONS được xử lý theo policy riêng. Vượt quota trả `429 RATE_LIMITED`; bảng limiter đạt dung lượng tối đa trả `503 SERVICE_UNAVAILABLE` mà không evict bộ đếm đang hoạt động. Hai trường hợp đều có `Retry-After` và `Cache-Control: no-store`. Production Auth mặc định đóng; chỉ bật sau khi `D09_PROXY_MODE=trusted` đã cấu hình ingress IP chính xác và công khai `D09_PUBLIC_AUTH_ENABLED=true`.
+D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/login` 30/15 phút, register 5/15 phút, verify-email 10/15 phút, `POST /auth/forgot-password` 5/15 phút, `POST /auth/reset-password` 10/15 phút, `POST /bookings` và `POST /bookings/:id/cancel` 20/phút. Health/readiness, D-06 lookup request/verify và OPTIONS được xử lý theo policy riêng. Vượt quota trả `429 RATE_LIMITED`; bảng limiter đạt dung lượng tối đa trả `503 SERVICE_UNAVAILABLE` mà không evict bộ đếm đang hoạt động. Hai trường hợp đều có `Retry-After` và `Cache-Control: no-store`. Production Auth mặc định đóng; chỉ bật sau khi `D09_PROXY_MODE=trusted` đã cấu hình ingress IP chính xác và công khai `D09_PUBLIC_AUTH_ENABLED=true`.
 
 ### 1.4. Cơ Chế Xác Thực & Phân Quyền
 
@@ -366,7 +366,7 @@ Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tấ
 | Method | Endpoint                          | Quyền hạn     | Mô tả                                                                                                                        |
 | ------ | --------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `GET` | `/api/v1/tickets/lookup` | Public | Legacy endpoint disabled; HTTP 410. |
-| `POST` | `/api/v1/tickets/lookup/request` | Public | D-06: IP limit 30/15 phút trước truy vấn (429 khi vượt); chỉ cặp booking/email đã khớp, booking confirmed có ticket mới tiêu quota email 6 và booking 8/15 phút. Không khớp hoặc hết quota email/booking: generic 202, không tạo challenge hay gửi OTP. |
+| `POST` | `/api/v1/tickets/lookup/request` | Public | D-06: IP limit 30/15 phút trước truy vấn (429 khi vượt); cặp booking/email khớp với booking confirmed có ticket tiêu quota email 6 và booking 8/15 phút. Không khớp hoặc hết quota email/booking: generic 202, không tạo challenge hay gửi OTP. Booking đã cancelled không được cấp OTP mới; không thể dùng OTP hết hạn để xác nhận lại kết quả hủy. |
 | `POST` | `/api/v1/tickets/lookup/verify` | Public | Xác minh OTP một lần, trả thông tin vé/QR và manualCode sau xác minh; no-store. |
 | `POST` | `/api/v1/tickets/check-in`        | Staff/Manager | Soát vé qua quét mã QR tại cổng rạp. Ràng buộc theo `cinemaId` và chống check-in lặp. JWT, role cinema scope, mã QR, lỗi 409 |
 | `GET`  | `/api/v1/showtimes/:id/attendees` | Staff/Manager | Danh sách khán giả đã đặt vé và tình trạng check-in theo suất chiếu. Staff/Manager, phân trang, giới hạn theo rạp            |
@@ -407,6 +407,12 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - Nếu callback `succeeded` đến sau khi hold hết hạn, ghế không còn được giữ hoặc booking không còn pending, Core không xác nhận booking và không phát hành vé; trả lỗi `409`. Với simulator, Payment Service chuyển payment sang `refunded`, ghi `refunded_at` và trả lỗi để client không coi booking là đã xác nhận.
 
 ### 3.2. `POST /internal/v1/payments/refund`
+
+**ADR-016:** Hợp đồng dưới đây mô tả legacy shared-DB; bị vô hiệu khi bật
+`C10_PAYMENT_OWNERSHIP_ENABLED=true` trên Payment. Hai operation reservation/refund mới cùng DTO, state và security
+được đặc tả tại [ADR-016](./decisions.md#adr-016--ranh-giới-payment-cho-c-10-hướng-được-thống-nhất-có-điều-kiện)
+và extension `x-c10-ownership` trong OpenAPI; đã triển khai sau feature gate nhưng
+chưa được nghiệm thu đầy đủ. Legacy refund không được phép bỏ qua reservation/fence sau cutover.
 
 - **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `payment-service`
 - **Mục đích:** Yêu cầu hoàn tiền khi khách hủy vé hợp lệ trước giờ chiếu $\ge 120$ phút.
@@ -613,17 +619,20 @@ Ví dụ `GET /api/v1/admin/bookings?page=1&limit=20&status=confirmed&sortBy=cre
 ### 4.3. Hủy Vé (`POST /api/v1/bookings/:id/cancel`)
 
 - **Customer:** Bắt buộc Bearer JWT; server phải xác minh `bookings.user_id` khớp `userId` trong token. OTP Guest không được dùng thay JWT cho booking thuộc Customer.
-- **Guest:** Chỉ booking có `user_id IS NULL` mới được hủy bằng OTP. Gửi yêu cầu OTP qua `POST /api/v1/tickets/lookup/request` với `referenceCode` và email Guest đã lưu, nhận `lookupId`, rồi gửi đủ `{ "lookupId", "code" }` trực tiếp vào body hủy. Không dùng riêng referenceCode/email làm bằng chứng sở hữu và không gọi `/tickets/lookup/verify` trước khi hủy, vì endpoint đó tiêu thụ challenge. Challenge phải khớp booking và email Guest, chưa dùng, chưa hết hạn; xác minh HMAC-SHA256 bằng so sánh constant-time.
+- **Guest:** Chỉ booking có `user_id IS NULL` mới được hủy bằng OTP. Gửi yêu cầu OTP qua `POST /api/v1/tickets/lookup/request` với `referenceCode` và email Guest đã lưu, nhận `lookupId`, rồi gửi đủ `{ "lookupId", "code" }` trực tiếp vào body hủy. Không dùng riêng referenceCode/email làm bằng chứng sở hữu và không gọi `/tickets/lookup/verify` trước khi hủy, vì endpoint đó tiêu thụ challenge. Challenge phải khớp booking và email Guest, chưa hết hạn; xác minh HMAC-SHA256 bằng so sánh constant-time. Challenge đã dùng chỉ được replay cho đúng cancellation intent đã bind, trong thời hạn gốc 10 phút. Sau khi hết hạn chỉ có thể xin challenge mới nếu booking vẫn `confirmed`; booking đã `cancelled` không được cấp OTP mới.
 - Áp dụng cùng chính sách D-06: tối đa 5 lần thử/challenge; rate limit bền vững theo IP (25 lần/15 phút) và challenge (7 lần/15 phút), dùng khóa HMAC thay vì lưu IP/email thô. Mỗi OTP sai phải tăng `attempts` trong transaction riêng đã commit trước khi trả lỗi; không được rollback bộ đếm nếu transaction hủy hoặc refund sau đó thất bại. Challenge hợp lệ chỉ được tiêu thụ cùng lúc lưu cancellation intent.
 - **Guest request body:**
   ```json
   { "lookupId": "uuid-from-otp-request", "code": "123456" }
   ```
-- **Điều kiện:** Booking đang `confirmed`, vé chưa check-in, và suất chiếu còn ít nhất 120 phút.
+- **Điều kiện tạo intent:** Booking đang `confirmed`, vé chưa check-in, và suất chiếu còn ít nhất 120 phút. Khôi phục intent đã tạo không áp dụng lại ngưỡng 120 phút.
 - **Lock order:** Mọi luồng Cancellation và D-07 Check-in khóa Booking trước, sau đó khóa các Ticket liên quan theo thứ tự tăng dần `ticket.id`; phải đọc lại trạng thái Booking/Ticket sau khi lấy khóa. Không quyết định từ QR/status đọc trước lock.
 - **Quy trình refund:** Trong transaction đầu, xác minh điều kiện hủy và lưu cancellation intent bền vững duy nhất cho booking/payment (cùng với việc tiêu thụ OTP hợp lệ); commit intent rồi mới gọi Payment Service ngoài transaction. Intent đang chờ phải chặn check-in và yêu cầu hủy trùng. Cần migration lưu intent/outbox trước khi triển khai endpoint; không giữ transaction DB mở trong lúc gọi mạng.
 - Refund luôn dùng idempotency key ổn định `refund:<paymentId>`. Khi timeout/lỗi mạng, giữ intent ở trạng thái chờ và retry/reconcile cùng key; Payment Service phải trả lại kết quả refund trước đó thay vì hoàn tiền lần nữa. Nếu Payment đã `refunded` nhưng intent còn `refund_pending`, đồng bộ intent sang `refunded` theo `payments.refunded_at`; không gọi lại provider để tạo refund khác. Không đánh dấu Payment `refunded`, hủy Ticket/Booking hoặc giải phóng ghế trước khi Payment xác nhận refund.
-- Khi refund đã xác nhận, transaction hoàn tất phải khóa lại Booking -> Tickets, kiểm tra lại cancellation intent và trạng thái vé, sau đó cùng một transaction cập nhật Payment `refunded`, Booking `cancelled`, Ticket `cancelled`, Seat `sold -> available`, `completed_at` và intent `completed`. Trong khi chờ, trả `202 refund_pending`; khi hoàn tất trả `200`.
+- Khi refund đã xác nhận, transaction hoàn tất phải khóa lại Booking -> Tickets, kiểm tra lại cancellation intent và trạng thái vé, sau đó cùng một transaction cập nhật Booking `cancelled`, Ticket `cancelled`, Seat `sold -> available`, `completed_at` và intent `completed`. Trong khi chờ, trả `202 refund_pending`; khi hoàn tất trả `200`.
+  Trong implementation C-10, Payment Service đã commit `payments.status = refunded`
+  trước khi internal refund trả phản hồi xác nhận; Core chỉ cập nhật tài nguyên Core-owned
+  (Booking/Ticket/Seat/cancellation intent) trong transaction hoàn tất.
 - Chỉ đánh dấu intent `failed` sau khi provider xác nhận dứt khoát không có refund. Trả `422 REFUND_FAILED`, giữ Booking `confirmed`, Payment `succeeded` và Ticket `valid`; check-in được mở lại. `failed` là terminal và không được tự động hoàn tiền lại sau khi check-in có thể diễn ra.
 - **Response `202 Accepted`:**
   ```json
@@ -641,6 +650,8 @@ Ví dụ `GET /api/v1/admin/bookings?page=1&limit=20&status=confirmed&sortBy=cre
   }
   ```
 - **Lỗi:** `400 VALIDATION_ERROR` hoặc `INVALID_OR_EXPIRED_CODE`; `401 UNAUTHORIZED` cho JWT thiếu/không hợp lệ; `403 INVALID_BOOKING_ACCESS`; `404 BOOKING_NOT_FOUND`; `409 ALREADY_CANCELLED`, `TICKET_ALREADY_CHECKED_IN`, `CANCELLATION_IN_PROGRESS` hoặc `CANCELLATION_PAYMENT_MISMATCH`; `422 CANCELLATION_TOO_CLOSE` hoặc `REFUND_FAILED`; `429 RATE_LIMITED`; `503 CANCELLATION_UNAVAILABLE` nếu không lưu được intent. Mọi lỗi OTP/limit dùng thông điệp không tiết lộ booking tồn tại.
+- Verified D-06 lookup trả `booking.bookingId` chỉ sau OTP hợp lệ; Guest detail dùng ID này
+  để yêu cầu một OTP hủy mới. OTP dùng để xem vé đã tiêu thụ không được tái sử dụng.
 
 ### 4.4. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
 
@@ -649,7 +660,7 @@ Ví dụ `GET /api/v1/admin/bookings?page=1&limit=20&status=confirmed&sortBy=cre
 - **Request:** exactly one of `{"qrCode":"ctk_v1_..."}` or `{"ticketCode":"ctm_v1_<32 lowercase hex>"}`. Ticket UUID is not a credential. Legacy tickets retain QR validity until rotation; verified lookup issues a new QR and manual code together. Optional `cinemaId` must match actual ticket cinema and cannot authorize access.
 - **Authorization:** verify JWT, current user role/email verification, and live `staff_assignments`; a non-null JWT cinema claim further limits scope. Never trust client role, staff ID or cinema ID.
 - **Atomic processing:** lock Booking then Ticket; revalidate the selected credential hash after lock; confirmed Booking + valid Ticket only; lock the Showtime row for shared read and allow only `on_sale`, `started`, `completed`. Update `valid -> used`, set `checked_in_at`, insert successful `ticket_checkins` audit with authenticated staff ID in same transaction. Cancellation (Role C) must follow same lock order and reject used tickets.
-- **Cancellation guard:** Under the Booking/Ticket locks and after authorization, call `assertBookingAllowsCheckin(trx, booking.id)`. Durable intent statuses `refund_pending` and `refunded` block check-in with `409 CANCELLATION_IN_PROGRESS`; definitive `failed` does not block; `completed` is rejected through cancelled Booking/Ticket state. Do not call this guard in D-06 QR lookup/rotation. Integration tests must cover the API and concurrent intent creation versus check-in.
+- **Cancellation guard:** Under the Booking/Ticket locks and after authorization, call `assertBookingAllowsCheckin(trx, booking.id)`. Durable intent statuses `preparing`, `refund_pending` and `refunded` block check-in with `409 CANCELLATION_IN_PROGRESS`; definitive `failed` does not block; `completed` is rejected through cancelled Booking/Ticket state. Do not call this guard in D-06 QR lookup/rotation. Integration tests must cover the API and concurrent intent creation versus check-in.
 - **200 response:** `{ "data": { "ticketId": "<uuid>", "status": "used", "showtimeId": "<uuid>", "cinemaId": "<uuid>", "seatLabel": "A1", "movieTitle": "Mai", "roomName": "Room 1", "startsAt": "<ISO timestamp>", "checkedInAt": "<ISO timestamp>", "staffEmail": "staff@example.test" } }`.
 - **Errors:** 400 `VALIDATION_ERROR` / `INVALID_JSON`; 413 `PAYLOAD_TOO_LARGE` (JSON body vượt giới hạn 100 KiB); 401 `UNAUTHORIZED`; 403 `FORBIDDEN_ROLE` / `FORBIDDEN_CINEMA_SCOPE`; 404 `TICKET_NOT_FOUND`; 409 `TICKET_ALREADY_CHECKED_IN` / `TICKET_NOT_VALID` / `SHOWTIME_NOT_ELIGIBLE` / `CANCELLATION_IN_PROGRESS`; 503 `AUTH_NOT_CONFIGURED` / `DATABASE_UNAVAILABLE` if Auth/database unavailable; 500 `INTERNAL_SERVER_ERROR` for unexpected check-in errors. No state changes for rejected requests. No raw QR/manual credential in logs or check-in response.
 - **Audience:** `GET /api/v1/showtimes/:id/attendees?page=1&limit=20` returns `{ data: [{seatLabel, status, checkedInAt}], pagination: {page, limit, total, totalPages} }`. Authorize the showtime's cinema first. Do not return customer PII, booking code, ticket code or QR.

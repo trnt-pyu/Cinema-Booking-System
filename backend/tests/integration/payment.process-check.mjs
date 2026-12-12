@@ -16,8 +16,13 @@ import { createApp } from '../../src/app.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { createCorePaymentClient } from '../../src/modules/payment/core-client.js';
 import { createPaymentRefundClient } from '../../src/security/refund-client.js';
+import { signInternalRequest } from '../../src/modules/payment/internal-signing.js';
+import { signRequestCorrelation } from '../../src/security/request-correlation.js';
 import {
   reconcilePaymentConfirmation,
+  processInternalRefund,
+  reserveCancellationPayment,
+  refundCancellationPayment,
   PaymentServiceError,
 } from '../../src/modules/payment/payment.service.js';
 import {
@@ -60,6 +65,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     userIds: [],
     bookings: [],
     seats: [],
+    cancellationEvents: [],
   };
 
   t.after(async () => {
@@ -70,8 +76,11 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
         });
       }
       if (fixtures.bookings.length) {
+        await db('payment_internal_event_receipts').whereIn('event_id', fixtures.cancellationEvents).del();
         await db('tickets').whereIn('booking_id', fixtures.bookings).del();
         await db('booking_seats').whereIn('booking_id', fixtures.bookings).del();
+        await db('payment_cancellation_reservations')
+          .whereIn('booking_id', fixtures.bookings).del();
         await db('payment_refunds')
           .whereIn('payment_id', db('payments')
             .whereIn('booking_id', fixtures.bookings)
@@ -292,6 +301,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   const expiredFailedBooking = await createBooking();
   const customerAuth = bearer({ userId: customerId, role: 'customer' });
   app.locals.internalApiKey = 'c06-integration-internal-api-key-for-ci-only';
+  app.locals.internalHmacSecret = signingSecret;
   app.locals.serviceIdentity = d12Keys.payment;
 
   function processPayment(bookingId, {
@@ -535,6 +545,255 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     assert.equal(replay.status, 200);
     assert.equal(replay.body.data.paymentId, payment.id);
     assert.equal(replay.body.data.status, 'refunded');
+  });
+
+  await t.test('confirmation leases and outcomes serialize with the refund lock without holding it over HTTP', async () => {
+    for (const phase of ['lease', 'completed', 'pending', 'compensation']) {
+      const bookingId = await createBooking();
+      const [payment] = await db('payments').insert({
+        booking_id: bookingId,
+        amount_vnd: 85000,
+        status: 'succeeded',
+      }).returning(['id']);
+      await db('payment_confirmation_outbox').insert({
+        payment_id: payment.id,
+        event_id: randomUUID(),
+        payload: { bookingId, paymentId: payment.id, status: 'succeeded' },
+      });
+
+      let held;
+      let notify;
+      const callbackEntered = new Promise((resolve) => { notify = resolve; });
+      async function holdRefundLock() {
+        held = await db.transaction();
+        await held.raw("SET LOCAL statement_timeout = '3s'");
+        await held.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [`refund:${payment.id}`]);
+      }
+      if (phase === 'lease') await holdRefundLock();
+      const client = {
+        async confirmPayment() {
+          if (phase !== 'lease') await holdRefundLock();
+          notify();
+          if (phase === 'pending') {
+            throw new PaymentServiceError('CORE_CONFIRMATION_UNAVAILABLE', 'Synthetic outage', 503);
+          }
+          if (phase === 'compensation') {
+            throw new PaymentServiceError('BOOKING_HOLD_EXPIRED', 'Synthetic expiration', 409);
+          }
+          return { bookingId, status: 'confirmed' };
+        },
+      };
+      const operation = reconcilePaymentConfirmation(paymentDatabase, client, payment.id);
+      operation.catch(() => {});
+      const intentId = randomUUID();
+      let reservationOperation;
+      try {
+        if (phase !== 'lease') {
+          await Promise.race([
+            callbackEntered,
+            operation.then(
+              () => { throw new Error('Confirmation completed before the callback acquired its lock'); },
+              (error) => { throw error; },
+            ),
+          ]);
+        }
+        if (phase === 'compensation') {
+          reservationOperation = reserveCancellationPayment(paymentDatabase, { bookingId, intentId });
+          reservationOperation.catch(() => {});
+        }
+        const { rows: [{ pid }] } = await held.raw('SELECT pg_backend_pid() AS pid');
+        let waiting = 0;
+        const expectedWaiters = phase === 'compensation' ? 2 : 1;
+        for (let attempt = 0; attempt < 100 && waiting < expectedWaiters; attempt += 1) {
+          const result = await db.raw(`
+            SELECT count(*)::int AS waiting FROM pg_locks holder
+              JOIN pg_locks waiter ON waiter.locktype = holder.locktype
+                AND waiter.database IS NOT DISTINCT FROM holder.database
+                AND waiter.classid = holder.classid AND waiter.objid = holder.objid
+                AND waiter.objsubid = holder.objsubid
+              WHERE holder.pid = ? AND holder.locktype = 'advisory'
+                AND holder.granted AND NOT waiter.granted
+          `, [pid]);
+          waiting = result.rows[0].waiting;
+          if (waiting < expectedWaiters) await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        assert.ok(waiting >= expectedWaiters, `${phase} must wait for the per-payment lock`);
+      } finally {
+        if (held) await held.commit();
+      }
+      if (phase === 'pending' || phase === 'compensation') {
+        await assert.rejects(operation, (error) => error.code === (
+          phase === 'pending' ? 'CORE_CONFIRMATION_UNAVAILABLE' : 'BOOKING_HOLD_EXPIRED'
+        ));
+      } else {
+        await operation;
+      }
+      const outbox = await db('payment_confirmation_outbox').where({ payment_id: payment.id }).first();
+      assert.equal(outbox.status, {
+        lease: 'completed', completed: 'completed', pending: 'pending', compensation: 'refunded',
+      }[phase]);
+      if (reservationOperation) {
+        assert.deepEqual(await reservationOperation, { status: 'pending', bookingId, intentId });
+        assert.equal(await db('payment_cancellation_reservations').where({ booking_id: bookingId }).first(), undefined);
+        assert.equal((await db('payment_refunds').where({ payment_id: payment.id })).length, 1);
+      }
+    }
+  });
+
+  await t.test('Payment reservation fences cancellation refunds and waits for confirmation', async () => {
+    const bookingId = await createBooking();
+    const response = await processPayment(bookingId);
+    assert.equal(response.status, 200);
+    const paymentId = response.body.data.paymentId;
+    const intentId = randomUUID();
+    await db('payment_confirmation_outbox').where({ payment_id: paymentId }).update({ status: 'processing' });
+    assert.deepEqual(await reserveCancellationPayment(paymentDatabase, { bookingId, intentId }), {
+      status: 'pending', bookingId, intentId,
+    });
+    assert.equal(await db('payment_cancellation_reservations').where({ booking_id: bookingId }).first(), undefined);
+    await db('payment_confirmation_outbox').where({ payment_id: paymentId }).update({ status: 'completed' });
+
+    const [reservation, replay] = await Promise.all([
+      reserveCancellationPayment(paymentDatabase, { bookingId, intentId }),
+      reserveCancellationPayment(paymentDatabase, { bookingId, intentId }),
+    ]);
+    assert.equal(reservation.status, 'reserved');
+    assert.deepEqual(replay, reservation);
+    await assert.rejects(
+      () => reserveCancellationPayment(paymentDatabase, { bookingId, intentId: randomUUID() }),
+      (error) => error.code === 'CANCELLATION_BINDING_CONFLICT',
+    );
+    const refund = {
+      bookingId, intentId, paymentId, amountVnd: 85000,
+      reservationVersion: reservation.reservationVersion,
+      idempotencyKey: `refund:${paymentId}`,
+    };
+    await assert.rejects(
+      () => processInternalRefund(paymentDatabase, refund),
+      (error) => error.code === 'CANCELLATION_RESERVATION_REQUIRED',
+    );
+    await assert.rejects(
+      () => refundCancellationPayment(paymentDatabase, { ...refund, reservationVersion: randomUUID() }),
+      (error) => error.code === 'CANCELLATION_BINDING_CONFLICT',
+    );
+    const [first, second] = await Promise.all([
+      refundCancellationPayment(paymentDatabase, refund),
+      refundCancellationPayment(paymentDatabase, refund),
+    ]);
+    assert.deepEqual(first, second);
+    assert.equal(first.status, 'refunded');
+    assert.ok(first.refundedAt);
+    assert.equal((await db('payment_refunds').where({ payment_id: paymentId })).length, 1);
+    assert.deepEqual(await reserveCancellationPayment(paymentDatabase, { bookingId, intentId }), reservation);
+  });
+
+  await t.test('reservation tolerates settled failed attempts but blocks conflicting or in-flight attempts', async () => {
+    const bookingId = await createBooking();
+    const response = await processPayment(bookingId);
+    assert.equal(response.status, 200);
+    const paymentId = response.body.data.paymentId;
+    const [failed] = await db('payments').insert({
+      booking_id: bookingId, amount_vnd: 85000, status: 'failed',
+    }).returning('id');
+    await db('payment_confirmation_outbox').insert({
+      payment_id: failed.id, event_id: randomUUID(), status: 'pending', payload: {},
+    });
+    const intentId = randomUUID();
+    assert.deepEqual(await reserveCancellationPayment(paymentDatabase, { bookingId, intentId }), {
+      status: 'pending', bookingId, intentId,
+    });
+    await db('payment_confirmation_outbox').where({ payment_id: failed.id }).update({ status: 'processing' });
+    assert.deepEqual(await reserveCancellationPayment(paymentDatabase, { bookingId, intentId }), {
+      status: 'pending', bookingId, intentId,
+    });
+    await db('payment_confirmation_outbox').where({ payment_id: failed.id }).update({ status: 'completed' });
+    await db('payments').insert({ booking_id: bookingId, amount_vnd: 85000, status: 'failed' });
+    const reservation = await reserveCancellationPayment(paymentDatabase, { bookingId, intentId });
+    assert.equal(reservation.status, 'reserved');
+    assert.equal(reservation.paymentId, paymentId);
+    const refund = await refundCancellationPayment(paymentDatabase, {
+      bookingId, intentId, paymentId, amountVnd: reservation.amountVnd,
+      reservationVersion: reservation.reservationVersion, idempotencyKey: `refund:${paymentId}`,
+    });
+    assert.equal(refund.status, 'refunded');
+    assert.deepEqual(await reserveCancellationPayment(paymentDatabase, { bookingId, intentId }), reservation);
+
+    for (const status of ['pending', 'refunded', 'succeeded']) {
+      const conflictingBooking = await createBooking();
+      assert.equal((await processPayment(conflictingBooking)).status, 200);
+      await db('payments').insert({ booking_id: conflictingBooking, amount_vnd: 85000, status });
+      const conflictIntent = randomUUID();
+      assert.deepEqual(await reserveCancellationPayment(paymentDatabase, {
+        bookingId: conflictingBooking, intentId: conflictIntent,
+      }), { status: 'pending', bookingId: conflictingBooking, intentId: conflictIntent });
+      assert.equal(await db('payment_cancellation_reservations').where({ booking_id: conflictingBooking }).first(), undefined);
+    }
+  });
+
+  await t.test('signed cancellation HTTP validates authentication, replay and fenced refund', async () => {
+    const bookingId = await createBooking();
+    const paymentResponse = await processPayment(bookingId);
+    assert.equal(paymentResponse.status, 200);
+    const paymentId = paymentResponse.body.data.paymentId;
+    const intentId = randomUUID();
+    fixtures.cancellationEvents.push(intentId);
+    const cancellationApp = createPaymentApp({
+      database: paymentDatabase,
+      internalApiKey: app.locals.internalApiKey,
+      internalHmacSecret: signingSecret,
+      c10PaymentOwnershipEnabled: true,
+    });
+    cancellationApp.locals.serviceIdentity = d12Keys.payment;
+
+    function signedRequest(path, body, scope, { key, invalidSignature = false } = {}) {
+      const timestamp = Math.floor(Date.now() / 1000).toString();
+      const rawBody = JSON.stringify(body);
+      const signature = signInternalRequest({
+        body: rawBody, source: 'core-service', eventId: intentId, timestamp, method: 'POST', path,
+      }, signingSecret);
+      const requestId = randomUUID();
+      const req = request(cancellationApp).post(path)
+        .set('Content-Type', 'application/json')
+        .set('X-Internal-Api-Key', app.locals.internalApiKey)
+        .set(D12_HEADER, d12Keys.core.issue(scope))
+        .set('X-Internal-Source', 'core-service')
+        .set('X-Internal-Event-Id', intentId)
+        .set('X-Internal-Timestamp', timestamp)
+        .set('X-Internal-Signature', invalidSignature ? '0'.repeat(64) : signature)
+        .set('X-Request-Id', requestId)
+        .set('X-Internal-Request-Id-Proof', signRequestCorrelation(signingSecret, signature, requestId));
+      if (key) req.set('Idempotency-Key', key);
+      return req.send(rawBody);
+    }
+
+    const reservationPath = '/internal/v1/payments/cancellation-reservations';
+    const requestBody = { bookingId, intentId };
+    const invalid = await signedRequest(reservationPath, requestBody, D12_SCOPES.cancellationReserve, { invalidSignature: true });
+    assert.equal(invalid.status, 401);
+    const wrongScope = await signedRequest(reservationPath, requestBody, D12_SCOPES.refund);
+    assert.equal(wrongScope.status, 401);
+    const badCorrelation = await signedRequest(reservationPath, requestBody, D12_SCOPES.cancellationReserve)
+      .set('X-Internal-Request-Id-Proof', '0'.repeat(64));
+    assert.equal(badCorrelation.status, 401);
+    const expired = await signedRequest(reservationPath, requestBody, D12_SCOPES.cancellationReserve)
+      .set('X-Internal-Timestamp', '1000000000');
+    assert.equal(expired.status, 401);
+    const reserved = await signedRequest(reservationPath, requestBody, D12_SCOPES.cancellationReserve);
+    assert.equal(reserved.status, 200);
+    const replay = await signedRequest(reservationPath, requestBody, D12_SCOPES.cancellationReserve);
+    assert.deepEqual(replay.body, reserved.body);
+    const conflict = await signedRequest(reservationPath, { bookingId: randomUUID(), intentId }, D12_SCOPES.cancellationReserve);
+    assert.equal(conflict.status, 409);
+
+    const refundPath = '/internal/v1/payments/cancellation-refunds';
+    const refundBody = {
+      bookingId, intentId, paymentId, amountVnd: 85000, reservationVersion: reserved.body.reservationVersion,
+    };
+    const refund = await signedRequest(refundPath, refundBody, D12_SCOPES.refund, { key: `refund:${paymentId}` });
+    assert.equal(refund.status, 200);
+    assert.equal(refund.body.status, 'refunded');
+    const refundedReplay = await signedRequest(refundPath, refundBody, D12_SCOPES.refund, { key: `refund:${paymentId}` });
+    assert.deepEqual(refundedReplay.body, refund.body);
   });
 
   await t.test('durable reconciliation confirms a payment after a Core outage without client retry', async () => {

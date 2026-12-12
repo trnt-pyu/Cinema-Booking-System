@@ -68,7 +68,98 @@ Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, 
   - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Nhận `200 OK`, Core Service gọi `payment-service` hoàn tiền 100%, ghế được giải phóng về `available`.
 - **Kịch bản 2 (Trước giờ chiếu $< 120$ phút):**
   - Tạo booking `confirmed` cho suất chiếu bắt đầu sau 60 phút (`starts_at - now = 60 phút`).
-  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Hệ thống từ chối với mã lỗi `422 Unprocessable` (`CANCELLATION_WINDOW_EXPIRED`), vé và ghế giữ nguyên.
+  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Hệ thống từ chối với mã lỗi `422 Unprocessable` (`CANCELLATION_TOO_CLOSE`), vé và ghế giữ nguyên.
+
+### 2.4.1. C-10 — Cancellation/Refund Regression và Evidence
+
+Thiết lập `TEST_DATABASE_URL` trỏ đúng database cô lập `cinema_test`, migrate trước khi chạy:
+
+```powershell
+$env:TEST_DATABASE_URL = "<connection-to-isolated-cinema_test>"
+$env:DATABASE_URL = $env:TEST_DATABASE_URL
+cd backend
+npm run db:migrate
+npm run test:integration
+```
+
+Các case C-10 được đặt trong
+`backend/tests/integration/booking.cancellation-check.mjs`:
+
+- Customer đúng/chệch quyền sở hữu; Guest OTP sai, hợp lệ và durable consume.
+- Mốc hủy chính xác theo policy 120 phút; Ticket đã check-in bị từ chối.
+- Request lặp không gọi refund lần hai; ghế/ticket/booking nhất quán.
+- Lost response giữ `refund_pending`; definitive `REFUND_FAILED` giữ Booking/Ticket usable.
+- Concurrent cancellation/check-in chỉ cho một luồng thắng.
+- `payment.reconciliation-runner.test.js` xác nhận shutdown dừng timer, chờ reconciliation đang chạy và chỉ đóng database sau khi HTTP/reconciliation drain xong.
+
+Smoke public API qua Core, Payment, Notification và Mailpit dùng project Compose
+cô lập theo #146. Seed/cleanup fixture bằng owner của database thử nghiệm, không
+nới quyền runtime. Với Compose và Notification overlay đã khởi động, chạy:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.notification.yml exec -T -e C10_QA_ONLY=1 backend node scripts/c10-compose-smoke.mjs
+```
+
+Chạy riêng với `C10_PAYMENT_OWNERSHIP_ENABLED=true` cho cả Core và Payment,
+và với `false` nếu kiểm tra legacy. Owned giữ pending khi thiếu confirmation
+hoặc có refund chưa có terminal proof; không suy ra 422. Xóa project/volumes
+thử nghiệm sau khi kiểm tra; receipt Notification nằm ở database riêng.
+Smoke này không thay thế restricted-role hoặc joint shutdown/restart acceptance trên Compose.
+
+Joint graceful shutdown và restart acceptance cần một Compose project mới, dùng
+`C10_PAYMENT_OWNERSHIP_ENABLED=true`, D12 signing keys, Notification DB và Mailpit
+riêng. Project name bắt buộc theo dạng `c10-drain-<8 hex>`; env file chứa credentials
+phải nằm ngoài Git. Script khóa Payment advisory lock và Notification receipts,
+xác nhận refund recovery, cancellation notification và hai Ticket delivery request
+đang thực sự chờ, gửi SIGTERM cho Core, kiểm tra drain trước grace period 45 giây,
+sau đó restart và xác nhận intent durable được recover. Đây là smoke một lần trên
+project mới; script chỉ xóa Mailpit mailbox của project QA được chỉ định.
+
+Kết quả local/manual trước đó tại project cô lập `c10-drain-f03efb52` được chạy trên
+working tree `af718a8` với harness trong diff `d4236d5`; mốc này ghi pre-stop Core
+exit `0` trong `1191ms`, joint graceful shutdown exit `0` trong `695ms`, restart
+state trước recovery có outbox `processing`, và restart state sau recovery hoàn tất.
+
+Kết quả fresh rerun tại project cô lập `c10-drain-2956a495` được chạy đúng HEAD
+`bdf759e6c4fe9ac3252eb5a088851ed0fece4b8c` đã thêm snapshot ngay sau joint exit `0`
+và trước `startCore()`: intent `completed`, outbox `completed`, reservation `refunded`,
+notification `sent`, `3` notification receipts, `1` cancellation mail, và `1` Ticket
+mail cho guest cùng `1` cho customer. Joint stop `747ms`; pre-stop `427ms`; stopped
+restart `315ms`. Đây là bằng chứng tách rõ drain khỏi recovery sau restart.
+Đây là số đếm của lần chạy được báo cáo, không phải bảo đảm rằng harness yêu cầu
+cả hai Ticket mail phải hiện diện; assertions chỉ chặn mail trùng. Tổng receipt
+không phân biệt loại sự kiện.
+Hạ project và volume sau khi chạy.
+
+```bash
+docker compose --project-name "$C10_COMPOSE_PROJECT" --env-file "$C10_COMPOSE_ENV_FILE" \
+  -f docker-compose.yml -f docker-compose.notification.yml \
+  up -d --build backend payment-service notification-service notification-db mailpit
+C10_QA_ONLY=1 C10_COMPOSE_PROJECT="$C10_COMPOSE_PROJECT" \
+  C10_COMPOSE_ENV_FILE="$C10_COMPOSE_ENV_FILE" \
+  node backend/scripts/c10-compose-drain-check.mjs
+docker compose --project-name "$C10_COMPOSE_PROJECT" --env-file "$C10_COMPOSE_ENV_FILE" \
+  -f docker-compose.yml -f docker-compose.notification.yml down -v
+```
+
+Nghiệm thu này không loại bỏ restricted-role deployment blocker. `C10_PAYMENT_ROW_LOCK`
+vẫn được giữ ở chế độ fail-closed. Việc gỡ blocker thuộc cutover/role configuration
+được owner runtime phê duyệt; không cấp quyền truy cập Payment cho Core để bỏ negative SQL.
+
+Kiểm tra nhanh không cần database:
+
+```powershell
+cd backend
+npx vitest run tests/booking.cancellation.test.js tests/booking.cancellation.routes.test.js tests/openapi.contract.test.js tests/payment.reconciliation-runner.test.js
+
+cd ../frontend
+npx vitest run src/features/booking/booking.api.test.js src/features/tickets/ticket.api.test.js src/layouts/layouts.test.js
+```
+
+Kết quả lịch sử của phiên triển khai trước: backend full Vitest **459/459 PASS**,
+frontend full Vitest **294/294 PASS**, frontend production build **PASS**. PostgreSQL integration và Playwright/Mailpit
+chưa được chạy vì Docker daemon không khả dụng trong môi trường validation; không
+được suy ra PASS cho các hạng mục này từ unit test.
 
 ### 2.5. Kiểm Thử Xung Đột Lịch Chiếu Phòng (Showtime Overlap Conflict)
 
@@ -487,9 +578,9 @@ Kết quả (local, Role A tự chạy, ngày 2026-12-06, trên `main` `b0d033c`
 
 `backend/tests/openapi.contract.test.js` đọc mọi operation `/api/v1/*` trong `docs/openapi.yaml` (trừ `/api/v1/payments/*` của Payment Service và `/internal/v1/*`) rồi gọi vào ứng dụng thật bằng `supertest`. Operation nào rơi vào handler 404 "Không tìm thấy endpoint." (không có route hoặc sai method) thì test đỏ. Có một test đối chứng chứng minh cách dò phân biệt được route không tồn tại.
 
-Kết quả (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 test đạt; backend 314/314, lint sạch. Kiểm tra độ nhạy: đổi tên một đường dẫn trong OpenAPI thì test đỏ và nêu đúng `GET/POST /api/v1/cinemaz`. Khi viết test, nó phát hiện 3 operation có trong OpenAPI nhưng chưa có route. Sau khi C-08 (PR #129) merge, hai operation `GET /bookings/me` và `GET /bookings/{referenceCode}` đã có route và bị xóa khỏi `KNOWN_GAPS` (đúng cơ chế tự báo của test). Còn **1 operation chưa có route** (ghi trong `KNOWN_GAPS`, kèm lý do): `POST /bookings/{id}/cancel` (C-10, #120). Một mục trong danh sách mà bắt đầu hoạt động sẽ làm test đỏ để phải xóa khỏi danh sách.
+Kết quả lịch sử (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 test đạt; backend 314/314, lint sạch. Kiểm tra độ nhạy: đổi tên một đường dẫn trong OpenAPI thì test đỏ và nêu đúng `GET/POST /api/v1/cinemaz`. Sau khi C-08 và C-10 được triển khai, `KNOWN_GAPS` hiện rỗng; test yêu cầu route hủy booking hiện diện.
 
-**Không kiểm tra:** schema request/response, mã trạng thái, tham số, và chiều ngược lại (route có trong code nhưng thiếu trong OpenAPI). Chỉ kiểm tra Core Service; Payment Service và `/internal/v1` chưa được kiểm tra.
+Test C-10 cũng xác nhận hai endpoint Payment reservation/refund có trong OpenAPI và yêu cầu xác thực. Kiểm tra này không xác minh toàn bộ schema request/response, tham số hoặc mọi route thiếu trong OpenAPI; các bộ regression Payment riêng kiểm tra hành vi chi tiết.
 
 ### A-11 / #111 — Khôi phục phiên
 
