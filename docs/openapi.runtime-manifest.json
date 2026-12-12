@@ -1,0 +1,951 @@
+{
+  "sourceSha256": "ce31fd3923d697ef5badac24460b960576b783f1a9794644e8eca4863912952e",
+  "generatedSha256": "c9c54e33e7a17f054a680aa69690d65a3919f9aeaabb0c2617272e4d92ccd96b",
+  "runtimeSchemas": {
+    "D13RuntimeNotificationVerificationRequest": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "verificationCode": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "purpose": {
+          "type": "string",
+          "enum": [
+            "registration",
+            "ticket-lookup"
+          ],
+          "default": "registration"
+        }
+      },
+      "required": [
+        "email",
+        "verificationCode",
+        "expiresAt"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeNotificationTicketRequest": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "movieTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "cinemaName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "roomName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "seats": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "maxItems": 20
+        },
+        "totalAmountVnd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "tickets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "ticketId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "seatLabel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "valid",
+                  "used",
+                  "cancelled"
+                ]
+              },
+              "qrCodePayload": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^ctk_v1_[A-Za-z0-9_-]{43}$"
+              },
+              "manualCode": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^ctm_v1_[0-9a-f]{32}$"
+              }
+            },
+            "required": [
+              "ticketId",
+              "seatLabel",
+              "status"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "email",
+        "referenceCode",
+        "movieTitle",
+        "cinemaName",
+        "roomName",
+        "startsAt",
+        "tickets"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeNotificationCancellationRequest": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "referenceCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "movieTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "refundAmountVnd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cancelledAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "referenceCode",
+        "movieTitle",
+        "refundAmountVnd",
+        "cancelledAt"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeMovieCreate": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "posterUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "genre": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 150
+        },
+        "director": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "cast": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "releaseDate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "rating": {
+          "type": "string",
+          "enum": [
+            "P",
+            "K",
+            "T13",
+            "T16",
+            "T18",
+            "C"
+          ],
+          "default": "P"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "2D",
+            "3D",
+            "IMAX"
+          ],
+          "default": "2D"
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 100,
+          "default": "Phụ đề Tiếng Việt"
+        },
+        "trailerUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "now_showing",
+            "coming_soon",
+            "ended"
+          ],
+          "default": "now_showing"
+        }
+      },
+      "required": [
+        "title",
+        "durationMinutes"
+      ]
+    },
+    "D13RuntimeMovieUpdate": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "posterUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "genre": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 150
+        },
+        "director": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "cast": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "releaseDate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "rating": {
+          "type": "string",
+          "enum": [
+            "P",
+            "K",
+            "T13",
+            "T16",
+            "T18",
+            "C"
+          ]
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "2D",
+            "3D",
+            "IMAX"
+          ]
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "trailerUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "now_showing",
+            "coming_soon",
+            "ended"
+          ]
+        }
+      }
+    },
+    "D13RuntimeCinemaCreate": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "address": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "name",
+        "address"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeCinemaUpdate": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "address": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "additionalProperties": false
+    },
+    "D13RuntimeRoomCreate": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeRoomUpdate": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeSeatsReplace": {
+      "type": "object",
+      "properties": {
+        "seats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "couplePairId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "rowLabel": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 8
+              },
+              "seatNumber": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "seatType": {
+                "type": "string",
+                "enum": [
+                  "standard",
+                  "vip",
+                  "couple"
+                ],
+                "default": "standard"
+              }
+            },
+            "required": [
+              "rowLabel",
+              "seatNumber"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 500
+        }
+      },
+      "required": [
+        "seats"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeShowtimeCreate": {
+      "type": "object",
+      "properties": {
+        "movieId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "roomId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "startsAt": {
+          "type": "string"
+        },
+        "cleaningBufferMinutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 120,
+          "default": 15
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "on_sale"
+          ],
+          "default": "draft"
+        },
+        "prices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "seatType": {
+                "type": "string",
+                "enum": [
+                  "standard",
+                  "vip",
+                  "couple"
+                ]
+              },
+              "amountVnd": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "seatType",
+              "amountVnd"
+            ]
+          },
+          "default": []
+        }
+      },
+      "required": [
+        "movieId",
+        "roomId",
+        "startsAt"
+      ]
+    },
+    "D13RuntimeShowtimeUpdate": {
+      "type": "object",
+      "properties": {
+        "startsAt": {
+          "type": "string"
+        },
+        "roomId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "cleaningBufferMinutes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 120
+        },
+        "movieId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "D13RuntimeShowtimeStatus": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "on_sale",
+            "started",
+            "completed"
+          ]
+        }
+      },
+      "required": [
+        "status"
+      ]
+    },
+    "D13RuntimePriceCreate": {
+      "type": "object",
+      "properties": {
+        "showtimeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seatType": {
+          "type": "string",
+          "enum": [
+            "standard",
+            "vip",
+            "couple"
+          ]
+        },
+        "amountVnd": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "showtimeId",
+        "seatType",
+        "amountVnd"
+      ]
+    },
+    "D13RuntimePriceUpdate": {
+      "type": "object",
+      "properties": {
+        "amountVnd": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "amountVnd"
+      ]
+    },
+    "D13RuntimeProductCreate": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "priceVnd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "imageUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "isActive": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "required": [
+        "name",
+        "priceVnd"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeProductUpdate": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "priceVnd": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "imageUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        },
+        "isActive": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "D13RuntimeBookingCreate": {
+      "type": "object",
+      "properties": {
+        "showtimeId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "seatIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 20
+        },
+        "combos": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10
+              }
+            },
+            "required": [
+              "productId",
+              "quantity"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 20,
+          "default": []
+        },
+        "guestInfo": {
+          "type": "object",
+          "properties": {
+            "fullName": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 255
+            },
+            "email": {
+              "type": "string",
+              "maxLength": 255,
+              "format": "email"
+            },
+            "phone": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 20
+            }
+          },
+          "required": [
+            "fullName",
+            "email",
+            "phone"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "showtimeId",
+        "seatIds"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeBookingCancel": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "lookupId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^\\d{6}$"
+            }
+          },
+          "required": [
+            "lookupId",
+            "code"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "D13RuntimeTicketLookupRequest": {
+      "type": "object",
+      "properties": {
+        "referenceCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 255,
+          "format": "email"
+        }
+      },
+      "required": [
+        "referenceCode",
+        "email"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeTicketLookupVerify": {
+      "type": "object",
+      "properties": {
+        "lookupId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+        }
+      },
+      "required": [
+        "lookupId",
+        "code"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "runtimeBodyOperations": [
+    {
+      "method": "post",
+      "path": "/api/v1/movies",
+      "schema": "D13RuntimeMovieCreate"
+    },
+    {
+      "method": "patch",
+      "path": "/api/v1/movies/{id}",
+      "schema": "D13RuntimeMovieUpdate"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/cinemas",
+      "schema": "D13RuntimeCinemaCreate"
+    },
+    {
+      "method": "patch",
+      "path": "/api/v1/cinemas/{cinemaId}",
+      "schema": "D13RuntimeCinemaUpdate"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/cinemas/{cinemaId}/rooms",
+      "schema": "D13RuntimeRoomCreate"
+    },
+    {
+      "method": "patch",
+      "path": "/api/v1/rooms/{roomId}",
+      "schema": "D13RuntimeRoomUpdate"
+    },
+    {
+      "method": "put",
+      "path": "/api/v1/rooms/{roomId}/seats",
+      "schema": "D13RuntimeSeatsReplace"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/rooms/{roomId}/seats",
+      "schema": "D13RuntimeSeatsReplace"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/showtimes",
+      "schema": "D13RuntimeShowtimeCreate"
+    },
+    {
+      "method": "patch",
+      "path": "/api/v1/showtimes/{id}",
+      "schema": "D13RuntimeShowtimeUpdate"
+    },
+    {
+      "method": "patch",
+      "path": "/api/v1/showtimes/{id}/status",
+      "schema": "D13RuntimeShowtimeStatus"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/prices",
+      "schema": "D13RuntimePriceCreate"
+    },
+    {
+      "method": "patch",
+      "path": "/api/v1/prices/{id}",
+      "schema": "D13RuntimePriceUpdate"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/admin/products",
+      "schema": "D13RuntimeProductCreate"
+    },
+    {
+      "method": "patch",
+      "path": "/api/v1/admin/products/{id}",
+      "schema": "D13RuntimeProductUpdate"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/bookings",
+      "schema": "D13RuntimeBookingCreate"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/bookings/{id}/cancel",
+      "schema": "D13RuntimeBookingCancel"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/tickets/lookup/request",
+      "schema": "D13RuntimeTicketLookupRequest"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/tickets/lookup/verify",
+      "schema": "D13RuntimeTicketLookupVerify"
+    }
+  ],
+  "notificationOperations": [
+    "/internal/v1/notifications/send-verification",
+    "/internal/v1/notifications/send-ticket",
+    "/internal/v1/notifications/send-cancellation"
+  ]
+}

@@ -25,14 +25,23 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm run openapi:check
       - run: npm run openapi:generate
-      - name: Export initial generated manifest for review (temporary snapshot step)
+      - name: Regenerate and reject OpenAPI manifest drift
         run: |
+          set -euo pipefail
+          diff -u ../docs/openapi.runtime-manifest.json ci-logs/d13-openapi-manifest.json
+          # Mutation proof: the very same comparison must reject changed schema metadata.
           node --input-type=module <<'NODE'
-          import {readFileSync} from 'node:fs';
-          const data=readFileSync('ci-logs/d13-openapi-manifest.json').toString('base64');
-          for(let i=0;i<data.length;i+=2000)console.log('D13_MANIFEST '+i+' '+data.slice(i,i+2000));
-          console.log('D13_MANIFEST_END '+data.length);
+          import fs from 'node:fs';
+          const value=JSON.parse(fs.readFileSync('ci-logs/d13-openapi-manifest.json','utf8'));
+          value.generatedSha256='0'.repeat(64);
+          fs.writeFileSync('ci-logs/d13-mutation.json',JSON.stringify(value,null,2)+'\n');
           NODE
+          if diff -q ../docs/openapi.runtime-manifest.json ci-logs/d13-mutation.json; then
+            echo 'Drift mutation was not detected'
+            exit 1
+          fi
+          rm ci-logs/d13-mutation.json
+          echo 'D13 deterministic manifest and negative drift mutation PASS'
       - name: Compare mounted Core, Payment and Notification REST operations
         if: ${{ !cancelled() }}
         run: npm run openapi:inventory

@@ -8,3 +8,10 @@ describe('D13 contract integrity',()=>{
   it('rejects unresolved references',()=>{expect(()=>checkSpec(source+'\nx-d13: {$ref: "#/components/schemas/D13Missing"}\n')).toThrow(/Unresolved reference/)});
   it('rejects undocumented Notification scope',()=>{expect(()=>checkSpec(source.replace('notification:verification','notification:invalid'))).toThrow()});
 });
+
+// Run the actual generator with the source metadata, not a mocked registry.
+// Dynamic import is intentional: the generator initializes Zod before importing its schemas.
+it('rejects a source DTO drift before generating',async()=>{
+  const {generate}=await import('../scripts/d13-openapi-generate.mjs');
+  expect(()=>generate(source.replace('required: ["email","verificationCode","expiresAt"]','required: ["email","expiresAt"]'))).toThrow();
+});
