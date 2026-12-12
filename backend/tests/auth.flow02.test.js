@@ -100,7 +100,8 @@ describe('Flow 02: verify email', () => {
     const { service, tables, code } = await registered();
     const wrong = code === '000000' ? '111111' : '000000';
 
-    for (let i = 0; i < 12; i += 1) {
+    // 6 > the limit of 5; each wrong password costs one bcrypt compare, so keep the loop short.
+    for (let i = 0; i < 6; i += 1) {
       await expect(service.verifyEmail({ email: EMAIL, password: 'Wrong-Passw0rd!', code: wrong })).resolves.toEqual({ error: 'INVALID_CODE' });
     }
     // The in-memory fake has no column default, so an untouched counter is undefined here (0 in PostgreSQL).
