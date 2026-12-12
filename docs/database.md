@@ -175,6 +175,10 @@ erDiagram
         string name
         int price_vnd
         string image_url
+        text description "nullable"
+        boolean is_active "default true"
+        timestamp created_at
+        timestamp updated_at
     }
 
     BOOKING_ITEMS {
@@ -347,6 +351,10 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
 
 11. **`20261129000200_a07_authorization_version.cjs` (Role A):**
    - Bổ sung `users.authorization_version` (`integer`, `NOT NULL`, mặc định 0). Giá trị tăng mỗi khi role thay đổi để vô hiệu hóa access token đã cấp; xem `docs/a07-auth-version-migration.md`.
+
+12. **`20261206000200_b10_product_catalog_fields.cjs` (Role B / B-10, `#119`):**
+   - Bổ sung các cột cấu hình danh mục cho bảng `products`: `description` (`TEXT`, nullable), `is_active` (`BOOLEAN`, `NOT NULL`, mặc định `true`), `created_at` và `updated_at` (`TIMESTAMPTZ`, mặc định `NOW()`).
+   - Phối hợp quyền sở hữu với Role C: Admin quản trị danh mục combo qua `/api/v1/admin/products`; `GET /api/v1/products` và bước Checkout (`BookingRepository.calculateLockedTotals`) chỉ đọc combo `is_active = true`; cập nhật giá combo không làm thay đổi price snapshot đã lưu trong `booking_items.unit_price_vnd`; xóa combo đã phát sinh đơn bị chặn bằng `409 RESOURCE_IN_USE`.
 
 ---
 
