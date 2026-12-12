@@ -225,11 +225,50 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   assert.equal(inactiveBookingRes.status, 404);
   assert.equal(inactiveBookingRes.body.error.code, 'PRODUCT_NOT_FOUND');
 
-  // 4. Movie timeSlot filter & FK delete guard
+  // 3b. Admin Products RBAC, filtering (q + isActive), no-store header, and unused DELETE 200
+  const unauthProducts = await request(app).get('/api/v1/admin/products');
+  assert.equal(unauthProducts.status, 401);
+  const mgrProducts = await request(app).get('/api/v1/admin/products').set('Authorization', managerAuth);
+  assert.equal(mgrProducts.status, 403);
+  const custProducts = await request(app).get('/api/v1/admin/products').set('Authorization', customerAuth);
+  assert.equal(custProducts.status, 403);
+
+  const adminFilteredProducts = await request(app)
+    .get(`/api/v1/admin/products?q=${encodeURIComponent(tag)}&isActive=false`)
+    .set('Authorization', adminAuth);
+  assert.equal(adminFilteredProducts.status, 200);
+  assert.match(String(adminFilteredProducts.headers['cache-control'] || ''), /no-store/i);
+  assert.equal(adminFilteredProducts.body.data.some((p) => p.productId === comboId), true);
+
+  const unusedComboRes = await request(app)
+    .post('/api/v1/admin/products')
+    .set('Authorization', adminAuth)
+    .send({ name: `B10 Unused ${tag}`, priceVnd: 55000 });
+  assert.equal(unusedComboRes.status, 201);
+  const unusedComboId = unusedComboRes.body.data.productId;
+  cleanup.productIds.push(unusedComboId);
+  const deleteUnusedCombo = await request(app)
+    .delete(`/api/v1/admin/products/${unusedComboId}`)
+    .set('Authorization', adminAuth);
+  assert.equal(deleteUnusedCombo.status, 200);
+  assert.equal(deleteUnusedCombo.body.data.deleted, true);
+
+  // 4. Movie timeSlot filter, autocomplete search, and FK delete guard
   const eveningMovies = await request(app).get(`/api/v1/movies?cinemaId=${cinema1.id}&timeSlot=evening`);
   assert.equal(eveningMovies.status, 200);
   assert.equal(eveningMovies.body.data.some((m) => m.id === movieEvening.id), true);
   assert.equal(eveningMovies.body.data.some((m) => m.id === movieDraftOnly.id), false);
+
+  const combinedDateMovies = await request(app)
+    .get(`/api/v1/movies?cinemaId=${cinema1.id}&date=2027-02-01&timeSlot=evening`);
+  assert.equal(combinedDateMovies.status, 200);
+  assert.equal(combinedDateMovies.body.data.some((m) => m.id === movieEvening.id), true);
+  assert.equal(combinedDateMovies.body.data.some((m) => m.id === movieDraftOnly.id), false);
+
+  const autocompleteMovies = await request(app)
+    .get(`/api/v1/movies/search?q=${encodeURIComponent(tag)}`);
+  assert.equal(autocompleteMovies.status, 200);
+  assert.equal(autocompleteMovies.body.data.some((m) => m.id === movieEvening.id), true);
 
   const morningMovies = await request(app).get(`/api/v1/movies?cinemaId=${cinema1.id}&timeSlot=morning`);
   assert.equal(morningMovies.status, 200);
@@ -302,4 +341,64 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
     .set('Authorization', managerAuth);
   assert.equal(mgrDeniedReport.status, 403);
   assert.equal(mgrDeniedReport.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
+
+  // 5b. Occupancy report reflects sold vs available seats and enforces Manager scope
+  await db('showtime_seats')
+    .where({ showtime_id: showtime1.id, seat_id: seat1.id })
+    .update({ status: 'sold' });
+
+  const mgrAllowedOccupancy = await request(app)
+    .get(`/api/v1/reports/occupancy?movieId=${movieEvening.id}`)
+    .set('Authorization', managerAuth);
+  assert.equal(mgrAllowedOccupancy.status, 200);
+  assert.equal(mgrAllowedOccupancy.body.data.summary.totalSeats, 2);
+  assert.equal(mgrAllowedOccupancy.body.data.summary.bookedSeats, 1);
+  assert.equal(mgrAllowedOccupancy.body.data.summary.occupancyRatePercent, 50);
+  assert.equal(mgrAllowedOccupancy.body.data.byCinema.length, 1);
+  assert.equal(mgrAllowedOccupancy.body.data.byCinema[0].cinemaId, cinema1.id);
+
+  const mgrDeniedOccupancy = await request(app)
+    .get(`/api/v1/reports/occupancy?cinemaId=${cinema2.id}`)
+    .set('Authorization', managerAuth);
+  assert.equal(mgrDeniedOccupancy.status, 403);
+  assert.equal(mgrDeniedOccupancy.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
+
+  // 5c. Admin Bookings management API enforces Admin/Manager scope, no-store, and redacts payment/auth secrets
+  const adminBookingsRes = await request(app)
+    .get(`/api/v1/admin/bookings?query=${encodeURIComponent(bookingRes.body.data.referenceCode)}`)
+    .set('Authorization', adminAuth);
+  assert.equal(adminBookingsRes.status, 200);
+  assert.match(String(adminBookingsRes.headers['cache-control'] || ''), /no-store/i);
+  assert.equal(adminBookingsRes.body.data.some((b) => b.bookingId === bookingId), true);
+
+  const adminAllBookingsRes = await request(app)
+    .get('/api/v1/admin/bookings')
+    .set('Authorization', adminAuth);
+  assert.equal(adminAllBookingsRes.status, 200);
+  assert.ok(adminAllBookingsRes.body.summary.totalBookings >= 3);
+
+  const mgrBookingsRes = await request(app)
+    .get('/api/v1/admin/bookings')
+    .set('Authorization', managerAuth);
+  assert.equal(mgrBookingsRes.status, 200);
+  assert.ok(mgrBookingsRes.body.data.length >= 1);
+  assert.equal(mgrBookingsRes.body.data.every((b) => b.showtime.cinemaId === cinema1.id), true);
+  const serializedMgrBookings = JSON.stringify(mgrBookingsRes.body);
+  assert.equal(serializedMgrBookings.includes(`SIM_OK_${tag}`), false);
+  assert.equal(serializedMgrBookings.includes(`SIM_FAIL_${tag}`), false);
+  assert.equal(serializedMgrBookings.includes(`SIM_REFUND_${tag}`), false);
+  assert.equal(serializedMgrBookings.includes('password_hash'), false);
+  assert.equal(serializedMgrBookings.includes('qr_token'), false);
+
+  const mgrDeniedBookings = await request(app)
+    .get(`/api/v1/admin/bookings?cinemaId=${cinema2.id}`)
+    .set('Authorization', managerAuth);
+  assert.equal(mgrDeniedBookings.status, 403);
+  assert.equal(mgrDeniedBookings.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
+
+  const custDeniedBookings = await request(app)
+    .get('/api/v1/admin/bookings')
+    .set('Authorization', customerAuth);
+  assert.equal(custDeniedBookings.status, 403);
+  assert.equal(custDeniedBookings.body.error.code, 'FORBIDDEN_ROLE');
 });
