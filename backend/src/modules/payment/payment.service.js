@@ -45,6 +45,13 @@ function assertUuid(value, code) {
   }
 }
 
+async function lockPaymentMutation(trx, paymentId) {
+  await trx.raw(
+    'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+    [`refund:${paymentId.toLowerCase()}`],
+  );
+}
+
 function toIso(value) {
   return value ? new Date(value).toISOString() : null;
 }
@@ -152,6 +159,7 @@ async function confirmWithCore(
 
 async function markSimulatedRefund(database, payment, reason, leaseToken) {
   return database.transaction(async (trx) => {
+    await lockPaymentMutation(trx, payment.id);
     const ownedLease = await trx('payment_confirmation_outbox')
       .where({ payment_id: payment.id, status: 'processing', lease_token: leaseToken })
       .forUpdate()
@@ -188,11 +196,11 @@ export async function reconcilePaymentConfirmation(
   { outboundHeaders } = {},
 ) {
   const lease = await database.transaction(async (trx) => {
-    const now = await trx.select(trx.raw('clock_timestamp() as now')).first();
+    await lockPaymentMutation(trx, paymentId);
     const outbox = await trx('payment_confirmation_outbox')
       .where({ payment_id: paymentId })
       .whereIn('status', ['pending', 'processing'])
-      .where('next_attempt_at', '<=', now.now)
+      .where('next_attempt_at', '<=', trx.raw('clock_timestamp()'))
       .forUpdate()
       .first();
     if (!outbox) return null;
@@ -235,19 +243,22 @@ export async function reconcilePaymentConfirmation(
       lease.eventId,
       outboundHeaders,
     );
-    await database('payment_confirmation_outbox')
-      .where({
-        payment_id: paymentId,
-        status: 'processing',
-        lease_token: lease.leaseToken,
-      })
-      .update({
-        status: 'completed',
-        lease_token: null,
-        last_error: null,
-        completed_at: database.fn.now(),
-        next_attempt_at: database.fn.now(),
-      });
+    await database.transaction(async (trx) => {
+      await lockPaymentMutation(trx, paymentId);
+      await trx('payment_confirmation_outbox')
+        .where({
+          payment_id: paymentId,
+          status: 'processing',
+          lease_token: lease.leaseToken,
+        })
+        .update({
+          status: 'completed',
+          lease_token: null,
+          last_error: null,
+          completed_at: trx.fn.now(),
+          next_attempt_at: trx.fn.now(),
+        });
+    });
   } catch (error) {
     if (
       lease.payment.status === 'succeeded'
@@ -264,20 +275,23 @@ export async function reconcilePaymentConfirmation(
       const delayMs = lease.attempts >= UNKNOWN_OUTCOME_BACKOFF_THRESHOLD
         ? UNKNOWN_OUTCOME_RETRY_MS
         : 5000;
-      await database('payment_confirmation_outbox')
-        .where({
-          payment_id: paymentId,
-          status: 'processing',
-          lease_token: lease.leaseToken,
-        })
-        .update({
-          status: 'pending',
-          lease_token: null,
-          last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
-          next_attempt_at: database.raw(
-            `clock_timestamp() + interval '${delayMs} milliseconds'`,
-          ),
-        });
+      await database.transaction(async (trx) => {
+        await lockPaymentMutation(trx, paymentId);
+        await trx('payment_confirmation_outbox')
+          .where({
+            payment_id: paymentId,
+            status: 'processing',
+            lease_token: lease.leaseToken,
+          })
+          .update({
+            status: 'pending',
+            lease_token: null,
+            last_error: error.code || 'CORE_CONFIRMATION_UNAVAILABLE',
+            next_attempt_at: trx.raw(
+              `clock_timestamp() + interval '${delayMs} milliseconds'`,
+            ),
+          });
+      });
       throw error;
     }
   }
@@ -553,10 +567,17 @@ export async function processInternalRefund(database, {
   }
 
   const result = await database.transaction(async (trx) => {
-    await trx.raw(
-      'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
-      [idempotencyKey],
-    );
+    await lockPaymentMutation(trx, paymentId);
+    const reservation = await trx('payment_cancellation_reservations')
+      .where({ payment_id: paymentId })
+      .first('id');
+    if (reservation) {
+      throw new PaymentServiceError(
+        'CANCELLATION_RESERVATION_REQUIRED',
+        'The payment is reserved for a fenced cancellation',
+        409,
+      );
+    }
     const existing = await trx('payment_refunds')
       .where({ refund_idempotency_key: idempotencyKey })
       .forUpdate()
@@ -653,4 +674,145 @@ export async function processInternalRefund(database, {
       ? { refundedAt: toIso(result.refund.refunded_at) }
       : {}),
   };
+}
+
+export async function reserveCancellationPayment(database, { bookingId, intentId }) {
+  assertUuid(bookingId, 'INVALID_BOOKING_ID');
+  assertUuid(intentId, 'INVALID_INTENT_ID');
+  bookingId = bookingId.toLowerCase();
+  intentId = intentId.toLowerCase();
+
+  return database.transaction(async (trx) => {
+    await trx.raw(
+      'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+      [`cancellation-intent:${intentId}`],
+    );
+    await trx.raw(
+      'SELECT pg_advisory_xact_lock(hashtextextended(?, 0))',
+      [`payment-booking:${bookingId}`],
+    );
+    const existing = await trx('payment_cancellation_reservations')
+      .where((query) => query.where({ booking_id: bookingId })
+        .orWhere({ intent_id: intentId }))
+      .first();
+    if (existing) {
+      if (existing.booking_id !== bookingId || existing.intent_id !== intentId) {
+        throw new PaymentServiceError('CANCELLATION_BINDING_CONFLICT', 'Cancellation binding conflicts with an existing reservation');
+      }
+      await lockPaymentMutation(trx, existing.payment_id);
+      const current = await trx('payment_cancellation_reservations').where({ id: existing.id }).first();
+      if (!current) throw new PaymentServiceError('CANCELLATION_BINDING_CONFLICT', 'Cancellation reservation is unavailable');
+      if (current.status === 'failed') return { status: 'pending', bookingId, intentId };
+      return {
+        status: 'reserved',
+        bookingId,
+        intentId,
+        paymentId: current.payment_id,
+        amountVnd: current.amount_vnd,
+        reservationVersion: current.version,
+      };
+    }
+
+    const paymentIds = await trx('payments').where({ booking_id: bookingId }).orderBy('id').pluck('id');
+    for (const id of paymentIds) await lockPaymentMutation(trx, id);
+    const payments = await trx('payments').where({ booking_id: bookingId }).select(['id', 'status']);
+    const succeeded = payments.filter((payment) => payment.status === 'succeeded');
+    if (succeeded.length !== 1 || payments.some((payment) => !['succeeded', 'failed'].includes(payment.status))) {
+      return { status: 'pending', bookingId, intentId };
+    }
+    const failedIds = payments.filter((payment) => payment.status === 'failed').map((payment) => payment.id);
+    if (failedIds.length && await trx('payment_confirmation_outbox')
+      .whereIn('payment_id', failedIds).whereNot('status', 'completed').first('payment_id')) {
+      return { status: 'pending', bookingId, intentId };
+    }
+    const paymentId = succeeded[0].id;
+    if (await trx('payment_cancellation_reservations').where({ payment_id: paymentId }).first('id')) {
+      throw new PaymentServiceError('CANCELLATION_BINDING_CONFLICT', 'Payment is already reserved');
+    }
+    const payment = await trx('payments').where({ id: paymentId, booking_id: bookingId })
+      .forUpdate().first(['status', 'amount_vnd']);
+    const confirmation = await trx('payment_confirmation_outbox')
+      .where({ payment_id: paymentId }).first(['status']);
+    const priorRefund = await trx('payment_refunds').where({ payment_id: paymentId }).first('id');
+    if (payment?.status !== 'succeeded' || confirmation?.status !== 'completed' || priorRefund) {
+      return { status: 'pending', bookingId, intentId };
+    }
+
+    const [reservation] = await trx('payment_cancellation_reservations').insert({
+      booking_id: bookingId,
+      intent_id: intentId,
+      payment_id: paymentId,
+      amount_vnd: payment.amount_vnd,
+    }).returning(['version', 'amount_vnd']);
+    return {
+      status: 'reserved',
+      bookingId,
+      intentId,
+      paymentId,
+      amountVnd: reservation.amount_vnd,
+      reservationVersion: reservation.version,
+    };
+  });
+}
+
+export async function refundCancellationPayment(database, {
+  bookingId, intentId, paymentId, amountVnd, reservationVersion, idempotencyKey,
+}) {
+  assertUuid(bookingId, 'INVALID_BOOKING_ID');
+  assertUuid(intentId, 'INVALID_INTENT_ID');
+  assertUuid(paymentId, 'INVALID_PAYMENT_ID');
+  assertUuid(reservationVersion, 'INVALID_RESERVATION_VERSION');
+  bookingId = bookingId.toLowerCase();
+  intentId = intentId.toLowerCase();
+  paymentId = paymentId.toLowerCase();
+  reservationVersion = reservationVersion.toLowerCase();
+  if (!Number.isSafeInteger(amountVnd) || amountVnd < 0 || idempotencyKey !== `refund:${paymentId}`) {
+    throw new PaymentServiceError('VALIDATION_ERROR', 'Refund request is invalid', 400);
+  }
+
+  return database.transaction(async (trx) => {
+    await lockPaymentMutation(trx, paymentId);
+    const reservation = await trx('payment_cancellation_reservations')
+      .where({ payment_id: paymentId }).forUpdate().first();
+    if (!reservation || reservation.booking_id !== bookingId || reservation.intent_id !== intentId
+      || reservation.version !== reservationVersion || reservation.amount_vnd !== amountVnd) {
+      throw new PaymentServiceError('CANCELLATION_BINDING_CONFLICT', 'Cancellation reservation does not match');
+    }
+    if (reservation.status === 'refunded') {
+      return {
+        status: 'refunded', bookingId, intentId, paymentId, amountVnd, reservationVersion,
+        refundId: reservation.refund_id, refundedAt: toIso(reservation.refunded_at),
+      };
+    }
+    if (reservation.status !== 'reserved') {
+      return { status: 'pending', bookingId, intentId, paymentId, reservationVersion };
+    }
+    const payment = await trx('payments').where({ id: paymentId, booking_id: bookingId })
+      .forUpdate().first(['status', 'amount_vnd']);
+    const confirmation = await trx('payment_confirmation_outbox')
+      .where({ payment_id: paymentId }).first('status');
+    if (payment?.status !== 'succeeded' || payment.amount_vnd !== amountVnd || confirmation?.status !== 'completed') {
+      return { status: 'pending', bookingId, intentId, paymentId, reservationVersion };
+    }
+    const priorRefund = await trx('payment_refunds').where({ payment_id: paymentId }).first('id');
+    if (priorRefund) return { status: 'pending', bookingId, intentId, paymentId, reservationVersion };
+
+    const [refund] = await trx('payment_refunds').insert({
+      payment_id: paymentId,
+      refund_idempotency_key: idempotencyKey,
+      status: 'succeeded',
+      refund_reference: `SIM_REFUND_${paymentId}`,
+      refunded_at: trx.fn.now(),
+    }).returning(['id', 'refunded_at']);
+    await trx('payments').where({ id: paymentId }).update({ status: 'refunded', refunded_at: refund.refunded_at });
+    await trx('payment_cancellation_reservations').where({ id: reservation.id }).update({
+      status: 'refunded',
+      refund_id: refund.id,
+      refunded_at: refund.refunded_at,
+    });
+    return {
+      status: 'refunded', bookingId, intentId, paymentId, amountVnd, reservationVersion,
+      refundId: refund.id, refundedAt: toIso(refund.refunded_at),
+    };
+  });
 }
