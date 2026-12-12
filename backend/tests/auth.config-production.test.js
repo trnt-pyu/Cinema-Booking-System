@@ -32,19 +32,32 @@ describe.each(['server.js', 'payment-server.js'])('%s in production', (entrypoin
   });
 });
 
-describe('password pepper config (#158)', () => {
+describe('password config (#158, Role D modes)', () => {
   const pepper = 'p'.repeat(32);
-  const production = { NODE_ENV: 'production' };
+  const production = { NODE_ENV: 'production', AUTH_JWT_SECRET: 'j'.repeat(32) };
+  const dual = { ...production, AUTH_PASSWORD_HASH_READ: 'dual', AUTH_PASSWORD_PEPPER: pepper };
 
-  it('accepts no pepper while bcrypt writes are off, and a 32-byte pepper with them on', () => {
+  it('accepts the legacy default, dual with a pepper, and dual plus the bcrypt writer', () => {
     expect(() => assertPasswordConfigForProduction(production)).not.toThrow();
-    expect(() => assertPasswordConfigForProduction({ ...production, AUTH_PASSWORD_PEPPER: pepper, AUTH_PASSWORD_HASH_WRITE: 'bcrypt' })).not.toThrow();
+    expect(() => assertPasswordConfigForProduction({ ...production, AUTH_PASSWORD_HASH_READ: 'legacy', AUTH_PASSWORD_HASH_WRITE: 'scrypt' })).not.toThrow();
+    expect(() => assertPasswordConfigForProduction(dual)).not.toThrow();
+    expect(() => assertPasswordConfigForProduction({ ...dual, AUTH_PASSWORD_HASH_WRITE: 'bcrypt' })).not.toThrow();
   });
 
-  it('refuses to boot with a short pepper, or with bcrypt writes and no valid pepper', () => {
-    expect(() => assertPasswordConfigForProduction({ ...production, AUTH_PASSWORD_PEPPER: 'p'.repeat(31) })).toThrow(/at least 32/);
-    expect(() => assertPasswordConfigForProduction({ ...production, AUTH_PASSWORD_HASH_WRITE: 'bcrypt' })).toThrow(/requires AUTH_PASSWORD_PEPPER/);
-    expect(() => assertPasswordConfigForProduction({ ...production, AUTH_PASSWORD_HASH_WRITE: 'bcrypt', AUTH_PASSWORD_PEPPER: 'short' })).toThrow(/at least 32/);
+  it.each([
+    ['dual without a pepper', { AUTH_PASSWORD_HASH_READ: 'dual' }],
+    ['dual with a short pepper', { AUTH_PASSWORD_HASH_READ: 'dual', AUTH_PASSWORD_PEPPER: 'p'.repeat(31) }],
+    ['bcrypt writer on the legacy reader', { AUTH_PASSWORD_PEPPER: pepper, AUTH_PASSWORD_HASH_WRITE: 'bcrypt' }],
+    ['bcrypt writer with no pepper', { AUTH_PASSWORD_HASH_WRITE: 'bcrypt' }],
+    ['write flag typo', { ...dual, AUTH_PASSWORD_HASH_WRITE: 'Bcrypt' }],
+    ['read flag typo', { ...dual, AUTH_PASSWORD_HASH_READ: 'both' }],
+    ['short pepper on the legacy reader', { AUTH_PASSWORD_PEPPER: 'short' }],
+    ['example placeholder', { ...dual, AUTH_PASSWORD_PEPPER: 'replace-with-a-separate-random-pepper-of-32-bytes-or-more' }],
+    ['pepper equal to the JWT secret', { ...dual, AUTH_PASSWORD_PEPPER: production.AUTH_JWT_SECRET }],
+    ['pepper equal to the OTP pepper', { ...dual, AUTH_VERIFICATION_PEPPER: pepper }],
+    ['pepper equal to the ticket secret', { ...dual, TICKET_LOOKUP_SECRET: pepper }],
+  ])('refuses to boot with %s', (_name, extra) => {
+    expect(() => assertPasswordConfigForProduction({ ...production, ...extra })).toThrow();
   });
 
   it('counts the pepper in UTF-8 bytes and does not enforce outside production', () => {
@@ -52,5 +65,16 @@ describe('password pepper config (#158)', () => {
     expect(isPasswordPepperConfigured('é'.repeat(15))).toBe(false);
     expect(isPasswordPepperConfigured(undefined)).toBe(false);
     expect(() => assertPasswordConfigForProduction({ AUTH_PASSWORD_HASH_WRITE: 'bcrypt' })).not.toThrow();
+  });
+
+  it.each(['server.js'])('the real %s exits 1 in production with a dual reader and no pepper, and starts the guard with a valid config', (entry) => {
+    const run = (env) => spawnSync(process.execPath, [`src/${entry}`], {
+      cwd: new URL('..', import.meta.url), encoding: 'utf8', timeout: 8000,
+      env: { PATH: process.env.PATH, NODE_ENV: 'production', AUTH_JWT_SECRET: 'j'.repeat(32), DATABASE_URL: 'postgres://127.0.0.1:1/none', ...env },
+    });
+    const bad = run({ AUTH_PASSWORD_HASH_READ: 'dual' });
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toMatch(/AUTH_PASSWORD_PEPPER/);
+    expect(run({ AUTH_PASSWORD_HASH_READ: 'dual', AUTH_PASSWORD_PEPPER: 'replace-with-a-separate-random-pepper-of-32-bytes-or-more' }).stderr).toMatch(/placeholder/);
   });
 });

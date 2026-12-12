@@ -7,7 +7,7 @@ import { BCRYPT_HASH_PREFIX, createPasswordHasher, PasswordConfigError } from '.
 const PEPPER = 'synthetic-password-pepper-not-real-0123456789abcdef';
 const OTHER_PEPPER = 'another-synthetic-pepper-not-real-0123456789abcdef';
 const SECRET = 'synthetic-test-jwt-secret-not-real-32-bytes';
-const bcryptHasher = (extra = {}) => createPasswordHasher({ pepper: PEPPER, writeBcrypt: true, ...extra });
+const bcryptHasher = (extra = {}) => createPasswordHasher({ pepper: PEPPER, read: 'dual', write: 'bcrypt', ...extra });
 const scryptHash = (password) => createPasswordHasher({}).hash(password);
 
 // One user row; `update` honours the compare-and-set on password_hash like SQL would.
@@ -31,19 +31,34 @@ function loginDatabase(user) {
 }
 
 const makeUser = (passwordHash, extra = {}) => ({ id: 'u1', email: 'customer@example.com', email_verified: true, role: 'customer', password_hash: passwordHash, ...extra });
-const serviceFor = (database, options = {}) => createAuthService(database, { jwtSecret: SECRET, passwordPepper: PEPPER, passwordHashWrite: 'bcrypt', ...options });
+const serviceFor = (database, options = {}) => createAuthService(database, { jwtSecret: SECRET, passwordPepper: PEPPER, passwordHashRead: 'dual', passwordHashWrite: 'bcrypt', ...options });
 const login = (user, password, options) => serviceFor(loginDatabase(user), options).login({ email: user.email, password });
 
 describe('password hasher', () => {
   it('writes the versioned bcrypt scheme only when bcrypt writes are on, scrypt by default', async () => {
     expect(await bcryptHasher().hash('Password1')).toMatch(/^bcrypt-hmac-sha384\$v1\$\$2b\$12\$/);
-    expect(await createPasswordHasher({ pepper: PEPPER }).hash('Password1')).toMatch(/^scrypt\$/);
+    expect(await createPasswordHasher({}).hash('Password1')).toMatch(/^scrypt\$/);
     expect((await bcryptHasher().hash('Password1')).length).toBeLessThanOrEqual(255); // users.password_hash is varchar(255)
   });
 
-  it('fails closed when bcrypt writes are on but the pepper is missing or short', async () => {
-    await expect(createPasswordHasher({ writeBcrypt: true }).hash('Password1')).rejects.toBeInstanceOf(PasswordConfigError);
-    await expect(createPasswordHasher({ pepper: 'short', writeBcrypt: true }).hash('Password1')).rejects.toBeInstanceOf(PasswordConfigError);
+  it('fails closed on any invalid mode, pepper or combination', async () => {
+    const bad = [
+      { read: 'dual' }, // dual without a pepper
+      { read: 'dual', pepper: 'short' },
+      { read: 'dual', write: 'bcrypt' },
+      { pepper: PEPPER, write: 'bcrypt' }, // bcrypt writer needs the dual reader
+      { pepper: PEPPER, read: 'dual', write: 'Bcrypt' }, // typo is not silently scrypt
+      { pepper: PEPPER, read: 'both' },
+    ];
+    for (const settings of bad) {
+      const hasher = createPasswordHasher(settings);
+      expect(() => hasher.assertReady(), JSON.stringify(settings)).toThrow(PasswordConfigError);
+      await expect(hasher.hash('Password1')).rejects.toBeInstanceOf(PasswordConfigError);
+      await expect(hasher.verify('Password1', undefined)).rejects.toBeInstanceOf(PasswordConfigError);
+    }
+    for (const ok of [{}, { read: 'legacy', write: 'scrypt' }, { read: 'dual', pepper: PEPPER }, { read: 'dual', write: 'bcrypt', pepper: PEPPER }, { pepper: PEPPER }]) {
+      expect(() => createPasswordHasher(ok).assertReady()).not.toThrow();
+    }
   });
 
   it('verifies the right password only with the pepper it was written with', async () => {
@@ -51,7 +66,9 @@ describe('password hasher', () => {
     expect(await bcryptHasher().verify('Password1', stored)).toBe(true);
     expect(await bcryptHasher().verify('Password2', stored)).toBe(false);
     expect(await bcryptHasher({ pepper: OTHER_PEPPER }).verify('Password1', stored)).toBe(false);
-    await expect(createPasswordHasher({}).verify('Password1', stored)).rejects.toBeInstanceOf(PasswordConfigError);
+    // `legacy` never accepts a bcrypt row, and without a pepper it cannot read one.
+    expect(await createPasswordHasher({}).verify('Password1', stored)).toBe(false);
+    expect(await bcryptHasher({ write: 'scrypt' }).verify('Password1', stored)).toBe(true); // dual reader, writer off: rollback-compatible
   });
 
   it('does not treat a bare bcrypt or unknown-scheme value as a valid hash', async () => {
@@ -64,7 +81,7 @@ describe('password hasher', () => {
 
   it.each([
     ['128 ASCII characters', 'A1a'.padEnd(128, 'x'), (p) => `${p.slice(0, -1)}y`],
-    ['multibyte password past 72 bytes', `Aa1${'é'.repeat(60)}`, (p) => `${p.slice(0, -1)}e`],
+    ['128-character multibyte password (253 bytes)', `Aa1${'é'.repeat(125)}`, (p) => `${p.slice(0, -1)}e`],
   ])('keeps every byte of a %s significant (no 72-byte truncation)', async (_label, password, mutate) => {
     const stored = await bcryptHasher().hash(password);
     expect(await bcryptHasher().verify(password, stored)).toBe(true);
@@ -129,17 +146,42 @@ describe('login with the bcrypt scheme (#158)', () => {
     expect(user.password_hash).toBe(hash);
   });
 
-  it('fails closed with AUTH_NOT_CONFIGURED when a bcrypt account meets a missing pepper', async () => {
-    const user = makeUser(await bcryptHasher().hash('Password1'));
-    expect(await login(user, 'Password1', { passwordPepper: '' })).toEqual({ error: 'AUTH_NOT_CONFIGURED' });
+  it('answers 503 AUTH_NOT_CONFIGURED identically for unknown, legacy and bcrypt emails when dual has no pepper, before any database work', async () => {
+    const touched = [];
+    const database = (table) => { touched.push(table); throw new Error('unexpected database access'); };
+    database.transaction = async () => { touched.push('transaction'); throw new Error('unexpected database access'); };
+    const sent = [];
+    const service = createAuthService(database, {
+      jwtSecret: SECRET, passwordPepper: '', passwordHashRead: 'dual', passwordHashWrite: 'bcrypt', verificationCodePepper: 'test-pepper',
+      sendVerificationCode: async (message) => sent.push(message),
+    });
+    const calls = [
+      () => service.login({ email: 'unknown@example.com', password: 'Password1' }),
+      () => service.login({ email: 'legacy@example.com', password: 'Password1' }),
+      () => service.verifyEmail({ email: 'modern@example.com', code: '123456', password: 'Password1' }),
+      () => service.register({ email: 'new@example.com', password: 'Password1' }),
+      () => service.createStaff({ email: 'staff@example.com', password: 'Password1', cinemaIds: [] }),
+      () => service.resetPassword({ token: 'x'.repeat(40), password: 'Password1' }),
+    ];
+    for (const call of calls) expect(await call()).toEqual({ error: 'AUTH_NOT_CONFIGURED' });
+    expect(touched).toEqual([]);
+    expect(sent).toEqual([]);
   });
 
-  it('fails closed on register and reset when bcrypt writes are on without a pepper', async () => {
-    const database = () => { throw new Error('unexpected database access'); };
-    const service = createAuthService(database, {
-      jwtSecret: SECRET, passwordPepper: '', passwordHashWrite: 'bcrypt', verificationCodePepper: 'test-pepper', sendVerificationCode: async () => {},
-    });
-    expect(await service.register({ email: 'a@example.com', password: 'Password1' })).toEqual({ error: 'AUTH_NOT_CONFIGURED' });
-    expect(await service.resetPassword({ token: 'x'.repeat(40), password: 'Password1' })).toEqual({ error: 'AUTH_NOT_CONFIGURED' });
+  it('keeps the legacy default valid and rejects a write flag typo instead of picking scrypt', async () => {
+    const user = makeUser(await scryptHash('Password1'));
+    expect(await login(user, 'Password1', { passwordHashRead: undefined, passwordHashWrite: undefined, passwordPepper: undefined })).toHaveProperty('accessToken');
+    expect(await login(user, 'Password1', { passwordHashWrite: 'Bcrypt' })).toEqual({ error: 'AUTH_NOT_CONFIGURED' });
+  });
+
+  it('reads a bcrypt hash with the writer off (rollback-compatible) and does not rewrite or downgrade it', async () => {
+    const stored = await bcryptHasher().hash('Password1');
+    const user = makeUser(stored);
+    expect(await login(user, 'Password1', { passwordHashWrite: 'scrypt' })).toHaveProperty('accessToken');
+    expect(user.password_hash).toBe(stored);
+    const legacy = makeUser(await scryptHash('Password1'));
+    const hash = legacy.password_hash;
+    expect(await login(legacy, 'Password1', { passwordHashWrite: 'scrypt' })).toHaveProperty('accessToken');
+    expect(legacy.password_hash).toBe(hash);
   });
 });

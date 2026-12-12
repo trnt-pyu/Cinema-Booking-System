@@ -13,19 +13,35 @@ export function assertUserJwtSecretForProduction(env = process.env) {
   }
 }
 
-// #158: the password pepper stays outside the database and is separate from the JWT, OTP and ticket keys.
+// #158 (Role D): the password pepper stays outside the database and is separate from the JWT, OTP and ticket keys.
 export function isPasswordPepperConfigured(pepper) {
   return typeof pepper === 'string' && Buffer.byteLength(pepper, 'utf8') >= 32;
 }
 
-// Production boot: a configured-but-short pepper, or bcrypt writes without a pepper, is a configuration error.
+// Reader: `legacy` (default) verifies scrypt only and is for a database with no bcrypt row yet; `dual` reads scrypt and
+// bcrypt and needs the pepper whether or not bcrypt writes are on. Writer: empty/`scrypt` or `bcrypt`, which needs `dual`.
+// Anything else is a configuration error, so a typo can never silently pick a mode.
+export function resolvePasswordConfig({ pepper, read, write } = {}) {
+  const readMode = read === undefined || read === '' ? 'legacy' : read;
+  const writeMode = write === undefined || write === '' ? 'scrypt' : write;
+  const valid = ['legacy', 'dual'].includes(readMode)
+    && ['scrypt', 'bcrypt'].includes(writeMode)
+    && (writeMode !== 'bcrypt' || readMode === 'dual')
+    && (readMode !== 'dual' || isPasswordPepperConfigured(pepper));
+  return { valid, readMode, writeMode, pepper };
+}
+
+const PLACEHOLDER = /^replace-with/i;
+// Production boot: refuse any invalid mode/pepper combination, a placeholder, and a pepper shared with another key.
 export function assertPasswordConfigForProduction(env = process.env) {
   if (env.NODE_ENV !== 'production') return;
-  const pepper = env.AUTH_PASSWORD_PEPPER;
-  if (pepper !== undefined && pepper !== '' && !isPasswordPepperConfigured(pepper)) {
-    throw new Error('AUTH_PASSWORD_PEPPER must be at least 32 UTF-8 bytes in production');
+  const pepper = env.AUTH_PASSWORD_PEPPER || undefined;
+  if (!resolvePasswordConfig({ pepper, read: env.AUTH_PASSWORD_HASH_READ, write: env.AUTH_PASSWORD_HASH_WRITE }).valid) {
+    throw new Error('AUTH_PASSWORD_HASH_READ must be legacy or dual, AUTH_PASSWORD_HASH_WRITE must be scrypt or bcrypt (bcrypt needs dual), and dual needs AUTH_PASSWORD_PEPPER of at least 32 UTF-8 bytes');
   }
-  if (env.AUTH_PASSWORD_HASH_WRITE === 'bcrypt' && !isPasswordPepperConfigured(pepper)) {
-    throw new Error('AUTH_PASSWORD_HASH_WRITE=bcrypt requires AUTH_PASSWORD_PEPPER of at least 32 UTF-8 bytes');
-  }
+  if (pepper === undefined) return;
+  if (!isPasswordPepperConfigured(pepper)) throw new Error('AUTH_PASSWORD_PEPPER must be at least 32 UTF-8 bytes in production');
+  if (PLACEHOLDER.test(pepper)) throw new Error('AUTH_PASSWORD_PEPPER is still the example placeholder');
+  const others = [env.AUTH_JWT_SECRET, env.AUTH_VERIFICATION_PEPPER, env.TICKET_LOOKUP_SECRET];
+  if (others.some((other) => other !== undefined && other === pepper)) throw new Error('AUTH_PASSWORD_PEPPER must not reuse the JWT, OTP or ticket secret');
 }

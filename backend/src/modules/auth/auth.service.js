@@ -68,7 +68,8 @@ export function createAuthService(database, options = {}) {
   // Read per call so a pepper provisioned after start-up (or stubbed in a test) is honoured; a missing pepper fails closed.
   const passwords = () => createPasswordHasher({
     pepper: options.passwordPepper !== undefined ? options.passwordPepper : process.env.AUTH_PASSWORD_PEPPER,
-    writeBcrypt: (options.passwordHashWrite !== undefined ? options.passwordHashWrite : process.env.AUTH_PASSWORD_HASH_WRITE) === 'bcrypt',
+    read: options.passwordHashRead !== undefined ? options.passwordHashRead : process.env.AUTH_PASSWORD_HASH_READ,
+    write: options.passwordHashWrite !== undefined ? options.passwordHashWrite : process.env.AUTH_PASSWORD_HASH_WRITE,
   });
   const getSecret = () => (options.jwtSecret !== undefined ? options.jwtSecret : process.env.AUTH_JWT_SECRET);
   const getVerificationPepper = () =>
@@ -267,21 +268,26 @@ export function createAuthService(database, options = {}) {
 
     async login({ email, password }) {
       if (!isUserJwtSecretConfigured(getSecret())) return { error: 'AUTH_NOT_CONFIGURED' };
-      const user = await database('users').where({ email }).first();
-      const passwordOk = await passwords().verify(password, user?.password_hash);
-      if (!user || !passwordOk) {
-        return { error: 'UNAUTHORIZED' };
+      // The hash is checked outside the lock. If it changed before the lock (a parallel login upgraded it, or the
+      // password was reset), the proof no longer applies, so check again against the current hash instead of failing.
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const user = await database('users').where({ email }).first();
+        const passwordOk = await passwords().verify(password, user?.password_hash);
+        if (!user || !passwordOk) return { error: 'UNAUTHORIZED' };
+        if (!user.email_verified) return { error: 'EMAIL_NOT_VERIFIED' };
+        const session = await database.transaction(async (trx) => {
+          const current = await trx('users').where({ id: user.id }).forUpdate().first();
+          if (!current || !current.email_verified) return { error: 'UNAUTHORIZED' };
+          if (current.password_hash !== user.password_hash) return { stale: true };
+          const tokens = await issueSession(current, trx);
+          if (tokens.error) return tokens;
+          return { ...withoutSessionId(tokens), userId: current.id };
+        });
+        if (session.stale) continue;
+        if (!session.error && passwords().shouldUpgrade(user.password_hash)) await upgradeLegacyPasswordHash(user, password);
+        return session;
       }
-      if (!user.email_verified) return { error: 'EMAIL_NOT_VERIFIED' };
-      const session = await database.transaction(async (trx) => {
-        const current = await trx('users').where({ id: user.id }).forUpdate().first();
-        if (!current || current.password_hash !== user.password_hash || !current.email_verified) return { error: 'UNAUTHORIZED' };
-        const tokens = await issueSession(current, trx);
-        if (tokens.error) return tokens;
-        return { ...withoutSessionId(tokens), userId: current.id };
-      });
-      if (!session.error && passwords().shouldUpgrade(user.password_hash)) await upgradeLegacyPasswordHash(user, password);
-      return session;
+      return { error: 'UNAUTHORIZED' };
     },
 
     async verifyEmail({ email, code, password }) {
@@ -460,11 +466,13 @@ export function createAuthService(database, options = {}) {
       return revoked === 1 ? { loggedOut: true } : { error: 'UNAUTHORIZED' };
     },
   };
-  // A missing pepper must fail closed for every method that hashes or verifies a password.
+  // An invalid password configuration fails closed for every method that hashes or verifies a password, before any
+  // database access and the same for every email, so it cannot tell accounts apart.
   for (const name of ['register', 'createStaff', 'login', 'verifyEmail', 'resetPassword']) {
     const method = service[name];
     service[name] = async (...args) => {
       try {
+        passwords().assertReady();
         return await method(...args);
       } catch (error) {
         if (error instanceof PasswordConfigError) return { error: 'AUTH_NOT_CONFIGURED' };

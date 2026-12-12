@@ -41,7 +41,7 @@ adminUserRouter.post('/admin/users', async (req, res) => {
   const result = await databaseOperation(() => getAuthService(req).createStaff(parsed.data));
   if (result.error) {
     const status = result.error === 'CONFLICT' ? 409 : result.error === 'INVALID_CINEMA' ? 400 : 503;
-    return res.status(status).json({ error: { code: result.error === 'INVALID_CINEMA' ? 'VALIDATION_ERROR' : result.error, message: result.error === 'CONFLICT' ? 'Email đã được đăng ký.' : result.error === 'INVALID_CINEMA' ? 'Rạp không tồn tại.' : 'Không thể gửi email xác thực.', details: null } });
+    return res.status(status).json({ error: { code: result.error === 'INVALID_CINEMA' ? 'VALIDATION_ERROR' : result.error, message: result.error === 'CONFLICT' ? 'Email đã được đăng ký.' : result.error === 'INVALID_CINEMA' ? 'Rạp không tồn tại.' : result.error === 'AUTH_NOT_CONFIGURED' ? 'Authentication service is not configured' : 'Không thể gửi email xác thực.', details: null } });
   }
   return res.status(201).json({ data: { userId: result.userId, email: parsed.data.email, role: 'staff', emailVerified: false } });
 });

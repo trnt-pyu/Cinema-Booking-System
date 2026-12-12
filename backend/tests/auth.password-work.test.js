@@ -21,7 +21,7 @@ const { createPasswordHasher } = await import('../src/modules/auth/password.js')
 const PEPPER = 'synthetic-password-pepper-not-real-0123456789abcdef';
 const SECRET = 'synthetic-test-jwt-secret-not-real-32-bytes';
 const legacy = await createPasswordHasher({}).hash('Password1');
-const modern = await createPasswordHasher({ pepper: PEPPER, writeBcrypt: true }).hash('Password1');
+const modern = await createPasswordHasher({ pepper: PEPPER, read: 'dual', write: 'bcrypt' }).hash('Password1');
 
 const databaseFor = (user) => {
   const database = () => ({ where: () => ({ first: async () => user }) });
@@ -35,18 +35,18 @@ const work = async (run) => {
   return { scrypt: crypto.scrypt.mock.calls.length, bcrypt: bcrypt.compare.mock.calls.length };
 };
 const service = (user, options) => createAuthService(databaseFor(user), { jwtSecret: SECRET, verificationCodePepper: 'test-pepper', ...options });
-const withPepper = { passwordPepper: PEPPER };
+const withPepper = { passwordPepper: PEPPER, passwordHashRead: 'dual' };
 const loginWrong = (user, options) => work(() => service(user, options).login({ email: 'a@example.com', password: 'Wrong-Password1' }));
 const verifyWrong = (user, options) => work(() => service(user, options).verifyEmail({ email: 'a@example.com', password: 'Wrong-Password1', code: '000000' }));
 
 describe.each([['login', loginWrong], ['verify-email', verifyWrong]])('%s work per request', (_name, run) => {
-  it('with the pepper: unknown email, legacy account and bcrypt account each do one scrypt and one bcrypt compare', async () => {
+  it('in dual mode: unknown email, legacy account and bcrypt account each do one scrypt and one bcrypt compare', async () => {
     for (const user of [undefined, { id: 'u1', email_verified: true, password_hash: legacy }, { id: 'u1', email_verified: true, password_hash: modern }]) {
       expect(await run(user, withPepper)).toEqual({ scrypt: 1, bcrypt: 1 });
     }
   });
 
-  it('without the pepper (default): every request does exactly one scrypt and no bcrypt', async () => {
+  it('in legacy mode (default): every request does exactly one scrypt and no bcrypt', async () => {
     for (const user of [undefined, { id: 'u1', email_verified: true, password_hash: legacy }]) {
       expect(await run(user, {})).toEqual({ scrypt: 1, bcrypt: 0 });
     }
