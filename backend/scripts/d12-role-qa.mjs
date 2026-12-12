@@ -237,6 +237,9 @@ try{
   delete env.D12_NOTIFICATION_TEST_URL;
   delete env.MAILPIT_SMTP_PORT;
   delete env.MAILPIT_HTTP_PORT;
+  delete env.D12_PROCESS_NOTIFICATION_TEST_URL;
+  delete env.D12_PROCESS_MAILPIT_SMTP_PORT;
+  delete env.D12_PROCESS_MAILPIT_HTTP_PORT;
   const secrets=Object.values(credentials).flatMap(x=>[x.password,x.url]);
   await runSuite('C06 Payment/Refund/Recovery','tests/integration/payment.process-check.mjs',env,secrets);
   await runSuite('C08 Booking history/IDOR','tests/integration/booking.history-check.mjs',env,secrets);

@@ -64,9 +64,13 @@ async function stop(proc){
 }
 export async function runRestrictedProcessQa({root,admin,credentials}){
   assert.ok(process.env.CI==='true'&&process.env.D12_ROLE_QA==='1');
-  const notificationUrl=new URL(process.env.D12_NOTIFICATION_TEST_URL);
-  const smtpPort=Number(process.env.MAILPIT_SMTP_PORT);
-  const mailpitPort=Number(process.env.MAILPIT_HTTP_PORT);
+  const notificationUrl=new URL(process.env.D12_PROCESS_NOTIFICATION_TEST_URL);
+  const c10Url=new URL(process.env.D12_NOTIFICATION_TEST_URL);
+  const smtpPort=Number(process.env.D12_PROCESS_MAILPIT_SMTP_PORT);
+  const mailpitPort=Number(process.env.D12_PROCESS_MAILPIT_HTTP_PORT);
+  // Preserve the original C10 suite's empty schema/mailbox precondition.
+  assert.ok(notificationUrl.port!==c10Url.port&&smtpPort!==Number(process.env.MAILPIT_SMTP_PORT)&&
+    mailpitPort!==Number(process.env.MAILPIT_HTTP_PORT),'Separate process smoke services required');
   assert.ok(notificationUrl.protocol==='postgres:'&&notificationUrl.hostname==='127.0.0.1'&&
     notificationUrl.pathname==='/cinema_notification_test'&&notificationUrl.username==='notification_test'&&
     !notificationUrl.search&&!notificationUrl.hash&&validPort(smtpPort)&&validPort(mailpitPort));
@@ -77,6 +81,7 @@ export async function runRestrictedProcessQa({root,admin,credentials}){
   const receiptDb=new pg.Client({connectionString:notificationUrl.href,statement_timeout:5000});
   await receiptDb.connect();
   try{
+    assert.equal((await receiptDb.query("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'")).rows[0].n,0,'Fresh process Notification database required');
     await receiptDb.query(await readFile(new URL('../../deploy/notification/init.sql',import.meta.url),'utf8'));
     assert.equal((await receiptDb.query('SELECT count(*)::int AS n FROM public.notification_receipts')).rows[0].n,0);
   }finally{await receiptDb.end()}
