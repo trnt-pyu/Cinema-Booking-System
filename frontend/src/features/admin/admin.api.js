@@ -312,7 +312,7 @@ export async function updateShowtimePrices(id, prices = []) {
           body: JSON.stringify({
             showtimeId: id,
             seatType: p.seatType,
-            amountVnd: Number(p.amountVnd || p.amount_vnd),
+            amountVnd: Number(p.amountVnd ?? p.amount_vnd),
           }),
         });
         if (!res.ok) {
@@ -597,6 +597,8 @@ export async function getAdminBookings(params = {}, token = null) {
   if (params.query && String(params.query).trim()) query.set('query', String(params.query).trim());
   if (params.page) query.set('page', String(params.page));
   if (params.limit) query.set('limit', String(params.limit));
+  if (params.sortBy) query.set('sortBy', params.sortBy);
+  if (params.sortOrder) query.set('sortOrder', params.sortOrder);
 
   const qs = query.toString();
   const res = await fetch(`${baseURL}/admin/bookings${qs ? `?${qs}` : ''}`, {

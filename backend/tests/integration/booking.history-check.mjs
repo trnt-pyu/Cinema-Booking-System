@@ -411,4 +411,19 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   assert.equal(invalidSort.status, 400);
   assertNoStore(invalidSort);
   assert.equal(invalidSort.body.error.code, 'VALIDATION_ERROR');
+
+  const injectedSearch = await request(app)
+    .get('/api/v1/admin/bookings')
+    .query({ query: "' OR 1=1 --" })
+    .set('Authorization', `Bearer ${managerToken}`);
+  assert.equal(injectedSearch.status, 200);
+  assertNoStore(injectedSearch);
+  assert.deepEqual(injectedSearch.body.data, []);
+  const injectedSort = await request(app)
+    .get('/api/v1/admin/bookings')
+    .query({ sortBy: 'createdAt; DROP TABLE bookings' })
+    .set('Authorization', `Bearer ${adminToken}`);
+  assert.equal(injectedSort.status, 400);
+  assert.equal(injectedSort.body.error.code, 'VALIDATION_ERROR');
+  assert.equal(Number((await db('bookings').whereIn('id', [bookingA.id, bookingB.id]).count('* as count'))[0].count), 2);
 });

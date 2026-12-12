@@ -38,6 +38,14 @@ Nhóm ưu tiên bảo mật hơn việc báo "email trùng" ở màn hình đăn
 
 Trang `/verify-email` yêu cầu mã trong email và mật khẩu hiện tại. Nếu một yêu cầu đăng ký khác đã thay mật khẩu của tài khoản khách hàng chưa xác thực, hãy đăng ký lại bằng mật khẩu của bạn rồi dùng mã mới nhất. Tài khoản `staff`, `manager` và `admin` do Admin tạo cần mật khẩu Admin đã đặt để hoàn thành bước xác thực.
 
+## Đặt lại mật khẩu (#109)
+
+- `POST /auth/forgot-password` luôn trả `202` cùng nội dung (email lạ, chưa xác thực hay đã xác thực đều như nhau). Chỉ tài khoản đã xác thực nhận email; email gửi sau khi đã quyết định phản hồi và lỗi gửi bị bỏ qua có chủ đích để không lộ email nào có tài khoản. Yêu cầu lặp trong 60 giây không gửi thêm; mỗi tài khoản có tối đa 3 lượt gửi email đặt lại mật khẩu trong 60 phút (quá hạn mức vẫn trả `202` mà không gửi); rate limit 5 lần mỗi 15 phút theo IP. Liên kết trước vẫn dùng được khi lượt gửi mới đang chờ hoặc thất bại, nếu còn hạn và chưa dùng. Khi SMTP chấp nhận email mới, các liên kết cũ hơn hết hiệu lực. Nếu gửi lỗi, hệ thống giữ dòng token mới, đánh dấu `used: true` và vẫn tính lượt đó vào cả hai giới hạn theo tài khoản. Thiếu `AUTH_VERIFICATION_PEPPER` và `AUTH_JWT_SECRET` thì cả `forgot-password` lẫn `reset-password` trả `503 AUTH_NOT_CONFIGURED` cho mọi email.
+- Token ngẫu nhiên 32 byte, chỉ lưu HMAC (`password_reset_tokens.token_hash`), hiệu lực 30 phút, dùng một lần. Liên kết dạng `FRONTEND_ORIGIN/reset-password#token=...`; khi `FRONTEND_ORIGIN` không hợp lệ, email chứa token trần.
+- `POST /auth/reset-password`: đổi mật khẩu, tăng `authorization_version` (access token đang còn hạn bị từ chối ngay), thu hồi mọi refresh session và mọi liên kết còn lại. Không tự đăng nhập; người dùng quay lại trang đăng nhập.
+- Trang `/forgot-password` và `/reset-password`; trang đặt lại xóa fragment khỏi URL sau khi đọc token.
+- Chưa làm: gửi email xác nhận "mật khẩu đã đổi", kiểm tra trên SMTP thật và trên Chrome thật với email thật. Preview staging (D-08) chặn toàn bộ `/api/v1/auth/*` nên tính năng chưa dùng được trên staging.
+
 ## Trạng thái phiên
 
 Access token chỉ ở bộ nhớ tab; refresh token trong cookie HttpOnly, SameSite=Strict, Path=/api/v1/auth, Secure khi frontend dùng HTTPS. Refresh/logout yêu cầu Origin hoặc Referer khớp FRONTEND_ORIGIN và X-Session-User; browser gửi credentials. Khi tải lại trang, ứng dụng khôi phục phiên bằng cookie còn hiệu lực và chỉ lưu UUID tài khoản trong sessionStorage của tab hiện tại; tab mới bắt đầu ở trạng thái Guest. Cookie được chia sẻ giữa các tab: Web Locks tuần tự hóa thao tác nếu trình duyệt hỗ trợ; backend từ chối refresh/logout nếu cookie thuộc tài khoản khác. Nếu Web Locks không khả dụng, hai tab refresh đồng thời có thể kích hoạt cơ chế phát hiện tái sử dụng và buộc đăng nhập lại.

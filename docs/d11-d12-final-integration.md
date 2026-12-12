@@ -47,3 +47,6 @@ See [independent acceptance and manual handover](d11-d12-independent-acceptance.
 | Final verification | Exact-HEAD lint/test/integration/audit, no weak gates, sanitized logs and actual Compose. Independent cross-role review after shared owner changes stabilize. D13 #160 separate; D10 #99 final five business E2E and deployment. |
 
 Do not request review on this draft yet. Do not close #121/#122/#42 or deploy from scoped green CI. See docs/d11-phase2-integration.md and docs/d12-phase3.md for owner agreements and historical evidence.
+
+## Post-merge baseline (2026-12-12)
+Main `e2feb1f5` includes #133, #143 and #162. #163 remains open. Merge resolution retains main dependency lock/scripts and shared security helper, both sets of D09 tests, A09/C10 suites, runtime identity guard, D12 Notification/Mailpit CI services and restore artifacts. C10 owned protocol is merged; legacy negative SQL 42501 remains a rollout gate until restricted runtime cutover is proven. Do not interpret merge alone as final acceptance. Auth mail delivery remains legacy SMTP at this baseline; integrated signed Auth delivery still requires implementation.

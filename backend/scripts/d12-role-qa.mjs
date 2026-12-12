@@ -50,7 +50,7 @@ async function verifyRuntime(client,name){
 }
 async function runSuite(name,file,env,secrets){
   // Preserve actual TAP assertions, but print only numeric summary and fixed suite name.
-  const r=spawnSync(process.execPath,['--test',file],{cwd:root,env,encoding:'utf8',timeout:180000,maxBuffer:8*1024*1024});
+  const r=spawnSync(process.execPath,['--test','--test-reporter=tap',file],{cwd:root,env,encoding:'utf8',timeout:180000,maxBuffer:8*1024*1024});
   const raw=(r.stdout||'')+'\n'+(r.stderr||'');
   const counts=Object.fromEntries(['tests','pass','fail','skipped','todo'].map(k=>[k,Number(raw.match(new RegExp('^# '+k+' (\\d+)\\s*$','m'))?.[1]??-1)]));
   report.suites.push({name,...counts,exit:r.status});
@@ -69,6 +69,13 @@ async function runSuite(name,file,env,secrets){
 try{
   const url=new URL(process.env.D12_BOOTSTRAP_URL);
   assert.ok(process.env.CI==='true'&&process.env.D12_ROLE_QA==='1'&&url.protocol==='postgres:'&&url.hostname==='127.0.0.1'&&url.pathname==='/cinema_test'&&url.username==='d12_bootstrap'&&!url.search&&!url.hash,'Dedicated CI cluster required');
+  const notificationUrl=new URL(process.env.D12_NOTIFICATION_TEST_URL);
+  assert.ok(notificationUrl.protocol==='postgres:'&&notificationUrl.hostname==='127.0.0.1'
+    &&notificationUrl.pathname==='/cinema_notification_test'&&notificationUrl.username==='notification_test'
+    &&notificationUrl.port!==url.port&&!notificationUrl.search&&!notificationUrl.hash,'Separate dedicated Notification cluster required');
+  assert.ok([process.env.MAILPIT_SMTP_PORT,process.env.MAILPIT_HTTP_PORT].every(value=>{
+    const port=Number(value);return Number.isInteger(port)&&port>0&&port<=65535;
+  }),'Dedicated Mailpit ports required');
   mkdirSync(dir,{recursive:true});
   admin=await connect(url.href);
   const guard=(await admin.query("SELECT current_database() AS db,current_user AS role,rolsuper FROM pg_roles WHERE rolname=current_user")).rows[0];
@@ -190,6 +197,8 @@ try{
     await deny(payment,'INSERT INTO public.'+ident(table)+' DEFAULT VALUES');
     await deny(payment,'DELETE FROM public.'+ident(table)+' WHERE false');
   }
+  // #133: Payment must not change reset tokens either (SELECT/INSERT/DELETE are covered by the loop above).
+  await deny(payment,"UPDATE public.password_reset_tokens SET used=true WHERE false");
   for(const table of paymentTables){
     await deny(core,'INSERT INTO public.'+ident(table)+' DEFAULT VALUES');
     await deny(core,'DELETE FROM public.'+ident(table)+' WHERE false');
@@ -198,6 +207,8 @@ try{
   await deny(core,"UPDATE public.payments SET status='succeeded' WHERE false");
   await deny(core,"UPDATE public.payment_confirmation_outbox SET status='completed' WHERE false");
   await deny(core,"UPDATE public.payment_refunds SET status='succeeded' WHERE false");
+  await deny(core,"UPDATE public.payment_cancellation_reservations SET status='refunded' WHERE false");
+  await deny(core,"UPDATE public.payment_internal_event_receipts SET event_id=event_id WHERE false");
   await deny(payment,"UPDATE public.users SET role='admin' WHERE false");
   await deny(payment,"UPDATE public.bookings SET status='confirmed' WHERE false");
   await deny(payment,"UPDATE public.tickets SET status='valid' WHERE false");
@@ -219,10 +230,21 @@ try{
   // Separate fixture owner and actual runtime connections. Do not pass bootstrap credentials to children.
   const env={...process.env,TEST_DATABASE_URL:credentials.migrator.url,D12_CORE_TEST_URL:credentials.core.url,D12_PAYMENT_TEST_URL:credentials.payment.url};
   delete env.D12_BOOTSTRAP_URL;
+  delete env.D12_NOTIFICATION_TEST_URL;
+  delete env.MAILPIT_SMTP_PORT;
+  delete env.MAILPIT_HTTP_PORT;
   const secrets=Object.values(credentials).flatMap(x=>[x.password,x.url]);
   await runSuite('C06 Payment/Refund/Recovery','tests/integration/payment.process-check.mjs',env,secrets);
   await runSuite('C08 Booking history/IDOR','tests/integration/booking.history-check.mjs',env,secrets);
-  note('Original C06 and C08 assertions executed using restricted runtime pools');
+  await runSuite('A09 Password reset','tests/integration/auth.reset-check.mjs',env,secrets);
+  note('Original C06 and C08 assertions and the A09 password reset suite executed using restricted runtime pools');
+  await runSuite('C10 restricted signed Payment path','tests/integration/booking.cancellation-check.mjs',{
+    ...env,D12_C10_ONLY:'1',C10_PAYMENT_OWNERSHIP_ENABLED:'true',
+    D12_NOTIFICATION_TEST_URL:process.env.D12_NOTIFICATION_TEST_URL,
+    MAILPIT_SMTP_PORT:process.env.MAILPIT_SMTP_PORT,
+    MAILPIT_HTTP_PORT:process.env.MAILPIT_HTTP_PORT,
+  },[...secrets,process.env.D12_NOTIFICATION_TEST_URL].filter(Boolean));
+  note('Restricted C10 signed Payment and Notification paths exercised; deployment blocker remains');
   report.result='PASS';
 }catch(e){
   report.failedStage=stage;
