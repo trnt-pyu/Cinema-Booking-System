@@ -45,6 +45,7 @@ jobs:
             backend/coverage/coverage-summary.json
             backend/coverage/lcov.info
             backend/ci-logs/d13-openapi.json
+            backend/ci-logs/d13-openapi-manifest.json
           if-no-files-found: error
           retention-days: 7
 
