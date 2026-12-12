@@ -40,3 +40,45 @@ export async function verifyRestrictedRuntime(connection, role, timeoutMs) {
     throw new Error('Restricted database identity rejected');
   }
 }
+
+const serviceRoles=Object.freeze({'core-service':'d12_core_runtime','payment-service':'d12_payment_runtime'});
+
+// No implicit privileged URL fallback if restricted deployment was requested.
+// A role name is a deployment configuration, not a trusted claim of identity.
+export function readRestrictedRuntimeRole(env=process.env,service){
+  const role=env.D12_RUNTIME_ROLE;
+  if(role===undefined)return undefined;
+  if(!roles.has(role)||env.C10_PAYMENT_OWNERSHIP_ENABLED!=='true'||
+    (service!==undefined&&serviceRoles[service]!==role)||
+    typeof env.DATABASE_URL!=='string'||!env.DATABASE_URL||
+    env.D12_BOOTSTRAP_URL!==undefined||env.D12_MIGRATOR_URL!==undefined){
+    throw new Error('Invalid restricted runtime deployment configuration');
+  }
+  let url;
+  try{url=new URL(env.DATABASE_URL)}catch{throw new Error('Invalid restricted runtime deployment configuration')}
+  if(!['postgres:','postgresql:'].includes(url.protocol)||url.username!==role||!url.password||
+    !url.hostname||url.pathname.length<2||url.search||url.hash){
+    throw new Error('Invalid restricted runtime deployment configuration');
+  }
+  return role;
+}
+
+// Require a real acquired connection before advertising readiness or starting workers.
+// Core additionally checks the already-reviewed C10 inventory. Do not change grants
+// or mutate legacy intents; the operator must reconcile them before enabling cutover.
+export async function preflightRestrictedRuntime(database,role,inspectCutover){
+  if(role===undefined)return;
+  try{
+    const result=await database.raw('SELECT current_user AS role, session_user AS login');
+    const row=result.rows[0];
+    if(row?.role!==role||row?.login!==role)throw new Error('identity');
+    if(role==='d12_core_runtime'){
+      if(typeof inspectCutover!=='function')throw new Error('missing cutover');
+      const inventory=await inspectCutover(database);
+      if(inventory.ready!==true||inventory.legacyRefunds!==0||inventory.legacyNotifications!==0)
+        throw new Error('legacy cancellation inventory');
+    }
+  }catch{
+    throw new Error('Restricted runtime preflight failed; startup blocked');
+  }
+}

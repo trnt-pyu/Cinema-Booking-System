@@ -1,0 +1,20 @@
+# Opt-in candidate ONLY for an already provisioned, reviewed database.
+# Combine root + notification + restricted overlays. Never run migrations/seeds
+# using either restricted login. No production rollout or credential generation.
+services:
+  backend:
+    environment:
+      DATABASE_URL: ${D12_CORE_DATABASE_URL:?Set provisioned Core runtime database URL}
+      D12_RUNTIME_ROLE: d12_core_runtime
+      C10_PAYMENT_OWNERSHIP_ENABLED: 'true'
+      DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-10000}
+    command: ["node", "src/server.js"]
+    stop_grace_period: 45s
+  payment-service:
+    environment:
+      DATABASE_URL: ${D12_PAYMENT_DATABASE_URL:?Set provisioned Payment runtime database URL}
+      D12_RUNTIME_ROLE: d12_payment_runtime
+      C10_PAYMENT_OWNERSHIP_ENABLED: 'true'
+      DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-10000}
+    command: ["node", "src/payment-server.js"]
+    stop_grace_period: 45s

@@ -99,7 +99,18 @@ try{
   // pg_dump/pg_restore can distribute a varchar-array -> text-array cast to
   // each element. Canonicalize ONLY this exact CHECK shape and simple literals.
   // Preserve the column, operator, literal values/order, and all other facts.
-  function normalizeConstraint(definition){
+  const reviewedCompositeChecks=new Set([
+    'booking_cancellation_intents.booking_cancellation_intents_notification_status_check',
+    'booking_cancellation_intents.c10_owned_binding_check',
+    'payment_cancellation_reservations.payment_cancellation_reservations_state_check',
+  ]);
+  function normalizeConstraint(definition,name){
+    if(reviewedCompositeChecks.has(name)){
+      // These exact merged C10 constraints embed the same cast inside a larger
+      // expression. Preserve ALL surrounding predicates and literal values.
+      return definition.replace(/ANY \(\(ARRAY\[('(?:[a-zA-Z0-9_-]+)'::character varying(?:, '[a-zA-Z0-9_-]+'::character varying)*)\]\)::text\[\]\)/g,
+        (_match,literals)=>'ANY (ARRAY['+literals.split(', ').map(value=>'('+value+')::text').join(', ')+'])');
+    }
     const source=/^CHECK \(\(\(([a-z][a-z0-9_]*)\)::text = ANY \(\(ARRAY\[('(?:[a-zA-Z0-9_-]+)'::character varying(?:, '[a-zA-Z0-9_-]+'::character varying)*)\]\)::text\[\]\)\)\)$/;
     const match=source.exec(definition);
     if(!match)return definition;
@@ -112,9 +123,16 @@ try{
   assert.notEqual(normalizeConstraint(castArray.replace("'unknown'","'processing'")),castElements);
   assert.notEqual(normalizeConstraint(castArray.replace('status','role')),castElements);
   assert.notEqual(normalizeConstraint(castArray.replace(' = ANY ',' <> ANY ')),castElements);
+  const compositeName='booking_cancellation_intents.c10_owned_binding_check';
+  const compositeSource=castArray.replace('CHECK (','CHECK ((payment_owned AND ').replace(/\)$/, '))');
+  const compositeTarget=castElements.replace('CHECK (','CHECK ((payment_owned AND ').replace(/\)$/, '))');
+  assert.equal(normalizeConstraint(compositeSource,compositeName),compositeTarget);
+  assert.notEqual(normalizeConstraint(compositeSource.replace('payment_owned','NOT payment_owned'),compositeName),compositeTarget);
+  assert.notEqual(normalizeConstraint(compositeSource.replace("'unknown'","'processing'"),compositeName),compositeTarget);
+  assert.notEqual(normalizeConstraint(compositeSource,'unreviewed.constraint'),compositeTarget);
   const facts=value=>value===null?[]:JSON.parse(value).map(row=>{
     const fact=JSON.parse(row);
-    if(fact[0]==='constraint')fact[3]=normalizeConstraint(fact[3]);
+    if(fact[0]==='constraint')fact[3]=normalizeConstraint(fact[3],fact[1]+'.'+fact[2]);
     return fact;
   });
   const compare=(label,left,right)=>{

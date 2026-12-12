@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createNotificationWorkTracker, createNotificationShutdown, createNotificationLifecycle } from '../src/modules/notification/notification-work.js';
-import { verifyRestrictedRuntime } from '../src/config/db-runtime-role.js';
+import { verifyRestrictedRuntime, readRestrictedRuntimeRole, preflightRestrictedRuntime } from '../src/config/db-runtime-role.js';
 
 function deferred() {
   let resolve, reject;
@@ -130,5 +130,26 @@ describe('D12 runtime connection preflight',()=>{
   it('sanitizes database errors',async()=>{
     const c={query:vi.fn(async()=>{throw new Error('sensitive connection data');})};
     await expect(verifyRestrictedRuntime(c,role,10000)).rejects.toThrow('Restricted database identity could not be verified');
+  });
+});
+
+describe('D12 opt-in deployment cutover preflight',()=>{
+  const env={D12_RUNTIME_ROLE:role,C10_PAYMENT_OWNERSHIP_ENABLED:'true',DATABASE_URL:'postgres://d12_core_runtime:synthetic@127.0.0.1/cinema_test'};
+  it('keeps legacy mode explicit and derives only the configured service role',()=>{
+    expect(readRestrictedRuntimeRole({},'core-service')).toBeUndefined();
+    expect(readRestrictedRuntimeRole(env,'core-service')).toBe(role);
+    expect(()=>readRestrictedRuntimeRole(env,'payment-service')).toThrow('Invalid restricted runtime deployment configuration');
+  });
+  it.each([{D12_RUNTIME_ROLE:''},{D12_RUNTIME_ROLE:'d12_migrator'},{C10_PAYMENT_OWNERSHIP_ENABLED:'false'},{DATABASE_URL:undefined},{DATABASE_URL:'postgres://d12_migrator:synthetic@localhost/cinema_test'},{DATABASE_URL:env.DATABASE_URL+'?options=bad'},{D12_BOOTSTRAP_URL:'synthetic'},{D12_MIGRATOR_URL:'synthetic'}])('rejects invalid deployment input %j',patch=>{
+    expect(()=>readRestrictedRuntimeRole({...env,...patch},'core-service')).toThrow('Invalid restricted runtime deployment configuration');
+  });
+  const database={raw:async()=>({rows:[{role,login:role}]})};
+  it('accepts only a verified identity and empty unresolved legacy inventory',async()=>{
+    await expect(preflightRestrictedRuntime(database,role,async()=>({ready:true,legacyRefunds:0,legacyNotifications:0}))).resolves.toBeUndefined();
+    for(const state of [{ready:false,legacyRefunds:1,legacyNotifications:0},{ready:true,legacyRefunds:0,legacyNotifications:1},{ready:true}]){
+      await expect(preflightRestrictedRuntime(database,role,async()=>state)).rejects.toThrow('Restricted runtime preflight failed');
+    }
+    await expect(preflightRestrictedRuntime(database,'d12_payment_runtime')).rejects.toThrow('Restricted runtime preflight failed');
+    await expect(preflightRestrictedRuntime({raw:async()=>{throw Error('secret')}},role)).rejects.toThrow('Restricted runtime preflight failed');
   });
 });

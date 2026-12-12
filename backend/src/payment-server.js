@@ -1,13 +1,19 @@
 import { loadServiceIdentity } from './security/service-token.js';
 import { createPaymentApp } from './payment-app.js';
 import { createDatabase } from './config/db.js';
+import { readRestrictedRuntimeRole, preflightRestrictedRuntime } from './config/db-runtime-role.js';
 import { createCorePaymentClient } from './modules/payment/core-client.js';
 import { paymentLogger as logger } from './config/security-logger.js';
 import { createPaymentReconciliationRunner } from './payment-reconciliation-runner.js';
 import { createPaymentShutdown } from './payment-shutdown.js';
 
 const serviceIdentity = loadServiceIdentity('payment-service');
-const db = createDatabase(logger);
+const runtimeRole=readRestrictedRuntimeRole(process.env,'payment-service');
+const db = createDatabase(logger,{runtimeRole});
+if(runtimeRole){
+  try{await preflightRestrictedRuntime(db,runtimeRole)}
+  catch{logger.error({event:'restricted_runtime_startup_blocked'});await db.destroy().catch(()=>{});throw new Error('Restricted Payment startup blocked')}
+}
 const coreClient = createCorePaymentClient({ logger, serviceIdentity });
 const app = createPaymentApp({
   database: db,

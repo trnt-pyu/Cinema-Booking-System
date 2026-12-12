@@ -1,7 +1,7 @@
 import knex from 'knex';
 import 'dotenv/config';
 import { logger } from './security-logger.js';
-import { validateExpectedRuntimeRole, verifyRestrictedRuntime } from './db-runtime-role.js';
+import { validateExpectedRuntimeRole, verifyRestrictedRuntime, readRestrictedRuntimeRole } from './db-runtime-role.js';
 
 const databaseUrl = process.env.DATABASE_URL ||
   'postgres://cinema:cinema_local_only@localhost:5433/cinema_dev';
@@ -24,6 +24,7 @@ export function createDatabase(serviceLogger = logger, { connectionString = data
     connection: { connectionString, statement_timeout: timeoutMs },
     pool: {
       min: 0, max: 5,
+      ...(runtimeRole===undefined?{}:{acquireTimeoutMillis:10000}),
       // Explicit opt-in by composition root only. No runtime-role rollout on this baseline.
       ...(runtimeRole === undefined ? {} : {
         afterCreate(connection, done) {
@@ -41,4 +42,5 @@ export function createDatabase(serviceLogger = logger, { connectionString = data
   });
 }
 
-export const db = createDatabase();
+// Repository fallback pools must also use the guarded login when opt-in is active.
+export const db = createDatabase(undefined,{runtimeRole:readRestrictedRuntimeRole()});

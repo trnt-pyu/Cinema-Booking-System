@@ -3,6 +3,8 @@ import { createApp } from './app.js';
 import { createCoreShutdown } from './core-shutdown.js';
 import { createRecoveryWorker } from './core-recovery-worker.js';
 import { db } from './config/db.js';
+import { readRestrictedRuntimeRole, preflightRestrictedRuntime } from './config/db-runtime-role.js';
+import { inspectCancellationCutover } from './modules/booking/cancellation-cutover.js';
 import { logger, safeErrorMetadata } from './config/security-logger.js';
 import { createPaymentRefundClient } from './modules/booking/payment-refund.client.js';
 import { createPaymentCancellationClient } from './modules/booking/payment-cancellation.client.js';
@@ -12,11 +14,17 @@ import {
   reconcilePendingCancellations,
 } from './modules/booking/booking.cancellation.service.js';
 
+const runtimeRole=readRestrictedRuntimeRole(process.env,'core-service');
 const serviceIdentity = loadServiceIdentity('core-service');
+if(runtimeRole){
+  try{await preflightRestrictedRuntime(db,runtimeRole,inspectCancellationCutover)}
+  catch{logger.error({event:'restricted_runtime_startup_blocked'});await db.destroy().catch(()=>{});throw new Error('Restricted Core startup blocked')}
+}
 const app = createApp({ database: db });
 app.locals.serviceIdentity = serviceIdentity;
 const workers = [];
 const notifier = createCancellationNotifier({ businessNotifications: app.locals.businessNotifications });
+if(runtimeRole&&notifier.transport!=='rest'){await db.destroy().catch(()=>{});throw new Error('Restricted Core requires Notification REST')}
 if (notifier.transport !== 'rest') app.set('cancellationNotifier', notifier);
 workers.push(createRecoveryWorker({
   recover: () => reconcileCancellationNotifications(db, notifier),
@@ -38,6 +46,7 @@ try {
     }),
   }));
 } catch (error) {
+  if(runtimeRole){for(const worker of workers)worker.stop();await Promise.allSettled(workers.map(worker=>worker.drain()));await db.destroy().catch(()=>{});throw new Error('Restricted Core cancellation transport unavailable')}
   logger.warn({ event: 'cancellation_runtime_unconfigured', ...safeErrorMetadata(error) });
 }
 const port = Number(process.env.PORT) || 3000;
