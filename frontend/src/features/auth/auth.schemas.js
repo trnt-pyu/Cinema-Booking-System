@@ -20,3 +20,13 @@ export const verifySchema = z.object({
   password: registerSchema.shape.password,
   code: z.string().regex(/^\d{6}$/, "Mã xác thực gồm 6 chữ số"),
 });
+export const forgotSchema = z.object({ email });
+export const resetSchema = z
+  .object({
+    password: registerSchema.shape.password,
+    confirm: z.string(),
+  })
+  .refine((values) => values.password === values.confirm, {
+    path: ["confirm"],
+    message: "Mật khẩu nhập lại không khớp",
+  });

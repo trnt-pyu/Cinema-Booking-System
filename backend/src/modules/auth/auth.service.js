@@ -7,6 +7,12 @@ import { ACCESS_TOKEN_TTL_SECONDS, JWT_AUDIENCE, JWT_ISSUER } from '../../config
 const scrypt = promisify(crypto.scrypt);
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const VERIFICATION_CODE_TTL_MS = 15 * 60 * 1000;
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+// A second request inside this window sends no new email (limits mail flooding of one inbox).
+const PASSWORD_RESET_COOLDOWN_MS = 60 * 1000;
+// At most this many reset emails per account per window, so forgot-password cannot mail-bomb a victim.
+const PASSWORD_RESET_EMAIL_LIMIT = 3;
+const PASSWORD_RESET_EMAIL_WINDOW_MS = 60 * 60 * 1000;
 const VERIFICATION_EMAIL_LIMIT = 3;
 
 class NotificationUnavailableError extends Error {
@@ -83,6 +89,7 @@ export function createAuthService(database, options = {}) {
     options.verificationCodePepper || process.env.AUTH_VERIFICATION_PEPPER || getSecret();
   const sendVerificationCode = options.sendVerificationCode;
   const sendAccountExistsNotice = options.sendAccountExistsNotice;
+  const sendPasswordReset = options.sendPasswordReset;
 
   if (!database) {
     return {
@@ -92,6 +99,8 @@ export function createAuthService(database, options = {}) {
       async verifyEmail() { return unavailable(); },
       async refresh() { return unavailable(); },
       async logout() { return unavailable(); },
+      async requestPasswordReset() { return unavailable(); },
+      async resetPassword() { return unavailable(); },
     };
   }
 
@@ -147,6 +156,23 @@ export function createAuthService(database, options = {}) {
     if (recent.length >= VERIFICATION_EMAIL_LIMIT) return false;
     noticeLog.set(email, [...recent, now]);
     return true;
+  }
+
+  // Settle delivery under the same user lock as issuance and redemption.
+  async function settlePasswordResetDelivery({ userId, tokenId }, delivered) {
+    await database.transaction(async (trx) => {
+      await trx('users').where({ id: userId }).forUpdate().first('id');
+      const token = await trx('password_reset_tokens').where({ id: tokenId, used: false }).first('created_at');
+      if (!token) return; // A reset or newer delivery already invalidated this token.
+      if (!delivered) {
+        await trx('password_reset_tokens').where({ id: tokenId }).update({ used: true });
+        return;
+      }
+      await trx('password_reset_tokens')
+        .where({ user_id: userId, used: false })
+        .where('created_at', '<', token.created_at)
+        .update({ used: true });
+    });
   }
 
   // Serialize replacements and verification on the user row before touching tokens.
@@ -301,6 +327,89 @@ export function createAuthService(database, options = {}) {
         return true;
       });
       return updated ? { email, emailVerified: true } : { error: 'INVALID_CODE' };
+    },
+
+    // Always answers { accepted: true } so the caller cannot tell whether the email has an account.
+    // Only verified accounts get a link. The email is sent after the answer is decided and its failure is
+    // swallowed on purpose: awaiting or reporting it would make existing and unknown emails distinguishable.
+    // Keep the previous link usable until SMTP accepts its replacement.
+    // shortcut: a restart before delivery settles leaves both links eligible until expiry or redemption.
+    // Use a durable delivery queue when delivery must survive restarts (D-11).
+    async requestPasswordReset({ email }) {
+      // Misconfiguration must look the same for every email, so check it before touching the database.
+      if (!sendPasswordReset) return { error: 'NOTIFICATION_UNAVAILABLE' };
+      if (!getVerificationPepper()) return { error: 'AUTH_NOT_CONFIGURED' };
+      const candidate = await database('users').where({ email }).first('id', 'email_verified');
+      if (!candidate?.email_verified) return { accepted: true };
+      const issued = await database.transaction(async (trx) => {
+        const user = await trx('users').where({ id: candidate.id }).forUpdate().first('id', 'email_verified');
+        if (!user?.email_verified) return null;
+        const issuedAt = Date.now();
+        const recent = await trx('password_reset_tokens')
+          .where({ user_id: user.id })
+          .where('created_at', '>', new Date(issuedAt - PASSWORD_RESET_COOLDOWN_MS))
+          .first('id');
+        if (recent) return null;
+        const quota = await trx('password_reset_tokens')
+          .where({ user_id: user.id })
+          .where('created_at', '>', new Date(issuedAt - PASSWORD_RESET_EMAIL_WINDOW_MS))
+          .count({ count: '*' })
+          .first();
+        if (Number(quota?.count || 0) >= PASSWORD_RESET_EMAIL_LIMIT) return null;
+        const newToken = crypto.randomBytes(32).toString('base64url');
+        const [inserted] = await trx('password_reset_tokens').insert({
+          user_id: user.id,
+          token_hash: hashVerificationCode(newToken, getVerificationPepper()),
+          created_at: new Date(issuedAt),
+          expires_at: new Date(issuedAt + PASSWORD_RESET_TTL_MS),
+        }).returning('id');
+        return { userId: user.id, token: newToken, tokenId: inserted.id };
+      });
+      if (issued) {
+        Promise.resolve()
+          .then(() => sendPasswordReset({ email, token: issued.token }))
+          .then(
+            () => settlePasswordResetDelivery(issued, true),
+            (error) => {
+              // Logged only: the HTTP answer is already decided and must not depend on the account.
+              try { options.onPasswordResetDeliveryFailure?.(error); } catch { /* logging must not break settle */ }
+              return settlePasswordResetDelivery(issued, false);
+            },
+          )
+          .catch(() => {});
+      }
+      return { accepted: true };
+    },
+
+    async resetPassword({ token, password }) {
+      if (!getVerificationPepper()) return { error: 'AUTH_NOT_CONFIGURED' };
+      const passwordHash = await hashPassword(password);
+      const tokenHash = hashVerificationCode(token, getVerificationPepper());
+      return database.transaction(async (trx) => {
+        // The lookup takes no row lock. Lock the user before claiming any token,
+        // matching issuance, then recheck validity in case another request won.
+        const candidate = await trx('password_reset_tokens').where({ token_hash: tokenHash }).first('user_id');
+        if (!candidate) return { error: 'INVALID_RESET_TOKEN' };
+        const user = await trx('users').where({ id: candidate.user_id }).forUpdate().first('id');
+        if (!user) return { error: 'INVALID_RESET_TOKEN' };
+        const row = await trx('password_reset_tokens')
+          .where({ user_id: user.id, token_hash: tokenHash, used: false })
+          .where('expires_at', '>', new Date())
+          .forUpdate()
+          .first();
+        if (!row) return { error: 'INVALID_RESET_TOKEN' };
+        const claimed = await trx('password_reset_tokens').where({ id: row.id, used: false }).update({ used: true });
+        if (claimed !== 1) return { error: 'INVALID_RESET_TOKEN' };
+        await trx('password_reset_tokens').where({ user_id: row.user_id, used: false }).update({ used: true });
+        // Bumping authorization_version also kills access tokens that are still within their 15 minutes.
+        await trx('users').where({ id: row.user_id }).update({
+          password_hash: passwordHash,
+          authorization_version: trx.raw('authorization_version + 1'),
+          updated_at: new Date(),
+        });
+        await trx('refresh_sessions').where({ user_id: row.user_id }).whereNull('revoked_at').update({ revoked_at: new Date() });
+        return { passwordReset: true };
+      });
     },
 
     async refresh({ refreshToken, userId }) {

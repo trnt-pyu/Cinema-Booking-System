@@ -170,6 +170,8 @@ try{
     await deny(payment,'INSERT INTO public.'+ident(table)+' DEFAULT VALUES');
     await deny(payment,'DELETE FROM public.'+ident(table)+' WHERE false');
   }
+  // #133: Payment must not change reset tokens either (SELECT/INSERT/DELETE are covered by the loop above).
+  await deny(payment,"UPDATE public.password_reset_tokens SET used=true WHERE false");
   for(const table of paymentTables){
     await deny(core,'INSERT INTO public.'+ident(table)+' DEFAULT VALUES');
     await deny(core,'DELETE FROM public.'+ident(table)+' WHERE false');
@@ -202,7 +204,8 @@ try{
   const secrets=Object.values(credentials).flatMap(x=>[x.password,x.url]);
   await runSuite('C06 Payment/Refund/Recovery','tests/integration/payment.process-check.mjs',env,secrets);
   await runSuite('C08 Booking history/IDOR','tests/integration/booking.history-check.mjs',env,secrets);
-  note('Original C06 and C08 assertions executed using restricted runtime pools');
+  await runSuite('A09 Password reset','tests/integration/auth.reset-check.mjs',env,secrets);
+  note('Original C06 and C08 assertions and the A09 password reset suite executed using restricted runtime pools');
   report.result='PASS';
 }catch(e){
   report.failedStage=stage;

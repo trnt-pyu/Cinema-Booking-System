@@ -72,6 +72,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `400 Bad Request`   | `VALIDATION_ERROR`            | Dữ liệu đầu vào sai định dạng (Zod validate thất bại).                             |
 | `400 Bad Request`   | `INVALID_JSON`                | Payload JSON gửi lên sai cú pháp, không parse được.                              |
 | `400 Bad Request`   | `INVALID_CODE`                | Mã xác thực email không đúng, hết hạn hoặc đã sử dụng.                             |
+| `400 Bad Request`   | `INVALID_RESET_TOKEN`          | Token đặt lại mật khẩu không đúng, hết hạn hoặc đã sử dụng.                       |
 | `401 Unauthorized`  | `UNAUTHORIZED`                | Thiếu hoặc JWT token hết hạn / không hợp lệ.                                       |
 | `401 Unauthorized` | `INVALID_SERVICE_TOKEN` | Thiếu hoặc sai service JWT Ed25519 (với receiver đã cấu hình và API key hợp lệ). |
 | `403 Forbidden`     | `EMAIL_NOT_VERIFIED`          | Tài khoản phải xác thực email trước khi đăng nhập.                                 |
@@ -120,7 +121,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `503 Unavailable`   | `DATABASE_UNAVAILABLE`        | Database chưa khả dụng cho D-07.                                                   |
 | `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu chưa sẵn sàng; bao gồm public Auth gate hoặc D-09 limiter saturation.              |
 
-D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/login` 30/15 phút, register 5/15 phút, verify-email 10/15 phút và `POST /bookings` 20/phút. Health/readiness, D-06 lookup request/verify và OPTIONS được xử lý theo policy riêng. Vượt quota trả `429 RATE_LIMITED`; bảng limiter đạt dung lượng tối đa trả `503 SERVICE_UNAVAILABLE` mà không evict bộ đếm đang hoạt động. Hai trường hợp đều có `Retry-After` và `Cache-Control: no-store`. Production Auth mặc định đóng; chỉ bật sau khi `D09_PROXY_MODE=trusted` đã cấu hình ingress IP chính xác và công khai `D09_PUBLIC_AUTH_ENABLED=true`.
+D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/login` 30/15 phút, register 5/15 phút, verify-email 10/15 phút, `POST /auth/forgot-password` 5/15 phút, `POST /auth/reset-password` 10/15 phút và `POST /bookings` 20/phút. Health/readiness, D-06 lookup request/verify và OPTIONS được xử lý theo policy riêng. Vượt quota trả `429 RATE_LIMITED`; bảng limiter đạt dung lượng tối đa trả `503 SERVICE_UNAVAILABLE` mà không evict bộ đếm đang hoạt động. Hai trường hợp đều có `Retry-After` và `Cache-Control: no-store`. Production Auth mặc định đóng; chỉ bật sau khi `D09_PROXY_MODE=trusted` đã cấu hình ingress IP chính xác và công khai `D09_PUBLIC_AUTH_ENABLED=true`.
 
 ### 1.4. Cơ Chế Xác Thực & Phân Quyền
 
@@ -145,6 +146,8 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
 | -------- | --------------------------------- | ---------------------- | ------------------------------------------------------------- |
 | `POST`   | `/api/v1/auth/register`           | Public                 | Đăng ký tài khoản Customer                                    |
 | `POST`   | `/api/v1/auth/verify-email`       | Public                 | Xác thực email bằng mã OTP và mật khẩu                            |
+| `POST`   | `/api/v1/auth/forgot-password`    | Public                 | Yêu cầu liên kết đặt lại mật khẩu (luôn `202`)                |
+| `POST`   | `/api/v1/auth/reset-password`     | Public                 | Đặt mật khẩu mới bằng token một lần                           |
 | `POST`   | `/api/v1/auth/login`              | Public                 | Đăng nhập lấy Access Token và cookie refresh                      |
 | `POST`   | `/api/v1/auth/refresh`            | Public                 | Đổi Refresh Token lấy Access Token mới                        |
 | `POST`   | `/api/v1/auth/logout`             | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB                   |
@@ -191,11 +194,15 @@ Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoản
 {
   "error": {
     "code": "NOTIFICATION_UNAVAILABLE",
-    "message": "Verification email could not be sent",
+    "message": "Email could not be sent. Please try again later.",
     "details": null
   }
 }
 ```
+
+`POST /api/v1/auth/forgot-password` nhận `{ "email" }` và trả cùng phản hồi `202 { "data": { "message": "..." } }` cho yêu cầu hợp lệ dù email có tài khoản hay không. `POST /api/v1/auth/reset-password` nhận `{ "token", "password" }` và trả `200 { "data": { "passwordReset": true } }` hoặc `400 INVALID_RESET_TOKEN`. Token nằm trong phần fragment của liên kết `/reset-password#token=...` (không đi vào log máy chủ hay Referer), hiệu lực 30 phút và dùng một lần.
+
+Mỗi tài khoản đã xác thực có tối đa 3 lượt gửi trong 60 phút, cách nhau ít nhất 60 giây. Khi chạm các giới hạn theo tài khoản, phản hồi vẫn là `202` và không gửi thêm email. Liên kết đã gửi vẫn dùng được nếu còn hạn và chưa dùng khi lượt gửi mới đang chờ hoặc thất bại. Khi SMTP chấp nhận email mới, các liên kết cũ hơn hết hiệu lực. Nếu gửi thất bại, hệ thống giữ dòng token mới, đánh dấu `used: true` và vẫn tính lượt đó vào cả hai giới hạn theo tài khoản.
 
 Quyết định bảo mật (#110): `register` không bao giờ trả `409` cho email đã có tài khoản. Đăng ký lại email chưa xác thực thay mật khẩu và vô hiệu mã cũ khi gửi mã mới (tối đa 3 mã mỗi 15 phút trên mỗi email); email đã xác thực nhận email thông báo và tài khoản không đổi. Admin tạo Staff (`POST /api/v1/admin/users`) vẫn nhận `409` vì đã xác thực quyền Admin.
 

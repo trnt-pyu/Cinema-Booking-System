@@ -23,6 +23,14 @@ export const verifyEmailSchema = z.object({
   password: registerSchema.shape.password,
 });
 
+export const forgotPasswordSchema = z.object({ email });
+
+// 32 random bytes encoded as base64url are 43 characters; the bounds only cap work on unauthenticated input.
+export const resetPasswordSchema = z.object({
+  token: z.string().regex(/^[A-Za-z0-9_-]{32,128}$/, 'Reset token is invalid'),
+  password: registerSchema.shape.password,
+});
+
 export const refreshSchema = z.object({
   refreshToken: z.string().min(1, 'Refresh token is required'),
 });
