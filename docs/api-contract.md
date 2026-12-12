@@ -176,7 +176,7 @@ Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đ�
 
 #### Auth request/response examples
 
-Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoảng trắng và chuyển chữ thường); `password` tối đa 128 ký tự, khi đăng ký hoặc tạo Staff cần tối thiểu 8 ký tự gồm chữ hoa, chữ thường và chữ số. Vi phạm trả `400 VALIDATION_ERROR`. `login`, `refresh`, `logout` trả `403 FORBIDDEN_ORIGIN` khi `Origin`/`Referer` không khớp `FRONTEND_ORIGIN`.
+Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoảng trắng và chuyển chữ thường); `password` tối đa 128 ký tự, khi đăng ký hoặc tạo Staff cần tối thiểu 8 ký tự gồm chữ hoa, chữ thường và chữ số. Vi phạm trả `400 VALIDATION_ERROR`. `login`, `refresh`, `logout` trả `403 FORBIDDEN_ORIGIN` khi header `Origin` thiếu hoặc không khớp chính xác `FRONTEND_ORIGIN` (`Referer` một mình không đủ). Ở production, `FRONTEND_ORIGIN` thiếu/không hợp lệ/không phải HTTPS trả `503 AUTH_NOT_CONFIGURED` cho cả ba endpoint; `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8 làm tiến trình thoát (exit 1) lúc khởi động ở production, không phải HTTP 503; ở môi trường không phải production, khóa ngắn trả `503 AUTH_NOT_CONFIGURED` khi login/refresh cần ký token (logout không ký token nên không phụ thuộc khóa này). Từ #158 login/register/reset còn trả `503 AUTH_NOT_CONFIGURED` khi tài khoản dùng hash bcrypt mà `AUTH_PASSWORD_PEPPER` thiếu hoặc ngắn hơn 32 byte.
 
 `POST /api/v1/auth/register`
 

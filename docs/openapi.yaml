@@ -425,7 +425,7 @@ paths:
       summary: Đăng nhập lấy Access Token và cookie refresh HttpOnly
       description: |
         Yêu cầu header `Origin` khớp chính xác `FRONTEND_ORIGIN` (`Referer` một mình không đủ, 403 `FORBIDDEN_ORIGIN`).
-        Ở production, `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc không phải HTTPS, hoặc `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8, trả 503 `AUTH_NOT_CONFIGURED`.
+        Ở production, `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc không phải HTTPS trả 503 `AUTH_NOT_CONFIGURED`. `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8 làm tiến trình thoát (exit 1) lúc khởi động ở production; ngoài production, khóa ngắn trả 503 `AUTH_NOT_CONFIGURED` khi cần ký token.
       security: []
       requestBody:
         required: true
@@ -465,7 +465,7 @@ paths:
         - { in: header, name: X-Session-User, required: true, schema: { type: string, format: uuid }, description: User ID trả về khi đăng nhập; ngăn tab dùng phiên của tài khoản khác. }
       description: |
         Gửi cookie cinema_refresh cùng header `Origin` khớp chính xác `FRONTEND_ORIGIN`; `Referer` một mình không đủ (403 `FORBIDDEN_ORIGIN`).
-        Ở production, `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc không phải HTTPS, hoặc `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8, trả 503 `AUTH_NOT_CONFIGURED`.
+        Ở production, `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc không phải HTTPS trả 503 `AUTH_NOT_CONFIGURED`. `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8 làm tiến trình thoát (exit 1) lúc khởi động ở production; ngoài production, khóa ngắn trả 503 `AUTH_NOT_CONFIGURED` khi cần ký token.
         Mỗi lần đổi cấp cookie mới và thu hồi token cũ; dùng lại thu hồi chuỗi kế thừa.
       responses:
         '429':
@@ -493,7 +493,7 @@ paths:
       security: []
       description: |
         Thu hồi refresh token trong cookie; yêu cầu header `Origin` khớp chính xác `FRONTEND_ORIGIN` (`Referer` một mình không đủ, 403 `FORBIDDEN_ORIGIN`).
-        Ở production, cấu hình origin/secret không hợp lệ trả 503 `AUTH_NOT_CONFIGURED`.
+        Ở production, `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc không phải HTTPS trả 503 `AUTH_NOT_CONFIGURED`. Logout không ký token nên không phụ thuộc `AUTH_JWT_SECRET`.
       parameters:
         - { in: header, name: X-Session-User, required: true, schema: { type: string, format: uuid } }
       responses:
