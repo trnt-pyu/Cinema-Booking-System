@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import pg from 'pg';
@@ -258,6 +258,13 @@ try{
   await runSuite('A16 password upgrade','tests/integration/auth.password-upgrade-check.mjs',a16Env,secrets);
   await runSuite('A16 password runtime HTTP','tests/integration/auth.password-runtime-check.mjs',a16Env,secrets);
   note('Merged A16 OTP, bcrypt migration/rollback and HTTP password lifecycle tests exercised with actual Core-only database credentials');
+  if(existsSync(path.join(root,'tests/integration/auth.notification-caller-check.mjs'))){
+    await runSuite('A16 Auth Notification caller','tests/integration/auth.notification-caller-check.mjs',a16Env,secrets);
+    note('Auth caller regression exercised with actual non-owner Core credentials');
+  }else{
+    report.pendingAuthCaller=true;
+    console.log('PENDING Auth caller restricted regression: stacked #170 not integrated');
+  }
   await runSuite('C10 restricted signed Payment path','tests/integration/booking.cancellation-check.mjs',{
     ...env,D12_C10_ONLY:'1',C10_PAYMENT_OWNERSHIP_ENABLED:'true',
     D12_NOTIFICATION_TEST_URL:process.env.D12_NOTIFICATION_TEST_URL,

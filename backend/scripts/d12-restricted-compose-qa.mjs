@@ -1,5 +1,7 @@
 // Fresh GitHub-hosted runner and disposable Compose project only. Never target an existing database.
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { runPublicAuthQa } from './d11-public-auth-qa.mjs';
 import { randomBytes, generateKeyPairSync } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
@@ -178,6 +180,15 @@ try{
   const authSmoke=compose('exec','-T','-e','D11_RESTRICTED_AUTH_QA=1','backend','node','scripts/d11-restricted-auth-smoke.mjs');
   assert.ok(authSmoke.includes('D11 restricted Auth adapters PASS'));
   note('Actual restricted Core container signed verification/reset/account-exists adapters to Notification/Mailpit; exact replay and conflict');
+  // This branch deliberately runs the adapter gate until Role A's stacked caller lands.
+  // Once the caller regression file is present the public HTTP gate is mandatory.
+  if(existsSync(path.join(backend,'tests/integration/auth.notification-caller-check.mjs'))){
+    stage='public Auth caller integration';
+    await runPublicAuthQa({env,admin,compose,notificationSql,note});
+  }else{
+    report.pendingAuthCaller=true;
+    console.log('PENDING public Auth caller: stacked #170 not integrated');
+  }
   stage='C10 joint drain';
   const run=spawnSync(process.execPath,['backend/scripts/c10-compose-drain-check.mjs'],{
     cwd:root,env:{...dockerEnv,CI:'true',GITHUB_ACTIONS:'true',C10_QA_ONLY:'1',D12_RESTRICTED_COMPOSE_QA:'1',C10_COMPOSE_PROJECT:project,C10_COMPOSE_ENV_FILE:envFile},
