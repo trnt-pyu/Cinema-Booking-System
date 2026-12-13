@@ -2,7 +2,7 @@ name: D-08 staging image
 'on':
   pull_request:
   push:
-    branches: [main, feat/D-08-cloud-staging]
+    branches: [main, feat/D-08-cloud-staging, 'qa/d12-a16-integrated-7890acf']
   workflow_dispatch:
 permissions:
   contents: read

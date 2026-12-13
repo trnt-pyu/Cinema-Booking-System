@@ -2,7 +2,7 @@ name: D11 Notification integration
 'on':
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'qa/d12-a16-integrated-7890acf']
   workflow_dispatch:
 permissions:
   contents: read
