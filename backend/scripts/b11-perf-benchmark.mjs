@@ -382,7 +382,7 @@ async function main() {
         targetMs: 100,
         warmups,
         samples,
-        validateBody: (b) => Array.isArray(b?.data?.seats) || Array.isArray(b?.seats),
+        validateBody: (b) => Array.isArray(b?.data) && b.data.length >= 1,
       }),
     ];
 
