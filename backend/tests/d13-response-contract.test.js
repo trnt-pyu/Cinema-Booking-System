@@ -2,6 +2,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {load,dump} from 'js-yaml';
 import request from 'supertest';
+import {TEST_JWT_SECRET} from './helpers/auth-token.js';
 import {paymentHistoryResponse} from '../src/modules/payment/payment-history-contract.js';
 import {createApp} from '../src/app.js';
 import {toAdminProductDto} from '../src/modules/product/product.service.js';
@@ -133,6 +134,7 @@ describe('D13 Role B review: actual middleware and catalog DTOs',()=>{
   const adminOperations=[['get',productPath,productPath],['post',productPath,productPath],['patch',productPath+'/{id}',productPath+'/'+productId],['delete',productPath+'/{id}',productPath+'/'+productId]];
   it.each(adminOperations)('%s admin product returns documented 429 before auth',async(method,path,url)=>{
     const app=createApp({securityOptions:{api:{limit:1,windowMs:60000}}});
+    app.locals.jwtSecret=TEST_JWT_SECRET;
     expect((await request(app).get(productPath)).status).toBe(401);
     const response=await request(app)[method](url);
     expect(response.status).toBe(429);
