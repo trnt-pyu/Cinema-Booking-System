@@ -9,6 +9,12 @@ import {
   filterNonOverlappingOccurrences,
   validateRefreshOptions,
 } from '../scripts/b12-refresh-schedule.mjs';
+import {
+  DEMO_ACCOUNTS_SPEC,
+  validateProvisioningEnv,
+  provisionDemoAccounts,
+} from '../scripts/b12-provision-demo-accounts.mjs';
+import { createPasswordHasher, BCRYPT_HASH_PREFIX } from '../src/modules/auth/password.js';
 
 const require = createRequire(import.meta.url);
 const {
@@ -146,5 +152,91 @@ describe('B-12 controlled schedule refresh', () => {
     expect(result.toInsert.map((s) => s.id)).toEqual(['cand-clean-after', 'cand-other-room']);
     expect(result.skippedExisting).toBe(1);
     expect(result.skippedOverlap).toBe(1);
+  });
+});
+
+describe('B-12 opt-in A-16 demo account provisioning', () => {
+  const validPasswords = {
+    B12_DEMO_ADMIN_PASSWORD: 'DemoAdmin1234',
+    B12_DEMO_MANAGER_SG_PASSWORD: 'DemoManagerSg1',
+    B12_DEMO_MANAGER_HN_PASSWORD: 'DemoManagerHn1',
+    B12_DEMO_STAFF_SG_PASSWORD: 'DemoStaffSg12',
+    B12_DEMO_STAFF_HN_PASSWORD: 'DemoStaffHn12',
+    B12_DEMO_CUSTOMER_PASSWORD: 'DemoCustomer1',
+  };
+  const validEnv = {
+    NODE_ENV: 'development',
+    B12_DEMO_ACCOUNTS_ENABLE: '1',
+    DATABASE_URL: 'postgres://d12_core_runtime:local@db:5432/cinema_dev',
+    AUTH_PASSWORD_PEPPER: 'a'.repeat(64),
+    AUTH_PASSWORD_HASH_READ: 'dual',
+    AUTH_PASSWORD_HASH_WRITE: 'bcrypt',
+    ...validPasswords,
+  };
+
+  it('defines 6 synthetic .invalid accounts across all 4 roles with distinct two-cinema scopes', () => {
+    expect(DEMO_ACCOUNTS_SPEC).toHaveLength(6);
+    const roles = new Set(DEMO_ACCOUNTS_SPEC.map((a) => a.role));
+    expect([...roles].sort()).toEqual(['admin', 'customer', 'manager', 'staff']);
+    for (const acc of DEMO_ACCOUNTS_SPEC) {
+      expect(acc.email).toMatch(/@cinenova-demo\.example\.invalid$/);
+    }
+    const mgrSg = DEMO_ACCOUNTS_SPEC.find((a) => a.key === 'manager_sg');
+    const mgrHn = DEMO_ACCOUNTS_SPEC.find((a) => a.key === 'manager_hn');
+    expect(mgrSg.cinemaIds.length).toBeGreaterThanOrEqual(1);
+    expect(mgrHn.cinemaIds.length).toBeGreaterThanOrEqual(1);
+    expect(mgrSg.cinemaIds.some((id) => mgrHn.cinemaIds.includes(id))).toBe(false);
+  });
+
+  it('rejects production, missing opt-in flag, non-local DB, weak passwords, and invalid A-16 hash configs', () => {
+    expect(() => validateProvisioningEnv({ ...validEnv, NODE_ENV: 'production' })).toThrow();
+    expect(() => validateProvisioningEnv({ ...validEnv, B12_DEMO_ACCOUNTS_ENABLE: '0' })).toThrow();
+    expect(() => validateProvisioningEnv({ ...validEnv, DATABASE_URL: 'postgres://u:p@prod.example.invalid:5432/cinema' })).toThrow();
+    expect(() => validateProvisioningEnv({ ...validEnv, B12_DEMO_ADMIN_PASSWORD: 'short' })).toThrow();
+    expect(() => validateProvisioningEnv({ ...validEnv, AUTH_PASSWORD_HASH_READ: 'legacy', AUTH_PASSWORD_HASH_WRITE: 'bcrypt' })).toThrow();
+    expect(() => validateProvisioningEnv({ ...validEnv, AUTH_PASSWORD_PEPPER: 'too-short' })).toThrow();
+  });
+
+  it('hashes provisioned passwords via A-16 bcrypt-hmac-sha384$v1$ and never leaks secrets in summary', async () => {
+    const insertedUsers = [];
+    const insertedAssignments = [];
+    const mockTrx = (table) => ({
+      insert(row) {
+        return {
+          onConflict() {
+            return {
+              ignore() {
+                if (table === 'users') insertedUsers.push(row);
+                if (table === 'staff_assignments') insertedAssignments.push(row);
+                return { returning: async () => [{ id: row.id || 'assign-1' }] };
+              },
+            };
+          },
+        };
+      },
+    });
+    const mockDb = { transaction: async (fn) => fn(mockTrx) };
+
+    const validated = validateProvisioningEnv(validEnv);
+    const summary = await provisionDemoAccounts(mockDb, validated);
+
+    expect(summary).toEqual({
+      createdUsers: 6,
+      existingUsers: 0,
+      createdAssignments: 5,
+      existingAssignments: 0,
+    });
+    const summaryText = JSON.stringify(summary);
+    for (const pw of Object.values(validPasswords)) {
+      expect(summaryText).not.toContain(pw);
+    }
+    expect(insertedUsers).toHaveLength(6);
+    expect(insertedAssignments).toHaveLength(5);
+
+    const hasher = createPasswordHasher(validated.hashSettings);
+    const adminRow = insertedUsers.find((u) => u.role === 'admin');
+    expect(adminRow.password_hash.startsWith(BCRYPT_HASH_PREFIX)).toBe(true);
+    expect(await hasher.verify(validPasswords.B12_DEMO_ADMIN_PASSWORD, adminRow.password_hash)).toBe(true);
+    expect(adminRow.email_verified).toBe(true);
   });
 });
