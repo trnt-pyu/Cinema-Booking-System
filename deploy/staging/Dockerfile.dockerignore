@@ -1,6 +1,7 @@
 # Staging-specific root context. Independent of the development context and A16 root ignore.
 **
 !backend/
+backend/**
 !backend/package.json
 !backend/package-lock.json
 !backend/knexfile.cjs
@@ -9,6 +10,7 @@
 !backend/db/
 !backend/db/**
 !frontend/
+frontend/**
 !frontend/package.json
 !frontend/package-lock.json
 !frontend/index.html
@@ -20,12 +22,16 @@
 !frontend/public/
 !frontend/public/**
 !shared/
+shared/**
 !shared/validation/
 !shared/validation/**
 !docs/
+docs/**
 !docs/openapi.yaml
 !deploy/
+deploy/**
 !deploy/staging/
+deploy/staging/**
 !deploy/staging/Dockerfile
 !deploy/staging/config.mjs
 !deploy/staging/bundle-check.mjs
@@ -33,6 +39,7 @@
 !deploy/staging/db-maintenance.mjs
 !deploy/staging/prepare-docs.mjs
 !deploy/staging/swagger-deps/
+deploy/staging/swagger-deps/**
 !deploy/staging/swagger-deps/package.json
 !deploy/staging/swagger-deps/package-lock.json
 !deploy/staging/swagger-index.html
