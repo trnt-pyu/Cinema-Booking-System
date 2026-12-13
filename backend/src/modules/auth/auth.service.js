@@ -286,14 +286,16 @@ export function createAuthService(database, options = {}) {
 
   // Serialize replacements and verification on the user row before touching tokens.
   async function answerExistingAccount({ email, passwordHash }, { requestId } = {}) {
-    let sendNotice = false;
+    let noticeEmail = null;
     let delivery = null;
     try {
       await database.transaction(async (trx) => {
         const user = await trx('users').where({ email }).forUpdate().first('id', 'email_verified', 'role', 'password_hash', 'updated_at', 'authorization_version');
         if (!user) return;
         if (user.email_verified) {
-          sendNotice = true; // sent after the row lock is released, so SMTP latency never holds it
+          // Derive notice identity from the persisted account, not the registration credential payload.
+          const recipient = await trx('users').where({ id: user.id }).first('email');
+          noticeEmail = recipient?.email ?? null; // send only after releasing the row lock
           return;
         }
         // Public sign-up must never touch credentials of an admin-created Staff/Manager/Admin account.
@@ -329,10 +331,10 @@ export function createAuthService(database, options = {}) {
       if (error?.code === 'NOTIFICATION_UNAVAILABLE') return { error: 'NOTIFICATION_UNAVAILABLE' };
       throw error;
     }
-    const noticeEventId = sendNotice ? takeNoticeSlot(email) : null;
+    const noticeEventId = noticeEmail ? takeNoticeSlot(noticeEmail) : null;
     if (noticeEventId) {
       try {
-        await track(sendAccountExistsNotice ? call(sendAccountExistsNotice, { email, eventId: noticeEventId }, requestId) : undefined);
+        await track(sendAccountExistsNotice ? call(sendAccountExistsNotice, { email: noticeEmail, eventId: noticeEventId }, requestId) : undefined);
       } catch (error) {
         options.onDeliveryFailure?.(error);
         return { error: 'NOTIFICATION_UNAVAILABLE' };

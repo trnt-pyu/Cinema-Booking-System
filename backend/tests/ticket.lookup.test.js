@@ -62,5 +62,24 @@ describe('D-06 – Ticket Lookup public API contract', () => {
     expect(serverError.body.error.code).toBe('INTERNAL_SERVER_ERROR');
     expect(serverError.body.error.details).toBeNull();
   });
+  it('bounds unauthenticated lookup traffic before service access across both POST routes', async () => {
+    const limitedApp = createApp({ securityOptions: { lookupIngress: { limit: 2 } } });
+    let accesses = 0;
+    limitedApp.set('ticketLookupService', {
+      request: async () => { accesses++; return { lookupId: '11111111-1111-4111-8111-111111111111' }; },
+      verify: async () => { accesses++; return { tickets: [] }; },
+    });
+    expect((await request(limitedApp).post('/api/v1/tickets/lookup/request').send({})).status).toBe(202);
+    expect((await request(limitedApp).post('/api/v1/tickets/lookup/verify').send({})).status).toBe(200);
+    for (const route of ['request', 'verify']) {
+      const response = await request(limitedApp).post('/api/v1/tickets/lookup/' + route).send({});
+      expect(response.status).toBe(429);
+      expect(response.body.error.code).toBe('RATE_LIMITED');
+      expect(response.headers['retry-after']).toBeTruthy();
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['referrer-policy']).toBe('no-referrer');
+    }
+    expect(accesses).toBe(2);
+  });
   // D-07 check-in authorization is covered by ticket.checkin.test.js.
 });
