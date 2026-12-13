@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readRestrictedMailpit, runPublicAuthQa } from '../scripts/d11-public-auth-qa.mjs';
+import { authCorrelationComplete, readRestrictedMailpit, runPublicAuthQa } from '../scripts/d11-public-auth-qa.mjs';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -56,5 +56,22 @@ describe('D12 public Auth QA harness', () => {
       .rejects.toMatchObject({ message: 'Public Auth QA failed', code: 'PA01_MAILPIT' });
     expect(compose).toHaveBeenCalledWith('exec', '-T', 'backend', 'node', '-e',
       expect.any(String), 'http://mailpit:8025/api/v1/messages');
+  });
+});
+
+describe('signed Auth correlation evidence across receiver lifetimes', () => {
+  const ids = ['01234567-89ab-4def-8123-0123456789ab','01234567-89ab-4def-8123-0123456789ac'];
+  const route = '/internal/v1/notifications/send-verification';
+  const expected = ids.map(id => ({ id, route }));
+  const line = (id, overrides = {}) => JSON.stringify({ event: 'http_request', parentReqId: id,
+    method: 'POST', statusCode: 202, route, aborted: false, ...overrides });
+  it('requires pre-restart and post-restart completed signed request evidence', () => {
+    expect(authCorrelationComplete(line(ids[0]), expected)).toBe(false);
+    expect(authCorrelationComplete(line(ids[1]), expected)).toBe(false);
+    expect(authCorrelationComplete(line(ids[0])+'\n'+line(ids[1]), expected)).toBe(true);
+  });
+  it.each([{ statusCode: 401 }, { aborted: true }, { route: '/api/v1/ready' }, { method: 'GET' },
+    { event: 'notification_smtp_accepted' }, { parentReqId: undefined }])('rejects non-matching evidence %j', overrides => {
+    expect(authCorrelationComplete(line(ids[0])+'\n'+line(ids[1], overrides), expected)).toBe(false);
   });
 });
