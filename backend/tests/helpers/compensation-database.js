@@ -9,7 +9,7 @@ export function compensationDatabase({ user, tokens = [] } = {}) {
     const query = {
       where(key, operator, value) {
         if (typeof key === 'object') filters.push((row) => Object.entries(key).every(([k, v]) => row[k] === v));
-        else filters.push((row) => operator === '>' && row[key] > value);
+        else filters.push((row) => operator === '>' ? row[key] > value : operator === '<' && row[key] < value);
         return this;
       },
       whereIn(key, values) { filters.push((row) => values.includes(row[key])); return this; },
@@ -25,7 +25,7 @@ export function compensationDatabase({ user, tokens = [] } = {}) {
           state.users.push(row);
           return { returning: async () => [{ ...row }] };
         }
-        const row = { id: `token-${++tokenSequence}`, used: false, ...values };
+        const row = { id: `token-${++tokenSequence}`, used: false, failed_attempts: 0, ...values };
         state.tokens.push(row);
         return { returning: async () => [{ id: row.id }] };
       },

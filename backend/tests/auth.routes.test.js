@@ -101,7 +101,7 @@ describe('authentication API contract', () => {
     vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
     const sendMail = vi.fn().mockRejectedValue(new Error('SMTP unavailable'));
     vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
-    const tokens = [{ id: 'old-token', user_id: 'user-1', used: false, code_hash: 'original-code' }];
+    const tokens = [{ id: 'old-token', user_id: 'user-1', used: false, code_hash: 'original-code', failed_attempts: 0, expires_at: new Date(Date.now() + 60_000) }];
     const { database, state } = compensationDatabase({ user: { id: 'user-1', email: 'customer@example.com', email_verified: verified }, tokens });
     const response = await request(createApp({ database })).post('/api/v1/auth/register')
       .send({ email: 'customer@example.com', password: 'Password1' });

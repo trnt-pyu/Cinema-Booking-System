@@ -7,7 +7,7 @@ const options = { verificationCodePepper: 'test-pepper' };
 const input = (password) => ({ email, password });
 const failure = () => new Error('known non-delivery');
 const existing = (role = 'customer') => ({ id: 'user-1', email, role, email_verified: false });
-const oldToken = () => ({ id: 'old', user_id: 'user-1', used: false, code_hash: 'old-hash', created_at: new Date(), expires_at: new Date(Date.now() + 60_000) });
+const oldToken = () => ({ id: 'old', user_id: 'user-1', used: false, code_hash: 'old-hash', failed_attempts: 0, created_at: new Date(), expires_at: new Date(Date.now() + 60_000) });
 function controlledDelivery() {
   const calls = [];
   const send = vi.fn(() => new Promise((resolve, reject) => calls.push({ resolve, reject })));

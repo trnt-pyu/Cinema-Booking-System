@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { TextEncoder } from 'node:util';
 import { SignJWT } from 'jose';
 import { createPasswordHasher, PasswordConfigError } from './password.js';
+import { rememberKnownUnsent, compensateExistingVerification, compensatePrivilegedResend } from './verification-rollback.js';
 import { ACCESS_TOKEN_TTL_SECONDS, isUserJwtSecretConfigured, JWT_AUDIENCE, JWT_ISSUER } from '../../config/auth.js';
 
 const REFRESH_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -181,9 +182,7 @@ export function createAuthService(database, options = {}) {
   // user holds. shortcut: per process; a second instance does not see it. Entries expire with their code.
   const knownUnsent = new Map();
   function markUnsent(delivery) {
-    const now = Date.now();
-    for (const [id, entry] of knownUnsent) if (entry.expiresAt <= now) knownUnsent.delete(id);
-    knownUnsent.set(delivery.tokenId, { fresh: Boolean(delivery.fresh), passwordHash: delivery.passwordHash, restore: delivery.restore, expiresAt: delivery.expiresAt.getTime() });
+    rememberKnownUnsent(knownUnsent, delivery);
   }
 
   // Compensation acts only while the account is still exactly what this request left: an Admin update (role, authorization
@@ -201,42 +200,7 @@ export function createAuthService(database, options = {}) {
   // product of an earlier replacement that is already a known non-delivery (A failed first and found itself superseded), keep
   // walking back through it to the state before it, so A-then-B and B-then-A both end at the original account and its delivered code.
   async function undoExistingAccountReplacement(delivery) {
-    const { newPasswordHash } = delivery.restore;
-    await database.transaction(async (trx) => {
-      const user = await trx('users').where({ id: delivery.userId }).forUpdate().first(...COMPENSATION_COLUMNS);
-      if (!user) return;
-      const live = await trx('email_verification_tokens').where({ id: delivery.tokenId, used: false }).first('id');
-      if (!live) return;
-      if (!sameAccount(user, delivery.account) || user.password_hash !== newPasswordHash) {
-        await voidOwnCode(trx, delivery);
-        return;
-      }
-      let { previousPasswordHash, previousUpdatedAt, retiredTokenIds } = delivery.restore;
-      const neverSent = [delivery.tokenId];
-      for (let walked = true; walked;) {
-        walked = false;
-        for (const id of retiredTokenIds) {
-          const earlier = knownUnsent.get(id)?.restore;
-          if (earlier && earlier.newPasswordHash === previousPasswordHash) {
-            ({ previousPasswordHash, previousUpdatedAt } = earlier);
-            retiredTokenIds = [...retiredTokenIds.filter((other) => other !== id), ...earlier.retiredTokenIds];
-            neverSent.push(id);
-            walked = true;
-            break;
-          }
-        }
-      }
-      await trx('users').where({ id: user.id }).update({ password_hash: previousPasswordHash, updated_at: previousUpdatedAt });
-      await trx('email_verification_tokens').whereIn('id', neverSent).delete();
-      const reusable = retiredTokenIds.filter((id) => !knownUnsent.has(id));
-      if (reusable.length) {
-        await trx('email_verification_tokens').whereIn('id', reusable).update({ used: false });
-        return;
-      }
-      const leftBehind = retiredTokenIds.map((id) => knownUnsent.get(id)).some((entry) => entry?.fresh && entry.passwordHash === previousPasswordHash);
-      const liveCodes = await trx('email_verification_tokens').where({ user_id: user.id, used: false }).count({ count: '*' }).first();
-      if (leftBehind && !user.email_verified && Number(liveCodes?.count || 0) === 0) await trx('users').where({ id: user.id }).delete();
-    });
+    await compensateExistingVerification(database, delivery, knownUnsent);
   }
 
   // Known non-delivery of a fresh registration: remove the never-reachable account, but only under the user lock and only while
@@ -260,16 +224,7 @@ export function createAuthService(database, options = {}) {
   // become usable again, otherwise the Admin would lose a working code to an outage. Our code is voided, not deleted, so the
   // failed attempt still counts toward the quota.
   async function undoStaffResend(delivery) {
-    await database.transaction(async (trx) => {
-      const user = await trx('users').where({ id: delivery.userId }).forUpdate().first(...COMPENSATION_COLUMNS);
-      if (!user) return;
-      const live = await trx('email_verification_tokens').where({ id: delivery.tokenId, used: false }).first('id');
-      if (!live) return;
-      await voidOwnCode(trx, delivery);
-      if (!sameAccount(user, delivery.account) || user.email_verified) return;
-      const reusable = delivery.resend.retiredTokenIds.filter((id) => !knownUnsent.has(id));
-      if (reusable.length) await trx('email_verification_tokens').whereIn('id', reusable).where('expires_at', '>', new Date()).update({ used: false });
-    });
+    await compensatePrivilegedResend(database, delivery, knownUnsent);
   }
 
   // After commit. A known failure compensates under the user lock; an unconfirmed one leaves everything (it may have been
