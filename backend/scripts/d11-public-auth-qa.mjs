@@ -52,18 +52,21 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
   async function messages(to) {
     return ((await getMail('messages')).messages || []).filter(m => m.To?.some(a => a.Address === to));
   }
-  async function waitFor(read, predicate, label) {
-    for (let i = 0; i < 60; i += 1) {
+  async function waitFor(read, predicate, label, failureCode = 'WAIT_TIMEOUT') {
+    for (let i = 0; i < 140; i += 1) {
       const value = await read();
       if (predicate(value)) return value;
       await sleep(250);
     }
+    failure = failureCode;
     throw Error(label);
   }
   async function mail(to, prefix, count = 1) {
     const rows = await waitFor(() => messages(to), a => a.filter(m => m.Subject?.startsWith(prefix)).length >= count, 'Expected mail did not arrive');
     const selected = rows.filter(m => m.Subject?.startsWith(prefix));
+    failure = 'MAIL_DUPLICATE';
     assert.equal(selected.length, count, 'Duplicate email');
+    failure = 'CHECK_FAILED';
     return getMail('message/' + encodeURIComponent(selected[0].ID));
   }
   const user = async to => (await admin.query('SELECT id,email_verified,password_hash FROM users WHERE email=$1', [to])).rows[0];
@@ -73,7 +76,9 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
   }
   function receipt(eventId) {
     assert.ok(uuid.test(eventId));
+    failure = 'RECEIPT';
     assert.equal(notificationSql("SELECT status FROM notification_receipts WHERE source='core-service' AND event_id='"+eventId+"';"), 'sent');
+    failure = 'CHECK_FAILED';
   }
   function otp(message) {
     const match = message.Text?.match(/Mã xác minh của bạn: (\d{6})/u);
@@ -110,25 +115,44 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
     checkpoint = 'PA04'; // reset during receiver outage
     // Real receiver outage on an already verified account: reset remains neutral and
     // ambiguous delivery keeps the committed token; never retry blindly.
+    // Count fixed structured event names only. Do not print or persist container logs.
+    const resetFailureCount = () => compose('logs','--no-color','--no-log-prefix','backend')
+      .split('\n').filter(line => {
+        try { return JSON.parse(line).event === 'password_reset_delivery_failed'; } catch { return false; }
+      }).length;
+    const failuresBefore = resetFailureCount();
+    failure = 'STOP_RECEIVER';
     compose('stop','--timeout','45','notification-service');
+    failure = 'CHECK_FAILED';
     const failed = await post('/auth/forgot-password',{email},202);
     const missing = await post('/auth/forgot-password',{email:address()},202);
     assert.deepEqual(failed.body,missing.body);
     const pending = await live('password_reset_tokens', verifiedUser.id);
     assert.equal(pending.length,1,'Ambiguous reset must preserve committed token');
-    await sleep(1000);
+    // The HTTP response is deliberately returned before the background REST send settles.
+    // Keep the receiver down until the actual caller logs a failure; a fixed delay races startup.
+    await waitFor(resetFailureCount, count => count > failuresBefore, 'Expected outage delivery failure', 'OUTAGE_NOT_SETTLED');
+    failure = 'OUTAGE_TOKEN';
+    assert.equal((await live('password_reset_tokens', verifiedUser.id)).filter(row => row.id === pending[0].id).length,1);
+    failure = 'CHECK_FAILED';
     assert.equal((await messages(email)).length,4,'Unexpected email during receiver outage');
     assert.equal(notificationSql("SELECT count(*) FROM notification_receipts WHERE event_id='"+pending[0].id+"';"),'0');
     checkpoint = 'PA05'; // receiver restart / reset delivery
+    failure = 'RESTART_RECEIVER';
     compose('up','-d','--wait','--wait-timeout','120','notification-service');
+    failure = 'FIXTURE_COOLDOWN';
     // Advance only synthetic fixture timestamps to cross the reset cooldown, not real time or production data.
-    await admin.query("UPDATE password_reset_tokens SET created_at=now()-interval '61 seconds' WHERE id=$1",[pending[0].id]);
+    const aged = await admin.query("UPDATE password_reset_tokens SET created_at=now()-interval '65 seconds' WHERE id=$1 AND used=false",[pending[0].id]);
+    assert.equal(aged.rowCount,1,'Only the isolated pending reset may be aged');
+    failure = 'CHECK_FAILED';
     const reset = await post('/auth/forgot-password',{email},202);
     ids.push(reset.id);
     const resetMail = await mail(email,'Đặt lại mật khẩu');
+    failure = 'RESET_LINK';
     const token = resetMail.Text?.match(/#token=([A-Za-z0-9_-]{43})/)?.[1];
     assert.ok(token && resetMail.Text.includes(origin+'/reset-password#token='+token),'Trusted reset URL');
-    const resetRows = await waitFor(() => live('password_reset_tokens',verifiedUser.id), a => a.length===1&&a[0].id!==pending[0].id,'Reset settlement');
+    failure = 'CHECK_FAILED';
+    const resetRows = await waitFor(() => live('password_reset_tokens',verifiedUser.id), a => a.length===1&&a[0].id!==pending[0].id,'Reset settlement','RESET_NOT_SETTLED');
     receipt(resetRows[0].id);
     checkpoint = 'PA06'; // reset redemption / login
     await post('/auth/reset-password',{token,password:newPassword},200);
