@@ -6,7 +6,7 @@ services:
     environment:
       DATABASE_URL: ${D12_CORE_DATABASE_URL:?Set provisioned Core runtime database URL}
       D12_RUNTIME_ROLE: d12_core_runtime
-      AUTH_VERIFICATION_PEPPER: ${AUTH_VERIFICATION_PEPPER:-}
+      AUTH_VERIFICATION_PEPPER: ${AUTH_VERIFICATION_PEPPER:?Set dedicated Core OTP and reset pepper}
       C10_PAYMENT_OWNERSHIP_ENABLED: 'true'
       DB_STATEMENT_TIMEOUT_MS: ${DB_STATEMENT_TIMEOUT_MS:-10000}
     command: ["node", "src/server.js"]
