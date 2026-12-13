@@ -138,6 +138,30 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       }
     });
 
+    it('throws PAGINATION_LIMIT_EXCEEDED instead of silently truncating when showtimes exceed 20 pages (>2000 records)', async () => {
+      const fetchMock = vi.fn().mockImplementation(async (url) => {
+        const parsed = new URL(String(url), 'http://localhost');
+        const page = Number(parsed.searchParams.get('page'));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [{ id: `st-p${page}` }],
+            pagination: { page, limit: 100, total: 2100, totalPages: 21 },
+          }),
+        };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        await expect(getShowtimes({ movieId: '11111111-1111-4111-8111-111111111111' })).rejects.toMatchObject({
+          code: 'PAGINATION_LIMIT_EXCEEDED',
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(20);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('fetches cinema list for filtering', async () => {
       const cinemas = await getCinemas();
       expect(Array.isArray(cinemas)).toBe(true);

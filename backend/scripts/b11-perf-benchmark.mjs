@@ -10,9 +10,10 @@ import { createDatabase } from '../src/config/db.js';
 import { createApp } from '../src/app.js';
 
 export function resolveBenchmarkJwtSecret(candidate) {
-  return isUserJwtSecretConfigured(candidate)
-    ? candidate
-    : 'b11-ephemeral-benchmark-jwt-secret-32-chars';
+  if (!isUserJwtSecretConfigured(candidate)) {
+    throw new Error('AUTH_JWT_SECRET must be configured (>= 32 bytes) to run B-11 benchmark.');
+  }
+  return candidate;
 }
 
 export function assertSafeBenchmarkDatabaseUrl(connectionString, env = process.env) {
@@ -184,7 +185,7 @@ async function ensureBenchmarkFixtures(db) {
     await db('cinemas').insert({ id: cinemaId, name: 'B11 Benchmark Cinema', address: 'HCMC' });
     created.cinemaIds.push(cinemaId);
     const roomId = randomUUID();
-    await db('rooms').insert({ id: roomId, cinema_id: cinemaId, name: 'B11 Hall 1', total_seats: 10 });
+    await db('rooms').insert({ id: roomId, cinema_id: cinemaId, name: 'B11 Hall 1' });
     created.roomIds.push(roomId);
     room = { id: roomId, cinema_id: cinemaId };
   }

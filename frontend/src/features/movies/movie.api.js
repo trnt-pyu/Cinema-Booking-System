@@ -431,10 +431,17 @@ export async function getShowtimes(params = {}) {
       if (body.data.length === 0 || !Number.isFinite(totalPages) || page >= totalPages) {
         break;
       }
+      if (page === MAX_SHOWTIME_PAGES && totalPages > MAX_SHOWTIME_PAGES) {
+        const limitErr = new Error(
+          `Showtimes exceeded maximum pagination limit (${MAX_SHOWTIME_PAGES} pages / ${MAX_SHOWTIME_PAGES * SHOWTIME_PAGE_LIMIT} records)`,
+        );
+        limitErr.code = 'PAGINATION_LIMIT_EXCEEDED';
+        throw limitErr;
+      }
     }
     return { ...(lastBody || {}), data: Array.from(collected.values()) };
   } catch (err) {
-    if (!isMockEnabled()) throw err;
+    if (err?.code === 'PAGINATION_LIMIT_EXCEEDED' || !isMockEnabled()) throw err;
     let list = [...FALLBACK_SHOWTIMES];
     if (params.movieId) {
       list = list.filter((s) => s.movieId === params.movieId);

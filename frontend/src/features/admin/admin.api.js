@@ -213,6 +213,13 @@ export async function getAdminShowtimes(filters = {}) {
       if (body.data.length === 0 || !Number.isFinite(totalPages) || page >= totalPages) {
         break;
       }
+      if (page === MAX_SHOWTIME_PAGES && totalPages > MAX_SHOWTIME_PAGES) {
+        const limitErr = new Error(
+          `Showtimes exceeded maximum pagination limit (${MAX_SHOWTIME_PAGES} pages / ${MAX_SHOWTIME_PAGES * SHOWTIME_PAGE_LIMIT} records)`,
+        );
+        limitErr.code = 'PAGINATION_LIMIT_EXCEEDED';
+        throw limitErr;
+      }
     }
     return Array.from(collected.values());
   }
@@ -221,7 +228,7 @@ export async function getAdminShowtimes(filters = {}) {
     const lists = await Promise.all(['draft', 'on_sale', 'started', 'completed'].map(load));
     return lists.flat();
   } catch (error) {
-    if (!USE_MOCK) throw error;
+    if (error?.code === 'PAGINATION_LIMIT_EXCEEDED' || !USE_MOCK) throw error;
     let list = [...localShowtimes];
     if (filters.movieId) list = list.filter((s) => s.movieId === filters.movieId);
     if (filters.cinemaId) list = list.filter((s) => s.cinemaId === filters.cinemaId);

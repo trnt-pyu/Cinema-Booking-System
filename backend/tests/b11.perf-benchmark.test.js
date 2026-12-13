@@ -114,12 +114,12 @@ describe('b11-perf-benchmark.mjs safety, JWT, and EXPLAIN helpers (TDD fix pass)
     expect(result.statusFailures[0].reason).toBe('INVALID_RESPONSE_SHAPE');
   });
 
-  it('falls back to a >=32-byte ephemeral secret when env AUTH_JWT_SECRET is shorter than 32 bytes', () => {
-    const resolved = resolveBenchmarkJwtSecret('test-only-jwt-secret-for-role-b');
-    expect(isUserJwtSecretConfigured(resolved)).toBe(true);
-    expect(Buffer.byteLength(resolved, 'utf8')).toBeGreaterThanOrEqual(32);
+  it('rejects missing or <32-byte env AUTH_JWT_SECRET instead of using a hardcoded fallback', () => {
+    expect(() => resolveBenchmarkJwtSecret(undefined)).toThrow(/32 bytes/i);
+    expect(() => resolveBenchmarkJwtSecret('test-only-jwt-secret-for-role-b')).toThrow(/32 bytes/i);
 
     const valid = 'valid-jwt-secret-that-is-at-least-32-bytes-long';
+    expect(isUserJwtSecretConfigured(valid)).toBe(true);
     expect(resolveBenchmarkJwtSecret(valid)).toBe(valid);
   });
 });

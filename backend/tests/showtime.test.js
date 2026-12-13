@@ -730,6 +730,9 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
   it('uses UTC+7 boundaries in ShowtimeRepository.findMany and rejects invalid date direct calls', async () => {
     const rangeCalls = [];
     const chain = {
+      clone() { return this; },
+      count() { return this; },
+      first() { return Promise.resolve({ count: '0' }); },
       join() { return this; },
       select() { return this; },
       where(col, op, val) {
@@ -738,6 +741,8 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
       },
       andWhere(col, op, val) { rangeCalls.push([col, op, val]); return this; },
       orderBy() { return this; },
+      offset() { return this; },
+      limit() { return this; },
       then(resolve) { return Promise.resolve([]).then(resolve); },
     };
     const repo = new ShowtimeRepository(() => chain);

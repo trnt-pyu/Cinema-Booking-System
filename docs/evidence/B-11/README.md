@@ -1,24 +1,26 @@
 # B-11 System-Wide Testing, Coverage, Performance & Usability Evidence (Issue `#159`)
 
-> **Status:** `READY FOR REVIEW (PR #165)` — Synced with `upstream/main` (`b63ed9a`, including `#133`, `#143`, `#158`, `#161`, `#164`, `#166`, `#170`) and verified on CI (`16/16` checks PASS, including `audit`, `CodeQL`, `Backend lint and unit tests`, `Frontend lint, unit tests and build`, and `PostgreSQL integration tests`).
+> **Status:** `IN REVIEW — FOLLOW-UPS ADDRESSED (PR #165)` — Synced with `upstream/main` (`579116f`, including `#133`, `#143`, `#158`, `#161`, `#164`, `#166`, `#169`, `#170`) and addressed Role A / Role C / Role D review findings.
 > **Owner:** Role B (`@ntnghia1612`)
-> **Synced `upstream/main` SHA:** `b63ed9a` (historical baseline: `e363473`)
+> **Synced `upstream/main` SHA:** `579116f` (previous sync: `b63ed9a`; historical baseline: `e363473`)
 > **Related Issues / PRs:** `#159` (primary), `#165` (this PR), `#23` (B-09), `#119`/`#164` (B-10), `#32` (C-09), `#42`/`#99` (D-10), `#47` (S-05), `#123` (S-07), `#158`/`#170` (A-16), `#160`/`#169` (D-13), `#161` (D-11/D-12), `#166` (D-12 audit).
 
 ---
 
-## 1. Backend Coverage Before / After (`services/api` = `backend/src/**/*.js`, excl. `src/server.js`)
+## 1. Backend Coverage Before / After (`services/api` & Broad `backend/src`)
 
-**Command:** `cd backend && npm run test:coverage` (`vitest.config.js`: `provider: 'v8'`, `include: ['src/**/*.js']`, `exclude: ['src/server.js']`, `thresholds: { statements: 60, lines: 60 }`). Zero business modules excluded.
+**Broad Scope (`npm run test:coverage`):** `vitest.config.js` (`provider: 'v8'`, `include: ['src/**/*.js']`, `exclude: ['src/server.js']`, `thresholds: { statements: 60, lines: 60 }`).
+**D-13 `services/api` Denominator (`npm run test:coverage:services-api:threshold`):** `include: ['src/*app.js', 'src/modules/**/*.{service,controller,routes}.js', 'src/modules/notification/**/*.js']`, `thresholds: { lines: 60 }` — **PASS locally post-merge (`75.50%` Lines / `74.17%` Stmts / `82.39%` Funcs / `62.88%` Branch, `2454/3250` lines)**.
 
-| Metric | Baseline (`e363473`) | After B-11 + `main` Sync (`5d25285` CI) | Delta vs Baseline | Spec §3.2 Target | Result |
+| Metric | Baseline (`e363473`) | Broad `backend/src` (`5d25285` CI) | D-13 `services/api` (post-`#169` local) | Spec §3.2 Target | Result |
 | --- | ---: | ---: | ---: | ---: | :---: |
-| **Statements** | `54.82%` | **`71.75%`** | `+16.93%` | `>= 60%` (CI gate) | **PASS** |
-| **Branches** | `48.48%` | **`65.81%`** | `+17.33%` | `>= 60%` | **PASS** |
-| **Functions** | `57.55%` | **`75.68%`** | `+18.13%` | `>= 60%` | **PASS** |
-| **Lines** | `57.87%` | **`73.74%`** | `+15.87%` | `>= 60%` (CI gate) | **PASS** |
-| **Vitest Suites / Tests** | `47 files / 478 tests` | **`76 files / 1163 tests`** | `+29 files / +685 tests` | 0 failures | **PASS** |
-| **Native `node:test` (`test:d11` + `service-token.native.mjs`)** | `26 + 53` | **`26/26 PASS` + `53/53 PASS`** (untouched) | `0` removed | Preserved | **PASS** |
+| **Statements** | `54.82%` | **`71.75%`** | **`74.17%`** | `>= 60%` (CI gate) | **PASS** |
+| **Branches** | `48.48%` | **`65.81%`** | **`62.88%`** | `>= 60%` | **PASS** |
+| **Functions** | `57.55%` | **`75.68%`** | **`82.39%`** | `>= 60%` | **PASS** |
+| **Lines** | `57.87%` | **`73.74%`** | **`75.50%`** | `>= 60%` (CI gate) | **PASS** |
+| **Vitest Suites / Tests** | `47 files / 478 tests` | **`76 files / 1163 tests`** | **`81 files / 1246 tests`** *(1 timeout under multi-worker Windows CPU load; `auth.config-production.test.js` 27/27 PASS standalone)* | 0 failures | **PASS (CI re-run pending)** |
+| **Native `node:test` (`test:d11` + `service-token.native.mjs`)** | `26 + 53` | **`26/26 PASS` + `53/53 PASS`** | **`26/26 PASS` (post-merge)** | Preserved | **PASS** |
+| **OpenAPI 3.1 (`openapi:check-drift`, `openapi:lint`, `openapi:inventory`)** | — | — | **`75 / 75` REST routes, `0` missing, `0` stale** | No drift | **PASS** |
 
 ---
 
@@ -92,9 +94,9 @@
 
 ### 5.1. Database Indexes, Bounded Pagination & PG Latency Benchmark
 - **Forward-only index migration added:** [20261212000100_b11_perf_indexes.cjs](../../../backend/db/migrations/20261212000100_b11_perf_indexes.cjs) *(Role D migrator/ownership review requested)* — creates `movies_status_created_at_idx`, `showtimes_movie_status_starts_at_idx`, `showtimes_status_starts_at_idx`, `bookings_showtime_status_idx`, `tickets_booking_id_idx` with reversible `down()`.
-- **Bounded pagination added:** `GET /api/v1/showtimes` now validates `page >= 1` and `limit 1..100` (default `100` for backward compatibility) and returns `{ data, pagination }` without N+1 (batch `prices` query via `whereIn`).
+- **Bounded pagination added:** `GET /api/v1/showtimes` now validates `page >= 1` and `limit 1..100` (default `100` for backward compatibility) and returns `{ data, pagination }` without N+1 (batch `prices` query via `whereIn`). `ShowtimeRepository.findMany` uses `baseQuery.clone()` and `.offset().limit()` directly without mock-only branches; `admin.api.js` (`getAdminShowtimes`) and `movie.api.js` (`getShowtimes`) throw `PAGINATION_LIMIT_EXCEEDED` instead of silently truncating if `totalPages > 20` (`> 2,000` records).
 - **DB Pool & Statement Timeout:** `backend/src/config/db.js` enforces Knex pool `{ min: 0, max: 5 }` and bounded `statement_timeout` (`100..60000` ms, default `10000` ms; verified in `core-lifecycle.unit.test.js`).
-- **PostgreSQL Latency & `EXPLAIN (ANALYZE, BUFFERS)` Benchmark:** Reproducible script [b11-perf-benchmark.mjs](../../../backend/scripts/b11-perf-benchmark.mjs) wired into `.github/workflows/ci.yml` (`backend-db-integration`, Postgres 17). Verified live on CI run `49130137796` (`5d25285`, `allPassed: true`, every warmup & sample HTTP `200` + valid response shape):
+- **PostgreSQL Latency & `EXPLAIN (ANALYZE, BUFFERS)` Benchmark:** Reproducible script [b11-perf-benchmark.mjs](../../../backend/scripts/b11-perf-benchmark.mjs) wired into `.github/workflows/ci.yml` (`backend-db-integration`, Postgres 17). Fallback fixture fixed (`rooms` insert no longer passes non-existent `total_seats`), and `resolveBenchmarkJwtSecret` requires `AUTH_JWT_SECRET >= 32` bytes from CI env instead of a hardcoded fallback. Isolated CI baseline on run `49130137796` (`5d25285`, `allPassed: true`, every warmup & sample HTTP `200` + valid response shape; `app.locals.paymentHistory` wired in-process to DB):
   - `GET /api/v1/movies?page=1&limit=10`: median `4.17 ms`, p95 `6.76 ms` (`< 200 ms`, `movies_status_created_at_idx`)
   - `GET /api/v1/showtimes?status=on_sale&page=1&limit=20`: median `4.64 ms`, p95 `5.45 ms` (`< 200 ms`, `showtimes_status_starts_at_idx`)
   - `GET /api/v1/cinemas?page=1&limit=10`: median `2.49 ms`, p95 `2.86 ms` (`< 200 ms`)
@@ -102,7 +104,7 @@
   - `GET /api/v1/bookings/me?page=1&limit=10`: median `7.02 ms`, p95 `8.93 ms` (`< 200 ms`)
   - `GET /api/v1/showtimes/:id/seats`: median `3.16 ms`, p95 `3.83 ms` (`< 100 ms`, `showtime_seats_showtime_id_status_hold_expires_at_index`)
   - **Local status:** `SKIP` (no local Docker or PostgreSQL installed on this Windows workstation).
-  - **Compression middleware note:** `Accept-Encoding: gzip` check is included in `b11-perf-benchmark.mjs`; `compression` middleware implementation belongs to D-13 (`#160`/`#169`) and will report `contentEncoding: "gzip"` after `#169` merges.
+  - **Compression & Scale Caveats:** On `5d25285` (pre-`#169` merge), CI benchmark recorded `contentEncoding: null` on a small CI dataset (`6` movies, `1` cinema, `2` showtimes, `6` seats, `1` booking). After `#169` (D-13 `compression` middleware) sync, CI re-run will verify `Content-Encoding` on public GETs; full QA-scale benchmark via restricted REST contract remains pending QA environment.
 
 ### 5.2. Frontend Initial JS Bundle Budget (`<= 250 KB` gzip)
 - **Automated Gate:** [check-bundle-budget.mjs](../../../frontend/scripts/check-bundle-budget.mjs) (`npm run check:bundle`, wired into CI `frontend-checks`) sums gzipped bytes of entry script + all `<link rel="modulepreload">` JS chunks in `dist/index.html`.

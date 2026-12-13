@@ -27,14 +27,8 @@ export class ShowtimeRepository {
         .andWhere('showtimes.starts_at', '<', dayBounds.nextStartIso);
     }
 
-    let total;
-    const dataQuery = typeof baseQuery.clone === 'function' ? baseQuery.clone() : baseQuery;
-    if (typeof baseQuery.clone === 'function') {
-      const countResult = await baseQuery.clone().count({ count: 'showtimes.id' }).first();
-      total = Number(countResult?.count || 0);
-    }
-
-    dataQuery
+    const countQuery = baseQuery.clone().count({ count: 'showtimes.id' }).first();
+    const dataQuery = baseQuery.clone()
       .select(
         'showtimes.*',
         'movies.title as movie_title',
@@ -43,12 +37,12 @@ export class ShowtimeRepository {
         'cinemas.name as cinema_name',
       )
       .orderBy('showtimes.starts_at', 'asc')
-      .orderBy('showtimes.id', 'asc');
-    if (typeof dataQuery.offset === 'function' && typeof dataQuery.limit === 'function') {
-      dataQuery.offset((page - 1) * limit).limit(limit);
-    }
-    const rows = await dataQuery;
-    if (total === undefined) total = rows.length;
+      .orderBy('showtimes.id', 'asc')
+      .offset((page - 1) * limit)
+      .limit(limit);
+
+    const [countResult, rows] = await Promise.all([countQuery, dataQuery]);
+    const total = Number(countResult?.count || 0);
 
     const showtimeIds = rows.map((r) => r.id);
     let prices = [];

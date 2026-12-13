@@ -165,6 +165,30 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       }
     });
 
+    it('throws PAGINATION_LIMIT_EXCEEDED instead of returning truncated data when showtimes exceed 20 pages (>2000 records)', async () => {
+      const fetchMock = vi.fn().mockImplementation(async (url) => {
+        const parsed = new URL(String(url), 'http://localhost');
+        const page = Number(parsed.searchParams.get('page'));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [{ id: `st-p${page}` }],
+            pagination: { page, limit: 100, total: 2100, totalPages: 21 },
+          }),
+        };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        await expect(getAdminShowtimes({ status: 'on_sale' })).rejects.toMatchObject({
+          code: 'PAGINATION_LIMIT_EXCEEDED',
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(20);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('detects schedule conflict 409 SHOWTIME_OVERLAP on overlapping showtime', async () => {
       // Suất showtime-001 bắt đầu 2026-11-20T10:00:00+07:00 tại room-01
       // Thử tạo một suất khác tại room-01 lúc 10:30 (trùng)
