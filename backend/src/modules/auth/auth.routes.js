@@ -20,9 +20,9 @@ function mailSenders(notifications) {
     };
   }
   return {
-    sendVerificationCode: ({ email, code, expiresAt, eventId }) => notifications.sendVerificationCode({ email, code, expiresAt, eventId }),
-    sendAccountExistsNotice: ({ email, eventId }) => notifications.sendAccountExistsNotice({ email, eventId }),
-    sendPasswordReset: ({ email, token, expiresAt, eventId }) => notifications.sendPasswordReset({ email, token, expiresAt, eventId }),
+    sendVerificationCode: ({ email, code, expiresAt, eventId }, context) => notifications.sendVerificationCode({ email, code, expiresAt, eventId }, context),
+    sendAccountExistsNotice: ({ email, eventId }, context) => notifications.sendAccountExistsNotice({ email, eventId }, context),
+    sendPasswordReset: ({ email, token, expiresAt, eventId }, context) => notifications.sendPasswordReset({ email, token, expiresAt, eventId }, context),
   };
 }
 

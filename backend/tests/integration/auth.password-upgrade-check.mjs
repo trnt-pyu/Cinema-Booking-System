@@ -61,7 +61,8 @@ test('A-16 #158 parallel correct logins change the hash in exactly one row updat
   const results = await Promise.all(Array.from({ length: 6 }, () => modernService.login({ email: address, password })));
   db.removeListener('query-response', listener);
   assert.ok(results.every((result) => result.accessToken), JSON.stringify(results));
-  assert.equal(changed.length, 6, 'each login attempted the compare-and-set');
+  // How many logins still saw the scrypt hash (and so attempted the write) depends on scheduling; the invariant is the sum.
+  assert.ok(changed.length >= 1 && changed.length <= 6, 'at least the first login attempted the compare-and-set');
   assert.equal(changed.reduce((sum, count) => sum + count, 0), 1, 'only one of them changed a row');
   assert.ok((await hashOf(address)).startsWith(BCRYPT_HASH_PREFIX));
   assert.ok((await modernService.login({ email: address, password })).accessToken);

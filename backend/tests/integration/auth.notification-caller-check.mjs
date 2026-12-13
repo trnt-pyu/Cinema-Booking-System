@@ -24,12 +24,13 @@ let behaviour = () => ({ status: 202 });
 async function fetchImpl(url, init) {
   const path = new URL(url).pathname;
   const eventId = init.headers['X-Internal-Event-Id'];
-  const call = { path, eventId, body: JSON.parse(init.body) };
+  const call = { path, eventId, body: JSON.parse(init.body), requestId: init.headers['X-Request-Id'] };
   calls.push(call);
   // Post-commit: whatever the call refers to must already be durable and visible to another connection.
   if (path.endsWith('send-verification')) call.tokenRow = await db('email_verification_tokens').where({ id: eventId }).first();
   if (path.endsWith('send-password-reset')) call.resetRow = await db('password_reset_tokens').where({ id: eventId }).first();
-  const { status, delayMs } = behaviour(call);
+  const { status, delayMs, gate } = behaviour(call);
+  if (gate) await gate;
   if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
   return new Response(status === 202 ? JSON.stringify({ accepted: true }) : '{}', { status, headers: { 'content-type': 'application/json' } });
 }
@@ -174,4 +175,77 @@ test('privileged resend: only unverified non-customer accounts, 3 codes per wind
   const customer = address();
   const [cust] = await db('users').insert({ email: customer, password_hash: 'x', role: 'customer', email_verified: false }).returning('id');
   assert.deepEqual(await service.resendStaffVerification({ userId: cust.id }), { error: 'NOT_FOUND' });
+});
+
+// Role D review (#170): compensation runs under the user lock and never undoes what a concurrent request took over.
+const until = async (predicate) => { for (let i = 0; i < 200 && !predicate(); i += 1) await new Promise((resolve) => setTimeout(resolve, 25)); assert.ok(predicate(), 'timed out'); };
+const hashOfUser = async (email) => (await db('users').where({ email }).first('password_hash'))?.password_hash;
+const liveTokens = (userId) => db('email_verification_tokens').where({ user_id: userId, used: false });
+
+test('concurrent re-registration takes the account over; the first request failing later does not delete it', async () => {
+  const email = address();
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let n = 0;
+  behaviour = () => (n++ === 0 ? { status: 400, gate } : { status: 202 }); // A fails (known) only after B has replaced the account
+  const first = request(app).post('/api/v1/auth/register').send({ email, password: 'First1Password-a16' }).then((response) => response);
+  await until(() => calls.length === 1);
+  assert.equal((await request(app).post('/api/v1/auth/register').send({ email, password: 'Second1Password-a16' })).status, 202);
+  const takenOverHash = await hashOfUser(email);
+  release();
+  assert.equal((await first).status, 202);
+  const user = await db('users').where({ email }).first('id', 'password_hash');
+  assert.ok(user, 'the replaced account was not deleted');
+  assert.equal(user.password_hash, takenOverHash, 'the replacement password was not rolled back');
+  const live = await liveTokens(user.id);
+  assert.equal(live.length, 1);
+  assert.equal(live[0].id, calls[1].eventId, 'only the replacement code is live');
+});
+
+test('concurrent re-registration that fails (known) restores the first request, which then succeeds', async () => {
+  const email = address();
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let n = 0;
+  behaviour = () => (n++ === 0 ? { status: 202, gate } : { status: 400 });
+  const first = request(app).post('/api/v1/auth/register').send({ email, password: 'First1Password-a16' }).then((response) => response);
+  await until(() => calls.length === 1);
+  const before = await hashOfUser(email);
+  assert.equal((await request(app).post('/api/v1/auth/register').send({ email, password: 'Second1Password-a16' })).status, 202);
+  assert.equal(await hashOfUser(email), before, 'the failed replacement was undone');
+  release();
+  assert.equal((await first).status, 202);
+  const user = await db('users').where({ email }).first('id');
+  const live = await liveTokens(user.id);
+  assert.equal(live.length, 1, 'the first code is live again');
+  assert.equal(live[0].id, calls[0].eventId);
+  assert.equal((await db('email_verification_tokens').where({ user_id: user.id })).length, 1, 'the never-sent replacement code is gone');
+});
+
+test('an unconfirmed (503) or conflicting (409) outcome after a replacement restores nothing and deletes nothing', async () => {
+  for (const status of [503, 409]) {
+    const email = address();
+    behaviour = () => ({ status: 202 });
+    await request(app).post('/api/v1/auth/register').send({ email, password: 'First1Password-a16' });
+    const before = await hashOfUser(email);
+    behaviour = () => ({ status });
+    assert.equal((await request(app).post('/api/v1/auth/register').send({ email, password: 'Second1Password-a16' })).status, 202);
+    const user = await db('users').where({ email }).first('id', 'password_hash');
+    assert.notEqual(user.password_hash, before, `${status}: the replacement stays, the mail may have been sent`);
+    assert.equal((await liveTokens(user.id)).length, 1, `${status}: the possibly-delivered code stays live`);
+  }
+  // A fresh registration with a 409 keeps the account too.
+  const email = address();
+  behaviour = () => ({ status: 409 });
+  await request(app).post('/api/v1/auth/register').send({ email, password: 'First1Password-a16' });
+  assert.ok(await db('users').where({ email }).first(), '409 is not a known non-delivery');
+});
+
+test('Request ID of the inbound request reaches the signed Notification call, and drain() covers the compensation', async () => {
+  const email = address();
+  behaviour = () => ({ status: 400 });
+  await request(app).post('/api/v1/auth/register').set('X-Request-Id', randomUUID()).send({ email, password: strong });
+  assert.match(calls[0].requestId, UUID_V4, 'a server-generated UUIDv4 correlation ID is sent');
+  await app.locals.authService.drain();
+  assert.equal(await db('users').where({ email }).first(), undefined);
 });

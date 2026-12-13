@@ -114,7 +114,7 @@ describe('requestPasswordReset (#109)', () => {
       const response = await request(app).post('/api/v1/auth/forgot-password').send({ email: 'a@example.com' });
       expect(response.status).toBe(202);
       await app.locals.authService.drain();
-      expect(sendPasswordReset).toHaveBeenCalledWith(expect.objectContaining({ email: 'a@example.com', eventId: 'token-1', expiresAt: expect.any(Date), token: expect.any(String) }));
+      expect(sendPasswordReset).toHaveBeenCalledWith(expect.objectContaining({ email: 'a@example.com', eventId: 'token-1', expiresAt: expect.any(Date), token: expect.any(String) }), { requestId: expect.any(String) });
       expect(sendMail).not.toHaveBeenCalled();
     } finally { transport.mockRestore(); }
   });
@@ -494,7 +494,7 @@ describe('password reset routes (#109)', () => {
 
     expect(first.status).toBe(202);
     expect(second.body).toEqual(first.body);
-    expect(requestPasswordReset).toHaveBeenNthCalledWith(1, { email: 'a@example.com' });
+    expect(requestPasswordReset).toHaveBeenNthCalledWith(1, { email: 'a@example.com' }, { requestId: expect.any(String) });
     expect(JSON.stringify(first.body)).not.toMatch(/userId|token|exist/i);
     expect(first.headers['cache-control']).toBe('no-store');
   });

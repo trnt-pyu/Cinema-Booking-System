@@ -1,5 +1,6 @@
 import { clearRefreshCookie, readRefreshCookie, setRefreshCookie } from './auth.cookie.js';
 import { validationDetails } from '../../utils/validation.js';
+import { outboundRequestIdHeaders } from '../../config/security-logger.js';
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -40,7 +41,7 @@ export function createAuthController(authService) {
     async register(req, res) {
       const result = registerSchema.safeParse(req.body);
       if (!result.success) return sendValidationError(res, result.error);
-      const output = await authService.register(result.data);
+      const output = await authService.register(result.data, { requestId: outboundRequestIdHeaders(req)['X-Request-Id'] });
       if (sendServiceError(res, output.error)) return;
       // Same response whether or not the email already has an account (#110).
       return res.status(202).json({
@@ -62,7 +63,7 @@ export function createAuthController(authService) {
     async forgotPassword(req, res) {
       const result = forgotPasswordSchema.safeParse(req.body);
       if (!result.success) return sendValidationError(res, result.error);
-      const output = await authService.requestPasswordReset(result.data);
+      const output = await authService.requestPasswordReset(result.data, { requestId: outboundRequestIdHeaders(req)['X-Request-Id'] });
       if (sendServiceError(res, output.error)) return;
       return res.status(202).json({
         data: { message: 'If the address can be used, an email with the next steps has been sent.' },

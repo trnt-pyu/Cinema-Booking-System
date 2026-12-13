@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth.middleware.js';
 import { getAuthService } from '../auth/auth.routes.js';
+import { outboundRequestIdHeaders } from '../../config/security-logger.js';
 import { createStaffSchema, listQuerySchema, patchSchema, updateSchema, userIdSchema } from './user.schema.js';
 
 export const adminUserRouter = Router();
@@ -38,7 +39,7 @@ adminUserRouter.get('/admin/users', async (req, res) => {
 adminUserRouter.post('/admin/users', async (req, res) => {
   const parsed = createStaffSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu không hợp lệ.', details: parsed.error.issues.map((issue) => ({ field: issue.path.join('.'), message: issue.message })) } });
-  const result = await databaseOperation(() => getAuthService(req).createStaff(parsed.data));
+  const result = await databaseOperation(() => getAuthService(req).createStaff(parsed.data, { requestId: outboundRequestIdHeaders(req)['X-Request-Id'] }));
   if (result.error) {
     const status = result.error === 'CONFLICT' ? 409 : result.error === 'INVALID_CINEMA' ? 400 : 503;
     return res.status(status).json({ error: { code: result.error === 'INVALID_CINEMA' ? 'VALIDATION_ERROR' : result.error, message: result.error === 'CONFLICT' ? 'Email đã được đăng ký.' : result.error === 'INVALID_CINEMA' ? 'Rạp không tồn tại.' : result.error === 'AUTH_NOT_CONFIGURED' ? 'Authentication service is not configured' : 'Không thể gửi email xác thực.', details: null } });
@@ -51,7 +52,7 @@ adminUserRouter.post('/admin/users/:id/resend-verification', async (req, res) =>
   if (!userIdSchema.safeParse(req.params.id).success) {
     return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu không hợp lệ.', details: [{ field: 'id', message: 'UUID không hợp lệ.' }] } });
   }
-  const result = await databaseOperation(() => getAuthService(req).resendStaffVerification({ userId: req.params.id.toLowerCase() }));
+  const result = await databaseOperation(() => getAuthService(req).resendStaffVerification({ userId: req.params.id.toLowerCase() }, { requestId: outboundRequestIdHeaders(req)['X-Request-Id'] }));
   if (result.error === 'RATE_LIMITED') {
     res.set('Retry-After', '900');
     return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Đã gửi quá nhiều mã, vui lòng thử lại sau.', details: null } });
