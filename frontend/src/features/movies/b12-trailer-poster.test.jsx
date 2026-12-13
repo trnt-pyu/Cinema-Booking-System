@@ -24,6 +24,8 @@ describe('B-12 self-authored posters & safe YouTube trailer embed', () => {
       const svg = readFileSync(file, 'utf8');
       expect(svg).toContain('viewBox="0 0 300 450"');
       expect(svg).not.toMatch(/<script|onload|onerror|javascript:/i);
+      // Corner rating/format badges are overlaid by MovieCard/MovieDetailPage; SVGs must not duplicate them
+      expect(svg).not.toMatch(/\by="26"/);
     }
   });
 

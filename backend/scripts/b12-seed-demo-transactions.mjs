@@ -10,10 +10,17 @@ import { fileURLToPath } from 'node:url';
 import { DEMO_ACCOUNTS_SPEC } from './b12-provision-demo-accounts.mjs';
 
 const require = createRequire(import.meta.url);
-const { B12_CINEMAS, deterministicUuid } = require('../db/b12-dataset.cjs');
+const {
+  B12_CINEMAS,
+  deterministicUuid,
+  safeCliError,
+  formatSafeCliError,
+} = require('../db/b12-dataset.cjs');
 
 const ALLOWED_LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', 'backend', 'payment-service', 'mailpit']);
 const CINEMA_BY_CODE = Object.fromEntries(B12_CINEMAS.map((c) => [c.code, c.id]));
+const MANAGER_SG_CINEMAS = new Set([CINEMA_BY_CODE.SG, CINEMA_BY_CODE.TD]);
+const MANAGER_HN_CINEMAS = new Set([CINEMA_BY_CODE.HN]);
 const MANUAL_TICKET_CODE_RE = new RegExp(`\\b${['ctm', 'v1'].join('_')}_[0-9a-f]{32}\\b`);
 
 export function extractManualTicketCodeFromText(text) {
@@ -27,17 +34,17 @@ function parseLocalBaseUrl(raw, fallback, label) {
   try {
     parsed = new URL(raw || fallback);
   } catch {
-    throw new Error(`Invalid ${label} URL`);
+    throw safeCliError(`Invalid ${label} URL`);
   }
   if (!['http:', 'https:'].includes(parsed.protocol) || !ALLOWED_LOCAL_HOSTS.has(parsed.hostname)) {
-    throw new Error(`${label} must target an isolated local/Compose host`);
+    throw safeCliError(`${label} must target an isolated local/Compose host`);
   }
   return parsed.origin;
 }
 
 export function validateTransactionRunnerEnv(env = process.env) {
   if (env.NODE_ENV === 'production' || env.B12_DEMO_TRANSACTIONS_ENABLE !== '1') {
-    throw new Error('Explicit non-production opt-in (B12_DEMO_TRANSACTIONS_ENABLE=1) required');
+    throw safeCliError('Explicit non-production opt-in (B12_DEMO_TRANSACTIONS_ENABLE=1) required');
   }
   const coreBaseUrl = parseLocalBaseUrl(env.CORE_BASE_URL, 'http://127.0.0.1:3000', 'CORE_BASE_URL');
   const paymentBaseUrl = parseLocalBaseUrl(env.PAYMENT_BASE_URL, 'http://127.0.0.1:3001', 'PAYMENT_BASE_URL');
@@ -50,7 +57,7 @@ export function validateTransactionRunnerEnv(env = process.env) {
   for (const spec of DEMO_ACCOUNTS_SPEC) {
     const val = env[spec.envVar];
     if (typeof val !== 'string' || val.length < 10) {
-      throw new Error(`Missing out-of-Git demo password env var ${spec.envVar}`);
+      throw safeCliError(`Missing out-of-Git demo password env var ${spec.envVar}`);
     }
     passwords.set(spec.key, val);
   }
@@ -58,26 +65,137 @@ export function validateTransactionRunnerEnv(env = process.env) {
   return { coreBaseUrl, paymentBaseUrl, mailpitBaseUrl, frontendOrigin, passwords };
 }
 
-export function selectDemoSeatsForShowtime(seats = [], preferredType = 'standard') {
-  const byId = new Map(seats.map((s) => [s.seatId, s]));
-  const isAvailablePriced = (s) =>
-    s && s.status === 'available' && typeof s.amountVnd === 'number' && Number.isInteger(s.amountVnd) && s.amountVnd >= 0;
+function seatSortKey(seat) {
+  const row = String(seat.rowLabel || '');
+  const num = String(seat.seatNumber ?? '').padStart(4, '0');
+  return `${row}:${num}:${seat.seatId}`;
+}
+
+function seatLabel(seat) {
+  return `${seat.rowLabel ?? ''}${seat.seatNumber ?? ''}`;
+}
+
+function isPricedSeat(seat) {
+  return Boolean(
+    seat
+    && typeof seat.amountVnd === 'number'
+    && Number.isInteger(seat.amountVnd)
+    && seat.amountVnd >= 0,
+  );
+}
+
+export function selectDemoSeatsForShowtime(
+  seats = [],
+  preferredType = 'standard',
+  { slotIndex = 0, requireAvailable = true } = {},
+) {
+  const ordered = [...seats].sort((a, b) => seatSortKey(a).localeCompare(seatSortKey(b)));
+  const byId = new Map(ordered.map((s) => [s.seatId, s]));
+  const eligible = (s) => isPricedSeat(s) && (!requireAvailable || s.status === 'available');
 
   if (preferredType === 'couple') {
-    for (const s of seats) {
-      if (s.seatType !== 'couple' || !isAvailablePriced(s) || !s.couplePairId) continue;
+    const pairs = [];
+    const seen = new Set();
+    for (const s of ordered) {
+      if (seen.has(s.seatId) || s.seatType !== 'couple' || !eligible(s) || !s.couplePairId) continue;
       const partner = byId.get(s.couplePairId);
-      if (partner && partner.seatType === 'couple' && partner.couplePairId === s.seatId && isAvailablePriced(partner)) {
-        return [s.seatId, partner.seatId];
+      if (partner && partner.seatType === 'couple' && partner.couplePairId === s.seatId && eligible(partner)) {
+        seen.add(s.seatId);
+        seen.add(partner.seatId);
+        pairs.push([s.seatId, partner.seatId]);
       }
+    }
+    if (pairs[slotIndex]) return pairs[slotIndex];
+    if (pairs[0]) return pairs[0];
+  }
+
+  const singles = ordered.filter((s) => s.seatType === preferredType && eligible(s) && !s.couplePairId);
+  if (singles[slotIndex]) return [singles[slotIndex].seatId];
+  if (singles[0]) return [singles[0].seatId];
+
+  const fallbacks = ordered.filter((s) => s.seatType !== 'couple' && eligible(s));
+  if (fallbacks[slotIndex]) return [fallbacks[slotIndex].seatId];
+  return fallbacks[0] ? [fallbacks[0].seatId] : [];
+}
+
+export function reconcileReportSnapshots({
+  label,
+  beforeRevenue,
+  afterRevenue,
+  beforeOccupancy,
+  afterOccupancy,
+  expectedDelta,
+  minExpectedTotals = null,
+  allowedCinemaIds = null,
+}) {
+  const beforeRev = beforeRevenue?.summary || {};
+  const afterRev = afterRevenue?.summary || {};
+  const beforeOcc = beforeOccupancy?.summary || {};
+  const afterOcc = afterOccupancy?.summary || {};
+
+  assert.equal(
+    Number(afterRev.totalRevenueVnd || 0),
+    Number(beforeRev.totalRevenueVnd || 0) + expectedDelta.revenueVnd,
+    `${label} revenue delta mismatch`,
+  );
+  assert.equal(
+    Number(afterRev.ticketsSold || 0),
+    Number(beforeRev.ticketsSold || 0) + expectedDelta.ticketsSold,
+    `${label} ticketsSold delta mismatch`,
+  );
+  assert.equal(
+    Number(afterRev.confirmedBookings || 0),
+    Number(beforeRev.confirmedBookings || 0) + expectedDelta.confirmedBookings,
+    `${label} confirmedBookings delta mismatch`,
+  );
+
+  const totalSeats = Number(afterOcc.totalSeats || 0);
+  const bookedSeats = Number(afterOcc.bookedSeats || 0);
+  assert.ok(totalSeats > 0, `${label} occupancy totalSeats must be positive`);
+  assert.equal(
+    bookedSeats,
+    Number(beforeOcc.bookedSeats || 0) + expectedDelta.ticketsSold,
+    `${label} occupancy bookedSeats delta mismatch`,
+  );
+  const expectedRate = Number(((bookedSeats / totalSeats) * 100).toFixed(2));
+  assert.equal(
+    Number(afterOcc.occupancyRatePercent),
+    expectedRate,
+    `${label} occupancyRatePercent mismatch`,
+  );
+
+  if (minExpectedTotals) {
+    assert.ok(
+      Number(afterRev.totalRevenueVnd || 0) >= minExpectedTotals.revenueVnd,
+      `${label} total revenue below confirmed plan total`,
+    );
+    assert.ok(
+      Number(afterRev.ticketsSold || 0) >= minExpectedTotals.ticketsSold,
+      `${label} total ticketsSold below confirmed plan total`,
+    );
+    assert.ok(
+      Number(afterRev.confirmedBookings || 0) >= minExpectedTotals.confirmedBookings,
+      `${label} confirmedBookings below confirmed plan total`,
+    );
+  }
+
+  if (allowedCinemaIds) {
+    for (const row of afterRevenue?.byCinema || []) {
+      assert.ok(allowedCinemaIds.has(row.cinemaId), `${label} revenue leaked cinema ${row.cinemaId}`);
+    }
+    for (const row of afterOccupancy?.byCinema || []) {
+      assert.ok(allowedCinemaIds.has(row.cinemaId), `${label} occupancy leaked cinema ${row.cinemaId}`);
     }
   }
 
-  const single = seats.find((s) => s.seatType === preferredType && isAvailablePriced(s) && !s.couplePairId);
-  if (single) return [single.seatId];
-
-  const fallback = seats.find((s) => s.seatType !== 'couple' && isAvailablePriced(s));
-  return fallback ? [fallback.seatId] : [];
+  return {
+    totalRevenueVnd: Number(afterRev.totalRevenueVnd || 0),
+    ticketsSold: Number(afterRev.ticketsSold || 0),
+    confirmedBookings: Number(afterRev.confirmedBookings || 0),
+    totalSeats,
+    bookedSeats,
+    occupancyRatePercent: Number(afterOcc.occupancyRatePercent || 0),
+  };
 }
 
 async function apiJson(url, options = {}) {
@@ -92,7 +210,18 @@ async function apiJson(url, options = {}) {
   } catch {
     body = null;
   }
-  return { status: res.status, ok: res.ok, body };
+  return { status: res.status, ok: res.ok, body, headers: res.headers };
+}
+
+async function apiJsonWithRateLimitRetry(url, options = {}, maxRetries = 1) {
+  let res = await apiJson(url, options);
+  for (let attempt = 0; attempt < maxRetries && res.status === 429; attempt += 1) {
+    const retryAfterSec = Number(res.headers?.get?.('retry-after') || 5);
+    const waitMs = Math.min(Math.max(Number.isFinite(retryAfterSec) ? retryAfterSec : 5, 1), 65) * 1000;
+    await sleep(waitMs);
+    res = await apiJson(url, options);
+  }
+  return res;
 }
 
 async function loginRole(coreBaseUrl, frontendOrigin, key, password) {
@@ -127,6 +256,90 @@ async function fetchTicketCodeFromMailpit(mailpitBaseUrl, referenceCode) {
   return null;
 }
 
+async function fetchReportPair(coreBaseUrl, token) {
+  const [revenueRes, occupancyRes] = await Promise.all([
+    apiJson(`${coreBaseUrl}/api/v1/reports/revenue`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+    apiJson(`${coreBaseUrl}/api/v1/reports/occupancy`, {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+  ]);
+  assert.equal(revenueRes.status, 200, 'Failed to read revenue report');
+  assert.equal(occupancyRes.status, 200, 'Failed to read occupancy report');
+  return { revenue: revenueRes.body?.data, occupancy: occupancyRes.body?.data };
+}
+
+async function listAllAdminBookings(coreBaseUrl, adminToken, cinemaId) {
+  const rows = [];
+  for (let page = 1; page <= 10; page += 1) {
+    const qs = new URLSearchParams({
+      limit: '100',
+      page: String(page),
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+      ...(cinemaId ? { cinemaId } : {}),
+    });
+    const res = await apiJson(`${coreBaseUrl}/api/v1/admin/bookings?${qs.toString()}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.equal(res.status, 200, 'Failed to list admin bookings');
+    const batch = res.body?.data || [];
+    rows.push(...batch);
+    const totalPages = Number(res.body?.pagination?.totalPages || 1);
+    if (page >= totalPages || batch.length === 0) break;
+  }
+  return rows;
+}
+
+async function findExistingBookingForRetry(coreBaseUrl, adminToken, item, targetLabels) {
+  const bookings = await listAllAdminBookings(coreBaseUrl, adminToken, item.showtime.cinemaId);
+  const expectedType = item.actor === 'customer' ? 'registered' : 'guest';
+  const expectedKey = [...targetLabels].sort().join(',');
+
+  return bookings.find((b) => {
+    if (b.showtime?.showtimeId !== item.showtime.id) return false;
+    if (b.customer?.type !== expectedType) return false;
+    const labels = (b.seats || []).map((s) => s.label).sort().join(',');
+    return labels === expectedKey;
+  }) || null;
+}
+
+async function assertSeatsAvailable(coreBaseUrl, showtimeId, seatIds, contextLabel) {
+  const seatsRes = await apiJson(`${coreBaseUrl}/api/v1/showtimes/${showtimeId}/seats`);
+  assert.equal(seatsRes.status, 200, `Failed to verify released seats for ${contextLabel}`);
+  const byId = new Map((seatsRes.body?.data || []).map((s) => [s.seatId, s]));
+  for (const seatId of seatIds) {
+    const seat = byId.get(seatId);
+    assert.ok(seat, `Seat ${seatId} missing from showtime seat map (${contextLabel})`);
+    assert.equal(seat.status, 'available', `Expected seat ${seatId} released back to available (${contextLabel})`);
+  }
+}
+
+function addMetrics(bucket, cinemaId, revenueVnd, ticketsSold, confirmedBookings) {
+  bucket.admin.revenueVnd += revenueVnd;
+  bucket.admin.ticketsSold += ticketsSold;
+  bucket.admin.confirmedBookings += confirmedBookings;
+  if (MANAGER_SG_CINEMAS.has(cinemaId)) {
+    bucket.sg.revenueVnd += revenueVnd;
+    bucket.sg.ticketsSold += ticketsSold;
+    bucket.sg.confirmedBookings += confirmedBookings;
+  }
+  if (MANAGER_HN_CINEMAS.has(cinemaId)) {
+    bucket.hn.revenueVnd += revenueVnd;
+    bucket.hn.ticketsSold += ticketsSold;
+    bucket.hn.confirmedBookings += confirmedBookings;
+  }
+}
+
+function createScopedMetrics() {
+  return {
+    admin: { revenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 },
+    sg: { revenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 },
+    hn: { revenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 },
+  };
+}
+
 export async function runDemoTransactions(config) {
   const { coreBaseUrl, paymentBaseUrl, mailpitBaseUrl = null, frontendOrigin, passwords } = config;
   const runTag = process.env.B12_DEMO_TX_RUN_TAG || 'b12-demo-v1';
@@ -142,32 +355,45 @@ export async function runDemoTransactions(config) {
 
   const showtimesRes = await apiJson(`${coreBaseUrl}/api/v1/showtimes?status=on_sale`);
   assert.equal(showtimesRes.status, 200, 'Failed to list on_sale showtimes');
-  const allShowtimes = showtimesRes.body?.data || [];
+  const nowMs = Date.now();
+  const futureShowtimes = (showtimesRes.body?.data || [])
+    .filter((s) => Date.parse(s.startsAt) > nowMs)
+    .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)) || String(a.id).localeCompare(String(b.id)));
 
   const productsRes = await apiJson(`${coreBaseUrl}/api/v1/products`);
   assert.equal(productsRes.status, 200, 'Failed to list active products');
   const activeProducts = productsRes.body?.data || [];
   assert.ok(activeProducts.length >= 2, 'Expected active combos for demo checkout');
 
-  const sgShowtimes = allShowtimes.filter((s) => s.cinemaId === CINEMA_BY_CODE.SG);
-  const hnShowtimes = allShowtimes.filter((s) => s.cinemaId === CINEMA_BY_CODE.HN);
-  const dnShowtimes = allShowtimes.filter((s) => s.cinemaId === CINEMA_BY_CODE.DN);
-  assert.ok(sgShowtimes.length >= 4 && hnShowtimes.length >= 4 && dnShowtimes.length >= 2, 'Insufficient B-12 showtimes across 3 cinemas');
+  const sgShowtimes = futureShowtimes.filter((s) => s.cinemaId === CINEMA_BY_CODE.SG);
+  const hnShowtimes = futureShowtimes.filter((s) => s.cinemaId === CINEMA_BY_CODE.HN);
+  const dnShowtimes = futureShowtimes.filter((s) => s.cinemaId === CINEMA_BY_CODE.DN);
+  assert.ok(sgShowtimes.length >= 4 && hnShowtimes.length >= 4 && dnShowtimes.length >= 2, 'Insufficient future B-12 showtimes across 3 cinemas');
 
-  // 12 deterministic real-API scenarios across 3 cinemas (SG, HN, DN)
+  // Snapshot pre-run Admin + Manager SG + Manager HN reports for exact delta reconciliation
+  const [beforeAdmin, beforeMgrSg, beforeMgrHn] = await Promise.all([
+    fetchReportPair(coreBaseUrl, tokens.admin),
+    fetchReportPair(coreBaseUrl, tokens.manager_sg),
+    fetchReportPair(coreBaseUrl, tokens.manager_hn),
+  ]);
+
+  // 13 deterministic real-API scenarios across 3 cinemas (SG, HN, DN)
+  // Includes confirmed (customer & guest, standard/vip/couple), checked-in, cancelled/refunded,
+  // failed customer payment, and failed guest payment.
   const plan = [
-    { key: 'tx01', showtime: sgShowtimes[0], actor: 'customer', seatType: 'standard', comboIdx: 0, outcome: 'succeeded', postAction: 'none' },
-    { key: 'tx02', showtime: sgShowtimes[1], actor: 'customer', seatType: 'vip', comboIdx: 1, outcome: 'succeeded', postAction: 'checkin_sg' },
-    { key: 'tx03', showtime: sgShowtimes[2], actor: 'customer', seatType: 'couple', comboIdx: 2, outcome: 'succeeded', postAction: 'checkin_sg' },
-    { key: 'tx04', showtime: sgShowtimes[3], actor: 'guest', seatType: 'standard', comboIdx: 3, outcome: 'succeeded', postAction: 'none' },
-    { key: 'tx05', showtime: hnShowtimes[0], actor: 'customer', seatType: 'vip', comboIdx: 0, outcome: 'succeeded', postAction: 'checkin_hn' },
-    { key: 'tx06', showtime: hnShowtimes[1], actor: 'customer', seatType: 'couple', comboIdx: 1, outcome: 'succeeded', postAction: 'none' },
-    { key: 'tx07', showtime: hnShowtimes[2], actor: 'guest', seatType: 'vip', comboIdx: 4, outcome: 'succeeded', postAction: 'none' },
-    { key: 'tx08', showtime: dnShowtimes[0], actor: 'customer', seatType: 'standard', comboIdx: 0, outcome: 'succeeded', postAction: 'none' },
-    { key: 'tx09', showtime: dnShowtimes[1], actor: 'customer', seatType: 'couple', comboIdx: 1, outcome: 'succeeded', postAction: 'none' },
-    { key: 'tx10', showtime: sgShowtimes[0], actor: 'customer', seatType: 'standard', comboIdx: null, outcome: 'succeeded', postAction: 'cancel' },
-    { key: 'tx11', showtime: hnShowtimes[0], actor: 'customer', seatType: 'standard', comboIdx: null, outcome: 'succeeded', postAction: 'cancel' },
-    { key: 'tx12', showtime: hnShowtimes[3], actor: 'customer', seatType: 'standard', comboIdx: null, outcome: 'failed', postAction: 'verify_failed' },
+    { key: 'tx01', showtime: sgShowtimes[0], actor: 'customer', seatType: 'standard', seatSlot: 0, comboIdx: 0, outcome: 'succeeded', postAction: 'none' },
+    { key: 'tx02', showtime: sgShowtimes[1], actor: 'customer', seatType: 'vip', seatSlot: 0, comboIdx: 1, outcome: 'succeeded', postAction: 'checkin_sg' },
+    { key: 'tx03', showtime: sgShowtimes[2], actor: 'customer', seatType: 'couple', seatSlot: 0, comboIdx: 2, outcome: 'succeeded', postAction: 'checkin_sg' },
+    { key: 'tx04', showtime: sgShowtimes[3], actor: 'guest', seatType: 'standard', seatSlot: 0, comboIdx: 3, outcome: 'succeeded', postAction: 'none' },
+    { key: 'tx05', showtime: hnShowtimes[0], actor: 'customer', seatType: 'vip', seatSlot: 0, comboIdx: 0, outcome: 'succeeded', postAction: 'checkin_hn' },
+    { key: 'tx06', showtime: hnShowtimes[1], actor: 'customer', seatType: 'couple', seatSlot: 0, comboIdx: 1, outcome: 'succeeded', postAction: 'none' },
+    { key: 'tx07', showtime: hnShowtimes[2], actor: 'guest', seatType: 'vip', seatSlot: 0, comboIdx: 4, outcome: 'succeeded', postAction: 'none' },
+    { key: 'tx08', showtime: dnShowtimes[0], actor: 'customer', seatType: 'standard', seatSlot: 0, comboIdx: 0, outcome: 'succeeded', postAction: 'none' },
+    { key: 'tx09', showtime: dnShowtimes[1], actor: 'customer', seatType: 'couple', seatSlot: 0, comboIdx: 1, outcome: 'succeeded', postAction: 'none' },
+    { key: 'tx10', showtime: sgShowtimes[0], actor: 'customer', seatType: 'standard', seatSlot: 1, comboIdx: null, outcome: 'succeeded', postAction: 'cancel' },
+    { key: 'tx11', showtime: hnShowtimes[0], actor: 'customer', seatType: 'standard', seatSlot: 1, comboIdx: null, outcome: 'succeeded', postAction: 'cancel' },
+    { key: 'tx12', showtime: hnShowtimes[3], actor: 'customer', seatType: 'standard', seatSlot: 0, comboIdx: null, outcome: 'failed', postAction: 'verify_failed' },
+    { key: 'tx13', showtime: hnShowtimes[3], actor: 'guest', seatType: 'standard', seatSlot: 1, comboIdx: null, outcome: 'failed', postAction: 'verify_failed' },
   ];
 
   const counts = {
@@ -177,47 +403,181 @@ export async function runDemoTransactions(config) {
     checkedInSkippedNoMailpit: 0,
     cancelled: 0,
     failedPayment: 0,
+    failedGuestPayment: 0,
+    reusedOnRetry: 0,
     cinemasCovered: new Set(),
     moviesCovered: new Set(),
+  };
+
+  const expectedDelta = createScopedMetrics();
+  const planConfirmedTotals = createScopedMetrics();
+  const rbacChecks = {
+    managerSgBlockedFromHnRevenue: false,
+    managerSgBlockedFromHnOccupancy: false,
+    managerHnBlockedFromSgRevenue: false,
+    customerBlockedFromAdminReports: false,
+    staffCrossCinemaAttendeesBlocked: false,
+    staffCrossCinemaCheckinBlocked: null,
   };
 
   for (const item of plan) {
     const seatsRes = await apiJson(`${coreBaseUrl}/api/v1/showtimes/${item.showtime.id}/seats`);
     assert.equal(seatsRes.status, 200, `Failed to read seat map for ${item.key}`);
-    const seatIds = selectDemoSeatsForShowtime(seatsRes.body?.data || [], item.seatType);
-    assert.ok(seatIds.length > 0, `No available seats for ${item.key}`);
+    const showtimeSeats = seatsRes.body?.data || [];
+    const seatsById = new Map(showtimeSeats.map((s) => [s.seatId, s]));
 
-    const bookingHeaders = {
-      'Content-Type': 'application/json',
-      'Idempotency-Key': deterministicUuid('b12-tx-booking', `${runTag}:${item.key}`),
-    };
-    const bookingPayload = {
-      showtimeId: item.showtime.id,
-      seatIds,
-      combos: item.comboIdx !== null && activeProducts[item.comboIdx]
-        ? [{ productId: activeProducts[item.comboIdx].productId || activeProducts[item.comboIdx].id, quantity: 1 }]
-        : [],
-    };
-    if (item.actor === 'customer') {
-      bookingHeaders.Authorization = `Bearer ${tokens.customer}`;
-    } else {
-      bookingPayload.guestInfo = {
-        fullName: 'Khách Demo Tổng Hợp',
-        email: `guest-${item.key}@cinenova-demo.example.invalid`,
-        phone: '0901234567',
+    // Deterministic slot selection allows safe idempotent retry under the same B12_DEMO_TX_RUN_TAG
+    let seatIds = selectDemoSeatsForShowtime(showtimeSeats, item.seatType, {
+      slotIndex: item.seatSlot,
+      requireAvailable: false,
+    });
+    assert.ok(seatIds.length > 0, `No priced seats for ${item.key}`);
+
+    const buildBookingRequest = (chosenSeatIds) => {
+      const headers = {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': deterministicUuid('b12-tx-booking', `${runTag}:${item.key}`),
       };
-    }
+      const payload = {
+        showtimeId: item.showtime.id,
+        seatIds: chosenSeatIds,
+        combos: item.comboIdx !== null && activeProducts[item.comboIdx]
+          ? [{ productId: activeProducts[item.comboIdx].productId || activeProducts[item.comboIdx].id, quantity: 1 }]
+          : [],
+      };
+      if (item.actor === 'customer') {
+        headers.Authorization = `Bearer ${tokens.customer}`;
+      } else {
+        payload.guestInfo = {
+          fullName: 'Khách Demo Tổng Hợp',
+          email: `guest-${item.key}@cinenova-demo.example.invalid`,
+          phone: '0901234567',
+        };
+      }
+      return { headers, payload };
+    };
 
-    const created = await apiJson(`${coreBaseUrl}/api/v1/bookings`, {
+    let { headers: bookingHeaders, payload: bookingPayload } = buildBookingRequest(seatIds);
+    let created = await apiJsonWithRateLimitRetry(`${coreBaseUrl}/api/v1/bookings`, {
       method: 'POST',
       headers: bookingHeaders,
       body: JSON.stringify(bookingPayload),
     });
+
+    // If a different earlier runTag sold the deterministic slot, fall back to the next available seat(s)
+    if (created.status === 409 && created.body?.error?.code === 'SEAT_ALREADY_HELD') {
+      seatIds = selectDemoSeatsForShowtime(showtimeSeats, item.seatType, {
+        slotIndex: 0,
+        requireAvailable: true,
+      });
+      assert.ok(seatIds.length > 0, `No available fallback seats for ${item.key}`);
+      ({ headers: bookingHeaders, payload: bookingPayload } = buildBookingRequest(seatIds));
+      created = await apiJsonWithRateLimitRetry(`${coreBaseUrl}/api/v1/bookings`, {
+        method: 'POST',
+        headers: bookingHeaders,
+        body: JSON.stringify(bookingPayload),
+      });
+    }
+
+    // If an interrupted runTag created a pending hold on a fallback seat (because deterministic slot was already sold),
+    // replay with the matching held seat(s) so Core returns the exact existing pending booking without duplicating.
+    if (created.status === 409 && created.body?.error?.code === 'IDEMPOTENCY_CONFLICT') {
+      const heldOnly = showtimeSeats.filter((s) => s.status === 'held');
+      const heldCandidate = selectDemoSeatsForShowtime(heldOnly, item.seatType, {
+        slotIndex: 0,
+        requireAvailable: false,
+      });
+      if (heldCandidate.length > 0) {
+        seatIds = heldCandidate;
+        ({ headers: bookingHeaders, payload: bookingPayload } = buildBookingRequest(seatIds));
+        created = await apiJsonWithRateLimitRetry(`${coreBaseUrl}/api/v1/bookings`, {
+          method: 'POST',
+          headers: bookingHeaders,
+          body: JSON.stringify(bookingPayload),
+        });
+      }
+    }
+
+    counts.total += 1;
+    counts.cinemasCovered.add(item.showtime.cinemaId);
+    counts.moviesCovered.add(item.showtime.movieId);
+
+    // Retry safety: same B12_DEMO_TX_RUN_TAG already finalized this booking
+    if (created.status === 409 && created.body?.error?.code === 'BOOKING_NOT_PENDING') {
+      counts.reusedOnRetry += 1;
+      const targetLabels = seatIds.map((id) => seatLabel(seatsById.get(id)));
+      const existing = await findExistingBookingForRetry(coreBaseUrl, tokens.admin, item, targetLabels);
+      assert.ok(existing, `Could not locate previously finalized booking for ${item.key} on retry`);
+
+      const existingAmount = Number(existing.totalAmountVnd || 0);
+      const existingSeats = Number(existing.seatCount || seatIds.length);
+
+      if (item.outcome === 'failed') {
+        assert.equal(existing.status, 'cancelled', `Retried failed booking ${item.key} must be cancelled`);
+        assert.equal(Number(existing.tickets?.count ?? 0), 0, `Retried failed booking ${item.key} must have 0 tickets`);
+        await assertSeatsAvailable(coreBaseUrl, item.showtime.id, seatIds, `${item.key} retry`);
+        counts.failedPayment += 1;
+        if (item.actor === 'guest') counts.failedGuestPayment += 1;
+        continue;
+      }
+
+      if (item.postAction === 'cancel') {
+        if (existing.status === 'confirmed') {
+          const cancelRes = await apiJson(`${coreBaseUrl}/api/v1/bookings/${existing.bookingId}/cancel`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${tokens.customer}`,
+            },
+            body: JSON.stringify({}),
+          });
+          assert.equal(cancelRes.status, 200, `Cancel booking failed on retry for ${item.key} (HTTP ${cancelRes.status})`);
+          addMetrics(expectedDelta, item.showtime.cinemaId, -existingAmount, -existingSeats, -1);
+        } else {
+          assert.equal(existing.status, 'cancelled', `Retried cancel booking ${item.key} must be cancelled`);
+        }
+        counts.cancelled += 1;
+        continue;
+      }
+
+      assert.equal(existing.status, 'confirmed', `Retried confirmed booking ${item.key} must remain confirmed`);
+      counts.confirmed += 1;
+      addMetrics(planConfirmedTotals, item.showtime.cinemaId, existingAmount, existingSeats, 1);
+
+      if (item.postAction === 'checkin_sg' || item.postAction === 'checkin_hn') {
+        if (Number(existing.tickets?.byStatus?.used ?? 0) >= 1) {
+          counts.checkedIn += 1;
+        } else if (!mailpitBaseUrl) {
+          counts.checkedInSkippedNoMailpit += 1;
+        } else {
+          const ticketCode = await fetchTicketCodeFromMailpit(mailpitBaseUrl, existing.referenceCode);
+          assert.ok(ticketCode, `Issued ticket email missing in Mailpit on retry for ${item.key}`);
+          const staffToken = item.postAction === 'checkin_sg' ? tokens.staff_sg : tokens.staff_hn;
+          const checkinRes = await apiJson(`${coreBaseUrl}/api/v1/tickets/check-in`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${staffToken}`,
+            },
+            body: JSON.stringify({ ticketCode }),
+          });
+          assert.ok(
+            checkinRes.status === 200 || (checkinRes.status === 409 && checkinRes.body?.error?.code === 'TICKET_ALREADY_CHECKED_IN'),
+            `Staff check-in failed on retry for ${item.key} (HTTP ${checkinRes.status})`,
+          );
+          counts.checkedIn += 1;
+        }
+      }
+      continue;
+    }
+
     assert.ok([200, 201].includes(created.status), `Create booking failed for ${item.key} (HTTP ${created.status})`);
     const booking = created.body?.data;
     assert.ok(booking?.bookingId || booking?.id, `Missing bookingId for ${item.key}`);
     const bookingId = booking.bookingId || booking.id;
     const referenceCode = booking.referenceCode;
+    const totalAmountVnd = Number(booking.totalAmountVnd || 0);
+    const seatCount = Number(booking.seatCount || seatIds.length);
 
     const paymentHeaders = {
       'Content-Type': 'application/json',
@@ -241,18 +601,29 @@ export async function runDemoTransactions(config) {
     });
     assert.ok([200, 201].includes(payRes.status), `Payment process failed for ${item.key} (HTTP ${payRes.status})`);
 
-    counts.total += 1;
-    counts.cinemasCovered.add(item.showtime.cinemaId);
-    counts.moviesCovered.add(item.showtime.movieId);
-
     if (item.outcome === 'failed') {
-      assert.equal(payRes.body?.data?.status, 'failed');
-      // Verify zero ticket issued for failed payment
-      const detail = await apiJson(`${coreBaseUrl}/api/v1/bookings/${encodeURIComponent(referenceCode)}`, {
-        headers: { Authorization: `Bearer ${tokens.customer}` },
-      });
-      assert.equal(detail.status, 200);
-      assert.equal(Number(detail.body?.data?.tickets?.count ?? 0), 0, 'Failed payment must issue zero tickets');
+      assert.equal(payRes.body?.data?.status, 'failed', `Expected failed payment status for ${item.key}`);
+      if (item.actor === 'customer') {
+        const detail = await apiJson(`${coreBaseUrl}/api/v1/bookings/${encodeURIComponent(referenceCode)}`, {
+          headers: { Authorization: `Bearer ${tokens.customer}` },
+        });
+        assert.equal(detail.status, 200);
+        assert.equal(detail.body?.data?.status, 'cancelled', `Failed customer booking ${item.key} must be cancelled`);
+        assert.equal(Number(detail.body?.data?.tickets?.count ?? 0), 0, 'Failed payment must issue zero tickets');
+      } else {
+        const adminLookup = await apiJson(
+          `${coreBaseUrl}/api/v1/admin/bookings?query=${encodeURIComponent(referenceCode)}`,
+          { headers: { Authorization: `Bearer ${tokens.admin}` } },
+        );
+        assert.equal(adminLookup.status, 200);
+        const guestBooking = (adminLookup.body?.data || []).find((b) => b.referenceCode === referenceCode);
+        assert.ok(guestBooking, `Failed guest booking ${item.key} missing from admin list`);
+        assert.equal(guestBooking.status, 'cancelled', `Failed guest booking ${item.key} must be cancelled`);
+        assert.equal(guestBooking.customer?.type, 'guest');
+        assert.equal(Number(guestBooking.tickets?.count ?? 0), 0, 'Failed guest payment must issue zero tickets');
+        counts.failedGuestPayment += 1;
+      }
+      await assertSeatsAvailable(coreBaseUrl, item.showtime.id, seatIds, item.key);
       counts.failedPayment += 1;
       continue;
     }
@@ -272,6 +643,8 @@ export async function runDemoTransactions(config) {
     }
 
     counts.confirmed += 1;
+    addMetrics(expectedDelta, item.showtime.cinemaId, totalAmountVnd, seatCount, 1);
+    addMetrics(planConfirmedTotals, item.showtime.cinemaId, totalAmountVnd, seatCount, 1);
 
     if (item.postAction === 'checkin_sg' || item.postAction === 'checkin_hn') {
       if (!mailpitBaseUrl) {
@@ -280,6 +653,21 @@ export async function runDemoTransactions(config) {
       }
       const ticketCode = await fetchTicketCodeFromMailpit(mailpitBaseUrl, referenceCode);
       assert.ok(ticketCode, `Issued ticket email missing in Mailpit for ${item.key}`);
+
+      // Negative RBAC check: unauthorized cinema staff must be blocked before authorized staff checks in
+      const wrongStaffToken = item.postAction === 'checkin_sg' ? tokens.staff_hn : tokens.staff_sg;
+      const forbiddenCheckin = await apiJson(`${coreBaseUrl}/api/v1/tickets/check-in`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${wrongStaffToken}`,
+        },
+        body: JSON.stringify({ ticketCode }),
+      });
+      assert.equal(forbiddenCheckin.status, 403, `Cross-cinema staff check-in must be rejected for ${item.key}`);
+      assert.equal(forbiddenCheckin.body?.error?.code, 'FORBIDDEN_CINEMA_SCOPE');
+      rbacChecks.staffCrossCinemaCheckinBlocked = true;
+
       const staffToken = item.postAction === 'checkin_sg' ? tokens.staff_sg : tokens.staff_hn;
       const checkinRes = await apiJson(`${coreBaseUrl}/api/v1/tickets/check-in`, {
         method: 'POST',
@@ -294,35 +682,108 @@ export async function runDemoTransactions(config) {
     }
   }
 
-  // Reconcile Admin + Manager SG + Manager HN reports against live bookings
-  const adminRevenue = await apiJson(`${coreBaseUrl}/api/v1/reports/revenue`, {
-    headers: { Authorization: `Bearer ${tokens.admin}` },
+  // Negative cross-cinema & role RBAC assertions (always run even without Mailpit)
+  const [
+    mgrSgHnRev,
+    mgrSgHnOcc,
+    mgrHnSgRev,
+    customerRev,
+    customerOcc,
+    staffHnSgAttendees,
+    staffSgHnAttendees,
+  ] = await Promise.all([
+    apiJson(`${coreBaseUrl}/api/v1/reports/revenue?cinemaId=${CINEMA_BY_CODE.HN}`, {
+      headers: { Authorization: `Bearer ${tokens.manager_sg}` },
+    }),
+    apiJson(`${coreBaseUrl}/api/v1/reports/occupancy?cinemaId=${CINEMA_BY_CODE.HN}`, {
+      headers: { Authorization: `Bearer ${tokens.manager_sg}` },
+    }),
+    apiJson(`${coreBaseUrl}/api/v1/reports/revenue?cinemaId=${CINEMA_BY_CODE.SG}`, {
+      headers: { Authorization: `Bearer ${tokens.manager_hn}` },
+    }),
+    apiJson(`${coreBaseUrl}/api/v1/reports/revenue`, {
+      headers: { Authorization: `Bearer ${tokens.customer}` },
+    }),
+    apiJson(`${coreBaseUrl}/api/v1/reports/occupancy`, {
+      headers: { Authorization: `Bearer ${tokens.customer}` },
+    }),
+    apiJson(`${coreBaseUrl}/api/v1/showtimes/${sgShowtimes[0].id}/attendees`, {
+      headers: { Authorization: `Bearer ${tokens.staff_hn}` },
+    }),
+    apiJson(`${coreBaseUrl}/api/v1/showtimes/${hnShowtimes[0].id}/attendees`, {
+      headers: { Authorization: `Bearer ${tokens.staff_sg}` },
+    }),
+  ]);
+
+  assert.equal(mgrSgHnRev.status, 403, 'Manager SG must not access HN revenue report');
+  assert.equal(mgrSgHnRev.body?.error?.code, 'FORBIDDEN_CINEMA_SCOPE');
+  rbacChecks.managerSgBlockedFromHnRevenue = true;
+
+  assert.equal(mgrSgHnOcc.status, 403, 'Manager SG must not access HN occupancy report');
+  assert.equal(mgrSgHnOcc.body?.error?.code, 'FORBIDDEN_CINEMA_SCOPE');
+  rbacChecks.managerSgBlockedFromHnOccupancy = true;
+
+  assert.equal(mgrHnSgRev.status, 403, 'Manager HN must not access SG revenue report');
+  assert.equal(mgrHnSgRev.body?.error?.code, 'FORBIDDEN_CINEMA_SCOPE');
+  rbacChecks.managerHnBlockedFromSgRevenue = true;
+
+  assert.equal(customerRev.status, 403, 'Customer must not access revenue report');
+  assert.equal(customerOcc.status, 403, 'Customer must not access occupancy report');
+  rbacChecks.customerBlockedFromAdminReports = true;
+
+  assert.equal(staffHnSgAttendees.status, 403, 'Staff HN must not access SG showtime attendees');
+  assert.equal(staffHnSgAttendees.body?.error?.code, 'FORBIDDEN_CINEMA_SCOPE');
+  assert.equal(staffSgHnAttendees.status, 403, 'Staff SG must not access HN showtime attendees');
+  assert.equal(staffSgHnAttendees.body?.error?.code, 'FORBIDDEN_CINEMA_SCOPE');
+  rbacChecks.staffCrossCinemaAttendeesBlocked = true;
+
+  // Exact post-run Admin + Manager SG + Manager HN revenue & occupancy reconciliation
+  const [afterAdmin, afterMgrSg, afterMgrHn] = await Promise.all([
+    fetchReportPair(coreBaseUrl, tokens.admin),
+    fetchReportPair(coreBaseUrl, tokens.manager_sg),
+    fetchReportPair(coreBaseUrl, tokens.manager_hn),
+  ]);
+
+  const adminReconciled = reconcileReportSnapshots({
+    label: 'Admin',
+    beforeRevenue: beforeAdmin.revenue,
+    afterRevenue: afterAdmin.revenue,
+    beforeOccupancy: beforeAdmin.occupancy,
+    afterOccupancy: afterAdmin.occupancy,
+    expectedDelta: expectedDelta.admin,
+    minExpectedTotals: planConfirmedTotals.admin,
   });
-  const adminOccupancy = await apiJson(`${coreBaseUrl}/api/v1/reports/occupancy`, {
-    headers: { Authorization: `Bearer ${tokens.admin}` },
+  const mgrSgReconciled = reconcileReportSnapshots({
+    label: 'Manager SG',
+    beforeRevenue: beforeMgrSg.revenue,
+    afterRevenue: afterMgrSg.revenue,
+    beforeOccupancy: beforeMgrSg.occupancy,
+    afterOccupancy: afterMgrSg.occupancy,
+    expectedDelta: expectedDelta.sg,
+    minExpectedTotals: planConfirmedTotals.sg,
+    allowedCinemaIds: MANAGER_SG_CINEMAS,
   });
-  const mgrSgRevenue = await apiJson(`${coreBaseUrl}/api/v1/reports/revenue`, {
-    headers: { Authorization: `Bearer ${tokens.manager_sg}` },
-  });
-  const mgrHnRevenue = await apiJson(`${coreBaseUrl}/api/v1/reports/revenue`, {
-    headers: { Authorization: `Bearer ${tokens.manager_hn}` },
+  const mgrHnReconciled = reconcileReportSnapshots({
+    label: 'Manager HN',
+    beforeRevenue: beforeMgrHn.revenue,
+    afterRevenue: afterMgrHn.revenue,
+    beforeOccupancy: beforeMgrHn.occupancy,
+    afterOccupancy: afterMgrHn.occupancy,
+    expectedDelta: expectedDelta.hn,
+    minExpectedTotals: planConfirmedTotals.hn,
+    allowedCinemaIds: MANAGER_HN_CINEMAS,
   });
 
-  assert.equal(adminRevenue.status, 200);
-  assert.equal(adminOccupancy.status, 200);
-  assert.equal(mgrSgRevenue.status, 200);
-  assert.equal(mgrHnRevenue.status, 200);
-
-  const adminTotalVnd = Number(adminRevenue.body?.data?.summary?.totalRevenueVnd || 0);
-  const adminTickets = Number(adminRevenue.body?.data?.summary?.ticketsSold || 0);
-  const sgTotalVnd = Number(mgrSgRevenue.body?.data?.summary?.totalRevenueVnd || 0);
-  const hnTotalVnd = Number(mgrHnRevenue.body?.data?.summary?.totalRevenueVnd || 0);
-
-  assert.ok(adminTotalVnd > 0 && adminTickets >= counts.confirmed, 'Admin report must reflect positive confirmed revenue & tickets');
-  assert.ok(sgTotalVnd > 0 && hnTotalVnd > 0 && sgTotalVnd < adminTotalVnd && hnTotalVnd < adminTotalVnd, 'Manager reports must be strictly cinema-scoped');
+  assert.ok(
+    mgrSgReconciled.totalRevenueVnd > 0
+    && mgrHnReconciled.totalRevenueVnd > 0
+    && mgrSgReconciled.totalRevenueVnd + mgrHnReconciled.totalRevenueVnd < adminReconciled.totalRevenueVnd,
+    'Manager SG + HN revenue must be strictly less than Admin total (which includes DN)',
+  );
 
   return {
     status: 'ok',
+    runTag,
     transactions: {
       total: counts.total,
       confirmed: counts.confirmed,
@@ -330,15 +791,18 @@ export async function runDemoTransactions(config) {
       checkedInSkippedNoMailpit: counts.checkedInSkippedNoMailpit,
       cancelled: counts.cancelled,
       failedPayment: counts.failedPayment,
+      failedGuestPayment: counts.failedGuestPayment,
+      reusedOnRetry: counts.reusedOnRetry,
       cinemasCovered: counts.cinemasCovered.size,
       moviesCovered: counts.moviesCovered.size,
     },
+    rbacChecks,
     reconciliation: {
-      adminTotalRevenueVnd: adminTotalVnd,
-      adminTotalTicketsSold: adminTickets,
-      managerSgRevenueVnd: sgTotalVnd,
-      managerHnRevenueVnd: hnTotalVnd,
-      scopedManagersIsolated: sgTotalVnd > 0 && hnTotalVnd > 0 && sgTotalVnd + hnTotalVnd <= adminTotalVnd,
+      admin: adminReconciled,
+      managerSg: mgrSgReconciled,
+      managerHn: mgrHnReconciled,
+      expectedDelta,
+      scopedManagersIsolated: true,
     },
   };
 }
@@ -349,7 +813,10 @@ async function main() {
     const result = await runDemoTransactions(config);
     console.log(JSON.stringify(result, null, 2));
   } catch (error) {
-    console.error(`B-12 demo transactions runner failed: ${error?.message || 'Unknown error'}`);
+    const msg = error?.code === 'ERR_ASSERTION' && typeof error?.message === 'string'
+      ? error.message.split('\n')[0]
+      : formatSafeCliError(error, 'Unexpected runner error');
+    console.error(`B-12 demo transactions runner failed: ${msg}`);
     process.exitCode = 1;
   }
 }

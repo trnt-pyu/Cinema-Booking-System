@@ -686,17 +686,98 @@ function computePricesForShowtime(showtimeId, format, startHHMM, dateStr) {
   ];
 }
 
+const SAFE_ERROR_CODE_RE = /^[A-Z0-9_]{2,32}$/i;
+
+function safeCliError(message) {
+  const err = new Error(message);
+  err.isSafeCliError = true;
+  return err;
+}
+
+function formatSafeCliError(error, fallback = 'Unexpected database or runtime error') {
+  if (error?.isSafeCliError && typeof error.message === 'string' && error.message.length > 0) {
+    return error.message;
+  }
+  const code = typeof error?.code === 'string' && SAFE_ERROR_CODE_RE.test(error.code)
+    ? ` (code: ${error.code})`
+    : '';
+  return `${fallback}${code}`;
+}
+
+function intervalsOverlap(aStartMs, aEndWithBufferMs, bStartMs, bEndWithBufferMs) {
+  return aStartMs < bEndWithBufferMs && bStartMs < aEndWithBufferMs;
+}
+
+function filterNonOverlappingOccurrences(candidates = [], existingShowtimes = []) {
+  const existingIds = new Set(existingShowtimes.map((s) => s.id));
+  const byRoom = new Map();
+
+  for (const row of existingShowtimes) {
+    if (!byRoom.has(row.room_id)) byRoom.set(row.room_id, []);
+    const startMs = Date.parse(row.starts_at);
+    const endMs = Date.parse(row.ends_at);
+    const bufferMs = Number(row.cleaning_buffer_minutes ?? CLEANING_BUFFER_MINUTES) * 60_000;
+    byRoom.get(row.room_id).push({ startMs, endWithBufferMs: endMs + bufferMs });
+  }
+
+  const toInsert = [];
+  const overlaps = [];
+  let skippedExisting = 0;
+  let skippedOverlap = 0;
+
+  for (const candidate of candidates) {
+    if (existingIds.has(candidate.id)) {
+      skippedExisting += 1;
+      continue;
+    }
+
+    const startMs = Date.parse(candidate.starts_at);
+    const endMs = Date.parse(candidate.ends_at);
+    const bufferMs = Number(candidate.cleaning_buffer_minutes ?? CLEANING_BUFFER_MINUTES) * 60_000;
+    const roomSlots = byRoom.get(candidate.room_id) || [];
+
+    const hasOverlap = roomSlots.some((slot) =>
+      intervalsOverlap(startMs, endMs + bufferMs, slot.startMs, slot.endWithBufferMs),
+    );
+    if (hasOverlap) {
+      skippedOverlap += 1;
+      overlaps.push({
+        showtimeId: candidate.id,
+        roomId: candidate.room_id,
+        startsAt: candidate.starts_at,
+        reason: 'room_overlap',
+      });
+      continue;
+    }
+
+    toInsert.push(candidate);
+    if (!byRoom.has(candidate.room_id)) byRoom.set(candidate.room_id, []);
+    byRoom.get(candidate.room_id).push({ startMs, endWithBufferMs: endMs + bufferMs });
+    existingIds.add(candidate.id);
+  }
+
+  return { toInsert, overlaps, skippedExisting, skippedOverlap };
+}
+
 // Build deterministic non-overlapping showtimes & 3-tier VND prices from referenceDate (Asia/Ho_Chi_Minh).
-// Default days=10, includeHistoricalAndDraft=true yields:
+// Default days=10, startDayOffset=1, includeHistoricalAndDraft=true yields:
 //   - 96 future on_sale showtimes across day +1 .. day +10 (covering all 14 now_showing movies & all 4 cinemas / 8 rooms)
 //   - 4 draft showtimes on day +11 (for coming_soon movies, hidden from public on_sale)
 //   - 4 completed showtimes on day -2/-1 (for ended/now_showing historical reporting)
-function buildScheduleOccurrences({ referenceDate, days = 10, includeHistoricalAndDraft = true } = {}) {
+function buildScheduleOccurrences({
+  referenceDate,
+  days = 10,
+  startDayOffset = 1,
+  includeHistoricalAndDraft = true,
+} = {}) {
   if (!isValidDateString(referenceDate)) {
-    throw new Error(`Invalid B-12 referenceDate: ${String(referenceDate)}`);
+    throw safeCliError(`Invalid B-12 referenceDate: ${String(referenceDate)}`);
   }
   if (!Number.isInteger(days) || days < 1 || days > 30) {
-    throw new Error(`Invalid B-12 schedule days: ${String(days)}`);
+    throw safeCliError(`Invalid B-12 schedule days: ${String(days)}`);
+  }
+  if (!Number.isInteger(startDayOffset) || startDayOffset < 0 || startDayOffset > 7) {
+    throw safeCliError(`Invalid B-12 startDayOffset: ${String(startDayOffset)}`);
   }
 
   const nowShowing = ALL_B12_QUALITY_MOVIES.filter((m) => m.status === 'now_showing');
@@ -735,9 +816,10 @@ function buildScheduleOccurrences({ referenceDate, days = 10, includeHistoricalA
 
   const nonImaxTimeSlots = ['09:30', '14:15', '19:30', '09:45', '14:30', '19:45'];
 
-  for (let dayOffset = 1; dayOffset <= days; dayOffset += 1) {
+  for (let dayIndex = 0; dayIndex < days; dayIndex += 1) {
+    const dayOffset = startDayOffset + dayIndex;
     const dateStr = addDaysToDateString(referenceDate, dayOffset);
-    const isFullDay = dayOffset <= 8;
+    const isFullDay = dayIndex < 8;
 
     for (const room of imaxRooms) {
       const eveningMovie = imaxNowShowing[imaxCursor % imaxNowShowing.length];
@@ -806,4 +888,8 @@ module.exports = {
   resolveVietnamToday,
   addDaysToDateString,
   buildScheduleOccurrences,
+  intervalsOverlap,
+  filterNonOverlappingOccurrences,
+  safeCliError,
+  formatSafeCliError,
 };

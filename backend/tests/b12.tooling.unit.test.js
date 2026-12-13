@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 import {
@@ -10,16 +11,19 @@ import {
 import {
   filterNonOverlappingOccurrences,
   validateRefreshOptions,
+  runScheduleRefresh,
 } from '../scripts/b12-refresh-schedule.mjs';
 import {
   DEMO_ACCOUNTS_SPEC,
   validateProvisioningEnv,
   provisionDemoAccounts,
+  formatSafeCliError,
 } from '../scripts/b12-provision-demo-accounts.mjs';
 import {
   validateTransactionRunnerEnv,
   selectDemoSeatsForShowtime,
   extractManualTicketCodeFromText,
+  reconcileReportSnapshots,
 } from '../scripts/b12-seed-demo-transactions.mjs';
 import { createPasswordHasher, BCRYPT_HASH_PREFIX } from '../src/modules/auth/password.js';
 
@@ -215,6 +219,39 @@ describe('B-12 controlled schedule refresh', () => {
     expect(result.skippedExisting).toBe(1);
     expect(result.skippedOverlap).toBe(1);
   });
+
+  it('starts schedule refresh inclusively on --from date and queries live DB seats for showtime_seats', async () => {
+    const { B12_ROOMS, buildScheduleOccurrences } = require('../db/b12-dataset.cjs');
+    const inclusive = buildScheduleOccurrences({
+      referenceDate: '2026-12-24',
+      days: 3,
+      startDayOffset: 0,
+      includeHistoricalAndDraft: false,
+    });
+    const dates = [...new Set(inclusive.showtimes.map((s) => s.starts_at.slice(0, 10)))].sort();
+    expect(dates).toEqual(['2026-12-24', '2026-12-25', '2026-12-26']);
+
+    const liveRoomSeats = B12_ROOMS.map((r, idx) => ({ id: `live-seat-${idx}`, room_id: r.id }));
+    const queriedTables = [];
+    const mockDb = Object.assign((table) => {
+      queriedTables.push(table);
+      const chain = {
+        whereIn() { return chain; },
+        whereNot() { return chain; },
+        select() {
+          if (table === 'seats') return Promise.resolve(liveRoomSeats);
+          return Promise.resolve([]);
+        },
+      };
+      return chain;
+    }, { transaction: async (fn) => fn(mockDb) });
+
+    const report = await runScheduleRefresh(mockDb, { fromDate: '2026-12-24', days: 3, apply: false });
+    expect(queriedTables).toContain('seats');
+    expect(report.insertedShowtimes).toBe(inclusive.showtimes.length);
+    // 1 live seat per room -> exactly 1 showtime_seat per showtime (proves DB seats used instead of static 448 B12_SEATS)
+    expect(report.insertedShowtimeSeats).toBe(inclusive.showtimes.length);
+  });
 });
 
 describe('B-12 opt-in A-16 demo account provisioning', () => {
@@ -257,6 +294,36 @@ describe('B-12 opt-in A-16 demo account provisioning', () => {
     expect(() => validateProvisioningEnv({ ...validEnv, B12_DEMO_ADMIN_PASSWORD: 'short' })).toThrow();
     expect(() => validateProvisioningEnv({ ...validEnv, AUTH_PASSWORD_HASH_READ: 'legacy', AUTH_PASSWORD_HASH_WRITE: 'bcrypt' })).toThrow();
     expect(() => validateProvisioningEnv({ ...validEnv, AUTH_PASSWORD_PEPPER: 'too-short' })).toThrow();
+  });
+
+  it('sanitizes malformed password-file parse errors and unexpected DB/runtime errors without leaking secrets', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'b12-pw-test-'));
+    const badFile = join(dir, 'bad-passwords.json');
+    const secretToken = 'SuperSecretPasswordValue999!';
+    try {
+      writeFileSync(badFile, `{ "admin": "${secretToken}" BROKEN_JSON`, 'utf8');
+      let caught = null;
+      try {
+        validateProvisioningEnv({
+          ...validEnv,
+          B12_DEMO_ACCOUNT_PASSWORD_FILE: badFile,
+        });
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeTruthy();
+      expect(caught.message).toBe('Failed to read or parse B12_DEMO_ACCOUNT_PASSWORD_FILE');
+      expect(caught.message).not.toContain(secretToken);
+      expect(formatSafeCliError(caught)).toBe('Failed to read or parse B12_DEMO_ACCOUNT_PASSWORD_FILE');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+
+    const dbError = new Error('password authentication failed for user "postgres://admin:TopSecret123@db:5432/cinema_dev"');
+    dbError.code = '28P01';
+    const sanitized = formatSafeCliError(dbError);
+    expect(sanitized).toBe('Unexpected database or runtime error (code: 28P01)');
+    expect(sanitized).not.toContain('TopSecret123');
   });
 
   it('hashes provisioned passwords via A-16 bcrypt-hmac-sha384$v1$ and never leaks secrets in summary', async () => {
@@ -330,17 +397,75 @@ describe('B-12 isolated real-API transaction & report runner guards', () => {
     expect(() => validateTransactionRunnerEnv({ ...baseEnv, B12_DEMO_CUSTOMER_PASSWORD: '' })).toThrow();
   });
 
-  it('selects atomic couple pairs or standard/vip seats only from available priced seats', () => {
+  it('selects atomic couple pairs or standard/vip seats and supports deterministic slot indexing for retry safety', () => {
     const seats = [
-      { seatId: 's1', seatType: 'standard', status: 'sold', amountVnd: 85000, couplePairId: null },
-      { seatId: 's2', seatType: 'standard', status: 'available', amountVnd: 85000, couplePairId: null },
-      { seatId: 'v1', seatType: 'vip', status: 'available', amountVnd: 105000, couplePairId: null },
-      { seatId: 'c1', seatType: 'couple', status: 'available', amountVnd: 130000, couplePairId: 'c2' },
-      { seatId: 'c2', seatType: 'couple', status: 'available', amountVnd: 130000, couplePairId: 'c1' },
+      { seatId: 's1', rowLabel: 'A', seatNumber: 1, seatType: 'standard', status: 'sold', amountVnd: 85000, couplePairId: null },
+      { seatId: 's2', rowLabel: 'A', seatNumber: 2, seatType: 'standard', status: 'available', amountVnd: 85000, couplePairId: null },
+      { seatId: 'v1', rowLabel: 'D', seatNumber: 1, seatType: 'vip', status: 'available', amountVnd: 105000, couplePairId: null },
+      { seatId: 'c1', rowLabel: 'F', seatNumber: 1, seatType: 'couple', status: 'available', amountVnd: 130000, couplePairId: 'c2' },
+      { seatId: 'c2', rowLabel: 'F', seatNumber: 2, seatType: 'couple', status: 'available', amountVnd: 130000, couplePairId: 'c1' },
     ];
     expect(selectDemoSeatsForShowtime(seats, 'couple')).toEqual(['c1', 'c2']);
     expect(selectDemoSeatsForShowtime(seats, 'vip')).toEqual(['v1']);
     expect(selectDemoSeatsForShowtime(seats, 'standard')).toEqual(['s2']);
+    expect(selectDemoSeatsForShowtime(seats, 'standard', { slotIndex: 0, requireAvailable: false })).toEqual(['s1']);
+    expect(selectDemoSeatsForShowtime(seats, 'standard', { slotIndex: 1, requireAvailable: false })).toEqual(['s2']);
+  });
+
+  it('reconciles exact revenue/ticket/occupancy deltas and rejects scope leakage or drift', () => {
+    const beforeRevenue = { summary: { totalRevenueVnd: 100000, ticketsSold: 1, confirmedBookings: 1 }, byCinema: [] };
+    const afterRevenue = {
+      summary: { totalRevenueVnd: 350000, ticketsSold: 3, confirmedBookings: 2 },
+      byCinema: [{ cinemaId: 'cin-sg', totalRevenueVnd: 350000 }],
+    };
+    const beforeOccupancy = { summary: { totalSeats: 100, bookedSeats: 1, occupancyRatePercent: 1 }, byCinema: [] };
+    const afterOccupancy = {
+      summary: { totalSeats: 100, bookedSeats: 3, occupancyRatePercent: 3 },
+      byCinema: [{ cinemaId: 'cin-sg', totalSeats: 100, bookedSeats: 3, occupancyRatePercent: 3 }],
+    };
+
+    const reconciled = reconcileReportSnapshots({
+      label: 'Manager SG',
+      beforeRevenue,
+      afterRevenue,
+      beforeOccupancy,
+      afterOccupancy,
+      expectedDelta: { revenueVnd: 250000, ticketsSold: 2, confirmedBookings: 1 },
+      minExpectedTotals: { revenueVnd: 250000, ticketsSold: 2, confirmedBookings: 1 },
+      allowedCinemaIds: new Set(['cin-sg']),
+    });
+    expect(reconciled).toEqual({
+      totalRevenueVnd: 350000,
+      ticketsSold: 3,
+      confirmedBookings: 2,
+      totalSeats: 100,
+      bookedSeats: 3,
+      occupancyRatePercent: 3,
+    });
+
+    // Drift in revenue must fail
+    expect(() => reconcileReportSnapshots({
+      label: 'Manager SG',
+      beforeRevenue,
+      afterRevenue,
+      beforeOccupancy,
+      afterOccupancy,
+      expectedDelta: { revenueVnd: 260000, ticketsSold: 2, confirmedBookings: 1 },
+    })).toThrow(/revenue delta mismatch/);
+
+    // Foreign cinema leaked in occupancy byCinema must fail
+    expect(() => reconcileReportSnapshots({
+      label: 'Manager SG',
+      beforeRevenue,
+      afterRevenue,
+      beforeOccupancy,
+      afterOccupancy: {
+        ...afterOccupancy,
+        byCinema: [{ cinemaId: 'cin-hn', totalSeats: 100, bookedSeats: 3, occupancyRatePercent: 3 }],
+      },
+      expectedDelta: { revenueVnd: 250000, ticketsSold: 2, confirmedBookings: 1 },
+      allowedCinemaIds: new Set(['cin-sg']),
+    })).toThrow(/leaked cinema/);
   });
 
   it('extracts valid manual ticket code from Mailpit message text without matching invalid prefixes', () => {

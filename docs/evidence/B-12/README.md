@@ -3,7 +3,7 @@
 - **Dataset Version:** `2026.12-b12.1`
 - **Base Baseline:** `upstream/main` (`579116f`, including merged A-16 `#167`, D-11/D-12 `#161`, D-13 `#169`, B-10 `#164`)
 - **PR Branch:** `feat/B-12-demo-dataset-seeding` (Linked: `Relates to #168`)
-- **Tested Implementation Commits:** `7af55b6`..`cdffb1e` + live E2E & docs finalized on exact PR HEAD (see exact-HEAD GitHub Actions CI run links on the PR).
+- **Tested Implementation Commits:** `7af55b6`..`7de7601` + review-fix follow-up on exact PR HEAD (see exact-HEAD GitHub Actions CI run links on the PR).
 - **Local Verification Environment:** Windows x64, Node.js `v26.13.1`, **PostgreSQL 17.12** (`cinema_test`, isolated scratch schemas + fresh `public` reset), Google Chrome headless CDP (`360px` / `768px` / `1280px`).
 - **Docker Compose / D-08 Staging Container Note:** Local Windows dev workstation does not have Docker Desktop installed (`docker` CLI absent); full `default-compose` (D-13 restricted 3-service Compose + rerun/restart persistence) and `staging-smoke` (D-08 `db-qa.mjs` SHA-256 snapshot invariance + `smoke.mjs` + `ssr-acceptance.mjs`) are verified on **GitHub Actions `ubuntu-24.04` CI** on the exact PR HEAD (not claimed locally).
 
@@ -25,7 +25,7 @@ Command: `seedCatalog(db)` (`backend/db/catalog-seeds.cjs` -> `00_demo_catalog.c
 | `products` (active combos) | 2 | **6** | **8** | 6–8 active combos | **PASS** |
 | `users` (public catalog seed) | 0 | **0** (strictly separated; opt-in provisioning only) | **0** | Zero creds in public seed | **PASS** |
 
-- **Genre coverage:** `11` distinct Vietnamese genre tags across `ALL_B12_QUALITY_MOVIES` (`Hành động`, `Tâm lý`, `Khoa học viễn tưởng`, `Hoạt hình`, `Gia đình`, `Hài hước`, `Kinh dị`, `Phiêu lưu`, `Chính kịch`, `Tình cảm`, `Âm nhạc`, `Giật gân`, `Bí ẩn`, `Thể thao`).
+- **Genre coverage:** `14` distinct Vietnamese genre tags across `ALL_B12_QUALITY_MOVIES` (`Hành động`, `Tâm lý`, `Khoa học viễn tưởng`, `Hoạt hình`, `Gia đình`, `Hài hước`, `Kinh dị`, `Phiêu lưu`, `Chính kịch`, `Tình cảm`, `Âm nhạc`, `Giật gân`, `Bí ẩn`, `Thể thao`).
 - **Format coverage:** `2D`, `3D`, `IMAX` (all IMAX showtimes strictly placed in IMAX-capable rooms `SG-R2` and `HN-R2`).
 - **Schedule integrity:** `0` room overlaps respecting `duration_minutes + 15` min cleaning buffer; all `14` `now_showing` movies have `>= 2` future `on_sale` showtimes; all `4` CineNova cinemas & `8` rooms have future `on_sale` showtimes; `coming_soon`/`ended` movies have `0` public `on_sale` showtimes.
 
@@ -36,13 +36,13 @@ Command: `seedCatalog(db)` (`backend/db/catalog-seeds.cjs` -> `00_demo_catalog.c
 | Check | Command | Actual Result | Status |
 | --- | --- | --- | :--: |
 | B-12 dataset invariants & schema parity | `cd backend && npx vitest run tests/b12.dataset.unit.test.js` | `6 / 6` PASS | **PASS** |
-| B-12 upgrade, schedule refresh, A-16 provisioning & tx guards | `cd backend && npx vitest run tests/b12.tooling.unit.test.js` | `10 / 10` PASS (incl. real `bcrypt-hmac-sha384$v1$` verify) | **PASS** |
+| B-12 upgrade, schedule refresh, A-16 provisioning & tx guards | `cd backend && npx vitest run tests/b12.tooling.unit.test.js` | `15 / 15` PASS (incl. inclusive `--from`, secret-safe error sanitization, exact report reconciliation & real `bcrypt-hmac-sha384$v1$` verify) | **PASS** |
 | D-13 catalog-seeds frozen allowlist & bootstrap guard | `cd backend && npx vitest run tests/d13-bootstrap.test.js` | `15 / 15` PASS | **PASS** |
-| Backend full Vitest + native D-11 suite | `cd backend && npm run test:ci` (+ `--testTimeout=15000` for Windows cold spawn on `auth.config-production.test.js`) | `1,179 / 1,179` Vitest + `26 / 26` `test:d11` PASS | **PASS** |
+| Backend full Vitest + native D-11 suite | `cd backend && npm run test:ci` (+ `--testTimeout=15000` for Windows cold spawn on `auth.config-production.test.js`) | `1,185 / 1,185` Vitest + `26 / 26` `test:d11` PASS | **PASS** |
 | Backend lint & OpenAPI parity | `cd backend && npm run lint && npm run openapi:check && npm run openapi:inventory` | `0` lint errors; `75 / 75` routes (`missing: []`, `stale: []`) | **PASS** |
-| **PostgreSQL 17.12 seed, 2× rerun SHA-256 snapshot, rollback, v1→v2 upgrade, real HTTP API & A-16 RBAC** | `TEST_DATABASE_URL=.../cinema_test node --test tests/integration/b12.seed-acceptance-check.mjs` | `2 / 2` suites PASS (`11.37 s`) on PG `17.12` | **PASS** |
-| **Live Core + Payment Simulator + PG 17.12 synthetic transactions & report reconciliation** | `b12-provision-demo-accounts.mjs` + `b12-seed-demo-transactions.mjs` against live `server.js` + `payment-server.js` | `12 / 12` real-API transactions (`9` confirmed, `2` cancelled/refunded, `1` failed w/ `0` tickets; `3` Mailpit check-ins skipped locally without Mailpit), Admin revenue `2,721,000 ₫` (`12` tickets), Manager SG `1,301,000 ₫`, Manager HN `877,000 ₫` (`scopedManagersIsolated: true`) | **PASS** *(Mailpit check-in step SKIP locally; verified in Compose/D-11)* |
-| Frontend B-12 posters, YouTube embed & XSS tests | `cd frontend && npx vitest run --maxWorkers=2 src/features/movies/b12-trailer-poster.test.jsx src/features/movies/movie.xss.test.jsx src/features/movies/movies.test.jsx` | `35 / 35` PASS, `eslint .` `0` errors, `vite build` PASS (`24` SVGs in `dist/posters/`) | **PASS** |
+| **PostgreSQL 17.12 seed, 2× rerun SHA-256 snapshot, rollback, v1→v2 upgrade, real HTTP API & A-16 RBAC** | `TEST_DATABASE_URL=.../cinema_test node --test tests/integration/b12.seed-acceptance-check.mjs` | `2 / 2` suites PASS (`7.59 s`) on PG `17.12` | **PASS** |
+| **Live Core + Payment Simulator + PG 17.12 synthetic transactions, retry safety, negative RBAC & exact reconciliation** | `b12-provision-demo-accounts.mjs` + `b12-seed-demo-transactions.mjs` against live Core + Payment Simulator | `13 / 13` real-API transactions (`9` confirmed, `2` cancelled/refunded, `1` failed customer + `1` failed guest w/ `0` tickets & verified seat release; `3` Mailpit check-ins skipped locally without Mailpit); exact revenue & occupancy delta reconciliation for Admin (`2,721,000 ₫`, `12` tickets, `12/5,968` seats), Manager SG (`1,301,000 ₫`, `5` tickets, `5/2,976` seats), Manager HN (`877,000 ₫`, `4` tickets, `4/1,760` seats); cross-cinema negative RBAC (`403`) PASS; rerun w/ same `B12_DEMO_TX_RUN_TAG` (`13/13` reused, `0` duplicate rows) & partial-interruption recovery PASS | **PASS** *(Mailpit check-in step SKIP locally; verified in Compose/D-11)* |
+| Frontend B-12 posters, YouTube embed & XSS tests | `cd frontend && npx vitest run --maxWorkers=2 src/features/movies/b12-trailer-poster.test.jsx src/features/movies/movie.xss.test.jsx src/features/movies/movies.test.jsx` | `36 / 36` PASS, `eslint .` `0` errors, `vite build` PASS (`24` SVGs in `dist/posters/`) | **PASS** |
 | D-12 secret/credential pattern scan across all B-12 files | `scripts/d12-compliance-audit.py` `PATTERNS` scan | `0` findings across all changed/added files | **PASS** |
 | Full Docker Compose D-13 & D-08 Staging container QA | GitHub Actions CI (`d13-technical.yml` `default-compose` & `staging.yml` `staging-smoke`) | Executed on exact PR HEAD in GitHub Actions `ubuntu-24.04` (local Docker Desktop unavailable on Windows dev machine) | **CI-VERIFIED** *(see PR checks)* |
 
@@ -57,11 +57,12 @@ Executed on live Core + Payment Simulator + PostgreSQL 17.12 (`VITE_DEMO_FALLBAC
 - `GET /api/v1/showtimes?status=on_sale` -> HTTP `200`, `96` future `on_sale` showtimes (`draft` and `completed` excluded).
 - `GET /api/v1/showtimes/:id/seats` -> HTTP `200`, `64` seats (`32` standard, `24` vip, `8` couple = 4 bidirectional pairs), positive integer VND prices.
 - `GET /api/v1/products` -> HTTP `200`, `8` active combos.
-- `GET /api/v1/reports/revenue` (after 12 real-API transactions across 3 cinemas & 10 movies):
-  - **Admin:** `totalRevenueVnd: 2721000`, `ticketsSold: 12`, `confirmedBookings: 9`.
-  - **Manager SG (`SG` + `TD` scope):** `totalRevenueVnd: 1301000`.
-  - **Manager HN (`HN` scope):** `totalRevenueVnd: 877000`.
-  - **Cross-cinema write isolation:** `manager.sg` attempting `PATCH /api/v1/prices/:hnPriceId` -> HTTP `403 FORBIDDEN_CINEMA_SCOPE`.
+- `GET /api/v1/reports/revenue` & `GET /api/v1/reports/occupancy` (after 13 real-API transactions across 3 cinemas & 10 movies):
+  - **Admin:** `totalRevenueVnd: 2721000`, `ticketsSold: 12`, `confirmedBookings: 9`, `bookedSeats: 12 / 5968` (`0.2%`).
+  - **Manager SG (`SG` + `TD` scope):** `totalRevenueVnd: 1301000`, `ticketsSold: 5`, `confirmedBookings: 4`, `bookedSeats: 5 / 2976` (`0.17%`).
+  - **Manager HN (`HN` scope):** `totalRevenueVnd: 877000`, `ticketsSold: 4`, `confirmedBookings: 3`, `bookedSeats: 4 / 1760` (`0.23%`).
+  - **Cross-cinema & role RBAC isolation:** `manager.sg` -> `PATCH /api/v1/prices/:hnPriceId` (`403 FORBIDDEN_CINEMA_SCOPE`), `GET /api/v1/reports/revenue|occupancy?cinemaId=<HN>` (`403 FORBIDDEN_CINEMA_SCOPE`), `manager.hn` -> `GET /api/v1/reports/revenue?cinemaId=<SG>` (`403 FORBIDDEN_CINEMA_SCOPE`), `customer` -> `/api/v1/reports/revenue|occupancy` (`403`), `staff.hn`/`staff.sg` -> foreign-cinema `GET /api/v1/showtimes/:id/attendees` (`403 FORBIDDEN_CINEMA_SCOPE`).
+  - **Note for live `/admin/reports` demo:** seeded future `on_sale` showtimes begin on `today + 1` (Vietnam time) for 24-hour CI determinism; set `Đến ngày` to `today + 10` on `/admin/reports` (as shown in `admin-reports-1280.png`) to include future showtime occupancy alongside revenue.
 
 ---
 
@@ -77,7 +78,7 @@ All screenshots captured via headless Chrome CDP against the live SPA (`VITE_DEM
 | Movie Detail & Live Showtimes (`/movies/:id`) | `1280×900` | `false` | [`movie-detail-1280.png`](screenshots/movie-detail-1280.png) |
 | Interactive Seat Map w/ Standard, VIP & Couple (`/booking/showtimes/:id/seats`) | `1280×900` | `false` | [`seat-map-1280.png`](screenshots/seat-map-1280.png) |
 | Admin Movie Catalog (`/admin/movies`) | `1280×900` | `false` | [`admin-movies-1280.png`](screenshots/admin-movies-1280.png) |
-| Admin Revenue & Occupancy Reports (`/admin/reports`, live `2.721.000 ₫`) | `1280×900` | `false` | [`admin-reports-1280.png`](screenshots/admin-reports-1280.png) |
+| Admin Revenue & Occupancy Reports (`/admin/reports`, live `2.721.000 ₫`, `12/5712 ghế`) | `1280×900` | `false` | [`admin-reports-1280.png`](screenshots/admin-reports-1280.png) |
 
 ---
 

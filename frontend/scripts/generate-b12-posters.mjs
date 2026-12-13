@@ -135,8 +135,6 @@ function buildPosterSvg(movie, index) {
   const lines = wrapTitle(movie.title);
   const titleStartY = 312 - (lines.length - 1) * 14;
   const primaryGenre = escapeXml(String(movie.genre || '').split(',')[0].trim());
-  const formatBadge = escapeXml(movie.format || '2D');
-  const ratingBadge = escapeXml(movie.rating || 'P');
   const directorLine = escapeXml(movie.director || '');
 
   const titleSvg = lines
@@ -162,10 +160,6 @@ function buildPosterSvg(movie, index) {
   <rect x="14" y="14" width="272" height="422" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/>
   ${motifSvg(palette.motif, palette.accent, palette.glow)}
   <rect width="300" height="450" fill="url(#fade-${index})"/>
-  <rect x="24" y="26" width="52" height="22" rx="6" fill="${palette.accent}"/>
-  <text x="50" y="41" text-anchor="middle" fill="#0f172a" font-family="system-ui, sans-serif" font-size="11" font-weight="800">${ratingBadge}</text>
-  <rect x="220" y="26" width="56" height="22" rx="6" fill="#0f172a" fill-opacity="0.72" stroke="#ffffff" stroke-opacity="0.35"/>
-  <text x="248" y="41" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11" font-weight="700">${formatBadge}</text>
   <text x="24" y="${titleStartY - 26}" fill="${palette.accent}" font-family="system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">${primaryGenre.toUpperCase()}</text>
   ${titleSvg}
   <line x1="24" y1="382" x2="276" y2="382" stroke="#ffffff" stroke-opacity="0.22"/>

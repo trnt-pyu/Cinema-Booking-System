@@ -13,6 +13,7 @@ const {
   B12_SEATS,
   B12_COMBOS,
   buildScheduleOccurrences,
+  filterNonOverlappingOccurrences,
   isValidDateString,
   resolveVietnamToday,
 } = require('../b12-dataset.cjs');
@@ -59,38 +60,6 @@ async function resolveSeedReferenceDate(knex, roomIds) {
   }
 
   return { referenceDate: resolveVietnamToday(), skipSchedule: false };
-}
-
-function intervalsOverlap(aStartMs, aEndWithBufferMs, bStartMs, bEndWithBufferMs) {
-  return aStartMs < bEndWithBufferMs && bStartMs < aEndWithBufferMs;
-}
-
-function filterNonOverlappingShowtimes(candidates, existingShowtimes) {
-  const existingIds = new Set(existingShowtimes.map((s) => s.id));
-  const byRoom = new Map();
-  for (const row of existingShowtimes) {
-    if (!byRoom.has(row.room_id)) byRoom.set(row.room_id, []);
-    const startMs = Date.parse(row.starts_at);
-    const endMs = Date.parse(row.ends_at);
-    const bufferMs = Number(row.cleaning_buffer_minutes ?? 15) * 60_000;
-    byRoom.get(row.room_id).push({ startMs, endWithBufferMs: endMs + bufferMs });
-  }
-  const toInsert = [];
-  for (const candidate of candidates) {
-    if (existingIds.has(candidate.id)) continue;
-    const startMs = Date.parse(candidate.starts_at);
-    const endMs = Date.parse(candidate.ends_at);
-    const bufferMs = Number(candidate.cleaning_buffer_minutes ?? 15) * 60_000;
-    const roomSlots = byRoom.get(candidate.room_id) || [];
-    if (roomSlots.some((slot) => intervalsOverlap(startMs, endMs + bufferMs, slot.startMs, slot.endWithBufferMs))) {
-      continue;
-    }
-    toInsert.push(candidate);
-    if (!byRoom.has(candidate.room_id)) byRoom.set(candidate.room_id, []);
-    byRoom.get(candidate.room_id).push({ startMs, endWithBufferMs: endMs + bufferMs });
-    existingIds.add(candidate.id);
-  }
-  return toInsert;
 }
 
 async function insertChunkedIgnore(knex, table, rows, conflictColumns) {
@@ -140,7 +109,7 @@ exports.seed = async function seedB12DemoDataset(knex) {
   for (const seat of B12_SEATS) {
     if (seat.couple_pair_id) {
       await knex('seats')
-        .where({ id: seat.id })
+        .where({ id: seat.id, seat_type: 'couple' })
         .whereNull('couple_pair_id')
         .update({ couple_pair_id: seat.couple_pair_id });
     }
@@ -179,7 +148,7 @@ exports.seed = async function seedB12DemoDataset(knex) {
     .whereNot('status', 'cancelled')
     .select('id', 'room_id', 'starts_at', 'ends_at', 'cleaning_buffer_minutes');
 
-  const showtimes = filterNonOverlappingShowtimes(candidates, existingRoomShowtimes);
+  const { toInsert: showtimes } = filterNonOverlappingOccurrences(candidates, existingRoomShowtimes);
   if (showtimes.length === 0) {
     return;
   }

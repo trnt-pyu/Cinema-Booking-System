@@ -11,7 +11,14 @@ import knex from 'knex';
 import { createPasswordHasher } from '../src/modules/auth/password.js';
 
 const require = createRequire(import.meta.url);
-const { B12_CINEMAS, deterministicUuid } = require('../db/b12-dataset.cjs');
+const {
+  B12_CINEMAS,
+  deterministicUuid,
+  safeCliError,
+  formatSafeCliError,
+} = require('../db/b12-dataset.cjs');
+
+export { formatSafeCliError };
 
 const CINEMA_BY_CODE = Object.fromEntries(B12_CINEMAS.map((c) => [c.code, c.id]));
 const PASSWORD_POLICY_RE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{10,128}$/;
@@ -69,9 +76,14 @@ export const DEMO_ACCOUNTS_SPEC = Object.freeze([
 
 function readExternalPasswordSource(env) {
   if (env.B12_DEMO_ACCOUNT_PASSWORD_FILE) {
-    const raw = JSON.parse(readFileSync(env.B12_DEMO_ACCOUNT_PASSWORD_FILE, 'utf8'));
+    let raw;
+    try {
+      raw = JSON.parse(readFileSync(env.B12_DEMO_ACCOUNT_PASSWORD_FILE, 'utf8'));
+    } catch {
+      throw safeCliError('Failed to read or parse B12_DEMO_ACCOUNT_PASSWORD_FILE');
+    }
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      throw new Error('Invalid B12_DEMO_ACCOUNT_PASSWORD_FILE JSON object');
+      throw safeCliError('Invalid B12_DEMO_ACCOUNT_PASSWORD_FILE JSON object');
     }
     return raw;
   }
@@ -80,13 +92,13 @@ function readExternalPasswordSource(env) {
 
 export function validateProvisioningEnv(env = process.env) {
   if (env.NODE_ENV === 'production' || env.B12_DEMO_ACCOUNTS_ENABLE !== '1') {
-    throw new Error('Explicit non-production opt-in (B12_DEMO_ACCOUNTS_ENABLE=1) required');
+    throw safeCliError('Explicit non-production opt-in (B12_DEMO_ACCOUNTS_ENABLE=1) required');
   }
   let url;
   try {
     url = new URL(env.DATABASE_URL);
   } catch {
-    throw new Error('Valid local demo DATABASE_URL required');
+    throw safeCliError('Valid local demo DATABASE_URL required');
   }
   if (
     !['postgres:', 'postgresql:'].includes(url.protocol)
@@ -95,7 +107,7 @@ export function validateProvisioningEnv(env = process.env) {
     || !url.username
     || !url.password
   ) {
-    throw new Error('Demo account provisioning is restricted to local cinema_dev/cinema_test databases');
+    throw safeCliError('Demo account provisioning is restricted to local cinema_dev/cinema_test databases');
   }
 
   const hashSettings = {
@@ -107,17 +119,21 @@ export function validateProvisioningEnv(env = process.env) {
     hashSettings.pepper
     && [env.AUTH_JWT_SECRET, env.AUTH_VERIFICATION_PEPPER, env.TICKET_LOOKUP_SECRET].includes(hashSettings.pepper)
   ) {
-    throw new Error('AUTH_PASSWORD_PEPPER must be independent from JWT, OTP, and ticket secrets');
+    throw safeCliError('AUTH_PASSWORD_PEPPER must be independent from JWT, OTP, and ticket secrets');
   }
   // Fail closed using reviewed A-16 hasher configuration check
-  createPasswordHasher(hashSettings).assertReady();
+  try {
+    createPasswordHasher(hashSettings).assertReady();
+  } catch {
+    throw safeCliError('Invalid A-16 password hasher configuration (check AUTH_PASSWORD_PEPPER and hash read/write modes)');
+  }
 
   const fileSource = readExternalPasswordSource(env);
   const passwords = new Map();
   for (const spec of DEMO_ACCOUNTS_SPEC) {
     const rawPassword = fileSource ? (fileSource[spec.key] ?? fileSource[spec.envVar]) : env[spec.envVar];
     if (typeof rawPassword !== 'string' || !PASSWORD_POLICY_RE.test(rawPassword)) {
-      throw new Error(`Missing or weak out-of-Git password for demo role "${spec.key}" (need 10-128 chars with upper/lower/digit)`);
+      throw safeCliError(`Missing or weak out-of-Git password for demo role "${spec.key}" (need 10-128 chars with upper/lower/digit)`);
     }
     passwords.set(spec.key, rawPassword);
   }
@@ -127,17 +143,21 @@ export function validateProvisioningEnv(env = process.env) {
 
 export async function provisionDemoAccounts(db, { passwords, hashSettings }) {
   if (typeof db?.transaction !== 'function') {
-    throw new Error('Demo account provisioning requires a Knex database instance with transaction support');
+    throw safeCliError('Demo account provisioning requires a Knex database instance with transaction support');
   }
   const hasher = createPasswordHasher(hashSettings);
-  hasher.assertReady();
+  try {
+    hasher.assertReady();
+  } catch {
+    throw safeCliError('Invalid A-16 password hasher configuration');
+  }
 
   // Pre-hash outside the DB transaction so bcrypt cost-12 work does not hold DB locks
   const hashedByKey = new Map();
   for (const spec of DEMO_ACCOUNTS_SPEC) {
     const password = passwords.get(spec.key);
     if (typeof password !== 'string' || !PASSWORD_POLICY_RE.test(password)) {
-      throw new Error(`Invalid password for demo role "${spec.key}"`);
+      throw safeCliError(`Invalid password for demo role "${spec.key}"`);
     }
     hashedByKey.set(spec.key, await hasher.hash(password));
   }
@@ -199,7 +219,7 @@ async function main() {
     const summary = await provisionDemoAccounts(db, validated);
     console.log(JSON.stringify({ status: 'ok', ...summary }));
   } catch (error) {
-    console.error(`B-12 demo account provisioning rejected: ${error?.message || 'Unknown error'}`);
+    console.error(`B-12 demo account provisioning rejected: ${formatSafeCliError(error)}`);
     process.exitCode = 1;
   } finally {
     if (db) await db.destroy();

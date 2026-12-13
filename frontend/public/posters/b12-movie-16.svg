@@ -19,10 +19,6 @@
         <rect x="186" y="142" width="36" height="123" rx="3" fill="#c084fc" opacity="0.32"/>
         <rect x="232" y="172" width="32" height="93" rx="3" fill="#22d3ee" opacity="0.24"/>
   <rect width="300" height="450" fill="url(#fade-15)"/>
-  <rect x="24" y="26" width="52" height="22" rx="6" fill="#22d3ee"/>
-  <text x="50" y="41" text-anchor="middle" fill="#0f172a" font-family="system-ui, sans-serif" font-size="11" font-weight="800">T16</text>
-  <rect x="220" y="26" width="56" height="22" rx="6" fill="#0f172a" fill-opacity="0.72" stroke="#ffffff" stroke-opacity="0.35"/>
-  <text x="248" y="41" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11" font-weight="700">IMAX</text>
   <text x="24" y="272" fill="#22d3ee" font-family="system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">KHOA HỌC VIỄN TƯỞNG</text>
   <text x="24" y="298" fill="#ffffff" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.3">Thành Phố Ánh</text>
   <text x="24" y="325" fill="#ffffff" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.3">Sáng 2099</text>

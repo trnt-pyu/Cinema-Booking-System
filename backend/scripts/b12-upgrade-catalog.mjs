@@ -7,7 +7,6 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import knex from 'knex';
-import { filterNonOverlappingOccurrences } from './b12-refresh-schedule.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -20,9 +19,14 @@ const {
   B12_SEATS,
   B12_COMBOS,
   buildScheduleOccurrences,
+  filterNonOverlappingOccurrences,
   isValidDateString,
   resolveVietnamToday,
+  safeCliError,
+  formatSafeCliError,
 } = require('../db/b12-dataset.cjs');
+
+export { formatSafeCliError };
 
 const CHUNK_SIZE = 500;
 const TRACKED_LEGACY_FIELDS = ['poster_url', 'trailer_url'];
@@ -90,25 +94,25 @@ export function planLegacyMovieUpgrades(existingRows = []) {
 
 export function validateUpgradeGuard(env = process.env, { apply = false, confirm = false } = {}) {
   if (env.D12_RUNTIME_ROLE !== undefined || env.D11_RUNTIME_ROLE !== undefined) {
-    throw new Error('Controlled catalog upgrade must not run under a restricted runtime role');
+    throw safeCliError('Controlled catalog upgrade must not run under a restricted runtime role');
   }
   if (apply && !confirm) {
-    throw new Error('Applying controlled upgrade requires explicit --confirm');
+    throw safeCliError('Applying controlled upgrade requires explicit --confirm');
   }
   if (env.NODE_ENV === 'production' && env.B12_ALLOW_CONTROLLED_UPGRADE !== '1') {
-    throw new Error('Production/staging upgrade requires explicit B12_ALLOW_CONTROLLED_UPGRADE=1 operator approval');
+    throw safeCliError('Production/staging upgrade requires explicit B12_ALLOW_CONTROLLED_UPGRADE=1 operator approval');
   }
   if (!env.DATABASE_URL) {
-    throw new Error('Explicit DATABASE_URL required for controlled catalog upgrade');
+    throw safeCliError('Explicit DATABASE_URL required for controlled catalog upgrade');
   }
   let parsed;
   try {
     parsed = new URL(env.DATABASE_URL);
   } catch {
-    throw new Error('Invalid DATABASE_URL');
+    throw safeCliError('Invalid DATABASE_URL');
   }
   if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
-    throw new Error('DATABASE_URL must use postgres:// or postgresql://');
+    throw safeCliError('DATABASE_URL must use postgres:// or postgresql://');
   }
   return parsed.href;
 }
@@ -125,7 +129,7 @@ async function insertChunkedIgnore(trx, table, rows, conflictColumns) {
 async function resolveUpgradeReferenceDate(conn, explicitDate) {
   if (explicitDate) {
     if (!isValidDateString(explicitDate)) {
-      throw new Error(`Invalid referenceDate: ${explicitDate}`);
+      throw safeCliError(`Invalid referenceDate: ${explicitDate}`);
     }
     return { referenceDate: explicitDate, skipSchedule: false };
   }
@@ -141,10 +145,10 @@ async function resolveUpgradeReferenceDate(conn, explicitDate) {
 
 export async function runControlledUpgrade(db, { apply = false, confirm = false, referenceDate } = {}) {
   if (apply && !confirm) {
-    throw new Error('Applying controlled upgrade requires explicit --confirm');
+    throw safeCliError('Applying controlled upgrade requires explicit --confirm');
   }
   if (typeof db?.transaction !== 'function') {
-    throw new Error('Controlled upgrade requires a Knex database instance with transaction support');
+    throw safeCliError('Controlled upgrade requires a Knex database instance with transaction support');
   }
 
   const execute = async (conn) => {
@@ -268,7 +272,7 @@ export async function runControlledUpgrade(db, { apply = false, confirm = false,
       for (const seat of B12_SEATS) {
         if (seat.couple_pair_id) {
           await conn('seats')
-            .where({ id: seat.id })
+            .where({ id: seat.id, seat_type: 'couple' })
             .whereNull('couple_pair_id')
             .update({ couple_pair_id: seat.couple_pair_id });
         }
@@ -321,7 +325,7 @@ function parseCliArgs(argv) {
     else if (arg === '--confirm') confirm = true;
     else if (arg === '--dry-run') apply = false;
     else if (arg.startsWith('--reference-date=')) referenceDate = arg.slice('--reference-date='.length);
-    else throw new Error(`Unknown CLI option: ${arg}`);
+    else throw safeCliError(`Unknown CLI option: ${arg}`);
   }
   return { apply, confirm, referenceDate };
 }
@@ -335,7 +339,7 @@ async function main() {
     const report = await runControlledUpgrade(db, opts);
     console.log(JSON.stringify(report, null, 2));
   } catch (error) {
-    console.error(`B-12 controlled upgrade rejected: ${error?.message || 'Unknown error'}`);
+    console.error(`B-12 controlled upgrade rejected: ${formatSafeCliError(error)}`);
     process.exitCode = 1;
   } finally {
     if (db) await db.destroy();
