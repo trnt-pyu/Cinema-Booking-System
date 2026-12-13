@@ -16,9 +16,11 @@ import {
 } from './modules/booking/booking.cancellation.service.js';
 
 import { assertPasswordConfigForProduction, assertUserJwtSecretForProduction } from './config/auth.js';
+import {assertAuthRuntimeBoundary} from './config/d12-auth-runtime.js';
 
 assertUserJwtSecretForProduction();
 assertPasswordConfigForProduction();
+assertAuthRuntimeBoundary('core-service');
 const runtimeRole=readRestrictedRuntimeRole(process.env,'core-service');
 const serviceIdentity = loadServiceIdentity('core-service');
 if(runtimeRole){

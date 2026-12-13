@@ -8,8 +8,10 @@ import { createPaymentReconciliationRunner } from './payment-reconciliation-runn
 import { createPaymentShutdown } from './payment-shutdown.js';
 
 import { assertUserJwtSecretForProduction } from './config/auth.js';
+import {assertAuthRuntimeBoundary} from './config/d12-auth-runtime.js';
 
 assertUserJwtSecretForProduction();
+assertAuthRuntimeBoundary('payment-service');
 const serviceIdentity = loadServiceIdentity('payment-service');
 const runtimeRole=readRestrictedRuntimeRole(process.env,'payment-service');
 const db = createDatabase(logger,{runtimeRole});

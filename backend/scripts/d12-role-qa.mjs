@@ -250,6 +250,14 @@ try{
   await runSuite('C08 Booking history/IDOR','tests/integration/booking.history-check.mjs',env,secrets);
   await runSuite('A09 Password reset','tests/integration/auth.reset-check.mjs',env,secrets);
   note('Original C06 and C08 assertions and the A09 password reset suite executed using restricted runtime pools');
+  // Unmodified merged A16 suites use TEST_DATABASE_URL directly. Run all of
+  // their setup, service calls and cleanup as the actual non-owner Core role.
+  const a16Env={...env,TEST_DATABASE_URL:credentials.core.url};
+  for(const key of ['AUTH_PASSWORD_PEPPER','AUTH_PASSWORD_HASH_READ','AUTH_PASSWORD_HASH_WRITE'])delete a16Env[key];
+  await runSuite('A16 OTP attempts','tests/integration/auth.verify-attempts-check.mjs',a16Env,secrets);
+  await runSuite('A16 password upgrade','tests/integration/auth.password-upgrade-check.mjs',a16Env,secrets);
+  await runSuite('A16 password runtime HTTP','tests/integration/auth.password-runtime-check.mjs',a16Env,secrets);
+  note('Merged A16 OTP, bcrypt migration/rollback and HTTP password lifecycle tests exercised with actual Core-only database credentials');
   await runSuite('C10 restricted signed Payment path','tests/integration/booking.cancellation-check.mjs',{
     ...env,D12_C10_ONLY:'1',C10_PAYMENT_OWNERSHIP_ENABLED:'true',
     D12_NOTIFICATION_TEST_URL:process.env.D12_NOTIFICATION_TEST_URL,

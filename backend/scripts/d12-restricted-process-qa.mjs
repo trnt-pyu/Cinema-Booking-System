@@ -89,7 +89,7 @@ export async function runRestrictedProcessQa({root,admin,credentials}){
   assert.equal(new Set([corePort,paymentPort,notificationPort]).size,3);
   const corePair=generateKeyPairSync('ed25519'),paymentPair=generateKeyPairSync('ed25519');
   const corePriv=privateKey(corePair),paymentPriv=privateKey(paymentPair);
-  const api=secret(),hmac=secret(),d11Api=secret(),d11Hmac=secret(),receipt=secret(),jwt=secret(),booking=secret(),lookup=secret();
+  const api=secret(),hmac=secret(),d11Api=secret(),d11Hmac=secret(),receipt=secret(),jwt=secret(),booking=secret(),lookup=secret(),passwordPepper=secret(),verificationPepper=secret();
   const common={PATH:process.env.PATH,NODE_ENV:'development',DOTENV_CONFIG_PATH:'/dev/null'};
   const business={...common,AUTH_JWT_SECRET:jwt,BOOKING_ACCESS_TOKEN_SECRET:booking,INTERNAL_API_KEY:api,
     INTERNAL_HMAC_SECRET:hmac,C10_PAYMENT_OWNERSHIP_ENABLED:'true',DB_STATEMENT_TIMEOUT_MS:'10000',
@@ -97,14 +97,15 @@ export async function runRestrictedProcessQa({root,admin,credentials}){
   const coreEnv={...business,PORT:String(corePort),DATABASE_URL:credentials.core.url,D12_RUNTIME_ROLE:'d12_core_runtime',
     D12_CORE_PRIVATE_KEY:corePriv,D12_PAYMENT_PUBLIC_KEY:publicKey(paymentPair),TICKET_LOOKUP_SECRET:lookup,
     PAYMENT_SERVICE_URL:'http://127.0.0.1:'+paymentPort,D11_NOTIFICATION_URL:'http://127.0.0.1:'+notificationPort,
-    D11_INTERNAL_API_KEY:d11Api,D11_INTERNAL_HMAC_SECRET:d11Hmac};
+    D11_INTERNAL_API_KEY:d11Api,D11_INTERNAL_HMAC_SECRET:d11Hmac,
+    AUTH_PASSWORD_PEPPER:passwordPepper,AUTH_VERIFICATION_PEPPER:verificationPepper,AUTH_PASSWORD_HASH_READ:'dual',AUTH_PASSWORD_HASH_WRITE:'bcrypt'};
   const paymentEnv={...business,PORT:String(paymentPort),DATABASE_URL:credentials.payment.url,D12_RUNTIME_ROLE:'d12_payment_runtime',
     D12_PAYMENT_PRIVATE_KEY:paymentPriv,D12_CORE_PUBLIC_KEY:publicKey(corePair),CORE_SERVICE_URL:'http://127.0.0.1:'+corePort};
   const notificationEnv={...common,PORT:String(notificationPort),NOTIFICATION_DATABASE_URL:notificationUrl.href,
     D12_CORE_PUBLIC_KEY:publicKey(corePair),D11_INTERNAL_API_KEY:d11Api,D11_INTERNAL_HMAC_SECRET:d11Hmac,D11_RECEIPT_SECRET:receipt,
     SMTP_HOST:'127.0.0.1',SMTP_PORT:String(smtpPort),SMTP_FROM:'sandbox@example.invalid',SMTP_SECURE:'false'};
   const secrets=[...Object.values(credentials).flatMap(x=>[x.url,x.password]),notificationUrl.href,notificationUrl.password,
-    corePriv,paymentPriv,api,hmac,d11Api,d11Hmac,receipt,jwt,booking,lookup].filter(Boolean);
+    corePriv,paymentPriv,api,hmac,d11Api,d11Hmac,receipt,jwt,booking,lookup,passwordPepper,verificationPepper].filter(Boolean);
   const processes=[];
   const launch=(entry,env)=>{const p=start(root,entry,env);processes.push(p);return p};
   try{
@@ -116,6 +117,12 @@ export async function runRestrictedProcessQa({root,admin,credentials}){
     delete noRest.D11_NOTIFICATION_URL;delete noRest.D11_INTERNAL_API_KEY;delete noRest.D11_INTERNAL_HMAC_SECRET;
     const fallback=launch('src/server.js',noRest);
     assert.equal((await waitClosed(fallback,15000)).code,1,'Restricted Core must not fall back to cancellation SMTP');
+    for(const patch of [{AUTH_PASSWORD_PEPPER:''},{AUTH_PASSWORD_HASH_READ:'legacy'},{AUTH_PASSWORD_PEPPER:d11Hmac}]){
+      const bad=launch('src/server.js',{...coreEnv,...patch});
+      assert.equal((await waitClosed(bad,15000)).code,1,'Restricted Core must reject invalid A16 password configuration');
+    }
+    const leaked=launch('src/payment-server.js',{...paymentEnv,AUTH_PASSWORD_PEPPER:passwordPepper});
+    assert.equal((await waitClosed(leaked,15000)).code,1,'Restricted Payment must reject Core password pepper');
     const notification=launch('src/notification-server.js',notificationEnv);
     await waitReady(notification,notificationPort);
     const core=launch('src/server.js',coreEnv);

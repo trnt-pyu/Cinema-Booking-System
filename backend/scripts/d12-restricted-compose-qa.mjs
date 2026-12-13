@@ -27,6 +27,7 @@ const env={
   DB_PORT:'5433',BACKEND_PORT:'3000',PAYMENT_PORT:'3001',FRONTEND_PORT:'5173',D11_MAILPIT_PORT:'8025',
   C10_PAYMENT_OWNERSHIP_ENABLED:'true',PAYMENT_SIMULATOR_ENABLED:'true',
   AUTH_JWT_SECRET:secret(),BOOKING_ACCESS_TOKEN_SECRET:secret(),TICKET_LOOKUP_SECRET:secret(),
+  AUTH_PASSWORD_PEPPER:secret(),AUTH_VERIFICATION_PEPPER:secret(),AUTH_PASSWORD_HASH_READ:'dual',AUTH_PASSWORD_HASH_WRITE:'bcrypt',
   INTERNAL_API_KEY:secret(),INTERNAL_HMAC_SECRET:secret(),
   D11_DB_PASSWORD:secret(),D11_INTERNAL_API_KEY:secret(),D11_INTERNAL_HMAC_SECRET:secret(),
   D11_RECEIPT_SECRET:secret(),D11_PREVIOUS_RECEIPT_SECRET:secret(),DB_STATEMENT_TIMEOUT_MS:'10000',
@@ -84,6 +85,10 @@ async function verifyContainers(){
     assert.equal(values.D12_RUNTIME_ROLE,roles[kind]);
     assert.equal(values.C10_PAYMENT_OWNERSHIP_ENABLED,'true');
     for(const k of ['D12_BOOTSTRAP_URL','D12_MIGRATOR_URL','POSTGRES_PASSWORD','D11_RECEIPT_SECRET','NOTIFICATION_DATABASE_URL'])assert.ok(!(k in values));
+    if(kind==='core'){
+      assert.ok(values.AUTH_PASSWORD_PEPPER===env.AUTH_PASSWORD_PEPPER&&values.AUTH_VERIFICATION_PEPPER===env.AUTH_VERIFICATION_PEPPER,'Core-only distinct Auth pepper configuration');
+      assert.equal(values.AUTH_PASSWORD_HASH_READ,'dual');assert.equal(values.AUTH_PASSWORD_HASH_WRITE,'bcrypt');
+    }else for(const key of ['AUTH_PASSWORD_PEPPER','AUTH_PASSWORD_HASH_READ','AUTH_PASSWORD_HASH_WRITE','AUTH_VERIFICATION_PEPPER'])assert.ok(!(key in values),'Payment must not receive Core Auth config');
     assert.equal(c.Config.StopTimeout,45);
   }
   const values=Object.fromEntries(notification.Config.Env.map(x=>[x.slice(0,x.indexOf('=')),x.slice(x.indexOf('=')+1)]));
@@ -91,7 +96,7 @@ async function verifyContainers(){
   assert.ok(!('D11_DB_PASSWORD' in values));
   assert.equal(notificationSql("SELECT count(*) FROM pg_stat_activity WHERE usename='d12_notification_runtime' AND application_name='d12_notification_runtime';")!=='0',true);
   const names=c=>new Set(c.Config.Env.map(x=>x.split('=')[0]));
-  for(const k of ['DATABASE_URL','AUTH_JWT_SECRET','D12_CORE_PRIVATE_KEY','D12_PAYMENT_PRIVATE_KEY'])assert.ok(!names(notification).has(k));
+  for(const k of ['DATABASE_URL','AUTH_JWT_SECRET','D12_CORE_PRIVATE_KEY','D12_PAYMENT_PRIVATE_KEY','AUTH_PASSWORD_PEPPER','AUTH_PASSWORD_HASH_READ','AUTH_PASSWORD_HASH_WRITE','AUTH_VERIFICATION_PEPPER'])assert.ok(!names(notification).has(k));
   const nets=c=>Object.keys(c.NetworkSettings.Networks);
   for(const c of [core,payment,business])assert.ok(!nets(c).some(n=>nets(store).includes(n)));
   assert.ok(!nets(notification).some(n=>nets(business).includes(n)));
@@ -169,6 +174,10 @@ try{
   const frontend=await fetch('http://127.0.0.1:'+env.FRONTEND_PORT,{signal:AbortSignal.timeout(5000)});
   assert.ok(frontend.ok);
   note('Full restricted Compose running; live identity, network and secret separation, frontend HTTP');
+  stage='restricted Auth Notification adapters';
+  const authSmoke=compose('exec','-T','-e','D11_RESTRICTED_AUTH_QA=1','backend','node','scripts/d11-restricted-auth-smoke.mjs');
+  assert.ok(authSmoke.includes('D11 restricted Auth adapters PASS'));
+  note('Actual restricted Core container signed verification/reset/account-exists adapters to Notification/Mailpit; exact replay and conflict');
   stage='C10 joint drain';
   const run=spawnSync(process.execPath,['backend/scripts/c10-compose-drain-check.mjs'],{
     cwd:root,env:{...dockerEnv,CI:'true',GITHUB_ACTIONS:'true',C10_QA_ONLY:'1',D12_RESTRICTED_COMPOSE_QA:'1',C10_COMPOSE_PROJECT:project,C10_COMPOSE_ENV_FILE:envFile},
