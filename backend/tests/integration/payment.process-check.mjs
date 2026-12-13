@@ -10,6 +10,7 @@ import test from 'node:test';
 import knex from 'knex';
 import { openD12RuntimePool } from '../helpers/d12-role-pools.js';
 import request from 'supertest';
+import { assertHttpResponse } from '../../scripts/d13-openapi-check.mjs';
 import { testServiceIdentities } from '../helpers/service-identities.js';
 import { SERVICE_SCOPES as D12_SCOPES, SERVICE_TOKEN_HEADER as D12_HEADER } from '../../src/security/service-token.js';
 import { createApp } from '../../src/app.js';
@@ -322,7 +323,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
   await t.test('successful payment confirms booking and issues one Ticket', async () => {
     const key = randomUUID();
     const response = await processPayment(successfulBooking, { key });
-    assert.equal(response.status, 200);
+    assertHttpResponse('/api/v1/payments/process','post',200,response);
     assert.equal(response.body.data.status, 'succeeded');
     const localId = response.headers['x-request-id'];
     assert.match(localId, /^[a-f0-9-]{36}$/);
@@ -345,13 +346,13 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     assert.equal((await db('tickets').where({ booking_id: successfulBooking })).length, 1);
 
     const changedOutcome = await processPayment(successfulBooking, { key, simulateOutcome: 'failed' });
-    assert.equal(changedOutcome.status, 409);
+    assertHttpResponse('/api/v1/payments/process','post',409,changedOutcome);
     assert.equal(changedOutcome.body.error.code, 'IDEMPOTENCY_CONFLICT');
   });
 
   await t.test('failed simulation cancels the booking and releases seats without Tickets', async () => {
     const response = await processPayment(failedBooking, { simulateOutcome: 'failed' });
-    assert.equal(response.status, 200);
+    assertHttpResponse('/api/v1/payments/process','post',200,response);
     assert.equal(response.body.data.status, 'failed');
     assert.equal(response.body.data.paidAt, null);
     assert.equal((await db('bookings').where({ id: failedBooking }).first()).status, 'cancelled');

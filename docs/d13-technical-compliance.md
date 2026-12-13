@@ -17,3 +17,18 @@ Integrated baseline: main `b63ed9a` after #161. One implementation PR #169. See 
 `npm run test:coverage:report` preserves the existing broad backend/src scope (four metrics, text/JSON/LCOV artifacts). Proposed B11 services/api mapping: three app entrypoints, module service/controller/routes files, Notification module; command `npm run test:coverage:services-api` writes separate reports; `npm run test:coverage:services-api:threshold` is an opt-in 60% line coverage gate. B11 must confirm denominator/metric and enable the final gate. Broad coverage is not evidence of the final required metric. No test exclusions or current threshold relaxation. B12 supplies catalog content via registry; D10 final E2E/cloud, C09 business acceptance and S07 traceability remain separate. No unapproved provider exception, production rollout or group grade claim.
 
 Final status and evidence: #169/#160. Keep issue open until required checks, manual adapter and owner review and merge.
+
+## Role C review follow-up: representative HTTP parity
+
+The response shape checker treats allOf as a composition of declared object properties, retaining each constituent's type/required/enum checks and rejecting undeclared fields. Regression tests cover a valid composed Booking DTO, missing fields, incorrect types and unexpected fields. The following targeted checks use the tracked OpenAPI schema and actual HTTP responses in existing suites, preserving previous business assertions:
+
+| Contract | Suite and cases |
+|---|---|
+| Booking create | `booking.creation-check.mjs`: Guest/Customer 201 (including nullable capability), 404, 409 |
+| Booking history/detail | `booking.history-check.mjs`: customer list, detail, empty list, admin list, foreign owner 404; signed Payment history null |
+| Payment | `payment.process-check.mjs`: simulator success/failure 200 (nullable paidAt), idempotency 409 |
+| Cancellation | `booking.cancellation.routes.test.js`: actual Express controller with synthetic processor results, 200/202/400/404/422; existing PostgreSQL cancellation suite retains real recovery/ownership evidence |
+| Ticket | `ticket.checkin-check.mjs`: real PostgreSQL check-in 200 and duplicate 409 |
+| Role B reports | `b10.catalog-report-check.mjs`: revenue and occupancy 200/403 with real PostgreSQL |
+
+CI already executes these suites through backend Vitest and PostgreSQL integration. This is representative, not exhaustive response parity or final E2E. Results must be verified on the new exact HEAD; previous green checks do not certify these changes. B11 owns final coverage metric and denominator; threshold remains opt-in, B12 owns catalog content, D10 owns release and final E2E.

@@ -106,3 +106,20 @@ describe('D13 final Payment history and response inventory adapters',()=>{
     expect(()=>checkSpec(dump(copy))).toThrow(/lacks a JSON response schema/);
   });
 });
+
+describe('D13 composed Booking response allowlist',()=>{
+  it('accepts both allOf constituents and rejects unknown, missing and mistyped fields',()=>{
+    const path='/api/v1/bookings';
+    const data={bookingId:userId,referenceCode:'BK-SYNTHETIC',status:'pending',
+      totalAmountVnd:90000,holdExpiresAt:'2030-01-01T00:00:00.000Z',
+      holdRemainingSeconds:600,seatCount:1,guestCheckoutToken:null};
+    expect(()=>assertResponseShape(spec,path,'post',201,{data})).not.toThrow();
+    expect(()=>assertResponseShape(spec,path,'post',201,{data:{...data,guestCheckoutToken:'synthetic'}})).not.toThrow();
+    expect(()=>assertResponseShape(spec,path,'post',201,{data:{...data,secret:'synthetic'}})).toThrow(/Undocumented DTO/);
+    const missing={...data};
+    delete missing.guestCheckoutToken;
+    expect(()=>assertResponseShape(spec,path,'post',201,{data:missing})).toThrow(/Missing required DTO/);
+    expect(()=>assertResponseShape(spec,path,'post',201,{data:{...data,totalAmountVnd:'90000'}})).toThrow(/DTO type drift/);
+    expect(()=>assertResponseShape(spec,path,'post',201,{data:{...data,guestCheckoutToken:42}})).toThrow(/DTO type drift/);
+  });
+});

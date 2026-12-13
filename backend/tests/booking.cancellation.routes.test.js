@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
+import { assertHttpResponse } from '../scripts/d13-openapi-check.mjs';
 import { createApp } from '../src/app.js';
 import { BookingError } from '../src/modules/booking/booking.service.js';
 import { createCancellationRouter } from '../src/modules/booking/booking.routes.js';
@@ -31,7 +32,7 @@ describe('C-10 cancellation route', () => {
       .post(`/api/v1/bookings/${bookingId}/cancel`)
       .set('Authorization', bearer({ userId: customerId, role: 'customer' }))
       .send({});
-    expect(response.status).toBe(202);
+    assertHttpResponse('/api/v1/bookings/{id}/cancel','post',202,response);
     expect(response.headers['cache-control']).toBe('no-store');
     expect(processor).toHaveBeenCalledWith(
       expect.any(Function),
@@ -44,11 +45,22 @@ describe('C-10 cancellation route', () => {
     );
   });
 
+  it('maps completed cancellation through the actual HTTP controller', async () => {
+    processor.mockResolvedValueOnce({httpStatus:200,data:{bookingId,status:'cancelled',
+      paymentStatus:'refunded',refundedAt:'2030-01-01T00:00:00.000Z'}});
+    const response=await request(app).post(`/api/v1/bookings/${bookingId}/cancel`)
+      .set('Authorization',bearer({userId:customerId,role:'customer'})).send({});
+    assertHttpResponse('/api/v1/bookings/{id}/cancel','post',200,response);
+    expect(response.body.data).toEqual({bookingId,status:'cancelled',paymentStatus:'refunded',
+      refundedAt:'2030-01-01T00:00:00.000Z'});
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+
   it('requires a complete Guest OTP and does not trust a booking code', async () => {
     const invalid = await request(app)
       .post(`/api/v1/bookings/${bookingId}/cancel`)
       .send({ referenceCode: 'BK-1234', email: 'guest@example.test' });
-    expect(invalid.status).toBe(400);
+    assertHttpResponse('/api/v1/bookings/{id}/cancel','post',400,invalid);
     expect(processor).not.toHaveBeenCalled();
 
     const guest = await request(app)
@@ -57,7 +69,7 @@ describe('C-10 cancellation route', () => {
         lookupId: '22222222-2222-4222-8222-222222222222',
         code: '123456',
       });
-    expect(guest.status).toBe(202);
+    assertHttpResponse('/api/v1/bookings/{id}/cancel','post',202,guest);
     expect(processor.mock.calls[0][2].actor).toEqual({ type: 'guest' });
   });
 
@@ -71,7 +83,7 @@ describe('C-10 cancellation route', () => {
         lookupId: '22222222-2222-4222-8222-222222222222',
         code: '123456',
       });
-    expect(forbidden.status).toBe(404);
+    assertHttpResponse('/api/v1/bookings/{id}/cancel','post',404,forbidden);
     expect(forbidden.body.error.code).toBe('BOOKING_NOT_FOUND');
 
     processor.mockRejectedValueOnce(
@@ -81,7 +93,7 @@ describe('C-10 cancellation route', () => {
       .post(`/api/v1/bookings/${bookingId}/cancel`)
       .set('Authorization', bearer({ userId: customerId, role: 'customer' }))
       .send({});
-    expect(failed.status).toBe(422);
+    assertHttpResponse('/api/v1/bookings/{id}/cancel','post',422,failed);
     expect(failed.body.error.code).toBe('REFUND_FAILED');
   });
 

@@ -26,7 +26,15 @@ export function assertResponseShape(spec, path, method, status, body) {
   assert.ok(response,'Undocumented HTTP status: '+method+' '+path+' '+status);
   const schema=response.content?.['application/json']?.schema;
   assert.ok(schema,'Missing JSON response schema: '+method+' '+path+' '+status);
-  function walk(raw,value,where) {
+  // allOf composes properties at one object level; enforce each constituent
+  // and the union of the declared property names, not separate allowlists.
+  function composedKeys(raw,seen=new Set()) {
+    const shape=dereference(spec,raw);
+    assert.ok(shape&&!seen.has(shape),'Invalid/cyclic DTO composition');
+    const next=new Set(seen).add(shape);
+    return [...Object.keys(shape.properties||{}),...(shape.allOf||[]).flatMap(part=>composedKeys(part,next))];
+  }
+  function walk(raw,value,where,allowedKeys) {
     const shape=dereference(spec,raw);
     assert.ok(shape,'Missing DTO schema at '+where);
     if(shape.oneOf||shape.anyOf){
@@ -35,7 +43,13 @@ export function assertResponseShape(spec, path, method, status, body) {
       assert.ok(shape.oneOf?matched===1:matched>=1,'DTO union drift at '+where);
       return;
     }
-    if(shape.allOf){for(const part of shape.allOf)walk(part,value,where);return}
+    if(shape.allOf){
+      const keys=allowedKeys||new Set(composedKeys(shape));
+      const {allOf,...siblings}=shape;
+      walk(siblings,value,where,keys);
+      for(const part of allOf)walk(part,value,where,keys);
+      return;
+    }
     const types=Array.isArray(shape.type)?shape.type:[shape.type];
     const isType=type=>type==='null'?value===null:type==='array'?Array.isArray(value):type==='object'?value!==null&&typeof value==='object'&&!Array.isArray(value):type==='integer'?Number.isInteger(value):type==='number'?typeof value==='number'&&Number.isFinite(value):['string','boolean'].includes(type)&&typeof value===type;
     if(shape.type!==undefined)assert.ok(types.some(isType),'DTO type drift at '+where);
@@ -45,15 +59,24 @@ export function assertResponseShape(spec, path, method, status, body) {
     if(Array.isArray(value)){
       assert.ok(shape.items,'Missing item schema at '+where);
       for(const item of value)walk(shape.items,item,where+'[]');
-    }else if(typeof value==='object'&&shape.properties){
+    }else if(typeof value==='object'&&(shape.properties||allowedKeys?.size)){
+      const properties=shape.properties||{};
       for(const key of shape.required||[])assert.ok(Object.hasOwn(value,key),'Missing required DTO property: '+where+'.'+key);
       for(const key of Object.keys(value)){
-        assert.ok(Object.hasOwn(shape.properties,key),'Undocumented DTO property: '+where);
-        walk(shape.properties[key],value[key],where+'.'+key);
+        const own=Object.hasOwn(properties,key);
+        assert.ok(own||(shape.additionalProperties!==false&&allowedKeys?.has(key)),'Undocumented DTO property: '+where);
+        if(own)walk(properties[key],value[key],where+'.'+key);
       }
     }
   }
   walk(schema,body,'response');
+}
+
+// Call with the actual HTTP response from the existing integration suites.
+export function assertHttpResponse(path,method,status,response){
+  assert.equal(response.status,status,method+' '+path+' HTTP status');
+  const spec=load(readFileSync(new URL('../../docs/openapi.yaml',import.meta.url),'utf8'));
+  assertResponseShape(spec,path,method,status,response.body);
 }
 
 export function checkSpec(text,contracts=notificationContracts){

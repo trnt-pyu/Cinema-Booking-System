@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
+import { assertHttpResponse } from '../../scripts/d13-openapi-check.mjs';
 import { createApp } from '../../src/app.js';
 import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
@@ -333,7 +334,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const mgrAllowedReport = await request(app)
     .get(`/api/v1/reports/revenue?movieId=${movieEvening.id}`)
     .set('Authorization', managerAuth);
-  assert.equal(mgrAllowedReport.status, 200);
+  assertHttpResponse('/api/v1/reports/revenue','get',200,mgrAllowedReport);
   assert.equal(mgrAllowedReport.body.data.summary.confirmedBookings, 1);
   assert.equal(mgrAllowedReport.body.data.summary.totalRevenueVnd, 165000);
   assert.equal(mgrAllowedReport.body.data.summary.ticketsSold, 1);
@@ -341,7 +342,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const mgrDeniedReport = await request(app)
     .get(`/api/v1/reports/revenue?cinemaId=${cinema2.id}`)
     .set('Authorization', managerAuth);
-  assert.equal(mgrDeniedReport.status, 403);
+  assertHttpResponse('/api/v1/reports/revenue','get',403,mgrDeniedReport);
   assert.equal(mgrDeniedReport.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
 
   // 5b. Occupancy report reflects sold vs available seats and enforces Manager scope
@@ -352,7 +353,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const mgrAllowedOccupancy = await request(app)
     .get(`/api/v1/reports/occupancy?movieId=${movieEvening.id}`)
     .set('Authorization', managerAuth);
-  assert.equal(mgrAllowedOccupancy.status, 200);
+  assertHttpResponse('/api/v1/reports/occupancy','get',200,mgrAllowedOccupancy);
   assert.equal(mgrAllowedOccupancy.body.data.summary.totalSeats, 2);
   assert.equal(mgrAllowedOccupancy.body.data.summary.bookedSeats, 1);
   assert.equal(mgrAllowedOccupancy.body.data.summary.occupancyRatePercent, 50);
@@ -362,7 +363,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const mgrDeniedOccupancy = await request(app)
     .get(`/api/v1/reports/occupancy?cinemaId=${cinema2.id}`)
     .set('Authorization', managerAuth);
-  assert.equal(mgrDeniedOccupancy.status, 403);
+  assertHttpResponse('/api/v1/reports/occupancy','get',403,mgrDeniedOccupancy);
   assert.equal(mgrDeniedOccupancy.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
 
   // 5c. Admin Bookings management API enforces Admin/Manager scope, no-store, and redacts PII/payment/ticket secrets
