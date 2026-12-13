@@ -5,6 +5,50 @@ import {z} from 'zod';
 import * as auth from '../src/modules/auth/auth.validation.js';
 import {notificationContracts} from '../src/modules/notification/notification-contract.js';
 
+// Resolve only explicit local references; unresolved/cyclic references fail closed.
+function dereference(spec, value) {
+  const visited=new Set();
+  while(value?.$ref){
+    const ref=value.$ref;
+    assert.ok(ref.startsWith('#/')&&!visited.has(ref),'Invalid/cyclic local reference');
+    visited.add(ref);
+    value=ref.slice(2).split('/').map(x=>x.replace(/~1/g,'/').replace(/~0/g,'~')).reduce((node,key)=>node?.[key],spec);
+    assert.ok(value,'Missing local reference');
+  }
+  return value;
+}
+
+// Targeted JSON DTO structural verification, not a general JSON Schema engine.
+// Reject undocumented properties in selected responses as a stricter allowlist
+// than JSON Schema's default. Use synthetic HTTP fixtures only; never log values.
+export function assertResponseShape(spec, path, method, status, body) {
+  const response=dereference(spec,spec.paths[path]?.[method]?.responses?.[String(status)]);
+  assert.ok(response,'Undocumented HTTP status: '+method+' '+path+' '+status);
+  const schema=response.content?.['application/json']?.schema;
+  assert.ok(schema,'Missing JSON response schema: '+method+' '+path+' '+status);
+  function walk(raw,value,where) {
+    const shape=dereference(spec,raw);
+    assert.ok(shape,'Missing DTO schema at '+where);
+    const types=Array.isArray(shape.type)?shape.type:[shape.type];
+    const isType=type=>type==='null'?value===null:type==='array'?Array.isArray(value):type==='object'?value!==null&&typeof value==='object'&&!Array.isArray(value):type==='integer'?Number.isInteger(value):type==='number'?typeof value==='number'&&Number.isFinite(value):['string','boolean'].includes(type)&&typeof value===type;
+    assert.ok(types.some(isType),'DTO type drift at '+where);
+    if(Object.hasOwn(shape,'const'))assert.ok(value===shape.const,'DTO const drift at '+where);
+    if(shape.enum)assert.ok(shape.enum.includes(value),'DTO enum drift at '+where);
+    if(value===null)return;
+    if(Array.isArray(value)){
+      assert.ok(shape.items,'Missing item schema at '+where);
+      for(const item of value)walk(shape.items,item,where+'[]');
+    }else if(typeof value==='object'&&shape.properties){
+      for(const key of shape.required||[])assert.ok(Object.hasOwn(value,key),'Missing required DTO property: '+where+'.'+key);
+      for(const key of Object.keys(value)){
+        assert.ok(Object.hasOwn(shape.properties,key),'Undocumented DTO property: '+where);
+        walk(shape.properties[key],value[key],where+'.'+key);
+      }
+    }
+  }
+  walk(schema,body,'response');
+}
+
 export function checkSpec(text,contracts=notificationContracts){
   // js-yaml rejects duplicate mapping keys by default. Do not enable json mode.
   const spec=load(text);
@@ -73,6 +117,18 @@ export function checkSpec(text,contracts=notificationContracts){
     const op=spec.paths[contract.path]?.post;
     assert.ok(op?.description.includes(contract.scope),'Missing Notification operation/scope: '+kind);
     assert.deepEqual(op.security,[{internalApiKey:[],internalServiceToken:[]}]);
+    assert.equal(op.requestBody.required,true,'Notification body required: '+kind);
+    assert.deepEqual(op.servers?.map(server=>server.url),['http://notification-service:3002'],'Notification internal server drift: '+kind);
+    const signedHeaders=['X-Internal-Source','X-Internal-Event-Id','X-Internal-Timestamp','X-Internal-Signature','X-Request-Id','X-Internal-Request-Id-Proof'];
+    const params=(op.parameters||[]).map(p=>dereference(spec,p));
+    assert.deepEqual(params.filter(p=>p.in==='header'&&p.required===true).map(p=>p.name).sort(),signedHeaders.sort(),'Notification signed header drift: '+kind);
+    for(const status of ['202','400','401','409','413','415','429','500','503']){
+      const response=dereference(spec,op.responses[status]);
+      assert.ok(response,'Missing Notification response: '+kind+' '+status);
+      assert.equal(response.headers?.['Cache-Control']?.schema?.const,'no-store','Notification no-store drift: '+kind+' '+status);
+      assert.equal(response.content?.['application/json']?.schema?.$ref,'#/components/schemas/'+(status==='202'?'NotificationAccepted':'ErrorResponse'),'Notification response DTO drift: '+kind+' '+status);
+    }
+    assert.equal(dereference(spec,op.responses['429']).headers?.['Retry-After']?.schema?.minimum,1,'Notification retry header drift: '+kind);
     assert.equal(op.requestBody.content['application/json'].schema.$ref,'#/components/schemas/'+name);
     const generated=z.toJSONSchema(contract.schema,{io:'input'});
     const documented=spec.components.schemas[name];

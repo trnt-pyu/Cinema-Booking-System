@@ -1,0 +1,11 @@
+# showtime module
+
+Showtime and price listing, scheduling and status transitions, Admin/Manager scope.
+
+**Endpoints:** GET `/showtimes`, `/showtimes/:id`, `/prices`; POST `/showtimes`, `/prices`; PATCH `/showtimes/:id`, `/showtimes/:id/status`, `/prices/:id`. Paths are relative to `/api/v1` for public JSON routes and `/internal/v1` for internal routes unless a full prefix is shown. SSR is served without the API prefix. Consult the [OpenAPI contract](../../../../docs/openapi.yaml) for complete parameters/statuses/authentication.
+
+**Data boundary:** Core: `showtimes`, `prices`, related room/movie/seat inventory.
+
+**Verification:** From `backend/`, use `npm test` for the relevant unit/HTTP suite; run the documented isolated PostgreSQL/Compose integration commands in [testing.md](../../../../docs/testing.md) for the referenced checks. `showtime.test.js`; PG `showtime.concurrency-check.mjs`.
+
+This describes the independent D13 baseline. Final integrated runtime/route/ownership evidence is recorded after #161 merges; no deployment or additional privilege is authorized by this README.

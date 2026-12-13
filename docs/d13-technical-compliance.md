@@ -1,5 +1,7 @@
 # D13 independent draft (#160)
 
+> Current progress and original requirements: [traceability and acceptance register](d13-requirements-traceability.md). Older pending notes below describe historical implementation stages.
+
 Baseline `ee48d33069f5acb302e6e694573bbf97842a16f3`. No changes to #161, A16 Auth, C10 ownership, B11 tests or B12 dataset. Preserve existing required CI and review protections. This is not final D13 acceptance.
 
 | Requirement | Implementation / evidence | Outstanding |
@@ -29,3 +31,7 @@ Committed generated manifest (snapshot produced by CI job 150737324079) records 
 ## A16 compatibility before owner integration (2026-12-13)
 
 The D13 limiter now accepts an explicit authenticated key callback while retaining IPv6 /56 for default IP keys. A malformed/missing authenticated identity fails closed; it never silently becomes an IP quota. Regression fixtures test same account across IPs, shared NAT, authorization ordering, bounded capacity, expiry and invalid options. A16 owns the actual check-in route; retain its real route tests when merging #161. The OpenAPI checker also compares five public Auth body shapes/required fields/declared bounds against runtime Zod and guards cookie-only session binding and documented error statuses. Mutations must fail. This does not generate full Auth success/error DTOs or replace the source contract. No new route, schema or shared Auth file is modified. Exact CI and the reviewed generated manifest must be verified after final baseline sync; current branch is intentionally independent of the open #170/#161.
+
+## Independent response-contract and README preparation
+
+Add actual mounted Auth HTTP response/status/DTO shape tests with synthetic service results (not PostgreSQL or mail delivery), negative DTO field/type/status mutations, and signed Notification header/response/no-store/retry/internal-server checks. Runtime SQL/business tests are unchanged. Add short documentation for 12 backend modules and three service entrypoints. All six original requirement images were cross-checked; final sync and verification remain necessary. This does not claim complete OpenAPI JSON Schema validation or generated success/error parity for every operation. No owner branch or #161 change.
