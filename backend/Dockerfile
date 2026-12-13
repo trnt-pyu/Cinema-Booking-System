@@ -1,7 +1,8 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY package*.json ./
-RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
-COPY . .
+COPY backend/package*.json ./
+RUN npm ci --no-audit --no-fund
+COPY backend/ .
+COPY shared /shared
 EXPOSE 3000 3001
 CMD ["npm", "run", "dev"]

@@ -1,6 +1,7 @@
-# Root build context is used only by D-08. Dev services keep their own contexts.
+# Root build context for development and staging images.
 **
 !backend/
+!backend/**
 !backend/package.json
 !backend/package-lock.json
 !backend/knexfile.cjs
@@ -9,6 +10,7 @@
 !backend/db/
 !backend/db/**
 !frontend/
+!frontend/**
 !frontend/package.json
 !frontend/package-lock.json
 !frontend/index.html
@@ -19,6 +21,8 @@
 !frontend/src/**
 !frontend/public/
 !frontend/public/**
+!shared/
+!shared/**
 !docs/
 !docs/openapi.yaml
 !deploy/
@@ -44,3 +48,8 @@
 **/*.log
 **/coverage
 **/dist
+
+**/.git
+**/.git/**
+**/evidence
+**/evidence/**

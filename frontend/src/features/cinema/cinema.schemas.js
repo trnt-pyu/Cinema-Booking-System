@@ -1,9 +1,6 @@
-import { z } from "zod";
+import { z } from 'zod';
+import { createCinemaSchemas } from '../../../../shared/validation/cinema.js';
 
-export const cinemaSchema = z.object({
-  name: z.string().trim().min(1, "Nhập tên rạp").max(255),
-  address: z.string().trim().min(1, "Nhập địa chỉ").max(500),
-});
-export const roomSchema = z.object({
-  name: z.string().trim().min(1, "Nhập tên phòng").max(80),
-});
+const schemas = createCinemaSchemas(z, { frontend: true });
+export const cinemaSchema = schemas.createCinemaSchema;
+export const roomSchema = schemas.createRoomSchema;

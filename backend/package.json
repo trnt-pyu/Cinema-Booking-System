@@ -11,7 +11,7 @@
     "start": "node src/server.js",
     "dev:payment": "node --watch src/payment-server.js",
     "start:payment": "node src/payment-server.js",
-    "lint": "eslint .",
+    "lint": "eslint . && ESLINT_BIN=\"$PWD/node_modules/.bin/eslint\" && ESLINT_CONFIG=\"$PWD/eslint.config.js\" && cd .. && \"$ESLINT_BIN\" --config \"$ESLINT_CONFIG\" shared/validation",
     "test": "vitest run",
     "test:ci": "vitest run && npm run test:d11",
     "test:d11": "node --test tests/d11-delivery.native.mjs",
