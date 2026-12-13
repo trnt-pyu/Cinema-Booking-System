@@ -16,14 +16,14 @@ import {
 import { logModuleError, setVerifiedParentRequestId, outboundRequestIdHeaders } from '../../config/security-logger.js';
 import { verifyRequestCorrelation } from '../../security/request-correlation.js';
 
-const paymentResultSchema = z.object({
+export const paymentResultSchema = z.object({
   paymentId: z.uuid(),
   providerReference: z.string().min(1).max(255),
   status: z.enum(['succeeded', 'failed']),
   amountVnd: z.number().int().nonnegative(),
   paidAt: z.iso.datetime({ offset: true }).nullable(),
 });
-const paymentAccessSchema = z.object({
+export const paymentAccessSchema = z.object({
   bookingId: z.uuid(),
   operation: z.enum(['process', 'access']),
   simulateOutcome: z.enum(['succeeded', 'failed']).nullable().optional(),

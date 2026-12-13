@@ -4,6 +4,7 @@ import test from 'node:test';
 import knex from 'knex';
 import { openD12RuntimePool } from '../helpers/d12-role-pools.js';
 import request from 'supertest';
+import { assertHttpResponse } from '../../scripts/d13-openapi-check.mjs';
 import { createApp } from '../../src/app.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { createPaymentHistoryClient } from '../../src/modules/booking/payment-history.client.js';
@@ -125,7 +126,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   const readOnlyHeaders=envelope(sample);
   for(let i=0;i<2;i++){
     const result=await send(sample,readOnlyHeaders);
-    assert.equal(result.status,200);assert.deepEqual(result.body,{data:[{bookingId:sampleId,payment:null}]});
+    assertHttpResponse('/internal/v1/payments/booking-history','post',200,result);assert.deepEqual(result.body,{data:[{bookingId:sampleId,payment:null}]});
   }
   const mismatch=createPaymentHistoryClient({baseUrl:'http://127.0.0.1:1',apiKey,hmacSecret,serviceIdentity:identities.core,
     fetchImpl:async()=>new Response(JSON.stringify({data:[{bookingId:randomUUID(),payment:null}]}),{status:200})});
@@ -348,7 +349,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   const customerHistory = await request(app)
     .get('/api/v1/bookings/me?status=pending&fromDate=2026-02-01&toDate=2026-02-01&page=1&limit=1')
     .set('Authorization', `Bearer ${customerToken}`);
-  assert.equal(customerHistory.status, 200);
+  assertHttpResponse('/api/v1/bookings/me','get',200,customerHistory);
   assertNoStore(customerHistory);
   assert.equal(customerHistory.body.data.length, 1);
   assert.equal(customerHistory.body.data[0].bookingId, bookingA.id);
@@ -367,7 +368,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   const ownerDetail = await request(app)
     .get(`/api/v1/bookings/${bookingA.reference_code}`)
     .set('Authorization', `Bearer ${customerToken}`);
-  assert.equal(ownerDetail.status, 200);
+  assertHttpResponse('/api/v1/bookings/{referenceCode}','get',200,ownerDetail);
   assertNoStore(ownerDetail);
   assert.equal(ownerDetail.body.data.bookingId, bookingA.id);
 
@@ -377,7 +378,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       userId: emptyCustomer.id,
       role: 'customer',
     })}`);
-  assert.equal(emptyHistory.status, 200);
+  assertHttpResponse('/api/v1/bookings/me','get',200,emptyHistory);
   assertNoStore(emptyHistory);
   assert.deepEqual(emptyHistory.body.data, []);
   assert.equal(emptyHistory.body.pagination.total, 0);
@@ -386,7 +387,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   const otherBooking = await request(app)
     .get(`/api/v1/bookings/${bookingB.reference_code}`)
     .set('Authorization', `Bearer ${customerToken}`);
-  assert.equal(otherBooking.status, 404);
+  assertHttpResponse('/api/v1/bookings/{referenceCode}','get',404,otherBooking);
   assertNoStore(otherBooking);
   assert.equal(otherBooking.body.error.code, 'BOOKING_NOT_FOUND');
   assert.equal(batches.length,batchCount,'IDOR denial must not call Payment');
@@ -430,7 +431,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   const admin = await request(app)
     .get('/api/v1/admin/bookings?sortBy=totalAmountVnd&sortOrder=asc&limit=100')
     .set('Authorization', `Bearer ${adminToken}`);
-  assert.equal(admin.status, 200);
+  assertHttpResponse('/api/v1/admin/bookings','get',200,admin);
   assertNoStore(admin);
   assert.deepEqual(
     admin.body.data.map((booking) => booking.totalAmountVnd),

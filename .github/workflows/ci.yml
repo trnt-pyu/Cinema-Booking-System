@@ -84,7 +84,7 @@ jobs:
           node scripts/d11-mailpit-smoke.mjs "${smtp##*:}" "${api##*:}" 2>&1 | tee ci-logs/d11-mailpit.log
       - name: Upload backend test logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: d04-backend-checks
           path: backend/ci-logs/
@@ -128,7 +128,7 @@ jobs:
           npm run build 2>&1 | tee ci-logs/frontend-build.log
       - name: Upload frontend test logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: d04-frontend-checks
           path: frontend/ci-logs/
@@ -197,7 +197,7 @@ jobs:
           npm run test:d11:integration 2>&1 | tee ci-logs/d11-delivery-integration.log
       - name: Upload PostgreSQL integration logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: d04-postgres-integration
           path: backend/ci-logs/

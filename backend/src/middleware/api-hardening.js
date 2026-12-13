@@ -1,4 +1,7 @@
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { normalizePath } from '../utils/normalize-path.js';
+import { BoundedRateStore, RateStoreCapacityError } from './bounded-rate-store.js';
+export { BoundedRateStore } from './bounded-rate-store.js';
 
 // One exact browser origin, matching Role A's cookie/CSRF contract.
 export function trustedOrigin(env = process.env) {
@@ -20,40 +23,36 @@ function sendRateLimitError(res, status, { code, message }) {
   return res.status(status).json({ error: { code, message, details: null } });
 }
 
-// Bounded, per-process fixed window. No forwarded header trust, no per-email lockout.
-// A shared store and verified proxy topology are required before unrestricted multi-instance cloud use.
-// `key` defaults to the trusted-proxy client IP; a caller may key on something already authenticated (e.g. the account).
-const clientKey = (req) => req.ip || req.socket?.remoteAddress || 'unknown';
-export function createRateLimiter({ limit, windowMs, maxKeys = 10000, now = Date.now, handler = sendRateLimitError, key: keyOf = clientKey } = {}) {
-  if (![limit, windowMs, maxKeys].every(n => Number.isSafeInteger(n) && n > 0)) throw new Error('Invalid rate limit config');
-  const buckets = new Map();
-  let lastSweep = -Infinity;
-  return (req, res, next) => {
-    if (req.method === 'OPTIONS') return next();
-    const time = now();
-    if (time - lastSweep >= Math.min(windowMs, 1000)) {
-      for (const [key, bucket] of buckets) if (bucket.until <= time) buckets.delete(key);
-      lastSweep = time;
-    }
-    const key = keyOf(req);
-    let bucket = buckets.get(key);
-    if (bucket && bucket.until <= time) { buckets.delete(key); bucket = undefined; }
-    if (!bucket && buckets.size < maxKeys) { bucket = { count: 0, until: time + windowMs }; buckets.set(key, bucket); }
-    // Saturation is emergency capacity shedding, not a per-IP quota violation.
-    // Do not evict active counters: rotating keys must not reset a blocked IP.
-    if (!bucket) {
-      res.set('Retry-After', '1');
-      res.set('Cache-Control', 'no-store');
-      return handler(res, 503, { code: 'SERVICE_UNAVAILABLE', message: 'Dịch vụ tạm thời quá tải.' });
-    }
-    if (bucket.count >= limit) {
-      res.set('Retry-After', String(Math.max(1, Math.ceil((bucket.until - time) / 1000))));
-      res.set('Cache-Control', 'no-store');
-      return handler(res, 429, { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.' });
-    }
-    bucket.count += 1;
-    return next();
-  };
+// Per-key fixed windows. Refuse new keys on saturation instead of evicting active counters.
+// No shared storage or timer; a deployment with multiple replicas needs a reviewed shared store.
+export function createRateLimiter({limit,windowMs,maxKeys=10000,now=Date.now,handler=sendRateLimitError,key}={}){
+  if(![limit,windowMs,maxKeys].every(n=>Number.isSafeInteger(n)&&n>0)||windowMs>2147483647||
+    typeof now!=='function'||typeof handler!=='function'||(key!==undefined&&typeof key!=='function'))throw new Error('Invalid rate limit config');
+  const store=new BoundedRateStore({maxKeys,now});
+  const limiter=rateLimit({
+    limit,windowMs,store,standardHeaders:false,legacyHeaders:false,
+    skip:req=>req.method==='OPTIONS',
+    // Honor only Express's validated proxy policy, not raw forwarded headers.
+    // Group IPv6 addresses using the library's default /56 policy.
+    keyGenerator:req=>{
+      if(key===undefined)return ipKeyGenerator(req.ip||req.socket?.remoteAddress||'unknown');
+      // A caller may supply a server-authenticated account identity after authorization.
+      // Do not fall back to IP on missing identity: that would silently weaken an account quota.
+      const value=key(req);
+      if(typeof value!=='string'||!value.trim()||value.length>256)throw new Error('Invalid authenticated rate limit key');
+      return value;
+    },
+    handler:(req,res)=>{
+      res.set('Retry-After',String(Math.max(1,Math.ceil((req.rateLimit.resetTime.getTime()-now())/1000))));
+      res.set('Cache-Control','no-store');
+      return handler(res,429,{code:'RATE_LIMITED',message:'Quá nhiều yêu cầu, vui lòng thử lại sau.'});
+    },
+  });
+  return (req,res,next)=>limiter(req,res,error=>{
+    if(!(error instanceof RateStoreCapacityError))return next(error);
+    res.set('Retry-After','1');res.set('Cache-Control','no-store');
+    return handler(res,503,{code:'SERVICE_UNAVAILABLE',message:'Dịch vụ tạm thời quá tải.'});
+  });
 }
 
 export function coreApiLimiter(options = {}) {

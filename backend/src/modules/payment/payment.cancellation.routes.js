@@ -9,8 +9,8 @@ import { requireServiceToken } from '../../security/service-token.middleware.js'
 import { PaymentServiceError, reserveCancellationPayment, refundCancellationPayment } from './payment.service.js';
 
 const uuid = z.uuid();
-const reservationSchema = z.object({ bookingId: uuid, intentId: uuid }).strict();
-const refundSchema = reservationSchema.extend({
+export const reservationSchema = z.object({ bookingId: uuid, intentId: uuid }).strict();
+export const refundSchema = reservationSchema.extend({
   paymentId: uuid,
   amountVnd: z.number().int().nonnegative().safe(),
   reservationVersion: uuid,

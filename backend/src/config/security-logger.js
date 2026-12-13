@@ -32,6 +32,9 @@ export function logModuleError(req, event) {
 // Current router mount prefixes are static; never use a dynamic base URL as a log field.
 const staticMounts = new Set(['', '/api/v1', '/api/v1/auth', '/internal/v1']);
 const errorRoutes = new WeakMap();
+const capturedRouters = new WeakMap();
+// Read-only introspection for the D13 runtime inventory; no request data exposed.
+export function inspectCapturedRouter(handler) { return capturedRouters.get(handler); }
 const generatedRequestIds = new WeakMap();
 const verifiedParentIds = new WeakMap();
 // Call only after the internal envelope and its optional correlation proof are verified.
@@ -52,7 +55,7 @@ function routeTemplate(mount, route) {
 // Capture only a declared mount and matched route template, never a request URL.
 export function captureRouterErrors(router, mount) {
   if (!staticMounts.has(mount)) throw new Error('Unknown static router mount');
-  return (req, res, next) => {
+  const wrapped = (req, res, next) => {
     const previous = req.route;
     return router(req, res, error => {
       if (error) {
@@ -61,6 +64,8 @@ export function captureRouterErrors(router, mount) {
       return next(error);
     });
   };
+  capturedRouters.set(wrapped,Object.freeze({router,mount}));
+  return wrapped;
 }
 const methods = new Set(['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']);
 

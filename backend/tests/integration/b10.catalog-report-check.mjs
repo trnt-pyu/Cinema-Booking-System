@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
+import { assertHttpResponse } from '../../scripts/d13-openapi-check.mjs';
 import { createApp } from '../../src/app.js';
 import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
@@ -162,12 +163,12 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
     .post('/api/v1/admin/products')
     .set('Authorization', adminAuth)
     .send({ name: `B10 Combo ${tag}`, priceVnd: 75000, description: '1 bap + 1 nuoc' });
-  assert.equal(createComboRes.status, 201);
+  assertHttpResponse('/api/v1/admin/products','post',201,createComboRes);
   const comboId = createComboRes.body.data.productId;
   cleanup.productIds.push(comboId);
 
   const publicProductsRes = await request(app).get('/api/v1/products');
-  assert.equal(publicProductsRes.status, 200);
+  assertHttpResponse('/api/v1/products','get',200,publicProductsRes);
   const foundPublic = publicProductsRes.body.data.find((p) => p.productId === comboId);
   assert.ok(foundPublic);
   assert.deepEqual(Object.keys(foundPublic).sort(), ['imageUrl', 'name', 'priceVnd', 'productId']);
@@ -200,7 +201,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const deleteUsedCombo = await request(app)
     .delete(`/api/v1/admin/products/${comboId}`)
     .set('Authorization', adminAuth);
-  assert.equal(deleteUsedCombo.status, 409);
+  assertHttpResponse('/api/v1/admin/products/{id}','delete',409,deleteUsedCombo);
   assert.equal(deleteUsedCombo.body.error.code, 'RESOURCE_IN_USE');
 
   // Disabling combo hides from public /products and rejects new booking
@@ -236,7 +237,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const adminFilteredProducts = await request(app)
     .get(`/api/v1/admin/products?q=${encodeURIComponent(tag)}&isActive=false`)
     .set('Authorization', adminAuth);
-  assert.equal(adminFilteredProducts.status, 200);
+  assertHttpResponse('/api/v1/admin/products','get',200,adminFilteredProducts);
   assert.match(String(adminFilteredProducts.headers['cache-control'] || ''), /no-store/i);
   assert.equal(adminFilteredProducts.body.data.some((p) => p.productId === comboId), true);
 
@@ -255,7 +256,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
 
   // 4. Movie timeSlot filter, autocomplete search, and FK delete guard
   const eveningMovies = await request(app).get(`/api/v1/movies?cinemaId=${cinema1.id}&timeSlot=evening`);
-  assert.equal(eveningMovies.status, 200);
+  assertHttpResponse('/api/v1/movies','get',200,eveningMovies);
   assert.equal(eveningMovies.body.data.some((m) => m.id === movieEvening.id), true);
   assert.equal(eveningMovies.body.data.some((m) => m.id === movieDraftOnly.id), false);
 
@@ -333,7 +334,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const mgrAllowedReport = await request(app)
     .get(`/api/v1/reports/revenue?movieId=${movieEvening.id}`)
     .set('Authorization', managerAuth);
-  assert.equal(mgrAllowedReport.status, 200);
+  assertHttpResponse('/api/v1/reports/revenue','get',200,mgrAllowedReport);
   assert.equal(mgrAllowedReport.body.data.summary.confirmedBookings, 1);
   assert.equal(mgrAllowedReport.body.data.summary.totalRevenueVnd, 165000);
   assert.equal(mgrAllowedReport.body.data.summary.ticketsSold, 1);
@@ -341,7 +342,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const mgrDeniedReport = await request(app)
     .get(`/api/v1/reports/revenue?cinemaId=${cinema2.id}`)
     .set('Authorization', managerAuth);
-  assert.equal(mgrDeniedReport.status, 403);
+  assertHttpResponse('/api/v1/reports/revenue','get',403,mgrDeniedReport);
   assert.equal(mgrDeniedReport.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
 
   // 5b. Occupancy report reflects sold vs available seats and enforces Manager scope
@@ -352,7 +353,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const mgrAllowedOccupancy = await request(app)
     .get(`/api/v1/reports/occupancy?movieId=${movieEvening.id}`)
     .set('Authorization', managerAuth);
-  assert.equal(mgrAllowedOccupancy.status, 200);
+  assertHttpResponse('/api/v1/reports/occupancy','get',200,mgrAllowedOccupancy);
   assert.equal(mgrAllowedOccupancy.body.data.summary.totalSeats, 2);
   assert.equal(mgrAllowedOccupancy.body.data.summary.bookedSeats, 1);
   assert.equal(mgrAllowedOccupancy.body.data.summary.occupancyRatePercent, 50);
@@ -362,7 +363,7 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   const mgrDeniedOccupancy = await request(app)
     .get(`/api/v1/reports/occupancy?cinemaId=${cinema2.id}`)
     .set('Authorization', managerAuth);
-  assert.equal(mgrDeniedOccupancy.status, 403);
+  assertHttpResponse('/api/v1/reports/occupancy','get',403,mgrDeniedOccupancy);
   assert.equal(mgrDeniedOccupancy.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
 
   // 5c. Admin Bookings management API enforces Admin/Manager scope, no-store, and redacts PII/payment/ticket secrets

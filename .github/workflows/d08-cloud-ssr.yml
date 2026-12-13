@@ -65,7 +65,7 @@ jobs:
           node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; const x=JSON.parse(readFileSync(process.argv[1])); assert.equal(x.environment.runCount,10); assert.equal(x.targets.CSR.htmlContainsTitle,false); assert.equal(x.targets.SSR.htmlContainsTitle,true); for(const name of ["CSR","SSR"]){assert.equal(x.targets[name].runs.length,10); for(const r of x.targets[name].runs){assert.ok(Number.isFinite(r.ttfbMs)&&r.ttfbMs>0); assert.ok(Number.isFinite(r.titleVisibleMs)&&r.titleVisibleMs>0);}} console.log("20 measured navigations with visible movie title; raw metrics saved");' "$RUNNER_TEMP/d08-cloud-ssr/benchmark.json"
       - name: Upload sanitized evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: d08-cloud-ssr-acceptance
           path: ${{ runner.temp }}/d08-cloud-ssr/
