@@ -7,6 +7,10 @@ backend/**
 !backend/knexfile.cjs
 !backend/src/
 !backend/src/**
+!backend/scripts/
+backend/scripts/**
+!backend/scripts/d13-openapi-check.mjs
+!backend/scripts/d13-openapi-generate.mjs
 !backend/db/
 !backend/db/**
 !frontend/

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import request from 'supertest';
+import { assertHttpResponse } from '../../scripts/d13-openapi-check.mjs';
 import knex from 'knex';
 import { createApp } from '../../src/app.js';
 import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
@@ -82,7 +83,7 @@ test('S-03 Auth -> Cinema -> Movie -> Showtime -> Guest read, with role denials'
   // 3. Admin creates a Movie through the API.
   const movie = await request(app).post('/api/v1/movies').set('Authorization', token('admin'))
     .send({ title: `S03 Movie ${suffix}`, durationMinutes: 100, rating: 'T13', format: '2D', language: 'Phụ đề Tiếng Việt', status: 'now_showing' });
-  assert.equal(movie.status, 201);
+  assertHttpResponse('/api/v1/movies','post',201,movie);
   ids.movieId = movie.body.data.id;
 
   // 4. Admin creates an on-sale Showtime with prices; showtime_seats come from the room's seats.
@@ -92,7 +93,7 @@ test('S-03 Auth -> Cinema -> Movie -> Showtime -> Guest read, with role denials'
       movieId: ids.movieId, roomId: ids.roomId, startsAt, status: 'on_sale',
       prices: [{ seatType: 'standard', amountVnd: 90000 }, { seatType: 'vip', amountVnd: 120000 }],
     });
-  assert.equal(showtime.status, 201, JSON.stringify(showtime.body));
+  assertHttpResponse('/api/v1/showtimes','post',201,showtime);
   ids.showtimeId = showtime.body.data.id;
   const generated = await db('showtime_seats').where({ showtime_id: ids.showtimeId });
   assert.equal(generated.length, 3, 'one showtime_seat per room seat');
@@ -101,23 +102,23 @@ test('S-03 Auth -> Cinema -> Movie -> Showtime -> Guest read, with role denials'
   // 5. Same room, overlapping time -> schedule conflict, no orphan rows.
   const overlap = await request(app).post('/api/v1/showtimes').set('Authorization', token('admin'))
     .send({ movieId: ids.movieId, roomId: ids.roomId, startsAt: '2030-06-01T10:30:00Z', prices: [] });
-  assert.equal(overlap.status, 409);
+  assertHttpResponse('/api/v1/showtimes','post',409,overlap);
 
   // 6. Guest (no token) reads the same data across modules.
   const cinemaList = await request(app).get(`/api/v1/cinemas?q=${encodeURIComponent(suffix)}`);
   assert.equal(cinemaList.status, 200);
   assert.equal(cinemaList.body.pagination.total, 1);
   const movieDetail = await request(app).get(`/api/v1/movies/${ids.movieId}`);
-  assert.equal(movieDetail.status, 200);
+  assertHttpResponse('/api/v1/movies/{id}','get',200,movieDetail);
   assert.equal(movieDetail.body.data.title, `S03 Movie ${suffix}`);
   const byCinema = await request(app).get(`/api/v1/movies?cinemaId=${ids.cinemas[0]}&date=2030-06-01`);
   assert.equal(byCinema.status, 200);
   assert.ok(byCinema.body.data.some((m) => m.id === ids.movieId), 'movie appears under its cinema/date filter');
   const showtimes = await request(app).get(`/api/v1/showtimes?movieId=${ids.movieId}&cinemaId=${ids.cinemas[0]}`);
-  assert.equal(showtimes.status, 200);
+  assertHttpResponse('/api/v1/showtimes','get',200,showtimes);
   assert.deepEqual(showtimes.body.data.map((s) => s.id), [ids.showtimeId]);
   const prices = await request(app).get(`/api/v1/prices?showtimeId=${ids.showtimeId}`);
-  assert.equal(prices.status, 200);
+  assertHttpResponse('/api/v1/prices','get',200,prices);
   assert.deepEqual(prices.body.data.map((p) => p.amountVnd).sort((a, b) => a - b), [90000, 120000]);
   const seatMap = await request(app).get(`/api/v1/showtimes/${ids.showtimeId}/seats`);
   assert.equal(seatMap.status, 200);

@@ -9,12 +9,16 @@ ENV VITE_API_BASE_URL=/api/v1 VITE_DEMO_FALLBACK=false
 RUN npm run build
 
 FROM node:22.22.0-alpine AS swagger-build
-WORKDIR /build/docs
-# Documentation-only dependencies have their own committed lockfile.
-COPY deploy/staging/swagger-deps/package.json deploy/staging/swagger-deps/package-lock.json ./
+WORKDIR /build/backend
+COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
-COPY docs/openapi.yaml ./openapi.yaml
-COPY deploy/staging/prepare-docs.mjs ./prepare-docs.mjs
+COPY backend/src ./src
+COPY shared /build/shared
+COPY backend/scripts/d13-openapi-check.mjs backend/scripts/d13-openapi-generate.mjs ./scripts/
+COPY docs/openapi.yaml /build/docs/openapi.yaml
+COPY deploy/staging/prepare-docs.mjs /build/docs/prepare-docs.mjs
+RUN node scripts/d13-openapi-generate.mjs /build/docs/generated.json
+WORKDIR /build/docs
 RUN node prepare-docs.mjs
 
 FROM node:22.22.0-alpine AS runtime
@@ -29,7 +33,6 @@ COPY backend/db ./db
 COPY deploy/staging/config.mjs deploy/staging/server.mjs deploy/staging/bundle-check.mjs deploy/staging/db-maintenance.mjs ./staging/
 COPY --from=frontend-build /build/frontend/dist ./staging/public
 COPY --from=swagger-build /build/docs/openapi.json ./staging/swagger/openapi.json
-COPY --from=swagger-build /build/docs/node_modules/swagger-ui-dist/swagger-ui-bundle.js /build/docs/node_modules/swagger-ui-dist/swagger-ui.css ./staging/swagger/
 COPY deploy/staging/swagger-index.html ./staging/swagger/index.html
 COPY deploy/staging/swagger-init.js ./staging/swagger/swagger-init.js
 USER node

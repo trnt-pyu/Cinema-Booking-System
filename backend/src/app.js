@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import {publicCatalogCompression} from './middleware/public-compression.js';
 import { logger as defaultLogger, requestLogging, safeErrorMetadata, captureRouterErrors } from './config/security-logger.js';
 import { trustedOrigin, corsOptions, coreApiLimiter, createRateLimiter } from './middleware/api-hardening.js';
 import { loadProxyPolicy, publicAuthGate } from './middleware/proxy-policy.js';
@@ -39,6 +40,7 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   app.use(requestLogging(logger));
   // Staging supplies its own outer Helmet policy; all other callers retain defaults.
   if (helmetOptions !== false) app.use(helmet(helmetOptions));
+  app.use(publicCatalogCompression());
   const origin = trustedOrigin(proxyEnv);
   app.set('shareOrigin', proxyEnv.FRONTEND_ORIGIN ? origin : undefined);
   app.use('/share', createRateLimiter({

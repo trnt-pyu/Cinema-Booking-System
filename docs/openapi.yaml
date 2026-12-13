@@ -135,8 +135,16 @@ paths:
                       limit: { type: integer }
                       total: { type: integer }
                       totalPages: { type: integer }
-        "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
-        "403": { description: Không có quyền quản trị }
+        "401":
+          description: Token không hợp lệ hoặc vai trò đã thay đổi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Không có quyền quản trị
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
     post:
       summary: Admin tạo tài khoản Staff và gửi mã xác thực email
@@ -157,11 +165,31 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
-        "201": { description: Tài khoản Staff chưa xác thực đã được tạo và mã OTP đã được gửi }
-        "400": { description: Dữ liệu hoặc rạp không hợp lệ }
-        "401": { description: Token không hợp lệ }
-        "403": { description: Không có quyền quản trị }
-        "409": { description: Email đã tồn tại }
+        "201":
+          description: Tài khoản Staff chưa xác thực đã được tạo và mã OTP đã được gửi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminStaffCreated' }
+        "400":
+          description: Dữ liệu hoặc rạp không hợp lệ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "401":
+          description: Token không hợp lệ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Không có quyền quản trị
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "409":
+          description: Email đã tồn tại
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
   /api/v1/admin/users/{id}/resend-verification:
     post:
@@ -176,11 +204,31 @@ paths:
           required: true
           schema: { type: string, format: uuid }
       responses:
-        "202": { description: Mã mới đã được lưu và gửi; trả về thời điểm hết hạn thực tế }
-        "400": { description: id không phải UUID }
-        "401": { description: Token không hợp lệ }
-        "403": { description: Không phải Admin }
-        "404": { description: Không có tài khoản đặc quyền chưa xác thực với id này (khách hàng, đã xác thực hoặc không tồn tại) }
+        "202":
+          description: Mã mới đã được lưu và gửi; trả về thời điểm hết hạn thực tế
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminVerificationAccepted' }
+        "400":
+          description: id không phải UUID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "401":
+          description: Token không hợp lệ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Không phải Admin
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Không có tài khoản đặc quyền chưa xác thực với id này (khách hàng, đã xác thực hoặc không tồn tại)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         "429": { $ref: '#/components/responses/TooManyRequests' }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
   /api/v1/admin/users/{id}:
@@ -207,11 +255,31 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
-        "200": { description: Đã cập nhật vai trò và phân công }
-        "400": { description: Dữ liệu hoặc rạp không hợp lệ }
-        "401": { description: Token không hợp lệ hoặc vai trò đã thay đổi }
-        "403": { description: Không có quyền hoặc tự thay đổi tài khoản }
-        "404": { description: Không tìm thấy người dùng }
+        "200":
+          description: Đã cập nhật vai trò và phân công
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserUpdated' }
+        "400":
+          description: Dữ liệu hoặc rạp không hợp lệ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "401":
+          description: Token không hợp lệ hoặc vai trò đã thay đổi
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Không có quyền hoặc tự thay đổi tài khoản
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Không tìm thấy người dùng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
     patch:
       summary: Cập nhật một phần vai trò hoặc phân công rạp
@@ -236,11 +304,31 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
-        "200": { description: Đã cập nhật quyền hoặc phân công }
-        "400": { description: Dữ liệu không hợp lệ }
-        "401": { description: Token không hợp lệ }
-        "403": { description: Không có quyền hoặc tự thay đổi tài khoản }
-        "404": { description: Không tìm thấy người dùng }
+        "200":
+          description: Đã cập nhật quyền hoặc phân công
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserUpdated' }
+        "400":
+          description: Dữ liệu không hợp lệ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "401":
+          description: Token không hợp lệ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Không có quyền hoặc tự thay đổi tài khoản
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Không tìm thấy người dùng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/health:
@@ -263,10 +351,17 @@ paths:
       summary: Database readiness check
       security: []
       responses:
+        '429': { $ref: '#/components/responses/NotificationRateLimited' }
         "200":
           description: Kết nối cơ sở dữ liệu PostgreSQL sẵn sàng
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceReady' }
         "503":
           description: Không kết nối được tới PostgreSQL
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceNotReady' }
 
   # ==========================================
   # Role A - Auth, Users, Cinemas & Rooms
@@ -281,7 +376,7 @@ paths:
         Tài khoản Staff, Manager hoặc Admin chưa xác thực do Admin tạo vẫn nhận phản hồi 202 khi đăng ký lại,
         nhưng mật khẩu và mã xác thực giữ nguyên, và không có email nào được gửi.
         Khi SMTP đã cấu hình nhưng đang lỗi, mọi nhóm tài khoản vẫn nhận 202 (email mới được rollback, tài khoản có sẵn không đổi);
-        503 chỉ trả khi chưa cấu hình SMTP.
+        503 trả khi chưa cấu hình SMTP/Notification hoặc thiếu khóa xác thực (AUTH_NOT_CONFIGURED), không phụ thuộc email.
       security: []
       requestBody:
         required: true
@@ -323,7 +418,7 @@ paths:
         Mật khẩu được kiểm tra trước. Chỉ khi mật khẩu đúng, mỗi mã sai mới được đếm theo mã còn hiệu lực mới nhất của tài khoản;
         đủ 5 lần sai thì mã đó bị vô hiệu và mọi lần thử sau (kể cả mã đúng) vẫn trả `INVALID_CODE`, cùng lỗi với mã sai hoặc hết hạn,
         nên nội dung và mã lỗi phản hồi đồng nhất giữa các trường hợp này (không khẳng định thời gian xử lý tuyệt đối). Sai mật khẩu không tiêu hao lượt. Khách hàng nhận mã mới bằng cách đăng ký lại
-        (`POST /auth/register`, trong hạn mức gửi mã); tài khoản Staff/Manager/Admin chưa xác thực chưa có API cấp lại mã công khai.
+        (`POST /auth/register`, trong hạn mức gửi mã); tài khoản Staff/Manager/Admin chưa xác thực không có API cấp lại mã công khai; Admin dùng endpoint resend-verification. Thiếu verification pepper trả 503 AUTH_NOT_CONFIGURED.
       security: []
       requestBody:
         required: true
@@ -1011,6 +1106,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MovieInput" }
       responses:
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '415':
@@ -1105,6 +1201,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/MovieUpdateInput" }
       responses:
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '415':
@@ -1208,6 +1305,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ShowtimeCreateInput" }
       responses:
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '415':
@@ -1264,6 +1362,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ShowtimeUpdateInput" }
       responses:
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '415':
@@ -1303,6 +1402,7 @@ paths:
                 status:
                   { type: string, enum: [draft, on_sale, started, completed] }
       responses:
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '415':
@@ -1354,6 +1454,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PriceCreateInput" }
       responses:
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '415':
@@ -1386,6 +1487,7 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/PriceUpdateInput" }
       responses:
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '415':
@@ -1714,6 +1816,7 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
     post:
       summary: Tạo combo bắp nước mới (Admin)
@@ -1736,6 +1839,9 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/admin/products/{id}:
@@ -1766,6 +1872,9 @@ paths:
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
     delete:
       summary: Xóa combo bắp nước chưa phát sinh đơn (Admin)
@@ -1795,6 +1904,7 @@ paths:
         "403": { $ref: "#/components/responses/ForbiddenError" }
         "404": { $ref: "#/components/responses/NotFoundError" }
         "409": { $ref: "#/components/responses/ConflictError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
   /api/v1/bookings:
@@ -2269,6 +2379,9 @@ paths:
                     $ref: "#/components/schemas/PaymentResult"
         "400":
           description: Dữ liệu thanh toán không hợp lệ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         "401":
           description: Thiếu JWT hoặc Guest Checkout Token
           content:
@@ -2286,6 +2399,9 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "409":
           description: Xung đột Idempotency-Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '429':
           $ref: '#/components/responses/TooManyRequests'
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
@@ -2334,6 +2450,9 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         "410":
           description: Email verification is required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   /api/v1/tickets/lookup/request:
     post:
@@ -2361,12 +2480,21 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         "202":
           description: Generic response with lookupId; does not confirm booking existence or OTP delivery
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TicketLookupAccepted' }
         "400":
           description: Invalid input
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '429':
           $ref: '#/components/responses/RateLimitedError'
         "503":
           description: SMTP or verification service unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   /api/v1/tickets/lookup/verify:
     post:
@@ -2411,10 +2539,16 @@ paths:
                       emailSent: { type: boolean }
         "400":
           description: Invalid or expired code
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '429':
           $ref: '#/components/responses/RateLimitedError'
         "503":
           description: Verification unavailable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   /api/v1/tickets/check-in:
     post:
@@ -2815,18 +2949,29 @@ paths:
                       properties:
                         bookingId: {type: string, format: uuid}
                         payment:
-                          type: object
-                          nullable: true
+                          type: [object, "null"]
                           additionalProperties: false
                           required: [status, confirmationStatus]
                           properties:
                             status: {type: string, enum: [pending, succeeded, failed, refunded]}
-                            confirmationStatus: {type: string, nullable: true, enum: [pending, processing, completed, refund_pending, refunded, null]}
+                            confirmationStatus: {type: [string, "null"], enum: [pending, processing, completed, refund_pending, refunded, null]}
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/InternalServiceUnauthorizedError' }
-        '413': { description: Request exceeds 8 KiB }
-        '415': { description: Unsupported content type or encoding }
-        '429': { description: Rate limited }
+        '413':
+          description: Request exceeds 8 KiB
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '415':
+          description: Unsupported content type or encoding
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '429':
+          description: Rate limited
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '503': { $ref: '#/components/responses/InternalServiceUnavailableError' }
   /internal/v1/payments/cancellation-reservations:
     post:
@@ -2860,7 +3005,11 @@ paths:
               schema: { $ref: '#/x-c10-ownership/operations/reserve/responses/202' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/InternalServiceUnauthorizedError' }
-        '409': { description: Event or reservation binding conflict }
+        '409':
+          description: Event or reservation binding conflict
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '503': { $ref: '#/components/responses/InternalServiceUnavailableError' }
   /internal/v1/payments/cancellation-refunds:
     post:
@@ -2899,7 +3048,11 @@ paths:
               schema: { $ref: '#/x-c10-ownership/operations/refund/responses/202' }
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/InternalServiceUnauthorizedError' }
-        '409': { description: Event or reservation binding conflict }
+        '409':
+          description: Event or reservation binding conflict
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
         '503': { $ref: '#/components/responses/InternalServiceUnavailableError' }
   /internal/v1/payments/refund:
     post:
@@ -3232,6 +3385,12 @@ components:
       description: Khóa bí mật giao tiếp giữa các dịch vụ Express nội bộ.
 
   schemas:
+    AdminStaffCreated: { type: object, additionalProperties: false, required: [data], properties: { data: { type: object, additionalProperties: false, required: [userId, email, role, emailVerified], properties: { userId: { type: string, format: uuid }, email: { type: string, format: email }, role: { type: string, const: staff }, emailVerified: { type: boolean, const: false } } } } }
+    AdminUserUpdated: { type: object, additionalProperties: false, required: [data], properties: { data: { type: object, additionalProperties: false, required: [id, role, cinemaIds], properties: { id: { type: string, format: uuid }, role: { type: string, enum: [customer, staff, manager, admin] }, cinemaIds: { type: array, items: { type: string, format: uuid } } } } } }
+    AdminVerificationAccepted: { type: object, additionalProperties: false, required: [data], properties: { data: { type: object, additionalProperties: false, required: [accepted, expiresAt], properties: { accepted: { type: boolean, const: true }, expiresAt: { type: string, format: date-time } } } } }
+    TicketLookupAccepted: { type: object, additionalProperties: false, required: [data], properties: { data: { type: object, additionalProperties: false, required: [lookupId, expiresInSeconds, message], properties: { lookupId: { type: string, format: uuid }, expiresInSeconds: { type: integer }, message: { type: string } } } } }
+    ServiceReady: { type: object, required: [status], additionalProperties: false, properties: { status: { type: string, const: ready }, database: { type: string, const: connected } } }
+    ServiceNotReady: { oneOf: [ { type: object, required: [status, database], additionalProperties: false, properties: { status: { type: string, const: unavailable }, database: { type: string, enum: [not-configured, disconnected] } } }, { $ref: '#/components/schemas/ErrorResponse' } ] }
     NotificationVerificationRequest:
       type: object
       additionalProperties: false
@@ -3393,37 +3552,35 @@ components:
       type: object
       required: [title, durationMinutes]
       properties:
-        title: { type: string }
-        durationMinutes: { type: integer, minimum: 1 }
-        posterUrl: { type: string }
-        description: { type: string }
-        genre: { type: string }
-        director: { type: string }
-        cast: { type: string }
-        releaseDate: { type: string, format: date }
-        rating: { type: string, default: P }
-        format: { type: string, default: 2D }
-        language: { type: string }
-        trailerUrl: { type: string }
-        status: { type: string, default: now_showing }
-
+        title: { type: "string", minLength: 1, maxLength: 255 }
+        durationMinutes: { type: "integer", minimum: 1 }
+        posterUrl: { type: [string, "null"], maxLength: 1000 }
+        description: { type: [string, "null"] }
+        genre: { type: [string, "null"], maxLength: 150 }
+        director: { type: [string, "null"], maxLength: 255 }
+        cast: { type: [string, "null"] }
+        releaseDate: { type: [string, "null"], pattern: '^\d{4}-\d{2}-\d{2}$', format: "date" }
+        rating: { type: "string", enum: [P, K, T13, T16, T18, C], default: "P" }
+        format: { type: "string", enum: [2D, 3D, IMAX], default: "2D" }
+        language: { type: "string", maxLength: 100, default: "Phụ đề Tiếng Việt" }
+        trailerUrl: { type: [string, "null"], maxLength: 1000 }
+        status: { type: "string", enum: [now_showing, coming_soon, ended], default: "now_showing" }
     MovieUpdateInput:
       type: object
       properties:
-        title: { type: string }
-        durationMinutes: { type: integer, minimum: 1 }
-        posterUrl: { type: string }
-        description: { type: string }
-        genre: { type: string }
-        director: { type: string }
-        cast: { type: string }
-        releaseDate: { type: string, format: date }
-        rating: { type: string, enum: [P, K, T13, T16, T18, C] }
-        format: { type: string, enum: [2D, 3D, IMAX] }
-        language: { type: string }
-        trailerUrl: { type: string }
-        status: { type: string, enum: [now_showing, coming_soon, ended] }
-
+        title: { type: "string", minLength: 1, maxLength: 255 }
+        durationMinutes: { type: "integer", minimum: 1 }
+        posterUrl: { type: [string, "null"], maxLength: 1000 }
+        description: { type: [string, "null"] }
+        genre: { type: [string, "null"], maxLength: 150 }
+        director: { type: [string, "null"], maxLength: 255 }
+        cast: { type: [string, "null"] }
+        releaseDate: { type: [string, "null"], pattern: '^\d{4}-\d{2}-\d{2}$', format: "date" }
+        rating: { type: "string", enum: [P, K, T13, T16, T18, C] }
+        format: { type: "string", enum: [2D, 3D, IMAX] }
+        language: { type: "string", maxLength: 100 }
+        trailerUrl: { type: [string, "null"], maxLength: 1000 }
+        status: { type: "string", enum: [now_showing, coming_soon, ended] }
     MovieDetail:
       allOf:
         - $ref: "#/components/schemas/Movie"
@@ -3578,8 +3735,8 @@ components:
         description: { type: [string, "null"] }
         isActive: { type: boolean }
         usedInBookings: { type: integer, minimum: 0 }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
+        createdAt: { type: [string, "null"], format: date-time }
+        updatedAt: { type: [string, "null"], format: date-time }
 
     ProductCreateInput:
       type: object

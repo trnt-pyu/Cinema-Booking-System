@@ -1,0 +1,167 @@
+# Default local/demo overlay, automatically loaded by "docker compose up".
+# Requires Docker Compose >= 2.24.4. Explicit -f docker-compose.yml selects the
+# historical development baseline used by existing D11/D12 QA overlays.
+# Never deploy this overlay to production; generated local credentials live in
+# named volumes, not Git or container-wide host env files.
+name: cinema-demo
+services:
+  demo-secrets:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    network_mode: none
+    environment:
+      NODE_ENV: development
+      D13_LOCAL_BOOTSTRAP: '1'
+    command: ["node", "scripts/d13-demo-secrets.mjs"]
+    restart: "no"
+    volumes:
+      - demo_state:/run/d13-state
+      - business_bootstrap:/run/d13-business-bootstrap
+      - notification_bootstrap:/run/d13-notification-bootstrap
+  db:
+    environment: !override
+      POSTGRES_DB: cinema_dev
+      POSTGRES_USER: d13_bootstrap
+      POSTGRES_PASSWORD_FILE: /run/d13-db/password
+    ports: !reset []
+    volumes: !override
+      - postgres_data:/var/lib/postgresql/data
+      - business_bootstrap:/run/d13-db:ro
+    depends_on:
+      demo-secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U d13_bootstrap -d cinema_dev"]
+  notification-db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    networks: [notification-store]
+    environment:
+      POSTGRES_DB: cinema_notification
+      POSTGRES_USER: d13_notification_bootstrap
+      POSTGRES_PASSWORD_FILE: /run/d13-db/password
+    volumes:
+      - notification_data:/var/lib/postgresql/data
+      - notification_bootstrap:/run/d13-db:ro
+    depends_on:
+      demo-secrets:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U d13_notification_bootstrap -d cinema_notification"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  bootstrap:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    networks: [default, notification-store]
+    environment:
+      NODE_ENV: development
+      D13_LOCAL_BOOTSTRAP: '1'
+      D13_DEMO_SEED: ${D13_DEMO_SEED:-1}
+    command: ["node", "scripts/d13-bootstrap-demo.mjs"]
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+      notification-db:
+        condition: service_healthy
+    volumes:
+      - demo_state:/run/d13-state:ro
+      - core_runtime:/run/d13-core
+      - payment_runtime:/run/d13-payment
+      - notification_runtime:/run/d13-notification
+      - ./deploy/notification/init.sql:/run/d13-input/notification.sql:ro
+  mailpit:
+    image: axllent/mailpit:latest
+    networks: [notification-requests, mailpit-ui]
+    ports:
+      - "127.0.0.1:${D11_MAILPIT_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  notification-service:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    networks: [notification-requests, notification-store]
+    environment:
+      NODE_ENV: development
+      PORT: 3002
+      FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_FROM: sandbox@example.invalid
+      SMTP_SECURE: 'false'
+    command: ["node", "--env-file=/run/d13/runtime.env", "src/notification-server.js"]
+    stop_grace_period: 45s
+    restart: on-failure:3
+    volumes:
+      - notification_runtime:/run/d13:ro
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/api/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  backend:
+    networks: [default, notification-requests]
+    environment: !override
+      NODE_ENV: development
+      PORT: 3000
+      FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
+      PAYMENT_SERVICE_URL: http://payment-service:3001
+    volumes: !override
+      - core_runtime:/run/d13:ro
+    command: ["node", "--env-file=/run/d13/runtime.env", "src/server.js"]
+    stop_grace_period: 45s
+    depends_on: !override
+      bootstrap:
+        condition: service_completed_successfully
+      notification-service:
+        condition: service_healthy
+  payment-service:
+    environment: !override
+      NODE_ENV: development
+      PORT: 3001
+      FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
+      CORE_SERVICE_URL: http://backend:3000
+      PAYMENT_SIMULATOR_ENABLED: 'true'
+    volumes: !override
+      - payment_runtime:/run/d13:ro
+    command: ["node", "--env-file=/run/d13/runtime.env", "src/payment-server.js"]
+    stop_grace_period: 45s
+    depends_on: !override
+      bootstrap:
+        condition: service_completed_successfully
+      backend:
+        condition: service_healthy
+  frontend:
+    volumes: !reset []
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+volumes:
+  demo_state:
+  business_bootstrap:
+  notification_bootstrap:
+  core_runtime:
+  payment_runtime:
+  notification_runtime:
+  notification_data:
+networks:
+  notification-store:
+    internal: true
+  notification-requests:
+    internal: true
+  mailpit-ui:

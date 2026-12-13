@@ -36,6 +36,11 @@ shared/**
 !shared/validation/
 !shared/validation/**
 
+# Only the tracked OpenAPI contract, for HTTP parity checks inside dev images.
+!docs/
+docs/**
+!docs/openapi.yaml
+
 # Deny secrets, local artifacts, and private key material even inside allowed directories.
 **/.env
 **/.env.*

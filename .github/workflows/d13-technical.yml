@@ -1,0 +1,144 @@
+name: D13 technical compliance
+'on':
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract-coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run openapi:check
+      - run: npm run openapi:generate
+      - name: Regenerate and reject OpenAPI manifest drift
+        run: |
+          set -euo pipefail
+          if ! diff -u ../docs/openapi.runtime-manifest.json ci-logs/d13-openapi-manifest.json; then
+            # Manifest contains only source hashes/schema metadata, never runtime data.
+            node --input-type=module -e 'import fs from "node:fs"; const s=fs.readFileSync("ci-logs/d13-openapi-manifest.json","utf8"); for(let i=0;i<s.length;i+=4000) console.log("D13_MANIFEST_CHUNK "+(i/4000)+" "+JSON.stringify(s.slice(i,i+4000)))'
+            exit 1
+          fi
+          # Mutation proof: the very same comparison must reject changed schema metadata.
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const value=JSON.parse(fs.readFileSync('ci-logs/d13-openapi-manifest.json','utf8'));
+          value.generatedSha256='0'.repeat(64);
+          fs.writeFileSync('ci-logs/d13-mutation.json',JSON.stringify(value,null,2)+'\n');
+          NODE
+          if diff -q ../docs/openapi.runtime-manifest.json ci-logs/d13-mutation.json; then
+            echo 'Drift mutation was not detected'
+            exit 1
+          fi
+          rm ci-logs/d13-mutation.json
+          echo 'D13 deterministic manifest and negative drift mutation PASS'
+      - name: Compare mounted Core, Payment and Notification REST operations
+        if: ${{ !cancelled() }}
+        run: npm run openapi:inventory
+      - name: Lint tracked contract with Redocly
+        if: ${{ !cancelled() }}
+        run: npm run openapi:lint
+      - name: Lint generated contract with Redocly
+        if: ${{ !cancelled() && hashFiles('backend/ci-logs/d13-openapi.json') != '' }}
+        run: npm run openapi:lint:generated
+      - name: Coverage report (B11 owns final threshold)
+        if: ${{ !cancelled() }}
+        run: npm run test:coverage:report
+      - name: Proposed services/API coverage report (no threshold)
+        if: ${{ !cancelled() }}
+        run: npm run test:coverage:services-api
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always() && hashFiles('backend/coverage/coverage-summary.json') != ''
+        with:
+          name: d13-coverage-${{ github.sha }}
+          path: |
+            backend/coverage/coverage-summary.json
+            backend/coverage/lcov.info
+            backend/coverage/services-api/coverage-summary.json
+            backend/coverage/services-api/lcov.info
+            backend/ci-logs/d13-openapi.json
+            backend/ci-logs/d13-openapi-manifest.json
+          if-no-files-found: error
+          retention-days: 7
+
+  audit-diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.0'
+      - name: Diagnose audit findings without publishing raw audit output
+        run: node scripts/d13-audit-diagnostics.mjs
+
+  default-compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: d13-demo-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start default root Compose with generated local credentials
+        run: |
+          docker compose version
+          docker compose config --quiet
+          docker compose up --build -d --wait --wait-timeout 240
+      - name: Verify actual SPA, three services, runtime grants and mail
+        run: |
+          set -euo pipefail
+          curl -fsS -o /dev/null --max-time 10 http://localhost:5173/
+          curl -fsS -o /dev/null --max-time 10 http://localhost:5173/api/v1/health
+          docker compose exec -T -e D13_DEMO_QA=1 backend node --env-file=/run/d13/runtime.env scripts/d13-demo-runtime-check.mjs
+          docker compose exec -T -e D11_RESTRICTED_AUTH_QA=1 backend node --env-file=/run/d13/runtime.env scripts/d11-restricted-auth-smoke.mjs
+          docker compose exec -T payment-service node --env-file=/run/d13/runtime.env --input-type=module -e "import pg from 'pg'; import {verifyRestrictedRuntime} from './src/config/db-runtime-role.js'; const c=new pg.Client({connectionString:process.env.DATABASE_URL,statement_timeout:10000}); try {await c.connect(); await verifyRestrictedRuntime(c,'d12_payment_runtime',10000); let denied=false;try{await c.query('SELECT * FROM users')}catch(e){denied=e.code==='42501'}if(!denied)process.exitCode=1;} catch {process.exitCode=1} finally {await c.end().catch(()=>{})}"
+          docker compose exec -T notification-service node --env-file=/run/d13/runtime.env --input-type=module -e "import pg from 'pg'; import {verifyRestrictedRuntime} from './src/config/db-runtime-role.js'; const c=new pg.Client({connectionString:process.env.NOTIFICATION_DATABASE_URL,statement_timeout:5000}); try {await c.connect();await verifyRestrictedRuntime(c,'d12_notification_runtime',5000);let denied=false;try{await c.query('DELETE FROM notification_receipts WHERE false')}catch(e){denied=e.code==='42501'}if(!denied)process.exitCode=1;} catch {process.exitCode=1} finally {await c.end().catch(()=>{})}"
+          # Runtime containers never mount bootstrap state, peer files or DB owner credentials.
+          for service in backend payment-service notification-service frontend; do
+            docker compose exec -T "$service" sh -c 'test ! -e /run/d13-state && test ! -e /run/d13-db && test ! -e /run/d13-core && test ! -e /run/d13-payment && test ! -e /run/d13-notification'
+          done
+          docker compose exec -T frontend sh -c 'test ! -e /run/d13/runtime.env'
+          echo 'D13 three restricted identities and credential mount boundaries PASS'
+      - name: Verify migration inventory and catalog seed rerun
+        run: |
+          set -euo pipefail
+          count() { docker compose exec -T db psql -U d13_bootstrap -d cinema_dev -qAt -v ON_ERROR_STOP=1 -c "$1"; }
+          expected="$(find backend/db/migrations -maxdepth 1 -name '*.cjs' | wc -l | tr -d ' ')"
+          test "$(count 'SELECT count(*) FROM knex_migrations')" = "$expected"
+          for f in backend/db/migrations/*.cjs; do
+            test "$(count "SELECT count(*) FROM knex_migrations WHERE name = '$(basename "$f")'")" = 1
+          done
+          before="$(count 'SELECT (SELECT count(*) FROM cinemas), (SELECT count(*) FROM seats), (SELECT count(*) FROM movies), (SELECT count(*) FROM users)')"
+          test "$(count 'SELECT count(*) FROM cinemas')" -ge 1
+          test "$(count 'SELECT count(*) FROM seats')" -ge 6
+          docker compose stop frontend backend payment-service notification-service
+          docker compose run --rm --no-deps demo-secrets
+          docker compose run --rm --no-deps bootstrap
+          test "$(count 'SELECT (SELECT count(*) FROM cinemas), (SELECT count(*) FROM seats), (SELECT count(*) FROM movies), (SELECT count(*) FROM users)')" = "$before"
+          docker compose up -d --wait --wait-timeout 180
+          curl -fsS -o /dev/null --max-time 10 http://localhost:5173/api/v1/health
+          echo 'D13 exact migration inventory, idempotent seed/credentials and restart PASS'
+      - name: Cleanup disposable local project
+        if: always()
+        run: docker compose down -v --remove-orphans

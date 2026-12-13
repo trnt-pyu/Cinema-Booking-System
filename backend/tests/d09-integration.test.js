@@ -77,29 +77,13 @@ describe('D-09 integrated HTTP hardening', () => {
     expect((await login('192.0.2.4')).status).toBe(400);
   });
 
-  it('returns 503 instead of evicting counters when limiter capacity is full', () => {
-    const middleware = createRateLimiter({
-      limit: 1,
-      windowMs: 1000,
-      maxKeys: 1,
-      now: () => 1,
-    });
-    const call = (ip) => {
-      let status = 200;
-      const res = {
-        set() {},
-        status(value) {
-          status = value;
-          return this;
-        },
-        json() {},
-      };
-      middleware({ ip, method: 'GET' }, res, () => {});
-      return status;
-    };
-    expect(call('one')).toBe(200);
-    expect(call('two')).toBe(503);
-    expect(call('one')).toBe(429);
+  it('returns 503 instead of evicting counters when limiter capacity is full', async () => {
+    const app=express();app.set('trust proxy',['loopback']);
+    app.get('/fixture',createRateLimiter({limit:1,windowMs:1000,maxKeys:1,now:()=>1}),(_req,res)=>res.sendStatus(200));
+    const call=ip=>request(app).get('/fixture').set('X-Forwarded-For',ip);
+    expect((await call('192.0.2.1')).status).toBe(200);
+    expect((await call('192.0.2.2')).status).toBe(503);
+    expect((await call('192.0.2.1')).status).toBe(429);
   });
 
   it('logs generated request IDs and static route templates without secrets', async () => {

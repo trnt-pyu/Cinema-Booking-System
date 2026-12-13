@@ -23,7 +23,18 @@
     "db:rollback": "knex migrate:rollback --knexfile knexfile.cjs",
     "db:seed": "knex seed:run --knexfile knexfile.cjs",
     "test:d09": "vitest run tests/d09-integration.test.js tests/d09-security.test.js tests/d09-hmac.test.js tests/d09-proxy.test.js tests/d09-review-v2.test.js tests/d09-review-v3.test.js tests/d09-correlation.test.js",
-    "test:d09:integration": "node --test tests/integration/d09-replay-check.mjs"
+    "test:d09:integration": "node --test tests/integration/d09-replay-check.mjs",
+    "test:coverage:report": "vitest run --coverage --coverage.provider=v8 --coverage.include=\"src/**/*.js\" --coverage.exclude=\"src/server.js\" --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=lcov",
+    "openapi:check": "node scripts/d13-openapi-check.mjs",
+    "openapi:generate": "node scripts/d13-openapi-generate.mjs",
+    "openapi:lint": "redocly lint ../docs/openapi.yaml --config ../redocly.yaml",
+    "openapi:lint:generated": "redocly lint ci-logs/d13-openapi.json --config ../redocly.yaml",
+    "openapi:inventory": "node scripts/d13-route-inventory.mjs",
+    "db:seed:catalog": "node scripts/d13-seed-catalog.mjs",
+    "openapi:check-drift": "npm run openapi:generate && node scripts/d13-openapi-drift.mjs",
+    "openapi:update": "npm run openapi:generate && node scripts/d13-openapi-drift.mjs --update",
+    "test:coverage:services-api": "vitest run --coverage --coverage.provider=v8 --coverage.include=\"src/*app.js\" --coverage.include=\"src/modules/**/*.{service,controller,routes}.js\" --coverage.include=\"src/modules/notification/**/*.js\" --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=lcov --coverage.reportsDirectory=coverage/services-api",
+    "test:coverage:services-api:threshold": "npm run test:coverage:services-api -- --coverage.thresholds.lines=60"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -40,13 +51,17 @@
     "pino": "10.4.0",
     "pino-http": "11.0.0",
     "qrcode": "^1.5.4",
-    "zod": "^4.0.0"
+    "zod": "^4.0.0",
+    "@asteasolutions/zod-to-openapi": "8.5.0",
+    "compression": "1.8.2",
+    "swagger-ui-express": "5.0.1"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9.0.0",
     "js-yaml": "4.3.2",
     "supertest": "^7.0.0",
-    "vitest": "^4.0.0"
+    "vitest": "^4.0.0",
+    "@redocly/cli": "2.91.0"
   }
 }
