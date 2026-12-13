@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -349,6 +349,24 @@ it('prevents duplicate submission while cancellation is in flight', async () => 
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(button('Đang xử lý...').disabled).toBe(true);
   expect(button('Quay lại').disabled).toBe(true);
+  finish(cancelResponse(200, { status: 'cancelled', paymentStatus: 'refunded' }));
+  expect(await screen.findByText('Đã hủy đặt vé và hoàn tiền.')).toBeTruthy();
+});
+
+it('sends one cancellation request for two confirm clicks before the pending state renders', async () => {
+  let finish;
+  const pending = new Promise((resolve) => { finish = resolve; });
+  const fetch = vi.fn((url) => {
+    if (url === cancelUrl) return pending;
+    return Promise.resolve(detail(cancellable));
+  });
+  await openCancellation(fetch);
+  const confirm = button('Xác nhận hủy');
+  act(() => {
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+  });
+  expect(fetch.mock.calls.filter(([url]) => url === cancelUrl)).toHaveLength(1);
   finish(cancelResponse(200, { status: 'cancelled', paymentStatus: 'refunded' }));
   expect(await screen.findByText('Đã hủy đặt vé và hoàn tiền.')).toBeTruthy();
 });
