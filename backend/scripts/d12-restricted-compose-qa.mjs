@@ -68,6 +68,45 @@ const ident=s=>{assert.match(s,/^[a-z][a-z0-9_]*$/);return '"'+s+'"'};
 const tables=xs=>xs.map(x=>'public.'+ident(x)).join(', ');
 const passwordLiteral=s=>{assert.match(s,/^[a-f0-9]{64}$/);return "'"+s+"'"};
 let admin,migrator,started=false,stage='configuration';
+const canaryFiles=[];
+const contextCanary='d12-context-denied-'+project+'.json';
+const nestedCanary='.env.d12-context-'+project;
+const sharedValidation=existsSync(path.join(root,'shared/validation'));
+function prepareContextCanaries(){
+  const relative=['backend/'+contextCanary,'backend/src/'+nestedCanary,
+    'frontend/'+contextCanary,'frontend/src/'+nestedCanary];
+  if(sharedValidation)relative.push('shared/'+contextCanary);
+  for(const name of relative){
+    const filename=path.join(root,name);
+    writeFileSync(filename,'synthetic-context-canary',{flag:'wx',mode:0o600});
+    canaryFiles.push(filename);
+  }
+}
+function verifyImageContext(){
+  // Inspect the image itself, not a running container with source bind mounts.
+  const probe="const fs=require('node:fs');const [denied,nested,shared]=process.argv.slice(1);"+
+    "if(!fs.existsSync('/app/package.json')||!fs.existsSync('/app/src')||"+
+    "fs.existsSync('/app/'+denied)||fs.existsSync('/app/src/'+nested)||"+
+    "fs.existsSync('/app/.git')||fs.existsSync('/shared/'+denied)||"+
+    "(shared==='yes'&&!fs.existsSync('/shared/validation')))process.exit(1);";
+  for(const service of ['backend','payment-service','notification-service','frontend']){
+    const image=docker(['inspect','--format','{{.Image}}',compose('ps','-q',service)]);
+    assert.match(image,/^sha256:[a-f0-9]{64}$/);
+    docker(['run','--rm','--network','none','--read-only','--entrypoint','node',image,
+      '-e',probe,contextCanary,nestedCanary,sharedValidation?'yes':'no']);
+  }
+}
+function verifyMissingPepperDenied(){
+  const missing=path.join(temp,'missing-pepper.env');
+  writeFileSync(missing,Object.entries(env).filter(([key])=>key!=='AUTH_VERIFICATION_PEPPER')
+    .map(([key,value])=>key+'='+value).join('\n')+'\n',{mode:0o600});
+  const command=args.map(value=>value===envFile?missing:value);
+  const check=spawnSync('docker',[...command,'config','--quiet'],{
+    cwd:root,env:dockerEnv,encoding:'utf8',timeout:30000,maxBuffer:1024*1024,
+  });
+  assert.ok(check.status!==0&&String(check.stderr||'').includes('AUTH_VERIFICATION_PEPPER'),
+    'Restricted Compose must reject missing dedicated OTP pepper');
+}
 async function verifyLogin(kind){
   const c=new pg.Client({connectionString:url(roles[kind],passwords[kind]),statement_timeout:10000});
   await c.connect();
@@ -112,6 +151,8 @@ async function verifyContainers(){
 }
 try{
   save();
+  verifyMissingPepperDenied();
+  note('Restricted Compose rejects missing dedicated Core OTP pepper before startup');
   assert.equal(docker(['ps','-aq','--filter','label=com.docker.compose.project='+project]),'');
   assert.equal(docker(['volume','ls','-q','--filter','label=com.docker.compose.project='+project]),'');
   started=true;
@@ -171,8 +212,12 @@ try{
   verifyNotificationLogin();
   note('Notification non-owner runtime, separate owner and forbidden receipt deletion/DDL');
   stage='restricted stack';
+  prepareContextCanaries();
   compose('up','--build','-d','--wait','--wait-timeout','240');
   await verifyContainers();
+  stage='service image context';
+  verifyImageContext();
+  note('Actual service images exclude synthetic root artifacts and nested env canaries; shared validation checked when present');
   const frontend=await fetch('http://127.0.0.1:'+env.FRONTEND_PORT,{signal:AbortSignal.timeout(5000)});
   assert.ok(frontend.ok);
   note('Full restricted Compose running; live identity, network and secret separation, frontend HTTP');
@@ -251,6 +296,7 @@ try{
   if(migrator)await migrator.destroy().catch(()=>{});
   if(admin)await admin.end().catch(()=>{});
   if(started)try{compose('down','-v','--remove-orphans')}catch{report.result='FAIL';report.cleanupFailed=true;process.exitCode=1}
+  for(const filename of canaryFiles)rmSync(filename,{force:true});
   rmSync(temp,{recursive:true,force:true});
   mkdirSync(evidence,{recursive:true});
   writeFileSync(path.join(evidence,'summary.json'),JSON.stringify(report,null,2)+'\n');

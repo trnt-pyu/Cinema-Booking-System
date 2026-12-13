@@ -258,6 +258,8 @@ try{
   await runSuite('A16 password upgrade','tests/integration/auth.password-upgrade-check.mjs',a16Env,secrets);
   await runSuite('A16 password runtime HTTP','tests/integration/auth.password-runtime-check.mjs',a16Env,secrets);
   note('Merged A16 OTP, bcrypt migration/rollback and HTTP password lifecycle tests exercised with actual Core-only database credentials');
+  await runSuite('D12 OTP compensation transaction','tests/integration/d12-verification-rollback-check.mjs',a16Env,secrets);
+  note('D12 standalone rollback helper: actual Core-only transaction, identity and quota regression; caller wiring is separately pending');
   if(existsSync(path.join(root,'tests/integration/auth.notification-caller-check.mjs'))){
     await runSuite('A16 Auth Notification caller','tests/integration/auth.notification-caller-check.mjs',a16Env,secrets);
     note('Auth caller regression exercised with actual non-owner Core credentials');

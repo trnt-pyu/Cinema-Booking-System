@@ -82,6 +82,7 @@ jobs:
         working-directory: .
         env:
           D12_CORE_DATABASE_URL: postgres://d12_core_runtime:synthetic@db:5432/cinema_dev
+          AUTH_VERIFICATION_PEPPER: synthetic-config-validation-only-otp-pepper
           D12_PAYMENT_DATABASE_URL: postgres://d12_payment_runtime:synthetic@db:5432/cinema_dev
           D11_DB_PASSWORD: synthetic
           D11_DATABASE_URL: postgres://d12_notification_runtime:synthetic@notification-db:5432/cinema_notification
