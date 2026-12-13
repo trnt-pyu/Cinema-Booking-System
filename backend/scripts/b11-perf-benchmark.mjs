@@ -315,6 +315,14 @@ async function main() {
   const jwtSecret = process.env.AUTH_JWT_SECRET || 'b11-ephemeral-benchmark-jwt-secret-32-chars';
   const app = createApp({ database: db });
   app.locals.jwtSecret = jwtSecret;
+  // Benchmark runs Core in-process without a separate Payment Service; wire paymentHistory directly to DB.
+  app.locals.paymentHistory = async (bookingIds) => db('payments as p')
+    .leftJoin('payment_confirmation_outbox as pco', 'pco.payment_id', 'p.id')
+    .whereIn('p.booking_id', bookingIds)
+    .orderBy('p.booking_id')
+    .orderBy('p.created_at', 'desc')
+    .orderBy('p.id', 'desc')
+    .select('p.booking_id', 'p.status as payment_status', 'pco.status as confirmation_status');
 
   const server = await new Promise((resolve) => {
     const srv = app.listen(0, '127.0.0.1', () => resolve(srv));
