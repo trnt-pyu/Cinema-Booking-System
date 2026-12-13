@@ -1,0 +1,10 @@
+import knex from 'knex';
+import { createPasswordHasher } from '../../../../backend/src/modules/auth/password.js';
+const db = knex({ client: 'pg', connection: process.env.DATABASE_URL });
+const hasher = createPasswordHasher({});
+const hash = await hasher.hash('E2eCustomer1');
+const [u] = await db('users').insert({ email: 'e2e.customer@example.test', password_hash: hash, role: 'customer', email_verified: true }).returning('id');
+const names = ['Alpha Cinema Hà Nội', 'Beta Cinema Đà Nẵng', 'Gamma Cinema Sài Gòn', 'Delta Cinema Huế', 'Epsilon Cinema Cần Thơ', 'Zeta Cinema Hải Phòng', 'Eta Cinema Nha Trang', 'Theta Cinema Vũng Tàu', 'Iota Cinema Đà Lạt', 'Kappa Cinema Biên Hòa', 'Lambda Cinema Thủ Đức', 'Mu Cinema Quy Nhơn'];
+for (const [i, n] of names.entries()) await db('cinemas').insert({ name: n, address: `${i + 1} Đường mẫu, Việt Nam (dữ liệu tổng hợp)` });
+console.log(JSON.stringify({ userId: u.id, cinemas: names.length }));
+await db.destroy();

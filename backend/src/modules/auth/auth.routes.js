@@ -9,13 +9,28 @@ import { createAccountExistsNoticeSender, createPasswordResetSender, createVerif
 export const authRouter = Router();
 authRouter.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
+// Opt-in Notification REST (D11): all three Auth mails go through the signed receiver, and a failed REST call is never
+// retried over SMTP. Without it the legacy SMTP senders stay as before.
+function mailSenders(notifications) {
+  if (!notifications) {
+    return {
+      sendVerificationCode: createVerificationCodeSender(),
+      sendAccountExistsNotice: createAccountExistsNoticeSender(),
+      sendPasswordReset: createPasswordResetSender(),
+    };
+  }
+  return {
+    sendVerificationCode: ({ email, code, expiresAt, eventId }, context) => notifications.sendVerificationCode({ email, code, expiresAt, eventId }, context),
+    sendAccountExistsNotice: ({ email, eventId }, context) => notifications.sendAccountExistsNotice({ email, eventId }, context),
+    sendPasswordReset: ({ email, token, expiresAt, eventId }, context) => notifications.sendPasswordReset({ email, token, expiresAt, eventId }, context),
+  };
+}
+
 export function getAuthService(req) {
   if (!req.app.locals.authService) {
     req.app.locals.authService = createAuthService(req.app.locals.db, {
       ...(req.app.locals.jwtSecret !== undefined ? { jwtSecret: req.app.locals.jwtSecret } : {}),
-      sendVerificationCode: createVerificationCodeSender(),
-      sendAccountExistsNotice: createAccountExistsNoticeSender(),
-      sendPasswordReset: createPasswordResetSender(),
+      ...mailSenders(req.app.locals.businessNotifications),
       onDeliveryFailure: (error) => logger.error({ event: 'verification_delivery_failed', ...safeErrorMetadata(error) }, 'verification email delivery failed'),
       onPasswordUpgradeFailure: (error) => logger.error({ event: 'password_hash_upgrade_failed', ...safeErrorMetadata(error) }, 'legacy password hash upgrade failed'),
       onPasswordResetDeliveryFailure: (error) => logger.error({ event: 'password_reset_delivery_failed', ...safeErrorMetadata(error) }, 'password reset email delivery failed'),

@@ -22,7 +22,9 @@ function sendRateLimitError(res, status, { code, message }) {
 
 // Bounded, per-process fixed window. No forwarded header trust, no per-email lockout.
 // A shared store and verified proxy topology are required before unrestricted multi-instance cloud use.
-export function createRateLimiter({ limit, windowMs, maxKeys = 10000, now = Date.now, handler = sendRateLimitError } = {}) {
+// `key` defaults to the trusted-proxy client IP; a caller may key on something already authenticated (e.g. the account).
+const clientKey = (req) => req.ip || req.socket?.remoteAddress || 'unknown';
+export function createRateLimiter({ limit, windowMs, maxKeys = 10000, now = Date.now, handler = sendRateLimitError, key: keyOf = clientKey } = {}) {
   if (![limit, windowMs, maxKeys].every(n => Number.isSafeInteger(n) && n > 0)) throw new Error('Invalid rate limit config');
   const buckets = new Map();
   let lastSweep = -Infinity;
@@ -33,7 +35,7 @@ export function createRateLimiter({ limit, windowMs, maxKeys = 10000, now = Date
       for (const [key, bucket] of buckets) if (bucket.until <= time) buckets.delete(key);
       lastSweep = time;
     }
-    const key = req.ip || req.socket?.remoteAddress || 'unknown';
+    const key = keyOf(req);
     let bucket = buckets.get(key);
     if (bucket && bucket.until <= time) { buckets.delete(key); bucket = undefined; }
     if (!bucket && buckets.size < maxKeys) { bucket = { count: 0, until: time + windowMs }; buckets.set(key, bucket); }

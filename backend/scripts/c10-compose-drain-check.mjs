@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import dotenv from 'dotenv';
@@ -10,6 +11,8 @@ import { signTestToken } from '../tests/helpers/auth-token.js';
 
 const project = process.env.C10_COMPOSE_PROJECT;
 const envFile = process.env.C10_COMPOSE_ENV_FILE;
+const restricted = process.env.D12_RESTRICTED_COMPOSE_QA === '1';
+if (restricted && (process.env.CI !== 'true' || process.env.GITHUB_ACTIONS !== 'true')) throw new Error('Restricted Compose CI only');
 if (process.env.C10_QA_ONLY !== '1' || !/^c10-drain-[a-f0-9]{8}$/.test(project || '') || !envFile) {
   throw new Error('Isolated C10 Compose drain acceptance only');
 }
@@ -17,6 +20,7 @@ if (process.env.C10_QA_ONLY !== '1' || !/^c10-drain-[a-f0-9]{8}$/.test(project |
 const composeArgs = [
   'compose', '--project-name', project, '--env-file', envFile,
   '-f', 'docker-compose.yml', '-f', 'docker-compose.notification.yml',
+  ...(restricted ? ['-f', 'docker-compose.restricted.yml'] : []),
 ];
 
 function command(args, { input } = {}) {
@@ -130,6 +134,7 @@ function messagesFor(messages, address, subject) {
 
 const fixtures = [];
 let database;
+let authDrainUser;
 let receiptLock;
 let paymentLock;
 let stopProcess;
@@ -238,6 +243,14 @@ try {
     return intent?.notification_status === 'sent';
   }, 'initial cancellation notification');
 
+  if(restricted){
+    const token=signTestToken({role:'customer',userId:notificationData.customer.userId},{secret:env.AUTH_JWT_SECRET});
+    const history=await fetch(`${backendUrl}/api/v1/bookings/me?limit=100`,{headers:{Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(10000)});
+    assert.equal(history.status,200);
+    const item=(await history.json()).data.find(row=>row.bookingId===notificationData.bookingId);
+    assert.ok(item&&item.payment?.status==='refunded','Restricted C08 history must read actual refunded Payment through REST');
+    console.log('C10 restricted C08 history PASS: actual container REST read');
+  }
   const refundData = await fixture('processing');
   assert.equal((await cancel(refundData)).status, 202);
   const refundIntent = await db('booking_cancellation_intents')
@@ -291,16 +304,56 @@ try {
   }, 'both recovery workers blocked on their downstreams', 10000);
 
   stage = 'Ticket dispatcher';
-  await compose('exec', '-T', '-e', 'D11_QA_ONLY=1', 'payment-service',
-    'node', 'scripts/d11-business-smoke.mjs', 'payment');
+  if (restricted) {
+    // Fixture ownership stays in the isolated host QA process; no elevated
+    // credential is injected into any runtime container, even via docker exec.
+    const child = spawn(process.execPath, ['backend/scripts/d11-business-smoke.mjs', 'payment'], {
+      env: { ...env, PATH: process.env.PATH, CI:'true', GITHUB_ACTIONS:'true',
+        NODE_ENV:'development', D11_QA_ONLY:'1', D12_RESTRICTED_COMPOSE_QA:'1',
+        DATABASE_URL:databaseUrl, CORE_SERVICE_URL:backendUrl },
+      stdio:['ignore','ignore','ignore'],
+    });
+    await new Promise((resolve,reject)=>{
+      child.once('error',()=>reject(new Error('Host fixture process failed')));
+      child.once('close',code=>code===0?resolve():reject(new Error('Host fixture process failed')));
+    });
+  } else {
+    await compose('exec', '-T', '-e', 'D11_QA_ONLY=1', 'payment-service',
+      'node', 'scripts/d11-business-smoke.mjs', 'payment');
+  }
+  // Auth is another tracked background caller. Keep a real reset delivery blocked
+  // behind the same downstream receipt lock until Core has received SIGTERM.
+  // Only enable once the stacked caller regression is present, in disposable CI.
+  let authDrain;
+  if (restricted && existsSync(new URL('../tests/integration/auth.notification-caller-check.mjs', import.meta.url))) {
+    stage = 'Auth reset dispatcher';
+    const email = 'd11-drain-' + randomUUID() + '@example.invalid';
+    const [user] = await db('users').insert({email, password_hash:'qa-only-not-a-login-hash', role:'customer', email_verified:true}).returning('id');
+    authDrainUser = user.id;
+    const [old] = await db('password_reset_tokens').insert({
+      user_id:user.id, token_hash:randomBytes(32).toString('hex'),
+      created_at:new Date(Date.now()-120000), expires_at:new Date(Date.now()+900000),
+    }).returning('id');
+    const response = await fetch(backendUrl+'/api/v1/auth/forgot-password',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email}),
+      signal:AbortSignal.timeout(10000),
+    });
+    assert.equal(response.status,202);
+    const live = await db('password_reset_tokens').where({user_id:user.id,used:false}).select('id');
+    assert.equal(live.length,2,'old link remains while reset delivery is unconfirmed');
+    const fresh = live.find(row=>row.id!==old.id);
+    assert.ok(fresh);
+    authDrain={email,oldId:old.id,newId:fresh.id};
+  }
+  const requiredWaiters = authDrain ? 4 : 3;
   let blockedNotifications = 0;
-  for (let attempt = 0; attempt < 5 && blockedNotifications < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 20 && blockedNotifications < requiredWaiters; attempt += 1) {
     blockedNotifications = Number(await command([...composeArgs, 'exec', '-T',
       'notification-db', 'psql', '-U', 'notification', '-d', 'cinema_notification',
       '-qAt', '-c', "SELECT count(*) FROM pg_stat_activity WHERE datname = 'cinema_notification' AND wait_event_type = 'Lock'"]));
-    if (blockedNotifications < 3) await sleep(100);
+    if (blockedNotifications < requiredWaiters) await sleep(100);
   }
-  assert.ok(blockedNotifications >= 3, 'cancellation and both Ticket requests must be blocked in Notification');
+  assert.ok(blockedNotifications >= requiredWaiters, 'all required delivery requests must be blocked in Notification');
   assert.ok(resultCount(await db.raw(
     "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%pg_advisory_xact_lock%'",
   )) >= 1, 'Payment reservation recovery must be blocked');
@@ -313,9 +366,9 @@ try {
     .includes('"event":"server_shutdown"'), 'Core received SIGTERM');
   assert.ok(Number(await command([...composeArgs, 'exec', '-T', 'notification-db',
     'psql', '-U', 'notification', '-d', 'cinema_notification', '-qAt',
-    '-c', "SELECT count(*) FROM pg_stat_activity WHERE datname = 'cinema_notification' AND wait_event_type = 'Lock'"])) >= 3);
+    '-c', "SELECT count(*) FROM pg_stat_activity WHERE datname = 'cinema_notification' AND wait_event_type = 'Lock'"])) >= requiredWaiters);
   const running = await command(['inspect', '--format', '{{.State.Running}}', await compose('ps', '-q', 'backend')]);
-  assert.equal(running, 'true', 'Core must remain alive while all three tasks are blocked');
+  assert.equal(running, 'true', 'Core must remain alive while downstream work is blocked');
 
   paymentLock.release();
   await Promise.all([paymentLock.transaction, receiptLock.release()]);
@@ -367,6 +420,18 @@ try {
     'notification-db', 'psql', '-U', 'notification', '-d', 'cinema_notification',
     '-qAt', '-c', 'SELECT count(*) FROM notification_receipts']));
   const stoppedMessages = await mailMessages();
+  if(authDrain){
+    // This check runs BEFORE restarting Core, proving Auth drain includes DB settlement.
+    const old=await db('password_reset_tokens').where({id:authDrain.oldId}).first('used');
+    const fresh=await db('password_reset_tokens').where({id:authDrain.newId}).first('used');
+    assert.ok(old?.used===true&&fresh?.used===false,'Auth reset settlement must finish before DB shutdown');
+    assert.match(authDrain.newId,/^[0-9a-f-]{36}$/);
+    const status=await command([...composeArgs,'exec','-T','notification-db','psql','-U','notification','-d','cinema_notification','-qAt','-c',
+      "SELECT status FROM notification_receipts WHERE event_id='"+authDrain.newId+"';"]);
+    assert.equal(status,'sent');
+    assert.equal(messagesFor(stoppedMessages,authDrain.email,'Đặt lại mật khẩu').length,1);
+    console.log('C10 joint Auth drain PASS: committed reset receipt and old link retirement before Core restart');
+  }
   const stoppedCancellationMail = messagesFor(
     stoppedMessages, notificationData.customer.email, 'Xác nhận hủy vé',
   ).length;
@@ -477,7 +542,7 @@ try {
     'restart recovery must release every booking seat consistently');
   console.log('C10 Compose drain/restart PASS: refund, notification and Ticket delivery drained together; durable recovery completed after restart');
 } catch (error) {
-  console.error(`C10 Compose drain acceptance failed at ${stage}${error?.message ? `: ${error.message}` : ''}`);
+  console.error(`C10 Compose drain acceptance failed at ${stage}${!restricted && error?.message ? `: ${error.message}` : ''}`);
   process.exitCode = 1;
 } finally {
   if (paymentLock) {
@@ -487,6 +552,7 @@ try {
   if (receiptLock) await receiptLock.release().catch(() => {});
   if (stopProcess) await stopProcess.done.catch(() => {});
   if (database) {
+    if(authDrainUser) await database('users').where({id:authDrainUser}).del();
     for (const data of fixtures) {
       if (data.bookingId) {
         const intent = await database('booking_cancellation_intents')

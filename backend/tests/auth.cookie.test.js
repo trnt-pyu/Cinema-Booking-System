@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { readRefreshCookie } from '../src/modules/auth/auth.cookie.js';
 
 const origin = 'http://localhost:5173';
 function setup(options) {
@@ -118,6 +119,27 @@ describe('refresh cookie and CSRF protection', () => {
     expect(response.status).toBe(400);
     expect(service.refresh).not.toHaveBeenCalled();
   });
+  it('does not trust a cookie-parser JSON cookie (j:) as a refresh token', async () => {
+    const { app, service } = setup();
+    const response = await request(app).post('/api/v1/auth/refresh').set('Origin', origin)
+      .set('Cookie', 'cinema_refresh=j:{"token":"x"}').set('X-Session-User', '11111111-1111-4111-8111-111111111111');
+    expect(response.status).toBe(400);
+    expect(service.refresh).not.toHaveBeenCalled();
+  });
+  it('reads the refresh cookie through cookie-parser next to unrelated cookies and decodes percent-escapes', async () => {
+    const { app, service } = setup();
+    const response = await request(app).post('/api/v1/auth/refresh').set('Origin', origin)
+      .set('Cookie', 'theme=dark; cinema_refresh=abc%2Bdef; other=1').set('X-Session-User', '11111111-1111-4111-8111-111111111111');
+    expect(response.status).toBe(200);
+    expect(service.refresh).toHaveBeenCalledWith({ refreshToken: 'abc+def', userId: '11111111-1111-4111-8111-111111111111' });
+  });
+  it('a lookalike cookie name is not the refresh cookie', async () => {
+    const { app, service } = setup();
+    const response = await request(app).post('/api/v1/auth/refresh').set('Origin', origin)
+      .set('Cookie', 'x_cinema_refresh=nope; cinema_refresh_old=nope').set('X-Session-User', '11111111-1111-4111-8111-111111111111');
+    expect(response.status).toBe(400);
+    expect(service.refresh).not.toHaveBeenCalled();
+  });
   it('sets Secure for an HTTPS frontend and rejects body-only refresh tokens', async () => {
     vi.stubEnv('FRONTEND_ORIGIN', 'https://cinema.example');
     const { app, service } = setup();
@@ -126,5 +148,17 @@ describe('refresh cookie and CSRF protection', () => {
     const refresh = await request(app).post('/api/v1/auth/refresh').set('Origin', 'https://cinema.example').send({ refreshToken: 'secret-refresh', userId: '11111111-1111-4111-8111-111111111111' });
     expect(refresh.status).toBe(400);
     expect(service.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('cookie parsing scope', () => {
+  it('does not read cookie credentials from a direct call without the trusted Origin, even when already parsed', () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    vi.stubEnv('FRONTEND_ORIGIN', origin);
+    for (const requestOrigin of [undefined, 'null', 'https://other.example', `${origin}.attacker.example`]) {
+      const req = { headers: { origin: requestOrigin, cookie: 'cinema_refresh=fixture' }, cookies: { cinema_refresh: 'fixture' } };
+      expect(readRefreshCookie(req)).toBeUndefined();
+    }
+    expect(readRefreshCookie({ headers: { origin, cookie: 'cinema_refresh=fixture' } })).toBe('fixture');
   });
 });

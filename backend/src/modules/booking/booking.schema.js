@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { createBookingSchemas } from '../../../../shared/validation/booking.js';
+
+export const guestSchema = createBookingSchemas(z).guestSchema.strict();
 import { isValidCalendarDate } from '../../utils/vietnam-time.js';
 
 export const bookingIdParamSchema = z.object({
@@ -76,11 +79,7 @@ export const createBookingSchema = z.object({
     productId: z.uuid('ID sản phẩm phải là UUID hợp lệ'),
     quantity: z.number().int().min(1).max(10),
   }).strict()).max(20).optional().default([]),
-  guestInfo: z.object({
-    fullName: z.string().trim().min(2).max(255),
-    email: z.email('Email guest không hợp lệ').max(255),
-    phone: z.string().trim().min(8).max(20),
-  }).strict().optional(),
+  guestInfo: guestSchema.optional(),
 }).strict().superRefine((booking, ctx) => {
   const seatIds = new Set();
   for (const [index, seatId] of booking.seatIds.entries()) {

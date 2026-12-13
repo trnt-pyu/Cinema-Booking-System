@@ -16,6 +16,7 @@ import { loadProxyPolicy } from './middleware/proxy-policy.js';
 import { paymentRouter } from './modules/payment/payment.routes.js';
 import { paymentRefundRouter } from './modules/payment/payment.refund.routes.js';
 import { createPaymentCancellationRouter } from './modules/payment/payment.cancellation.routes.js';
+import { createPaymentHistoryRouter } from './modules/payment/payment.history.routes.js';
 
 export const trustedPaymentOrigin = trustedOrigin;
 
@@ -58,6 +59,7 @@ export function createPaymentApp({
   app.use([
     '/internal/v1/payments/cancellation-reservations',
     '/internal/v1/payments/cancellation-refunds',
+    '/internal/v1/payments/booking-history',
   ], (_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
@@ -69,6 +71,7 @@ export function createPaymentApp({
   app.use('/internal/v1', captureRouterErrors(
     createPaymentCancellationRouter(securityOptions.internalCancellation), '/internal/v1',
   ));
+  app.use('/internal/v1', captureRouterErrors(createPaymentHistoryRouter(securityOptions.internalCancellation), '/internal/v1'));
   app.use(express.json({ limit: '100kb' }));
   app.use((error, _req, res, next) => {
     if (error?.type === 'entity.parse.failed') {

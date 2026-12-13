@@ -61,8 +61,15 @@ it.each([
   ['updateRoom', 'unexpected field', { name: 'Phòng 1', extra: true }, true, false],
 ])('%s / %s', (form, _scenario, input, frontendExpected, backendExpected = frontendExpected) => {
   const [frontend, backend] = pairs[form];
-  expect(frontend.safeParse(input).success).toBe(frontendExpected);
-  expect(backend.safeParse(input).success).toBe(backendExpected);
+  const fe = frontend.safeParse(input);
+  const be = backend.safeParse(input);
+  expect(fe.success).toBe(frontendExpected);
+  expect(be.success).toBe(backendExpected);
+  // Frontend auth retains the user's email case; compare the equivalent normalized input.
+  if (fe.success && be.success) {
+    const normalized = fe.data.email ? { ...fe.data, email: fe.data.email.toLowerCase() } : fe.data;
+    expect(normalized).toEqual(be.data);
+  }
 });
 
 // IDs come from selected records, outside the editable frontend form schemas.

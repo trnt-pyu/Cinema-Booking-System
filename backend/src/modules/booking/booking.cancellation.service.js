@@ -48,12 +48,13 @@ function assertActor(booking, actor) {
       || !booking.user_id
       || booking.user_id.toLowerCase() !== actor.userId.toLowerCase()
     ) {
-      throw new BookingError(403, 'INVALID_BOOKING_ACCESS', 'Bạn không có quyền hủy booking này.');
+      throw new BookingError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy booking.');
     }
     return;
   }
+  // #158: a booking the caller does not own is indistinguishable from a missing one.
   if (actor.type !== 'guest' || booking.user_id) {
-    throw new BookingError(403, 'INVALID_BOOKING_ACCESS', 'Bạn không có quyền hủy booking này.');
+    throw new BookingError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy booking.');
   }
 }
 

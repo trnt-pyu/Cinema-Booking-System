@@ -25,6 +25,8 @@ import { createNotificationApp } from '../../src/notification-app.js';
 import { createNotificationSender, createNotificationVerifier } from '../../src/security/service-token.js';
 import { createPaymentRefundClient, PaymentRefundError } from '../../src/modules/booking/payment-refund.client.js';
 import { createPaymentCancellationClient } from '../../src/modules/booking/payment-cancellation.client.js';
+import { BookingRepository } from '../../src/modules/booking/booking.repository.js';
+import { BookingService } from '../../src/modules/booking/booking.service.js';
 import { inspectCancellationCutover } from '../../src/modules/booking/cancellation-cutover.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { testServiceIdentities } from '../helpers/service-identities.js';
@@ -287,16 +289,30 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
             return response;
           },
         });
-        const interruptedCancel = createCancellationProcessor(coreDatabase, interruptedClient);
+        const interruptedCancel = createCancellationProcessor(coreDatabase, interruptedClient, { notifier: notification?.notifier });
         await assert.rejects(() => interruptedCancel({
           bookingId: interrupted.bookingId, actor: { type: 'customer', userId: randomUUID() },
-        }), (error) => error.code === 'INVALID_BOOKING_ACCESS');
+        }), (error) => error.code === 'BOOKING_NOT_FOUND');
         const pending = await interruptedCancel({
           bookingId: interrupted.bookingId, actor: { type: 'customer', userId: interrupted.customer.userId },
         });
         assert.equal(pending.httpStatus, 202);
         assert.equal(lost, true);
+        if (notification) assert.equal((await notification.mailbox()).length, 1, 'No cancellation mail while Payment outcome is pending');
         assert.equal((await db('bookings').where({ id: interrupted.bookingId }).first('status')).status, 'confirmed');
+        const detailService = new BookingService(new BookingRepository(db));
+        const interruptedRef = (await db('bookings').where({ id: interrupted.bookingId }).first('reference_code')).reference_code;
+        const ownerActor = { role: 'customer', userId: interrupted.customer.userId };
+        const pendingDetail = await detailService.getCustomerBooking(interruptedRef, ownerActor);
+        assert.equal(pendingDetail.data.status, 'confirmed');
+        assert.ok(
+          ['preparing', 'refund_pending'].includes(pendingDetail.data.cancellation?.status),
+          'a 202 keeps the intent in a pending state the detail API reports',
+        );
+        await assert.rejects(
+          () => detailService.getCustomerBooking(interruptedRef, { role: 'customer', userId: randomUUID() }),
+          (error) => error.status === 404 && error.code === 'BOOKING_NOT_FOUND',
+        );
         let legacyCalls = 0;
         const observedLegacyClient = {
           async refund(input) { legacyCalls += 1; return legacyClient.refund(input); },
@@ -324,6 +340,9 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         assert.equal(recoveries.reduce((sum, recovery) => sum + recovery.reconciled, 0), 1);
         assert.equal((await db('bookings').where({ id: interrupted.bookingId }).first('status')).status, 'cancelled');
         assert.equal((await db('payment_refunds').where({ payment_id: interrupted.payment.id })).length, 1);
+        const recoveredDetail = await detailService.getCustomerBooking(interruptedRef, ownerActor);
+        assert.equal(recoveredDetail.data.status, 'cancelled');
+        assert.deepEqual(recoveredDetail.data.cancellation, { status: 'completed' });
         await assert.rejects(() => createCancellationProcessor(db, observedLegacyClient)({
           bookingId: interrupted.bookingId, actor: { type: 'customer', userId: interrupted.customer.userId },
         }), (error) => error.code === 'CANCELLATION_UNAVAILABLE');
@@ -347,17 +366,72 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         payload: { bookingId: guest.bookingId, paymentId: guest.payment.id, status: 'succeeded' },
         status: 'completed',
       });
-      const guestCancel = createCancellationProcessor(coreDatabase, client, { lookupSecret });
+      let guestAttempts = 0;
+      const guestNotifier = notification ? {
+        configured: true,
+        transport: 'rest',
+        async sendCancellation(payload, intentId) {
+          guestAttempts += 1;
+          await notification.notifier.sendCancellation(payload, intentId);
+          if (guestAttempts === 1) throw new NotificationClientError('NOTIFICATION_DELIVERY_UNCONFIRMED');
+        },
+      } : undefined;
+      const guestCancel = createCancellationProcessor(coreDatabase, client, { lookupSecret, notifier: guestNotifier });
       const guestInput = {
         bookingId: guest.bookingId, actor: { type: 'guest' },
         guestAccess: { lookupId, code: '654321' }, requestIp: '192.0.2.31',
       };
       await assert.rejects(() => guestCancel(guestInput), (error) => error.code === 'INVALID_OR_EXPIRED_CODE');
+      if (notification) {
+        assert.equal(guestAttempts, 0);
+        assert.equal((await notification.mailbox()).length, 1, 'Wrong guest OTP must not send cancellation mail');
+        assert.equal((await db('booking_cancellation_intents').where({ booking_id: guest.bookingId })).length, 0);
+      }
       guestInput.guestAccess.code = '123456';
       assert.equal((await guestCancel(guestInput)).httpStatus, 200);
       const challenge = await db('ticket_lookup_challenges').where({ id: lookupId }).first();
       assert.ok(challenge.used_at);
       assert.ok(challenge.cancellation_intent_id);
+      if (notification) {
+        const guestIntent = await db('booking_cancellation_intents').where({ id: challenge.cancellation_intent_id }).first();
+        assert.equal(guestIntent.status, 'completed');
+        assert.equal(guestIntent.notification_status, 'unknown');
+        assert.equal(guestIntent.notification_attempts, 1);
+        assert.ok(guestIntent.notification_reconcile_after);
+        assert.equal((await db('payment_refunds').where({ payment_id: guest.payment.id })).length, 1);
+        const expectedEmail = (await db('bookings').where({ id: guest.bookingId }).first('guest_email')).guest_email;
+        const receipts = await notification.notificationDb('notification_receipts').where({ event_id: guestIntent.id });
+        assert.equal(receipts.length, 1);
+        assert.equal(receipts[0].status, 'sent');
+        let messages = [];
+        for (let attempt = 0; attempt < 25; attempt += 1) {
+          messages = await notification.mailbox();
+          if (messages.length >= 2) break;
+          await sleep(200);
+        }
+        assert.equal(messages.length, 2);
+        assert.equal(messages.filter((message) => message.To[0].Address.toLowerCase() === expectedEmail.toLowerCase()).length, 1);
+        assert.equal(await deliverCancellationNotification(coreDatabase, guestNotifier, guestIntent.id, { allowLegacyPaymentRead: false }), false);
+        await db('booking_cancellation_intents').where({ id: guestIntent.id })
+          .update({ notification_reconcile_after: new Date(Date.now() - 1000) });
+        const deliveries = await Promise.all([
+          deliverCancellationNotification(coreDatabase, guestNotifier, guestIntent.id, { allowLegacyPaymentRead: false }),
+          deliverCancellationNotification(coreDatabase, guestNotifier, guestIntent.id, { allowLegacyPaymentRead: false }),
+        ]);
+        assert.equal(deliveries.filter(Boolean).length, 1);
+        assert.equal(guestAttempts, 2);
+        const recovered = await db('booking_cancellation_intents').where({ id: guestIntent.id }).first();
+        assert.equal(recovered.notification_status, 'sent');
+        assert.equal(recovered.notification_attempts, 2);
+        assert.equal(recovered.notification_claim_token, null);
+        assert.equal(recovered.notification_reconcile_after, null);
+        const recoveredReceipts = await notification.notificationDb('notification_receipts').where({ event_id: guestIntent.id });
+        assert.equal(recoveredReceipts.length, 1);
+        assert.equal(recoveredReceipts[0].status, 'sent');
+        assert.equal((await notification.mailbox()).length, 2, 'Receipt replay must not send a second guest email');
+        assert.equal((await db('payment_refunds').where({ payment_id: guest.payment.id })).length, 1);
+        console.log('PASS restricted Customer/Guest cancellation mail, invalid OTP and pending refund suppression, lost delivery acknowledgement and concurrent receipt replay');
+      }
 
       const racing = await fixture({ customer: true });
       additionalFixtures.push(racing);
@@ -537,7 +611,9 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
 
   await t.test('foreign Customer, close showtime and checked-in Ticket are rejected', async () => {
     const scenarios = [
-      { customer: true, actor: { type: 'customer', userId: randomUUID() }, code: 'INVALID_BOOKING_ACCESS' },
+      { customer: true, actor: { type: 'customer', userId: randomUUID() }, code: 'BOOKING_NOT_FOUND' },
+      { customer: false, actor: { type: 'customer', userId: randomUUID() }, code: 'BOOKING_NOT_FOUND' },
+      { customer: true, actor: { type: 'guest' }, guestOtp: true, code: 'BOOKING_NOT_FOUND' },
       { customer: true, close: true, actor: null, code: 'CANCELLATION_TOO_CLOSE' },
       { customer: true, checkedIn: true, actor: null, code: 'TICKET_ALREADY_CHECKED_IN' },
     ];
@@ -550,11 +626,27 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
           });
         }
         const refund = confirmedRefund(data);
-        const cancel = createCancellationProcessor(db, refund.client);
+        let guestAccess;
+        if (scenario.guestOtp) {
+          // A valid Guest OTP for an account-owned booking is still the wrong owner.
+          const lookupId = randomUUID();
+          await db('ticket_lookup_challenges').insert({
+            id: lookupId, booking_id: data.bookingId, delivery_email: 'd07-guest@example.test',
+            otp_hash: createHmac('sha256', lookupSecret).update(`${lookupId}:123456`).digest('hex'),
+            expires_at: new Date(Date.now() + 600000),
+          });
+          guestAccess = { lookupId, code: '123456' };
+        }
+        const cancel = createCancellationProcessor(db, refund.client, scenario.guestOtp ? { lookupSecret } : undefined);
         await assert.rejects(() => cancel({
           bookingId: data.bookingId,
           actor: scenario.actor || { type: 'customer', userId: data.customer.userId },
+          ...(guestAccess ? { guestAccess, requestIp: '192.0.2.32' } : {}),
         }), (error) => error instanceof BookingError && error.code === scenario.code);
+        if (guestAccess) {
+          assert.equal((await db('ticket_lookup_challenges').where({ id: guestAccess.lookupId }).first()).used_at, null);
+          await db('ticket_lookup_challenges').where({ id: guestAccess.lookupId }).del();
+        }
         assert.equal(refund.calls(), 0);
         assert.equal((await db('bookings').where({ id: data.bookingId }).first()).status, 'confirmed');
       } finally {
