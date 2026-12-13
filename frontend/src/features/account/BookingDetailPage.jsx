@@ -13,6 +13,9 @@ import { BookingSummary, getRefundNote } from './BookingSummary.jsx';
 import { LoginPrompt } from './LoginPrompt.jsx';
 import { normalizeBooking } from './normalizeBooking.js';
 
+// Intent states in which the booking is still confirmed but a cancellation is already under way.
+const PENDING_CANCELLATION = new Set(['preparing', 'refund_pending', 'refunded']);
+
 export function BookingDetailPage() {
   const { user, token } = useAuth();
   const { referenceCode } = useParams();
@@ -72,9 +75,11 @@ export function BookingDetailPage() {
     }
 
     const refundNote = getRefundNote(data.confirmationStatus);
+    // The server's cancellation intent, not client state, decides this after a reload.
+    const cancellationInProgress = data.status === 'confirmed' && PENDING_CANCELLATION.has(data.cancellationStatus);
     const canCancel = user?.role === 'customer' && token && data.bookingId && data.status === 'confirmed'
       && data.usedTickets === 0 && data.cancelledTickets === 0
-      && data.paymentStatus !== 'refunded' && !refundNote && !message;
+      && data.paymentStatus !== 'refunded' && !refundNote && !message && !cancellationInProgress;
     return (
       <>
         <Card className="min-w-0 space-y-4 p-5 wrap-anywhere">
@@ -82,6 +87,9 @@ export function BookingDetailPage() {
           <BookingSummary booking={data} showHoldExpiry={data.status === 'pending'} />
           {refundNote && <p className="text-sm text-slate-700">Hoàn tiền: {refundNote}.</p>}
           {message && <p role="status" className="text-sm text-slate-700">{message.text}</p>}
+          {!message && cancellationInProgress && (
+            <p role="status" className="text-sm text-slate-700">Đã gửi yêu cầu hủy, đang chờ hoàn tiền.</p>
+          )}
           {canCancel && <Button variant="destructive" onClick={() => { setCancelError(null); setDialogOpen(true); }}>Hủy đặt vé</Button>}
         </Card>
         <Dialog open={dialogOpen} onClose={submitting ? undefined : () => setDialogOpen(false)}>

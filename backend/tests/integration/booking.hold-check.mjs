@@ -875,6 +875,30 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
     }
   });
 
+  await t.test('a Customer cannot release a Guest booking hold: 404 and the hold stays', async () => {
+    const data = await fixture(1);
+    const userId = randomUUID();
+    try {
+      await db('users').insert({
+        id: userId,
+        email: `${userId}@example.invalid`,
+        password_hash: 'test-only',
+        role: 'customer',
+        email_verified: true,
+      });
+      const created = await hold(data.showtime, data.seats);
+      const response = await request(app)
+        .delete(`/api/v1/bookings/${created.body.data.bookingId}/hold`)
+        .set('Authorization', bearer({ userId, role: 'customer' }));
+      assert.equal(response.status, 404);
+      assert.equal(response.body.error.code, 'BOOKING_NOT_FOUND');
+      assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'held');
+    } finally {
+      await cleanup(data);
+      await db('users').where({ id: userId }).del();
+    }
+  });
+
   await t.test('another Customer gets the same 404 as a missing booking and the hold stays', async () => {
     const data = await fixture(1);
     const ownerId = randomUUID();

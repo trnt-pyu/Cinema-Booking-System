@@ -27,12 +27,22 @@
   {
     "name": "117 reload during the outage still shows no refund (booking not cancelled)",
     "ok": true,
-    "detail": "cancelButtonOffered=true"
+    "detail": ""
   },
   {
-    "name": "117 retrying while pending is answered by the API (no second refund, no success message)",
+    "name": "117 reload during the outage shows the server pending state \"Đã gửi yêu cầu hủy, đang chờ hoàn tiền.\"",
     "ok": true,
-    "detail": "202 Đã gửi yêu cầu hủy, đang chờ hoàn tiền."
+    "detail": ""
+  },
+  {
+    "name": "117 reload during the outage hides the cancel action (no repeat cancel)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 the detail API reports cancellation.status refund_pending",
+    "ok": true,
+    "detail": "{\"status\":\"refund_pending\"}"
   },
   {
     "name": "117 after recovery the database reaches cancelled / refunded / completed / tickets cancelled",
@@ -45,13 +55,13 @@
     "detail": ""
   },
   {
-    "name": "117 after recovery no cancel action is offered",
+    "name": "117 after recovery no cancel action and no pending note",
     "ok": true,
     "detail": ""
   },
   {
-    "name": "117 proof of the interruption: Payment saw no refund while the link was cut, then exactly one after recovery",
+    "name": "117 proof of the interruption: Payment saw no refund while the link was cut, then exactly one after recovery (no duplicate refund)",
     "ok": true,
-    "detail": "[\"dropped\",\"dropped\",\"forwarded\"]"
+    "detail": "[\"dropped\",\"forwarded\"]"
   }
 ]

@@ -41,6 +41,8 @@ export function normalizeBooking(raw) {
     startsAt: dateTime(booking?.startsAt) ?? dateTime(booking?.showtime?.startsAt),
     seats,
     combos,
+    // Latest cancellation intent from the Customer detail API (absent in lists).
+    cancellationStatus: text(booking?.cancellation?.status),
     paymentStatus: text(raw?.payment?.status) ?? text(booking?.payment?.status),
     confirmationStatus: text(raw?.confirmationStatus) ?? text(booking?.confirmationStatus)
       ?? text(raw?.payment?.confirmationStatus) ?? text(booking?.payment?.confirmationStatus),

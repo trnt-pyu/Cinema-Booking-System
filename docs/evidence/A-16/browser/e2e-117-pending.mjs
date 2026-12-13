@@ -46,22 +46,20 @@ await page.screenshot({ path: `${OUT}/117-refund-pending-202-1280.png` });
 const pendingState = await state(ref);
 check('117 database while pending: booking still confirmed, payment still succeeded, intent refund_pending, ticket still valid', /^booking=confirmed payment=succeeded intent=refund_pending tickets=valid$/.test(pendingState), pendingState);
 
-// 2. Reload while the outage lasts: the detail must not show a refund either.
+// 2. Reload while the outage lasts: the server's cancellation intent must keep the pending state and hide a repeat cancel.
 await open();
 const reloadedPending = await page.locator('body').innerText();
 const cancelOffered = (await page.getByRole('button', { name: 'Hủy đặt vé' }).count()) > 0;
-check('117 reload during the outage still shows no refund (booking not cancelled)', !/Đã hoàn tiền/.test(reloadedPending) && !/Đã hủy\b/.test(reloadedPending.replace('Hủy đặt vé', '')), `cancelButtonOffered=${cancelOffered}`);
+check('117 reload during the outage still shows no refund (booking not cancelled)', !/Đã hoàn tiền/.test(reloadedPending) && !/Đã hủy\b/.test(reloadedPending.replace('Hủy đặt vé', '')));
+check('117 reload during the outage shows the server pending state "Đã gửi yêu cầu hủy, đang chờ hoàn tiền."', /Đã gửi yêu cầu hủy, đang chờ hoàn tiền\./.test(reloadedPending));
+check('117 reload during the outage hides the cancel action (no repeat cancel)', !cancelOffered);
+const detailJson = await page.evaluate(async (r) => {
+  const t = await (await fetch('/api/v1/auth/refresh', { method: 'POST', credentials: 'include', headers: { 'X-Session-User': sessionStorage.getItem('cinema.session-user-id') } })).json();
+  const d = await (await fetch(`/api/v1/bookings/${r}`, { headers: { Authorization: `Bearer ${t.data.accessToken}` } })).json();
+  return d.data?.cancellation;
+}, ref);
+check('117 the detail API reports cancellation.status refund_pending', detailJson?.status === 'refund_pending', JSON.stringify(detailJson));
 await page.screenshot({ path: `${OUT}/117-detail-during-pending-1280.png` });
-let retryText = '';
-if (cancelOffered) {
-  await page.getByRole('button', { name: 'Hủy đặt vé' }).click();
-  await page.getByRole('dialog').waitFor();
-  await page.getByRole('button', { name: 'Xác nhận hủy' }).click();
-  await page.waitForTimeout(2500);
-  retryText = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
-  check('117 retrying while pending is answered by the API (no second refund, no success message)', !/Đã hủy đặt vé và hoàn tiền\./.test(retryText), `${calls.slice(1).join(',')} ${(retryText.match(/(Yêu cầu hủy đang được xử lý[^.]*\.|Đã gửi yêu cầu hủy[^.]*\.|Dịch vụ[^.]*\.)/) || [''])[0]}`);
-  await page.screenshot({ path: `${OUT}/117-retry-while-pending-1280.png` });
-}
 
 // 3. Recovery: the link is restored; Core's reconciliation worker retries the same refund idempotently.
 writeFileSync(MODE, 'pass');
@@ -76,13 +74,13 @@ check('117 after recovery the database reaches cancelled / refunded / completed 
 await open();
 const recovered = await page.locator('body').innerText();
 check('117 after recovery the detail shows "Đã hủy" and "Đã hoàn tiền" from the API', /Đã hủy/.test(recovered) && /Đã hoàn tiền/.test(recovered));
-check('117 after recovery no cancel action is offered', (await page.getByRole('button', { name: 'Hủy đặt vé' }).count()) === 0);
+check('117 after recovery no cancel action and no pending note', (await page.getByRole('button', { name: 'Hủy đặt vé' }).count()) === 0 && !/đang chờ hoàn tiền/.test(recovered));
 await page.screenshot({ path: `${OUT}/117-detail-after-recovery-1280.png` });
 await page.goto(`${BASE}/account/bookings`);
 await page.waitForFunction(() => document.body.innerText.includes('E2E-'), null, { timeout: 10000 });
 await page.screenshot({ path: `${OUT}/117-history-after-recovery-1280.png` });
 const proxyLog = await (await fetch('http://127.0.0.1:3012/__log')).json();
-check('117 proof of the interruption: Payment saw no refund while the link was cut, then exactly one after recovery', proxyLog.filter((x) => x.action === 'dropped').length >= 1 && proxyLog.filter((x) => x.action === 'forwarded').length === 1, JSON.stringify(proxyLog.map((x) => x.action)));
+check('117 proof of the interruption: Payment saw no refund while the link was cut, then exactly one after recovery (no duplicate refund)', proxyLog.filter((x) => x.action === 'dropped').length >= 1 && proxyLog.filter((x) => x.action === 'forwarded').length === 1, JSON.stringify(proxyLog.map((x) => x.action)));
 await browser.close();
 await db.destroy();
 const failed = results.filter((r) => !r.ok);

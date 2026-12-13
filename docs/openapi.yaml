@@ -2006,6 +2006,7 @@ paths:
                   items: []
                   payment: { status: succeeded, confirmationStatus: processing }
                   tickets: { count: 0, byStatus: { valid: 0, used: 0, cancelled: 0 } }
+                  cancellation: null
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
@@ -3624,7 +3625,21 @@ components:
               description: Guest-only payment:process token also usable to release this booking's hold; null for authenticated Customer.
 
     BookingDetail:
-      $ref: "#/components/schemas/CustomerBookingItem"
+      allOf:
+        - $ref: "#/components/schemas/CustomerBookingItem"
+        - type: object
+          properties:
+            cancellation:
+              description: >-
+                Chỉ có ở chi tiết của chủ sở hữu (không có trong danh sách). Trạng thái của cancellation intent mới nhất;
+                null nếu chưa từng hủy. preparing, refund_pending hoặc refunded trong khi booking còn confirmed nghĩa là
+                yêu cầu hủy đang được xử lý: UI hiển thị chờ hoàn tiền và không mời hủy lại. completed đi cùng booking cancelled.
+              oneOf:
+                - type: "null"
+                - type: object
+                  required: [status]
+                  properties:
+                    status: { type: string, enum: [preparing, refund_pending, refunded, failed, completed] }
 
     BookingSeatSnapshot:
       type: object

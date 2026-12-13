@@ -163,6 +163,12 @@ test('A-09 hourly quota and retention of an undelivered link, on PostgreSQL', as
   failing = true;
   assert.deepEqual(await service.requestPasswordReset({ email }), outcome);
   await settle();
+  // The failed token is voided by background compensation; poll instead of trusting a fixed 100 ms under load.
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const latest = await db('password_reset_tokens').where({ user_id: userId }).orderBy('created_at', 'desc').first('used');
+    if (latest?.used === true) break;
+    await sleep(100);
+  }
   const stored = await db('password_reset_tokens').where({ user_id: userId }).orderBy('created_at');
   assert.equal(stored.length, 4, 'the failed attempt remains in the database');
   assert.equal(stored.at(-1).used, true, 'the failed token cannot be redeemed');

@@ -50,6 +50,7 @@ const minimal = {
   bookingId: null, usedTickets: null, cancelledTickets: null,
   seatCount: null, holdExpiresAt: null, movieTitle: null, cinemaName: null, roomName: null,
   startsAt: null, seats: [], combos: [], paymentStatus: null, confirmationStatus: null,
+  cancellationStatus: null,
 };
 
 it('normalizes all flat fields and strips unrelated data', () => {

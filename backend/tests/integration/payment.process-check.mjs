@@ -1030,6 +1030,31 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     assert.equal(wrongBooking.body.error.code, 'BOOKING_NOT_FOUND');
   });
 
+  await t.test('Guest and Customer cannot cross ownership in either direction (404, same as missing)', async () => {
+    const customerOnGuest = await processPayment(guestBooking, {
+      key: randomUUID(),
+      auth: bearer({ userId: customerId, role: 'customer' }),
+    });
+    assert.equal(customerOnGuest.status, 404);
+    assert.equal(customerOnGuest.body.error.code, 'BOOKING_NOT_FOUND');
+
+    const guestOnCustomer = await processPayment(successfulBooking, {
+      auth: null,
+      guestToken: createGuestCheckoutToken({
+        bookingId: successfulBooking,
+        expiresAt: Date.now() + 10 * 60_000,
+      }, guestSecret),
+    });
+    assert.equal(guestOnCustomer.status, 404);
+    assert.equal(guestOnCustomer.body.error.code, 'BOOKING_NOT_FOUND');
+
+    const readGuestBooking = await request(app)
+      .get(`/api/v1/payments/${guestBooking}`)
+      .set('Authorization', customerAuth);
+    assert.equal(readGuestBooking.status, 404);
+    assert.equal(readGuestBooking.body.error.code, 'BOOKING_NOT_FOUND');
+  });
+
   await t.test('customer can read only an owned booking payment result', async () => {
     const owned = await request(app)
       .get(`/api/v1/payments/${successfulBooking}`)

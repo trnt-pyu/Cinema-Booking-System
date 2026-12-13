@@ -653,7 +653,14 @@ export class BookingRepository {
         'c.name as cinema_name',
       );
     const [booking] = await this.hydrateBookingRows(rows);
-    return booking || null;
+    if (!booking) return null;
+    // Detail only, after the ownership filter above: the latest cancellation intent lets the UI
+    // keep showing "refund pending" after a reload instead of offering the cancel action again.
+    const intent = await this.db('booking_cancellation_intents')
+      .where({ booking_id: booking.booking_id })
+      .orderBy('created_at', 'desc')
+      .first(['status']);
+    return { ...booking, cancellation_status: intent?.status ?? null };
   }
 
   async createSeatHold(payload, customer) {

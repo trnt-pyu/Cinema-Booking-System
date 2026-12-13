@@ -295,6 +295,29 @@ it.each([
   expect(Boolean(screen.queryByRole('button', { name: 'Hủy đặt vé' }))).toBe(shown);
 });
 
+it.each([
+  ['preparing', false, true],
+  ['refund_pending', false, true],
+  ['refunded', false, true],
+  ['failed', true, false],
+  ['completed', true, false],
+  [undefined, true, false],
+])('after a reload the server cancellation intent %s decides the cancel action and the pending note', async (intent, shown, pendingNote) => {
+  const value = { ...cancellable, cancellation: intent ? { status: intent } : null };
+  setup(detailPath, vi.fn().mockResolvedValue(detail(value)));
+  await screen.findByRole('heading', { name: 'ABC123' });
+  expect(Boolean(screen.queryByRole('button', { name: 'Hủy đặt vé' }))).toBe(shown);
+  expect(Boolean(screen.queryByText('Đã gửi yêu cầu hủy, đang chờ hoàn tiền.'))).toBe(pendingNote);
+});
+
+it('does not show the pending note once the booking itself is cancelled', async () => {
+  const value = { ...cancellable, status: 'cancelled', cancellation: { status: 'completed' } };
+  setup(detailPath, vi.fn().mockResolvedValue(detail(value)));
+  await screen.findByRole('heading', { name: 'ABC123' });
+  expect(screen.queryByText('Đã gửi yêu cầu hủy, đang chờ hoàn tiền.')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Hủy đặt vé' })).toBeNull();
+});
+
 it('confirms a 200 cancellation and refund with the customer token and refreshes booking', async () => {
   const fetch = vi.fn().mockResolvedValueOnce(detail(cancellable))
     .mockResolvedValueOnce(cancelResponse(200, { status: 'cancelled', paymentStatus: 'refunded' }))
