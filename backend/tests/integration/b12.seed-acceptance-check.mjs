@@ -155,6 +155,27 @@ test('B-12: fresh PG17 seed, integrity invariants, 2x idempotent rerun snapshot,
     await seedCatalog(db);
     assert.equal(await snapshotTables(db), beforeSnapshot, 'seedCatalog rerun #2 mutated existing data');
 
+    // 3b. Aging showtimes (completed) + Admin-added early showtime in a B-12 room must NOT trigger shifted duplicate burst on rerun
+    const adminEarlyShowtimeId = randomUUID();
+    const todayStr = resolveVietnamToday();
+    await db('showtimes').insert({
+      id: adminEarlyShowtimeId,
+      movie_id: '11111111-1111-4111-8111-111111111111',
+      room_id: B12_ROOMS[0].id,
+      starts_at: `${todayStr}T08:00:00+07:00`,
+      ends_at: `${todayStr}T10:11:00+07:00`,
+      cleaning_buffer_minutes: 15,
+      status: 'on_sale',
+    });
+    const afterAdminInsertSnapshot = await snapshotTables(db);
+    await seedCatalog(db);
+    assert.equal(
+      await snapshotTables(db),
+      afterAdminInsertSnapshot,
+      'seedCatalog rerun after Admin-added early showtime must not shift schedule or insert duplicates',
+    );
+    await db('showtimes').where({ id: adminEarlyShowtimeId }).del();
+
     // 4. Controlled schedule refresh adds new future occurrences without touching existing bookings/showtimes
     const refreshFrom = addDaysToDateString(resolveVietnamToday(), 14);
     const dryRefresh = await runScheduleRefresh(db, { fromDate: refreshFrom, days: 2, apply: false });

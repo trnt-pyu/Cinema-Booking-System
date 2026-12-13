@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 import {
@@ -93,6 +95,61 @@ describe('B-12 controlled staging catalog upgrade', () => {
     }, { apply: false, confirm: false })).toThrow(/restricted runtime role/i);
 
     await expect(runControlledUpgrade({}, { apply: true, confirm: false })).rejects.toThrow(/--confirm/);
+  });
+
+  it('includes b12-upgrade-catalog.mjs and b12-refresh-schedule.mjs in deploy/staging/Dockerfile without demo account scripts', () => {
+    const dockerfile = readFileSync(resolve(process.cwd(), '../deploy/staging/Dockerfile'), 'utf8');
+    const dockerignore = readFileSync(resolve(process.cwd(), '../deploy/staging/Dockerfile.dockerignore'), 'utf8');
+
+    expect(dockerfile).toContain('backend/scripts/b12-upgrade-catalog.mjs');
+    expect(dockerfile).toContain('backend/scripts/b12-refresh-schedule.mjs');
+    expect(dockerfile).not.toContain('b12-provision-demo-accounts.mjs');
+    expect(dockerfile).not.toContain('b12-seed-demo-transactions.mjs');
+
+    expect(dockerignore).toContain('!backend/scripts/b12-upgrade-catalog.mjs');
+    expect(dockerignore).toContain('!backend/scripts/b12-refresh-schedule.mjs');
+  });
+
+  it('detects and skips overlapping room showtimes in runControlledUpgrade and reports them in conflicts', async () => {
+    const { buildScheduleOccurrences } = require('../db/b12-dataset.cjs');
+    const sample = buildScheduleOccurrences({ referenceDate: '2026-12-20', days: 10, includeHistoricalAndDraft: true });
+    const firstSlot = sample.showtimes[0];
+    // Existing Admin showtime overlapping firstSlot in the same room (10 min earlier)
+    const adminOverlapRow = {
+      id: '99999999-9999-4999-8999-999999999999',
+      room_id: firstSlot.room_id,
+      starts_at: new Date(Date.parse(firstSlot.starts_at) - 10 * 60_000).toISOString(),
+      ends_at: new Date(Date.parse(firstSlot.starts_at) + 90 * 60_000).toISOString(),
+      cleaning_buffer_minutes: 15,
+      status: 'on_sale',
+    };
+
+    const makeBuilder = (table) => {
+      let onlyIds = null;
+      const chain = {
+        whereIn(col, vals) { if (col === 'id') onlyIds = vals; return chain; },
+        whereNot() { return chain; },
+        andWhere() { return chain; },
+        select() {
+          if (table === 'showtimes' && onlyIds === null) return Promise.resolve([adminOverlapRow]);
+          return Promise.resolve([]);
+        },
+        first() { return Promise.resolve(null); },
+      };
+      return chain;
+    };
+    const mockDb = Object.assign((table) => makeBuilder(table), {
+      raw: (sql) => sql,
+      transaction: async (fn) => fn(mockDb),
+    });
+
+    const report = await runControlledUpgrade(mockDb, { apply: false, referenceDate: '2026-12-20' });
+    expect(report.conflicts.length).toBeGreaterThanOrEqual(1);
+    expect(report.conflicts[0]).toMatchObject({
+      roomId: firstSlot.room_id,
+      reason: 'room_overlap',
+    });
+    expect(report.inserted.showtimes).toBe(sample.showtimes.length - report.conflicts.length);
   });
 });
 

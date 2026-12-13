@@ -30,6 +30,7 @@ COPY backend/knexfile.cjs ./
 COPY backend/src ./src
 COPY shared /app/shared
 COPY backend/db ./db
+COPY backend/scripts/b12-upgrade-catalog.mjs backend/scripts/b12-refresh-schedule.mjs ./scripts/
 COPY deploy/staging/config.mjs deploy/staging/server.mjs deploy/staging/bundle-check.mjs deploy/staging/db-maintenance.mjs ./staging/
 COPY --from=frontend-build /build/frontend/dist ./staging/public
 COPY --from=swagger-build /build/docs/openapi.json ./staging/swagger/openapi.json

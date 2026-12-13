@@ -12,7 +12,6 @@ const {
   B12_ROOMS,
   B12_SEATS,
   B12_COMBOS,
-  addDaysToDateString,
   buildScheduleOccurrences,
   isValidDateString,
   resolveVietnamToday,
@@ -45,22 +44,53 @@ async function resolveSeedReferenceDate(knex, roomIds) {
     if (!isValidDateString(explicit)) {
       throw new Error('Invalid B12_DEMO_REFERENCE_DATE (expected YYYY-MM-DD)');
     }
-    return explicit;
+    return { referenceDate: explicit, skipSchedule: false };
   }
 
-  // If B-12 on_sale showtimes already exist, recover the original referenceDate (earliest on_sale VN date - 1 day)
-  // so reruns never shift timestamps or create duplicate days (preserving D-08/D-13 snapshot invariance).
-  const row = await knex('showtimes')
+  // If ANY showtime already exists in B-12 rooms, skip schedule re-seeding completely on rerun.
+  // This guarantees SHA-256 snapshot invariance across midnight, aging showtimes (started/completed),
+  // and Admin-added early showtimes. Use scripts/b12-refresh-schedule.mjs for controlled future additions.
+  const existing = await knex('showtimes')
     .whereIn('room_id', roomIds)
-    .andWhere('status', 'on_sale')
-    .select(knex.raw("MIN(to_char(starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD')) AS earliest_date"))
-    .first();
+    .first('id');
 
-  if (row && typeof row.earliest_date === 'string' && isValidDateString(row.earliest_date)) {
-    return addDaysToDateString(row.earliest_date, -1);
+  if (existing) {
+    return { referenceDate: null, skipSchedule: true };
   }
 
-  return resolveVietnamToday();
+  return { referenceDate: resolveVietnamToday(), skipSchedule: false };
+}
+
+function intervalsOverlap(aStartMs, aEndWithBufferMs, bStartMs, bEndWithBufferMs) {
+  return aStartMs < bEndWithBufferMs && bStartMs < aEndWithBufferMs;
+}
+
+function filterNonOverlappingShowtimes(candidates, existingShowtimes) {
+  const existingIds = new Set(existingShowtimes.map((s) => s.id));
+  const byRoom = new Map();
+  for (const row of existingShowtimes) {
+    if (!byRoom.has(row.room_id)) byRoom.set(row.room_id, []);
+    const startMs = Date.parse(row.starts_at);
+    const endMs = Date.parse(row.ends_at);
+    const bufferMs = Number(row.cleaning_buffer_minutes ?? 15) * 60_000;
+    byRoom.get(row.room_id).push({ startMs, endWithBufferMs: endMs + bufferMs });
+  }
+  const toInsert = [];
+  for (const candidate of candidates) {
+    if (existingIds.has(candidate.id)) continue;
+    const startMs = Date.parse(candidate.starts_at);
+    const endMs = Date.parse(candidate.ends_at);
+    const bufferMs = Number(candidate.cleaning_buffer_minutes ?? 15) * 60_000;
+    const roomSlots = byRoom.get(candidate.room_id) || [];
+    if (roomSlots.some((slot) => intervalsOverlap(startMs, endMs + bufferMs, slot.startMs, slot.endWithBufferMs))) {
+      continue;
+    }
+    toInsert.push(candidate);
+    if (!byRoom.has(candidate.room_id)) byRoom.set(candidate.room_id, []);
+    byRoom.get(candidate.room_id).push({ startMs, endWithBufferMs: endMs + bufferMs });
+    existingIds.add(candidate.id);
+  }
+  return toInsert;
 }
 
 async function insertChunkedIgnore(knex, table, rows, conflictColumns) {
@@ -133,12 +163,29 @@ exports.seed = async function seedB12DemoDataset(knex) {
 
   // 6. Showtimes, VND prices, and full showtime_seats inventory
   const roomIds = B12_ROOMS.map((r) => r.id);
-  const referenceDate = await resolveSeedReferenceDate(knex, roomIds);
-  const { showtimes, prices } = buildScheduleOccurrences({
+  const { referenceDate, skipSchedule } = await resolveSeedReferenceDate(knex, roomIds);
+  if (skipSchedule) {
+    return;
+  }
+
+  const { showtimes: candidates, prices: candidatePrices } = buildScheduleOccurrences({
     referenceDate,
     days: 10,
     includeHistoricalAndDraft: true,
   });
+
+  const existingRoomShowtimes = await knex('showtimes')
+    .whereIn('room_id', roomIds)
+    .whereNot('status', 'cancelled')
+    .select('id', 'room_id', 'starts_at', 'ends_at', 'cleaning_buffer_minutes');
+
+  const showtimes = filterNonOverlappingShowtimes(candidates, existingRoomShowtimes);
+  if (showtimes.length === 0) {
+    return;
+  }
+
+  const showtimeIdSet = new Set(showtimes.map((s) => s.id));
+  const prices = candidatePrices.filter((p) => showtimeIdSet.has(p.showtime_id));
 
   await insertChunkedIgnore(knex, 'showtimes', showtimes, 'id');
   await insertChunkedIgnore(knex, 'prices', prices, ['showtime_id', 'seat_type']);

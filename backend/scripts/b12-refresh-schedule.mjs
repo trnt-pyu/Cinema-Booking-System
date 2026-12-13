@@ -48,6 +48,7 @@ export function filterNonOverlappingOccurrences(candidates = [], existingShowtim
   }
 
   const toInsert = [];
+  const overlaps = [];
   let skippedExisting = 0;
   let skippedOverlap = 0;
 
@@ -62,11 +63,17 @@ export function filterNonOverlappingOccurrences(candidates = [], existingShowtim
     const bufferMs = Number(candidate.cleaning_buffer_minutes ?? 15) * 60_000;
     const roomSlots = byRoom.get(candidate.room_id) || [];
 
-    const overlaps = roomSlots.some((slot) =>
+    const hasOverlap = roomSlots.some((slot) =>
       intervalsOverlap(startMs, endMs + bufferMs, slot.startMs, slot.endWithBufferMs),
     );
-    if (overlaps) {
+    if (hasOverlap) {
       skippedOverlap += 1;
+      overlaps.push({
+        showtimeId: candidate.id,
+        roomId: candidate.room_id,
+        startsAt: candidate.starts_at,
+        reason: 'room_overlap',
+      });
       continue;
     }
 
@@ -76,7 +83,7 @@ export function filterNonOverlappingOccurrences(candidates = [], existingShowtim
     existingIds.add(candidate.id);
   }
 
-  return { toInsert, skippedExisting, skippedOverlap };
+  return { toInsert, overlaps, skippedExisting, skippedOverlap };
 }
 
 async function insertChunkedIgnore(trx, table, rows, conflictColumns) {

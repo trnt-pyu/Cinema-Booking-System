@@ -9,6 +9,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { AppProviders } from '../../app/AppProviders.jsx';
 import { MoviePoster } from './MoviePoster.jsx';
 import { MovieDetailPage, extractYouTubeEmbedUrl } from './MovieDetailPage.jsx';
+import { AdminMoviesPage } from '../admin/AdminMoviesPage.jsx';
 
 afterEach(() => {
   cleanup();
@@ -86,5 +87,48 @@ describe('B-12 self-authored posters & safe YouTube trailer embed', () => {
     const iframe = await screen.findByTitle('Trailer: Bình Minh Trên Phố Cảng');
     expect(iframe.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/YE7VzlLtp-4');
     expect(screen.getByRole('link', { name: 'https://www.youtube.com/watch?v=YE7VzlLtp-4' })).toBeTruthy();
+  });
+
+  it('allows AdminMoviesPage to edit and validate a seeded movie with relative /posters/b12-movie-01.svg posterUrl', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        data: [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            title: 'Mai',
+            durationMinutes: 131,
+            posterUrl: '/posters/b12-movie-01.svg',
+            trailerUrl: 'https://www.youtube.com/watch?v=PVGeM40dABA',
+            genre: 'Tâm lý, Tình cảm',
+            director: 'Trấn Thành',
+            cast: 'Phương Anh Đào',
+            releaseDate: '2024-02-10',
+            rating: 'T18',
+            format: '2D',
+            language: 'Tiếng Việt',
+            status: 'now_showing',
+          },
+        ],
+        pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+      }),
+    })));
+
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <AppProviders queryClient={queryClient}>
+        <MemoryRouter initialEntries={['/admin/movies']}>
+          <AdminMoviesPage />
+        </MemoryRouter>
+      </AppProviders>,
+    );
+
+    const editBtn = await screen.findByRole('button', { name: /Sửa/i });
+    await user.click(editBtn);
+    const posterInput = await screen.findByLabelText(/Poster URL/i);
+    expect(posterInput.getAttribute('type')).toBe('text');
+    expect(posterInput.value).toBe('/posters/b12-movie-01.svg');
+    expect(posterInput.checkValidity()).toBe(true);
   });
 });

@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import knex from 'knex';
+import { filterNonOverlappingOccurrences } from './b12-refresh-schedule.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -18,7 +19,6 @@ const {
   B12_ROOMS,
   B12_SEATS,
   B12_COMBOS,
-  addDaysToDateString,
   buildScheduleOccurrences,
   isValidDateString,
   resolveVietnamToday,
@@ -127,18 +127,16 @@ async function resolveUpgradeReferenceDate(conn, explicitDate) {
     if (!isValidDateString(explicitDate)) {
       throw new Error(`Invalid referenceDate: ${explicitDate}`);
     }
-    return explicitDate;
+    return { referenceDate: explicitDate, skipSchedule: false };
   }
   const roomIds = B12_ROOMS.map((r) => r.id);
-  const row = await conn('showtimes')
+  const existing = await conn('showtimes')
     .whereIn('room_id', roomIds)
-    .andWhere('status', 'on_sale')
-    .select(conn.raw("MIN(to_char(starts_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD')) AS earliest_date"))
-    .first();
-  if (row && typeof row.earliest_date === 'string' && isValidDateString(row.earliest_date)) {
-    return addDaysToDateString(row.earliest_date, -1);
+    .first('id');
+  if (existing) {
+    return { referenceDate: null, skipSchedule: true };
   }
-  return resolveVietnamToday();
+  return { referenceDate: resolveVietnamToday(), skipSchedule: false };
 }
 
 export async function runControlledUpgrade(db, { apply = false, confirm = false, referenceDate } = {}) {
@@ -173,20 +171,30 @@ export async function runControlledUpgrade(db, { apply = false, confirm = false,
       (await conn('products').whereIn('id', B12_COMBOS.map((p) => p.id)).select('id')).map((r) => r.id),
     );
 
-    const resolvedDate = await resolveUpgradeReferenceDate(conn, referenceDate);
-    const { showtimes, prices } = buildScheduleOccurrences({
-      referenceDate: resolvedDate,
-      days: 10,
-      includeHistoricalAndDraft: true,
-    });
+    const { referenceDate: resolvedDate, skipSchedule } = await resolveUpgradeReferenceDate(conn, referenceDate);
+    let showtimesToInsert = [];
+    let pricesToInsert = [];
+    let conflicts = [];
 
-    const existingShowtimes = new Set(
-      (await conn('showtimes').whereIn('id', showtimes.map((s) => s.id)).select('id')).map((r) => r.id),
-    );
-    const existingPrices = new Set(
-      (await conn('prices').whereIn('showtime_id', showtimes.map((s) => s.id)).select('showtime_id', 'seat_type'))
-        .map((r) => `${r.showtime_id}:${r.seat_type}`),
-    );
+    if (!skipSchedule) {
+      const { showtimes: candidates, prices: candidatePrices } = buildScheduleOccurrences({
+        referenceDate: resolvedDate,
+        days: 10,
+        includeHistoricalAndDraft: true,
+      });
+      const roomIds = B12_ROOMS.map((r) => r.id);
+      const existingRoomShowtimes = await conn('showtimes')
+        .whereIn('room_id', roomIds)
+        .whereNot('status', 'cancelled')
+        .select('id', 'room_id', 'starts_at', 'ends_at', 'cleaning_buffer_minutes');
+
+      const filtered = filterNonOverlappingOccurrences(candidates, existingRoomShowtimes);
+      showtimesToInsert = filtered.toInsert;
+      conflicts = filtered.overlaps;
+
+      const insertIdSet = new Set(showtimesToInsert.map((s) => s.id));
+      pricesToInsert = candidatePrices.filter((p) => insertIdSet.has(p.showtime_id));
+    }
 
     const seatsByRoom = new Map();
     for (const seat of B12_SEATS) {
@@ -194,8 +202,6 @@ export async function runControlledUpgrade(db, { apply = false, confirm = false,
       seatsByRoom.get(seat.room_id).push(seat.id);
     }
 
-    const showtimesToInsert = showtimes.filter((s) => !existingShowtimes.has(s.id));
-    const pricesToInsert = prices.filter((p) => !existingPrices.has(`${p.showtime_id}:${p.seat_type}`));
     const showtimeSeatsToInsert = [];
     for (const st of showtimesToInsert) {
       for (const seatId of seatsByRoom.get(st.room_id) || []) {
@@ -280,16 +286,11 @@ export async function runControlledUpgrade(db, { apply = false, confirm = false,
         })),
         'id',
       );
-      await insertChunkedIgnore(conn, 'showtimes', showtimes, 'id');
-      await insertChunkedIgnore(conn, 'prices', prices, ['showtime_id', 'seat_type']);
-
-      const allShowtimeSeats = [];
-      for (const st of showtimes) {
-        for (const seatId of seatsByRoom.get(st.room_id) || []) {
-          allShowtimeSeats.push({ showtime_id: st.id, seat_id: seatId, status: 'available' });
-        }
+      if (showtimesToInsert.length > 0) {
+        await insertChunkedIgnore(conn, 'showtimes', showtimesToInsert, 'id');
+        await insertChunkedIgnore(conn, 'prices', pricesToInsert, ['showtime_id', 'seat_type']);
+        await insertChunkedIgnore(conn, 'showtime_seats', showtimeSeatsToInsert, ['showtime_id', 'seat_id']);
       }
-      await insertChunkedIgnore(conn, 'showtime_seats', allShowtimeSeats, ['showtime_id', 'seat_id']);
     }
 
     return {
@@ -300,7 +301,7 @@ export async function runControlledUpgrade(db, { apply = false, confirm = false,
       updatedLegacyMovies: legacyPlan.toUpdate.map((u) => ({ id: u.id, fields: Object.keys(u.patch) })),
       skippedAdminModified: legacyPlan.skippedAdminModified,
       skippedAlreadyCurrent: legacyPlan.skippedAlreadyCurrent,
-      conflicts: [],
+      conflicts,
     };
   };
 
