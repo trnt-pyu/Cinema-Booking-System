@@ -76,7 +76,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `401 Unauthorized`  | `UNAUTHORIZED`                | Thiếu hoặc JWT token hết hạn / không hợp lệ.                                       |
 | `401 Unauthorized` | `INVALID_SERVICE_TOKEN` | Thiếu hoặc sai service JWT Ed25519 (với receiver đã cấu hình và API key hợp lệ). |
 | `403 Forbidden`     | `EMAIL_NOT_VERIFIED`          | Tài khoản phải xác thực email trước khi đăng nhập.                                 |
-| `403 Forbidden`     | `FORBIDDEN_ORIGIN`            | Header `Origin`/`Referer` không khớp `FRONTEND_ORIGIN` trên endpoint Auth cookie.  |
+| `403 Forbidden`     | `FORBIDDEN_ORIGIN`            | Thiếu hoặc sai header `Origin` so với `FRONTEND_ORIGIN` trên login/refresh/logout; `Referer` một mình không đủ. |
 | `403 Forbidden`     | `FORBIDDEN_CINEMA_SCOPE`      | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
 | `403 Forbidden`     | `FORBIDDEN_ROLE`              | Vai trò người dùng không có quyền truy cập endpoint này.                           |
 | `403 Forbidden`     | `BOOKING_FORBIDDEN`           | Tài khoản không sở hữu Booking trong luồng Payment.                                 |
@@ -111,7 +111,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `422 Unprocessable` | `INVALID_STATUS_TRANSITION`   | Chuyển trạng thái suất chiếu không đúng luồng (`draft → on_sale → started → completed`) hoặc sửa suất đã chiếu. |
 | `429 Too Many Req.` | `RATE_LIMITED` | Vượt quota Core/D-09 hoặc giới hạn độc lập D-06 (tra cứu vé, OTP, hủy vé). |
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
-| `503 Unavailable`   | `AUTH_NOT_CONFIGURED`         | Dịch vụ xác thực chưa được cấu hình `AUTH_JWT_SECRET` phía máy chủ.                |
+| `503 Unavailable`   | `AUTH_NOT_CONFIGURED`         | Dịch vụ xác thực chưa được cấu hình (`AUTH_JWT_SECRET`, hoặc cấu hình mật khẩu `AUTH_PASSWORD_HASH_READ/WRITE` + `AUTH_PASSWORD_PEPPER` không hợp lệ, trả đồng nhất cho mọi email). |
 | `503 Unavailable`   | `AUTH_UNAVAILABLE`            | Dịch vụ xác thực không khả dụng (chưa kết nối cơ sở dữ liệu).                      |
 | `503 Unavailable` | `INTERNAL_AUTH_UNAVAILABLE` | Cấu hình xác thực nội bộ hoặc service identity phía nhận không khả dụng; fail closed. |
 | `503 Unavailable`   | `AUTH_DATABASE_UNAVAILABLE`   | Không thể xác minh quyền tài khoản từ database (fail-closed).                      |
@@ -176,7 +176,7 @@ Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đ�
 
 #### Auth request/response examples
 
-Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoảng trắng và chuyển chữ thường); `password` tối đa 128 ký tự, khi đăng ký hoặc tạo Staff cần tối thiểu 8 ký tự gồm chữ hoa, chữ thường và chữ số. Vi phạm trả `400 VALIDATION_ERROR`. `login`, `refresh`, `logout` trả `403 FORBIDDEN_ORIGIN` khi `Origin`/`Referer` không khớp `FRONTEND_ORIGIN`.
+Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoảng trắng và chuyển chữ thường); `password` tối đa 128 ký tự, khi đăng ký hoặc tạo Staff cần tối thiểu 8 ký tự gồm chữ hoa, chữ thường và chữ số. Vi phạm trả `400 VALIDATION_ERROR`. `login`, `refresh`, `logout` trả `403 FORBIDDEN_ORIGIN` khi header `Origin` thiếu hoặc không khớp chính xác `FRONTEND_ORIGIN` (`Referer` một mình không đủ). Ở production, `FRONTEND_ORIGIN` thiếu/không hợp lệ/không phải HTTPS trả `503 AUTH_NOT_CONFIGURED` cho cả ba endpoint; `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8 làm tiến trình thoát (exit 1) lúc khởi động ở production, không phải HTTP 503; ở môi trường không phải production, khóa ngắn trả `503 AUTH_NOT_CONFIGURED` khi login/refresh cần ký token (logout không ký token nên không phụ thuộc khóa này). Từ #158 login, verify-email, register, tạo Staff và reset mật khẩu trả `503 AUTH_NOT_CONFIGURED` trước mọi truy vấn DB, đồng nhất cho email lạ/scrypt/bcrypt, khi cấu hình mật khẩu không hợp lệ: `AUTH_PASSWORD_HASH_READ` ∉ {`legacy`,`dual`}, `AUTH_PASSWORD_HASH_WRITE` ∉ {`scrypt`,`bcrypt`}, writer `bcrypt` mà reader không phải `dual`, hoặc reader `dual` thiếu/ngắn `AUTH_PASSWORD_PEPPER` (< 32 byte).
 
 `POST /api/v1/auth/register`
 
@@ -264,7 +264,7 @@ Mật khẩu tuân theo cùng quy tắc với đăng ký và phải khớp mật
 
 `POST /api/v1/auth/logout`
 
-Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp `FRONTEND_ORIGIN`; không yêu cầu Bearer Access Token.
+Logout dùng cookie HttpOnly, header `X-Session-User` và header `Origin` khớp chính xác `FRONTEND_ORIGIN` (không chấp nhận chỉ `Referer`); không yêu cầu Bearer Access Token. Ở production, login/refresh/logout trả `503 AUTH_NOT_CONFIGURED` khi `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc không phải HTTPS. `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8 làm tiến trình thoát (exit 1) lúc khởi động ở production; logout không ký token nên không phụ thuộc khóa này.
 
 ```json
 // Cookie: cinema_refresh=<HttpOnly>; X-Session-User: <UUID>; Origin: <FRONTEND_ORIGIN>

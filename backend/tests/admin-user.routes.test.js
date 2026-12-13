@@ -191,3 +191,11 @@ describe('Admin User API validation and updates', () => {
     expect(sessions.map((session) => session.revoked_at)).toEqual([now, '2026-12-02T00:00:00.000Z', null]);
   });
 });
+
+describe('GET /admin/users page query (Zod listQuerySchema)', () => {
+  it.each([[undefined, 1], ['3', 3], ['0', 1], ['-4', 1], ['abc', 1], ['2.9', 2], ['999999999', 100000]])('page=%s reads as %s', async (value, expected) => {
+    const { listQuerySchema } = await import('../src/modules/user/user.schema.js');
+    expect(listQuerySchema.parse(value === undefined ? {} : { page: value }).page).toBe(expected);
+    expect(listQuerySchema.parse({ page: [value ?? '1'] }).page).toBe(listQuerySchema.parse({ page: value ?? '1' }).page);
+  });
+});

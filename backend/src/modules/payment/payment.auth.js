@@ -3,18 +3,19 @@ import {
   verifyGuestCheckoutToken,
 } from './guest-checkout-token.js';
 import { verifyAccessToken } from '../../middleware/auth.middleware.js';
+import { isUserJwtSecretConfigured } from '../../config/auth.js';
 
 function sendError(res, status, code, message) {
   return res.status(status).json({ error: { code, message, details: null } });
 }
 
 function getSecret(req) {
-  return req.app?.locals?.jwtSecret || process.env.AUTH_JWT_SECRET || null;
+  return req.app?.locals?.jwtSecret ?? process.env.AUTH_JWT_SECRET ?? null;
 }
 
 export async function authenticatePaymentStateless(req, res, next) {
   const secret = getSecret(req);
-  if (!secret) {
+  if (!isUserJwtSecretConfigured(secret)) {
     return sendError(res, 503, 'AUTH_NOT_CONFIGURED', 'Dịch vụ xác thực chưa được cấu hình.');
   }
   const token = /^Bearer (\S+)$/.exec(req.headers.authorization || '')?.[1];

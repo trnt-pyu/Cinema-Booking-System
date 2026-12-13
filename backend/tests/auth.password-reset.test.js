@@ -65,7 +65,7 @@ function recordingDatabase(rows = {}) {
   database.transaction = async (callback) => callback(Object.assign((table) => chain(table, true), { raw: (sql) => ({ raw: sql }) }));
   return { database, ops, reads };
 }
-const options = { jwtSecret: 'test-secret', verificationCodePepper: 'test-pepper' };
+const options = { jwtSecret: 'synthetic-test-jwt-secret-not-real-32-bytes', verificationCodePepper: 'test-pepper' };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 describe('requestPasswordReset (#109)', () => {

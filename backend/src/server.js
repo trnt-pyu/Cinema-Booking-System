@@ -11,7 +11,10 @@ import {
   reconcileCancellationNotifications,
   reconcilePendingCancellations,
 } from './modules/booking/booking.cancellation.service.js';
+import { assertPasswordConfigForProduction, assertUserJwtSecretForProduction } from './config/auth.js';
 
+assertUserJwtSecretForProduction();
+assertPasswordConfigForProduction();
 const serviceIdentity = loadServiceIdentity('core-service');
 const app = createApp({ database: db });
 app.locals.serviceIdentity = serviceIdentity;

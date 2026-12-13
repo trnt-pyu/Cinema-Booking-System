@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { SignJWT } from 'jose';
@@ -7,6 +7,9 @@ import { Buffer } from 'node:buffer';
 import { authenticate, optionalAuthenticate, requireRole, verifyAccessToken } from '../src/middleware/auth.middleware.js';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../src/config/auth.js';
 import { TEST_JWT_SECRET } from './helpers/auth-token.js';
+import { createApp } from '../src/app.js';
+import { createPaymentApp } from '../src/payment-app.js';
+import { createAuthService } from '../src/modules/auth/auth.service.js';
 
 const key = (secret) => new TextEncoder().encode(secret);
 
@@ -27,6 +30,14 @@ async function makeToken(claims = {}, options = {}) {
 }
 
 describe('verifyAccessToken (jose: signature, alg, iss, aud, exp)', () => {
+  it('rejects missing and short UTF-8 secrets but accepts 32-byte multibyte secrets', async () => {
+    for (const secret of ['', 'synthetic-short', 'é'.repeat(15)]) {
+      const token = await makeToken({}, { secret: secret || 'synthetic-short' });
+      expect(await verifyAccessToken(token, secret)).toBeNull();
+    }
+    const secret = 'é'.repeat(16);
+    expect(await verifyAccessToken(await makeToken({}, { secret }), secret)).not.toBeNull();
+  });
   it('accepts a well-formed token and returns the user', async () => {
     const token = await makeToken({ role: 'manager', cinemaId: 'cn-1' });
     await expect(verifyAccessToken(token, TEST_JWT_SECRET)).resolves.toEqual({
@@ -81,6 +92,38 @@ describe('verifyAccessToken (jose: signature, alg, iss, aud, exp)', () => {
   it('rejects a token without a role', async () => {
     const token = await makeToken({ role: undefined });
     await expect(verifyAccessToken(token, TEST_JWT_SECRET)).resolves.toBeNull();
+  });
+});
+
+describe('user JWT configuration', () => {
+  it('fails closed before login or refresh touches the database', async () => {
+    for (const secret of ['', 'synthetic-short', 'é'.repeat(15)]) {
+      const service = createAuthService(() => { throw new Error('unexpected database access'); }, { jwtSecret: secret });
+      expect(await service.login({ email: 'test@example.invalid', password: 'password' })).toEqual({ error: 'AUTH_NOT_CONFIGURED' });
+      expect(await service.refresh({ refreshToken: 'test', userId: 'test' })).toEqual({ error: 'AUTH_NOT_CONFIGURED' });
+    }
+  });
+
+  it('returns 503 for short configured keys in the real Core and Payment apps, even with an environment fallback', async () => {
+    // The real apps (with their own rate limiters) are used, not ad-hoc routes: a short key must stop every protected route.
+    vi.stubEnv('AUTH_JWT_SECRET', TEST_JWT_SECRET);
+    try {
+      const database = () => { throw new Error('unexpected database access'); };
+      const core = createApp({ database });
+      core.locals.jwtSecret = 'short';
+      const payment = createPaymentApp({ database, jwtSecret: 'short' });
+      const targets = [
+        [core, '/api/v1/admin/users'],
+        [payment, '/api/v1/payments/00000000-0000-4000-8000-000000000000'],
+      ];
+      for (const [app, path] of targets) {
+        const response = await request(app).get(path).set('Authorization', 'Bearer invalid');
+        expect(response.status).toBe(503);
+        expect(response.body.error.code).toBe('AUTH_NOT_CONFIGURED');
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 
