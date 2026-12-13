@@ -148,7 +148,7 @@ Rà từng route trong `backend/src` và đối chiếu với test hiện có. �
 | auth, user, cinema/room/seat, booking guest, movie, product, showtime, price | **Dùng chung** `shared/validation/*.js` (factory nhận `z`, không import gì) | `backend/tests/shared-validation.test.js`, `auth.schema-parity.test.js`, `user.schema-parity.test.js`, `forms.schema-parity.test.js` (so sánh dữ liệu đã parse, biên và đầu vào sai); bỏ giới hạn tên phim thì parity đỏ |
 | Ghế/combo trong payload đặt vé, tra cứu vé, check-in, thanh toán, report, seat-map, query/params | Không chia sẻ | Lý do trong `docs/testing.md` mục "A-16 Zod dùng chung FE/BE" (payload do server kiểm, hoặc client dựng simulator, hoặc chỉ server dùng) |
 | Không import secret/Node-only vào SPA | Đạt | `shared-validation.test.js`; build FE không chứa `AUTH_JWT`; ảnh Docker backend, staging import được `shared` |
-| Customer UI #117 (hủy booking) | Đạt phần đơn vị và trình duyệt (xem bên dưới) | `BookingPages.test.jsx` (51 test, đột biến bỏ chống bấm đúp thì đỏ), trình duyệt: hộp xác nhận, 1 request khi bấm đúp, 503 thật hiển thị đúng |
+| Customer UI #117 (hủy booking) | Đạt phần đơn vị và trình duyệt (xem bên dưới) | `BookingPages.test.jsx` (51 test, đột biến bỏ chống bấm đúp thì đỏ), trình duyệt: hộp xác nhận, 1 request khi bấm đúp, 503 thật khi Payment tắt, **hủy thành công 200 và hoàn tiền với Payment Service thật**, 404 cho Customer khác |
 
 ### Gate 3: một PR, CI, bằng chứng thật, ma trận
 
@@ -156,7 +156,7 @@ Rà từng route trong `backend/src` và đối chiếu với test hiện có. �
 | --- | --- |
 | Một PR #170 (base #161, không PR A16 phụ) | Đạt |
 | PostgreSQL thật | Đạt: 174/174, 2 lần, trên `ec6c149` |
-| Trình duyệt thật (#111, #114, #117) | 29/29 đạt, xem [README](evidence/A-16/browser/README.md); **chưa chạy:** hủy thành công/hoàn tiền (cần Payment Service), Web Locks vắng, HTTPS thật, dataset B12 |
+| Trình duyệt thật (#111, #114, #117) | 59/59 đạt: 29 trên `ec6c149` và 30 trên `8e73174` (Payment Service thật: hủy thành công 200, hoàn tiền, 404 cho người khác; phiên bị thu hồi/hết hạn, hai tab; Guest/Customer, tìm theo địa chỉ, lọc phim và suất chiếu theo UUID rạp kể cả rạp không có phim, bàn phím/focus), xem [README](evidence/A-16/browser/README.md); **chưa chạy:** `refund_pending` (202) trong trình duyệt (chỉ có test đơn vị và PostgreSQL), Web Locks vắng, HTTPS thật, dataset B12 |
 | Quota/body cap/pageSize | Đạt: mục "A-16 mục 3" bên trên; check-in có chính sách riêng |
 | Authorize/cinema scope/IDOR, DTO, lỗi, XSS | Đạt theo audit đọc mã mục 4 và 7 cộng `a07.rbac-check.mjs`, `s05.idor-check.mjs`, `a08.security-check.mjs`; XSS: không có `dangerouslySetInnerHTML`/`innerHTML` trong `frontend/src` và `backend/src` (grep 2026-12-13); chưa dò black-box từng route |
 | CI/CodeQL trên HEAD cuối của #170 | Chờ chạy lại sau push này; **không** coi là đạt cho tới khi xanh |
@@ -207,7 +207,7 @@ Ba dòng "Chưa đúng" (hủy, nhả giữ ghế, thanh toán) là phát hiện
 | Hạng mục | Route / bề mặt | Thành công | Âm tính |
 | --- | --- | --- | --- |
 | JWT | mọi route có `authenticate` | token đúng được chấp nhận ở từng vai trò (`route-authorization-matrix.test.js`) | sai chữ ký, hết hạn, sai `iss/aud`, thuật toán lạ, header sai dạng: `auth.security.test.js`; thiếu hoặc `AUTH_JWT_SECRET` < 32 byte thì 503 `AUTH_NOT_CONFIGURED`: `auth.config-production.test.js` |
-| Refresh / cookie | `POST /auth/refresh`, `/auth/logout` | xoay vòng, cờ `HttpOnly`, `SameSite=Strict`, `Secure` ở HTTPS: `auth.cookie.test.js`, `auth.rollback-check.mjs` | cookie trùng/sai định dạng, token đã xoay bị dùng lại thì thu hồi cả chuỗi, `X-Session-User` sai: `auth.cookie.test.js`, `auth.security-check.mjs`. **Revoked/expired và hai tab cùng phiên trên trình duyệt thật**: xem mục 4 |
+| Refresh / cookie | `POST /auth/refresh`, `/auth/logout` | xoay vòng, cờ `HttpOnly`, `SameSite=Strict`, `Secure` ở HTTPS: `auth.cookie.test.js`, `auth.rollback-check.mjs` | cookie trùng/sai định dạng, token đã xoay bị dùng lại thì thu hồi cả chuỗi, `X-Session-User` sai: `auth.cookie.test.js`, `auth.security-check.mjs`. revoked, expired và hai tab cùng phiên (đăng xuất ở một tab) trên trình duyệt thật: [README bằng chứng, lượt bổ sung](evidence/A-16/browser/README.md) |
 | OTP xác minh email | `POST /auth/verify-email`, `POST /admin/users/:id/resend-verification` | mã đúng một lần, HMAC với pepper riêng: `auth.service.test.js`, `auth.resend.test.js` | sai 5 lần thì vô hiệu, mã hết hạn, 429: `auth.verify-attempts-check.mjs` (PostgreSQL), `d09-review-v2.test.js` |
 | Reset mật khẩu | `POST /auth/forgot-password`, `/auth/reset-password` | `auth.password-reset.test.js`, `auth.reset-check.mjs` | không phân biệt email lạ và email có thật, 429 theo IP và theo email |
 | CSRF / CORS | `POST /auth/{login,refresh,logout}` | `Origin` khớp chính xác `FRONTEND_ORIGIN`: `auth.origin-policy.test.js` (10 cấu hình), `auth.cors.test.js` | thiếu/khác `Origin` thì 403 `FORBIDDEN_ORIGIN`; production không HTTPS thì 503 `AUTH_NOT_CONFIGURED`, không đặt cookie |
