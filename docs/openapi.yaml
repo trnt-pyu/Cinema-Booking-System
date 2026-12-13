@@ -2919,13 +2919,12 @@ paths:
                       properties:
                         bookingId: {type: string, format: uuid}
                         payment:
-                          type: object
-                          nullable: true
+                          type: [object, "null"]
                           additionalProperties: false
                           required: [status, confirmationStatus]
                           properties:
                             status: {type: string, enum: [pending, succeeded, failed, refunded]}
-                            confirmationStatus: {type: string, nullable: true, enum: [pending, processing, completed, refund_pending, refunded, null]}
+                            confirmationStatus: {type: [string, "null"], enum: [pending, processing, completed, refund_pending, refunded, null]}
         '400': { $ref: '#/components/responses/ValidationError' }
         '401': { $ref: '#/components/responses/InternalServiceUnauthorizedError' }
         '413':

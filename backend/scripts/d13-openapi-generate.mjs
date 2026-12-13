@@ -76,6 +76,9 @@ export function generate(source){
     registry.registerPath({method:'post',path:contract.path,summary:op.summary,
       description:op.description,request:{body:{required:true,content:{'application/json':{schema}}}},responses:op.responses});
   }
+  const bound=new Set([...bodyBindings.map(([method,path])=>method+' '+path),...Object.values(notificationContracts).map(c=>'post '+c.path)]);
+  const wireBodies=Object.entries(spec.paths).flatMap(([path,item])=>Object.entries(item).filter(([,op])=>op?.requestBody?.content?.['application/json']).map(([method])=>method+' '+path));
+  assert.deepEqual([...bound].sort(),wireBodies.sort(),'Every documented JSON body must bind an actual runtime schema');
   const registered=new Map();
   for(const [method,path,key,body] of bodyBindings){
     const op=spec.paths[path]?.[method];

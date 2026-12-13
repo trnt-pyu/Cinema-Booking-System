@@ -2,6 +2,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest';
 import {readFileSync} from 'node:fs';
 import {load,dump} from 'js-yaml';
 import request from 'supertest';
+import {paymentHistoryResponse} from '../src/modules/payment/payment-history-contract.js';
 import {createApp} from '../src/app.js';
 import {assertResponseShape,checkSpec} from '../scripts/d13-openapi-check.mjs';
 
@@ -88,5 +89,20 @@ describe('D13 Notification signed contract mutations',()=>{
   it('rejects a weakened retry header and public server substitution',()=>{
     expect(()=>checkSpec(mutated(s=>{s.components.responses.NotificationRateLimited.headers['Retry-After'].schema.minimum=0}))).toThrow(/retry header drift/);
     expect(()=>checkSpec(mutated(s=>{s.paths[path].post.servers=[{url:'https://public.example.test'}]}))).toThrow(/internal server drift/);
+  });
+});
+
+describe('D13 final Payment history and response inventory adapters',()=>{
+  it('matches null payment and null confirmation status to the actual Zod wire DTO',()=>{
+    const data=[{bookingId:userId,payment:null},{bookingId:'22222222-2222-4222-8222-222222222222',payment:{status:'pending',confirmationStatus:null}}];
+    const body=paymentHistoryResponse.parse({data});
+    assertResponseShape(spec,'/internal/v1/payments/booking-history','post',200,body);
+    expect(()=>assertResponseShape(spec,'/internal/v1/payments/booking-history','post',200,{data:[{bookingId:userId,payment:{status:'unknown',confirmationStatus:null}}]})).toThrow(/enum drift/);
+    expect(()=>assertResponseShape(spec,'/internal/v1/payments/booking-history','post',200,{data:[{bookingId:userId,payment:{status:'pending',confirmationStatus:null,secret:'synthetic'}}]})).toThrow(/Undocumented DTO/);
+  });
+  it('rejects a documented response without its JSON schema',()=>{
+    const copy=load(source);
+    delete copy.paths['/api/v1/auth/login'].post.responses['200'].content;
+    expect(()=>checkSpec(dump(copy))).toThrow(/lacks a JSON response schema/);
   });
 });
