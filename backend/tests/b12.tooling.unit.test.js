@@ -14,6 +14,10 @@ import {
   validateProvisioningEnv,
   provisionDemoAccounts,
 } from '../scripts/b12-provision-demo-accounts.mjs';
+import {
+  validateTransactionRunnerEnv,
+  selectDemoSeatsForShowtime,
+} from '../scripts/b12-seed-demo-transactions.mjs';
 import { createPasswordHasher, BCRYPT_HASH_PREFIX } from '../src/modules/auth/password.js';
 
 const require = createRequire(import.meta.url);
@@ -238,5 +242,46 @@ describe('B-12 opt-in A-16 demo account provisioning', () => {
     expect(adminRow.password_hash.startsWith(BCRYPT_HASH_PREFIX)).toBe(true);
     expect(await hasher.verify(validPasswords.B12_DEMO_ADMIN_PASSWORD, adminRow.password_hash)).toBe(true);
     expect(adminRow.email_verified).toBe(true);
+  });
+});
+
+describe('B-12 isolated real-API transaction & report runner guards', () => {
+  const baseEnv = {
+    NODE_ENV: 'development',
+    B12_DEMO_TRANSACTIONS_ENABLE: '1',
+    CORE_BASE_URL: 'http://127.0.0.1:3000',
+    PAYMENT_BASE_URL: 'http://127.0.0.1:3001',
+    FRONTEND_ORIGIN: 'http://localhost:5173',
+    B12_DEMO_ADMIN_PASSWORD: 'DemoAdmin1234',
+    B12_DEMO_MANAGER_SG_PASSWORD: 'DemoManagerSg1',
+    B12_DEMO_MANAGER_HN_PASSWORD: 'DemoManagerHn1',
+    B12_DEMO_STAFF_SG_PASSWORD: 'DemoStaffSg12',
+    B12_DEMO_STAFF_HN_PASSWORD: 'DemoStaffHn12',
+    B12_DEMO_CUSTOMER_PASSWORD: 'DemoCustomer1',
+  };
+
+  it('accepts local demo URLs and rejects production, missing opt-in, remote URLs, or missing credentials', () => {
+    const ok = validateTransactionRunnerEnv(baseEnv);
+    expect(ok.coreBaseUrl).toBe('http://127.0.0.1:3000');
+    expect(ok.paymentBaseUrl).toBe('http://127.0.0.1:3001');
+
+    expect(() => validateTransactionRunnerEnv({ ...baseEnv, NODE_ENV: 'production' })).toThrow();
+    expect(() => validateTransactionRunnerEnv({ ...baseEnv, B12_DEMO_TRANSACTIONS_ENABLE: '0' })).toThrow();
+    expect(() => validateTransactionRunnerEnv({ ...baseEnv, CORE_BASE_URL: 'https://staging.example.invalid' })).toThrow();
+    expect(() => validateTransactionRunnerEnv({ ...baseEnv, PAYMENT_BASE_URL: 'https://payments.example.invalid' })).toThrow();
+    expect(() => validateTransactionRunnerEnv({ ...baseEnv, B12_DEMO_CUSTOMER_PASSWORD: '' })).toThrow();
+  });
+
+  it('selects atomic couple pairs or standard/vip seats only from available priced seats', () => {
+    const seats = [
+      { seatId: 's1', seatType: 'standard', status: 'sold', amountVnd: 85000, couplePairId: null },
+      { seatId: 's2', seatType: 'standard', status: 'available', amountVnd: 85000, couplePairId: null },
+      { seatId: 'v1', seatType: 'vip', status: 'available', amountVnd: 105000, couplePairId: null },
+      { seatId: 'c1', seatType: 'couple', status: 'available', amountVnd: 130000, couplePairId: 'c2' },
+      { seatId: 'c2', seatType: 'couple', status: 'available', amountVnd: 130000, couplePairId: 'c1' },
+    ];
+    expect(selectDemoSeatsForShowtime(seats, 'couple')).toEqual(['c1', 'c2']);
+    expect(selectDemoSeatsForShowtime(seats, 'vip')).toEqual(['v1']);
+    expect(selectDemoSeatsForShowtime(seats, 'standard')).toEqual(['s2']);
   });
 });
