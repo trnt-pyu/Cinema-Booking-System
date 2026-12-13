@@ -4,8 +4,8 @@ export function freshRegistrationDatabase({ userId = 'user-1', tokenId = 'token-
   const trx = (table) => ({
     insert(values) {
       if (table === 'users') {
-        state.users.push({ id: userId, email_verified: false, ...values });
-        return { returning: async () => [{ id: userId }] };
+        state.users.push({ id: userId, email_verified: false, authorization_version: 0, updated_at: new Date(), ...values });
+        return { returning: async () => [{ ...state.users.at(-1) }] };
       }
       state.tokens.push({ id: tokenId, used: false, ...values });
       return { returning: async () => [{ id: tokenId }] };

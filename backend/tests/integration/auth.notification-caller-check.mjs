@@ -249,3 +249,95 @@ test('Request ID of the inbound request reaches the signed Notification call, an
   await app.locals.authService.drain();
   assert.equal(await db('users').where({ email }).first(), undefined);
 });
+
+// Role D re-review (#170, e08f6bd): no stale OTP/password restore after two failures, no undo of an Admin's update, resend keeps a valid old code.
+const gated = () => { let release; const gate = new Promise((resolve) => { release = resolve; }); return { gate, release }; };
+const nthBehaviour = (...steps) => { let n = 0; behaviour = () => steps[Math.min(n++, steps.length - 1)]; };
+
+test('A superseded by B and both known-fail: no stale OTP is restored and the unsent account is removed, in both settlement orders', async () => {
+  for (const order of ['A-first', 'B-first']) {
+    calls.length = 0;
+    const email = address();
+    const a = gated();
+    const b = gated();
+    nthBehaviour({ status: 400, gate: a.gate }, { status: 400, gate: b.gate });
+    const first = request(app).post('/api/v1/auth/register').send({ email, password: 'First1Password-a16' }).then((response) => response);
+    await until(() => calls.length === 1);
+    const second = request(app).post('/api/v1/auth/register').send({ email, password: 'Second1Password-a16' }).then((response) => response);
+    await until(() => calls.length === 2);
+    const [early, late] = order === 'A-first' ? [a, b] : [b, a];
+    early.release();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    late.release();
+    assert.equal((await first).status, 202);
+    assert.equal((await second).status, 202);
+    await app.locals.authService.drain();
+    assert.equal(await db('users').where({ email }).first(), undefined, `${order}: nothing was delivered, so no account is left behind`);
+  }
+});
+
+test('an Admin update during delivery makes the account theirs: a known failure neither deletes it nor restores the old password', async () => {
+  const service = app.locals.authService;
+  // Fresh Staff created by an Admin, then an Admin PATCH (role + authorization_version + updated_at) lands while the mail is in flight.
+  const staff = address();
+  const hold = gated();
+  nthBehaviour({ status: 400, gate: hold.gate });
+  const creating = service.createStaff({ email: staff, password: 'Staff1Password-a16', cinemaIds: [] });
+  await until(() => calls.length === 1);
+  await db('users').where({ email: staff }).update({ role: 'manager', authorization_version: db.raw('authorization_version + 1'), updated_at: new Date(Date.now() + 5) });
+  hold.release();
+  assert.deepEqual(await creating, { error: 'NOTIFICATION_UNAVAILABLE' });
+  const kept = await db('users').where({ email: staff }).first('id', 'role');
+  assert.equal(kept?.role, 'manager', 'the Admin-updated account was not deleted');
+  assert.equal((await liveTokens(kept.id)).length, 0, 'only our never-sent code was voided');
+
+  // Replacement of an unverified customer, then any Admin write while the replacement mail is in flight.
+  const customer = address();
+  behaviour = () => ({ status: 202 });
+  await request(app).post('/api/v1/auth/register').send({ email: customer, password: 'First1Password-a16' });
+  const second = gated();
+  nthBehaviour({ status: 400, gate: second.gate });
+  calls.length = 0;
+  const replacing = request(app).post('/api/v1/auth/register').send({ email: customer, password: 'Second1Password-a16' }).then((response) => response);
+  await until(() => calls.length === 1);
+  const replacedHash = await hashOfUser(customer);
+  await db('users').where({ email: customer }).update({ updated_at: new Date(Date.now() + 5) });
+  second.release();
+  assert.equal((await replacing).status, 202);
+  await service.drain();
+  assert.equal(await hashOfUser(customer), replacedHash, 'the account was not rolled back over the Admin update');
+});
+
+test('privileged resend: a known failure gives back a still-valid old code, keeps the quota, an expired one stays retired, unconfirmed keeps the new one', async () => {
+  const email = address();
+  const [user] = await db('users').insert({ email, password_hash: 'x', role: 'staff', email_verified: false }).returning('id');
+  const service = app.locals.authService;
+  behaviour = () => ({ status: 202 });
+  assert.equal((await service.resendStaffVerification({ userId: user.id })).accepted, true);
+  const first = calls[0].eventId;
+
+  behaviour = () => ({ status: 400 });
+  assert.equal((await service.resendStaffVerification({ userId: user.id })).error, 'NOTIFICATION_UNAVAILABLE');
+  let live = await liveTokens(user.id);
+  assert.deepEqual(live.map((token) => token.id), [first], 'the delivered old code works again; the never-sent one is gone');
+  const second = calls[1].eventId;
+  assert.equal((await db('email_verification_tokens').where({ id: second }).first()).used, true, 'voided, not deleted: it still counts toward the quota');
+
+  await db('email_verification_tokens').where({ id: first }).update({ expires_at: new Date(Date.now() - 1000) });
+  behaviour = () => ({ status: 400 });
+  assert.equal((await service.resendStaffVerification({ userId: user.id })).error, 'NOTIFICATION_UNAVAILABLE');
+  assert.equal((await liveTokens(user.id)).length, 0, 'an expired old code is not brought back');
+
+  assert.deepEqual(await service.resendStaffVerification({ userId: user.id }), { error: 'RATE_LIMITED' }, 'failed attempts count: 3 codes in the window');
+
+  const other = address();
+  const [user2] = await db('users').insert({ email: other, password_hash: 'x', role: 'staff', email_verified: false }).returning('id');
+  behaviour = () => ({ status: 202 });
+  await service.resendStaffVerification({ userId: user2.id });
+  const old = calls.at(-1).eventId;
+  behaviour = () => ({ status: 503 });
+  assert.equal((await service.resendStaffVerification({ userId: user2.id })).unconfirmed, true);
+  live = await liveTokens(user2.id);
+  assert.deepEqual(live.map((token) => token.id), [calls.at(-1).eventId], 'unconfirmed: the possibly-delivered new code stays live, the old one stays retired');
+  assert.notEqual(live[0].id, old);
+});

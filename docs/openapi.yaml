@@ -2405,6 +2405,7 @@ paths:
         Khóa Booking rồi Ticket, kiểm tra cancellation intent sau khi xác thực phạm vi rạp.
         Intent preparing, refund_pending hoặc refunded chặn soát vé; failed không chặn; completed bị từ chối theo trạng thái Booking/Ticket đã hủy.
         Không trả hoặc ghi log raw QR/token. Admin/Customer không có quyền.
+        Hạn mức 429 (RATE_LIMITED, Retry-After, no-store): ngoài giới hạn IP toàn cục, mỗi tài khoản đã xác thực có quota riêng 120 yêu cầu/phút (mặc định đề xuất, chưa phải số đo production), đặt sau xác thực và trước xử lý nên yêu cầu bị chặn không đụng tới trạng thái vé; 401/403 không tiêu quota; đổi IP hoặc giả X-Forwarded-For không đặt lại quota. Bộ đếm theo từng tiến trình, có giới hạn số khóa.
       security:
         - bearerAuth: []
       requestBody:

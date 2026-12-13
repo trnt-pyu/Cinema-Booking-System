@@ -1,5 +1,5 @@
 export function duplicateRegistrationDatabase(existing, tokens = []) {
-  const state = { user: { password_hash: 'original-hash', role: 'customer', ...existing }, tokens };
+  const state = { user: { password_hash: 'original-hash', role: 'customer', authorization_version: 0, updated_at: new Date('2024-01-01'), ...existing }, tokens };
   const database = (table) => ({ where: (criteria) => ({ update: async (patch) => {
     if (table !== 'email_verification_tokens') throw new Error('unexpected table');
     state.tokens.filter((token) => token.id === criteria.id && token.used === criteria.used).forEach((token) => Object.assign(token, patch));

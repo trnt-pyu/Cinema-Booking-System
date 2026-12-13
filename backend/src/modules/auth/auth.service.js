@@ -177,48 +177,82 @@ export function createAuthService(database, options = {}) {
     return { userId, tokenId: token.id, email, code, expiresAt };
   }
 
+  // Tokens whose delivery is a KNOWN non-delivery, so no compensation may ever bring them back to life or count them as a code the
+  // user holds. shortcut: per process; a second instance does not see it. Entries expire with their code.
+  const knownUnsent = new Map();
+  function markUnsent(delivery) {
+    const now = Date.now();
+    for (const [id, entry] of knownUnsent) if (entry.expiresAt <= now) knownUnsent.delete(id);
+    knownUnsent.set(delivery.tokenId, { fresh: Boolean(delivery.fresh), passwordHash: delivery.passwordHash, expiresAt: delivery.expiresAt.getTime() });
+  }
+
+  // Compensation acts only while the account is still exactly what this request left: an Admin update (role, authorization
+  // version, or any write that bumps updated_at) during delivery makes the account theirs, so it is left alone and only our code is voided.
+  const sameAccount = (user, account) => Boolean(account) && user.role === account.role
+    && user.authorization_version === account.authorizationVersion && new Date(user.updated_at).getTime() === account.updatedAtMs;
+  const accountOf = (user, updatedAt = user.updated_at) => ({ role: user.role, authorizationVersion: user.authorization_version, updatedAtMs: new Date(updatedAt).getTime() });
+  const COMPENSATION_COLUMNS = ['id', 'email_verified', 'role', 'authorization_version', 'updated_at', 'password_hash'];
+  const voidOwnCode = (trx, delivery) => trx('email_verification_tokens').where({ id: delivery.tokenId, used: false }).update({ used: true });
+
   // #110: an outage that is known to have sent nothing must leave an existing unverified account exactly as it was. Under the
-  // user lock, and only while this code is still the newest live one (nothing has superseded it), put back the previous
-  // password hash (compare-and-set), the codes that the replacement retired, and remove the never-sent code.
+  // user lock, only while this code is still the newest live one and the account unchanged since the replacement: put back the
+  // previous password hash (compare-and-set) and the retired codes that were really delivered, and remove the never-sent code.
+  // A retired code that was itself a known non-delivery is NOT restored; if nothing deliverable is left and only an unsent fresh
+  // registration is behind the account, the account goes too.
   async function undoExistingAccountReplacement(delivery) {
     const { newPasswordHash, previousPasswordHash, previousUpdatedAt, retiredTokenIds } = delivery.restore;
     await database.transaction(async (trx) => {
-      await trx('users').where({ id: delivery.userId }).forUpdate().first('id');
+      const user = await trx('users').where({ id: delivery.userId }).forUpdate().first(...COMPENSATION_COLUMNS);
+      if (!user) return;
       const live = await trx('email_verification_tokens').where({ id: delivery.tokenId, used: false }).first('id');
       if (!live) return;
-      const restored = await trx('users')
-        .where({ id: delivery.userId, password_hash: newPasswordHash })
-        .update({ password_hash: previousPasswordHash, updated_at: previousUpdatedAt });
-      if (restored !== 1) {
-        await trx('email_verification_tokens').where({ id: delivery.tokenId }).update({ used: true });
+      if (!sameAccount(user, delivery.account) || user.password_hash !== newPasswordHash) {
+        await voidOwnCode(trx, delivery);
         return;
       }
+      await trx('users').where({ id: user.id }).update({ password_hash: previousPasswordHash, updated_at: previousUpdatedAt });
       await trx('email_verification_tokens').where({ id: delivery.tokenId }).delete();
-      if (retiredTokenIds.length) await trx('email_verification_tokens').whereIn('id', retiredTokenIds).update({ used: false });
+      const reusable = retiredTokenIds.filter((id) => !knownUnsent.has(id));
+      if (reusable.length) {
+        await trx('email_verification_tokens').whereIn('id', reusable).update({ used: false });
+        return;
+      }
+      const leftBehind = retiredTokenIds.map((id) => knownUnsent.get(id)).some((entry) => entry?.fresh && entry.passwordHash === previousPasswordHash);
+      const liveCodes = await trx('email_verification_tokens').where({ user_id: user.id, used: false }).count({ count: '*' }).first();
+      if (leftBehind && !user.email_verified && Number(liveCodes?.count || 0) === 0) await trx('users').where({ id: user.id }).delete();
     });
   }
 
   // Known non-delivery of a fresh registration: remove the never-reachable account, but only under the user lock and only while
-  // nothing has replaced it (same password hash, still unverified, our code the only and still-live one). Otherwise just void
-  // our code: a concurrent re-registration that took the account over keeps it.
+  // nothing has replaced or updated it (same password hash and identity, still unverified, our code the only and still-live one).
+  // Otherwise just void our code: a concurrent re-registration or Admin update that took the account over keeps it.
   async function undoFreshRegistration(delivery) {
     await database.transaction(async (trx) => {
-      const user = await trx('users').where({ id: delivery.userId }).forUpdate().first('id', 'email_verified', 'password_hash');
+      const user = await trx('users').where({ id: delivery.userId }).forUpdate().first(...COMPENSATION_COLUMNS);
       if (!user) return;
       const tokens = await trx('email_verification_tokens').where({ user_id: user.id }).select('id', 'used');
       const onlyOurLiveCode = tokens.length === 1 && tokens[0].id === delivery.tokenId && !tokens[0].used;
-      if (!user.email_verified && user.password_hash === delivery.passwordHash && onlyOurLiveCode) {
+      if (!user.email_verified && user.password_hash === delivery.passwordHash && onlyOurLiveCode && sameAccount(user, delivery.account)) {
         await trx('users').where({ id: user.id }).delete();
         return;
       }
-      await trx('email_verification_tokens').where({ id: delivery.tokenId, used: false }).update({ used: true });
+      await voidOwnCode(trx, delivery);
     });
   }
 
-  async function voidCode(delivery) {
+  // Privileged resend: the new code was never sent, so the codes it retired that were really delivered (and have not expired)
+  // become usable again, otherwise the Admin would lose a working code to an outage. Our code is voided, not deleted, so the
+  // failed attempt still counts toward the quota.
+  async function undoStaffResend(delivery) {
     await database.transaction(async (trx) => {
-      await trx('users').where({ id: delivery.userId }).forUpdate().first('id');
-      await trx('email_verification_tokens').where({ id: delivery.tokenId, used: false }).update({ used: true });
+      const user = await trx('users').where({ id: delivery.userId }).forUpdate().first(...COMPENSATION_COLUMNS);
+      if (!user) return;
+      const live = await trx('email_verification_tokens').where({ id: delivery.tokenId, used: false }).first('id');
+      if (!live) return;
+      await voidOwnCode(trx, delivery);
+      if (!sameAccount(user, delivery.account) || user.email_verified) return;
+      const reusable = delivery.resend.retiredTokenIds.filter((id) => !knownUnsent.has(id));
+      if (reusable.length) await trx('email_verification_tokens').whereIn('id', reusable).where('expires_at', '>', new Date()).update({ used: false });
     });
   }
 
@@ -232,7 +266,8 @@ export function createAuthService(database, options = {}) {
         options.onDeliveryFailure?.(error);
         const unconfirmed = deliveryUnconfirmed(error);
         if (!unconfirmed) {
-          const compensate = delivery.restore ? undoExistingAccountReplacement : delivery.fresh ? undoFreshRegistration : voidCode;
+          markUnsent(delivery);
+          const compensate = delivery.restore ? undoExistingAccountReplacement : delivery.resend ? undoStaffResend : undoFreshRegistration;
           await bestEffort(() => compensate(delivery));
         }
         throw new NotificationUnavailableError(error, { unconfirmed });
@@ -281,7 +316,7 @@ export function createAuthService(database, options = {}) {
     let delivery = null;
     try {
       await database.transaction(async (trx) => {
-        const user = await trx('users').where({ email }).forUpdate().first('id', 'email_verified', 'role', 'password_hash', 'updated_at');
+        const user = await trx('users').where({ email }).forUpdate().first('id', 'email_verified', 'role', 'password_hash', 'updated_at', 'authorization_version');
         if (!user) return;
         if (user.email_verified) {
           sendNotice = true; // sent after the row lock is released, so SMTP latency never holds it
@@ -297,15 +332,17 @@ export function createAuthService(database, options = {}) {
           .select('code_hash');
         if (recentTokens.length >= VERIFICATION_EMAIL_LIMIT) return;
 
+        const replacedAt = new Date();
         await trx('users').where({ id: user.id }).update({
           password_hash: passwordHash,
-          updated_at: new Date(),
+          updated_at: replacedAt,
         });
         const invalidated = await trx('email_verification_tokens')
           .where({ user_id: user.id, used: false })
           .update({ used: true })
           .returning(['id', 'code_hash']);
         delivery = await issueVerificationCode(trx, user.id, email, issuedAt, [...recentTokens, ...invalidated]);
+        delivery.account = accountOf(user, replacedAt);
         delivery.restore = {
           newPasswordHash: passwordHash,
           previousPasswordHash: user.password_hash,
@@ -340,7 +377,7 @@ export function createAuthService(database, options = {}) {
           password_hash: passwordHash,
           role,
           email_verified: false,
-        }).returning(['id']);
+        }).returning(['id', 'role', 'authorization_version', 'updated_at']);
         if (role === 'staff' && cinemaIds.length) {
           const cinemas = await trx('cinemas').whereIn('id', cinemaIds).select('id');
           if (cinemas.length !== cinemaIds.length) {
@@ -351,7 +388,8 @@ export function createAuthService(database, options = {}) {
           await trx('staff_assignments').insert(cinemaIds.map((cinemaId) => ({ user_id: user.id, cinema_id: cinemaId, role })));
         }
         const issued = await issueVerificationCode(trx, user.id, email, Date.now());
-        issued.fresh = true; // a known non-delivery removes the account again, but only if nothing has replaced it meanwhile
+        issued.fresh = true; // a known non-delivery removes the account again, but only if nothing has replaced or updated it meanwhile
+        issued.account = accountOf(user);
         issued.passwordHash = passwordHash;
         return issued;
       });
@@ -541,7 +579,7 @@ export function createAuthService(database, options = {}) {
       if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
       if (!getVerificationPepper()) return { error: 'AUTH_NOT_CONFIGURED' };
       const delivery = await database.transaction(async (trx) => {
-        const user = await trx('users').where({ id: userId }).forUpdate().first('id', 'email', 'role', 'email_verified');
+        const user = await trx('users').where({ id: userId }).forUpdate().first('id', 'email', 'role', 'email_verified', 'authorization_version', 'updated_at');
         if (!user || user.role === 'customer' || user.email_verified) return { error: 'NOT_FOUND' };
         const issuedAt = Date.now();
         const recentTokens = await trx('email_verification_tokens')
@@ -553,8 +591,11 @@ export function createAuthService(database, options = {}) {
         const invalidated = await trx('email_verification_tokens')
           .where({ user_id: user.id, used: false })
           .update({ used: true })
-          .returning('code_hash');
-        return issueVerificationCode(trx, user.id, user.email, issuedAt, [...recentTokens, ...invalidated]);
+          .returning(['id', 'code_hash']);
+        const issued = await issueVerificationCode(trx, user.id, user.email, issuedAt, [...recentTokens, ...invalidated]);
+        issued.account = accountOf(user);
+        issued.resend = { retiredTokenIds: invalidated.map((token) => token.id).filter(Boolean) };
+        return issued;
       });
       if (delivery.error) return delivery;
       try {

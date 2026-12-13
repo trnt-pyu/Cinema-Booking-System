@@ -1,5 +1,6 @@
 import { freshRegistrationDatabase } from './helpers/fresh-registration-database.js';
 import { duplicateRegistrationDatabase } from './helpers/registration-database.js';
+import { compensationDatabase } from './helpers/compensation-database.js';
 import crypto from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
@@ -28,7 +29,7 @@ describe('authentication API contract', () => {
     const tokens = [];
     const trx = (table) => ({
       insert(values) {
-        if (table === 'users') return { returning: async () => [{ id: 'user-1' }] };
+        if (table === 'users') return { returning: async () => [{ id: 'user-1', role: values.role, authorization_version: 0, updated_at: new Date() }] };
         tokens.push(values);
         return { returning: async () => [{ id: 'token-1' }] };
       },
@@ -54,7 +55,7 @@ describe('authentication API contract', () => {
     const send = async (database) => request(createApp({ database })).post('/api/v1/auth/register')
       .send({ email: 'customer@example.com', password: 'Password1' });
     const fresh = () => {
-      const trx = (table) => ({ insert: () => (table === 'users' ? { returning: async () => [{ id: 'user-1' }] } : { returning: async () => [{ id: 'token-1' }] }) });
+      const trx = (table) => ({ insert: () => (table === 'users' ? { returning: async () => [{ id: 'user-1', role: 'customer', authorization_version: 0, updated_at: new Date() }] } : { returning: async () => [{ id: 'token-1' }] }) });
       const database = () => { throw new Error('unexpected query'); };
       database.transaction = async (callback) => callback(trx);
       return database;
@@ -100,19 +101,18 @@ describe('authentication API contract', () => {
     vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
     const sendMail = vi.fn().mockRejectedValue(new Error('SMTP unavailable'));
     vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
-    const tokens = [{ used: false, code_hash: 'original-code' }];
-    const { database, state } = duplicateRegistrationDatabase({ id: 'user-1', email_verified: verified }, tokens);
+    const tokens = [{ id: 'old-token', user_id: 'user-1', used: false, code_hash: 'original-code' }];
+    const { database, state } = compensationDatabase({ user: { id: 'user-1', email: 'customer@example.com', email_verified: verified }, tokens });
     const response = await request(createApp({ database })).post('/api/v1/auth/register')
       .send({ email: 'customer@example.com', password: 'Password1' });
 
     expect(response.status).toBe(202);
     if (verified) {
-      expect(state.user.password_hash).toBe('original-hash');
+      expect(state.users[0].password_hash).toBe('original-hash');
       expect(state.tokens).toEqual(tokens);
     } else {
-      expect(state.user.password_hash).toMatch(/^scrypt\$/);
-      expect(state.tokens).toHaveLength(2);
-      expect(state.tokens.every((token) => token.used)).toBe(true);
+      expect(state.users[0].password_hash).toBe('original-hash');
+      expect(state.tokens).toEqual(tokens);
     }
     expect(sendMail).toHaveBeenCalledOnce();
   });
