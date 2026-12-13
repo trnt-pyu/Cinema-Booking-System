@@ -7,6 +7,7 @@ import { createServer } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
+import { runAuthHttpsQa } from './d12-auth-https-qa.mjs';
 
 const secret=()=>randomBytes(32).toString('hex');
 const privateKey=pair=>pair.privateKey.export({format:'der',type:'pkcs8'}).toString('base64');
@@ -15,7 +16,7 @@ const validPort=port=>Number.isInteger(port)&&port>0&&port<=65535;
 async function ports(){
   const sockets=[];
   try{
-    for(let i=0;i<3;i++){
+    for(let i=0;i<4;i++){
       const socket=createServer();
       sockets.push(socket);
       await new Promise((resolve,reject)=>{socket.once('error',reject);socket.listen(0,'127.0.0.1',resolve)});
@@ -85,15 +86,15 @@ export async function runRestrictedProcessQa({root,admin,credentials}){
     await receiptDb.query(await readFile(new URL('../../deploy/notification/init.sql',import.meta.url),'utf8'));
     assert.equal((await receiptDb.query('SELECT count(*)::int AS n FROM public.notification_receipts')).rows[0].n,0);
   }finally{await receiptDb.end()}
-  const [corePort,paymentPort,notificationPort]=await ports();
-  assert.equal(new Set([corePort,paymentPort,notificationPort]).size,3);
+  const [corePort,paymentPort,notificationPort,tlsPort]=await ports();
+  assert.equal(new Set([corePort,paymentPort,notificationPort,tlsPort]).size,4);
   const corePair=generateKeyPairSync('ed25519'),paymentPair=generateKeyPairSync('ed25519');
   const corePriv=privateKey(corePair),paymentPriv=privateKey(paymentPair);
   const api=secret(),hmac=secret(),d11Api=secret(),d11Hmac=secret(),receipt=secret(),jwt=secret(),booking=secret(),lookup=secret(),passwordPepper=secret(),verificationPepper=secret();
   const common={PATH:process.env.PATH,NODE_ENV:'development',DOTENV_CONFIG_PATH:'/dev/null'};
   const business={...common,AUTH_JWT_SECRET:jwt,BOOKING_ACCESS_TOKEN_SECRET:booking,INTERNAL_API_KEY:api,
     INTERNAL_HMAC_SECRET:hmac,C10_PAYMENT_OWNERSHIP_ENABLED:'true',DB_STATEMENT_TIMEOUT_MS:'10000',
-    FRONTEND_ORIGIN:'http://127.0.0.1:5173',D09_PROXY_MODE:'direct',PAYMENT_SIMULATOR_ENABLED:'true'};
+    FRONTEND_ORIGIN:'https://127.0.0.1:'+tlsPort,D09_PROXY_MODE:'direct',PAYMENT_SIMULATOR_ENABLED:'true'};
   const coreEnv={...business,PORT:String(corePort),DATABASE_URL:credentials.core.url,D12_RUNTIME_ROLE:'d12_core_runtime',
     D12_CORE_PRIVATE_KEY:corePriv,D12_PAYMENT_PUBLIC_KEY:publicKey(paymentPair),TICKET_LOOKUP_SECRET:lookup,
     PAYMENT_SERVICE_URL:'http://127.0.0.1:'+paymentPort,D11_NOTIFICATION_URL:'http://127.0.0.1:'+notificationPort,
@@ -134,6 +135,7 @@ export async function runRestrictedProcessQa({root,admin,credentials}){
     assert.ok(activity.rows.every(row=>row.usename===row.application_name));
     const mailbox=await fetch('http://127.0.0.1:'+mailpitPort+'/api/v1/messages',{signal:AbortSignal.timeout(5000)});
     assert.ok(mailbox.ok);assert.equal((await mailbox.json()).messages?.length??0,0,'Readiness must not send email');
+    await runAuthHttpsQa({admin,corePort,tlsPort});
     await stop(core);await stop(payment);await stop(notification);
     console.log('PASS restricted entrypoints: live Core/Payment identity, Notification readiness, invalid Core config denied, idle SIGTERM exit 0');
   }finally{
