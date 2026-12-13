@@ -93,6 +93,20 @@ export function generate(source){
   registry.register('D13RuntimeErrorResponse',z.object({error:z.object({code:z.string(),message:z.string(),details:z.array(z.object({}).passthrough()).nullable()}).strict()}).strict());
   registry.register('D13RuntimeNotificationAccepted',z.object({accepted:z.literal(true)}).strict());
   const generated=new OpenApiGeneratorV31(registry.definitions).generateDocument({openapi:'3.1.0',info:spec.info});
+  // Movie create/update wire schemas mirror the generated runtime constraints.
+  // The wire releaseDate also keeps its existing date format annotation.
+  for(const [wire,runtime] of [['MovieInput','D13RuntimeMovieCreate'],['MovieUpdateInput','D13RuntimeMovieUpdate']]){
+    const documented=spec.components.schemas[wire];
+    const actual=generated.components.schemas[runtime];
+    assert.deepEqual(documented.required||[],actual.required||[],wire+' required fields drift');
+    assert.deepEqual(Object.keys(documented.properties).sort(),Object.keys(actual.properties).sort(),wire+' field drift');
+    for(const [field,constraints] of Object.entries(actual.properties)){
+      const {format,...rest}=documented.properties[field];
+      if(field==='releaseDate')assert.equal(format,'date',wire+' releaseDate format drift');
+      else assert.equal(format,constraints.format,wire+' '+field+' format drift');
+      assert.deepEqual(rest,constraints,wire+' '+field+' runtime constraint drift');
+    }
+  }
   for(const [kind,contract] of Object.entries(notificationContracts)){
     const name=names[kind],runtime='D13Runtime'+name;
     assert.ok(generated.paths[contract.path]?.post);

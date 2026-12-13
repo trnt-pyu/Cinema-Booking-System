@@ -114,6 +114,65 @@ export function checkSpec(text,contracts=notificationContracts){
       for(const [,name] of path.matchAll(/\{([^}]+)\}/g))assert.ok(parameters.some(p=>p?.in==='path'&&p.name===name&&p.required===true),key+' missing path parameter '+name);
     }
   }
+  // Role B catalog/report endpoints traverse Core's global limiter and JSON parser.
+  // Enforce the documented middleware errors for these operations, independently of auth.
+  const catalogOperations={
+    "/api/v1/movies": [
+      "get",
+      "post"
+    ],
+    "/api/v1/movies/search": [
+      "get"
+    ],
+    "/api/v1/movies/{id}": [
+      "get",
+      "patch",
+      "delete"
+    ],
+    "/api/v1/showtimes": [
+      "get",
+      "post"
+    ],
+    "/api/v1/showtimes/{id}": [
+      "get",
+      "patch"
+    ],
+    "/api/v1/showtimes/{id}/status": [
+      "patch"
+    ],
+    "/api/v1/prices": [
+      "get",
+      "post"
+    ],
+    "/api/v1/prices/{id}": [
+      "patch"
+    ],
+    "/api/v1/products": [
+      "get"
+    ],
+    "/api/v1/admin/products": [
+      "get",
+      "post"
+    ],
+    "/api/v1/admin/products/{id}": [
+      "patch",
+      "delete"
+    ],
+    "/api/v1/reports/revenue": [
+      "get"
+    ],
+    "/api/v1/reports/occupancy": [
+      "get"
+    ]
+  };
+  for(const [path,verbs] of Object.entries(catalogOperations))for(const method of verbs){
+    const op=spec.paths[path]?.[method];
+    assert.ok(op,'Missing Role B operation: '+method+' '+path);
+    const expected={'429':'TooManyRequests','503':'ServiceUnavailableError'};
+    if(op.requestBody?.content?.['application/json'])Object.assign(expected,{'413':'PayloadTooLarge','415':'UnsupportedMediaType'});
+    for(const [status,name] of Object.entries(expected))assert.equal(op.responses[status]?.$ref,'#/components/responses/'+name,'Role B middleware response drift: '+method+' '+path+' '+status);
+  }
+
   // Auth's public JSON wire contracts use the same body keys and required fields as
   // the runtime Zod schemas. Semantic transforms/refinements stay in the runtime
   // (password complexity, normalization); this check does not claim full DTO generation.

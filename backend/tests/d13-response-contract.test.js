@@ -4,6 +4,8 @@ import {load,dump} from 'js-yaml';
 import request from 'supertest';
 import {paymentHistoryResponse} from '../src/modules/payment/payment-history-contract.js';
 import {createApp} from '../src/app.js';
+import {toAdminProductDto} from '../src/modules/product/product.service.js';
+import {createMovieSchema,updateMovieSchema} from '../src/modules/movie/movie.schema.js';
 import {assertResponseShape,checkSpec} from '../scripts/d13-openapi-check.mjs';
 
 const source=readFileSync(new URL('../../docs/openapi.yaml',import.meta.url),'utf8');
@@ -121,5 +123,65 @@ describe('D13 composed Booking response allowlist',()=>{
     expect(()=>assertResponseShape(spec,path,'post',201,{data:missing})).toThrow(/Missing required DTO/);
     expect(()=>assertResponseShape(spec,path,'post',201,{data:{...data,totalAmountVnd:'90000'}})).toThrow(/DTO type drift/);
     expect(()=>assertResponseShape(spec,path,'post',201,{data:{...data,guestCheckoutToken:42}})).toThrow(/DTO type drift/);
+  });
+});
+
+
+describe('D13 Role B review: actual middleware and catalog DTOs',()=>{
+  const productPath='/api/v1/admin/products';
+  const productId=userId;
+  const adminOperations=[['get',productPath,productPath],['post',productPath,productPath],['patch',productPath+'/{id}',productPath+'/'+productId],['delete',productPath+'/{id}',productPath+'/'+productId]];
+  it.each(adminOperations)('%s admin product returns documented 429 before auth',async(method,path,url)=>{
+    const app=createApp({securityOptions:{api:{limit:1,windowMs:60000}}});
+    expect((await request(app).get(productPath)).status).toBe(401);
+    const response=await request(app)[method](url);
+    expect(response.status).toBe(429);
+    assertResponseShape(spec,path,method,429,response.body);
+    expect(response.body.error.code).toBe('RATE_LIMITED');
+    expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
+    expect(response.headers['cache-control']).toBe('no-store');
+  });
+  it.each(adminOperations.filter(([method])=>['post','patch'].includes(method)))('%s admin product documents actual parser 415 and 413',async(method,path,url)=>{
+    const app=createApp();
+    const unsupported=await request(app)[method](url).set('Content-Type','application/json; charset=iso-8859-1').send('{}');
+    expect(unsupported.status).toBe(415);
+    assertResponseShape(spec,path,method,415,unsupported.body);
+    expect(unsupported.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+    const oversized=await request(app)[method](url).send({description:'x'.repeat(103000)});
+    expect(oversized.status).toBe(413);
+    assertResponseShape(spec,path,method,413,oversized.body);
+    expect(oversized.body.error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+  it('rejects missing Role B middleware documentation',()=>{
+    for(const [method,path] of adminOperations){
+      const copy=load(source);
+      delete copy.paths[path][method].responses['429'];
+      expect(()=>checkSpec(dump(copy))).toThrow(/Role B middleware response drift/);
+    }
+    const copy=load(source);
+    delete copy.paths[productPath].post.responses['415'];
+    expect(()=>checkSpec(dump(copy))).toThrow(/Role B middleware response drift/);
+  });
+  it('documents nullable movie inputs, enum constraints and create defaults matching runtime',()=>{
+    const nullable={posterUrl:null,description:null,genre:null,director:null,cast:null,releaseDate:null,trailerUrl:null};
+    const parsed=createMovieSchema.parse({title:'Synthetic movie',durationMinutes:90,...nullable});
+    expect(updateMovieSchema.parse(nullable)).toEqual(nullable);
+    for(const name of ['MovieInput','MovieUpdateInput']){
+      const props=spec.components.schemas[name].properties;
+      for(const field of Object.keys(nullable))expect(props[field].type).toEqual(['string','null']);
+      for(const field of ['rating','format','status']){
+        expect(props[field].enum).toContain(parsed[field]);
+        expect(updateMovieSchema.safeParse({[field]:'INVALID'}).success).toBe(false);
+        expect(props[field].enum).not.toContain('INVALID');
+      }
+    }
+    for(const field of ['rating','format','status','language'])expect(spec.components.schemas.MovieInput.properties[field].default).toBe(parsed[field]);
+  });
+  it('matches nullable ProductAdmin timestamps emitted by the actual mapper',()=>{
+    const data=toAdminProductDto({id:productId,name:'Synthetic combo',price_vnd:50000,created_at:null,updated_at:'invalid'});
+    expect(data.createdAt).toBeNull();
+    expect(data.updatedAt).toBeNull();
+    assertResponseShape(spec,productPath,'post',201,{data});
+    expect(()=>assertResponseShape(spec,productPath,'post',201,{data:{...data,createdAt:42}})).toThrow(/DTO type drift/);
   });
 });
