@@ -50,16 +50,23 @@ export class BoundedRateStore {
   resetKey(key){this.buckets.delete(key)}
   resetAll(){this.buckets.clear();this.lastSweep=-Infinity}
 }
-export function createRateLimiter({limit,windowMs,maxKeys=10000,now=Date.now,handler=sendRateLimitError}={}){
+export function createRateLimiter({limit,windowMs,maxKeys=10000,now=Date.now,handler=sendRateLimitError,key}={}){
   if(![limit,windowMs,maxKeys].every(n=>Number.isSafeInteger(n)&&n>0)||windowMs>2147483647||
-    typeof now!=='function'||typeof handler!=='function')throw new Error('Invalid rate limit config');
+    typeof now!=='function'||typeof handler!=='function'||(key!==undefined&&typeof key!=='function'))throw new Error('Invalid rate limit config');
   const store=new BoundedRateStore({maxKeys,now});
   const limiter=rateLimit({
     limit,windowMs,store,standardHeaders:false,legacyHeaders:false,
     skip:req=>req.method==='OPTIONS',
     // Honor only Express's validated proxy policy, not raw forwarded headers.
     // Group IPv6 addresses using the library's default /56 policy.
-    keyGenerator:req=>ipKeyGenerator(req.ip||req.socket?.remoteAddress||'unknown'),
+    keyGenerator:req=>{
+      if(key===undefined)return ipKeyGenerator(req.ip||req.socket?.remoteAddress||'unknown');
+      // A caller may supply a server-authenticated account identity after authorization.
+      // Do not fall back to IP on missing identity: that would silently weaken an account quota.
+      const value=key(req);
+      if(typeof value!=='string'||!value.trim()||value.length>256)throw new Error('Invalid authenticated rate limit key');
+      return value;
+    },
     handler:(req,res)=>{
       res.set('Retry-After',String(Math.max(1,Math.ceil((req.rateLimit.resetTime.getTime()-now())/1000))));
       res.set('Cache-Control','no-store');

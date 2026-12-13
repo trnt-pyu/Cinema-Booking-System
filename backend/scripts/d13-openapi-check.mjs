@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {load} from 'js-yaml';
 import {z} from 'zod';
+import * as auth from '../src/modules/auth/auth.validation.js';
 import {notificationContracts} from '../src/modules/notification/notification-contract.js';
 
 export function checkSpec(text,contracts=notificationContracts){
@@ -33,6 +34,37 @@ export function checkSpec(text,contracts=notificationContracts){
       const parameters=[...(item.parameters||[]),...(op.parameters||[])].map(p=>p.$ref?spec.components.parameters[p.$ref.split('/').at(-1)]:p);
       for(const [,name] of path.matchAll(/\{([^}]+)\}/g))assert.ok(parameters.some(p=>p?.in==='path'&&p.name===name&&p.required===true),key+' missing path parameter '+name);
     }
+  }
+  // Auth's public JSON wire contracts use the same body keys and required fields as
+  // the runtime Zod schemas. Semantic transforms/refinements stay in the runtime
+  // (password complexity, normalization); this check does not claim full DTO generation.
+  for(const [route,schema,success] of [
+    ['register',auth.registerSchema,'202'],['verify-email',auth.verifyEmailSchema,'200'],
+    ['login',auth.loginSchema,'200'],['forgot-password',auth.forgotPasswordSchema,'202'],
+    ['reset-password',auth.resetPasswordSchema,'200'],
+  ]){
+    const op=spec.paths['/api/v1/auth/'+route]?.post;
+    assert.ok(op,'Missing public Auth operation: '+route);
+    assert.deepEqual(op.security,[],'Public Auth security drift: '+route);
+    assert.equal(op.requestBody?.required,true,'Auth body must be required: '+route);
+    const wire=op.requestBody.content['application/json'].schema;
+    const runtime=z.toJSONSchema(schema,{io:'input'});
+    assert.deepEqual(Object.keys(wire.properties).sort(),Object.keys(runtime.properties).sort(),'Auth properties drift: '+route);
+    assert.deepEqual([...wire.required].sort(),[...runtime.required].sort(),'Auth required drift: '+route);
+    for(const name of Object.keys(wire.properties)){
+      for(const constraint of ['type','minLength','maxLength']){
+        if(wire.properties[name][constraint]!==undefined){
+          assert.equal(wire.properties[name][constraint],runtime.properties[name][constraint],'Auth '+constraint+' drift: '+route+'.'+name);
+        }
+      }
+    }
+    for(const status of [success,'400','429','503'])assert.ok(op.responses[status],'Missing Auth response: '+route+' '+status);
+  }
+  for(const route of ['refresh','logout']){
+    const op=spec.paths['/api/v1/auth/'+route]?.post;
+    assert.ok(op&&!op.requestBody,'Cookie Auth must not expose refresh credentials as JSON body: '+route);
+    assert.ok(op.parameters.some(p=>p.in==='header'&&p.name==='X-Session-User'&&p.required===true),'Missing session binding: '+route);
+    for(const status of ['200','400','401','403','503'])assert.ok(op.responses[status],'Missing cookie Auth response: '+route+' '+status);
   }
   const names={verification:'NotificationVerificationRequest',ticket:'NotificationTicketRequest',cancellation:'NotificationCancellationRequest',passwordReset:'NotificationPasswordResetRequest',accountExists:'NotificationAccountExistsRequest'};
   const schemas={};
