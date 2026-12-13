@@ -1,7 +1,7 @@
 // Fresh GitHub-hosted runner and disposable Compose project only. Never target an existing database.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { runPublicAuthQa } from './d11-public-auth-qa.mjs';
+import { readRestrictedMailpit, runPublicAuthQa } from './d11-public-auth-qa.mjs';
 import { randomBytes, generateKeyPairSync } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
@@ -180,6 +180,12 @@ try{
   const authSmoke=compose('exec','-T','-e','D11_RESTRICTED_AUTH_QA=1','backend','node','scripts/d11-restricted-auth-smoke.mjs');
   assert.ok(authSmoke.includes('D11 restricted Auth adapters PASS'));
   note('Actual restricted Core container signed verification/reset/account-exists adapters to Notification/Mailpit; exact replay and conflict');
+  // Independently verify the mailbox route even before the stacked caller is available.
+  // Do not expose the returned messages or rely on a host-published port.
+  stage='restricted Mailpit network access';
+  const mailbox=readRestrictedMailpit(compose,'messages');
+  assert.ok(mailbox.messages.length>=3,'Expected restricted adapter messages');
+  note('Restricted Core can read Mailpit over the internal Compose network');
   // This branch deliberately runs the adapter gate until Role A's stacked caller lands.
   // Once the caller regression file is present the public HTTP gate is mandatory.
   if(existsSync(path.join(backend,'tests/integration/auth.notification-caller-check.mjs'))){
@@ -196,7 +202,7 @@ try{
   });
   const out=(run.stdout||'')+'\n'+(run.stderr||'');
   // The child emits fixed labels/counters. Do not forward arbitrary errors or secrets.
-  for(const line of out.split('\n'))if(/^C10 (restricted C08 history PASS:|pre-stop state PASS:|joint drain PASS:|stopped restart state PASS:|Compose drain\/restart PASS:|Compose drain acceptance failed at )/.test(line)&&/^[A-Za-z0-9 ,;:_=/.-]+$/.test(line))console.log(line);
+  for(const line of out.split('\n'))if(/^C10 (restricted C08 history PASS:|pre-stop state PASS:|joint drain PASS:|joint Auth drain PASS:|stopped restart state PASS:|Compose drain\/restart PASS:|Compose drain acceptance failed at )/.test(line)&&/^[A-Za-z0-9 ,;:_=/.-]+$/.test(line))console.log(line);
   assert.equal(run.status,0,'C10 restricted drain failed');
   assert.ok(out.includes('C10 Compose drain/restart PASS'));
   assert.ok(out.includes('C10 restricted C08 history PASS'));
