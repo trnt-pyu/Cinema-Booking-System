@@ -1,0 +1,107 @@
+[
+  {
+    "name": "111 a revoked refresh session sends the protected page to /login",
+    "ok": true,
+    "detail": "http://localhost:5173/login"
+  },
+  {
+    "name": "111 revoked: exactly one /auth/refresh, rejected (401), no retry loop",
+    "ok": true,
+    "detail": "[401]"
+  },
+  {
+    "name": "111 revoked: the stored account UUID is cleared",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "111 an expired refresh session sends the protected page to /login",
+    "ok": true,
+    "detail": "http://localhost:5173/login"
+  },
+  {
+    "name": "111 expired: exactly one /auth/refresh, rejected (401), no retry loop",
+    "ok": true,
+    "detail": "[401]"
+  },
+  {
+    "name": "111 a second tab sharing the cookie and account UUID recovers the same session",
+    "ok": true,
+    "detail": "[200]"
+  },
+  {
+    "name": "111 after both tabs rotated, the first tab still recovers",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "111 after logout in one tab, the other tab cannot recover and goes to /login",
+    "ok": true,
+    "detail": "http://localhost:5173/login"
+  },
+  {
+    "name": "111 the other tab got exactly one rejected refresh (no cookie: 400 validation) and did not loop",
+    "ok": true,
+    "detail": "[400]"
+  },
+  {
+    "name": "114 Guest and a signed-in Customer see the same 10 cinemas on page 1",
+    "ok": true,
+    "detail": "guest=10 customer=10"
+  },
+  {
+    "name": "114 neither role sees Admin CRUD controls on /cinemas",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "114 searching an address finds exactly the cinema at that address (not by name)",
+    "ok": true,
+    "detail": "cards=1 q=[\"3 Đường mẫu\"]"
+  },
+  {
+    "name": "114 Movie filter for a cinema with a showtime lists that film (API receives the cinema UUID)",
+    "ok": true,
+    "detail": "[1]"
+  },
+  {
+    "name": "114 Movie filter for a cinema with no showtime shows no film and the empty state, not an error",
+    "ok": true,
+    "detail": "[0] Chuyển tới nội dung chính 🎬 Hệ thống đặt vé Cinema Ticket Booking – Trải nghiệm điện ảnh đỉnh cao CinemaBooking HỆ THỐNG RẠP CHIẾU Trang chủ Phim Cụm Rạp Đặt v"
+  },
+  {
+    "name": "114 showtimes requested with the cinema UUID: 1 for the cinema with a screening, 0 for the one without",
+    "ok": true,
+    "detail": "hit=[1] miss=[0]"
+  },
+  {
+    "name": "114 the cinema with a screening shows its showtime and the cinema name, no empty message",
+    "ok": true,
+    "detail": "🏢 Alpha Cinema Hà Nội 19:03 ~ 20:43 Phòng E2E Chưa có giá 🎬 Cinema Booking System N"
+  },
+  {
+    "name": "114 a cinema without a screening shows the \"no showtime for this cinema\" message",
+    "ok": true,
+    "detail": "Không có suất chiếu nào cho ngày 2026-12-16 tại rạp bạn đã chọn."
+  },
+  {
+    "name": "114 keyboard: typing in the search field and pressing Enter submits the search",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "114 keyboard: Tab reaches the \"Xem phim tại rạp\" link",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "114 the focused link has a visible focus indicator (outline or ring)",
+    "ok": true,
+    "detail": "solid 2px | none"
+  },
+  {
+    "name": "114 keyboard: Enter on the focused link opens the film list for that cinema",
+    "ok": true,
+    "detail": "http://localhost:5173/movies?cinemaId=70ea1a78-81e5-4da8-85af-6bbf63e1521e"
+  }
+]

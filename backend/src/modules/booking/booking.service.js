@@ -101,6 +101,10 @@ export class BookingService {
         count: (row.tickets || []).length,
         byStatus: ticketByStatus,
       },
+      // Present only on the Customer detail, which loads the latest cancellation intent.
+      ...(Object.hasOwn(row, 'cancellation_status')
+        ? { cancellation: row.cancellation_status ? { status: row.cancellation_status } : null }
+        : {}),
       ...(includeContact ? {
         customer: {
           type: row.user_id ? 'registered' : 'guest',

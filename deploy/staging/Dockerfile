@@ -4,6 +4,7 @@ WORKDIR /build/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
+COPY shared /build/shared
 ENV VITE_API_BASE_URL=/api/v1 VITE_DEMO_FALLBACK=false
 RUN npm run build
 
@@ -12,6 +13,7 @@ WORKDIR /build/backend
 COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY backend/src ./src
+COPY shared /build/shared
 COPY backend/scripts/d13-openapi-check.mjs backend/scripts/d13-openapi-generate.mjs ./scripts/
 COPY docs/openapi.yaml /build/docs/openapi.yaml
 COPY deploy/staging/prepare-docs.mjs /build/docs/prepare-docs.mjs
@@ -26,6 +28,7 @@ COPY backend/package.json backend/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY backend/knexfile.cjs ./
 COPY backend/src ./src
+COPY shared /app/shared
 COPY backend/db ./db
 COPY deploy/staging/config.mjs deploy/staging/server.mjs deploy/staging/bundle-check.mjs deploy/staging/db-maintenance.mjs ./staging/
 COPY --from=frontend-build /build/frontend/dist ./staging/public

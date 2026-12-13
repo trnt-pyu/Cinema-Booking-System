@@ -81,7 +81,9 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
   const repeatVerified = await request(app).post('/api/v1/auth/register').send({ email, password: 'Another1Password' });
   assert.equal(repeatVerified.status, 202);
   assert.deepEqual(repeatVerified.body, register.body);
-  assert.deepEqual(notices, [{ email }]);
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].email, email);
+  assert.match(notices[0].eventId, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, 'a stable UUIDv4 quota-slot event ID');
   assert.equal(delivered.length, 2);
   assert.equal((await db('email_verification_tokens').where({ user_id: userId })).length, tokenCount);
   assert.equal((await db('users').where({ email })).length, 1);

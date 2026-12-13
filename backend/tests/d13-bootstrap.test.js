@@ -16,3 +16,24 @@ describe('D13 catalog seed boundary',()=>{
     expect(transaction).toHaveBeenCalledTimes(1);
   });
 });
+
+import {generateDemoState,validateDemoState,assertDemoMode} from '../scripts/d13-demo-secrets.mjs';
+describe('D13 local demo secret boundary',()=>{
+  it('creates independent random secrets and signing keys',()=>{
+    const first=generateDemoState(),second=generateDemoState();
+    expect(validateDemoState(first)).toBe(first);
+    expect(first.jwt).not.toBe(first.verificationPepper);
+    expect(first.corePrivate).not.toBe(second.corePrivate);
+    expect(first.corePublic).not.toBe(first.paymentPublic);
+  });
+  it('rejects corrupt, shared or mismatched state without disclosing it',()=>{
+    const state=generateDemoState();
+    for(const patch of [{jwt:state.booking},{corePublic:state.paymentPublic},{core:'not-a-valid-key'},{extra:'unexpected'}])
+      expect(()=>validateDemoState({...state,...patch})).toThrow();
+  });
+  it('requires explicit development mode',()=>{
+    expect(()=>assertDemoMode({NODE_ENV:'development',D13_LOCAL_BOOTSTRAP:'1'})).not.toThrow();
+    for(const env of [{NODE_ENV:'production',D13_LOCAL_BOOTSTRAP:'1'},{NODE_ENV:'development'},{}])
+      expect(()=>assertDemoMode(env)).toThrow('Local demo bootstrap only');
+  });
+});

@@ -1,6 +1,14 @@
 # Deployment – Development & Cloud Staging (D-02 / D-08)
 
-## Scope and status
+## D13 local/demo entrypoint (current candidate)
+
+Use Docker Compose 2.24.4+ and `docker compose up --build -d --wait` from the repo root. The automatic override starts `demo-secrets` (network none), two DBs with generated per-DB password files, one-shot `bootstrap` using the reviewed D12 table inventory, non-owner Core/Payment/Notification runtime logins and the frontend. No runtime uses a bootstrap/migrator login. Runtime credentials are per-service read-only volumes and never supplied to frontend. Default project `cinema-demo` is distinct from the legacy `cinema-foundation` volumes; never point local bootstrap at existing cloud DBs.
+
+Host loopback: frontend 5173, Core 3000, Payment 3001, Mailpit UI 8025. Notification REST, SMTP and both DBs stay private. Sample catalog seed is on by default; set `D13_DEMO_SEED=0` to skip inserts (does not delete existing rows). B12 adds reviewed catalog seed files only through the explicit registry. Local catalog reruns are idempotent; run `docker compose stop frontend backend payment-service notification-service`, then `docker compose run --rm --no-deps bootstrap`, then `docker compose up -d --wait` for deliberate rerun of the current local image. Rebuild first for source changes. Never run migrations/seed in restricted runtime containers. `docker compose down` preserves named volumes; `down -v` destructively removes demo DBs and keys. Recover credential-volume loss by restoring the matching local data/key volumes, not by resetting live passwords automatically.
+
+The historical baseline below is selected explicitly with `docker compose -f docker-compose.yml`; D11/D12 acceptance retains the existing explicit notification/restricted overlays and reviewed provisioned credentials. Native mode uses legacy loopback DB, not the demo private DB. The D08 cloud preview remains read-only; final three-service cloud deployment, secrets and provider approval belong to D10. D13 does not enable public Auth/writes or waive cloud/release acceptance.
+
+## Historical D02/D08 scope and status
 
 The local Docker Compose stack runs the React SPA, Core Service, Payment Service and PostgreSQL 17 in a shared development environment. D-08 separately provides a same-origin staging image for the React SPA and Core Express API with PostgreSQL 17; that staging image does not yet deploy Payment or Notification. The repository's existing email integration remains SMTP inside Core, and the planned Notification split must not be reported as deployed. Booking/Payment, check-in and cross-role changes must pass integration as they merge. Render Free and PostgreSQL 17 were provisioned for the recorded preview; formal team sign-off on the provider/plan is not independently confirmed here.
 
@@ -21,7 +29,7 @@ flowchart LR
 
 Render terminates HTTPS, the Docker web service binds `0.0.0.0:$PORT`. The SPA uses `/api/v1` and no development proxy or cross-origin cookie setup is needed. `deploy/staging/Dockerfile` is multi-stage and reuses both package locks; development Dockerfiles and `docker-compose.yml` are unchanged. No new dependencies are added to Role A/B/C application lockfiles. Swagger UI and YAML parser have a dedicated package.json and package-lock.json under deploy/staging/swagger-deps; the Docker build uses npm ci. All three Node stages use node:22.22.0-alpine. Swagger's served JSON is generated from `docs/openapi.yaml` at build time with a relative server URL; the tracked OpenAPI is not modified.
 
-## 2. Development (S-02)
+## 2. Legacy development (S-02; explicit base file only)
 
 The existing Compose runs `frontend`, `backend`, `payment-service` and `db`. The S-02 `notification-service` remains a target architecture service; do not run placeholder service commands for it.
 

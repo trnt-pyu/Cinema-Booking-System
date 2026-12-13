@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { setImmediate } from 'node:timers';
 import express from 'express';
 import request from 'supertest';
+import nodemailer from 'nodemailer';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { createPasswordResetRouter } from '../src/modules/auth/auth.routes.js';
@@ -79,7 +80,7 @@ describe('requestPasswordReset (#109)', () => {
 
     const inserted = ops.find((op) => op.op === 'insert').values;
     const { token } = sendPasswordReset.mock.calls[0][0];
-    expect(sendPasswordReset).toHaveBeenCalledWith({ email: 'a@example.com', token: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/) });
+    expect(sendPasswordReset).toHaveBeenCalledWith({ email: 'a@example.com', token: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/), eventId: 'token-1', expiresAt: inserted.expires_at });
     expect(inserted.token_hash).toBe(crypto.createHmac('sha256', 'test-pepper').update(token).digest('hex'));
     expect(JSON.stringify(inserted)).not.toContain(token);
     expect(inserted.expires_at.getTime()).toBeGreaterThan(Date.now() + 29 * 60 * 1000);
@@ -99,6 +100,23 @@ describe('requestPasswordReset (#109)', () => {
     await tick();
     expect(sendPasswordReset).not.toHaveBeenCalled();
     expect(ops).toEqual([]);
+  });
+
+  it.each(['success', 'failure'])('uses REST for password reset without SMTP fallback on %s', async (outcome) => {
+    const sendMail = vi.fn();
+    const transport = vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
+    try {
+      const { database } = recordingDatabase({ users: { id: 'u1', email_verified: true }, tokens: [] });
+      const sendPasswordReset = vi.fn(async () => { if (outcome === 'failure') throw new Error('REST failed'); });
+      const app = createApp({ database });
+      app.locals.jwtSecret = options.jwtSecret;
+      app.locals.businessNotifications = { sendPasswordReset };
+      const response = await request(app).post('/api/v1/auth/forgot-password').send({ email: 'a@example.com' });
+      expect(response.status).toBe(202);
+      await app.locals.authService.drain();
+      expect(sendPasswordReset).toHaveBeenCalledWith(expect.objectContaining({ email: 'a@example.com', eventId: 'token-1', expiresAt: expect.any(Date), token: expect.any(String) }), { requestId: expect.any(String) });
+      expect(sendMail).not.toHaveBeenCalled();
+    } finally { transport.mockRestore(); }
   });
 
   it('locks the user row before checking the cooldown', async () => {
@@ -165,6 +183,31 @@ describe('requestPasswordReset (#109)', () => {
       reset: ({ token }) => service.resetPassword({ token, password: 'NewPassw0rd' }),
     };
   }
+
+  it('preserves both reset links on an unconfirmed delivery', async () => {
+    const tokens = [{ id: 'old', user_id: 'u1', used: false, created_at: new Date(Date.now() - 120_000) }];
+    const { database } = recordingDatabase({ users: { id: 'u1', email_verified: true }, tokens });
+    const service = createAuthService(database, { ...options, sendPasswordReset: async () => { throw Object.assign(new Error('uncertain'), { code: 'NOTIFICATION_DELIVERY_UNCONFIRMED' }); } });
+    await service.requestPasswordReset({ email: 'a@example.com' });
+    await service.drain();
+    expect(tokens.map(({ used }) => used)).toEqual([false, false]);
+  });
+
+  it('drains only after a background delivery and settlement finish', async () => {
+    const tokens = [];
+    const { database } = recordingDatabase({ users: { id: 'u1', email_verified: true }, tokens });
+    let finish;
+    const service = createAuthService(database, { ...options, sendPasswordReset: () => new Promise((resolve) => { finish = resolve; }) });
+    await service.requestPasswordReset({ email: 'a@example.com' });
+    await tick();
+    let drained = false;
+    const draining = service.drain().then(() => { drained = true; });
+    await tick();
+    expect(drained).toBe(false);
+    finish();
+    await draining;
+    expect(drained).toBe(true);
+  });
 
   it('marks both failed links used and keeps the previous delivered link usable', async () => {
     const { issue, reset, tokens } = deliveryFixture();
@@ -451,7 +494,7 @@ describe('password reset routes (#109)', () => {
 
     expect(first.status).toBe(202);
     expect(second.body).toEqual(first.body);
-    expect(requestPasswordReset).toHaveBeenNthCalledWith(1, { email: 'a@example.com' });
+    expect(requestPasswordReset).toHaveBeenNthCalledWith(1, { email: 'a@example.com' }, { requestId: expect.any(String) });
     expect(JSON.stringify(first.body)).not.toMatch(/userId|token|exist/i);
     expect(first.headers['cache-control']).toBe('no-store');
   });

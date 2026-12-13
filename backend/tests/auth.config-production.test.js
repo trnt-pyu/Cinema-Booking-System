@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { assertPasswordConfigForProduction, assertUserJwtSecretForProduction, isPasswordPepperConfigured } from '../src/config/auth.js';
+import { assertPasswordConfigForProduction, assertUserJwtSecretForProduction, assertVerificationPepperForProduction, isPasswordPepperConfigured } from '../src/config/auth.js';
 
 describe('assertUserJwtSecretForProduction', () => {
   it('rejects a missing or short secret in production', () => {
@@ -76,5 +76,24 @@ describe('password config (#158, Role D modes)', () => {
     expect(bad.status).toBe(1);
     expect(bad.stderr).toMatch(/AUTH_PASSWORD_PEPPER/);
     expect(run({ AUTH_PASSWORD_HASH_READ: 'dual', AUTH_PASSWORD_PEPPER: 'replace-with-a-separate-random-pepper-of-32-bytes-or-more' }).stderr).toMatch(/placeholder/);
+  });
+});
+
+describe('OTP/reset pepper is separate and fail-closed in production (#158)', () => {
+  const base = { NODE_ENV: 'production', AUTH_JWT_SECRET: 'j'.repeat(32), AUTH_VERIFICATION_PEPPER: 'v'.repeat(32) };
+  it('accepts a distinct 32-byte pepper and ignores non-production', () => {
+    expect(() => assertVerificationPepperForProduction(base)).not.toThrow();
+    expect(() => assertVerificationPepperForProduction({ NODE_ENV: 'development' })).not.toThrow();
+  });
+  it.each([
+    ['missing', { AUTH_VERIFICATION_PEPPER: undefined }],
+    ['empty', { AUTH_VERIFICATION_PEPPER: '' }],
+    ['short', { AUTH_VERIFICATION_PEPPER: 'v'.repeat(31) }],
+    ['placeholder', { AUTH_VERIFICATION_PEPPER: 'replace-with-a-separate-random-pepper-of-32-bytes-or-more' }],
+    ['same as the JWT secret', { AUTH_VERIFICATION_PEPPER: 'j'.repeat(32) }],
+    ['same as the password pepper', { AUTH_PASSWORD_PEPPER: 'v'.repeat(32) }],
+    ['same as the ticket secret', { TICKET_LOOKUP_SECRET: 'v'.repeat(32) }],
+  ])('refuses to boot with a %s value', (_name, extra) => {
+    expect(() => assertVerificationPepperForProduction({ ...base, ...extra })).toThrow();
   });
 });

@@ -29,9 +29,16 @@ export function assertResponseShape(spec, path, method, status, body) {
   function walk(raw,value,where) {
     const shape=dereference(spec,raw);
     assert.ok(shape,'Missing DTO schema at '+where);
+    if(shape.oneOf||shape.anyOf){
+      const variants=shape.oneOf||shape.anyOf;
+      const matched=variants.filter(v=>{try{walk(v,value,where);return true}catch{return false}}).length;
+      assert.ok(shape.oneOf?matched===1:matched>=1,'DTO union drift at '+where);
+      return;
+    }
+    if(shape.allOf){for(const part of shape.allOf)walk(part,value,where);return}
     const types=Array.isArray(shape.type)?shape.type:[shape.type];
     const isType=type=>type==='null'?value===null:type==='array'?Array.isArray(value):type==='object'?value!==null&&typeof value==='object'&&!Array.isArray(value):type==='integer'?Number.isInteger(value):type==='number'?typeof value==='number'&&Number.isFinite(value):['string','boolean'].includes(type)&&typeof value===type;
-    assert.ok(types.some(isType),'DTO type drift at '+where);
+    if(shape.type!==undefined)assert.ok(types.some(isType),'DTO type drift at '+where);
     if(Object.hasOwn(shape,'const'))assert.ok(value===shape.const,'DTO const drift at '+where);
     if(shape.enum)assert.ok(shape.enum.includes(value),'DTO enum drift at '+where);
     if(value===null)return;
@@ -75,6 +82,11 @@ export function checkSpec(text,contracts=notificationContracts){
       if(!methods.has(method))continue;
       const key=method.toUpperCase()+' '+path;assert.ok(!operations.has(key));operations.add(key);
       assert.ok(op.responses&&Object.keys(op.responses).length,key+' lacks responses');
+      for(const [status,raw] of Object.entries(op.responses)){
+        if(!/^[245]\d{2}$/.test(status)||['204','205'].includes(status))continue;
+        const response=dereference(spec,raw);
+        assert.ok(response.content?.['application/json']?.schema,key+' '+status+' lacks a JSON response schema');
+      }
       const parameters=[...(item.parameters||[]),...(op.parameters||[])].map(p=>p.$ref?spec.components.parameters[p.$ref.split('/').at(-1)]:p);
       for(const [,name] of path.matchAll(/\{([^}]+)\}/g))assert.ok(parameters.some(p=>p?.in==='path'&&p.name===name&&p.required===true),key+' missing path parameter '+name);
     }

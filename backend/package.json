@@ -11,13 +11,13 @@
     "start": "node src/server.js",
     "dev:payment": "node --watch src/payment-server.js",
     "start:payment": "node src/payment-server.js",
-    "lint": "eslint .",
+    "lint": "node scripts/lint.mjs",
     "test": "vitest run",
     "test:ci": "vitest run && npm run test:d11",
     "test:d11": "node --test tests/d11-delivery.native.mjs",
     "test:d11:integration": "node --test tests/integration/d11-delivery-check.mjs",
     "test:coverage": "vitest run --coverage --coverage.provider=v8 --coverage.include=\"src/**/*.js\" --coverage.exclude=\"src/server.js\"",
-    "test:integration": "node --test --test-concurrency=1 tests/integration/booking.constraints-check.mjs tests/integration/booking.hold-check.mjs tests/integration/booking.seats-check.mjs tests/integration/booking.creation-check.mjs tests/integration/booking.history-check.mjs tests/integration/cancellation.intent-check.mjs tests/integration/booking.cancellation-check.mjs tests/integration/ticket.db-check.mjs tests/integration/ticket.issuance-check.mjs tests/integration/showtime.concurrency-check.mjs tests/integration/movie.filter-check.mjs tests/integration/seat-map.api-check.mjs tests/integration/auth.db-check.mjs tests/integration/auth.rollback-check.mjs tests/integration/auth.verify-attempts-check.mjs tests/integration/auth.password-upgrade-check.mjs tests/integration/auth.password-runtime-check.mjs tests/integration/auth.reset-check.mjs tests/integration/auth.security-check.mjs tests/integration/cinema.db-check.mjs tests/integration/a07.rbac-check.mjs tests/integration/a07.scope-check.mjs tests/integration/a07-d07.combined-check.mjs tests/integration/a08.security-check.mjs tests/integration/ticket.checkin-check.mjs tests/integration/payment.confirmation-check.mjs tests/integration/payment.process-check.mjs tests/integration/d09-replay-check.mjs tests/integration/s03.core-flow-check.mjs tests/integration/s05.idor-check.mjs tests/integration/b10.catalog-report-check.mjs",
+    "test:integration": "node --test --test-concurrency=1 tests/integration/booking.constraints-check.mjs tests/integration/booking.hold-check.mjs tests/integration/booking.seats-check.mjs tests/integration/booking.creation-check.mjs tests/integration/booking.history-check.mjs tests/integration/cancellation.intent-check.mjs tests/integration/booking.cancellation-check.mjs tests/integration/ticket.db-check.mjs tests/integration/ticket.issuance-check.mjs tests/integration/showtime.concurrency-check.mjs tests/integration/movie.filter-check.mjs tests/integration/seat-map.api-check.mjs tests/integration/auth.db-check.mjs tests/integration/auth.rollback-check.mjs tests/integration/auth.verify-attempts-check.mjs tests/integration/auth.password-upgrade-check.mjs tests/integration/auth.password-runtime-check.mjs tests/integration/auth.notification-caller-check.mjs tests/integration/auth.reset-check.mjs tests/integration/auth.security-check.mjs tests/integration/cinema.db-check.mjs tests/integration/a07.rbac-check.mjs tests/integration/a07.scope-check.mjs tests/integration/a07-d07.combined-check.mjs tests/integration/a08.security-check.mjs tests/integration/ticket.checkin-check.mjs tests/integration/payment.confirmation-check.mjs tests/integration/payment.process-check.mjs tests/integration/d09-replay-check.mjs tests/integration/s03.core-flow-check.mjs tests/integration/s05.idor-check.mjs tests/integration/b10.catalog-report-check.mjs",
     "test:d06:integration": "node --test tests/integration/ticket.lookup-check.mjs",
     "db:migrate": "knex migrate:latest --knexfile knexfile.cjs",
     "db:rollback": "knex migrate:rollback --knexfile knexfile.cjs",
@@ -31,12 +31,12 @@
     "openapi:lint:generated": "redocly lint ci-logs/d13-openapi.json --config ../redocly.yaml",
     "openapi:inventory": "node scripts/d13-route-inventory.mjs",
     "db:seed:catalog": "node scripts/d13-seed-catalog.mjs",
-    "openapi:check-drift": "npm run openapi:generate && node scripts/d13-openapi-drift.mjs"
+    "openapi:check-drift": "npm run openapi:generate && node scripts/d13-openapi-drift.mjs",
+    "openapi:update": "npm run openapi:generate && node scripts/d13-openapi-drift.mjs --update"
   },
   "dependencies": {
-    "@asteasolutions/zod-to-openapi": "8.5.0",
     "bcrypt": "^6.0.0",
-    "compression": "1.8.2",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dotenv": "^17.0.0",
     "express": "^5.0.0",
@@ -49,15 +49,17 @@
     "pino": "10.4.0",
     "pino-http": "11.0.0",
     "qrcode": "^1.5.4",
-    "swagger-ui-express": "5.0.1",
-    "zod": "^4.0.0"
+    "zod": "^4.0.0",
+    "@asteasolutions/zod-to-openapi": "8.5.0",
+    "compression": "1.8.2",
+    "swagger-ui-express": "5.0.1"
   },
   "devDependencies": {
-    "@redocly/cli": "2.91.0",
     "@vitest/coverage-v8": "^4.1.12",
     "eslint": "^9.0.0",
     "js-yaml": "4.3.2",
     "supertest": "^7.0.0",
-    "vitest": "^4.0.0"
+    "vitest": "^4.0.0",
+    "@redocly/cli": "2.91.0"
   }
 }

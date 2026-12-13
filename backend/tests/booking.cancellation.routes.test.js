@@ -63,7 +63,7 @@ describe('C-10 cancellation route', () => {
 
   it('maps ownership and terminal refund errors', async () => {
     processor.mockRejectedValueOnce(
-      new BookingError(403, 'INVALID_BOOKING_ACCESS', 'Không có quyền hủy booking này.'),
+      new BookingError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy booking.'),
     );
     const forbidden = await request(app)
       .post(`/api/v1/bookings/${bookingId}/cancel`)
@@ -71,8 +71,8 @@ describe('C-10 cancellation route', () => {
         lookupId: '22222222-2222-4222-8222-222222222222',
         code: '123456',
       });
-    expect(forbidden.status).toBe(403);
-    expect(forbidden.body.error.code).toBe('INVALID_BOOKING_ACCESS');
+    expect(forbidden.status).toBe(404);
+    expect(forbidden.body.error.code).toBe('BOOKING_NOT_FOUND');
 
     processor.mockRejectedValueOnce(
       new BookingError(422, 'REFUND_FAILED', 'Hoàn tiền bị từ chối dứt khoát.'),

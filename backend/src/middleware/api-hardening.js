@@ -1,5 +1,7 @@
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { normalizePath } from '../utils/normalize-path.js';
+import { BoundedRateStore, RateStoreCapacityError } from './bounded-rate-store.js';
+export { BoundedRateStore } from './bounded-rate-store.js';
 
 // One exact browser origin, matching Role A's cookie/CSRF contract.
 export function trustedOrigin(env = process.env) {
@@ -23,33 +25,6 @@ function sendRateLimitError(res, status, { code, message }) {
 
 // Per-key fixed windows. Refuse new keys on saturation instead of evicting active counters.
 // No shared storage or timer; a deployment with multiple replicas needs a reviewed shared store.
-class CapacityExceeded extends Error {}
-export class BoundedRateStore {
-  constructor({maxKeys,now}) {
-    this.maxKeys=maxKeys;this.now=now;this.buckets=new Map();this.lastSweep=-Infinity;
-    this.localKeys=true;
-  }
-  init({windowMs}) { this.windowMs=windowMs; }
-  increment(key) {
-    const time=this.now();
-    if(!Number.isFinite(time))throw new Error('Invalid rate limit clock');
-    if(time-this.lastSweep>=Math.min(this.windowMs,1000)){
-      for(const [name,bucket] of this.buckets)if(bucket.until<=time)this.buckets.delete(name);
-      this.lastSweep=time;
-    }
-    let bucket=this.buckets.get(key);
-    if(bucket&&bucket.until<=time){this.buckets.delete(key);bucket=undefined}
-    if(!bucket){
-      if(this.buckets.size>=this.maxKeys)throw new CapacityExceeded();
-      bucket={count:0,until:time+this.windowMs};this.buckets.set(key,bucket);
-    }
-    bucket.count++;
-    return {totalHits:bucket.count,resetTime:new Date(bucket.until)};
-  }
-  decrement(key){const bucket=this.buckets.get(key);if(bucket&&bucket.count>0)bucket.count--}
-  resetKey(key){this.buckets.delete(key)}
-  resetAll(){this.buckets.clear();this.lastSweep=-Infinity}
-}
 export function createRateLimiter({limit,windowMs,maxKeys=10000,now=Date.now,handler=sendRateLimitError,key}={}){
   if(![limit,windowMs,maxKeys].every(n=>Number.isSafeInteger(n)&&n>0)||windowMs>2147483647||
     typeof now!=='function'||typeof handler!=='function'||(key!==undefined&&typeof key!=='function'))throw new Error('Invalid rate limit config');
@@ -74,7 +49,7 @@ export function createRateLimiter({limit,windowMs,maxKeys=10000,now=Date.now,han
     },
   });
   return (req,res,next)=>limiter(req,res,error=>{
-    if(!(error instanceof CapacityExceeded))return next(error);
+    if(!(error instanceof RateStoreCapacityError))return next(error);
     res.set('Retry-After','1');res.set('Cache-Control','no-store');
     return handler(res,503,{code:'SERVICE_UNAVAILABLE',message:'Dịch vụ tạm thời quá tải.'});
   });

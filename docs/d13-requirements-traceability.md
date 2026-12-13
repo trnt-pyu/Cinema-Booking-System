@@ -1,6 +1,6 @@
 # D13 — requirements traceability and acceptance register (#160)
 
-Source: all six images in Project Requirements.zip, sections 1–4. Scope is D13 technical compliance, not overall course grade. Independent verified baseline: #169 `c0d188a`, 17/17 checks including CodeQL and 6/6 workflows. #161 `cea7fd2` has separate integrated evidence; it is not merged into this branch. New edits require their own fresh checks.
+Source: all six images in Project Requirements.zip, sections 1–4. Scope is D13 technical compliance, not overall course grade. Historical baseline #169 `c0d188a` passed 17/17 checks. Current candidate merges main `b63ed9a` (reviewed #161); new checks must be verified on its exact HEAD. The earlier milestone table below is historical, not current acceptance.
 
 ## Traceability by original requirement
 
@@ -51,3 +51,7 @@ This is a transparent engineering completion estimate, not a course grade or tim
 | 20 | Independent D13 review and merge main | 0 | #169 stays draft, no review request yet |
 
 Total: 13.0/20 = 65% (baseline rubric after additions, pending their CI). All three issue acceptance gates remain incomplete as end-to-end gates. D13's technical scope can be completed before B11/D10 final measured coverage, E2E or cloud, provided the scope is acknowledged in review; those release requirements themselves are not waived. Do not close #160 until reviewed final candidate is merged.
+
+## Finalization candidate
+
+Implementation now includes shared A16 schema registry and internal Payment/Notification body bindings, generated response envelopes and explicit wire adapters, single bounded store, pinned Node24 artifact action, default root bootstrap with actual restricted logins and idempotent seed, and actual Compose smoke. Current check results and revised 20-milestone score will be recorded on PR #169 / issue #160 after exact HEAD verification. No automatic review or merge; no production rollout or owner scope waiver.

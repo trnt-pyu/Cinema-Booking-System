@@ -6,7 +6,7 @@ import {
 } from './payment.service.js';
 import { logModuleError, outboundRequestIdHeaders } from '../../config/security-logger.js';
 
-const processPaymentSchema = z.object({
+export const processPaymentSchema = z.object({
   bookingId: z.uuid(),
   paymentMethod: z.literal('simulator_card'),
   simulateOutcome: z.enum(['succeeded', 'failed']).default('succeeded'),
@@ -33,7 +33,7 @@ function handleError(req, res, error) {
       PAYMENT_IN_PROGRESS: 'Giao dịch thanh toán đang được xử lý.',
       PAYMENT_ALREADY_PROCESSED: 'Booking đã có giao dịch thanh toán.',
       PAYMENT_METHOD_UNSUPPORTED: 'Phương thức thanh toán không được hỗ trợ.',
-      BOOKING_FORBIDDEN: 'Bạn không sở hữu booking này.',
+      BOOKING_NOT_FOUND: 'Không tìm thấy booking.',
     };
     return sendError(
       res,

@@ -75,3 +75,32 @@ export function renderCancellation({ email, referenceCode, movieTitle, refundAmo
   const lines = [`Mã đặt chỗ: ${ref}`, `Phim: ${movie}`, `Số tiền hoàn: ${amount}`, `Thời điểm hủy: ${date} (giờ Việt Nam)`];
   return { to, subject: `Xác nhận hủy vé – ${ref}`, text: lines.join('\n'), html: `<h2>Xác nhận hủy vé</h2>${lines.map(x=>`<p>${escapeHtml(x)}</p>`).join('')}`, attachments: [] };
 }
+
+// Auth owns token generation and redemption; Notification only renders.
+export function validResetToken(value){
+  return typeof value==='string'&&/^[A-Za-z0-9_-]{43}$/.test(value)&&
+    Buffer.from(value,'base64url').length===32&&Buffer.from(value,'base64url').toString('base64url')===value;
+}
+export function readResetOrigin(value,{production=false}={}){
+  if(value===undefined||value==='')return undefined;
+  let url;
+  try{url=new URL(value)}catch{throw new Error('Invalid Notification frontend origin')}
+  if(url.username||url.password||url.pathname!=='/'||url.search||url.hash||
+    !(url.protocol==='https:'||(!production&&url.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(url.hostname))))
+    throw new Error('Invalid Notification frontend origin');
+  return url.origin;
+}
+export function renderPasswordReset({email,resetToken,expiresAt},resetOrigin){
+  const to=singleEmail(email),expiry=time(expiresAt);
+  if(!validResetToken(resetToken)||!resetOrigin||readResetOrigin(resetOrigin)!==resetOrigin)throw bad();
+  const link=resetOrigin+'/reset-password#token='+resetToken;
+  const caution='Liên kết chỉ dùng được một lần. Nếu không yêu cầu, hãy bỏ qua email này.';
+  return {to,subject:'Đặt lại mật khẩu – Cinema Booking',
+    text:'Mở liên kết sau để đặt mật khẩu mới:\n'+link+'\nHết hạn: '+expiry+' (giờ Việt Nam). '+caution,
+    html:'<p>Mở <a href="'+escapeHtml(link)+'">liên kết đặt lại mật khẩu</a>.</p><p>Hết hạn: '+escapeHtml(expiry)+' (giờ Việt Nam). '+escapeHtml(caution)+'</p>',attachments:[]};
+}
+export function renderAccountExists({email}){
+  const to=singleEmail(email);
+  const text='Có người vừa đăng ký Cinema Booking bằng email này, nhưng email đã có tài khoản. Nếu là bạn, hãy đăng nhập bằng mật khẩu hiện tại. Nếu không phải bạn, hãy bỏ qua email này; tài khoản và mật khẩu không bị thay đổi.';
+  return {to,subject:'Email này đã có tài khoản – Cinema Booking',text,html:'<p>'+escapeHtml(text)+'</p>',attachments:[]};
+}
