@@ -163,6 +163,26 @@ paths:
         "403": { description: Không có quyền quản trị }
         "409": { description: Email đã tồn tại }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+  /api/v1/admin/users/{id}/resend-verification:
+    post:
+      summary: Gửi lại mã xác thực email cho tài khoản đặc quyền (Staff/Manager/Admin) chưa xác thực (Admin)
+      description: >-
+        Đăng ký công khai không bao giờ chạm tài khoản đặc quyền, nên đây là đường phục hồi duy nhất khi mã đầu tiên mất hoặc
+        gửi lỗi. Mã được lưu và commit trước, chỉ gửi qua Notification sau commit; token ID là event ID. Mã cũ chưa dùng bị vô
+        hiệu. Hạn mức 3 mã mỗi 15 phút mỗi tài khoản. Không bao giờ trả mã hay token.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "202": { description: Mã mới đã được lưu và gửi; trả về thời điểm hết hạn thực tế }
+        "400": { description: id không phải UUID }
+        "401": { description: Token không hợp lệ }
+        "403": { description: Không phải Admin }
+        "404": { description: Không có tài khoản đặc quyền chưa xác thực với id này (khách hàng, đã xác thực hoặc không tồn tại) }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
   /api/v1/admin/users/{id}:
     put:
       summary: Cập nhật vai trò và phân công; đổi role thu hồi refresh sessions (Admin)

@@ -157,6 +157,7 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
 | `PUT`    | `/api/v1/admin/users/:id`         | Admin                  | Thay thế vai trò và danh sách rạp của tài khoản hiện có |
 | `POST`   | `/api/v1/admin/users`             | Admin                  | Tạo tài khoản Staff, phân công rạp và gửi OTP xác thực email |
 | `PATCH`  | `/api/v1/admin/users/:id`         | Admin                  | Cập nhật một phần vai trò hoặc danh sách rạp |
+| `POST`   | `/api/v1/admin/users/:id/resend-verification` | Admin       | Gửi lại mã xác thực cho tài khoản Staff/Manager/Admin chưa xác thực (3 mã/15 phút) |
 | `GET`    | `/api/v1/cinemas`                 | Public                 | Lấy danh sách cụm rạp (phân trang `page`, `limit`, tìm kiếm `q`) |
 | `POST`   | `/api/v1/cinemas`                 | Admin                  | Thêm mới cụm rạp                                              |
 | `GET`    | `/api/v1/cinemas/:id`             | Public                 | Chi tiết cụm rạp                                              |
@@ -170,7 +171,7 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
 | `GET`    | `/api/v1/rooms/:roomId/seats`     | Public                 | Lấy sơ đồ cấu hình ghế của phòng                              |
 | `PUT`/`POST` | `/api/v1/rooms/:roomId/seats` | Admin                  | Thay thế ma trận ghế (`standard`, `vip`, `couple`); chặn khi phòng đã có lịch chiếu |
 
-`POST /api/v1/admin/users` nhận `{ "email", "password", "cinemaIds" }` để tạo Staff. Admin đặt mật khẩu ban đầu và phải chuyển riêng cho nhân viên qua kênh an toàn; hệ thống gửi mã OTP đến email nhân viên, tài khoản chỉ đăng nhập được sau khi xác thực. Email trùng trả `409`; email không gửi được trả `503` và không lưu tài khoản. Danh sách `cinemaIds` có thể rỗng và chỉ chứa rạp hợp lệ. Endpoint này chỉ tạo Staff; tài khoản Manager được cấp bằng cách đổi role qua `PATCH /api/v1/admin/users/:id`.
+`POST /api/v1/admin/users` nhận `{ "email", "password", "cinemaIds" }` để tạo Staff. Admin đặt mật khẩu ban đầu và phải chuyển riêng cho nhân viên qua kênh an toàn; hệ thống gửi mã OTP đến email nhân viên, tài khoản chỉ đăng nhập được sau khi xác thực. Email trùng trả `409`. Mã OTP được lưu và commit trước, chỉ gửi sau commit (token ID là event ID Notification). Gửi lỗi *đã biết là chưa gửi* trả `503` và không để lại tài khoản; kết quả *chưa xác nhận* (`NOTIFICATION_DELIVERY_UNCONFIRMED`) trả `503` nhưng giữ tài khoản và mã, vì mã có thể đã tới; dùng `POST /api/v1/admin/users/:id/resend-verification` (`202`, `404` nếu không phải tài khoản đặc quyền chưa xác thực, `429` sau 3 mã/15 phút) để cấp mã mới. Không gửi lại tự động. Danh sách `cinemaIds` có thể rỗng và chỉ chứa rạp hợp lệ. Endpoint này chỉ tạo Staff; tài khoản Manager được cấp bằng cách đổi role qua `PATCH /api/v1/admin/users/:id`.
 
 Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đối ứng trong cùng payload; hai ghế phải liên kết hai chiều trong cùng phòng. Contract không yêu cầu hai ghế cùng hàng hoặc liền kề. Ghế thường/VIP không có `couplePairId`. Các ghế cũ chưa được ghép cần cấu hình lại trước khi hỗ trợ đặt ghế đôi.
 

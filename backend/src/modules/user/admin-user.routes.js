@@ -46,6 +46,25 @@ adminUserRouter.post('/admin/users', async (req, res) => {
   return res.status(201).json({ data: { userId: result.userId, email: parsed.data.email, role: 'staff', emailVerified: false } });
 });
 
+// Admin-only: re-send the verification code of an unverified Staff/Manager/Admin account (public sign-up cannot).
+adminUserRouter.post('/admin/users/:id/resend-verification', async (req, res) => {
+  if (!userIdSchema.safeParse(req.params.id).success) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu không hợp lệ.', details: [{ field: 'id', message: 'UUID không hợp lệ.' }] } });
+  }
+  const result = await databaseOperation(() => getAuthService(req).resendStaffVerification({ userId: req.params.id.toLowerCase() }));
+  if (result.error === 'RATE_LIMITED') {
+    res.set('Retry-After', '900');
+    return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Đã gửi quá nhiều mã, vui lòng thử lại sau.', details: null } });
+  }
+  if (result.error) {
+    const status = result.error === 'NOT_FOUND' ? 404 : 503;
+    const message = result.error === 'NOT_FOUND' ? 'Không có tài khoản đặc quyền nào đang chờ xác thực email.'
+      : result.error === 'AUTH_NOT_CONFIGURED' ? 'Authentication service is not configured' : 'Không thể gửi email xác thực.';
+    return res.status(status).json({ error: { code: result.error, message, details: null } });
+  }
+  return res.status(202).json({ data: { accepted: true, expiresAt: result.expiresAt } });
+});
+
 adminUserRouter.route('/admin/users/:id').put(updateUser).patch(updateUser);
 async function updateUser(req, res) {
   const parsed = (req.method === 'PATCH' ? patchSchema : updateSchema).safeParse(req.body);

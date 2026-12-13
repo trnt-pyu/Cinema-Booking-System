@@ -15,10 +15,30 @@ const PASSWORD_RESET_EMAIL_WINDOW_MS = 60 * 60 * 1000;
 const VERIFICATION_EMAIL_LIMIT = 3;
 
 class NotificationUnavailableError extends Error {
-  constructor(cause) {
+  constructor(cause, { unconfirmed = false } = {}) {
     super('Verification code sender is not configured or unavailable', { cause });
     this.code = 'NOTIFICATION_UNAVAILABLE';
+    this.unconfirmed = unconfirmed;
   }
+}
+
+// Notification REST: only NOTIFICATION_DELIVERY_UNCONFIRMED means the mail may have left. Every other failure (4xx,
+// invalid local input, legacy SMTP error) is a known non-delivery, so the code/token it carried can be voided.
+// An unconfirmed outcome is never retried or voided: the receiver keeps the event, and the user may request a new code.
+const deliveryUnconfirmed = (error) => error?.code === 'NOTIFICATION_DELIVERY_UNCONFIRMED';
+
+// Compensation after a known non-delivery must never mask the original delivery error.
+async function bestEffort(operation) {
+  try { await operation(); } catch { /* the account/token stays; the user can request a new code */ }
+}
+
+// Deterministic UUIDv4-shaped ID, so a repeated slot maps to the same Notification event and the receiver dedupes it.
+function stableEventId(pepper, label) {
+  const bytes = crypto.createHmac('sha256', pepper).update(label).digest().subarray(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function hashToken(token) {
@@ -77,6 +97,15 @@ export function createAuthService(database, options = {}) {
   const sendVerificationCode = options.sendVerificationCode;
   const sendAccountExistsNotice = options.sendAccountExistsNotice;
   const sendPasswordReset = options.sendPasswordReset;
+  // Deliveries still in flight (post-commit sends, background reset mail). Shutdown awaits them through drain().
+  const pending = new Set();
+  const track = (promise) => {
+    const tracked = Promise.resolve(promise);
+    pending.add(tracked);
+    const done = () => pending.delete(tracked);
+    tracked.then(done, done);
+    return tracked;
+  };
 
   if (!database) {
     return {
@@ -88,6 +117,8 @@ export function createAuthService(database, options = {}) {
       async logout() { return unavailable(); },
       async requestPasswordReset() { return unavailable(); },
       async resetPassword() { return unavailable(); },
+      async resendStaffVerification() { return unavailable(); },
+      async drain() {},
     };
   }
 
@@ -122,7 +153,9 @@ export function createAuthService(database, options = {}) {
     }
   }
 
-  async function deliverVerificationCode(trx, userId, email, issuedAt, previousTokens = []) {
+  // Persist a new code inside the caller's transaction and return what to send. Nothing is mailed here: SMTP/REST latency
+  // must never hold the row lock, and a code must be committed before it can be mailed (its token ID is the event ID).
+  async function issueVerificationCode(trx, userId, email, issuedAt, previousTokens = []) {
     let code;
     let codeHash;
     do {
@@ -130,31 +163,63 @@ export function createAuthService(database, options = {}) {
       codeHash = hashVerificationCode(code, getVerificationPepper());
     } while (previousTokens.some((token) => token.code_hash === codeHash));
 
-    await trx('email_verification_tokens').insert({
+    const expiresAt = new Date(issuedAt + VERIFICATION_CODE_TTL_MS);
+    const [token] = await trx('email_verification_tokens').insert({
       user_id: userId,
       code_hash: codeHash,
       created_at: new Date(issuedAt),
-      expires_at: new Date(issuedAt + VERIFICATION_CODE_TTL_MS),
+      expires_at: expiresAt,
+    }).returning('id');
+    return { userId, tokenId: token.id, email, code, expiresAt };
+  }
+
+  // #110: an outage that is known to have sent nothing must leave an existing unverified account exactly as it was. Under the
+  // user lock, and only while this code is still the newest live one (nothing has superseded it), put back the previous
+  // password hash (compare-and-set), the codes that the replacement retired, and remove the never-sent code.
+  async function undoExistingAccountReplacement(delivery) {
+    const { newPasswordHash, previousPasswordHash, previousUpdatedAt, retiredTokenIds } = delivery.restore;
+    await database.transaction(async (trx) => {
+      await trx('users').where({ id: delivery.userId }).forUpdate().first('id');
+      const live = await trx('email_verification_tokens').where({ id: delivery.tokenId, used: false }).first('id');
+      if (!live) return;
+      const restored = await trx('users')
+        .where({ id: delivery.userId, password_hash: newPasswordHash })
+        .update({ password_hash: previousPasswordHash, updated_at: previousUpdatedAt });
+      if (restored !== 1) {
+        await trx('email_verification_tokens').where({ id: delivery.tokenId }).update({ used: true });
+        return;
+      }
+      await trx('email_verification_tokens').where({ id: delivery.tokenId }).delete();
+      if (retiredTokenIds.length) await trx('email_verification_tokens').whereIn('id', retiredTokenIds).update({ used: false });
     });
+  }
+
+  // After commit. A known failure voids the committed code; an unconfirmed one leaves it live (it may have been delivered).
+  async function dispatchVerificationCode(delivery) {
     try {
-      await sendVerificationCode({ email, code });
+      await track(sendVerificationCode({ email: delivery.email, code: delivery.code, expiresAt: delivery.expiresAt, eventId: delivery.tokenId }));
     } catch (error) {
       options.onDeliveryFailure?.(error);
-      throw new NotificationUnavailableError(error);
+      const unconfirmed = deliveryUnconfirmed(error);
+      if (!unconfirmed) {
+        await bestEffort(() => (delivery.restore ? undoExistingAccountReplacement(delivery) : database('email_verification_tokens').where({ id: delivery.tokenId, used: false }).update({ used: true })));
+      }
+      throw new NotificationUnavailableError(error, { unconfirmed });
     }
   }
 
-  // At most VERIFICATION_EMAIL_LIMIT account-exists notices per recipient per code lifetime, so register cannot mail-bomb a victim.
-  // shortcut: in-memory per process, resets on restart and is not shared across instances; move to a table when Core runs more than one instance.
+  // At most VERIFICATION_EMAIL_LIMIT account-exists notices per recipient per fixed code-lifetime window, so register cannot mail-bomb a victim.
+  // shortcut: fixed window, so up to twice the limit can pass across a window boundary.
+  // The event ID of each slot is stable (HMAC of recipient, window, slot), so a restart or a second instance that picks the
+  // same slot sends the same event and the receiver dedupes it: the quota holds without shared state. Slots are not merged.
   const noticeLog = new Map();
   function takeNoticeSlot(email, now = Date.now()) {
-    for (const [key, times] of noticeLog) {
-      if (times.every((time) => now - time >= VERIFICATION_CODE_TTL_MS)) noticeLog.delete(key);
-    }
-    const recent = (noticeLog.get(email) || []).filter((time) => now - time < VERIFICATION_CODE_TTL_MS);
-    if (recent.length >= VERIFICATION_EMAIL_LIMIT) return false;
-    noticeLog.set(email, [...recent, now]);
-    return true;
+    const window = Math.floor(now / VERIFICATION_CODE_TTL_MS);
+    for (const [key, entry] of noticeLog) if (entry.window !== window) noticeLog.delete(key);
+    const used = noticeLog.get(email)?.used ?? 0;
+    if (used >= VERIFICATION_EMAIL_LIMIT) return null;
+    noticeLog.set(email, { window, used: used + 1 });
+    return stableEventId(getVerificationPepper(), `account-exists:v1:${email}:${window}:${used}`);
   }
 
   // Settle delivery under the same user lock as issuance and redemption.
@@ -177,9 +242,10 @@ export function createAuthService(database, options = {}) {
   // Serialize replacements and verification on the user row before touching tokens.
   async function answerExistingAccount({ email, passwordHash }) {
     let sendNotice = false;
+    let delivery = null;
     try {
       await database.transaction(async (trx) => {
-        const user = await trx('users').where({ email }).forUpdate().first('id', 'email_verified', 'role');
+        const user = await trx('users').where({ email }).forUpdate().first('id', 'email_verified', 'role', 'password_hash', 'updated_at');
         if (!user) return;
         if (user.email_verified) {
           sendNotice = true; // sent after the row lock is released, so SMTP latency never holds it
@@ -202,16 +268,24 @@ export function createAuthService(database, options = {}) {
         const invalidated = await trx('email_verification_tokens')
           .where({ user_id: user.id, used: false })
           .update({ used: true })
-          .returning('code_hash');
-        await deliverVerificationCode(trx, user.id, email, issuedAt, [...recentTokens, ...invalidated]);
+          .returning(['id', 'code_hash']);
+        delivery = await issueVerificationCode(trx, user.id, email, issuedAt, [...recentTokens, ...invalidated]);
+        delivery.restore = {
+          newPasswordHash: passwordHash,
+          previousPasswordHash: user.password_hash,
+          previousUpdatedAt: user.updated_at,
+          retiredTokenIds: invalidated.map((token) => token.id).filter(Boolean),
+        };
       });
+      if (delivery) await dispatchVerificationCode(delivery);
     } catch (error) {
       if (error?.code === 'NOTIFICATION_UNAVAILABLE') return { error: 'NOTIFICATION_UNAVAILABLE' };
       throw error;
     }
-    if (sendNotice && takeNoticeSlot(email)) {
+    const noticeEventId = sendNotice ? takeNoticeSlot(email) : null;
+    if (noticeEventId) {
       try {
-        await sendAccountExistsNotice?.({ email });
+        await track(sendAccountExistsNotice?.({ email, eventId: noticeEventId }));
       } catch (error) {
         options.onDeliveryFailure?.(error);
         return { error: 'NOTIFICATION_UNAVAILABLE' };
@@ -224,7 +298,7 @@ export function createAuthService(database, options = {}) {
     if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
     const passwordHash = await passwords().hash(password);
     try {
-      return await database.transaction(async (trx) => {
+      const delivery = await database.transaction(async (trx) => {
         const [user] = await trx('users').insert({
           email,
           password_hash: passwordHash,
@@ -240,10 +314,19 @@ export function createAuthService(database, options = {}) {
           }
           await trx('staff_assignments').insert(cinemaIds.map((cinemaId) => ({ user_id: user.id, cinema_id: cinemaId, role })));
         }
-        const issuedAt = Date.now();
-        await deliverVerificationCode(trx, user.id, email, issuedAt);
-        return { userId: user.id };
+        return issueVerificationCode(trx, user.id, email, Date.now());
       });
+      try {
+        await dispatchVerificationCode(delivery);
+      } catch (error) {
+        // A known non-delivery leaves no half-created account (the same outcome the old in-transaction send had), so the
+        // email can be registered again. An unconfirmed one keeps the account: the code may have arrived.
+        if (!error.unconfirmed) {
+          await bestEffort(() => database('users').where({ id: delivery.userId, email_verified: false }).delete());
+        }
+        throw error;
+      }
+      return { userId: delivery.userId };
     } catch (error) {
       if (error?.code === '23505') {
         return concealExisting ? answerExistingAccount({ email, passwordHash }) : { error: 'CONFLICT' };
@@ -338,9 +421,9 @@ export function createAuthService(database, options = {}) {
     // Always answers { accepted: true } so the caller cannot tell whether the email has an account.
     // Only verified accounts get a link. The email is sent after the answer is decided and its failure is
     // swallowed on purpose: awaiting or reporting it would make existing and unknown emails distinguishable.
-    // Keep the previous link usable until SMTP accepts its replacement.
+    // Keep the previous link usable until the new one is accepted. The token ID is the Notification event ID and the
+    // outcome is settled in the background; drain() lets shutdown wait for it.
     // shortcut: a restart before delivery settles leaves both links eligible until expiry or redemption.
-    // Use a durable delivery queue when delivery must survive restarts (D-11).
     async requestPasswordReset({ email }) {
       // Misconfiguration must look the same for every email, so check it before touching the database.
       if (!sendPasswordReset) return { error: 'NOTIFICATION_UNAVAILABLE' };
@@ -369,20 +452,23 @@ export function createAuthService(database, options = {}) {
           created_at: new Date(issuedAt),
           expires_at: new Date(issuedAt + PASSWORD_RESET_TTL_MS),
         }).returning('id');
-        return { userId: user.id, token: newToken, tokenId: inserted.id };
+        return { userId: user.id, token: newToken, tokenId: inserted.id, expiresAt: new Date(issuedAt + PASSWORD_RESET_TTL_MS) };
       });
       if (issued) {
-        Promise.resolve()
-          .then(() => sendPasswordReset({ email, token: issued.token }))
+        track(Promise.resolve()
+          .then(() => sendPasswordReset({ email, token: issued.token, expiresAt: issued.expiresAt, eventId: issued.tokenId }))
           .then(
             () => settlePasswordResetDelivery(issued, true),
             (error) => {
               // Logged only: the HTTP answer is already decided and must not depend on the account.
               try { options.onPasswordResetDeliveryFailure?.(error); } catch { /* logging must not break settle */ }
+              // Unconfirmed: the link may have been delivered, so neither void it nor retire the previous link; both stay
+              // valid until they expire or one is redeemed (reset invalidates all of them).
+              if (deliveryUnconfirmed(error)) return undefined;
               return settlePasswordResetDelivery(issued, false);
             },
           )
-          .catch(() => {});
+          .catch(() => {}));
       }
       return { accepted: true };
     },
@@ -416,6 +502,43 @@ export function createAuthService(database, options = {}) {
         await trx('refresh_sessions').where({ user_id: row.user_id }).whereNull('revoked_at').update({ revoked_at: new Date() });
         return { passwordReset: true };
       });
+    },
+
+    // Admin-only recovery for an unverified privileged (Staff/Manager/Admin) account: public sign-up can never touch these,
+    // so a lost or failed first code would otherwise strand the account. Same quota and lock order as sign-up: the user
+    // row is locked, the live codes are retired, and the new code is mailed only after it is committed.
+    async resendStaffVerification({ userId }) {
+      if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
+      if (!getVerificationPepper()) return { error: 'AUTH_NOT_CONFIGURED' };
+      const delivery = await database.transaction(async (trx) => {
+        const user = await trx('users').where({ id: userId }).forUpdate().first('id', 'email', 'role', 'email_verified');
+        if (!user || user.role === 'customer' || user.email_verified) return { error: 'NOT_FOUND' };
+        const issuedAt = Date.now();
+        const recentTokens = await trx('email_verification_tokens')
+          .where({ user_id: user.id })
+          .where('created_at', '>', new Date(issuedAt - VERIFICATION_CODE_TTL_MS))
+          .limit(VERIFICATION_EMAIL_LIMIT)
+          .select('code_hash');
+        if (recentTokens.length >= VERIFICATION_EMAIL_LIMIT) return { error: 'RATE_LIMITED' };
+        const invalidated = await trx('email_verification_tokens')
+          .where({ user_id: user.id, used: false })
+          .update({ used: true })
+          .returning('code_hash');
+        return issueVerificationCode(trx, user.id, user.email, issuedAt, [...recentTokens, ...invalidated]);
+      });
+      if (delivery.error) return delivery;
+      try {
+        await dispatchVerificationCode(delivery);
+      } catch (error) {
+        if (error?.code === 'NOTIFICATION_UNAVAILABLE') return { error: 'NOTIFICATION_UNAVAILABLE', unconfirmed: error.unconfirmed };
+        throw error;
+      }
+      return { accepted: true, expiresAt: delivery.expiresAt };
+    },
+
+    // Waits for deliveries still in flight (background reset mail). Called by Core shutdown after HTTP has closed.
+    async drain() {
+      while (pending.size) await Promise.allSettled([...pending]);
     },
 
     async refresh({ refreshToken, userId }) {

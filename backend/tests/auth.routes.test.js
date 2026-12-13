@@ -28,7 +28,7 @@ describe('authentication API contract', () => {
       insert(values) {
         if (table === 'users') return { returning: async () => [{ id: 'user-1' }] };
         tokens.push(values);
-        return Promise.resolve();
+        return { returning: async () => [{ id: 'token-1' }] };
       },
     });
     const database = () => { throw new Error('unexpected query'); };
@@ -52,7 +52,7 @@ describe('authentication API contract', () => {
     const send = async (database) => request(createApp({ database })).post('/api/v1/auth/register')
       .send({ email: 'customer@example.com', password: 'Password1' });
     const fresh = () => {
-      const trx = (table) => ({ insert: () => (table === 'users' ? { returning: async () => [{ id: 'user-1' }] } : Promise.resolve()) });
+      const trx = (table) => ({ insert: () => (table === 'users' ? { returning: async () => [{ id: 'user-1' }] } : { returning: async () => [{ id: 'token-1' }] }) });
       const database = () => { throw new Error('unexpected query'); };
       database.transaction = async (callback) => callback(trx);
       return database;
@@ -72,19 +72,22 @@ describe('authentication API contract', () => {
     expect(sendMail).toHaveBeenCalledTimes(3);
     expect(sendMail.mock.calls[2][0].text).toMatch(/đã có tài khoản/);
   });
-  it.each(['missing', 'failure'])('rolls back registration when SMTP is %s (503 only when unconfigured)', async (scenario) => {
+  it.each(['missing', 'failure'])('compensates registration when SMTP is %s (503 only when unconfigured)', async (scenario) => {
     vi.stubEnv('SMTP_HOST', scenario === 'missing' ? '' : 'smtp.test');
     vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
     vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
     const sendMail = vi.fn().mockRejectedValue(new Error('SMTP unavailable'));
     vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
     const saved = { users: [], email_verification_tokens: [] };
-    const database = () => { throw new Error('unexpected query'); };
+    const database = (table) => ({ where: () => ({
+      update: async (patch) => saved[table].forEach((row) => Object.assign(row, patch)),
+      delete: async () => { saved[table] = []; },
+    }) });
     database.transaction = async (callback) => {
       const pending = { users: [], email_verification_tokens: [] };
       const trx = (table) => ({ insert(values) {
         pending[table].push(values);
-        return table === 'users' ? { returning: async () => [{ id: 'user-1' }] } : Promise.resolve();
+        return { returning: async () => [{ id: table === 'users' ? 'user-1' : 'token-1' }] };
       } });
       const result = await callback(trx);
       saved.users.push(...pending.users);
@@ -95,7 +98,9 @@ describe('authentication API contract', () => {
       .send({ email: 'customer@example.com', password: 'Password1' });
     expect(response.status).toBe(scenario === 'missing' ? 503 : 202);
     if (scenario === 'missing') expect(response.body.error.code).toBe('NOTIFICATION_UNAVAILABLE');
-    expect(saved).toEqual({ users: [], email_verification_tokens: [] });
+    expect(saved.users).toEqual([]);
+    if (scenario === 'failure') expect(saved.email_verification_tokens).toEqual([expect.objectContaining({ used: true })]);
+    else expect(saved.email_verification_tokens).toEqual([]);
     expect(sendMail).toHaveBeenCalledTimes(scenario === 'failure' ? 1 : 0);
   });
 
@@ -111,9 +116,38 @@ describe('authentication API contract', () => {
       .send({ email: 'customer@example.com', password: 'Password1' });
 
     expect(response.status).toBe(202);
-    expect(state.user.password_hash).toBe('original-hash');
-    expect(state.tokens).toEqual(tokens);
+    if (verified) {
+      expect(state.user.password_hash).toBe('original-hash');
+      expect(state.tokens).toEqual(tokens);
+    } else {
+      expect(state.user.password_hash).toMatch(/^scrypt\$/);
+      expect(state.tokens).toHaveLength(2);
+      expect(state.tokens.every((token) => token.used)).toBe(true);
+    }
     expect(sendMail).toHaveBeenCalledOnce();
+  });
+
+  it.each(['success', 'failure'])('uses REST for verification and account notices without SMTP fallback on %s', async (outcome) => {
+    vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
+    vi.stubEnv('SMTP_HOST', 'smtp.test');
+    vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
+    const sendMail = vi.fn();
+    vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
+    const delivery = () => outcome === 'failure' ? Promise.reject(new Error('REST failed')) : Promise.resolve();
+    const notifications = { sendVerificationCode: vi.fn(delivery), sendAccountExistsNotice: vi.fn(delivery), sendPasswordReset: vi.fn(delivery) };
+    const trx = (table) => ({ insert: () => ({ returning: async () => [{ id: table === 'users' ? 'user-1' : 'token-1' }] }) });
+    const fresh = () => ({ where: () => ({ update: async () => {}, delete: async () => {} }) });
+    fresh.transaction = async (callback) => callback(trx);
+    const app = createApp({ database: fresh });
+    app.locals.businessNotifications = notifications;
+    const body = { email: 'customer@example.com', password: 'Password1' };
+    expect((await request(app).post('/api/v1/auth/register').send(body)).status).toBe(202);
+    expect(notifications.sendVerificationCode).toHaveBeenCalledWith(expect.objectContaining({ email: body.email, eventId: 'token-1', expiresAt: expect.any(Date) }));
+    const existing = createApp({ database: duplicateRegistrationDatabase({ id: 'user-1', email_verified: true }).database });
+    existing.locals.businessNotifications = notifications;
+    expect((await request(existing).post('/api/v1/auth/register').send(body)).status).toBe(202);
+    expect(notifications.sendAccountExistsNotice).toHaveBeenCalledWith(expect.objectContaining({ email: body.email, eventId: expect.any(String) }));
+    expect(sendMail).not.toHaveBeenCalled();
   });
 
   it('returns 503 AUTH_NOT_CONFIGURED over HTTP on login and refresh without mutating refresh_sessions when AUTH_JWT_SECRET is missing', async () => {

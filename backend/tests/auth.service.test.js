@@ -18,16 +18,17 @@ function registrationDatabase() {
   const trx = (table) => ({
     insert(values) {
       if (table === 'users') {
-        state.users.push(values);
+        state.users.push({ id: 'user-1', email_verified: false, ...values });
         return { returning: async () => [{ id: 'user-1' }] };
       }
-      state.tokens.push(values);
-      return Promise.resolve([1]);
+      state.tokens.push({ id: 'token-1', used: false, ...values });
+      return { returning: async () => [{ id: 'token-1' }] };
     },
   });
-  const database = () => {
-    throw new Error('unexpected query outside transaction');
-  };
+  const database = (table) => ({ where: (criteria) => ({
+    update: async (patch) => state.tokens.filter((row) => row.id === criteria.id && row.used === criteria.used).forEach((row) => Object.assign(row, patch)),
+    delete: async () => { if (table === 'users') state.users = state.users.filter((row) => row.id !== criteria.id || row.email_verified !== criteria.email_verified); },
+  }) });
   database.transaction = async (callback) => {
     const result = await callback(trx);
     state.committed = true;
@@ -107,7 +108,7 @@ describe('authentication service', () => {
     const service = createAuthService(database, {
       jwtSecret: 'synthetic-test-jwt-secret-not-real-32-bytes',
       verificationCodePepper: 'test-pepper',
-      sendVerificationCode: async (payload) => delivered.push(payload),
+      sendVerificationCode: async (payload) => { expect(state.committed).toBe(true); delivered.push(payload); },
     });
 
     await expect(
@@ -118,6 +119,8 @@ describe('authentication service', () => {
     expect(delivered).toHaveLength(1);
     expect(delivered[0].email).toBe('customer@example.com');
     expect(delivered[0].code).toMatch(/^\d{6}$/);
+    expect(delivered[0].eventId).toBe(state.tokens[0].id);
+    expect(delivered[0].expiresAt.getTime()).toBe(state.tokens[0].created_at.getTime() + 15 * 60 * 1000);
     expect(state.tokens).toHaveLength(1);
     expect(state.tokens[0]).not.toHaveProperty('code');
     expect(state.tokens[0].code_hash).toBe(
@@ -140,7 +143,7 @@ describe('authentication service', () => {
       });
 
       await expect(service.register(input)).resolves.toEqual({ accepted: true });
-      expect(notices).toEqual([{ email: 'customer@example.com' }]);
+      expect(notices).toEqual([{ email: 'customer@example.com', eventId: expect.any(String) }]);
       expect(codes).toHaveLength(0);
       expect(state.tokens).toHaveLength(0);
       expect(state.user.password_hash).toBe('original-hash');
@@ -267,10 +270,12 @@ describe('authentication service', () => {
     });
 
     await expect(service.createStaff({ email: 'staff@example.com', password: 'Password1' })).resolves.toEqual({ error: 'NOTIFICATION_UNAVAILABLE' });
-    expect(state.committed).toBe(false);
+    expect(state.committed).toBe(true);
+    expect(state.tokens[0].used).toBe(true);
+    expect(state.users).toEqual([]);
   });
 
-  it('rolls back a new registration on SMTP failure but still answers 202', async () => {
+  it('compensates a new registration on SMTP failure but still answers 202', async () => {
     const { database, state } = registrationDatabase();
     const service = createAuthService(database, {
       jwtSecret: 'synthetic-test-jwt-secret-not-real-32-bytes',
@@ -283,7 +288,35 @@ describe('authentication service', () => {
     await expect(
       service.register({ email: 'customer@example.com', password: 'Password1' }),
     ).resolves.toEqual({ accepted: true });
-    expect(state.committed).toBe(false);
+    expect(state.committed).toBe(true);
+    expect(state.tokens[0].used).toBe(true);
+    expect(state.users).toEqual([]);
+  });
+
+  it('keeps a fresh user and live code when delivery is unconfirmed', async () => {
+    const { database, state } = registrationDatabase();
+    const service = createAuthService(database, {
+      verificationCodePepper: 'test-pepper',
+      sendVerificationCode: async () => { throw Object.assign(new Error('uncertain'), { code: 'NOTIFICATION_DELIVERY_UNCONFIRMED' }); },
+    });
+    await expect(service.register({ email: 'customer@example.com', password: 'Password1' })).resolves.toEqual({ accepted: true });
+    expect(state.committed).toBe(true);
+    expect(state.users).toHaveLength(1);
+    expect(state.tokens[0].used).toBe(false);
+  });
+
+  it('uses stable, distinct notice event IDs per window and slot across restarts', async () => {
+    const { database } = duplicateRegistrationDatabase({ id: 'user-9', email_verified: true });
+    const notices = [];
+    const make = () => createAuthService(database, { verificationCodePepper: 'test-pepper', sendVerificationCode: async () => {}, sendAccountExistsNotice: async (p) => notices.push(p) });
+    const first = make();
+    const input = { email: 'customer@example.com', password: 'Password1' };
+    for (let i = 0; i < 4; i += 1) await first.register(input);
+    expect(notices).toHaveLength(3);
+    await make().register(input);
+    expect(notices[3].eventId).toBe(notices[0].eventId);
+    expect(new Set(notices.slice(0, 3).map((notice) => notice.eventId)).size).toBe(3);
+    for (const notice of notices) expect(notice.eventId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   });
 
   it('verifies email with the correct code hash and password', async () => {

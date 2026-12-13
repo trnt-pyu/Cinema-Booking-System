@@ -33,7 +33,8 @@ if(runtimeRole){
   try{app.locals.paymentHistory=createPaymentHistoryClient({serviceIdentity})}
   catch{await db.destroy().catch(()=>{});throw new Error('Restricted Core payment history transport unavailable')}
 }
-const workers = [];
+// Background Auth mail (password reset) settles after the HTTP answer; shutdown waits for it, then the DB is destroyed.
+const workers = [{ stop() {}, drain: () => app.locals.authService?.drain?.() }];
 const notifier = createCancellationNotifier({ businessNotifications: app.locals.businessNotifications });
 if(runtimeRole&&notifier.transport!=='rest'){await db.destroy().catch(()=>{});throw new Error('Restricted Core requires Notification REST')}
 if (notifier.transport !== 'rest') app.set('cancellationNotifier', notifier);
