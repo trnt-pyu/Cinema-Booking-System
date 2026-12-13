@@ -1,9 +1,9 @@
 # B-11 System-Wide Testing, Coverage, Performance & Usability Evidence (Issue `#159`)
 
-> **Status:** `IN PROGRESS (Draft PR #165)` — All local unit, API/Supertest, RTL component, coverage gate (`>= 60%`), composite index migration, showtime bounded pagination, initial JS bundle gate (`<= 250 KB` gzip), Lighthouse Desktop (`>= 80`), WCAG AA contrast fixes, and spec doc corrections are implemented and verified on branch `feat/B-11-testing-perf-usability`. Per Issue `#159` merge sequence (`#133`/`#143` -> `#158` -> `#161` D11/D12 -> `#160` D13 -> `#159` B11 -> `#99` D10), PR `#165` remains **Draft** until upstream baseline PRs merge and the final `upstream/main` sync + CI PostgreSQL benchmark run completes.
+> **Status:** `READY FOR REVIEW (PR #165)` — Synced with `upstream/main` (`b63ed9a`, including `#133`, `#143`, `#158`, `#161`, `#164`, `#166`, `#170`) and verified on CI (`16/16` checks PASS, including `audit`, `CodeQL`, `Backend lint and unit tests`, `Frontend lint, unit tests and build`, and `PostgreSQL integration tests`).
 > **Owner:** Role B (`@ntnghia1612`)
-> **Base `upstream/main` SHA:** `e363473`
-> **Related Issues / PRs:** `#159` (primary), `#165` (this PR), `#23` (B-09), `#119`/`#164` (B-10), `#32` (C-09), `#42`/`#99` (D-10), `#47` (S-05), `#123` (S-07), `#158` (A-16), `#160` (D-13), `#161` (D-11/D-12).
+> **Synced `upstream/main` SHA:** `b63ed9a` (historical baseline: `e363473`)
+> **Related Issues / PRs:** `#159` (primary), `#165` (this PR), `#23` (B-09), `#119`/`#164` (B-10), `#32` (C-09), `#42`/`#99` (D-10), `#47` (S-05), `#123` (S-07), `#158`/`#170` (A-16), `#160`/`#169` (D-13), `#161` (D-11/D-12), `#166` (D-12 audit).
 
 ---
 
@@ -11,13 +11,13 @@
 
 **Command:** `cd backend && npm run test:coverage` (`vitest.config.js`: `provider: 'v8'`, `include: ['src/**/*.js']`, `exclude: ['src/server.js']`, `thresholds: { statements: 60, lines: 60 }`). Zero business modules excluded.
 
-| Metric | Baseline (`e363473`) | After B-11 (`feat/B-11-testing-perf-usability`) | Delta | Spec §3.2 Target | Result |
+| Metric | Baseline (`e363473`) | After B-11 + `main` Sync (`5d25285` CI) | Delta vs Baseline | Spec §3.2 Target | Result |
 | --- | ---: | ---: | ---: | ---: | :---: |
-| **Statements** | `54.82%` | **`76.41%`** (`3168 / 4146`) | `+21.59%` | `>= 60%` (CI gate) | **PASS** |
-| **Branches** | `48.48%` | **`71.53%`** (`2201 / 3077`) | `+23.05%` | `>= 60%` | **PASS** |
-| **Functions** | `57.55%` | **`79.27%`** (`635 / 801`) | `+21.72%` | `>= 60%` | **PASS** |
-| **Lines** | `57.87%` | **`78.65%`** (`2823 / 3589`) | `+20.78%` | `>= 60%` (CI gate) | **PASS** |
-| **Vitest Suites / Tests** | `47 files / 478 tests` | **`56 files / 553 tests`** *(+showtime pagination & benchmark safety suites)* | `+9 files / +75 tests` | 0 failures | **PASS** |
+| **Statements** | `54.82%` | **`71.75%`** | `+16.93%` | `>= 60%` (CI gate) | **PASS** |
+| **Branches** | `48.48%` | **`65.81%`** | `+17.33%` | `>= 60%` | **PASS** |
+| **Functions** | `57.55%` | **`75.68%`** | `+18.13%` | `>= 60%` | **PASS** |
+| **Lines** | `57.87%` | **`73.74%`** | `+15.87%` | `>= 60%` (CI gate) | **PASS** |
+| **Vitest Suites / Tests** | `47 files / 478 tests` | **`76 files / 1163 tests`** | `+29 files / +685 tests` | 0 failures | **PASS** |
 | **Native `node:test` (`test:d11` + `service-token.native.mjs`)** | `26 + 53` | **`26/26 PASS` + `53/53 PASS`** (untouched) | `0` removed | Preserved | **PASS** |
 
 ---
@@ -32,17 +32,17 @@
 | `user` | `user.unit.test.js` (8, **new**), `user.profile.test.js` (2), `admin-user.routes.test.js` (14) | `24` | `95.14%` | `98.71%` | `a07.rbac-check.mjs`, `a07.scope-check.mjs`, `s05.idor-check.mjs` |
 | `cinema` | `cinema.service.test.js` (17), `cinema.test.js` (14) | `31` | `71.53%` | `73.75%` | `cinema.db-check.mjs` |
 | `movie` | `movie.test.js` (42) | `42` | `84.33%` | `85.07%` | `movie.filter-check.mjs`, `s03.core-flow-check.mjs` |
-| `showtime` | `showtime.test.js` (28, +pagination test) | `28` | `66.92%+` | `67.82%+` | `showtime.concurrency-check.mjs` |
+| `showtime` | `showtime.test.js` (30, +pagination & tie-breaker tests) | `30` | `66.92%+` | `67.82%+` | `showtime.concurrency-check.mjs` |
 | `report` | `report.test.js` (20) | `20` | `83.83%` | `86.45%` | `b10.catalog-report-check.mjs` |
 | `product` | `product.unit.test.js` (10 pure unit, **new**), `product.admin.test.js` (12) | `22` | `83.44%` | `82.57%` | `b10.catalog-report-check.mjs` |
-| `booking` | `booking.unit.test.js` (6, **new**), `booking.creation.test.js` (6), `booking.hold.test.js` (6), `booking.history.test.js` (12), `booking.seat-map.test.js` (4), `booking.seats.test.js` (2) | `36` | `54.21%` | `55.89%` | `booking.*.mjs`, `seat-map.api-check.mjs`, `cancellation.intent-check.mjs` |
+| `booking` | `booking.unit.test.js` (9 pure unit, **new**), `booking.creation.test.js` (6), `booking.hold.test.js` (6), `booking.history.test.js` (12), `booking.seat-map.test.js` (4), `booking.seats.test.js` (2), `booking.cancellation*.test.js` | `39+` | `54.21%+` | `55.89%+` | `booking.*.mjs`, `seat-map.api-check.mjs`, `cancellation.intent-check.mjs` |
 | `payment` | `payment.unit.test.js` (8, **new**), `payment.routes.test.js` (13), `payment.confirmation.test.js` (7), `payment.core-client.test.js` (4), `payment.guest-checkout-token.test.js` (5), `payment.internal-signing.test.js` (2), `refund-client.test.js` (18) | `57` | `81.19%` | `83.28%` | `payment.process-check.mjs`, `payment.confirmation-check.mjs` |
 | `ticket` | `ticket.unit.test.js` (10, **new**), `ticket.contract.test.js` (13), `ticket.checkin.parser.test.js` (7), `ticket.checkin.test.js` (3), `ticket.issuance.test.js` (3), `ticket.lookup.test.js` (5) | `41` | `86.22%` | `89.47%` | `ticket.db-check.mjs`, `ticket.issuance-check.mjs`, `ticket.lookup-check.mjs`, `ticket.checkin-check.mjs` |
 | `notification` | `notification.unit.test.js` (20, **new**), `email.sender.test.js` (4) | `24` | `84.57%` | `90.76%` | `d11-delivery.native.mjs` (26), `d11-business.native.mjs` (22), `d11-review.native.mjs` (7), `d11-delivery-check.mjs` |
 | `share` | `share.test.js` (26) | `26` | `96.66%` | `98.11%` | `d08-cloud-ssr.yml` |
 | **Security / Lifecycle / Infra** | `core-lifecycle.unit.test.js` (7, **new**), `b11.coverage-config.test.js` (1, **new**), `d08.helmet.test.js` (2), `d09-*.test.js` (41), `d12-service-token.test.js` (12), `health.test.js` (7), `openapi.contract.test.js` (4) | `74` | `88.31%` (`src/security`) | `91.66%` (`src/security`) | `service-token.native.mjs` (53), `d09-replay-check.mjs`, `d12-db-timeout-check.mjs` |
 
-### 2.2. Frontend Unit & React Testing Library Inventory (`40` Files, `379` Tests)
+### 2.2. Frontend Unit & React Testing Library Inventory (`46` Files, `511` Tests)
 
 - **Pure Unit Suites (`>= 8` cases each):**
   - Booking Flux Reducer (`booking-flow.reducer.test.js`, **new**): `12` cases (seat toggle, combo, checkout, booked, tick clamp, hold expiry with/without `paymentAttempted`, conflict, clear-session, terminal error).
@@ -94,13 +94,19 @@
 - **Forward-only index migration added:** [20261212000100_b11_perf_indexes.cjs](../../../backend/db/migrations/20261212000100_b11_perf_indexes.cjs) *(Role D migrator/ownership review requested)* — creates `movies_status_created_at_idx`, `showtimes_movie_status_starts_at_idx`, `showtimes_status_starts_at_idx`, `bookings_showtime_status_idx`, `tickets_booking_id_idx` with reversible `down()`.
 - **Bounded pagination added:** `GET /api/v1/showtimes` now validates `page >= 1` and `limit 1..100` (default `100` for backward compatibility) and returns `{ data, pagination }` without N+1 (batch `prices` query via `whereIn`).
 - **DB Pool & Statement Timeout:** `backend/src/config/db.js` enforces Knex pool `{ min: 0, max: 5 }` and bounded `statement_timeout` (`100..60000` ms, default `10000` ms; verified in `core-lifecycle.unit.test.js`).
-- **PostgreSQL Latency & `EXPLAIN (ANALYZE, BUFFERS)` Benchmark:** Reproducible script [b11-perf-benchmark.mjs](../../../backend/scripts/b11-perf-benchmark.mjs) wired into `.github/workflows/ci.yml` (`backend-db-integration`, Postgres 17).
-  - **Local status:** `SKIP` (no local Docker or PostgreSQL installed on this Windows workstation). Verified live on GitHub Actions CI `backend-db-integration` job on PR `#165` push (artifact `d04-postgres-integration/b11-perf-benchmark.json`).
-  - **Compression middleware note:** `Accept-Encoding: gzip` check is included in `b11-perf-benchmark.mjs`; `compression` middleware implementation belongs to D-13 (`#160`) and will report `contentEncoding: "gzip"` after syncing `#160`.
+- **PostgreSQL Latency & `EXPLAIN (ANALYZE, BUFFERS)` Benchmark:** Reproducible script [b11-perf-benchmark.mjs](../../../backend/scripts/b11-perf-benchmark.mjs) wired into `.github/workflows/ci.yml` (`backend-db-integration`, Postgres 17). Verified live on CI run `49130137796` (`5d25285`, `allPassed: true`, every warmup & sample HTTP `200` + valid response shape):
+  - `GET /api/v1/movies?page=1&limit=10`: median `4.17 ms`, p95 `6.76 ms` (`< 200 ms`, `movies_status_created_at_idx`)
+  - `GET /api/v1/showtimes?status=on_sale&page=1&limit=20`: median `4.64 ms`, p95 `5.45 ms` (`< 200 ms`, `showtimes_status_starts_at_idx`)
+  - `GET /api/v1/cinemas?page=1&limit=10`: median `2.49 ms`, p95 `2.86 ms` (`< 200 ms`)
+  - `GET /api/v1/admin/bookings?page=1&limit=20`: median `8.08 ms`, p95 `11.17 ms` (`< 200 ms`, `bookings_showtime_status_idx`)
+  - `GET /api/v1/bookings/me?page=1&limit=10`: median `7.02 ms`, p95 `8.93 ms` (`< 200 ms`)
+  - `GET /api/v1/showtimes/:id/seats`: median `3.16 ms`, p95 `3.83 ms` (`< 100 ms`, `showtime_seats_showtime_id_status_hold_expires_at_index`)
+  - **Local status:** `SKIP` (no local Docker or PostgreSQL installed on this Windows workstation).
+  - **Compression middleware note:** `Accept-Encoding: gzip` check is included in `b11-perf-benchmark.mjs`; `compression` middleware implementation belongs to D-13 (`#160`/`#169`) and will report `contentEncoding: "gzip"` after `#169` merges.
 
 ### 5.2. Frontend Initial JS Bundle Budget (`<= 250 KB` gzip)
 - **Automated Gate:** [check-bundle-budget.mjs](../../../frontend/scripts/check-bundle-budget.mjs) (`npm run check:bundle`, wired into CI `frontend-checks`) sums gzipped bytes of entry script + all `<link rel="modulepreload">` JS chunks in `dist/index.html`.
-- **Measured Result (`499c18e` + `ErrorState` fix):** **`136.24 KB` gzip** (`139,507` bytes, `<= 250 KB` gzip — **PASS**). Raw report: [bundle-budget.json](bundle-budget.json). Zero Vite `> 500 KB` chunk warnings.
+- **Measured Result (`5d25285` CI & local):** **`136.83 KB` gzip** (`140,119` bytes, `<= 250 KB` gzip — **PASS**). Raw report: [bundle-budget.json](bundle-budget.json). Zero Vite `> 500 KB` chunk warnings.
 
 ### 5.3. Lighthouse Desktop (`>= 80` Performance)
 - **Command:** `vite preview --host 127.0.0.1 --port 4173` + `npx --yes lighthouse http://127.0.0.1:4173/ --preset=desktop --chrome-flags="--headless=new --no-sandbox"` (Lighthouse `13.8.0`, local Windows Chrome headless, offline backend preview).
