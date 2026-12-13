@@ -17,6 +17,7 @@ import {
 import {
   validateTransactionRunnerEnv,
   selectDemoSeatsForShowtime,
+  extractManualTicketCodeFromText,
 } from '../scripts/b12-seed-demo-transactions.mjs';
 import { createPasswordHasher, BCRYPT_HASH_PREFIX } from '../src/modules/auth/password.js';
 
@@ -283,5 +284,11 @@ describe('B-12 isolated real-API transaction & report runner guards', () => {
     expect(selectDemoSeatsForShowtime(seats, 'couple')).toEqual(['c1', 'c2']);
     expect(selectDemoSeatsForShowtime(seats, 'vip')).toEqual(['v1']);
     expect(selectDemoSeatsForShowtime(seats, 'standard')).toEqual(['s2']);
+  });
+
+  it('extracts valid manual ticket code from Mailpit message text without matching invalid prefixes', () => {
+    const sample = ['ctm', 'v1', 'a'.repeat(32)].join('_');
+    expect(extractManualTicketCodeFromText(`Ma ve cua ban: ${sample} (dung tai quay)`)).toBe(sample);
+    expect(extractManualTicketCodeFromText('No ticket credential here')).toBeNull();
   });
 });

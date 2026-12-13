@@ -5,14 +5,22 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DEMO_ACCOUNTS_SPEC } from './b12-provision-demo-accounts.mjs';
 
 const require = createRequire(import.meta.url);
 const { B12_CINEMAS, deterministicUuid } = require('../db/b12-dataset.cjs');
 
-const ALLOWED_LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', 'backend', 'payment-service']);
+const ALLOWED_LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', 'backend', 'payment-service', 'mailpit']);
 const CINEMA_BY_CODE = Object.fromEntries(B12_CINEMAS.map((c) => [c.code, c.id]));
+const MANUAL_TICKET_CODE_RE = new RegExp(`\\b${['ctm', 'v1'].join('_')}_[0-9a-f]{32}\\b`);
+
+export function extractManualTicketCodeFromText(text) {
+  if (typeof text !== 'string') return null;
+  const match = text.match(MANUAL_TICKET_CODE_RE);
+  return match ? match[0] : null;
+}
 
 function parseLocalBaseUrl(raw, fallback, label) {
   let parsed;
@@ -33,6 +41,9 @@ export function validateTransactionRunnerEnv(env = process.env) {
   }
   const coreBaseUrl = parseLocalBaseUrl(env.CORE_BASE_URL, 'http://127.0.0.1:3000', 'CORE_BASE_URL');
   const paymentBaseUrl = parseLocalBaseUrl(env.PAYMENT_BASE_URL, 'http://127.0.0.1:3001', 'PAYMENT_BASE_URL');
+  const mailpitBaseUrl = env.MAILPIT_BASE_URL
+    ? parseLocalBaseUrl(env.MAILPIT_BASE_URL, 'http://127.0.0.1:8025', 'MAILPIT_BASE_URL')
+    : null;
   const frontendOrigin = env.FRONTEND_ORIGIN || 'http://localhost:5173';
 
   const passwords = new Map();
@@ -44,7 +55,7 @@ export function validateTransactionRunnerEnv(env = process.env) {
     passwords.set(spec.key, val);
   }
 
-  return { coreBaseUrl, paymentBaseUrl, frontendOrigin, passwords };
+  return { coreBaseUrl, paymentBaseUrl, mailpitBaseUrl, frontendOrigin, passwords };
 }
 
 export function selectDemoSeatsForShowtime(seats = [], preferredType = 'standard') {
@@ -96,8 +107,28 @@ async function loginRole(coreBaseUrl, frontendOrigin, key, password) {
   return res.body.data.accessToken;
 }
 
+async function fetchTicketCodeFromMailpit(mailpitBaseUrl, referenceCode) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const listRes = await apiJson(`${mailpitBaseUrl}/api/v1/messages`);
+    if (listRes.ok && Array.isArray(listRes.body?.messages)) {
+      const candidate = listRes.body.messages.find(
+        (m) => String(m.Subject || '').includes(referenceCode) || String(m.Snippet || '').includes(referenceCode),
+      );
+      if (candidate?.ID) {
+        const detail = await apiJson(`${mailpitBaseUrl}/api/v1/message/${encodeURIComponent(candidate.ID)}`);
+        if (detail.ok) {
+          const code = extractManualTicketCodeFromText(detail.body?.Text || detail.body?.HTML || '');
+          if (code) return code;
+        }
+      }
+    }
+    await sleep(250);
+  }
+  return null;
+}
+
 export async function runDemoTransactions(config) {
-  const { coreBaseUrl, paymentBaseUrl, frontendOrigin, passwords } = config;
+  const { coreBaseUrl, paymentBaseUrl, mailpitBaseUrl = null, frontendOrigin, passwords } = config;
   const runTag = process.env.B12_DEMO_TX_RUN_TAG || 'b12-demo-v1';
 
   const tokens = {
@@ -143,6 +174,7 @@ export async function runDemoTransactions(config) {
     total: 0,
     confirmed: 0,
     checkedIn: 0,
+    checkedInSkippedNoMailpit: 0,
     cancelled: 0,
     failedPayment: 0,
     cinemasCovered: new Set(),
@@ -163,7 +195,7 @@ export async function runDemoTransactions(config) {
       showtimeId: item.showtime.id,
       seatIds,
       combos: item.comboIdx !== null && activeProducts[item.comboIdx]
-        ? [{ productId: activeProducts[item.comboIdx].id, quantity: 1 }]
+        ? [{ productId: activeProducts[item.comboIdx].productId || activeProducts[item.comboIdx].id, quantity: 1 }]
         : [],
     };
     if (item.actor === 'customer') {
@@ -194,8 +226,8 @@ export async function runDemoTransactions(config) {
     if (item.actor === 'customer') {
       paymentHeaders.Authorization = `Bearer ${tokens.customer}`;
     } else {
-      assert.ok(booking.bookingAccessToken, `Missing guest bookingAccessToken for ${item.key}`);
-      paymentHeaders['X-Booking-Access-Token'] = booking.bookingAccessToken;
+      assert.ok(booking.guestCheckoutToken, `Missing guest guestCheckoutToken for ${item.key}`);
+      paymentHeaders['X-Guest-Checkout-Token'] = booking.guestCheckoutToken;
     }
 
     const payRes = await apiJson(`${paymentBaseUrl}/api/v1/payments/process`, {
@@ -220,7 +252,7 @@ export async function runDemoTransactions(config) {
         headers: { Authorization: `Bearer ${tokens.customer}` },
       });
       assert.equal(detail.status, 200);
-      assert.equal((detail.body?.data?.tickets || []).length, 0, 'Failed payment must issue zero tickets');
+      assert.equal(Number(detail.body?.data?.tickets?.count ?? 0), 0, 'Failed payment must issue zero tickets');
       counts.failedPayment += 1;
       continue;
     }
@@ -242,23 +274,20 @@ export async function runDemoTransactions(config) {
     counts.confirmed += 1;
 
     if (item.postAction === 'checkin_sg' || item.postAction === 'checkin_hn') {
-      const detail = await apiJson(`${coreBaseUrl}/api/v1/bookings/${encodeURIComponent(referenceCode)}`, {
-        headers: { Authorization: `Bearer ${tokens.customer}` },
-      });
-      assert.equal(detail.status, 200, `Fetch tickets failed for ${item.key}`);
-      const firstTicket = (detail.body?.data?.tickets || [])[0];
-      assert.ok(firstTicket?.qrCode || firstTicket?.ticketCode, `Missing ticket credential for ${item.key}`);
+      if (!mailpitBaseUrl) {
+        counts.checkedInSkippedNoMailpit += 1;
+        continue;
+      }
+      const ticketCode = await fetchTicketCodeFromMailpit(mailpitBaseUrl, referenceCode);
+      assert.ok(ticketCode, `Issued ticket email missing in Mailpit for ${item.key}`);
       const staffToken = item.postAction === 'checkin_sg' ? tokens.staff_sg : tokens.staff_hn;
-      const checkinPayload = firstTicket.qrCode
-        ? { qrCode: firstTicket.qrCode }
-        : { ticketCode: firstTicket.ticketCode };
       const checkinRes = await apiJson(`${coreBaseUrl}/api/v1/tickets/check-in`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${staffToken}`,
         },
-        body: JSON.stringify(checkinPayload),
+        body: JSON.stringify({ ticketCode }),
       });
       assert.equal(checkinRes.status, 200, `Staff check-in failed for ${item.key} (HTTP ${checkinRes.status})`);
       counts.checkedIn += 1;
@@ -285,7 +314,7 @@ export async function runDemoTransactions(config) {
   assert.equal(mgrHnRevenue.status, 200);
 
   const adminTotalVnd = Number(adminRevenue.body?.data?.summary?.totalRevenueVnd || 0);
-  const adminTickets = Number(adminRevenue.body?.data?.summary?.totalTicketsSold || 0);
+  const adminTickets = Number(adminRevenue.body?.data?.summary?.ticketsSold || 0);
   const sgTotalVnd = Number(mgrSgRevenue.body?.data?.summary?.totalRevenueVnd || 0);
   const hnTotalVnd = Number(mgrHnRevenue.body?.data?.summary?.totalRevenueVnd || 0);
 
@@ -298,6 +327,7 @@ export async function runDemoTransactions(config) {
       total: counts.total,
       confirmed: counts.confirmed,
       checkedIn: counts.checkedIn,
+      checkedInSkippedNoMailpit: counts.checkedInSkippedNoMailpit,
       cancelled: counts.cancelled,
       failedPayment: counts.failedPayment,
       cinemasCovered: counts.cinemasCovered.size,
