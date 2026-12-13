@@ -17,6 +17,15 @@ export function readRestrictedMailpit(compose, path) {
   return value;
 }
 
+// Fixed route and locally generated parent ID must match an actual completed
+// signed receiver request. Never use arbitrary log strings as diagnostic codes.
+export function authCorrelationComplete(raw, expected) {
+  const records = raw.split('\n').flatMap(line => { try { return [JSON.parse(line)]; } catch { return []; } });
+  return expected.every(({id,route}) => records.some(r => r?.event === 'http_request'
+    && r.parentReqId === id && r.statusCode === 202 && r.method === 'POST'
+    && r.route === route && r.aborted === false));
+}
+
 export async function runPublicAuthQa({ env, admin, compose, notificationSql, note }) {
   assert.ok(process.env.CI === 'true' && process.env.GITHUB_ACTIONS === 'true' && process.env.RUNNER_ENVIRONMENT === 'github-hosted');
   const origin = 'http://localhost:' + env.FRONTEND_PORT;
@@ -25,6 +34,15 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
   const address = () => 'd11-auth-' + randomUUID() + '@example.invalid';
   const password = () => 'Qa1!' + randomBytes(24).toString('hex');
   const email = address(), oldPassword = password(), newPassword = password(), ids = [];
+  const sensitive = [email, oldPassword, newPassword];
+  const snapshots = [];
+  const expected = (id,kind) => ({id,route:'/internal/v1/notifications/send-'+kind});
+  const readLogs = () => compose('logs','--no-color','--no-log-prefix','notification-service');
+  function assertNoLeak(raw) {
+    failure = 'LOG_REDACTION';
+    assert.ok(sensitive.every(value => typeof value === 'string' && value.length > 0 && !raw.includes(value)), 'Sensitive value in Notification logs');
+    failure = 'CHECK_FAILED';
+  }
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   async function post(path, body, expected, bearer) {
     const spoof = randomUUID();
@@ -88,7 +106,7 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
 
   try {
     const registered = await post('/auth/register', {email, password:oldPassword}, 202);
-    ids.push(registered.id);
+    ids.push(expected(registered.id,'verification'));
     const verifiedUser = await user(email);
     assert.ok(verifiedUser && !verifiedUser.email_verified, 'Registration committed');
     const codes = await live('email_verification_tokens', verifiedUser.id);
@@ -106,7 +124,7 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
     for (let i=0; i<4; i+=1) {
       const same = await post('/auth/register', {email,password:password()}, 202);
       assert.deepEqual(same.body, registered.body, 'Registration enumeration response');
-      if (i<3) ids.push(same.id);
+      if (i<3) ids.push(expected(same.id,'account-exists'));
     }
     await mail(email, 'Email này đã có tài khoản', 3);
     assert.equal((await messages(email)).length, 4);
@@ -121,9 +139,17 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
         try { return JSON.parse(line).event === 'password_reset_delivery_failed'; } catch { return false; }
       }).length;
     const failuresBefore = resetFailureCount();
+    // Verify and retain pre-outage evidence before a possible Compose recreate.
+    // Never synthesize a missing parent ID or rely on logs from a replacement container.
+    const before = await waitFor(readLogs, raw => authCorrelationComplete(raw, ids), 'Pre-outage signed correlation','CORRELATION_BEFORE');
+    assertNoLeak(before);
+    snapshots.push(before);
     failure = 'STOP_RECEIVER';
     compose('stop','--timeout','45','notification-service');
     failure = 'CHECK_FAILED';
+    const stoppedLogs = readLogs();
+    assertNoLeak(stoppedLogs);
+    snapshots.push(stoppedLogs);
     const failed = await post('/auth/forgot-password',{email},202);
     const missing = await post('/auth/forgot-password',{email:address()},202);
     assert.deepEqual(failed.body,missing.body);
@@ -146,11 +172,12 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
     assert.equal(aged.rowCount,1,'Only the isolated pending reset may be aged');
     failure = 'CHECK_FAILED';
     const reset = await post('/auth/forgot-password',{email},202);
-    ids.push(reset.id);
+    ids.push(expected(reset.id,'password-reset'));
     const resetMail = await mail(email,'Đặt lại mật khẩu');
     failure = 'RESET_LINK';
     const token = resetMail.Text?.match(/#token=([A-Za-z0-9_-]{43})/)?.[1];
     assert.ok(token && resetMail.Text.includes(origin+'/reset-password#token='+token),'Trusted reset URL');
+    sensitive.push(token);
     failure = 'CHECK_FAILED';
     const resetRows = await waitFor(() => live('password_reset_tokens',verifiedUser.id), a => a.length===1&&a[0].id!==pending[0].id,'Reset settlement','RESET_NOT_SETTLED');
     receipt(resetRows[0].id);
@@ -160,6 +187,7 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
     await post('/auth/login',{email,password:oldPassword},401);
     const login = await post('/auth/login',{email,password:newPassword},200);
     assert.ok(typeof login.body.data?.accessToken==='string');
+    sensitive.push(login.body.data.accessToken);
 
     checkpoint = 'PA07'; // privileged account creation
     // Synthetic, isolated admin fixture only; no real admin credential or role is changed.
@@ -167,15 +195,16 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
     await admin.query("INSERT INTO users(email,password_hash,role,email_verified) SELECT $1,password_hash,'admin',true FROM users WHERE id=$2",[adminEmail,verifiedUser.id]);
     const adminLogin=await post('/auth/login',{email:adminEmail,password:newPassword},200);
     const bearer=adminLogin.body.data.accessToken;
+    sensitive.push(adminEmail,staffEmail,staffPassword,bearer);
     const staff=await post('/admin/users',{email:staffEmail,password:staffPassword,cinemaIds:[]},201,bearer);
-    ids.push(staff.id);
+    ids.push(expected(staff.id,'verification'));
     const staffId=staff.body.data.userId;
     assert.ok(uuid.test(staffId));
     const oldCode=otp(await mail(staffEmail,'Mã xác minh'));
     checkpoint = 'PA08'; // privileged resend / role denial
     await post('/admin/users/'+staffId+'/resend-verification',{},403,login.body.data.accessToken);
     const resend=await post('/admin/users/'+staffId+'/resend-verification',{},202,bearer);
-    ids.push(resend.id);
+    ids.push(expected(resend.id,'verification'));
     const staffRows=await waitFor(()=>messages(staffEmail),a=>a.length===2,'Staff resend mail');
     const staffMessages=await Promise.all(staffRows.map(m=>getMail('message/'+encodeURIComponent(m.ID))));
     const replacement=staffMessages.map(otp).find(c=>c!==oldCode);
@@ -189,12 +218,12 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
 
     checkpoint = 'PA10'; // signed correlation / redaction
     // Logs are consumed in memory; no raw log, mail, token or credential is emitted.
-    const raw=compose('logs','--no-color','--no-log-prefix','notification-service');
-    const records=raw.split('\n').flatMap(line=>{try{return [JSON.parse(line)]}catch{return []}});
-    assert.ok(ids.every(id=>records.some(r=>r.event==='http_request'&&r.parentReqId===id&&r.statusCode===202)), 'Authenticated cross-service correlation missing');
-    for(const sensitive of [email,staffEmail,oldPassword,newPassword,staffPassword,token,login.body.data.accessToken,bearer]){
-      assert.ok(!raw.includes(sensitive),'Sensitive value in Notification logs');
-    }
+    const raw=await waitFor(readLogs, log => authCorrelationComplete(log, ids.slice(4)), 'Post-restart signed correlation','CORRELATION_AFTER');
+    snapshots.push(raw);
+    failure = 'CORRELATION_ALL';
+    assert.equal(ids.length,7);
+    assert.ok(authCorrelationComplete(snapshots.join('\n'),ids),'Authenticated cross-service correlation missing');
+    for (const snapshot of snapshots) assertNoLeak(snapshot);
     note('Public Auth HTTP through actual restricted Core and Notification/Mailpit: OTP, reset, account-exists, privileged resend, outage/restart, receipt IDs and verified correlation');
   } catch {
     // Only fixed checkpoint labels and numeric HTTP status may reach CI evidence.
