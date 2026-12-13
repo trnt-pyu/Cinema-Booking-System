@@ -1,17 +1,14 @@
 import cookieParser from 'cookie-parser';
+import { trustedOrigin } from '../../middleware/api-hardening.js';
 
 const COOKIE_NAME = 'cinema_refresh';
 const COOKIE_PATH = '/api/v1/auth';
 const COOKIE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+// The one exact FRONTEND_ORIGIN policy (middleware/api-hardening.js, also used by CORS and startup). A value it rejects
+// (missing in production, malformed, trailing slash, wildcard, HTTP in production) is "no trusted origin" here.
 function frontendOrigin() {
-  try {
-    const value = process.env.FRONTEND_ORIGIN || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173');
-    const url = new URL(value);
-    return ['https:', 'http:'].includes(url.protocol) ? url.origin : null;
-  } catch {
-    return null;
-  }
+  try { return trustedOrigin(process.env); } catch { return null; }
 }
 
 export function requireTrustedOrigin(req, res, next) {
@@ -26,7 +23,8 @@ export function requireTrustedOrigin(req, res, next) {
 }
 
 function cookieOptions() {
-  return { httpOnly: true, secure: frontendOrigin()?.startsWith('https://') ?? false, sameSite: 'strict', path: COOKIE_PATH };
+  const origin = frontendOrigin();
+  return { httpOnly: true, secure: origin ? origin.startsWith('https://') : process.env.NODE_ENV === 'production', sameSite: 'strict', path: COOKIE_PATH };
 }
 
 export function setRefreshCookie(res, token) {
