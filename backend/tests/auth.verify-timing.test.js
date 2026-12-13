@@ -30,7 +30,7 @@ function fakeDatabase(user) {
 
 const verify = async (user, password) => {
   const { database, writes } = fakeDatabase(user);
-  const service = createAuthService(database, { jwtSecret: 'test-secret-with-at-least-32-bytes!!', verificationPepper: 'pepper-for-tests-only-32-bytes!!!' });
+  const service = createAuthService(database, { jwtSecret: 'test-secret-with-at-least-32-bytes!!', verificationCodePepper: 'pepper-for-tests-only-32-bytes!!!' });
   crypto.scrypt.mockClear();
   const result = await service.verifyEmail({ email: 'a@example.com', password, code: '000000' });
   return { result, calls: crypto.scrypt.mock.calls.length, writes };
@@ -55,7 +55,7 @@ describe('verify-email work per request (#140 review)', () => {
 
   it('does one scrypt per concurrent unknown-email request', async () => {
     const { database } = fakeDatabase(undefined);
-    const service = createAuthService(database, { jwtSecret: 'test-secret-with-at-least-32-bytes!!', verificationPepper: 'pepper-for-tests-only-32-bytes!!!' });
+    const service = createAuthService(database, { jwtSecret: 'test-secret-with-at-least-32-bytes!!', verificationCodePepper: 'pepper-for-tests-only-32-bytes!!!' });
     crypto.scrypt.mockClear();
     const results = await Promise.all(Array.from({ length: 6 }, () => service.verifyEmail({ email: 'a@example.com', password: 'Password1', code: '000000' })));
     expect(results.every((item) => item.error === 'INVALID_CODE')).toBe(true);

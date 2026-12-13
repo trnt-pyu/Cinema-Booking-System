@@ -38,6 +38,7 @@ Một quyết định chỉ được đánh dấu đã thống nhất khi các o
 | ADR-014 | Giao diện tiếng Việt, mã nguồn và dữ liệu API tiếng Anh; thời gian Asia/Ho_Chi_Minh, tiền VND | Theo đề bài |
 | ADR-015 | Sử dụng `@radix-ui/react-dialog` cho Shared `Dialog` (`frontend/src/components/ui/dialog.jsx`) để chuẩn hóa focus trap, Escape, focus restoration và tên/mô tả truy cập, giữ nguyên API `open`/`onClose` và responsive 360px | Đã thống nhất giữa Role A, Role B và Role D (tích hợp tại PR #81 / #79) |
 | ADR-016 | C-10: hợp đồng Payment-owned qua API nội bộ có xác thực thay cho Core khóa trực tiếp Payment | Đã triển khai sau feature gate; chờ review và nghiệm thu đầy đủ |
+| ADR-017 | Băm mật khẩu: `bcrypt` cost 12 trên `base64(HMAC-SHA384(mật khẩu, AUTH_PASSWORD_PEPPER))`, lưu dạng `bcrypt-hmac-sha384$v1$<bcrypt>`; giữ hợp đồng mật khẩu 128 ký tự (không chuyển sang giới hạn 72 byte). Pepper ≥ 32 byte, nằm ngoài DB và Git, không dùng lại khóa JWT/OTP/ticket, chỉ Core cần. Hash cũ `scrypt$salt$hash` vẫn đăng nhập được và nâng cấp sau lần đăng nhập đúng (ghi có điều kiện); `AUTH_PASSWORD_HASH_WRITE=bcrypt` là cờ triển khai (đọc trước, ghi sau, mặc định tắt để rollback an toàn). Fail-closed khi thiếu pepper; email lạ và tài khoản scrypt/bcrypt đều chạy công việc kép nên cùng chi phí. Không dùng định dạng bcrypt-SHA-256 trước đó (chưa từng phát hành). `cookie-parser`, origin chuẩn duy nhất và module Zod dùng chung được Role D chấp thuận làm việc tiếp theo, chưa làm trong #167 | Quyết định của Role D (#158, comment 7657247489), Role A thực hiện trong #167; Role D phụ trách cấp secret Compose/Render/CI, chính sách xoay khóa và ảnh dự phòng đọc được bcrypt. Role B chấp nhận HMAC+pepper hoặc giới hạn 72 byte |
 
 ---
 
@@ -228,7 +229,7 @@ Hệ thống chính thức chốt phân chia 3 dịch vụ Express độc lập:
 - **Thông số JWT & Session:**
   - **Access Token TTL:** 15 phút (chứa `userId`, `role`, `authVersion`; claim `cinemaId` là tương thích cũ, không cấp phạm vi rạp). Phân công rạp được lấy từ database ở mỗi protected request.
   - **Refresh Token TTL:** 7 ngày (lưu trong DB với cơ chế Refresh Token Rotation; thu hồi token cũ ngay khi sinh token mới).
-- **Logout:** Xác thực bằng cookie `HttpOnly` (`cinema_refresh`), header `X-Session-User` và `Origin`/`Referer` khớp `FRONTEND_ORIGIN`, không yêu cầu Bearer Access Token; được khai báo public trong contract và OpenAPI.
+- **Logout:** Xác thực bằng cookie `HttpOnly` (`cinema_refresh`), header `X-Session-User` và `Origin` khớp chính xác `FRONTEND_ORIGIN`, không yêu cầu Bearer Access Token; được khai báo public trong contract và OpenAPI.
 - **Email verification code:** Chỉ lưu HMAC-SHA256 của mã (`code_hash`) với pepper cấu hình qua `AUTH_VERIFICATION_PEPPER`; mã gốc chỉ gửi cho người dùng. Nếu chưa cấu hình bộ gửi email (`sendVerificationCode`), đăng ký trả `503 NOTIFICATION_UNAVAILABLE` thay vì tạo tài khoản mà không gửi mã. Khi sender đã cấu hình nhưng SMTP lỗi lúc chạy, đăng ký công khai trả `202` cho mọi nhóm tài khoản (#110, quyết định 2026-12-09, theo yêu cầu Role D): không gửi mail giả cho tài khoản privileged hay hết quota, không nới rate limit; đổi lại người dùng thật không thấy lỗi gửi mail nên lỗi được ghi log `verification_delivery_failed`.
 
 ---
@@ -302,3 +303,11 @@ Một Issue phát triển chỉ được chuyển sang **Done** khi đáp ứng 
 | R-08 | Phân công và Estimate | **Đã chốt kế hoạch 28 ngày (S-01 đã đóng)** | `docs/roles.md` đã ghi nhận đủ 4 thành viên và cả 4 Role (`@trnt-pyu`, `@ntnghia1612`, `@thandan1241`, `@ciroz217`) đã xác nhận khung **28 ngày** tại `#43`; PR `#106` đã merge vào `main` ngày 2026-11-30, `#43` đã đóng, Target Date/Estimate trên GitHub Project đã cập nhật (`2026-12-09`) | Cả nhóm |
 | R-09 | Sửa chung file gây conflict | Đã kiểm soát | Chia nhánh theo Issue, review kỹ trước khi merge | Cả nhóm |
 | R-10 | Hướng dẫn cài đặt và lockfile | Đã rà soát | Thống nhất dùng `npm ci` do lockfile đã có sẵn trong repo | A/D |
+
+### A-16 user JWT secret length
+
+Require at least 32 UTF-8 bytes for user JWT signing and verification at runtime, including Payment. Explicitly configured invalid keys do not fall back to environment values. This is independent of internal Ed25519 service authentication; deployment must provide a separate real secret. Production and integration evidence remains pending.
+
+### A-16 refresh cookie origin policy
+
+Cookie endpoints require an exact Origin; Referer alone is insufficient and returns 403. Production requires an explicitly configured HTTPS frontend origin for cookie endpoints and returns 503 `AUTH_NOT_CONFIGURED` otherwise, even with the local staging override or forwarded headers. Local HTTP is supported in non-production. This is a local implementation decision; browser, production HTTPS, PostgreSQL, real SMTP and CI evidence remain pending. Password-change and account-lock flows do not exist here and must revoke sessions if introduced.

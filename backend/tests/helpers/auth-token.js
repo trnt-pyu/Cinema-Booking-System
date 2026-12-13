@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer';
 import { JWT_AUDIENCE, JWT_ISSUER } from '../../src/config/auth.js';
 
 export const fixtureUsers = new Map();
-export const TEST_JWT_SECRET = 'test-only-jwt-secret-for-role-b';
+export const TEST_JWT_SECRET = 'synthetic-test-only-jwt-secret-for-role-b-32-bytes';
 
 const testUsers = new Map();
 const testAssignments = new Map();
