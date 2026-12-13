@@ -18,7 +18,7 @@ const origin = 'http://localhost:5173';
 const cookieOf = (res) => res.headers['set-cookie'][0].split(';')[0];
 const app = createApp({ database: db });
 app.locals.authService = createAuthService(db, {
-  jwtSecret: 'a03-ci-secret-not-real',
+  jwtSecret: 'synthetic-a03-ci-secret-not-real-32-bytes',
   verificationCodePepper: 'a03-ci-pepper-not-real',
   sendVerificationCode: async (message) => delivered.push(message),
   sendAccountExistsNotice: async (message) => notices.push(message),
@@ -153,7 +153,8 @@ test('A-03 register -> verify -> login -> refresh -> logout on PostgreSQL', asyn
     assert.equal(badCode.status, 400);
     assert.equal(badCode.body.error.code, 'INVALID_CODE');
     assert.deepEqual(badPassword.body, badCode.body);
-    assert.deepEqual(await unusedToken(), pending);
+    // A wrong code is counted (#140) but must not consume or change the live code; a wrong password with the right code is not counted.
+    assert.deepEqual(await unusedToken(), { ...pending, failed_attempts: pending.failed_attempts + 1 });
     assert.equal((await db('users').where({ id: user.id }).first()).email_verified, false);
 
     // A separate account demonstrates the positive case. This test supplies the

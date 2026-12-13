@@ -49,7 +49,7 @@ function seedSession(sessions, token, overrides = {}) {
   });
 }
 
-const service = (db) => createAuthService(db, { jwtSecret: 'test-secret', verificationCodePepper: 'pepper' });
+const service = (db) => createAuthService(db, { jwtSecret: 'synthetic-test-jwt-secret-not-real-32-bytes', verificationCodePepper: 'pepper' });
 
 describe('refresh rotation and reuse detection', () => {
   afterEach(() => {

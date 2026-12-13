@@ -7,6 +7,9 @@ import { paymentLogger as logger } from './config/security-logger.js';
 import { createPaymentReconciliationRunner } from './payment-reconciliation-runner.js';
 import { createPaymentShutdown } from './payment-shutdown.js';
 
+import { assertUserJwtSecretForProduction } from './config/auth.js';
+
+assertUserJwtSecretForProduction();
 const serviceIdentity = loadServiceIdentity('payment-service');
 const runtimeRole=readRestrictedRuntimeRole(process.env,'payment-service');
 const db = createDatabase(logger,{runtimeRole});
