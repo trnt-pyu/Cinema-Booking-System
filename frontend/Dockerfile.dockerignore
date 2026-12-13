@@ -1,6 +1,7 @@
 # Allow only service inputs. Supports the existing service context and the A16 root context.
 **
 !frontend/
+frontend/**
 !package.json
 !package-lock.json
 !index.html
@@ -33,6 +34,7 @@
 !frontend/public/**
 
 !shared/
+shared/**
 !shared/validation/
 !shared/validation/**
 
