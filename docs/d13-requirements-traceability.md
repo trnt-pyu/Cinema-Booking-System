@@ -1,24 +1,24 @@
 # D13 — requirements traceability and acceptance register (#160)
 
-Source: all six images in Project Requirements.zip, sections 1–4. Scope is D13 technical compliance, not overall course grade. Historical baseline #169 `c0d188a` passed 17/17 checks. Current candidate merges main `b63ed9a` (reviewed #161); new checks must be verified on its exact HEAD. The earlier milestone table below is historical, not current acceptance.
+Source: all six images in Project Requirements.zip, sections 1–4. Scope is D13 technical compliance, not overall course grade. Current integrated baseline: main `b63ed9a` (#161 merged). First integrated implementation `d37241d` passed actual default Compose and security regressions; contract lint/drift needed correction. `6f4b843` corrected null unions and verified 75 routes, 40 JSON body bindings, 43 runtime schemas, both Redocly lints and 1153 backend tests. The reviewed manifest is the exact generator output from CI job 151123530759. Final verification and reviewer disposition live on #169; the historical 65% table is retained below for comparison.
 
 ## Traceability by original requirement
 
 | ID | Requirement | Owner / source and evidence | State |
 |---|---|---|---|
-| 1, 2 | React SPA + three Express SOA services; REST/JSON, separate ownership | Core/Payment/Notification apps, #161 restricted role/Compose evidence, #169 runtime inventory; default root not yet compliant | Partial — D13 final bootstrap |
+| 1, 2 | React SPA + three Express SOA services; REST/JSON, separate ownership | Core/Payment/Notification apps, #161 restricted role/Compose evidence, #169 runtime inventory; default Compose actual smoke job 151122289279 | Implemented; exact final verification on #169 |
 | 1, 2.3 | CSR primary, SSR only share; ES2023/JSX, React19/Vite, Router8/Data Router, Query5, Flex/Grid/Tailwind4/shadcn/Recharts, RHF/Zod | [stack inventory](d13-stack-inventory.md), source/lockfiles; B11 UI architecture/perf, D10 deployed revision | Locked stack inventoried; owner validation pending |
 | 2.1 | Guest, Customer, Staff, Manager, Admin | Auth/user RBAC and cinema-scope tests #158/#161; B/C business tests | Reuse A16/C09 evidence, no D13 business rewrite |
 | 2.2.1–5 | Setup, registration, Customer booking, Guest booking/lookup, showtime operations | #99 Playwright on actual Compose, #159/#32 targeted regression | Final E2E outside D13; keep existing suites |
-| 2.3 | Node22+, Express5 ESM, PG17, Knex3; shared Zod4; bcrypt/jose/cookie-parser/Helmet/CORS/express-rate-limit; pino/pino-http; Nodemailer/qrcode/Mailpit | backend locks, #161 security matrix, #169 limiter/compression; final lock/shared source reconciliation | Partial — integration and final inventory |
-| 2.3, 3.5 | OpenAPI 3.1 generated from Zod, swagger-ui-express, Redocly CLI, automatic sync | D13 registry, manifest, Redocly, route inventory; targeted Auth HTTP DTO and Notification signed-contract mutations added | Partial — full final request/response/error parity and generation after #161 |
-| 2.3, 3.1 | API key/HMAC/timestamp/service token Ed25519 <=60s; JWT, refresh, RBAC/IDOR, SQL/XSS, Origin/CORS; redaction and secret isolation | #158/#121/#122 security matrix, scoped PG/Compose/CodeQL; preserve all checks | Final D13 revalidation required |
-| 3.1 | DoS quotas, pageSize<=100, body cap, statement_timeout/internal timeout, hold abuse | D13 bounded limiter and #161 scoped policies; compression only anonymous catalog GET | Partial — final combined regression |
+| 2.3 | Node22+, Express5 ESM, PG17, Knex3; shared Zod4; bcrypt/jose/cookie-parser/Helmet/CORS/express-rate-limit; pino/pino-http; Nodemailer/qrcode/Mailpit | backend locks, #161 security matrix, #169 limiter/compression; main #161 integrated and locked install | Implemented; exact final verification on #169 |
+| 2.3, 3.5 | OpenAPI 3.1 generated from Zod, swagger-ui-express, Redocly CLI, automatic sync | D13 registry, manifest, Redocly, route inventory; targeted Auth HTTP DTO and Notification signed-contract mutations added | 40 body bindings; response/error schema inventory; explicit manual adapters; targeted HTTP/DTO parity, not exhaustive validation of every possible response |
+| 2.3, 3.1 | API key/HMAC/timestamp/service token Ed25519 <=60s; JWT, refresh, RBAC/IDOR, SQL/XSS, Origin/CORS; redaction and secret isolation | #158/#121/#122 security matrix, scoped PG/Compose/CodeQL; preserve all checks | Integrated security/role regression passed on d37241d; final exact HEAD on #169 |
+| 3.1 | DoS quotas, pageSize<=100, body cap, statement_timeout/internal timeout, hold abuse | D13 bounded limiter and #161 scoped policies; compression only anonymous catalog GET | Combined limiter/compression/role regression in CI |
 | 3.2 | CI all tests/PR; >=8 unit cases/module; each main API success/error; RTL >=2; Playwright main flows on Compose; services/api coverage >=60% | D13 coverage reporting and commands, B11 actual cases/scope/threshold, D10 Playwright | Tooling ready independently; final CI/report/threshold separate |
 | 3.3 | DB indexes/pagination/pool/no N+1; compression; frontend lazy route, <=250KB gzip, lazy images and Query cache; sample list API <200ms, seat map <100ms, Lighthouse >=80 | D13 compression; B11 actual measured performance/coverage, D10 final deployed flows | No fabricated measurements |
 | 3.4 | Mobile-first 360/768/1280, accessible labels/keyboard/alt/WCAG AA, consistent UI; Intl VND/time Asia/Ho_Chi_Minh | B11/C09 UI evidence, A16 browser evidence reused | Owner verification, no D13 UI redesign |
-| 3.5 | Validated env, health checks each service, structured correlation; short README each service/module | Existing service startup/security tests; 12 backend module and 3 service READMEs added, final route/schema/ownership sync pending | Partial — final runtime bootstrap + documentation validation |
-| 4.1 | Git/PR history, README setup/env/demo roles; cloud SPA and Swagger URL, `docker compose up` auto DB + sample seed; PDF report + <=15 min five-flow video | #160 root bootstrap/tooling; #168 dataset; #99 cloud; #48 report/demo; #123 evidence rollup | Partial — no actual cloud claim or unapproved provider waiver |
+| 3.5 | Validated env, health checks each service, structured correlation; short README each service/module | Existing service startup/security tests; 12 backend module and 3 service READMEs added, module/service READMEs reconciled after #161 | Implemented; independent review pending |
+| 4.1 | Git/PR history, README setup/env/demo roles; cloud SPA and Swagger URL, `docker compose up` auto DB + sample seed; PDF report + <=15 min five-flow video | #160 root bootstrap/tooling; #168 dataset; #99 cloud; #48 report/demo; #123 evidence rollup | Default Compose actual PASS; cloud and final report owned separately; no waiver |
 | 4.2 | Assessment 40/15/10/15/5/10/5%; optional extensions up to +10%; individual contribution coefficient | #48/#123 final assessment; no predicted grade | Not D13 completion metric |
 
 Optional only: WebSocket, real payment, LLM, Google login, autocannon. 4–5 students and 160 hours total are group requirements. Internal hold/cancel/refund thresholds are not literal teacher thresholds.
@@ -52,6 +52,22 @@ This is a transparent engineering completion estimate, not a course grade or tim
 
 Total: 13.0/20 = 65% (baseline rubric after additions, pending their CI). All three issue acceptance gates remain incomplete as end-to-end gates. D13's technical scope can be completed before B11/D10 final measured coverage, E2E or cloud, provided the scope is acknowledged in review; those release requirements themselves are not waived. Do not close #160 until reviewed final candidate is merged.
 
-## Finalization candidate
+## Integrated candidate acceptance
 
-Implementation now includes shared A16 schema registry and internal Payment/Notification body bindings, generated response envelopes and explicit wire adapters, single bounded store, pinned Node24 artifact action, default root bootstrap with actual restricted logins and idempotent seed, and actual Compose smoke. Current check results and revised 20-milestone score will be recorded on PR #169 / issue #160 after exact HEAD verification. No automatic review or merge; no production rollout or owner scope waiver.
+- Gate 1: actual OpenAPIRegistry + OpenApiGeneratorV31; every documented JSON request body bound (35 non-Notification operations + 5 Notification operations), 43 generated runtime schemas. All 75 operations have response metadata, and every documented 2xx/4xx/5xx except no-content statuses must have a JSON schema. The checker resolves references, rejects missing/duplicate routes and tests Auth DTO success/error, Notification signed headers and response metadata, and Payment-history null/enum/field shapes. Manual wire metadata stays explicit for refinements/coercion, headers/security and DTOs not defined as Zod schemas. This is targeted parity, not full generated response parity for all business endpoints; cross-owner review must accept the remaining manual mappings or request further tests.
+- Gate 2: default local Compose starts SPA/Core/Payment/Notification, isolated PostgreSQL identities and one-shot migration/seed, real registration/OTP/Mailpit/verification/login, signed adapter replay and forbidden cross-role SQL. Rerun preserves seeded counts, credentials and readiness. See actual job 151122289279 (d37241d). No production rollout.
+- Gate 3: coverage reports plus proposed `services-api` mapping and opt-in 60% line threshold command (B11 to confirm scope/metric and enable gate). B12 owns catalog content and D10 owns final five flows/cloud. All module/service README files, root instructions, decisions and requirements traceability reconciled. Final checks, manual-contract review, owner handoff and merge are not inferred from historical CI.
+
+### Current milestone disposition
+
+| Milestones | Score | Basis |
+|---|---:|---|
+| 1–6 | 6 | Locks, inventory, registry, manifest, Redocly and Swagger implemented; final drift proof pending final exact HEAD |
+| 7 | 0.5 | Targeted DTO parity; remaining manual response mappings not exhaustively exercised |
+| 8 | 1 | Integrated stack/deviation register; cloud provider acceptance outside scope |
+| 9–17 | 9 | Middleware, reporting, requirements correction, audits, default bootstrap/migration/seed, module docs implemented; final CI required |
+| 18 | 0.5 | Documented B12/B11/D10 interfaces; owner acknowledgement outstanding |
+| 19 | 0.5 | Main synchronized; final exact HEAD checks pending |
+| 20 | 0 | Independent review and merge outstanding |
+
+Provisional **17.5/20 (87.5%)** until final checks, owner handoff and review. On all required exact-HEAD checks passing, milestone 19 becomes 1 (18/20, 90%). This rubric measures D13 engineering/review milestones, not course marks. Do not declare 100% or close #160 before its three gates are satisfied.

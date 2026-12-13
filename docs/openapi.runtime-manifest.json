@@ -1,6 +1,6 @@
 {
-  "sourceSha256": "5799310f0ac4fc515c66997e96a5047fe33b470fee7283fb7d541af519c08418",
-  "generatedSha256": "7c102ad1949ef26e7f9b8a00cabb58eab5b3f083eb9e958bcb158f42e5af6e57",
+  "sourceSha256": "6829926f98ac31764c4a9f5ca9d5d60bb65548665f1d81d1d039169c0986538f",
+  "generatedSha256": "6a0b71c3f10a67830ec21e8a5f4d1f653337b0b606f33153b0151fc5d8bb39db",
   "runtimeSchemas": {
     "D13RuntimeNotificationVerificationRequest": {
       "type": "object",
@@ -35,6 +35,42 @@
         "email",
         "verificationCode",
         "expiresAt"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeNotificationPasswordResetRequest": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "resetToken": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "resetToken",
+        "expiresAt"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeNotificationAccountExistsRequest": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        }
+      },
+      "required": [
+        "email"
       ],
       "additionalProperties": false
     },
@@ -175,6 +211,443 @@
         "movieTitle",
         "refundAmountVnd",
         "cancelledAt"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeAuthRegister": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "format": "email"
+        },
+        "password": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$"
+        }
+      },
+      "required": [
+        "email",
+        "password"
+      ]
+    },
+    "D13RuntimeAuthVerify": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "format": "email"
+        },
+        "code": {
+          "type": "string",
+          "pattern": "^\\d{6}$"
+        },
+        "password": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$"
+        }
+      },
+      "required": [
+        "email",
+        "code",
+        "password"
+      ]
+    },
+    "D13RuntimeAuthLogin": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "format": "email"
+        },
+        "password": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "email",
+        "password"
+      ]
+    },
+    "D13RuntimeAuthForgot": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "format": "email"
+        }
+      },
+      "required": [
+        "email"
+      ]
+    },
+    "D13RuntimeAuthReset": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{32,128}$"
+        },
+        "password": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$"
+        }
+      },
+      "required": [
+        "token",
+        "password"
+      ]
+    },
+    "D13RuntimeStaffCreate": {
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 254,
+          "format": "email"
+        },
+        "password": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).{8,}$"
+        },
+        "cinemaIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "email",
+        "password",
+        "cinemaIds"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeUserUpdate": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "customer",
+            "staff",
+            "manager",
+            "admin"
+          ]
+        },
+        "cinemaIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "role",
+        "cinemaIds"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeUserPatch": {
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "customer",
+            "staff",
+            "manager",
+            "admin"
+          ]
+        },
+        "cinemaIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "D13RuntimeTicketCheckin": {
+      "type": "object",
+      "properties": {
+        "qrCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ticketCode": {
+          "type": "string",
+          "pattern": "^ctm_v1_[0-9a-f]{32}$"
+        },
+        "cinemaId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "additionalProperties": false
+    },
+    "D13RuntimePaymentProcess": {
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": [
+            "simulator_card"
+          ]
+        },
+        "simulateOutcome": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "failed"
+          ],
+          "default": "succeeded"
+        }
+      },
+      "required": [
+        "bookingId",
+        "paymentMethod"
+      ]
+    },
+    "D13RuntimePaymentResult": {
+      "type": "object",
+      "properties": {
+        "paymentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "providerReference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "failed"
+          ]
+        },
+        "amountVnd": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "paidAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "paymentId",
+        "providerReference",
+        "status",
+        "amountVnd",
+        "paidAt"
+      ]
+    },
+    "D13RuntimePaymentAccess": {
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "process",
+            "access"
+          ]
+        },
+        "simulateOutcome": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "succeeded",
+            "failed",
+            null
+          ]
+        },
+        "actor": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "customer"
+                  ]
+                },
+                "userId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "authVersion": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "type",
+                "userId",
+                "authVersion"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "guest"
+                  ]
+                },
+                "bookingId": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "type",
+                "bookingId"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "bookingId",
+        "operation",
+        "actor"
+      ]
+    },
+    "D13RuntimePaymentHistory": {
+      "type": "object",
+      "properties": {
+        "bookingIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "minItems": 1,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "bookingIds"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeCancellationReservation": {
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "intentId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "bookingId",
+        "intentId"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeCancellationRefund": {
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "intentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "paymentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "amountVnd": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reservationVersion": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "bookingId",
+        "intentId",
+        "paymentId",
+        "amountVnd",
+        "reservationVersion"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeLegacyRefund": {
+      "type": "object",
+      "properties": {
+        "paymentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "bookingId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "amountVnd": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "paymentId",
+        "bookingId",
+        "amountVnd"
       ],
       "additionalProperties": false
     },
@@ -595,10 +1068,6 @@
     "D13RuntimePriceCreate": {
       "type": "object",
       "properties": {
-        "showtimeId": {
-          "type": "string",
-          "format": "uuid"
-        },
         "seatType": {
           "type": "string",
           "enum": [
@@ -613,12 +1082,16 @@
             "null"
           ],
           "minimum": 0
+        },
+        "showtimeId": {
+          "type": "string",
+          "format": "uuid"
         }
       },
       "required": [
-        "showtimeId",
         "seatType",
-        "amountVnd"
+        "amountVnd",
+        "showtimeId"
       ]
     },
     "D13RuntimePriceUpdate": {
@@ -844,9 +1317,226 @@
         "code"
       ],
       "additionalProperties": false
+    },
+    "D13RuntimePaymentHistoryResponse": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "bookingId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "payment": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "succeeded",
+                      "failed",
+                      "refunded"
+                    ]
+                  },
+                  "confirmationStatus": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "pending",
+                      "processing",
+                      "completed",
+                      "refund_pending",
+                      "refunded",
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "status",
+                  "confirmationStatus"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "bookingId",
+              "payment"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 100
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeAuthTokens": {
+      "type": "object",
+      "properties": {
+        "accessToken": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expiresIn": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "accessToken",
+        "userId",
+        "expiresIn"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeErrorResponse": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "details": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "additionalProperties": false
+    },
+    "D13RuntimeNotificationAccepted": {
+      "type": "object",
+      "properties": {
+        "accepted": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        }
+      },
+      "required": [
+        "accepted"
+      ],
+      "additionalProperties": false
     }
   },
   "runtimeBodyOperations": [
+    {
+      "method": "post",
+      "path": "/api/v1/auth/register",
+      "schema": "D13RuntimeAuthRegister"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/auth/verify-email",
+      "schema": "D13RuntimeAuthVerify"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/auth/login",
+      "schema": "D13RuntimeAuthLogin"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/auth/forgot-password",
+      "schema": "D13RuntimeAuthForgot"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/auth/reset-password",
+      "schema": "D13RuntimeAuthReset"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/admin/users",
+      "schema": "D13RuntimeStaffCreate"
+    },
+    {
+      "method": "put",
+      "path": "/api/v1/admin/users/{id}",
+      "schema": "D13RuntimeUserUpdate"
+    },
+    {
+      "method": "patch",
+      "path": "/api/v1/admin/users/{id}",
+      "schema": "D13RuntimeUserPatch"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/tickets/check-in",
+      "schema": "D13RuntimeTicketCheckin"
+    },
+    {
+      "method": "post",
+      "path": "/api/v1/payments/process",
+      "schema": "D13RuntimePaymentProcess"
+    },
+    {
+      "method": "patch",
+      "path": "/internal/v1/bookings/{id}/payment-result",
+      "schema": "D13RuntimePaymentResult"
+    },
+    {
+      "method": "post",
+      "path": "/internal/v1/bookings/{id}/payment-access",
+      "schema": "D13RuntimePaymentAccess"
+    },
+    {
+      "method": "post",
+      "path": "/internal/v1/payments/booking-history",
+      "schema": "D13RuntimePaymentHistory"
+    },
+    {
+      "method": "post",
+      "path": "/internal/v1/payments/cancellation-reservations",
+      "schema": "D13RuntimeCancellationReservation"
+    },
+    {
+      "method": "post",
+      "path": "/internal/v1/payments/cancellation-refunds",
+      "schema": "D13RuntimeCancellationRefund"
+    },
+    {
+      "method": "post",
+      "path": "/internal/v1/payments/refund",
+      "schema": "D13RuntimeLegacyRefund"
+    },
     {
       "method": "post",
       "path": "/api/v1/movies",
@@ -945,6 +1635,8 @@
   ],
   "notificationOperations": [
     "/internal/v1/notifications/send-verification",
+    "/internal/v1/notifications/send-password-reset",
+    "/internal/v1/notifications/send-account-exists",
     "/internal/v1/notifications/send-ticket",
     "/internal/v1/notifications/send-cancellation"
   ]

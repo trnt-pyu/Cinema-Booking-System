@@ -8,4 +8,4 @@ Entry points: `backend/src/server.js` and `app.js`.
 
 **Run and test:** `npm run start`; `npm test`; `npm run test:integration` on isolated test database. See module READMEs and D12 restricted workflow.
 
-Use the reviewed environment configuration and [deployment guide](../../deployment.md). Validate startup configuration, readiness and correlation; do not substitute the development shared database for restricted evidence. Do not commit credentials. See the [OpenAPI spec](../../openapi.yaml) and [test guide](../../testing.md). Final integrated root bootstrap remains a #160 acceptance gate after #161.
+Use the reviewed environment configuration and [deployment guide](../../deployment.md). Validate startup configuration, readiness and correlation; do not substitute the development shared database for restricted evidence. Do not commit credentials. See the [OpenAPI spec](../../openapi.yaml) and [test guide](../../testing.md). Default local Compose runs this service using its own restricted runtime identity. See [D13 acceptance register](../../d13-requirements-traceability.md) for exact-candidate verification; production rollout remains D10.

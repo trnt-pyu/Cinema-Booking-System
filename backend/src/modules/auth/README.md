@@ -8,4 +8,4 @@ Registration, verification, password reset, login and refresh/logout.
 
 **Verification:** From `backend/`, use `npm test` for the relevant unit/HTTP suite; run the documented isolated PostgreSQL/Compose integration commands in [testing.md](../../../../docs/testing.md) for the referenced checks. `auth.*.test.js`; PostgreSQL `auth.*-check.mjs`; D13 response-contract test. Verify Origin, JWT, rotation, OTP and no credential DTO leakage.
 
-This describes the independent D13 baseline. Final integrated runtime/route/ownership evidence is recorded after #161 merges; no deployment or additional privilege is authorized by this README.
+Integrated contract after #161; verify against the exact D13 candidate in [acceptance register](../../../../docs/d13-requirements-traceability.md). This README authorizes no deployment or extra privilege.

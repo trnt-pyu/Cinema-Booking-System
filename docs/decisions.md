@@ -311,3 +311,7 @@ Require at least 32 UTF-8 bytes for user JWT signing and verification at runtime
 ### A-16 refresh cookie origin policy
 
 Cookie endpoints require an exact Origin; Referer alone is insufficient and returns 403. Production requires an explicitly configured HTTPS frontend origin for cookie endpoints and returns 503 `AUTH_NOT_CONFIGURED` otherwise, even with the local staging override or forwarded headers. Local HTTP is supported in non-production. This is a local implementation decision; browser, production HTTPS, PostgreSQL, real SMTP and CI evidence remain pending. Password-change and account-lock flows do not exist here and must revoke sessions if introduced.
+
+### D13 integrated tooling and local bootstrap (#160)
+
+After #161, use one shared bounded rate-limit store, catalog-only compression and runtime Zod-generated OpenAPI 3.1 with explicit wire adapters for refinements/coercion/headers/security and manually specified response DTOs. Regenerate the checked-in manifest deterministically and reject drift; do not silently change endpoint authorization or owner contracts. The default root Compose override is local/demo only: generated credentials persisted in private volumes, distinct runtime identities and separate one-shot migrator, idempotent catalog seed registry. Existing explicit D11/D12 restricted QA overlays remain supported; no production rollout or cloud topology waiver. B11 confirms coverage denominator/metric and D10 owns final deployment/5-flow acceptance. See D13 traceability and #169 for exact verification and review.

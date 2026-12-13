@@ -747,3 +747,11 @@ Docker build backend và frontend dùng context tại root, copy riêng mã ứn
 ## D13 tooling
 
 The D13 workflow performs strict YAML/reference/parameter checks, actual mounted Core/Payment/Notification route inventory, deterministic OpenAPI 3.1 generation and Redocly lint of both tracked and generated documents. Coverage uses locked Vitest V8 and publishes text, JSON summary and LCOV with SHA-scoped artifact names. Existing tests are retained; unit requirements are >=8 cases per module, each principal endpoint needs success/error evidence, RTL >=2 components, and Playwright Compose covers the five main flows. B11 owns the final services/api mapping and threshold; D10 owns full five-flow harness and release evidence. No threshold relaxation or skipped existing suites.
+
+### D13 final integration
+
+From `backend/`: `npm run openapi:update` intentionally refreshes the tracked manifest after reviewed schema changes; `npm run openapi:check-drift` fails on any uncommitted drift. `npm run openapi:inventory` compares all mounted Core/Payment/Notification REST paths. `npm run openapi:lint` and `npm run openapi:lint:generated` require a valid 3.1 spec. Run `npm test` for targeted Auth HTTP/Notification signed/Payment-history DTO regression alongside existing tests.
+
+D13 workflow `default-compose` starts a disposable actual default root Compose project, verifies all three restricted identities, real OTP Mailpit registration/verification/login, signed notification adapter replay, migration inventory, repeat bootstrap/seed and restart; no credentials are printed. See deployment.md for the local command. This does not replace D10 five-flow Playwright.
+
+Proposed B11 denominator: `npm run test:coverage:services-api` includes app.js/payment-app.js/notification-app.js, module service/controller/routes files and Notification module; all four metrics reported separately under coverage/services-api. `npm run test:coverage:services-api:threshold` applies 60% lines only when explicitly invoked; B11 confirms scope/metric before making it required. Existing broad coverage reporting and all mandatory tests stay intact. No coverage requirement is waived.

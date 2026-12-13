@@ -1,6 +1,6 @@
 # D13 technology inventory — integrated candidate
 
-Source: original project requirements section 2.3, 3.1–3.5, 4.1; repository package-lock files at `3763a1ffb067d9c5ca2a62340f73b45325f2434f`. Exact locked versions below establish installation inventory, not complete functional compliance. The requirement calls for 4–5 students, 160 hours total for the group; no inferred individual timesheet.
+Source: original project requirements section 2.3, 3.1–3.5, 4.1; historical lock inventory reconciled with merged main `b63ed9a` and D13 lock additions. Exact locked versions below establish installation inventory, not complete functional compliance. The requirement calls for 4–5 students, 160 hours total for the group; no inferred individual timesheet.
 
 | Required area | Lockfile | Locked versions |
 |---|---|---|
@@ -19,11 +19,11 @@ Source: original project requirements section 2.3, 3.1–3.5, 4.1; repository pa
 | Requirement | Evidence / boundary | Remaining action |
 |---|---|---|
 | SPA CSR, SSR only share, shadcn/ui, Flex/Grid, route Data Router | frontend source and existing D08 staging, #151 share route | B11 verifies UI architecture/perf, deployed revision D10; no stack exception inferred |
-| Node >=22 LTS, ES module, PostgreSQL 17 | package engines, Docker Compose PostgreSQL 17; CI Node 22.22.0 | Verify final root images and all startup identities after #161 |
+| Node >=22 LTS, ES module, PostgreSQL 17 | package engines, Docker Compose PostgreSQL 17; CI Node 22.22.0 | Actual root Compose job 151122289279 passed; final candidate checks required |
 | Shared FE/BE Zod, bcrypt, cookie-parser | A16 #158/#170/#161 merged; shared/validation, actual bcrypt and cookie-parser imports | Preserve merged owner implementation; exact-HEAD regressions required |
 | Zod→OpenAPI, Redocly, Swagger | D13 generated registry, lint, mounted route inventory, staging same-origin read-only UI | Final success/error schema parity after A16/#161, CI drift and review |
 | Compression, bounded rate limiting | D13 safe public catalog policy and locked library; retain trusted proxy and account quota | Verify final root/Preview policy and merged #161 route quota; distributed limit requires separate approved store |
-| PostgreSQL roles, migration/seed, root Docker Compose | #161 restricted role evidence; D13 catalog seed registry and explicit local command | Default local/demo override + one-shot bootstrap, actual CI smoke required; B12 dataset remains separately owned |
+| PostgreSQL roles, migration/seed, root Docker Compose | #161 restricted role evidence; D13 catalog seed registry and explicit local command | Default local/demo override + one-shot bootstrap; actual smoke PASS on d37241d, B12 catalog separately owned |
 | Git, Docker, Actions, cloud | GitHub CI, D08 existing preview | D10 #99 final deployment topology/HTTPS and five flows; Vercel/Render provider deviation requires approved rationale if retained |
 | Playwright, coverage 60%, >=8 unit/module | Existing integration harness and D13 reporting, B11 #159 and D10 #99 | Measure final services/api coverage and actual E2E; no fake PASS |
 | Performance, accessibility, responsiveness, video/report | B11/#48/#123 evidence ownership | Measured results only; 360/768/1280 px; report and video <=15 minutes |
