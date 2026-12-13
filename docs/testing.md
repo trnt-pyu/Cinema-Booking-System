@@ -715,6 +715,19 @@ Mặc định không đổi: không đặt `D11_NOTIFICATION_URL`/`D11_INTERNAL_
 
 ## A-16 Zod dùng chung FE/BE
 
-Các factory trong `shared/validation/` nhận instance `z` từ từng ứng dụng, không import dependency. Auth, user (gồm user ID) và cinema dùng chung quy tắc; mỗi phía giữ xử lý đầu vào, thông báo và độ chặt riêng. Các schema booking, payment, catalog, movie, showtime, product và report chưa có đối ứng frontend nên không thuộc phạm vi này.
+Các factory trong `shared/validation/` nhận instance `z` từ từng ứng dụng, không import dependency. Auth, user (gồm user ID) và cinema dùng chung quy tắc; mỗi phía giữ xử lý đầu vào, thông báo và độ chặt riêng. Các cặp sau dùng cùng quy tắc cho payload; adapter giữ chuẩn hóa và kiểm tra riêng khi cần.
+
+| Cặp FE → BE | Trạng thái |
+| --- | --- |
+| Auth → auth | Dùng chung; xác nhận mật khẩu chỉ ở UI |
+| Người dùng → user | Dùng chung |
+| Rạp/phòng → cinema | Dùng chung; sơ đồ ghế dùng chung quy tắc hàng và số ghế, quy tắc ghép cặp giữ riêng |
+| Khách đặt vé → booking guestInfo | Dùng chung; điện thoại theo giới hạn 8–20 ký tự của server |
+| Phim → movie | Dùng chung |
+| Combo → product | Dùng chung |
+| Suất chiếu → showtime | Dùng chung; kiểm tra quyền và trùng lịch ở server |
+| Giá vé → showtime price | Dùng chung; thứ tự giá là quy tắc UI |
+| Tra cứu/hủy vé, soát vé, thanh toán | Chưa dùng chung: cách xử lý đầu vào của UI khác payload server |
+| Report, seat-map, query, params | Không dùng chung: kiểm tra riêng server, không có form payload tương đương |
 
 Docker build backend và frontend dùng context tại root, copy riêng mã ứng dụng và `shared`; môi trường dev mount `shared` chỉ đọc.

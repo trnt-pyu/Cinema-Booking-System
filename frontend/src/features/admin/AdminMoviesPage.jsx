@@ -1,3 +1,4 @@
+import { createMovieSchema } from './admin.schemas.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getMovies } from '../movies/movie.api.js';
@@ -116,11 +117,12 @@ export function AdminMoviesPage() {
 
   const validateForm = () => {
     const errs = {};
-    if (!formData.title.trim()) errs.title = 'Vui lòng nhập tên phim';
-    if (!formData.durationMinutes || formData.durationMinutes <= 0) {
-      errs.durationMinutes = 'Thời lượng phải lớn hơn 0 phút';
-    }
+    const result = createMovieSchema.safeParse(formData);
+    if (!result.success) for (const issue of result.error.issues) errs[issue.path[0]] ||= issue.message;
     if (!formData.releaseDate) errs.releaseDate = 'Vui lòng chọn ngày khởi chiếu';
+    if (Object.keys(errs).some((key) => !['title', 'durationMinutes', 'releaseDate'].includes(key))) {
+      showToast('Thông tin phim không hợp lệ. Vui lòng kiểm tra các trường đã nhập.', 'error');
+    }
     setFormErrors(errs);
     return Object.keys(errs).length === 0;
   };

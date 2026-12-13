@@ -20,16 +20,10 @@ export const updateCinemaSchema = createCinemaSchema.partial();
 export const createRoomSchema = cinemaSchemas.createRoomSchema.strict();
 export const updateRoomSchema = createRoomSchema;
 
-const seatSchema = z.object({
-  id: uuid.optional(),
-  couplePairId: uuid.optional(),
-  rowLabel: z.string().trim().min(1, 'Hàng ghế không được để trống').max(8),
-  seatNumber: z.coerce.number().int().min(1, 'Số ghế phải lớn hơn 0').max(2147483647, 'Số ghế vượt giới hạn'),
-  seatType: z.enum(['standard', 'vip', 'couple']).default('standard'),
-}).strict();
+const seatSchema = cinemaSchemas.seatSchema.strict();
 
 export const replaceSeatsSchema = z.object({
-  seats: z.array(seatSchema).min(1, 'Cần ít nhất một ghế').max(500),
+  seats: cinemaSchemas.createSeatArraySchema(seatSchema),
 }).strict().superRefine((value, ctx) => {
   const seen = new Set();
   const ids = new Map();

@@ -1,3 +1,4 @@
+import { priceItemSchema } from './admin.schemas.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router';
@@ -55,7 +56,7 @@ export function AdminPricesPage() {
   const handleSubmit = (e) => {
     e.preventDefault();
     const rawValues = [standardPrice, vipPrice, couplePrice].map((v) => String(v).trim());
-    if (rawValues.some((s) => s === '' || !Number.isInteger(Number(s)) || Number(s) < 0)) {
+    if (rawValues.some((s) => s === '' || !priceItemSchema.shape.amountVnd.safeParse(Number(s)).success)) {
       setErrorMsg('Giá vé tất cả các loại ghế phải là số nguyên lớn hơn hoặc bằng 0 VND');
       return;
     }

@@ -13,5 +13,14 @@ const createRoomSchema = z.object({
 const updateRoomSchema = createRoomSchema;
 
 
-return { createCinemaSchema, updateCinemaSchema, createRoomSchema, updateRoomSchema };
+const seatSchema = z.object({
+  id: z.string().uuid('ID phải là UUID hợp lệ').optional(),
+  couplePairId: z.string().uuid('ID phải là UUID hợp lệ').optional(),
+  rowLabel: z.string().trim().min(1, 'Hàng ghế không được để trống').max(8),
+  seatNumber: z.coerce.number().int().min(1, 'Số ghế phải lớn hơn 0').max(2147483647, 'Số ghế vượt giới hạn'),
+  seatType: z.enum(['standard', 'vip', 'couple']).default('standard'),
+});
+const createSeatArraySchema = (item) => z.array(item).min(1, 'Cần ít nhất một ghế').max(500);
+const seatCountSchema = createSeatArraySchema(z.unknown());
+return { createCinemaSchema, updateCinemaSchema, createRoomSchema, updateRoomSchema, seatSchema, seatCountSchema, createSeatArraySchema };
 }
