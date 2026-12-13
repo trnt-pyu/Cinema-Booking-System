@@ -168,7 +168,11 @@ export function checkSpec(text,contracts=notificationContracts){
   for(const [path,verbs] of Object.entries(catalogOperations))for(const method of verbs){
     const op=spec.paths[path]?.[method];
     assert.ok(op,'Missing Role B operation: '+method+' '+path);
-    const expected={'429':'TooManyRequests','503':'ServiceUnavailableError'};
+    const expected={'429':'TooManyRequests'};
+    // Public catalog has its own 503 response description; preserve it and verify the shared wire shape.
+    const unavailable=dereference(spec,op.responses['503']);
+    assert.equal(unavailable?.content?.['application/json']?.schema?.$ref,'#/components/schemas/ErrorResponse','Role B 503 DTO drift: '+method+' '+path);
+    assert.equal(unavailable?.headers?.['Retry-After']?.schema?.minimum,1,'Role B 503 retry header drift: '+method+' '+path);
     if(op.requestBody?.content?.['application/json'])Object.assign(expected,{'413':'PayloadTooLarge','415':'UnsupportedMediaType'});
     for(const [status,name] of Object.entries(expected))assert.equal(op.responses[status]?.$ref,'#/components/responses/'+name,'Role B middleware response drift: '+method+' '+path+' '+status);
   }
