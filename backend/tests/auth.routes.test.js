@@ -20,6 +20,34 @@ describe('authentication API contract', () => {
     },
   );
 
+  it('fails uniformly with 503 before DB or delivery work when the verification secret is missing', async () => {
+    vi.stubEnv('AUTH_JWT_SECRET', '');
+    vi.stubEnv('AUTH_VERIFICATION_PEPPER', '');
+    vi.stubEnv('SMTP_HOST', 'smtp.test');
+    vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
+    const sendMail = vi.fn().mockResolvedValue({});
+    vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
+    for (const database of [
+      freshRegistrationDatabase().database,
+      duplicateRegistrationDatabase({ id: 'user-1', email_verified: false }).database,
+      duplicateRegistrationDatabase({ id: 'user-1', email_verified: true }).database,
+    ]) {
+      const transaction = vi.spyOn(database, 'transaction');
+      const app = createApp({ database });
+      const response = await request(app).post('/api/v1/auth/register')
+        .send({ email: 'customer@example.com', password: 'Password1' });
+      expect(response.status).toBe(503);
+      expect(response.body.error.code).toBe('AUTH_NOT_CONFIGURED');
+      expect(response.headers['cache-control']).toBe('no-store');
+      const verify = await request(app).post('/api/v1/auth/verify-email')
+        .send({ email: 'customer@example.com', password: 'Password1', code: '123456' });
+      expect(verify.status).toBe(503);
+      expect(verify.body.error.code).toBe('AUTH_NOT_CONFIGURED');
+      expect(transaction).not.toHaveBeenCalled();
+    }
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
   it('registers through the default route using the configured SMTP sender', async () => {
     vi.stubEnv('SMTP_HOST', 'smtp.test');
     vi.stubEnv('SMTP_FROM', 'no-reply@example.test');

@@ -345,6 +345,8 @@ export function createAuthService(database, options = {}) {
 
   async function registerAccount({ email, password, role = 'customer', cinemaIds = [] }, { concealExisting = false, requestId } = {}) {
     if (!sendVerificationCode) return { error: 'NOTIFICATION_UNAVAILABLE' };
+    // Misconfiguration must fail identically for every account before hashing or DB access.
+    if (!getVerificationPepper()) return { error: 'AUTH_NOT_CONFIGURED' };
     const passwordHash = await passwords().hash(password);
     try {
       const delivery = await database.transaction(async (trx) => {
@@ -418,6 +420,7 @@ export function createAuthService(database, options = {}) {
     },
 
     async verifyEmail({ email, code, password }) {
+      if (!getVerificationPepper()) return { error: 'AUTH_NOT_CONFIGURED' };
       const codeHash = hashVerificationCode(code, getVerificationPepper());
       // The password is checked first and outside the lock: only someone who knows it can spend attempts on the code
       // (#140 review), so an outsider who only knows the email cannot void a pending code, e.g. of an unverified

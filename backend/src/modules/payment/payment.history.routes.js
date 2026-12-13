@@ -48,7 +48,7 @@ export function createPaymentHistoryRouter(options={}){
           .select('p.booking_id','p.status','o.status as confirmation_status');
         const lookup=new Map(rows.map(r=>[r.booking_id,{status:r.status,confirmationStatus:r.confirmation_status}]));
         return res.json(paymentHistoryResponse.parse({data:parsed.data.bookingIds.map(bookingId=>({bookingId,payment:lookup.get(bookingId)??null}))}));
-      }catch(error){logModuleError(req,'payment_history_failed');return fail(res,503,'PAYMENT_UNAVAILABLE')}
+      }catch{logModuleError(req,'payment_history_failed');return fail(res,503,'PAYMENT_UNAVAILABLE')}
     });
   return router;
 }

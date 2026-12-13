@@ -40,7 +40,8 @@ async function fixture(kind,paymentStatus='succeeded'){
 async function confirm(kind,paymentStatus){
   const f=await fixture(kind,paymentStatus);
   const client=createCorePaymentClient({serviceIdentity:loadServiceIdentity('payment-service'),logger:{info(){}}});
-  const {referenceCode:_ref,showtimeSeatId,...payload}=f;
+  const payload={bookingId:f.bookingId,paymentId:f.paymentId,eventId:f.eventId,providerReference:f.providerReference,status:f.status,amountVnd:f.amountVnd,paidAt:f.paidAt};
+  const {showtimeSeatId}=f;
   const first=await client.confirmPayment(payload);
   check(first.status===(f.status==='succeeded'?'confirmed':'cancelled'),'callback outcome');
   check(!JSON.stringify(first).match(/qrCode|manualCode|deliveryTickets|ctk_v1_|ctm_v1_/),'no raw credentials in callback response');

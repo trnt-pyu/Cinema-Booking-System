@@ -2,7 +2,7 @@ export function createAuthSchemas(z, { frontend = false } = {}) {
 
 const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/;
 const email = (frontend ? z.string().trim() : z.string().trim().toLowerCase()).max(254, frontend ? 'Email tối đa 254 ký tự' : 'Email must be at most 254 characters').email(frontend ? 'Email không hợp lệ' : 'Invalid email format');
-// Bounds the work scrypt does on unauthenticated input.
+// Bounds password-hash work (legacy scrypt and bcrypt) on unauthenticated input.
 const passwordMax = z.string().max(128, frontend ? 'Mật khẩu tối đa 128 ký tự' : 'Password must be at most 128 characters');
 
 const registerSchema = z.object({
@@ -27,7 +27,7 @@ const forgotPasswordSchema = z.object({ email });
 
 // 32 random bytes encoded as base64url are 43 characters; the bounds only cap work on unauthenticated input.
 const resetPasswordSchema = z.object({
-  token: z.string().regex(/^[A-Za-z0-9_-]{32,128}$/, 'Reset token is invalid'),
+  token: z.string().regex(/^[A-Za-z0-9_-]{32,128}$/, frontend ? 'Liên kết đặt lại mật khẩu không hợp lệ' : 'Reset token is invalid'),
   password: registerSchema.shape.password,
 });
 
