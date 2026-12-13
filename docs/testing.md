@@ -731,3 +731,11 @@ Các factory trong `shared/validation/` nhận instance `z` từ từng ứng d�
 | Report, seat-map, query, params | Không dùng chung: kiểm tra riêng server, không có form payload tương đương |
 
 Docker build backend và frontend dùng context tại root, copy riêng mã ứng dụng và `shared`; môi trường dev mount `shared` chỉ đọc.
+
+## A-16 nghiệm thu trên PR #170 (2026-12-13)
+
+- **Một nguồn origin:** `auth.cookie.js` dùng `trustedOrigin` của `api-hardening.js`; `backend/tests/auth.origin-policy.test.js` kiểm khởi động, CORS và cookie Auth đồng nhất cho 10 cấu hình (dev mặc định/rõ ràng, sai định dạng, dấu `/` cuối, wildcard, production HTTPS/HTTP/thiếu, `STAGING_LOCAL`). Production không HTTPS: Auth 503 `AUTH_NOT_CONFIGURED`, không đặt cookie.
+- **Pepper OTP/reset:** `assertVerificationPepperForProduction` (Core, production và runtime restricted): thiếu, ngắn, placeholder hoặc trùng JWT/password/ticket thì không khởi động; `auth.config-production.test.js`.
+- **Admin gửi lại mã:** `AdminUsersPage.test.jsx` (chỉ tài khoản chưa xác thực không phải customer; 202/429/404/503; một request khi bấm đúp; hủy không gửi).
+- **Hai lần thay thế đồng thời, kết quả không phụ thuộc thứ tự:** `auth.compensation.test.js` và ca PG tương ứng trong `auth.notification-caller-check.mjs`.
+- **Trình duyệt thật (#111/#114/#117):** `docs/evidence/A-16/browser/` (script chạy lại, log, ảnh, giới hạn). Ma trận 3 gate của #158: cuối `docs/security-report-auth.md`.
