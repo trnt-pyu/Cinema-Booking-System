@@ -29,3 +29,8 @@ Source: original project requirements section 2.3, 3.1–3.5, 4.1; repository pa
 | Performance, accessibility, responsiveness, video/report | B11/#48/#123 evidence ownership | Measured results only; 360/768/1280 px; report and video <=15 minutes |
 
 Policy: no waiver is approved in this document. WebSocket/autocannon/real payment/LLM/Google login are optional extension scope, not new mandatory gates. 10-minute hold and 120-minute cancellation window are internal business decisions, not claimed as literal teacher-specified thresholds.
+
+
+## Baseline sync 2026-12-13
+
+Merged main `b517943` (#167): bcrypt 6.0.0 is now present in the D13 lock; HMAC-SHA384 prehash/pepper, dual-reader writer flags and Core/Payment Auth tests are inherited from A16. Cookie-parser and the final shared validation source arrive with #170/#161; do not introduce competing implementation. D13 account-key compatibility preserves the check-in quota and the Auth request-wire checker guards five JSON bodies and cookie session binding. Generated manifest was refreshed from the exact CI diff after #167; existing drift gate stays strict.
