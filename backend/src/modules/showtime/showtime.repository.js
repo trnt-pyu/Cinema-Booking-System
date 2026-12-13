@@ -42,7 +42,8 @@ export class ShowtimeRepository {
         'cinemas.id as cinema_id',
         'cinemas.name as cinema_name',
       )
-      .orderBy('showtimes.starts_at', 'asc');
+      .orderBy('showtimes.starts_at', 'asc')
+      .orderBy('showtimes.id', 'asc');
     if (typeof dataQuery.offset === 'function' && typeof dataQuery.limit === 'function') {
       dataQuery.offset((page - 1) * limit).limit(limit);
     }

@@ -5,6 +5,7 @@ import {
   assertSafeBenchmarkDatabaseUrl,
   createBenchmarkAccessToken,
   collectExplainIndexes,
+  measureEndpoint,
 } from '../scripts/b11-perf-benchmark.mjs';
 
 describe('b11-perf-benchmark.mjs safety, JWT, and EXPLAIN helpers (TDD fix pass)', () => {
@@ -61,5 +62,53 @@ describe('b11-perf-benchmark.mjs safety, JWT, and EXPLAIN helpers (TDD fix pass)
     ]);
     expect(summary.nodeTypes).toContain('Index Scan');
     expect(summary.nodeTypes).toContain('Index Only Scan');
+  });
+
+  it('fails endpoint pass when a non-final warmup or sample returns non-200 or invalid shape (P2)', async () => {
+    let callCount = 0;
+    const mockFetch = async () => {
+      callCount += 1;
+      // Warmup 1 (call 1) returns 500; Sample 1 (call 2) returns 404; Sample 2 (call 3, final) returns 200
+      if (callCount === 1) {
+        return new Response('err', { status: 500 });
+      }
+      if (callCount === 2) {
+        return new Response(JSON.stringify({ error: 'not found' }), { status: 404 });
+      }
+      return new Response(JSON.stringify({ data: [{ id: '1' }] }), { status: 200 });
+    };
+
+    const result = await measureEndpoint('http://127.0.0.1:0', '/api/v1/movies', {
+      targetMs: 200,
+      warmups: 1,
+      samples: 2,
+      validateBody: (b) => Array.isArray(b?.data) && b.data.length >= 1,
+      fetchImpl: mockFetch,
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.allRequestsOk).toBe(false);
+    expect(result.pass).toBe(false);
+    expect(result.statusFailures).toEqual([
+      { phase: 'warmup', index: 0, status: 500, reason: 'HTTP 500' },
+      { phase: 'sample', index: 0, status: 404, reason: 'HTTP 404' },
+    ]);
+  });
+
+  it('fails endpoint pass when status is 200 but response shape is invalid', async () => {
+    const mockFetch = async () => new Response(JSON.stringify({ data: [] }), { status: 200 });
+    const result = await measureEndpoint('http://127.0.0.1:0', '/api/v1/movies', {
+      targetMs: 200,
+      warmups: 1,
+      samples: 1,
+      validateBody: (b) => Array.isArray(b?.data) && b.data.length >= 1,
+      fetchImpl: mockFetch,
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.allRequestsOk).toBe(false);
+    expect(result.pass).toBe(false);
+    expect(result.statusFailures).toHaveLength(2);
+    expect(result.statusFailures[0].reason).toBe('INVALID_RESPONSE_SHAPE');
   });
 });

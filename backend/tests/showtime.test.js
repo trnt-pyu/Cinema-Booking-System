@@ -780,8 +780,8 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
     expect(okPaged.body.data).toHaveLength(0);
   });
 
-  it('exercises ShowtimeRepository.findMany .clone().count() and .offset().limit() pagination SQL path (Important #2)', async () => {
-    const paginationCalls = { offset: null, limit: null, counted: false };
+  it('exercises ShowtimeRepository.findMany .clone().count() and .offset().limit() pagination SQL path with starts_at + id tie-breaker', async () => {
+    const paginationCalls = { offset: null, limit: null, counted: false, orderBys: [] };
     const sampleRow = { id: 'st-page-2', movie_id: 'm1', room_id: 'r1' };
     const makeChain = () => {
       const c = {
@@ -789,7 +789,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
         where() { return c; },
         andWhere() { return c; },
         select() { return c; },
-        orderBy() { return c; },
+        orderBy(col, dir) { paginationCalls.orderBys.push([col, dir]); return c; },
         offset(val) { paginationCalls.offset = val; return c; },
         limit(val) { paginationCalls.limit = val; return c; },
         clone() { return makeChain(); },
@@ -809,9 +809,48 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
     };
     const repo = new ShowtimeRepository(db);
     const result = await repo.findMany({ status: 'on_sale', page: 2, limit: 3 });
-    expect(paginationCalls).toEqual({ offset: 3, limit: 3, counted: true });
+    expect(paginationCalls).toEqual({
+      offset: 3,
+      limit: 3,
+      counted: true,
+      orderBys: [['showtimes.starts_at', 'asc'], ['showtimes.id', 'asc']],
+    });
     expect(result.total).toBe(7);
     expect(result.rows).toHaveLength(1);
     expect(result.prices).toHaveLength(1);
+  });
+
+  it('paginates >100 showtimes across page 1 and page 2 without duplicates or missing rows', async () => {
+    const allShowtimes = Array.from({ length: 105 }, (_, idx) => ({
+      id: `00000000-0000-4000-8000-${String(idx + 1).padStart(12, '0')}`,
+      movie_id: '11111111-1111-4111-8111-111111111111',
+      movie_title: 'Phim Test',
+      room_id: 'room-1',
+      room_name: 'Phòng 1',
+      cinema_id: 'cinema-1',
+      cinema_name: 'Rạp 1',
+      starts_at: '2026-12-20T10:00:00.000Z',
+      ends_at: '2026-12-20T12:00:00.000Z',
+      cleaning_buffer_minutes: 15,
+      status: idx < 103 ? 'on_sale' : 'draft',
+    }));
+    const repo = {
+      async findMany({ status, page = 1, limit = 100 } = {}) {
+        const filtered = allShowtimes.filter((s) => !status || s.status === status);
+        const start = (page - 1) * limit;
+        const rows = filtered.slice(start, start + limit);
+        return { rows, prices: [], total: filtered.length };
+      },
+    };
+    const service = new ShowtimeService(repo);
+    const page1 = await service.listShowtimes({ status: 'on_sale', page: 1, limit: 100 });
+    const page2 = await service.listShowtimes({ status: 'on_sale', page: 2, limit: 100 });
+
+    expect(page1.data).toHaveLength(100);
+    expect(page2.data).toHaveLength(3);
+    expect(page1.pagination).toEqual({ page: 1, limit: 100, total: 103, totalPages: 2 });
+    expect(page2.pagination).toEqual({ page: 2, limit: 100, total: 103, totalPages: 2 });
+    const combinedIds = new Set([...page1.data, ...page2.data].map((item) => item.id));
+    expect(combinedIds.size).toBe(103);
   });
 });

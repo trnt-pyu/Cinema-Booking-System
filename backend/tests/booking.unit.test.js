@@ -10,6 +10,14 @@ import {
   getPaymentEligibility,
 } from '../src/modules/booking/payment-confirmation.service.js';
 import { SeatMapService } from '../src/modules/booking/seat-map.service.js';
+import {
+  createBookingSchema,
+  customerBookingHistoryQuerySchema,
+  adminBookingListQuerySchema,
+  bookingReferenceParamSchema,
+  cancelBookingBodySchema,
+} from '../src/modules/booking/booking.schema.js';
+import { showtimeIdParamSchema } from '../src/modules/booking/seat-map.schema.js';
 
 function makeTrx(handlers) {
   const mk = (table) => {
@@ -199,10 +207,10 @@ describe('payment-confirmation.service pure unit tests', () => {
       bookingId, operation: 'access', actor: { type: 'customer', userId, authVersion: 1 },
     })).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
 
-    // Different customer -> 403
+    // Different customer -> 404 (IDOR protection)
     await expect(getPaymentEligibility(customerTrx, {
       bookingId, operation: 'access', actor: { type: 'customer', userId: randomUUID(), authVersion: 2 },
-    })).rejects.toMatchObject({ code: 'BOOKING_FORBIDDEN', status: 403 });
+    })).rejects.toMatchObject({ code: 'BOOKING_NOT_FOUND', status: 404 });
 
     // Guest owning a guest booking -> allowed
     const guestTrx = makeTrx({
@@ -264,5 +272,64 @@ describe('SeatMapService pure unit & Booking HTTP routes (Supertest)', () => {
       .get('/api/v1/admin/bookings')
       .set('Authorization', bearer({ role: 'staff', cinemaId: randomUUID() }));
     expect(staffAdminBookings.status).toBe(403);
+  });
+});
+
+describe('Booking & SeatMap schema pure unit tests', () => {
+  it('validates createBookingSchema and rejects duplicate seatIds or productIds', () => {
+    const showtimeId = randomUUID();
+    const seatId = randomUUID();
+    const productId = randomUUID();
+
+    const valid = createBookingSchema.safeParse({
+      showtimeId,
+      seatIds: [seatId],
+      combos: [{ productId, quantity: 2 }],
+    });
+    expect(valid.success).toBe(true);
+
+    const dupSeat = createBookingSchema.safeParse({
+      showtimeId,
+      seatIds: [seatId.toLowerCase(), seatId.toUpperCase()],
+    });
+    expect(dupSeat.success).toBe(false);
+
+    const dupCombo = createBookingSchema.safeParse({
+      showtimeId,
+      seatIds: [seatId],
+      combos: [{ productId, quantity: 1 }, { productId: productId.toUpperCase(), quantity: 2 }],
+    });
+    expect(dupCombo.success).toBe(false);
+
+    const emptySeats = createBookingSchema.safeParse({ showtimeId, seatIds: [] });
+    expect(emptySeats.success).toBe(false);
+  });
+
+  it('validates booking query date ranges, referenceCode, and cancelBookingBodySchema', () => {
+    expect(customerBookingHistoryQuerySchema.safeParse({
+      fromDate: '2026-12-20',
+      toDate: '2026-12-19',
+    }).success).toBe(false);
+
+    const adminQuery = adminBookingListQuerySchema.safeParse({
+      status: 'confirmed',
+      sortBy: 'totalAmountVnd',
+      sortOrder: 'asc',
+    });
+    expect(adminQuery.success).toBe(true);
+    expect(adminQuery.data.page).toBe(1);
+    expect(adminQuery.data.limit).toBe(20);
+
+    expect(bookingReferenceParamSchema.safeParse({ referenceCode: 'BK-2026-001' }).success).toBe(true);
+    expect(bookingReferenceParamSchema.safeParse({ referenceCode: 'bad/code' }).success).toBe(false);
+
+    expect(cancelBookingBodySchema.safeParse({}).success).toBe(true);
+    expect(cancelBookingBodySchema.safeParse({ lookupId: randomUUID(), code: '123456' }).success).toBe(true);
+    expect(cancelBookingBodySchema.safeParse({ lookupId: randomUUID(), code: 'abc' }).success).toBe(false);
+  });
+
+  it('validates seat-map showtimeIdParamSchema UUID constraint', () => {
+    expect(showtimeIdParamSchema.safeParse({ id: randomUUID() }).success).toBe(true);
+    expect(showtimeIdParamSchema.safeParse({ id: 'not-a-uuid' }).success).toBe(false);
   });
 });

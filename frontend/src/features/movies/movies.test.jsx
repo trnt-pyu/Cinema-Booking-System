@@ -108,6 +108,36 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
       expect(st.prices.length).toBeGreaterThan(0);
     });
 
+    it('paginates through >100 public showtimes and deduplicates by id', async () => {
+      const makeShowtime = (n) => ({
+        id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+        movieId: '11111111-1111-4111-8111-111111111111',
+      });
+      const page1 = Array.from({ length: 100 }, (_, i) => makeShowtime(i + 1));
+      const page2 = [makeShowtime(100), ...Array.from({ length: 5 }, (_, i) => makeShowtime(101 + i))];
+      const fetchMock = vi.fn().mockImplementation(async (url) => {
+        const parsed = new URL(String(url), 'http://localhost');
+        const page = Number(parsed.searchParams.get('page'));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: page === 1 ? page1 : page2,
+            pagination: { page, limit: 100, total: 105, totalPages: 2 },
+          }),
+        };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        const res = await getShowtimes({ movieId: '11111111-1111-4111-8111-111111111111' });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(res.data).toHaveLength(105);
+        expect(new Set(res.data.map((s) => s.id)).size).toBe(105);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('fetches cinema list for filtering', async () => {
       const cinemas = await getCinemas();
       expect(Array.isArray(cinemas)).toBe(true);

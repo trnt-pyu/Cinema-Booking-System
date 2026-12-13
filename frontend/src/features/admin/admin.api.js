@@ -184,21 +184,37 @@ export async function deleteMovie(id) {
   }
 }
 
+const SHOWTIME_PAGE_LIMIT = 100;
+const MAX_SHOWTIME_PAGES = 20;
+
 /**
- * Lấy danh sách suất chiếu quản trị
+ * Lấy danh sách suất chiếu quản trị (lặp hết các trang có giới hạn)
  */
 export async function getAdminShowtimes(filters = {}) {
   async function load(status) {
-    const query = new URLSearchParams();
-    if (filters.movieId) query.set('movieId', filters.movieId);
-    if (filters.cinemaId) query.set('cinemaId', filters.cinemaId);
-    if (filters.date) query.set('date', filters.date);
-    if (status) query.set('status', status);
-    const res = await fetch(`${baseURL}/showtimes?${query.toString()}`);
-    if (!res.ok) throw await parseErrorResponse(res);
-    const body = await res.json();
-    if (!Array.isArray(body?.data)) throw new Error('Invalid showtimes response');
-    return body.data;
+    const collected = new Map();
+    for (let page = 1; page <= MAX_SHOWTIME_PAGES; page += 1) {
+      const query = new URLSearchParams();
+      if (filters.movieId) query.set('movieId', filters.movieId);
+      if (filters.cinemaId) query.set('cinemaId', filters.cinemaId);
+      if (filters.date) query.set('date', filters.date);
+      if (status) query.set('status', status);
+      query.set('page', String(page));
+      query.set('limit', String(SHOWTIME_PAGE_LIMIT));
+      const res = await fetch(`${baseURL}/showtimes?${query.toString()}`);
+      if (!res.ok) throw await parseErrorResponse(res);
+      const body = await res.json();
+      if (!Array.isArray(body?.data)) throw new Error('Invalid showtimes response');
+      for (const item of body.data) {
+        const key = item?.id || `__idx_${collected.size}`;
+        if (!collected.has(key)) collected.set(key, item);
+      }
+      const totalPages = Number(body?.pagination?.totalPages);
+      if (body.data.length === 0 || !Number.isFinite(totalPages) || page >= totalPages) {
+        break;
+      }
+    }
+    return Array.from(collected.values());
   }
   try {
     if (filters.status) return await load(filters.status);

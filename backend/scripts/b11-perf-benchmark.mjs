@@ -81,28 +81,70 @@ function summarize(rawMs, targetMs) {
   };
 }
 
-async function measureEndpoint(baseUrl, path, { headers = {}, targetMs, warmups, samples }) {
+function defaultValidateBody(body) {
+  return body !== null && typeof body === 'object' && ('data' in body);
+}
+
+export async function measureEndpoint(
+  baseUrl,
+  path,
+  { headers = {}, targetMs, warmups, samples, validateBody = defaultValidateBody, fetchImpl = fetch },
+) {
+  const statusFailures = [];
+
+  async function runAndCheck(phase, index, recordTiming) {
+    const t0 = performance.now();
+    const res = await fetchImpl(`${baseUrl}${path}`, { headers });
+    const rawText = await res.text();
+    const elapsed = performance.now() - t0;
+
+    let shapeOk = false;
+    let failureReason = null;
+    if (res.status !== 200) {
+      failureReason = `HTTP ${res.status}`;
+    } else {
+      try {
+        const parsed = JSON.parse(rawText);
+        if (validateBody(parsed)) {
+          shapeOk = true;
+        } else {
+          failureReason = 'INVALID_RESPONSE_SHAPE';
+        }
+      } catch {
+        failureReason = 'INVALID_JSON';
+      }
+    }
+
+    if (!shapeOk) {
+      statusFailures.push({ phase, index, status: res.status, reason: failureReason });
+    }
+    if (recordTiming) {
+      rawMs.push(elapsed);
+    }
+    return res;
+  }
+
   for (let i = 0; i < warmups; i += 1) {
-    const r = await fetch(`${baseUrl}${path}`, { headers });
-    await r.arrayBuffer();
+    await runAndCheck('warmup', i, false);
   }
   const rawMs = [];
   let lastStatus = null;
   let contentEncoding = null;
   for (let i = 0; i < samples; i += 1) {
-    const t0 = performance.now();
-    const res = await fetch(`${baseUrl}${path}`, { headers });
-    await res.arrayBuffer();
-    const elapsed = performance.now() - t0;
+    const res = await runAndCheck('sample', i, true);
     lastStatus = res.status;
     contentEncoding = res.headers.get('content-encoding') || null;
-    rawMs.push(elapsed);
   }
+  const summary = summarize(rawMs, targetMs);
+  const allRequestsOk = statusFailures.length === 0;
   return {
     endpoint: path,
     status: lastStatus,
     contentEncoding,
-    ...summarize(rawMs, targetMs),
+    allRequestsOk,
+    statusFailures,
+    ...summary,
+    pass: summary.pass && allRequestsOk,
   };
 }
 
@@ -305,36 +347,42 @@ async function main() {
         targetMs: 200,
         warmups,
         samples,
+        validateBody: (b) => Array.isArray(b?.data) && b.data.length >= 1,
       }),
       await measureEndpoint(baseUrl, '/api/v1/showtimes?status=on_sale&page=1&limit=20', {
         headers: { 'Accept-Encoding': 'gzip' },
         targetMs: 200,
         warmups,
         samples,
+        validateBody: (b) => Array.isArray(b?.data) && b.data.length >= 1,
       }),
       await measureEndpoint(baseUrl, '/api/v1/cinemas?page=1&limit=10', {
         headers: { 'Accept-Encoding': 'gzip' },
         targetMs: 200,
         warmups,
         samples,
+        validateBody: (b) => Array.isArray(b?.data) && b.data.length >= 1,
       }),
       await measureEndpoint(baseUrl, '/api/v1/admin/bookings?page=1&limit=20', {
         headers: { Authorization: `Bearer ${adminToken}`, 'Accept-Encoding': 'gzip' },
         targetMs: 200,
         warmups,
         samples,
+        validateBody: (b) => Array.isArray(b?.data),
       }),
       await measureEndpoint(baseUrl, '/api/v1/bookings/me?page=1&limit=10', {
         headers: { Authorization: `Bearer ${customerToken}`, 'Accept-Encoding': 'gzip' },
         targetMs: 200,
         warmups,
         samples,
+        validateBody: (b) => Array.isArray(b?.data),
       }),
       await measureEndpoint(baseUrl, `/api/v1/showtimes/${fixtures.showtime.id}/seats`, {
         headers: { 'Accept-Encoding': 'gzip' },
         targetMs: 100,
         warmups,
         samples,
+        validateBody: (b) => Array.isArray(b?.data?.seats) || Array.isArray(b?.seats),
       }),
     ];
 
@@ -380,7 +428,7 @@ async function main() {
       },
       endpoints,
       explainPlans,
-      allPassed: endpoints.length === 6 && endpoints.every((e) => e.pass && e.status === 200),
+      allPassed: endpoints.length === 6 && endpoints.every((e) => e.pass && e.status === 200 && e.allRequestsOk),
     };
 
     const json = JSON.stringify(report, null, 2);
