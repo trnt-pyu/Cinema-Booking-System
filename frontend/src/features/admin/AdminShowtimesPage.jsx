@@ -1,3 +1,4 @@
+import { createShowtimeSchema, priceItemSchema } from './admin.schemas.js';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useOutletContext } from 'react-router';
@@ -140,13 +141,13 @@ export function AdminShowtimesPage() {
     if (!formMovieId) errs.movieId = 'Vui lòng chọn phim chiếu';
     if (!resolvedCinemaId) errs.cinemaId = 'Vui lòng chọn cụm rạp';
     if (!resolvedRoomId) errs.roomId = 'Vui lòng chọn phòng chiếu khả dụng';
-    if (!startsAtIso) {
+    if (!createShowtimeSchema.shape.startsAt.safeParse(startsAtIso).success) {
       errs.startsAt = 'Vui lòng nhập giờ bắt đầu chiếu hợp lệ';
     }
-    if (rawBuffer === '' || !Number.isInteger(bufferVal) || bufferVal < 0 || bufferVal > 120) {
+    if (rawBuffer === '' || !createShowtimeSchema.shape.cleaningBufferMinutes.safeParse(bufferVal).success) {
       errs.buffer = 'Thời gian dọn phòng phải từ 0 đến 120 phút';
     }
-    if (rawPrices.some((s) => s === '' || !Number.isInteger(Number(s)) || Number(s) < 0)) {
+    if (rawPrices.some((s) => s === '' || !priceItemSchema.shape.amountVnd.safeParse(Number(s)).success)) {
       errs.prices = 'Giá vé tất cả các loại ghế phải là số nguyên lớn hơn hoặc bằng 0 VND';
     }
 

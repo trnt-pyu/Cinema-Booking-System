@@ -45,3 +45,15 @@ export function assertPasswordConfigForProduction(env = process.env) {
   const others = [env.AUTH_JWT_SECRET, env.AUTH_VERIFICATION_PEPPER, env.TICKET_LOOKUP_SECRET];
   if (others.some((other) => other !== undefined && other === pepper)) throw new Error('AUTH_PASSWORD_PEPPER must not reuse the JWT, OTP or ticket secret');
 }
+
+// Core hashes one-time codes and reset tokens with AUTH_VERIFICATION_PEPPER. Without its own value the code would fall back to
+// the user JWT secret, which Payment also holds, so production refuses to boot (Core only; downstream services must not have it).
+export function assertVerificationPepperForProduction(env = process.env) {
+  if (env.NODE_ENV !== 'production') return;
+  const pepper = env.AUTH_VERIFICATION_PEPPER;
+  if (!pepper || Buffer.byteLength(pepper, 'utf8') < 32) throw new Error('AUTH_VERIFICATION_PEPPER must be set to at least 32 UTF-8 bytes in production');
+  if (PLACEHOLDER.test(pepper)) throw new Error('AUTH_VERIFICATION_PEPPER is still the example placeholder');
+  if ([env.AUTH_JWT_SECRET, env.AUTH_PASSWORD_PEPPER, env.TICKET_LOOKUP_SECRET].some((other) => other !== undefined && other === pepper)) {
+    throw new Error('AUTH_VERIFICATION_PEPPER must not reuse the JWT, password or ticket secret');
+  }
+}

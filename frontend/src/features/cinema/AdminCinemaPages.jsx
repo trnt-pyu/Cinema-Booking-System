@@ -15,7 +15,7 @@ import { ErrorState } from "@/components/common/ErrorState.jsx";
 import { EmptyState } from "@/components/common/EmptyState.jsx";
 
 import { applyServerFieldErrors } from "@/lib/form-errors.js";
-import { cinemaSchema, roomSchema } from "./cinema.schemas.js";
+import { cinemaSchema, roomSchema, seatSchema, seatCountSchema } from "./cinema.schemas.js";
 
 function Notice({ error }) {
   return error ? (
@@ -300,11 +300,8 @@ function SeatEditor({ roomId, roomName, initial }) {
       const row = s.rowLabel.trim();
       const key = `${row}:${number}`;
       if (
-        !row ||
-        row.length > 8 ||
-        !Number.isInteger(number) ||
-        number < 1 ||
-        number > 2147483647 ||
+        !seatSchema.shape.rowLabel.safeParse(row).success ||
+        !seatSchema.shape.seatNumber.safeParse(number).success ||
         keys.has(key)
       ) {
         setError("Kiểm tra hàng ghế và số ghế hợp lệ, không trùng nhau.");
@@ -327,7 +324,7 @@ function SeatEditor({ roomId, roomName, initial }) {
         return;
       }
     }
-    if (!seats.length || seats.length > 500) {
+    if (!seatCountSchema.safeParse(seats).success) {
       setError("Sơ đồ cần từ 1 đến 500 ghế.");
       return;
     }

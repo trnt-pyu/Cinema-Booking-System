@@ -76,6 +76,20 @@ export async function parseErrorResponse(res) {
   return errorObj;
 }
 
+export async function resendAdminUserVerification(id, token = null) {
+  const res = await fetch(`${baseURL}/admin/users/${encodeURIComponent(id)}/resend-verification`, {
+    method: 'POST',
+    headers: buildAuthHeaders({}, token),
+  });
+  if (!res.ok) {
+    const error = await parseErrorResponse(res);
+    error.retryAfter = res.headers?.get('Retry-After');
+    throw error;
+  }
+  const body = await res.json();
+  return body.data;
+}
+
 /**
  * Tạo phim mới (Admin)
  */

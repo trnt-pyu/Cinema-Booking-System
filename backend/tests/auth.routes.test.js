@@ -1,9 +1,12 @@
+import { freshRegistrationDatabase } from './helpers/fresh-registration-database.js';
 import { duplicateRegistrationDatabase } from './helpers/registration-database.js';
+import { compensationDatabase } from './helpers/compensation-database.js';
 import crypto from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import nodemailer from 'nodemailer';
 import { createApp } from '../src/app.js';
+import { createNotificationClient } from '../src/modules/notification/notification-client.js';
 
 describe('authentication API contract', () => {
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
@@ -26,9 +29,9 @@ describe('authentication API contract', () => {
     const tokens = [];
     const trx = (table) => ({
       insert(values) {
-        if (table === 'users') return { returning: async () => [{ id: 'user-1' }] };
+        if (table === 'users') return { returning: async () => [{ id: 'user-1', role: values.role, authorization_version: 0, updated_at: new Date() }] };
         tokens.push(values);
-        return Promise.resolve();
+        return { returning: async () => [{ id: 'token-1' }] };
       },
     });
     const database = () => { throw new Error('unexpected query'); };
@@ -52,7 +55,7 @@ describe('authentication API contract', () => {
     const send = async (database) => request(createApp({ database })).post('/api/v1/auth/register')
       .send({ email: 'customer@example.com', password: 'Password1' });
     const fresh = () => {
-      const trx = (table) => ({ insert: () => (table === 'users' ? { returning: async () => [{ id: 'user-1' }] } : Promise.resolve()) });
+      const trx = (table) => ({ insert: () => (table === 'users' ? { returning: async () => [{ id: 'user-1', role: 'customer', authorization_version: 0, updated_at: new Date() }] } : { returning: async () => [{ id: 'token-1' }] }) });
       const database = () => { throw new Error('unexpected query'); };
       database.transaction = async (callback) => callback(trx);
       return database;
@@ -72,30 +75,23 @@ describe('authentication API contract', () => {
     expect(sendMail).toHaveBeenCalledTimes(3);
     expect(sendMail.mock.calls[2][0].text).toMatch(/đã có tài khoản/);
   });
-  it.each(['missing', 'failure'])('rolls back registration when SMTP is %s (503 only when unconfigured)', async (scenario) => {
+  it.each(['missing', 'failure'])('compensates registration when SMTP is %s (503 only when unconfigured)', async (scenario) => {
     vi.stubEnv('SMTP_HOST', scenario === 'missing' ? '' : 'smtp.test');
     vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
     vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
     const sendMail = vi.fn().mockRejectedValue(new Error('SMTP unavailable'));
     vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
-    const saved = { users: [], email_verification_tokens: [] };
-    const database = () => { throw new Error('unexpected query'); };
-    database.transaction = async (callback) => {
-      const pending = { users: [], email_verification_tokens: [] };
-      const trx = (table) => ({ insert(values) {
-        pending[table].push(values);
-        return table === 'users' ? { returning: async () => [{ id: 'user-1' }] } : Promise.resolve();
-      } });
-      const result = await callback(trx);
-      saved.users.push(...pending.users);
-      saved.email_verification_tokens.push(...pending.email_verification_tokens);
-      return result;
-    };
+    const { database, state } = freshRegistrationDatabase();
     const response = await request(createApp({ database })).post('/api/v1/auth/register')
       .send({ email: 'customer@example.com', password: 'Password1' });
     expect(response.status).toBe(scenario === 'missing' ? 503 : 202);
     if (scenario === 'missing') expect(response.body.error.code).toBe('NOTIFICATION_UNAVAILABLE');
-    expect(saved).toEqual({ users: [], email_verification_tokens: [] });
+    expect(state.users).toEqual([]);
+    expect(state.tokens).toEqual([]);
+    if (scenario === 'failure') {
+      expect(state.locks).toEqual([{ table: 'users', criteria: { id: 'user-1' } }]);
+      expect(state.tokenReads).toEqual([{ user_id: 'user-1' }]);
+    }
     expect(sendMail).toHaveBeenCalledTimes(scenario === 'failure' ? 1 : 0);
   });
 
@@ -105,15 +101,60 @@ describe('authentication API contract', () => {
     vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
     const sendMail = vi.fn().mockRejectedValue(new Error('SMTP unavailable'));
     vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
-    const tokens = [{ used: false, code_hash: 'original-code' }];
-    const { database, state } = duplicateRegistrationDatabase({ id: 'user-1', email_verified: verified }, tokens);
+    const tokens = [{ id: 'old-token', user_id: 'user-1', used: false, code_hash: 'original-code' }];
+    const { database, state } = compensationDatabase({ user: { id: 'user-1', email: 'customer@example.com', email_verified: verified }, tokens });
     const response = await request(createApp({ database })).post('/api/v1/auth/register')
       .send({ email: 'customer@example.com', password: 'Password1' });
 
     expect(response.status).toBe(202);
-    expect(state.user.password_hash).toBe('original-hash');
-    expect(state.tokens).toEqual(tokens);
+    if (verified) {
+      expect(state.users[0].password_hash).toBe('original-hash');
+      expect(state.tokens).toEqual(tokens);
+    } else {
+      expect(state.users[0].password_hash).toBe('original-hash');
+      expect(state.tokens).toEqual(tokens);
+    }
     expect(sendMail).toHaveBeenCalledOnce();
+  });
+
+  it.each(['success', 'failure'])('uses REST for verification and account notices without SMTP fallback on %s', async (outcome) => {
+    vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
+    vi.stubEnv('SMTP_HOST', 'smtp.test');
+    vi.stubEnv('SMTP_FROM', 'no-reply@example.test');
+    const sendMail = vi.fn();
+    vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail });
+    const delivery = () => outcome === 'failure' ? Promise.reject(new Error('REST failed')) : Promise.resolve();
+    const notifications = { sendVerificationCode: vi.fn(delivery), sendAccountExistsNotice: vi.fn(delivery), sendPasswordReset: vi.fn(delivery) };
+    const { database: fresh } = freshRegistrationDatabase();
+    const app = createApp({ database: fresh });
+    app.locals.businessNotifications = notifications;
+    const body = { email: 'customer@example.com', password: 'Password1' };
+    expect((await request(app).post('/api/v1/auth/register').send(body)).status).toBe(202);
+    expect(notifications.sendVerificationCode).toHaveBeenCalledWith(expect.objectContaining({ email: body.email, eventId: 'token-1', expiresAt: expect.any(Date) }), { requestId: expect.any(String) });
+    const existing = createApp({ database: duplicateRegistrationDatabase({ id: 'user-1', email_verified: true }).database });
+    existing.locals.businessNotifications = notifications;
+    expect((await request(existing).post('/api/v1/auth/register').send(body)).status).toBe(202);
+    expect(notifications.sendAccountExistsNotice).toHaveBeenCalledWith(expect.objectContaining({ email: body.email, eventId: expect.any(String) }), { requestId: expect.any(String) });
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it('propagates a server-generated UUIDv4 from the route to the REST request', async () => {
+    vi.stubEnv('AUTH_JWT_SECRET', 'synthetic-test-jwt-secret-not-real-32-bytes');
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ accepted: true }), { status: 202 }));
+    const notificationClient = createNotificationClient({
+      baseUrl: 'https://notification.example.test', apiKey: 'a'.repeat(32), hmacSecret: 'b'.repeat(32),
+      identity: { issue: () => 'synthetic-service-token' }, fetchImpl,
+    });
+    const { database } = freshRegistrationDatabase({ userId: crypto.randomUUID(), tokenId: crypto.randomUUID() });
+    const app = createApp({ database, notificationClient });
+    const spoofed = '11111111-1111-4111-8111-111111111111';
+    const response = await request(app).post('/api/v1/auth/register').set('X-Request-Id', spoofed)
+      .send({ email: 'customer@example.com', password: 'Password1' });
+    expect(response.status).toBe(202);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    const requestId = fetchImpl.mock.calls[0][1].headers['X-Request-Id'];
+    expect(requestId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(requestId).not.toBe(spoofed);
   });
 
   it('returns 503 AUTH_NOT_CONFIGURED over HTTP on login and refresh without mutating refresh_sessions when AUTH_JWT_SECRET is missing', async () => {

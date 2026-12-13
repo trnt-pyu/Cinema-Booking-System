@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthProvider.jsx';
 import { request } from '../auth/auth.api.js';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button.jsx';
 import { Input } from '@/components/ui/input.jsx';
 import { Select } from '@/components/ui/select.jsx';
 import { createStaffSchema, updateSchema } from './user.schemas.js';
+import { resendAdminUserVerification } from './admin.api.js';
 
 function UserEditor({ user, cinemas, currentUserId, onSave, busy }) {
   // The parsed values the admin is asked to confirm; exactly these are sent, never the raw form state.
@@ -43,6 +44,33 @@ export function AdminUsersPage() {
   const [validationError, setValidationError] = useState('');
   const [password, setPassword] = useState('');
   const [cinemaIds, setCinemaIds] = useState([]);
+  const [resendUser, setResendUser] = useState(null);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendMessage, setResendMessage] = useState('');
+  const resendInFlight = useRef(false);
+  async function confirmResend() {
+    if (resendInFlight.current || !resendUser) return;
+    resendInFlight.current = true;
+    setResendBusy(true);
+    setResendMessage('');
+    try {
+      const result = await resendAdminUserVerification(resendUser.id, token);
+      setResendMessage(`Đã gửi lại mã, hết hạn lúc ${new Date(result.expiresAt).toLocaleString('vi-VN')}`);
+    } catch (error) {
+      if (error.status === 429) {
+        const seconds = Number(error.retryAfter);
+        setResendMessage(Number.isFinite(seconds) && seconds > 0
+          ? `Đã gửi quá số lần cho phép, thử lại sau ${Math.ceil(seconds / 60)} phút`
+          : 'Đã gửi quá số lần cho phép, vui lòng thử lại sau');
+      } else if (error.status === 404) setResendMessage('Tài khoản không cần gửi lại mã');
+      else if (error.status === 503) setResendMessage('Dịch vụ gửi thư chưa sẵn sàng, thử lại sau');
+      else setResendMessage('Không thể gửi lại mã xác thực, thử lại sau');
+    } finally {
+      resendInFlight.current = false;
+      setResendBusy(false);
+      setResendUser(null);
+    }
+  }
   const users = useQuery({ queryKey: ['admin-users', page], queryFn: () => request(`/admin/users?page=${page}`, { token, raw: true }) });
   const cinemas = useQuery({ queryKey: ['admin-users-cinemas'], queryFn: allCinemas });
   const save = useMutation({ mutationFn: ({ id, values }) => request(`/admin/users/${id}`, { method: 'PUT', token, body: values }), onSuccess: () => client.invalidateQueries({ queryKey: ['admin-users'] }) });
@@ -60,8 +88,17 @@ export function AdminUsersPage() {
       {create.isError && <p role="alert">{create.error.message}</p>}{create.isSuccess && <p role="status">Đã tạo Staff và gửi mã xác thực.</p>}
     </form>
     {save.isError && <p role="alert">{save.error.message}</p>}{save.isSuccess && <p role="status">Đã lưu quyền.</p>}
+    <p aria-live="polite">{resendMessage}</p>
     {users.data.data.length === 0 && <p>Không có người dùng trên trang này.</p>}
-    {users.data.data.map((item) => <UserEditor key={`${item.id}:${item.role}:${item.cinemaIds.join(',')}`} user={item} cinemas={cinemas.data} currentUserId={user?.id} busy={save.isPending} onSave={(id, values) => save.mutate({ id, values })} />)}
+    {users.data.data.map((item) => <div key={`${item.id}:${item.role}:${item.cinemaIds.join(',')}`}>
+      <UserEditor user={item} cinemas={cinemas.data} currentUserId={user?.id} busy={save.isPending} onSave={(id, values) => save.mutate({ id, values })} />
+      {item.emailVerified === false && item.role !== 'customer' && <Button type="button" disabled={resendBusy} aria-label={`Gửi lại mã xác thực cho ${item.email}`} onClick={() => setResendUser(item)}>Gửi lại mã xác thực</Button>}
+    </div>)}
+    <Dialog open={resendUser !== null} onClose={() => { if (!resendBusy) setResendUser(null); }}>
+      <DialogTitle>Xác nhận gửi lại mã xác thực</DialogTitle>
+      <DialogDescription>Gửi lại mã xác thực đến {resendUser?.email}?</DialogDescription>
+      <DialogFooter><Button type="button" variant="secondary" disabled={resendBusy} onClick={() => setResendUser(null)}>Hủy</Button><Button type="button" disabled={resendBusy} onClick={confirmResend}>Xác nhận</Button></DialogFooter>
+    </Dialog>
     <div className="flex gap-3"><Button variant="secondary" size="sm" disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</Button><span>Trang {page}</span><Button variant="secondary" size="sm" disabled={page >= (users.data.pagination?.totalPages ?? 0)} onClick={() => setPage(page + 1)}>Trang sau</Button></div>
   </section>;
 }

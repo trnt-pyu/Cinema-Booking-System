@@ -163,6 +163,26 @@ paths:
         "403": { description: Không có quyền quản trị }
         "409": { description: Email đã tồn tại }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+  /api/v1/admin/users/{id}/resend-verification:
+    post:
+      summary: Gửi lại mã xác thực email cho tài khoản đặc quyền (Staff/Manager/Admin) chưa xác thực (Admin)
+      description: >-
+        Đăng ký công khai không bao giờ chạm tài khoản đặc quyền, nên đây là đường phục hồi duy nhất khi mã đầu tiên mất hoặc
+        gửi lỗi. Mã được lưu và commit trước, chỉ gửi qua Notification sau commit; token ID là event ID. Mã cũ chưa dùng bị vô
+        hiệu. Hạn mức 3 mã mỗi 15 phút mỗi tài khoản. Không bao giờ trả mã hay token.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "202": { description: Mã mới đã được lưu và gửi; trả về thời điểm hết hạn thực tế }
+        "400": { description: id không phải UUID }
+        "401": { description: Token không hợp lệ }
+        "403": { description: Không phải Admin }
+        "404": { description: Không có tài khoản đặc quyền chưa xác thực với id này (khách hàng, đã xác thực hoặc không tồn tại) }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
   /api/v1/admin/users/{id}:
     put:
       summary: Cập nhật vai trò và phân công; đổi role thu hồi refresh sessions (Admin)
@@ -1833,6 +1853,7 @@ paths:
       summary: Giải phóng toàn bộ ghế đang giữ của booking
       description: |
         Chỉ Customer sở hữu booking hoặc Guest có guestCheckoutToken của đúng booking mới được gọi.
+        Booking của Customer khác, hoặc booking của tài khoản mà Guest gọi, trả 404 BOOKING_NOT_FOUND giống booking không tồn tại (#158); Guest thiếu hoặc sai token trên booking Guest trả 403 BOOKING_FORBIDDEN.
         Nếu hold đã hết hạn hoặc booking không còn pending, trả 409. Mọi response dùng Cache-Control: no-store.
       security:
         - bearerAuth: []
@@ -1985,6 +2006,7 @@ paths:
                   items: []
                   payment: { status: succeeded, confirmationStatus: processing }
                   tickets: { count: 0, byStatus: { valid: 0, used: 0, cancelled: 0 } }
+                  cancellation: null
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
@@ -2152,7 +2174,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "403":
-          description: INVALID_BOOKING_ACCESS; OTP Guest không thể hủy booking Customer
+          description: Không còn trả INVALID_BOOKING_ACCESS (#158); booking không thuộc người gọi, kể cả OTP Guest với booking Customer, trả 404
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -2238,7 +2260,12 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "403":
-          description: Không sở hữu booking hoặc Guest token không đúng scope/booking
+          description: Guest token không đúng scope (không còn dùng cho booking của người khác)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: BOOKING_NOT_FOUND; booking không tồn tại hoặc không thuộc người gọi (#158)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -2385,6 +2412,7 @@ paths:
         Khóa Booking rồi Ticket, kiểm tra cancellation intent sau khi xác thực phạm vi rạp.
         Intent preparing, refund_pending hoặc refunded chặn soát vé; failed không chặn; completed bị từ chối theo trạng thái Booking/Ticket đã hủy.
         Không trả hoặc ghi log raw QR/token. Admin/Customer không có quyền.
+        Hạn mức 429 (RATE_LIMITED, Retry-After, no-store): ngoài giới hạn IP toàn cục, mỗi tài khoản đã xác thực có quota riêng 120 yêu cầu/phút (mặc định đề xuất, chưa phải số đo production), đặt sau xác thực và trước xử lý nên yêu cầu bị chặn không đụng tới trạng thái vé; 401/403 không tiêu quota; đổi IP hoặc giả X-Forwarded-For không đặt lại quota. Bộ đếm theo từng tiến trình, có giới hạn số khóa.
       security:
         - bearerAuth: []
       requestBody:
@@ -3597,7 +3625,21 @@ components:
               description: Guest-only payment:process token also usable to release this booking's hold; null for authenticated Customer.
 
     BookingDetail:
-      $ref: "#/components/schemas/CustomerBookingItem"
+      allOf:
+        - $ref: "#/components/schemas/CustomerBookingItem"
+        - type: object
+          properties:
+            cancellation:
+              description: >-
+                Chỉ có ở chi tiết của chủ sở hữu (không có trong danh sách). Trạng thái của cancellation intent mới nhất;
+                null nếu chưa từng hủy. preparing, refund_pending hoặc refunded trong khi booking còn confirmed nghĩa là
+                yêu cầu hủy đang được xử lý: UI hiển thị chờ hoàn tiền và không mời hủy lại. completed đi cùng booking cancelled.
+              oneOf:
+                - type: "null"
+                - type: object
+                  required: [status]
+                  properties:
+                    status: { type: string, enum: [preparing, refund_pending, refunded, failed, completed] }
 
     BookingSeatSnapshot:
       type: object

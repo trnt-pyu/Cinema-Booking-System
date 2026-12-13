@@ -25,6 +25,8 @@ import { createNotificationApp } from '../../src/notification-app.js';
 import { createNotificationSender, createNotificationVerifier } from '../../src/security/service-token.js';
 import { createPaymentRefundClient, PaymentRefundError } from '../../src/modules/booking/payment-refund.client.js';
 import { createPaymentCancellationClient } from '../../src/modules/booking/payment-cancellation.client.js';
+import { BookingRepository } from '../../src/modules/booking/booking.repository.js';
+import { BookingService } from '../../src/modules/booking/booking.service.js';
 import { inspectCancellationCutover } from '../../src/modules/booking/cancellation-cutover.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { testServiceIdentities } from '../helpers/service-identities.js';
@@ -290,7 +292,7 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         const interruptedCancel = createCancellationProcessor(coreDatabase, interruptedClient, { notifier: notification?.notifier });
         await assert.rejects(() => interruptedCancel({
           bookingId: interrupted.bookingId, actor: { type: 'customer', userId: randomUUID() },
-        }), (error) => error.code === 'INVALID_BOOKING_ACCESS');
+        }), (error) => error.code === 'BOOKING_NOT_FOUND');
         const pending = await interruptedCancel({
           bookingId: interrupted.bookingId, actor: { type: 'customer', userId: interrupted.customer.userId },
         });
@@ -298,6 +300,19 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         assert.equal(lost, true);
         if (notification) assert.equal((await notification.mailbox()).length, 1, 'No cancellation mail while Payment outcome is pending');
         assert.equal((await db('bookings').where({ id: interrupted.bookingId }).first('status')).status, 'confirmed');
+        const detailService = new BookingService(new BookingRepository(db));
+        const interruptedRef = (await db('bookings').where({ id: interrupted.bookingId }).first('reference_code')).reference_code;
+        const ownerActor = { role: 'customer', userId: interrupted.customer.userId };
+        const pendingDetail = await detailService.getCustomerBooking(interruptedRef, ownerActor);
+        assert.equal(pendingDetail.data.status, 'confirmed');
+        assert.ok(
+          ['preparing', 'refund_pending'].includes(pendingDetail.data.cancellation?.status),
+          'a 202 keeps the intent in a pending state the detail API reports',
+        );
+        await assert.rejects(
+          () => detailService.getCustomerBooking(interruptedRef, { role: 'customer', userId: randomUUID() }),
+          (error) => error.status === 404 && error.code === 'BOOKING_NOT_FOUND',
+        );
         let legacyCalls = 0;
         const observedLegacyClient = {
           async refund(input) { legacyCalls += 1; return legacyClient.refund(input); },
@@ -325,6 +340,9 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         assert.equal(recoveries.reduce((sum, recovery) => sum + recovery.reconciled, 0), 1);
         assert.equal((await db('bookings').where({ id: interrupted.bookingId }).first('status')).status, 'cancelled');
         assert.equal((await db('payment_refunds').where({ payment_id: interrupted.payment.id })).length, 1);
+        const recoveredDetail = await detailService.getCustomerBooking(interruptedRef, ownerActor);
+        assert.equal(recoveredDetail.data.status, 'cancelled');
+        assert.deepEqual(recoveredDetail.data.cancellation, { status: 'completed' });
         await assert.rejects(() => createCancellationProcessor(db, observedLegacyClient)({
           bookingId: interrupted.bookingId, actor: { type: 'customer', userId: interrupted.customer.userId },
         }), (error) => error.code === 'CANCELLATION_UNAVAILABLE');
@@ -593,7 +611,9 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
 
   await t.test('foreign Customer, close showtime and checked-in Ticket are rejected', async () => {
     const scenarios = [
-      { customer: true, actor: { type: 'customer', userId: randomUUID() }, code: 'INVALID_BOOKING_ACCESS' },
+      { customer: true, actor: { type: 'customer', userId: randomUUID() }, code: 'BOOKING_NOT_FOUND' },
+      { customer: false, actor: { type: 'customer', userId: randomUUID() }, code: 'BOOKING_NOT_FOUND' },
+      { customer: true, actor: { type: 'guest' }, guestOtp: true, code: 'BOOKING_NOT_FOUND' },
       { customer: true, close: true, actor: null, code: 'CANCELLATION_TOO_CLOSE' },
       { customer: true, checkedIn: true, actor: null, code: 'TICKET_ALREADY_CHECKED_IN' },
     ];
@@ -606,11 +626,27 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
           });
         }
         const refund = confirmedRefund(data);
-        const cancel = createCancellationProcessor(db, refund.client);
+        let guestAccess;
+        if (scenario.guestOtp) {
+          // A valid Guest OTP for an account-owned booking is still the wrong owner.
+          const lookupId = randomUUID();
+          await db('ticket_lookup_challenges').insert({
+            id: lookupId, booking_id: data.bookingId, delivery_email: 'd07-guest@example.test',
+            otp_hash: createHmac('sha256', lookupSecret).update(`${lookupId}:123456`).digest('hex'),
+            expires_at: new Date(Date.now() + 600000),
+          });
+          guestAccess = { lookupId, code: '123456' };
+        }
+        const cancel = createCancellationProcessor(db, refund.client, scenario.guestOtp ? { lookupSecret } : undefined);
         await assert.rejects(() => cancel({
           bookingId: data.bookingId,
           actor: scenario.actor || { type: 'customer', userId: data.customer.userId },
+          ...(guestAccess ? { guestAccess, requestIp: '192.0.2.32' } : {}),
         }), (error) => error instanceof BookingError && error.code === scenario.code);
+        if (guestAccess) {
+          assert.equal((await db('ticket_lookup_challenges').where({ id: guestAccess.lookupId }).first()).used_at, null);
+          await db('ticket_lookup_challenges').where({ id: guestAccess.lookupId }).del();
+        }
         assert.equal(refund.calls(), 0);
         assert.equal((await db('bookings').where({ id: data.bookingId }).first()).status, 'confirmed');
       } finally {

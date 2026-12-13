@@ -37,7 +37,8 @@ services:
   notification-service:
     networks: [notification-requests, notification-store]
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       NODE_ENV: development
       PORT: 3002

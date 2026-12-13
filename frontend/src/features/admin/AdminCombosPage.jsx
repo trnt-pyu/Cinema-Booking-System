@@ -1,3 +1,4 @@
+import { createProductSchema } from './admin.schemas.js';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthProvider.jsx';
@@ -24,13 +25,7 @@ const INITIAL_FORM = {
 };
 
 function isValidHttpUrl(value) {
-  if (!value) return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
+  return Boolean(value) && createProductSchema.shape.imageUrl.safeParse(value).success;
 }
 
 export function AdminCombosPage() {
@@ -144,33 +139,11 @@ export function AdminCombosPage() {
 
   const validate = () => {
     const errors = {};
-    const trimmedName = formData.name.trim();
-    const trimmedPrice = String(formData.priceVnd).trim();
-    const parsedPrice = Number(trimmedPrice);
-    const trimmedImage = formData.imageUrl.trim();
-
-    if (!trimmedName) {
-      errors.name = 'Tên combo không được để trống';
-    } else if (trimmedName.length > 255) {
-      errors.name = 'Tên combo tối đa 255 ký tự';
-    }
-
-    if (trimmedPrice === '' || !Number.isInteger(parsedPrice) || parsedPrice < 0) {
-      errors.priceVnd = 'Giá bán phải là số nguyên không âm';
-    } else if (parsedPrice > 2147483647) {
-      errors.priceVnd = 'Giá bán vượt giới hạn cho phép';
-    }
-
-    if (formData.description.trim().length > 500) {
-      errors.description = 'Mô tả combo tối đa 500 ký tự';
-    }
-
-    if (trimmedImage && !isValidHttpUrl(trimmedImage)) {
-      errors.imageUrl = 'URL hình ảnh phải bắt đầu bằng http:// hoặc https://';
-    } else if (trimmedImage.length > 500) {
-      errors.imageUrl = 'URL hình ảnh tối đa 500 ký tự';
-    }
-
+    const rawPrice = String(formData.priceVnd).trim();
+    const result = createProductSchema.safeParse({ ...formData, priceVnd: rawPrice === '' ? NaN : Number(rawPrice) });
+    if (!result.success) for (const issue of result.error.issues) errors[issue.path[0]] ||= issue.message;
+    if (errors.priceVnd) errors.priceVnd = Number(rawPrice) > 2147483647 ? 'Giá bán vượt giới hạn cho phép' : 'Giá bán phải là số nguyên không âm';
+    if (errors.imageUrl && errors.imageUrl.includes('500')) errors.imageUrl = 'URL hình ảnh tối đa 500 ký tự';
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };

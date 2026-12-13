@@ -1,0 +1,23 @@
+PASS  111 login via UI succeeds and leaves /login  http://localhost:5173/profile
+PASS  111 reload with a valid cookie keeps the session on /profile
+PASS  111 exactly one /auth/refresh, answered 200  [200]
+PASS  111 no access token in localStorage/sessionStorage; sessionStorage holds only the account UUID  local=0 sessionKeys=cinema.session-user-id
+PASS  111 refresh cookie flags: HttpOnly, SameSite=Strict, Path=/api/v1/auth (Secure off on local HTTP)  httpOnly=true sameSite=Strict path=/api/v1/auth secure=false
+PASS  111 two tabs reloading together both stay signed in (no broken rotation)  [200,200]
+PASS  111 a further reload after the concurrent rotation still recovers
+PASS  111 without the cookie the protected page goes to /login with exactly one rejected refresh and no retry  [400]
+PASS  111 recovery failure clears the stored account UUID  sessionStorage keys=0
+PASS  114 guest opens /cinemas without logging in; first page shows 10 real cinemas  cards=10
+PASS  114 no Admin CRUD controls on the public page
+PASS  114 pagination shows page 1 / 2
+PASS  114 page 2 shows the remaining 2 cinemas
+PASS  114 search trims the keyword, resets to page 1 and finds exactly one cinema  ["?page=1&limit=10&q=Beta"]
+PASS  114 "Xem phim tại rạp" links to /movies?cinemaId=<uuid>  /movies?cinemaId=32f8a64a-35ca-4bea-bf86-9341c7e6f361
+PASS  114 empty search shows the empty state
+PASS  114 clearing the keyword returns to the default list
+PASS  114 network failure shows the error state with a retry button
+PASS  114 retry recovers the list
+PASS  114 no horizontal overflow at 360px
+PASS  114 no horizontal overflow at 768px
+
+SUMMARY 21/21 passed
