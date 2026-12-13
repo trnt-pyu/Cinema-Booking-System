@@ -7,6 +7,32 @@ import { MoviePoster } from './MoviePoster.jsx';
 import { formatVnd, formatVietnamTime } from '../../lib/format.js';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
+const YOUTUBE_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
+
+export function extractYouTubeEmbedUrl(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
+  let parsed;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:') return null;
+  const host = parsed.hostname.toLowerCase();
+  let videoId = null;
+  if (host === 'www.youtube.com' || host === 'youtube.com' || host === 'm.youtube.com') {
+    if (parsed.pathname === '/watch') {
+      videoId = parsed.searchParams.get('v');
+    } else if (parsed.pathname.startsWith('/embed/')) {
+      videoId = parsed.pathname.slice('/embed/'.length).split('/')[0];
+    }
+  } else if (host === 'youtu.be') {
+    videoId = parsed.pathname.slice(1).split('/')[0];
+  }
+  if (!videoId || !YOUTUBE_ID_PATTERN.test(videoId) || /^demo_/i.test(videoId)) return null;
+  return `https://www.youtube-nocookie.com/embed/${videoId}`;
+}
+
 function getVietnamHour(iso) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return null;
@@ -431,11 +457,30 @@ export function MovieDetailPage() {
           </DialogDescription>
         </DialogHeader>
         <div className="aspect-video w-full bg-black rounded-lg overflow-hidden flex items-center justify-center">
-          <p className="text-xs text-slate-400 text-center p-6">
-            🎬 Trình phát trailer mẫu cho <strong>{movie.title}</strong>.<br />
-            Đường dẫn liên kết: <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">{movie.trailerUrl}</a>
-          </p>
+          {extractYouTubeEmbedUrl(movie.trailerUrl) ? (
+            <iframe
+              src={extractYouTubeEmbedUrl(movie.trailerUrl)}
+              title={`Trailer: ${movie.title}`}
+              className="w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          ) : (
+            <p className="text-xs text-slate-400 text-center p-6">
+              🎬 Trình phát trailer cho <strong>{movie.title}</strong>.<br />
+              Đường dẫn liên kết: <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">{movie.trailerUrl}</a>
+            </p>
+          )}
         </div>
+        {extractYouTubeEmbedUrl(movie.trailerUrl) && (
+          <p className="mt-2.5 text-xs text-slate-300 text-center break-all">
+            Mở trực tiếp trên YouTube nếu trình phát bị chặn:{' '}
+            <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">
+              {movie.trailerUrl}
+            </a>
+          </p>
+        )}
       </Dialog>
     </div>
   );

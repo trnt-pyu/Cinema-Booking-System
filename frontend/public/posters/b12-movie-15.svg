@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450" width="300" height="450" role="img" aria-label="Poster minh họa phim Giai Điệu Mùa Thu Hà Nội">
+  <defs>
+    <linearGradient id="bg-14" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#451a03"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+    <linearGradient id="fade-14" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#020617" stop-opacity="0"/>
+      <stop offset="60%" stop-color="#020617" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#020617" stop-opacity="0.92"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="450" fill="url(#bg-14)"/>
+  <rect x="14" y="14" width="272" height="422" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/>
+  
+        <circle cx="150" cy="172" r="68" fill="#fda4af" opacity="0.22"/>
+        <circle cx="150" cy="172" r="42" fill="#fcd34d" opacity="0.36"/>
+        <polygon points="138,150 176,172 138,194" fill="#ffffff" opacity="0.88"/>
+  <rect width="300" height="450" fill="url(#fade-14)"/>
+  <rect x="24" y="26" width="52" height="22" rx="6" fill="#fcd34d"/>
+  <text x="50" y="41" text-anchor="middle" fill="#0f172a" font-family="system-ui, sans-serif" font-size="11" font-weight="800">K</text>
+  <rect x="220" y="26" width="56" height="22" rx="6" fill="#0f172a" fill-opacity="0.72" stroke="#ffffff" stroke-opacity="0.35"/>
+  <text x="248" y="41" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11" font-weight="700">2D</text>
+  <text x="24" y="272" fill="#fcd34d" font-family="system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">TÌNH CẢM</text>
+  <text x="24" y="298" fill="#ffffff" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.3">Giai Điệu Mùa Thu</text>
+  <text x="24" y="325" fill="#ffffff" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.3">Hà Nội</text>
+  <line x1="24" y1="382" x2="276" y2="382" stroke="#ffffff" stroke-opacity="0.22"/>
+  <text x="24" y="402" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11" font-weight="600">Đạo diễn: Trần Bích Ngọc</text>
+  <text x="24" y="422" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5" letter-spacing="1">CINENOVA DEMO ARTWORK · 115 PHÚT</text>
+</svg>
