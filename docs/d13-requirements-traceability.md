@@ -11,7 +11,7 @@ Source: all six images in Project Requirements.zip, sections 1–4. Scope is D13
 | 2.1 | Guest, Customer, Staff, Manager, Admin | Auth/user RBAC and cinema-scope tests #158/#161; B/C business tests | Reuse A16/C09 evidence, no D13 business rewrite |
 | 2.2.1–5 | Setup, registration, Customer booking, Guest booking/lookup, showtime operations | #99 Playwright on actual Compose, #159/#32 targeted regression | Final E2E outside D13; keep existing suites |
 | 2.3 | Node22+, Express5 ESM, PG17, Knex3; shared Zod4; bcrypt/jose/cookie-parser/Helmet/CORS/express-rate-limit; pino/pino-http; Nodemailer/qrcode/Mailpit | backend locks, #161 security matrix, #169 limiter/compression; main #161 integrated and locked install | Implemented; exact final verification on #169 |
-| 2.3, 3.5 | OpenAPI 3.1 generated from Zod, swagger-ui-express, Redocly CLI, automatic sync | D13 registry, manifest, Redocly, route inventory; targeted Auth HTTP DTO and Notification signed-contract mutations added | 40 body bindings; response/error schema inventory; explicit manual adapters; targeted HTTP/DTO parity, not exhaustive validation of every possible response |
+| 2.3, 3.5 | OpenAPI 3.1 generated from Zod, swagger-ui-express, Redocly CLI, automatic sync | D13 registry, manifest, Redocly, route inventory; Auth HTTP DTO and signed Notification checks; Role C review follow-up verifies representative actual HTTP Booking/Payment/Cancellation/Ticket and Role B catalog/report responses | 40 body bindings; response/error schema inventory; explicit manual adapters; targeted HTTP/DTO parity, not exhaustive validation of every possible response; current evidence in #169 |
 | 2.3, 3.1 | API key/HMAC/timestamp/service token Ed25519 <=60s; JWT, refresh, RBAC/IDOR, SQL/XSS, Origin/CORS; redaction and secret isolation | #158/#121/#122 security matrix, scoped PG/Compose/CodeQL; preserve all checks | Integrated security/role regression passed on d37241d; final exact HEAD on #169 |
 | 3.1 | DoS quotas, pageSize<=100, body cap, statement_timeout/internal timeout, hold abuse | D13 bounded limiter and #161 scoped policies; compression only anonymous catalog GET | Combined limiter/compression/role regression in CI |
 | 3.2 | CI all tests/PR; >=8 unit cases/module; each main API success/error; RTL >=2; Playwright main flows on Compose; services/api coverage >=60% | D13 coverage reporting and commands, B11 actual cases/scope/threshold, D10 Playwright | Tooling ready independently; final CI/report/threshold separate |
@@ -63,7 +63,7 @@ Total: 13.0/20 = 65% (baseline rubric after additions, pending their CI). All th
 | Milestones | Score | Basis |
 |---|---:|---|
 | 1–6 | 6 | Locks, inventory, registry, manifest, Redocly and Swagger implemented; final drift proof pending final exact HEAD |
-| 7 | 0.5 | Targeted DTO parity; remaining manual response mappings not exhaustively exercised |
+| 7 | 0.5 | Representative HTTP tests extended after Role C review; independent review of remaining manual mappings still required. Not exhaustive. |
 | 8 | 1 | Integrated stack/deviation register; cloud provider acceptance outside scope |
 | 9–17 | 9 | Middleware, reporting, requirements correction, audits, default bootstrap/migration/seed, module docs implemented; final CI required |
 | 18 | 0.5 | Documented B12/B11/D10 interfaces; owner acknowledgement outstanding |
@@ -71,3 +71,7 @@ Total: 13.0/20 = 65% (baseline rubric after additions, pending their CI). All th
 | 20 | 0 | Independent review and merge outstanding |
 
 Provisional **17.5/20 (87.5%)** until final checks, owner handoff and review. On all required exact-HEAD checks passing, milestone 19 becomes 1 (18/20, 90%). This rubric measures D13 engineering/review milestones, not course marks. Do not declare 100% or close #160 before its three gates are satisfied.
+
+### Review follow-up
+
+See [the representative HTTP parity matrix](d13-technical-compliance.md#role-c-review-follow-up-representative-http-parity) and the PR for exact-HEAD CI. Single-instance per-process rate-limit deployment is explicit in [deployment.md](deployment.md#d13-rate-limit-deployment-boundary). The proposed separate services/API report is exercised without activating the opt-in coverage threshold; B11 still owns denominator/metric approval and final coverage gate. Historical scores above are not a completion claim for a newer HEAD.

@@ -29,6 +29,9 @@ The response shape checker treats allOf as a composition of declared object prop
 | Payment | `payment.process-check.mjs`: simulator success/failure 200 (nullable paidAt), idempotency 409 |
 | Cancellation | `booking.cancellation.routes.test.js`: actual Express controller with synthetic processor results, 200/202/400/404/422; existing PostgreSQL cancellation suite retains real recovery/ownership evidence |
 | Ticket | `ticket.checkin-check.mjs`: real PostgreSQL check-in 200 and duplicate 409 |
+| Role B catalog | `s03.core-flow-check.mjs`: Movie create/detail, Showtime create/list and conflict, Pricing list; `b10.catalog-report-check.mjs`: Product create/public/admin list, delete conflict and Movie list with real PostgreSQL |
 | Role B reports | `b10.catalog-report-check.mjs`: revenue and occupancy 200/403 with real PostgreSQL |
 
 CI already executes these suites through backend Vitest and PostgreSQL integration. This is representative, not exhaustive response parity or final E2E. Results must be verified on the new exact HEAD; previous green checks do not certify these changes. B11 owns final coverage metric and denominator; threshold remains opt-in, B12 owns catalog content, D10 owns release and final E2E.
+
+The proposed services/API report is exercised separately in D13 CI without a minimum percentage; its JSON/LCOV artifacts are distinct from the broad backend report. The opt-in threshold command is unchanged. B11 reviews the proposed scope and selects the final metric/required gate. The development backend image includes the tracked OpenAPI contract at /docs/openapi.yaml so the same parity checks can run inside the existing Docker workdir.

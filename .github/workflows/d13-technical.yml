@@ -58,6 +58,9 @@ jobs:
       - name: Coverage report (B11 owns final threshold)
         if: ${{ !cancelled() }}
         run: npm run test:coverage:report
+      - name: Proposed services/API coverage report (no threshold)
+        if: ${{ !cancelled() }}
+        run: npm run test:coverage:services-api
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always() && hashFiles('backend/coverage/coverage-summary.json') != ''
         with:
@@ -65,6 +68,8 @@ jobs:
           path: |
             backend/coverage/coverage-summary.json
             backend/coverage/lcov.info
+            backend/coverage/services-api/coverage-summary.json
+            backend/coverage/services-api/lcov.info
             backend/ci-logs/d13-openapi.json
             backend/ci-logs/d13-openapi-manifest.json
           if-no-files-found: error
