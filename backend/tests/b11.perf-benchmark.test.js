@@ -6,7 +6,9 @@ import {
   createBenchmarkAccessToken,
   collectExplainIndexes,
   measureEndpoint,
+  resolveBenchmarkJwtSecret,
 } from '../scripts/b11-perf-benchmark.mjs';
+import { isUserJwtSecretConfigured } from '../src/config/auth.js';
 
 describe('b11-perf-benchmark.mjs safety, JWT, and EXPLAIN helpers (TDD fix pass)', () => {
   it('mints JWT tokens accepted by real auth.middleware verifyAccessToken (Critical #1)', async () => {
@@ -110,5 +112,14 @@ describe('b11-perf-benchmark.mjs safety, JWT, and EXPLAIN helpers (TDD fix pass)
     expect(result.pass).toBe(false);
     expect(result.statusFailures).toHaveLength(2);
     expect(result.statusFailures[0].reason).toBe('INVALID_RESPONSE_SHAPE');
+  });
+
+  it('falls back to a >=32-byte ephemeral secret when env AUTH_JWT_SECRET is shorter than 32 bytes', () => {
+    const resolved = resolveBenchmarkJwtSecret('test-only-jwt-secret-for-role-b');
+    expect(isUserJwtSecretConfigured(resolved)).toBe(true);
+    expect(Buffer.byteLength(resolved, 'utf8')).toBeGreaterThanOrEqual(32);
+
+    const valid = 'valid-jwt-secret-that-is-at-least-32-bytes-long';
+    expect(resolveBenchmarkJwtSecret(valid)).toBe(valid);
   });
 });

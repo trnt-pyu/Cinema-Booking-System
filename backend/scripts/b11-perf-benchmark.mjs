@@ -5,9 +5,15 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { SignJWT } from 'jose';
-import { JWT_AUDIENCE, JWT_ISSUER } from '../src/config/auth.js';
+import { isUserJwtSecretConfigured, JWT_AUDIENCE, JWT_ISSUER } from '../src/config/auth.js';
 import { createDatabase } from '../src/config/db.js';
 import { createApp } from '../src/app.js';
+
+export function resolveBenchmarkJwtSecret(candidate) {
+  return isUserJwtSecretConfigured(candidate)
+    ? candidate
+    : 'b11-ephemeral-benchmark-jwt-secret-32-chars';
+}
 
 export function assertSafeBenchmarkDatabaseUrl(connectionString, env = process.env) {
   if (env.NODE_ENV === 'production') {
@@ -312,7 +318,7 @@ async function main() {
   const warmups = Number(process.env.B11_BENCH_WARMUPS || 3);
 
   const db = createDatabase(undefined, { connectionString: databaseUrl });
-  const jwtSecret = process.env.AUTH_JWT_SECRET || 'b11-ephemeral-benchmark-jwt-secret-32-chars';
+  const jwtSecret = resolveBenchmarkJwtSecret(process.env.AUTH_JWT_SECRET);
   const app = createApp({ database: db });
   app.locals.jwtSecret = jwtSecret;
   // Benchmark runs Core in-process without a separate Payment Service; wire paymentHistory directly to DB.
