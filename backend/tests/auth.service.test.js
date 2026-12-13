@@ -243,6 +243,14 @@ describe('authentication service', () => {
         await first.register(input);
         const restarted = make();
         await restarted.register(input);
+        // The v1 receipt key must remain byte-identical through the security refactor.
+        const window = Math.floor((boundary - 1000) / windowMs);
+        const bytes = crypto.createHmac('sha256', 'test-pepper')
+          .update(`account-exists:v1:customer@example.com:${window}:0`).digest().subarray(0, 16);
+        bytes[6] = (bytes[6] & 0x0f) | 0x40;
+        bytes[8] = (bytes[8] & 0x3f) | 0x80;
+        const hex = bytes.toString('hex');
+        expect(notices[0]).toBe(`${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`);
         expect(notices[2]).toBe(notices[0]);
         expect(notices[1]).not.toBe(notices[0]);
         vi.setSystemTime(boundary + 1000);

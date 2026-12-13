@@ -1,5 +1,5 @@
 export function duplicateRegistrationDatabase(existing, tokens = []) {
-  const state = { user: { password_hash: 'original-hash', role: 'customer', authorization_version: 0, updated_at: new Date('2024-01-01'), ...existing }, tokens };
+  const state = { user: { email: 'customer@example.com', password_hash: 'original-hash', role: 'customer', authorization_version: 0, updated_at: new Date('2024-01-01'), ...existing }, tokens };
   const database = (table) => ({ where: (criteria) => ({ update: async (patch) => {
     if (table !== 'email_verification_tokens') throw new Error('unexpected table');
     state.tokens.filter((token) => token.id === criteria.id && token.used === criteria.used).forEach((token) => Object.assign(token, patch));
@@ -11,7 +11,7 @@ export function duplicateRegistrationDatabase(existing, tokens = []) {
       where() { return this; },
       forUpdate() { return this; },
       limit(count) { this.count = count; return this; },
-      first: async () => user,
+      first: async (...columns) => columns.length ? Object.fromEntries(columns.map(column => [column, user[column]])) : user,
       async select() { return pendingTokens.slice(0, this.count); },
       insert(values) {
         if (table === 'users') {
