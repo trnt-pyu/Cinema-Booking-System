@@ -1,7 +1,7 @@
 # Báo cáo bảo mật module Auth (RA-35)
 
 **Phạm vi:** đăng ký, xác thực email, đăng nhập, refresh, đăng xuất, access token, phân quyền theo vai trò và phạm vi rạp (Role A).
-**Code:** bản gốc `main` `b0d033c` (2026-12-06); **cập nhật 2026-12-13** cho candidate PR #170 (`feat/A-16-auth-notification-caller`, base là #161), đối chiếu từng dòng bên dưới với `main` sau #132/#133/#139/#140/#143/#162/#163/#167 và với #170. **Người viết và chạy kiểm thử:** Role A (tác giả của module); Role C và D đã review #170 nhưng chưa có kiểm tra độc lập toàn báo cáo. Đây là rà soát bằng đọc mã và chạy test của nhóm, **không phải penetration test**
+**Code:** bản gốc `main` `b0d033c` (2026-12-06); **cập nhật 2026-12-13** cho candidate PR #170 (`feat/A-16-auth-notification-caller`, base là #161), đối chiếu từng dòng bên dưới với `main` sau #132/#133/#139/#140/#143/#162/#163/#167 và với #170. **Người viết và chạy kiểm thử:** Role A (tác giả của module); Role C và D đã review #170 nhưng chưa có kiểm tra độc lập toàn báo cáo. Đây là rà soát bằng đọc mã và chạy test của nhóm, **không phải penetration test**. Các mục 3–4 và các audit "mục 3/4/7" là **lịch sử** (đã đánh dấu); hiện trạng ở mục "A-16 ma trận bảo mật hiện hành" cuối tài liệu
 **Liên quan:** [testing.md §8](testing.md) và mục "A-16 nghiệm thu" (bảng test chi tiết), [a06-auth-cinema.md](a06-auth-cinema.md), [bằng chứng trình duyệt](evidence/A-16/browser/README.md), issue #158, PR #170.
 
 ## 1. Cơ chế hiện có và bằng chứng
@@ -40,7 +40,9 @@ Mức độ do tác giả tự đánh giá cho một ứng dụng đồ án; ch�
 | 8 | **Khóa ký JWT, mã xác thực và mã đặt lại dùng chung bí mật cấu hình** | Thấp | **Giảm ở #170/#167:** `AUTH_VERIFICATION_PEPPER` (mã OTP/reset) và `AUTH_PASSWORD_PEPPER` phải riêng, ≥32 byte, khác `AUTH_JWT_SECRET`; Core từ chối khởi động ở production và ở runtime restricted nếu thiếu (`assertVerificationPepperForProduction`, `auth.config-production.test.js`); Payment/Notification không được nhận các biến này (`assertAuthRuntimeBoundary`, D). Còn lại: cấp và xoay khóa thật thuộc Role D |
 | 9 | **`Secure` của cookie chỉ bật khi `FRONTEND_ORIGIN` là https** | Chưa xác minh | **Đã sửa ở #170:** một chính sách origin duy nhất (`trustedOrigin`) cho khởi động, CORS và cookie Auth; production không HTTPS thì Auth trả 503 `AUTH_NOT_CONFIGURED`, không đặt cookie (`auth.origin-policy.test.js`, 10 cấu hình). Chưa kiểm trên HTTPS thật: Role D xác nhận trên staging trước khi đóng #111 |
 
-## 3. Chưa kiểm tra
+## 3. Chưa kiểm tra (LỊCH SỬ, 2026-12-06)
+
+> **Không phải hiện trạng.** Danh sách này viết cho `main` `b0d033c`; nhiều mục đã được làm sau đó. Hiện trạng và phần còn thiếu của candidate #170 nằm ở mục ["A-16 ma trận bảo mật hiện hành"](#a-16-ma-trận-bảo-mật-hiện-hành-candidate-pr-170) ở cuối tài liệu.
 
 - Trên staging hoặc cloud: chưa chạy bất kỳ kiểm tra bảo mật nào ngoài máy cục bộ.
 - Kiểm tra thời gian phản hồi (phát hiện 2) và brute force mã xác thực (phát hiện 3) bằng thực nghiệm.
@@ -48,7 +50,9 @@ Mức độ do tác giả tự đánh giá cho một ứng dụng đồ án; ch�
 - Phụ thuộc có lỗ hổng (`npm audit`), cấu hình Helmet/CSP chi tiết, SMTP, Payment Service và `/internal/v1` (HMAC do Role D/C).
 - Kiểm thử bảo mật bằng công cụ bên thứ ba (OWASP ZAP, fuzzing).
 
-## 4. Việc nên làm tiếp
+## 4. Việc nên làm tiếp (LỊCH SỬ, 2026-12-06)
+
+> **Không phải hiện trạng.** Việc còn mở hiện nay được liệt kê ở mục "A-16 ma trận bảo mật hiện hành" và "Gate 3" bên dưới.
 
 1. Role D: kiểm tra HTTPS/`Secure`, `trust proxy`, header bảo mật, cấp khóa và nghiệm thu Compose/Mailpit/SIGTERM trên staging (#161).
 2. Role B: dataset nghiệm thu B12 (#168) rồi chạy lại các kịch bản trình duyệt A-16 trên dữ liệu đó.
@@ -64,7 +68,9 @@ The existing 48-byte random refresh tokens are stored as SHA-256 hashes; rotatio
 
 Login, refresh and logout now require an exact Origin, including when a trusted Referer is present. In production these endpoints fail closed with 503 `AUTH_NOT_CONFIGURED` for missing, invalid or HTTP frontend origin, including `STAGING_LOCAL`; forwarded headers cannot enable insecure cookies. Development HTTP remains supported. Production HTTPS cookies retain HttpOnly, Secure, SameSite=Strict and the auth path. CORS uses the exact configured origin and credentials. This changes the previous Referer-only behavior (403), and HTTP production cookie endpoints now return 503 rather than issuing insecure cookies. The existing production startup origin check remains in place. No browser, real SMTP, PostgreSQL or CI was run for this work; HTTPS deployment and proxy behavior still need independent verification.
 
-## A-16 mục 3 — chính sách giới hạn theo route (audit 2026-12-10, `main` + #133)
+## A-16 mục 3 — chính sách giới hạn theo route (audit lịch sử 2026-12-10, `main` + #133)
+
+> Giữ nguyên làm lịch sử. Check-in đã có chính sách riêng và lạm dụng OTP đã sửa (#163) sau audit này; trạng thái hiện hành ở "A-16 ma trận bảo mật hiện hành".
 
 Rà theo #158 mục "DoS theo user route". Chỉ ghi bảng audit, không đổi code: phần đã đạt giữ nguyên theo yêu cầu của issue.
 
@@ -80,7 +86,9 @@ Rà theo #158 mục "DoS theo user route". Chỉ ghi bảng audit, không đổi
 
 Không chạy: trình duyệt, CI, đo tải. Limiter dùng chung/phân tán và nén thuộc D12/D13, không đổi ở đây.
 
-## A-16 mục 4 — authorize, phạm vi rạp và IDOR (audit 2026-12-10, `main` + #133)
+## A-16 mục 4 — authorize, phạm vi rạp và IDOR (audit lịch sử 2026-12-10, `main` + #133, đọc mã)
+
+> Giữ nguyên làm lịch sử. Bảng bên dưới là **audit đọc mã**; bảng route × vai trò chạy được và kiểm tra bằng test nằm ở "A-16 ma trận bảo mật hiện hành".
 
 Rà từng route trong `backend/src` và đối chiếu với test hiện có. Đây là audit đọc mã và ánh xạ test; **không** thăm dò từng route bằng request (black-box) và không đổi code.
 
@@ -98,7 +106,9 @@ Rà từng route trong `backend/src` và đối chiếu với test hiện có. �
 
 **Chưa kiểm / để ngỏ (trạng thái tại thời điểm audit 12/12; sau đó #143 đã merge `e2feb1f` và #163 đã merge `ee48d33`, chưa audit lại):** huỷ vé của khách (Role C chịu C10); quyền sở hữu của route thanh toán và guest token (thuộc Payment/D11/D12); ranh giới Knex bind/allowlist sort, DTO không lộ hash/token và lỗi không lộ stack chưa rà trong lượt này; không chạy trình duyệt hay CI. Không phát hiện route ghi nào thiếu guard vai trò trong danh sách trên.
 
-## A-16 mục 7 — Knex bind, DTO, lỗi và quyền sở hữu thanh toán (audit 2026-12-12, đọc mã, không sửa mã)
+## A-16 mục 7 — Knex bind, DTO, lỗi và quyền sở hữu thanh toán (audit lịch sử 2026-12-12, đọc mã, không sửa mã)
+
+> Giữ nguyên làm lịch sử; kết luận về mã trả về khi truy cập booking của người khác đã được kiểm lại ở mục hiện hành.
 
 **Phạm vi:** `grep` toàn bộ `backend/src` tìm `raw/whereRaw/orderByRaw/selectRaw/havingRaw`, `.first()/select('*')/returning('*')`, và nơi trả `error.message/stack`; đọc tay các điểm trúng.
 
@@ -152,3 +162,62 @@ Rà từng route trong `backend/src` và đối chiếu với test hiện có. �
 | CI/CodeQL trên HEAD cuối của #170 | Chờ chạy lại sau push này; **không** coi là đạt cho tới khi xanh |
 | Compose + Mailpit, restricted Auth, SIGTERM tích hợp | Chưa chạy bởi Role A; thuộc Role D trên #161 |
 | Benchmark DB/HTTP, B11/B12 dataset | Chưa chạy; thuộc B/D |
+
+## A-16 ma trận bảo mật hiện hành (candidate PR #170)
+
+**Phạm vi và cách đọc.** Đây là hiện trạng của nhánh `feat/A-16-auth-notification-caller` (base #161). Mọi ô "Đạt" trỏ tới một test chạy được; ô nào chỉ là audit đọc mã thì ghi "đọc mã". Các mục 3–4 và audit "mục 3/4/7" phía trên là lịch sử. Đây vẫn là rà soát của nhóm, **không phải penetration test**, và chưa có kiểm tra độc lập.
+
+### 1. Route × vai trò (Core, chạy trên middleware thật)
+
+Test: [`backend/tests/route-authorization-matrix.test.js`](../backend/tests/route-authorization-matrix.test.js) (315 ca). Mỗi route trong bảng được gọi lần lượt với Guest và bốn token (Customer, Staff, Manager, Admin); ô `✓` là "qua được guard" (handler có thể trả lỗi khác sau đó), `401` là `UNAUTHORIZED`, `403` là `FORBIDDEN_ROLE`. Test còn quét mã nguồn `*routes*.js` và **đỏ nếu có route mới chưa nằm trong bảng**, nên bảng không thể lệch với code. Bỏ guard admin của `movie.routes.js` thì 9 ca đỏ; thêm một route chưa khai báo thì ca quét đỏ (đã chạy cả hai, rồi khôi phục).
+
+| Nhóm route | Guest | Customer | Staff | Manager | Admin |
+| --- | --- | --- | --- | --- | --- |
+| Công khai: `GET /health`, `/ready`, `/cinemas*`, `/rooms*`, `/movies*`, `/showtimes*`, `/prices`, `/products`, `/showtimes/:id/seats`; `POST /auth/{register,login,verify-email,refresh,logout,forgot-password,reset-password}`; `POST /tickets/lookup/{request,verify}`, `GET /tickets/lookup` (410) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `GET /users/me` | 401 | ✓ | ✓ | ✓ | ✓ |
+| Đặt, giữ ghế, hủy: `POST /bookings`, `DELETE /bookings/:id/hold`, `POST /bookings/:id/cancel` | ✓ (token khách) | ✓ | 403 | 403 | 403 |
+| Lịch sử của tôi: `GET /bookings/me`, `GET /bookings/:referenceCode` | 401 | ✓ | 403 | 403 | 403 |
+| Soát vé: `POST /tickets/check-in`, `GET /showtimes/:id/attendees`, `GET /check-in/showtimes` | 401 | 403 | ✓ | ✓ | **403** |
+| `GET /admin/bookings`, `GET /reports/{revenue,occupancy}`, `POST /showtimes`, `PATCH /showtimes/:id`, `PATCH /showtimes/:id/status`, `POST /prices`, `PATCH /prices/:id` | 401 | 403 | 403 | ✓ | ✓ |
+| Quản trị: `POST/PATCH/DELETE` cinemas, rooms, seats, movies; `/admin/products*`; `/admin/users*` (gồm `PUT/PATCH /:id`, `POST /:id/resend-verification`) | 401 | 403 | 403 | 403 | ✓ |
+
+Ghi chú vận hành đã được test khẳng định:
+- Route đặt/giữ/hủy dùng `optionalAuthenticate`: **không có header** là Guest; header sai (`Bearer not-a-jwt`, `Basic …`, `Bearer`) luôn 401, không bao giờ hạ xuống Guest.
+- Vai trò được đọc lại từ database ở mỗi request: token ký `admin` nhưng database đã đổi thành `customer` thì 401.
+- Admin **không** soát vé (403): chỉ Staff/Manager, và phạm vi rạp lấy từ `staff_assignments` (`ticket.checkin-check.mjs`).
+- Manager chưa được gán rạp bị 403 `FORBIDDEN_CINEMA_SCOPE`; thân phản hồi 403 không chứa stack, hash hay token.
+- Loại khỏi bảng vì thuộc service/bề mặt khác, có test riêng: Payment Service (`/payments/*`: `payment.routes.test.js`, `refund-client.test.js`), route nội bộ HMAC `/internal/v1/*` (`payment.confirmation.test.js`, `payment.internal-signing.test.js`, `d12-service-token.test.js`), trang chia sẻ `/share/movies/:id` (`share.test.js`).
+- Phạm vi rạp của Manager/Staff và IDOR theo dữ liệu (không chỉ theo vai trò) vẫn do test PostgreSQL: `a07.rbac-check.mjs`, `a07.scope-check.mjs`, `s05.idor-check.mjs`, `ticket.checkin-check.mjs`. Các script này chạy tay với PostgreSQL thật, không nằm trong CI mặc định.
+
+### 2. Quyền sở hữu, IDOR và mã trả về
+
+| Tình huống | Mã hiện tại | Theo yêu cầu #158 (404 cho tài nguyên người khác) | Bằng chứng |
+| --- | --- | --- | --- |
+| Customer đọc booking của người khác (`GET /bookings/:referenceCode`) | 404 `BOOKING_NOT_FOUND` | Đạt | `booking.history-check.mjs` (PostgreSQL), `booking.history.test.js` |
+| Hủy booking của người khác (`POST /bookings/:id/cancel`) | 404 `BOOKING_NOT_FOUND` nếu không tồn tại, **403 `INVALID_BOOKING_ACCESS` nếu tồn tại nhưng không phải của mình** | **Chưa đúng** (lộ sự tồn tại của UUID) | `booking.cancellation.routes.test.js`, `booking.cancellation-check.mjs` (PostgreSQL) đang khóa hành vi 403 này; Role C sở hữu, **Role A không sửa** |
+| Chưa đăng nhập vào route cần đăng nhập | 401 `UNAUTHORIZED` | Đạt (tách khỏi 403) | `route-authorization-matrix.test.js` |
+| Đã đăng nhập sai vai trò | 403 `FORBIDDEN_ROLE` | Đạt (tách khỏi 401/404) | `route-authorization-matrix.test.js`, `admin-user.routes.test.js` |
+| Giữ ghế: nhả lượt giữ của người khác (`DELETE /bookings/:id/hold`) | 404 nếu không tồn tại, **403 `BOOKING_FORBIDDEN` nếu tồn tại nhưng không phải của mình** | **Chưa đúng** (lộ sự tồn tại của UUID) | đọc mã `booking.repository.js` (`releaseSeatHold`), chưa thấy test khóa hành vi; Role C sở hữu, **Role A không sửa** |
+| Payment: xử lý/đọc thanh toán booking của người khác (`/payments/process`, `GET /payments/:bookingId` qua Core) | 404 nếu không tồn tại, **403 `BOOKING_FORBIDDEN`** nếu không phải của mình | **Chưa đúng** (cùng lý do) | `payment.process-check.mjs` (PostgreSQL) đang khóa `BOOKING_FORBIDDEN` 403; mã ở `payment-confirmation.service.js`; Role C/D sở hữu, **Role A không sửa** |
+
+Ba dòng "Chưa đúng" (hủy, nhả giữ ghế, thanh toán) là phát hiện để Role C/D quyết định (đổi sang 404 là đổi contract nên cần review của họ). Mức rủi ro thấp vì ID là UUID v4 không đoán được và các route này đều đã xác thực chủ sở hữu trước khi thao tác; không có kịch bản đọc hoặc sửa dữ liệu của người khác.
+
+### 3. Bằng chứng theo hạng mục (thành công và âm tính, theo route)
+
+| Hạng mục | Route / bề mặt | Thành công | Âm tính |
+| --- | --- | --- | --- |
+| JWT | mọi route có `authenticate` | token đúng được chấp nhận ở từng vai trò (`route-authorization-matrix.test.js`) | sai chữ ký, hết hạn, sai `iss/aud`, thuật toán lạ, header sai dạng: `auth.security.test.js`; thiếu hoặc `AUTH_JWT_SECRET` < 32 byte thì 503 `AUTH_NOT_CONFIGURED`: `auth.config-production.test.js` |
+| Refresh / cookie | `POST /auth/refresh`, `/auth/logout` | xoay vòng, cờ `HttpOnly`, `SameSite=Strict`, `Secure` ở HTTPS: `auth.cookie.test.js`, `auth.rollback-check.mjs` | cookie trùng/sai định dạng, token đã xoay bị dùng lại thì thu hồi cả chuỗi, `X-Session-User` sai: `auth.cookie.test.js`, `auth.security-check.mjs`. **Revoked/expired và hai tab cùng phiên trên trình duyệt thật**: xem mục 4 |
+| OTP xác minh email | `POST /auth/verify-email`, `POST /admin/users/:id/resend-verification` | mã đúng một lần, HMAC với pepper riêng: `auth.service.test.js`, `auth.resend.test.js` | sai 5 lần thì vô hiệu, mã hết hạn, 429: `auth.verify-attempts-check.mjs` (PostgreSQL), `d09-review-v2.test.js` |
+| Reset mật khẩu | `POST /auth/forgot-password`, `/auth/reset-password` | `auth.password-reset.test.js`, `auth.reset-check.mjs` | không phân biệt email lạ và email có thật, 429 theo IP và theo email |
+| CSRF / CORS | `POST /auth/{login,refresh,logout}` | `Origin` khớp chính xác `FRONTEND_ORIGIN`: `auth.origin-policy.test.js` (10 cấu hình), `auth.cors.test.js` | thiếu/khác `Origin` thì 403 `FORBIDDEN_ORIGIN`; production không HTTPS thì 503 `AUTH_NOT_CONFIGURED`, không đặt cookie |
+| DTO không lộ hash/token | `/auth/*`, `/users/me`, `/admin/users*`, movie, booking | `auth.db-check.mjs`, `a08.security-check.mjs`, `shared-validation.test.js` | phản hồi lỗi 403/503 không chứa stack, hash, token hay `database offline`: `route-authorization-matrix.test.js`, `admin-user.routes.test.js` |
+| Injection | mọi route nhận tham số | tham số hóa qua knex; sort dùng bảng tra: audit "mục 7" (đọc mã) | `a08.security-check.mjs` (`' OR 1=1 --` ở email đăng nhập bị từ chối 400; các tham số khác chỉ đi qua knex có bind) |
+| XSS | trang chia sẻ, SPA | `share.test.js` (payload `<script>`, `onerror`, dấu nháy và `\u2028` bị escape trong HTML chia sẻ), `a08.security-check.mjs` (tên rạp chứa `<img onerror>` lưu rồi trả về dạng chuỗi JSON) | SPA: payload `<script>`/`onerror` hiện thành chữ ở trang chi tiết phim (`frontend/src/features/movies/movie.xss.test.jsx`, mới), danh sách rạp (`CinemaListPage.test.jsx`, `cinema.ui.test.jsx`) và lịch sử booking (`BookingPages.test.jsx`). `trailerUrl` dạng `javascript:`/`data:` không chạy được vì React 19 chặn; test khóa hành vi này và đỏ nếu mô tả bị render như HTML (đã đột biến thử). Giới hạn: `trailerUrl`/`posterUrl` hiện chỉ giới hạn độ dài, không bắt buộc `http(s)` ở server; thêm ràng buộc là đổi contract của Movie, đề xuất cho Role B/C, **chưa làm** |
+| 429 / 413 / pageSize | login 30, register 5, verify-email 10, forgot 5, reset 10 mỗi 15 phút; `POST /bookings` 20/phút; check-in 120/phút/tài khoản; body 100kb | `d09-security.test.js`, `d09-review-v2.test.js`, `auth.password-reset.test.js`, `ticket.checkin-limit.test.js` | 429 có `Retry-After`; 413 `PAYLOAD_TOO_LARGE`: `health.test.js`; pageSize tối đa 100 (zod `.max`) |
+
+### 4. Cấu hình rollout bcrypt, pepper và những gì chưa có
+
+- **Chế độ băm mật khẩu:** `AUTH_PASSWORD_HASH_READ` là `legacy` (mặc định) hoặc `dual`; `AUTH_PASSWORD_HASH_WRITE` là `scrypt` (mặc định) hoặc `bcrypt`. Ghi `bcrypt` cần `dual` và `AUTH_PASSWORD_PEPPER` (≥32 byte). Cấu hình sai thì Core không khởi động (`auth.config-production.test.js`). Lộ trình: bật `dual` + `scrypt` trước, kiểm tra, rồi bật ghi `bcrypt` (hash cũ nâng cấp khi đăng nhập đúng). Rollback về `scrypt` vẫn đăng nhập được hash bcrypt chỉ khi image cũ có bộ đọc kép; việc chuẩn bị image rollback thuộc Role D.
+- **Pepper:** `AUTH_PASSWORD_PEPPER` (mật khẩu), `AUTH_VERIFICATION_PEPPER` (OTP/reset) và `AUTH_JWT_SECRET` phải khác nhau, ≥32 byte; thiếu `AUTH_VERIFICATION_PEPPER` thì Core không khởi động ở production và ở runtime restricted. Payment/Notification không được nhận các biến này. Cấp và xoay khóa thật thuộc Role D.
+- **Chưa có tính năng, nên không có hành vi để kiểm:** đổi mật khẩu khi đã đăng nhập, khóa tài khoản sau nhiều lần sai (chỉ có giới hạn theo IP), thu hồi access token khi đăng xuất (token sống tối đa 15 phút, chấp nhận có chủ đích). Reset mật khẩu thu hồi mọi phiên refresh; khi các tính năng trên được thêm thì phải thu hồi phiên theo.
