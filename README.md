@@ -157,6 +157,46 @@ Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng
 - [`docs/deployment.md`](docs/deployment.md): Docker và môi trường.
 - [`docs/testing.md`](docs/testing.md): Cách kiểm thử.
 - [`docs/booking-payment-ui.md`](docs/booking-payment-ui.md): Kiến trúc UI C-07, luồng checkout và ảnh bàn giao.
+- [`docs/evidence/B-12/README.md`](docs/evidence/B-12/README.md): Hồ sơ nghiệm thu bộ dữ liệu demo B-12 (`#168`), nguồn media và runbook nâng cấp staging.
+
+## Bộ dữ liệu demo & tài khoản theo vai trò (B-12 / #168)
+
+Khi chạy `docker compose up --build -d --wait` (hoặc `npm run db:seed:catalog` trên DB local đã migrate), allowlist `backend/db/catalog-seeds.cjs` tự động nạp bộ dữ liệu demo versioned (`2026.12-b12.1`) một cách idempotent mà không ghi đè dữ liệu nghiệp vụ hoặc xóa fixture gốc:
+
+- **Catalog công khai:** `24` phim chất lượng (`14` đang chiếu, `7` sắp chiếu, `3` đã ngừng chiếu — không tính `Phim demo` legacy), `24` poster SVG tự tạo tại `/posters/b12-movie-01.svg`..`24.svg`, trailer YouTube công khai/CC-BY, `4` cụm rạp hư cấu (`CineNova Sài Gòn Center`, `Thủ Đức Plaza`, `Hoàn Kiếm`, `Sông Hàn`), `8` phòng chiếu (`448` vị trí ghế có ghế đôi `couple_pair_id` hai chiều), `104` suất chiếu (`96` `on_sale` phủ 10 ngày tới theo `Asia/Ho_Chi_Minh`, `4` `draft`, `4` `completed`), `312` dòng giá VND, đủ tồn kho `showtime_seats`, và `8` combo active.
+- **Bổ sung lịch chiếu tương lai có kiểm soát** (không dịch chuyển lịch/booking cũ):
+  ```bash
+  cd backend
+  node scripts/b12-refresh-schedule.mjs --from=2026-12-24 --days=14 --dry-run
+  node scripts/b12-refresh-schedule.mjs --from=2026-12-24 --days=14 --apply
+  ```
+- **Cấp tài khoản demo theo vai trò (tách khỏi public catalog seed, KHÔNG commit mật khẩu/hash vào Git):**
+  Chỉ chạy trong môi trường local/demo (`NODE_ENV !== 'production'`, `B12_DEMO_ACCOUNTS_ENABLE=1`), truyền mật khẩu mạnh (`>= 10` ký tự gồm chữ hoa, chữ thường, chữ số) từ biến môi trường hoặc file JSON ngoài Git (`B12_DEMO_ACCOUNT_PASSWORD_FILE`). Script tái sử dụng `createPasswordHasher` của A-16 (`bcrypt-hmac-sha384$v1$` + `scrypt`):
+  - `admin@cinenova-demo.example.invalid` (`admin`)
+  - `manager.sg@cinenova-demo.example.invalid` (`manager` — phạm vi `CineNova Sài Gòn Center` & `Thủ Đức Plaza`)
+  - `manager.hn@cinenova-demo.example.invalid` (`manager` — phạm vi `CineNova Hoàn Kiếm`)
+  - `staff.sg@cinenova-demo.example.invalid` (`staff` — phạm vi `CineNova Sài Gòn Center`)
+  - `staff.hn@cinenova-demo.example.invalid` (`staff` — phạm vi `CineNova Hoàn Kiếm`)
+  - `customer@cinenova-demo.example.invalid` (`customer`, đã xác thực email)
+  ```bash
+  # Trong Compose local demo (dùng runtime.env đã có AUTH_PASSWORD_PEPPER + dual/bcrypt):
+  docker compose exec -T \
+    -e B12_DEMO_ACCOUNTS_ENABLE=1 \
+    -e B12_DEMO_ADMIN_PASSWORD="<out-of-git-password>" \
+    -e B12_DEMO_MANAGER_SG_PASSWORD="<out-of-git-password>" \
+    -e B12_DEMO_MANAGER_HN_PASSWORD="<out-of-git-password>" \
+    -e B12_DEMO_STAFF_SG_PASSWORD="<out-of-git-password>" \
+    -e B12_DEMO_STAFF_HN_PASSWORD="<out-of-git-password>" \
+    -e B12_DEMO_CUSTOMER_PASSWORD="<out-of-git-password>" \
+    backend node --env-file=/run/d13/runtime.env scripts/b12-provision-demo-accounts.mjs
+  ```
+  *Bàn giao tài khoản chấm điểm (mục 4.1):* mật khẩu demo được cấp riêng ngoài Git và gửi cho giảng viên qua kênh nộp bài/báo cáo nội bộ, tuyệt đối không commit vào repository, log hoặc ảnh chụp công khai.
+- **Sinh dữ liệu giao dịch & báo cáo qua API thật** (môi trường demo cô lập, không ghi trực tiếp DB Payment/Notification):
+  ```bash
+  cd backend
+  B12_DEMO_TRANSACTIONS_ENABLE=1 MAILPIT_BASE_URL=http://127.0.0.1:8025 npm run db:seed:demo-transactions
+  ```
+- **Nâng cấp DB staging 6 phim có kiểm soát:** xem runbook bàn giao cho Role D tại [`docs/evidence/B-12/staging-upgrade-runbook.md`](docs/evidence/B-12/staging-upgrade-runbook.md) (`--dry-run` mặc định, yêu cầu `--apply --confirm` và backup trước khi chạy).
 
 ## Các hạng mục đang tích hợp
 
