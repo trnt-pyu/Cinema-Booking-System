@@ -1,6 +1,6 @@
-// Role D handoff for A16 post-commit OTP compensation. Pure selection only;
-// callers must hold the user row lock, verify current identity and apply SQL
-// changes with user ownership/expiry predicates. Never restore a known-unsent ID.
+// Role D handoff for A16 post-commit OTP compensation. The pure selectors
+// are also used by the transactional entrypoints below. Never restore a
+// known-unsent ID or bypass the user-row lock.
 function sameSnapshot(a, b) {
   return Boolean(a && b && typeof a.role === 'string' && Number.isSafeInteger(a.authorizationVersion)
     && Number.isFinite(a.updatedAtMs) && a.role === b.role
@@ -71,4 +71,76 @@ export function resolveReplacementRollback({ delivery, knownUnsent }) {
       return belongs(failed, userId, expected) && failed.fresh === true && failed.passwordHash === previousPasswordHash;
     }),
   };
+}
+
+const accountOf = user => ({
+  role: user.role, authorizationVersion: user.authorization_version,
+  updatedAtMs: new Date(user.updated_at).getTime(),
+});
+const columns = ['id', 'email_verified', 'role', 'authorization_version', 'updated_at', 'password_hash'];
+const tokens = (trx, userId) => trx('email_verification_tokens').where({ user_id: userId });
+const voidOwn = (trx, delivery) => tokens(trx, delivery.userId).where({ id: delivery.tokenId, used: false }).update({ used: true });
+const lockedUser = (trx, userId) => trx('users').where({ id: userId }).forUpdate().first(...columns);
+
+// Same per-process lifetime as A16. Capture the identity and retired-token
+// chain before settlement; the map contains only IDs/hashes, never the OTP.
+export function rememberKnownUnsent(knownUnsent, delivery, now = Date.now()) {
+  for (const [id, value] of knownUnsent) if (value.expiresAt <= now) knownUnsent.delete(id);
+  knownUnsent.set(delivery.tokenId, {
+    userId: delivery.userId, account: delivery.account ? { ...delivery.account } : undefined,
+    fresh: Boolean(delivery.fresh), passwordHash: delivery.passwordHash,
+    restore: delivery.restore ? { ...delivery.restore, retiredTokenIds: [...delivery.restore.retiredTokenIds] } : undefined,
+    resend: delivery.resend ? { retiredTokenIds: [...delivery.resend.retiredTokenIds] } : undefined,
+    expiresAt: new Date(delivery.expiresAt).getTime(),
+  });
+}
+
+async function restoreEligible(trx, userId, ids) {
+  if (!ids.length) return;
+  await tokens(trx, userId).where({ used: true }).whereIn('id', ids)
+    .where('expires_at', '>', new Date()).where('failed_attempts', '<', 5).update({ used: false });
+}
+
+// Only called for a definitive non-delivery, never for an ambiguous outcome.
+// Every resend attempt stays in the database for quota accounting.
+export async function compensatePrivilegedResend(database, delivery, knownUnsent) {
+  await database.transaction(async trx => {
+    const user = await lockedUser(trx, delivery.userId);
+    if (!user) return;
+    const live = await tokens(trx, user.id).where({ id: delivery.tokenId, used: false }).first('id');
+    if (!live) return;
+    await voidOwn(trx, delivery);
+    if (user.email_verified || user.role === 'customer' || !sameSnapshot(accountOf(user), delivery.account)) return;
+    const reusable = resolveResendRollback({
+      userId: user.id, account: delivery.account,
+      retiredTokenIds: delivery.resend.retiredTokenIds, knownUnsent,
+    });
+    await restoreEligible(trx, user.id, reusable);
+  });
+}
+
+// Restore a failed unverified registration replacement, including its
+// predecessor chain, only within the same identity snapshot. Preserve the
+// existing #110 policy: never-sent replacement rows are removed, not counted.
+export async function compensateExistingVerification(database, delivery, knownUnsent) {
+  await database.transaction(async trx => {
+    const user = await lockedUser(trx, delivery.userId);
+    if (!user) return;
+    const live = await tokens(trx, user.id).where({ id: delivery.tokenId, used: false }).first('id');
+    if (!live) return;
+    if (user.email_verified || user.role !== 'customer' || !sameSnapshot(accountOf(user), delivery.account)
+      || user.password_hash !== delivery.restore.newPasswordHash) {
+      await voidOwn(trx, delivery);
+      return;
+    }
+    const result = resolveReplacementRollback({ delivery, knownUnsent });
+    await trx('users').where({ id: user.id }).update({
+      password_hash: result.previousPasswordHash, updated_at: result.previousUpdatedAt,
+    });
+    await tokens(trx, user.id).whereIn('id', result.neverSent).delete();
+    await restoreEligible(trx, user.id, result.reusableTokenIds);
+    if (result.reusableTokenIds.length || !result.freshKnownUnsent) return;
+    const remaining = await tokens(trx, user.id).where({ used: false }).count({ count: '*' }).first();
+    if (Number(remaining?.count || 0) === 0) await trx('users').where({ id: user.id }).delete();
+  });
 }
