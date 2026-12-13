@@ -866,11 +866,48 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
       const response = await request(app)
         .delete(`/api/v1/bookings/${created.body.data.bookingId}/hold`)
         .set('X-Guest-Checkout-Token', guestToken(created.body.data.bookingId, expiresAt));
-      assert.equal(response.status, 403);
+      assert.equal(response.status, 404);
+      assert.equal(response.body.error.code, 'BOOKING_NOT_FOUND');
       assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'held');
     } finally {
       await cleanup(data);
       await db('users').where({ id: userId }).del();
+    }
+  });
+
+  await t.test('another Customer gets the same 404 as a missing booking and the hold stays', async () => {
+    const data = await fixture(1);
+    const ownerId = randomUUID();
+    const otherId = randomUUID();
+    try {
+      for (const id of [ownerId, otherId]) {
+        await db('users').insert({
+          id,
+          email: `${id}@example.invalid`,
+          password_hash: 'test-only',
+          role: 'customer',
+          email_verified: true,
+        });
+      }
+      const created = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', bearer({ userId: ownerId, role: 'customer' }))
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(created.status, 201);
+      const foreign = await request(app)
+        .delete(`/api/v1/bookings/${created.body.data.bookingId}/hold`)
+        .set('Authorization', bearer({ userId: otherId, role: 'customer' }));
+      const missing = await request(app)
+        .delete(`/api/v1/bookings/${randomUUID()}/hold`)
+        .set('Authorization', bearer({ userId: otherId, role: 'customer' }));
+      assert.equal(foreign.status, 404);
+      assert.equal(missing.status, 404);
+      assert.deepEqual(foreign.body.error.code, missing.body.error.code);
+      assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'held');
+    } finally {
+      await cleanup(data);
+      await db('users').whereIn('id', [ownerId, otherId]).del();
     }
   });
 

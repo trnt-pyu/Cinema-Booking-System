@@ -27,9 +27,23 @@
 
 Ảnh bổ sung: `111-revoked-session-login.png`, `111-second-tab-after-logout.png`, `114-search-by-address-1280.png`, `114-movies-for-cinema-with-film-1280.png`, `114-movies-for-cinema-without-film-1280.png`, `114-showtimes-cinema-with-screening-1280.png`, `114-showtimes-cinema-without-screening-1280.png`, `114-keyboard-focus-1280.png`, `117-cancel-success-1280.png`, `117-detail-refunded-1280.png`, `117-history-after-cancel-1280.png`, `117-other-customer-404-1280.png`.
 
+## Lượt bổ sung 3 (review Role D 12:54): `refund_pending` (202) và IDOR 404, 18 kiểm tra đạt
+
+**Môi trường:** như lượt 2 (Core, Payment Service thật, PostgreSQL 17 `cinema_a16e3`, Vite, Chrome headless), cộng một proxy gây lỗi `refund-proxy.mjs` (cổng 3012) đặt giữa Core và Payment (`PAYMENT_SERVICE_URL` của Core trỏ vào proxy) và `INTERNAL_HMAC_SECRET` tổng hợp để Payment đọc được Core. Không có secret thật.
+**Cách chạy lại:** `refund-proxy.mjs` ghi `drop`/`pass` vào file `proxy.mode` cạnh nó; `OUT=<thư mục> DATABASE_URL=… node e2e-117-pending.mjs` và `node e2e-idor-404.mjs`.
+
+| Issue | Kiểm tra | Log |
+| --- | --- | --- |
+| #117 (11) | Proxy cắt kết nối của yêu cầu refund **trước khi tới Payment**: Core trả **202**; UI hiện "Đã gửi yêu cầu hủy, đang chờ hoàn tiền." và **không** hiện "Đã hủy đặt vé và hoàn tiền." hay "Đã hoàn tiền"; database lúc đó: booking `confirmed`, payment `succeeded`, intent `refund_pending`, vé `valid`; tải lại trang trong lúc gián đoạn vẫn không có hoàn tiền; bấm hủy lần nữa nhận lại 202; khôi phục đường truyền thì worker đối soát của Core tự hoàn tất sau 10 giây: booking `cancelled`, payment `refunded`, intent `completed`, vé `cancelled`, trang chi tiết hiện "Đã hủy" và "Đã hoàn tiền", không còn nút hủy; nhật ký proxy: 2 lần refund bị cắt rồi đúng 1 lần được chuyển tới Payment | [e2e-117-pending-log.json](e2e-117-pending-log.json) |
+| IDOR (7) | HTTP thật tới Core và Payment: Customer khác gọi `POST /bookings/:id/cancel`, `DELETE /bookings/:id/hold`, `POST /payments/process`, `GET /payments/:bookingId` trên booking của người khác đều nhận **404 `BOOKING_NOT_FOUND`**, giống hệt booking không tồn tại; chủ sở hữu vẫn đọc được thanh toán của mình (200); token sai vẫn 401; booking không bị đổi | [e2e-idor-404-log.json](e2e-idor-404-log.json) |
+
+Ảnh: `117-refund-pending-202-1280.png`, `117-detail-during-pending-1280.png`, `117-retry-while-pending-1280.png`, `117-detail-after-recovery-1280.png`, `117-history-after-recovery-1280.png`.
+
+**Điều quan sát được, không giấu:** sau 202 và tải lại, nút "Hủy đặt vé" vẫn hiện (DTO chi tiết không có `refund_pending`); bấm lại không gây hoàn tiền lần hai (cùng khóa idempotency) nhưng vẫn hiện lại thông báo chờ. Đây là giới hạn đã biết của contract, không sửa trong A-16.
+
 ## Không chạy / giới hạn (không tính là đạt)
 
-- **#117 `refund_pending` (202) không có bằng chứng trình duyệt:** với Payment Service thật, hoàn tiền xong ngay (200). Trạng thái chờ chỉ xuất hiện khi hoàn tiền bị gián đoạn giữa chừng, mà trình duyệt không tái hiện được một cách xác định; ca này chỉ có test đơn vị (`BookingPages.test.jsx`: thông báo "Đã gửi yêu cầu hủy, đang chờ hoàn tiền.") và test PostgreSQL (`booking.cancellation-check.mjs`, Role C).
+- **#117 `refund_pending` (202):** đã có bằng chứng trình duyệt với gián đoạn do proxy cắt cuộc gọi refund **trước khi tới Payment** (lượt bổ sung 3). Kiểu "Payment đã hoàn tiền nhưng response bị mất" chỉ có test PostgreSQL (`booking.cancellation-check.mjs`, Role C), chưa chạy trong trình duyệt.
 - **Revoked/expired:** mô phỏng bằng cách sửa `refresh_sessions` trong DB tạm (đúng trạng thái mà API thật tạo ra khi thu hồi hoặc hết hạn), không chờ 7 ngày thật.
 - **Hai tab:** vẫn dùng cách chèn cùng UUID vào `sessionStorage` của tab thứ hai (xem dưới); không chứng minh được hành vi "mở tab mới từ liên kết" vì tab mới luôn là Guest theo thiết kế.
 - **#111:** chỉ Chrome (có Web Locks); chưa chạy trình duyệt không có Web Locks. Cờ `Secure` chỉ kiểm bằng test production ở HTTPS (`auth.origin-policy.test.js`, `auth.cookie.test.js`), chưa kiểm trên HTTPS thật; Role D xác nhận trên staging.

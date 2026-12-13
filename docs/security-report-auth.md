@@ -119,13 +119,13 @@ Rà từng route trong `backend/src` và đối chiếu với test hiện có. �
 | Sort/`orderBy` | Chỉ một chỗ nhận lựa chọn của người dùng: `booking.repository.js` (`sortBy`/`sortOrder`, khoảng dòng 584–613) ánh xạ qua bảng tra `BOOKING_SORT_COLUMNS` (không khớp thì dùng `createdAt`) và `sortOrder` chỉ nhận `asc` hoặc `desc`, nên tên cột không bao giờ đến từ chuỗi người dùng. Các `orderBy` còn lại là cột cố định. |
 | DTO | Movie đi qua `toMovieDto`; admin user chỉ `select` `id,email,role,email_verified`; `password_hash` chỉ đọc trong `auth.service.js`, không trả ra response. Các `.first()` đầy đủ hàng nằm trong service nội bộ. |
 | Lỗi | Lỗi miền (`*Error`) trả `code/message` định nghĩa sẵn, `details: null`; lỗi không biết đi vào handler `app.js` trả `INTERNAL_SERVER_ERROR` chung, không có stack/SQL. Không tìm thấy `error.stack` hoặc `error.detail` trong `src`. |
-| Quyền sở hữu thanh toán | `POST /payments/process` yêu cầu actor (Customer JWT hoặc guest token) và chuyển `actor` cho Core; `GET /payments/:bookingId` chỉ Customer và gửi `userId/authVersion` cho Core. Việc so sánh chủ booking nằm ở Core (`BOOKING_FORBIDDEN` 403 trong `payment-confirmation.service.js`, `booking.repository.js`), có test sẵn ở các suite booking/payment. |
+| Quyền sở hữu thanh toán | `POST /payments/process` yêu cầu actor (Customer JWT hoặc guest token) và chuyển `actor` cho Core; `GET /payments/:bookingId` chỉ Customer và gửi `userId/authVersion` cho Core. Việc so sánh chủ booking nằm ở Core (404 `BOOKING_NOT_FOUND` trong `payment-confirmation.service.js`, `booking.repository.js`, `booking.cancellation.service.js`), có test sẵn ở các suite booking/payment. |
 
 **Chưa kiểm:** không chạy thêm test nào cho mục này, không dò runtime hay CI; chưa thử gửi token guest của booking khác vào Payment thật (cần PG + hai service); huỷ vé của khách (#143) và Notification/reissue không thuộc phạm vi.
 
 ## A-16 nghiệm thu (#158): ma trận 3 gate, cập nhật 2026-12-13 trên PR #170
 
-**Cây làm việc:** `ec6c149` (nhánh `feat/A-16-auth-notification-caller`, base #161 `5dbe4a2` đã merge vào). Cột "Trạng thái" chỉ ghi **Đạt** khi có test/bằng chứng đã chạy; "Phụ thuộc" là việc của role khác; không có mục nào bị đánh dấu đạt nếu chưa chạy.
+**Cây làm việc:** candidate cuối của #170 (nhánh `feat/A-16-auth-notification-caller`, base #161 đã merge vào; SHA chính xác, lệnh và số đếm của từng lần chạy ghi trong PR body và ở từng dòng bên dưới). Cột "Trạng thái" chỉ ghi **Đạt** khi có test/bằng chứng đã chạy; "Phụ thuộc" là việc của role khác; không có mục nào bị đánh dấu đạt nếu chưa chạy.
 
 ### Gate 1: công nghệ, validation, user-security
 
@@ -155,11 +155,11 @@ Rà từng route trong `backend/src` và đối chiếu với test hiện có. �
 | Hạng mục | Trạng thái |
 | --- | --- |
 | Một PR #170 (base #161, không PR A16 phụ) | Đạt |
-| PostgreSQL thật | Đạt: 174/174, 2 lần, trên `ec6c149` |
-| Trình duyệt thật (#111, #114, #117) | 59/59 đạt: 29 trên `ec6c149` và 30 trên `8e73174` (Payment Service thật: hủy thành công 200, hoàn tiền, 404 cho người khác; phiên bị thu hồi/hết hạn, hai tab; Guest/Customer, tìm theo địa chỉ, lọc phim và suất chiếu theo UUID rạp kể cả rạp không có phim, bàn phím/focus), xem [README](evidence/A-16/browser/README.md); **chưa chạy:** `refund_pending` (202) trong trình duyệt (chỉ có test đơn vị và PostgreSQL), Web Locks vắng, HTTPS thật, dataset B12 |
+| PostgreSQL thật | Đạt: 174/174 trên CI ở `2821f36`/`819eb8f` (Role D xác nhận cùng số ở `68cd809`); sau sửa IDOR 403→404 chạy lại cục bộ các suite bị đổi: `booking.hold-check.mjs`, `booking.cancellation-check.mjs`, `payment.process-check.mjs` 70/70 trên PostgreSQL 17 (`cinema_test`); toàn bộ danh sách `test:integration` do CI chạy trên head cuối |
+| Trình duyệt thật (#111, #114, #117) | 77/77 đạt: 29 trên `ec6c149`, 30 trên `8e73174` và 18 lượt bổ sung 3 (`refund_pending` 202 với gián đoạn do proxy cắt cuộc gọi refund rồi khôi phục tự hoàn tất; 404 cho 4 API IDOR qua HTTP thật). Chi tiết lượt 2 (Payment Service thật: hủy thành công 200, hoàn tiền, 404 cho người khác; phiên bị thu hồi/hết hạn, hai tab; Guest/Customer, tìm theo địa chỉ, lọc phim và suất chiếu theo UUID rạp kể cả rạp không có phim, bàn phím/focus), xem [README](evidence/A-16/browser/README.md); **chưa chạy:** kiểu "Payment đã hoàn tiền nhưng response bị mất" trong trình duyệt (chỉ có test PostgreSQL), Web Locks vắng, Chrome HTTPS thật, dataset B12 (D bảo không chờ B12) |
 | Quota/body cap/pageSize | Đạt: mục "A-16 mục 3" bên trên; check-in có chính sách riêng |
 | Authorize/cinema scope/IDOR, DTO, lỗi, XSS | Đạt theo audit đọc mã mục 4 và 7 cộng `a07.rbac-check.mjs`, `s05.idor-check.mjs`, `a08.security-check.mjs`; XSS: không có `dangerouslySetInnerHTML`/`innerHTML` trong `frontend/src` và `backend/src` (grep 2026-12-13); chưa dò black-box từng route |
-| CI/CodeQL trên HEAD cuối của #170 | Chờ chạy lại sau push này; **không** coi là đạt cho tới khi xanh |
+| CI/CodeQL trên HEAD cuối của #170 | 12/12 Actions checks xanh ở `68cd809` (trước sửa IDOR); chạy lại sau push này, **không** coi là đạt cho tới khi xanh. **CodeQL:** chỉ có lượt quét trên `refs/pull/161/head` và `main`, không có lượt nào cho #170 (base không phải `main`); `alerts?pr=170` trả 0 alert mở nhưng đó không phải bằng chứng đã quét. Đã hỏi Role D chọn cách chứng minh; Role A không dismiss alert |
 | Compose + Mailpit, restricted Auth, SIGTERM tích hợp | Chưa chạy bởi Role A; thuộc Role D trên #161 |
 | Benchmark DB/HTTP, B11/B12 dataset | Chưa chạy; thuộc B/D |
 
@@ -194,13 +194,13 @@ Ghi chú vận hành đã được test khẳng định:
 | Tình huống | Mã hiện tại | Theo yêu cầu #158 (404 cho tài nguyên người khác) | Bằng chứng |
 | --- | --- | --- | --- |
 | Customer đọc booking của người khác (`GET /bookings/:referenceCode`) | 404 `BOOKING_NOT_FOUND` | Đạt | `booking.history-check.mjs` (PostgreSQL), `booking.history.test.js` |
-| Hủy booking của người khác (`POST /bookings/:id/cancel`) | 404 `BOOKING_NOT_FOUND` nếu không tồn tại, **403 `INVALID_BOOKING_ACCESS` nếu tồn tại nhưng không phải của mình** | **Chưa đúng** (lộ sự tồn tại của UUID) | `booking.cancellation.routes.test.js`, `booking.cancellation-check.mjs` (PostgreSQL) đang khóa hành vi 403 này; Role C sở hữu, **Role A không sửa** |
+| Hủy booking của người khác (`POST /bookings/:id/cancel`) | 404 `BOOKING_NOT_FOUND`, giống booking không tồn tại | Đạt (từ `HEAD` sau commit sửa IDOR của PR #170; trước đó là 403 `INVALID_BOOKING_ACCESS`) | `booking.cancellation.routes.test.js`, `booking.cancellation-check.mjs` (PostgreSQL, ca "foreign Customer") |
 | Chưa đăng nhập vào route cần đăng nhập | 401 `UNAUTHORIZED` | Đạt (tách khỏi 403) | `route-authorization-matrix.test.js` |
 | Đã đăng nhập sai vai trò | 403 `FORBIDDEN_ROLE` | Đạt (tách khỏi 401/404) | `route-authorization-matrix.test.js`, `admin-user.routes.test.js` |
-| Giữ ghế: nhả lượt giữ của người khác (`DELETE /bookings/:id/hold`) | 404 nếu không tồn tại, **403 `BOOKING_FORBIDDEN` nếu tồn tại nhưng không phải của mình** | **Chưa đúng** (lộ sự tồn tại của UUID) | đọc mã `booking.repository.js` (`releaseSeatHold`), chưa thấy test khóa hành vi; Role C sở hữu, **Role A không sửa** |
-| Payment: xử lý/đọc thanh toán booking của người khác (`/payments/process`, `GET /payments/:bookingId` qua Core) | 404 nếu không tồn tại, **403 `BOOKING_FORBIDDEN`** nếu không phải của mình | **Chưa đúng** (cùng lý do) | `payment.process-check.mjs` (PostgreSQL) đang khóa `BOOKING_FORBIDDEN` 403; mã ở `payment-confirmation.service.js`; Role C/D sở hữu, **Role A không sửa** |
+| Giữ ghế: nhả lượt giữ của người khác (`DELETE /bookings/:id/hold`) | 404 `BOOKING_NOT_FOUND` cho Customer khác và cho Guest gọi booking của tài khoản; **403 `BOOKING_FORBIDDEN` chỉ còn khi Guest thiếu/sai capability token trên booking Guest** (lỗi thông tin xác thực, không phải quyền sở hữu) | Đạt | `booking.hold-check.mjs` (PostgreSQL: ca "another Customer gets the same 404 as a missing booking and the hold stays", ca guest-token trên booking Customer; mutation đưa về 403 thì đỏ) |
+| Payment: xử lý/đọc thanh toán booking của người khác (`/payments/process`, `GET /payments/:bookingId` qua Core) | 404 `BOOKING_NOT_FOUND`, giống booking không tồn tại | Đạt | `payment.process-check.mjs` (PostgreSQL: Customer khác, guest token của booking khác, đọc booking người khác); mã đổi ở `payment-confirmation.service.js` |
 
-Ba dòng "Chưa đúng" (hủy, nhả giữ ghế, thanh toán) là phát hiện để Role C/D quyết định (đổi sang 404 là đổi contract nên cần review của họ). Mức rủi ro thấp vì ID là UUID v4 không đoán được và các route này đều đã xác thực chủ sở hữu trước khi thao tác; không có kịch bản đọc hoặc sửa dữ liệu của người khác.
+Ba nhóm API trên (hủy, nhả giữ ghế, thanh toán) đã được đổi từ 403 sang 404 theo review của Role D (12:54, #170): chỉ đổi mã trả về khi không phải chủ sở hữu, không đổi vòng đời booking, không nới quyền; 401 và 403 `FORBIDDEN_ROLE` giữ nguyên. OpenAPI và `docs/api-contract.md` đã cập nhật. Role C/D cần xác nhận thay đổi này (file Booking/Payment thuộc phạm vi của họ).
 
 ### 3. Bằng chứng theo hạng mục (thành công và âm tính, theo route)
 

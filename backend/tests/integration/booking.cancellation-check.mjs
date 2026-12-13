@@ -290,7 +290,7 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         const interruptedCancel = createCancellationProcessor(coreDatabase, interruptedClient, { notifier: notification?.notifier });
         await assert.rejects(() => interruptedCancel({
           bookingId: interrupted.bookingId, actor: { type: 'customer', userId: randomUUID() },
-        }), (error) => error.code === 'INVALID_BOOKING_ACCESS');
+        }), (error) => error.code === 'BOOKING_NOT_FOUND');
         const pending = await interruptedCancel({
           bookingId: interrupted.bookingId, actor: { type: 'customer', userId: interrupted.customer.userId },
         });
@@ -593,7 +593,7 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
 
   await t.test('foreign Customer, close showtime and checked-in Ticket are rejected', async () => {
     const scenarios = [
-      { customer: true, actor: { type: 'customer', userId: randomUUID() }, code: 'INVALID_BOOKING_ACCESS' },
+      { customer: true, actor: { type: 'customer', userId: randomUUID() }, code: 'BOOKING_NOT_FOUND' },
       { customer: true, close: true, actor: null, code: 'CANCELLATION_TOO_CLOSE' },
       { customer: true, checkedIn: true, actor: null, code: 'TICKET_ALREADY_CHECKED_IN' },
     ];

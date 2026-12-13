@@ -982,8 +982,8 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       key: randomUUID(),
       auth: bearer({ userId: otherCustomerId, role: 'customer' }),
     });
-    assert.equal(response.status, 403);
-    assert.equal(response.body.error.code, 'BOOKING_FORBIDDEN');
+    assert.equal(response.status, 404);
+    assert.equal(response.body.error.code, 'BOOKING_NOT_FOUND');
   });
 
   await t.test('a stale customer token is rejected after the live account role changes', async () => {
@@ -1026,8 +1026,8 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
       auth: null,
       guestToken: token,
     });
-    assert.equal(wrongBooking.status, 403);
-    assert.equal(wrongBooking.body.error.code, 'BOOKING_FORBIDDEN');
+    assert.equal(wrongBooking.status, 404);
+    assert.equal(wrongBooking.body.error.code, 'BOOKING_NOT_FOUND');
   });
 
   await t.test('customer can read only an owned booking payment result', async () => {
@@ -1040,6 +1040,7 @@ test('C-06: simulator ownership, idempotency and Ticket integration', async (t) 
     const foreign = await request(app)
       .get(`/api/v1/payments/${successfulBooking}`)
       .set('Authorization', bearer({ userId: otherCustomerId, role: 'customer' }));
-    assert.equal(foreign.status, 403);
+    assert.equal(foreign.status, 404);
+    assert.equal(foreign.body.error.code, 'BOOKING_NOT_FOUND');
   });
 });

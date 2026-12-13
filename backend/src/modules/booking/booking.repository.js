@@ -718,17 +718,17 @@ export class BookingRepository {
       const { now: authorizationTime } = await trx.select(trx.raw('clock_timestamp() as now')).first();
       if (customer) {
         if (!booking.user_id || booking.user_id.toLowerCase() !== customer.userId.toLowerCase()) {
-          throw new BookingError(403, 'BOOKING_FORBIDDEN', 'Bạn không sở hữu lượt giữ ghế này.');
+          throw new BookingError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy booking.');
         }
-      } else if (
-        booking.user_id
-        || !this.verifyGuestCheckoutToken(
-          guestCheckoutToken,
-          booking.id,
-          authorizationTime,
-        )
-      ) {
-        throw new BookingError(403, 'BOOKING_FORBIDDEN', 'Không có quyền hủy lượt giữ ghế này.');
+      } else {
+        // A booking owned by an account is not reachable by a guest: same 404 as a missing one.
+        if (booking.user_id) {
+          throw new BookingError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy booking.');
+        }
+        // A missing or invalid guest capability is a credential failure, not an ownership claim.
+        if (!this.verifyGuestCheckoutToken(guestCheckoutToken, booking.id, authorizationTime)) {
+          throw new BookingError(403, 'BOOKING_FORBIDDEN', 'Không có quyền hủy lượt giữ ghế này.');
+        }
       }
       if (booking.status !== 'pending') {
         throw new BookingError(409, 'BOOKING_NOT_PENDING', 'Booking không còn trong trạng thái giữ ghế.');
