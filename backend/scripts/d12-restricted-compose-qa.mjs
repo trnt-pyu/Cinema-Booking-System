@@ -202,6 +202,10 @@ try{
   assert.ok(out.includes('C10 restricted C08 history PASS'));
   note('Actual restricted C08 history HTTP read after C10 refund');
   note('Restricted C10 real refund, Ticket and Notification joint Core drain, replay and restart recovery');
+  if(!report.pendingAuthCaller){
+    assert.ok(out.includes('C10 joint Auth drain PASS'),'Auth in-flight SIGTERM settlement gate did not run');
+    note('Auth reset settlement completed during joint Core SIGTERM before database destruction');
+  }
   stage='runtime password rotation';
   compose('stop','--timeout','45','frontend','backend','payment-service','notification-service');
   for(const name of ['backend','payment-service','notification-service']){

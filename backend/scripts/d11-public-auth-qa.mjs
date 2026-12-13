@@ -71,7 +71,7 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
   assert.equal(codes.length, 1);
   receipt(codes[0].id);
   const code = otp(await mail(email, 'Mã xác minh'));
-  assert.ok(!JSON.stringify(registered.body).includes(code), 'OTP in response');
+  assert.deepEqual(Object.keys(registered.body.data).sort(),['email','message'],'Registration response must not contain OTP fields');
   await post('/auth/verify-email', {email,password:oldPassword,code}, 200);
   assert.ok((await user(email)).email_verified);
   assert.equal((await live('email_verification_tokens',verifiedUser.id)).length, 0);
@@ -87,8 +87,7 @@ export async function runPublicAuthQa({ env, admin, compose, notificationSql, no
   assert.ok((await user(email)).password_hash === verifiedUser.password_hash, 'Existing verified password changed');
 
   // Real receiver outage on an already verified account: reset remains neutral and
-  // ambiguous delivery keeps the committed token. Restart Core before the next
-  // registration scenario to reset the in-memory edge quotas; never retry blindly.
+  // ambiguous delivery keeps the committed token; never retry blindly.
   compose('stop','--timeout','45','notification-service');
   const failed = await post('/auth/forgot-password',{email},202);
   const missing = await post('/auth/forgot-password',{email:address()},202);
