@@ -36,6 +36,12 @@ export function createBusinessNotificationAdapters(client) {
     async sendVerificationCode({ email, fullName, code, expiresAt, eventId }, { requestId } = {}) {
       return client.sendVerification({ email, ...(fullName === undefined ? {} : { fullName }), verificationCode: code, expiresAt: iso(expiresAt), purpose: 'registration' }, { eventId: event(eventId), requestId });
     },
+    async sendPasswordReset({email,token,expiresAt,eventId},{requestId}={}){
+      return client.sendPasswordReset({email,resetToken:token,expiresAt:iso(expiresAt)},{eventId:event(eventId),requestId});
+    },
+    async sendAccountExistsNotice({email,eventId},{requestId}={}){
+      return client.sendAccountExists({email},{eventId:event(eventId),requestId});
+    },
     ticketLookupMailer({ requestId } = {}) {
       return Object.freeze({
         configured: true,

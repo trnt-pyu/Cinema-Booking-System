@@ -274,7 +274,8 @@ export async function getPaymentEligibility(trx, {
       && booking.user_id === null
       && booking.id.toLowerCase() === actor.bookingId?.toLowerCase();
   if (!ownsBooking) {
-    throw new PaymentConfirmationError('BOOKING_FORBIDDEN', 'You cannot access this booking', 403);
+    // #158: not-owned and missing are the same 404, so booking ids cannot be probed.
+    throw new PaymentConfirmationError('BOOKING_NOT_FOUND', 'Booking does not exist', 404);
   }
   if (operation === 'process' && booking.status !== 'pending') {
     throw new PaymentConfirmationError('BOOKING_NOT_PENDING', 'Booking is no longer pending');

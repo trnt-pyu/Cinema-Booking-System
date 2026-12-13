@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
+import { guestSchema } from './booking.schemas.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ChevronLeft, Clock, Minus, Plus, ShoppingBasket } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router';
@@ -23,12 +23,6 @@ import {
 } from './booking-flow.reducer.js';
 
 const STORAGE_PREFIX = 'cinema-booking-draft:';
-
-const guestSchema = z.object({
-  fullName: z.string().trim().min(2, 'Họ tên phải có ít nhất 2 ký tự.').max(255, 'Họ tên tối đa 255 ký tự.'),
-  email: z.string().trim().max(255, 'Email tối đa 255 ký tự.').email('Email không hợp lệ.'),
-  phone: z.string().trim().regex(/^0\d{8,10}$/, 'Số điện thoại không hợp lệ.'),
-});
 
 function removeDraft(showtimeId) {
   try {

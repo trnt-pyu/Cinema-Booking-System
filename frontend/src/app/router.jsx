@@ -9,6 +9,8 @@ function lazyNamed(loader, name) { return lazy(() => loader().then(module => ({ 
 const DashboardLayoutLazy = lazyNamed(() => import('../layouts/DashboardLayout.jsx'), 'DashboardLayout');
 const CinemaListPage = lazyNamed(() => import('../features/cinema/CinemaListPage.jsx'), 'CinemaListPage');
 const AuthForm = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'AuthForm');
+const ForgotPasswordPage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ForgotPasswordPage');
+const ResetPasswordPage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ResetPasswordPage');
 const ProfilePage = lazyNamed(() => import('../features/auth/AuthPages.jsx'), 'ProfilePage');
 const BookingHistoryPage = lazyNamed(() => import('../features/account/BookingHistoryPage.jsx'), 'BookingHistoryPage');
 const BookingDetailPage = lazyNamed(() => import('../features/account/BookingDetailPage.jsx'), 'BookingDetailPage');
@@ -49,6 +51,8 @@ export const createAppRoutes = (queryClient) => [
       },
       { path: '/login', element: withSuspense(<AuthForm key="login" mode="login" />) },
       { path: '/register', element: withSuspense(<AuthForm key="register" mode="register" />) },
+      { path: '/forgot-password', element: withSuspense(<ForgotPasswordPage />) },
+      { path: '/reset-password', element: withSuspense(<ResetPasswordPage />) },
       { path: '/verify-email', element: withSuspense(<AuthForm key="verify" mode="verify" />) },
       { path: '/profile', element: <ProtectedRoute>{withSuspense(<ProfilePage />)}</ProtectedRoute> },
       { path: '/account/bookings', element: <ProtectedRoute roles={['customer']}>{withSuspense(<BookingHistoryPage />)}</ProtectedRoute> },

@@ -1,5 +1,8 @@
 import { Link, Navigate } from 'react-router';
+import { useState } from 'react';
 import { useTicketSession } from './TicketSession.jsx';
+import { requestTicketLookup } from './ticket.api.js';
+import { cancelGuestBooking } from '../booking/booking.api.js';
 
 const formatDate = (date) => new Intl.DateTimeFormat('vi-VN', {
   timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'medium', timeStyle: 'short',
@@ -7,8 +10,65 @@ const formatDate = (date) => new Intl.DateTimeFormat('vi-VN', {
 
 export function TicketDetailPage() {
   const { verifiedData, setVerifiedData } = useTicketSession();
+  const [otpFlow, setOtpFlow] = useState(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [cancellation, setCancellation] = useState('');
   if (!verifiedData) return <Navigate to="/tickets" replace />;
   const tickets = verifiedData.tickets || [];
+  const canCancel = tickets.length > 0
+    && tickets.every((ticket) => ticket.status === 'valid')
+    && new Date(tickets[0].startsAt).getTime() - Date.now() >= 120 * 60 * 1000;
+
+  async function requestCancellation() {
+    setBusy(true); setError(''); setCancellation('');
+    try {
+      const lookup = await requestTicketLookup({
+        referenceCode: verifiedData.booking.referenceCode,
+        email: verifiedData.deliveryEmail,
+      });
+      setOtpFlow(lookup);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelBooking(event) {
+    event.preventDefault();
+    if (!globalThis.confirm('Xác nhận hủy toàn bộ booking và hoàn 100% số tiền?')) return;
+    setBusy(true); setError('');
+    try {
+      const response = await cancelGuestBooking(
+        verifiedData.booking.bookingId,
+        otpFlow.lookupId,
+        code,
+      );
+      if (response.status === 202) {
+        setCancellation('Hoàn tiền đang chờ xác nhận. Vé vẫn được giữ cho đến khi máy chủ xác nhận.');
+      } else {
+        setCancellation('Đã hủy vé và xác nhận hoàn tiền thành công.');
+        setVerifiedData({
+          ...verifiedData,
+          tickets: tickets.map((ticket) => ({
+            ...ticket,
+            status: 'cancelled',
+            qrDataUrl: null,
+            manualCode: null,
+          })),
+        });
+      }
+      setOtpFlow(null);
+      setCode('');
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="space-y-6 max-w-4xl mx-auto">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -25,6 +85,34 @@ export function TicketDetailPage() {
         </p>
       )}
       {!tickets.length && <p className="bg-white rounded-xl p-8 text-center">Không có vé để hiển thị.</p>}
+      {canCancel && (
+        <section className="rounded-xl border border-red-200 bg-white p-5">
+          <h2 className="text-lg font-bold text-slate-900">Hủy booking</h2>
+          <p className="mt-1 text-sm text-slate-600">Có thể hủy trước giờ chiếu ít nhất 120 phút. Toàn bộ booking sẽ được hoàn 100% chỉ sau khi Payment Service xác nhận.</p>
+          {!otpFlow ? (
+            <button type="button" disabled={busy} onClick={requestCancellation}
+              className="mt-4 rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {busy ? 'Đang gửi mã...' : 'Gửi mã xác minh để hủy'}
+            </button>
+          ) : (
+            <form className="mt-4 flex flex-col gap-3 sm:flex-row" onSubmit={cancelBooking}>
+              <label className="sr-only" htmlFor="guest-cancel-code">Mã xác minh hủy vé</label>
+              <input id="guest-cancel-code" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
+                maxLength={6} inputMode="numeric" pattern="[0-9]{6}" required
+                className="rounded-lg border border-slate-300 px-3 py-2" placeholder="Mã 6 chữ số" />
+              <button type="submit" disabled={busy || code.length !== 6}
+                className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                {busy ? 'Đang hủy...' : 'Xác nhận hủy và hoàn tiền'}
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+      {!canCancel && tickets.some((ticket) => ticket.status === 'valid') && (
+        <p className="rounded-lg bg-amber-50 p-4 text-sm text-amber-800">Vé hiện không đủ điều kiện hủy hoặc đã qua mốc 120 phút trước suất chiếu.</p>
+      )}
+      {cancellation && <p role="status" className="rounded-lg bg-blue-50 p-4 text-blue-800">{cancellation}</p>}
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-4 text-red-800">{error}</p>}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         {tickets.map(t => (
           <article key={t.ticketId} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">

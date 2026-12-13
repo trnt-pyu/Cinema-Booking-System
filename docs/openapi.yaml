@@ -18,6 +18,85 @@ servers:
 security:
   - bearerAuth: []
 
+x-c10-ownership:
+  status: implemented-feature-gated
+  description: |
+    ADR-016 internal Core to Payment contract behind C10_PAYMENT_OWNERSHIP_ENABLED.
+    API key AND scoped Ed25519 JWT, raw-body HMAC, timestamp, replay conflict checks
+    and authenticated correlation are required. See decisions.md for state transitions,
+    compatibility and failure handling. Restricted C10 remains blocked.
+  operations:
+    reserve:
+      path: /internal/v1/payments/cancellation-reservations
+      method: POST
+      scope: payment:cancellation-reserve
+      request:
+        type: object
+        additionalProperties: false
+        required: [bookingId, intentId]
+        properties:
+          bookingId: { type: string, format: uuid }
+          intentId: { type: string, format: uuid }
+      responses:
+        "200":
+          type: object
+          additionalProperties: false
+          required: [status, bookingId, intentId, paymentId, amountVnd, reservationVersion]
+          properties:
+            status: { const: reserved }
+            bookingId: { type: string, format: uuid }
+            intentId: { type: string, format: uuid }
+            paymentId: { type: string, format: uuid }
+            amountVnd: { type: integer, minimum: 0, maximum: 9007199254740991 }
+            reservationVersion: { type: string, format: uuid }
+        "202":
+          type: object
+          additionalProperties: false
+          required: [status, bookingId, intentId]
+          properties:
+            status: { const: pending }
+            bookingId: { type: string, format: uuid }
+            intentId: { type: string, format: uuid }
+    refund:
+      path: /internal/v1/payments/cancellation-refunds
+      method: POST
+      scope: payment:refund
+      idempotencyKey: "refund:<paymentId>"
+      request:
+        type: object
+        additionalProperties: false
+        required: [bookingId, intentId, paymentId, amountVnd, reservationVersion]
+        properties:
+          bookingId: { type: string, format: uuid }
+          intentId: { type: string, format: uuid }
+          paymentId: { type: string, format: uuid }
+          amountVnd: { type: integer, minimum: 0, maximum: 9007199254740991 }
+          reservationVersion: { type: string, format: uuid }
+      responses:
+        "200":
+          type: object
+          additionalProperties: false
+          required: [status, bookingId, intentId, paymentId, amountVnd, reservationVersion, refundId, refundedAt]
+          properties:
+            status: { const: refunded }
+            bookingId: { type: string, format: uuid }
+            intentId: { type: string, format: uuid }
+            paymentId: { type: string, format: uuid }
+            amountVnd: { type: integer, minimum: 0, maximum: 9007199254740991 }
+            reservationVersion: { type: string, format: uuid }
+            refundId: { type: string, format: uuid }
+            refundedAt: { type: string, format: date-time }
+        "202":
+          type: object
+          additionalProperties: false
+          required: [status, bookingId, intentId, paymentId, reservationVersion]
+          properties:
+            status: { const: pending }
+            bookingId: { type: string, format: uuid }
+            intentId: { type: string, format: uuid }
+            paymentId: { type: string, format: uuid }
+            reservationVersion: { type: string, format: uuid }
+
 paths:
   # ==========================================
   # System Health & Readiness (Role D - Core)
@@ -83,6 +162,26 @@ paths:
         "401": { description: Token không hợp lệ }
         "403": { description: Không có quyền quản trị }
         "409": { description: Email đã tồn tại }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+  /api/v1/admin/users/{id}/resend-verification:
+    post:
+      summary: Gửi lại mã xác thực email cho tài khoản đặc quyền (Staff/Manager/Admin) chưa xác thực (Admin)
+      description: >-
+        Đăng ký công khai không bao giờ chạm tài khoản đặc quyền, nên đây là đường phục hồi duy nhất khi mã đầu tiên mất hoặc
+        gửi lỗi. Mã được lưu và commit trước, chỉ gửi qua Notification sau commit; token ID là event ID. Mã cũ chưa dùng bị vô
+        hiệu. Hạn mức 3 mã mỗi 15 phút mỗi tài khoản. Không bao giờ trả mã hay token.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "202": { description: Mã mới đã được lưu và gửi; trả về thời điểm hết hạn thực tế }
+        "400": { description: id không phải UUID }
+        "401": { description: Token không hợp lệ }
+        "403": { description: Không phải Admin }
+        "404": { description: Không có tài khoản đặc quyền chưa xác thực với id này (khách hàng, đã xác thực hoặc không tồn tại) }
+        "429": { $ref: '#/components/responses/TooManyRequests' }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
   /api/v1/admin/users/{id}:
     put:
@@ -220,6 +319,11 @@ paths:
   /api/v1/auth/verify-email:
     post:
       summary: Xác thực email tài khoản
+      description: |
+        Mật khẩu được kiểm tra trước. Chỉ khi mật khẩu đúng, mỗi mã sai mới được đếm theo mã còn hiệu lực mới nhất của tài khoản;
+        đủ 5 lần sai thì mã đó bị vô hiệu và mọi lần thử sau (kể cả mã đúng) vẫn trả `INVALID_CODE`, cùng lỗi với mã sai hoặc hết hạn,
+        nên nội dung và mã lỗi phản hồi đồng nhất giữa các trường hợp này (không khẳng định thời gian xử lý tuyệt đối). Sai mật khẩu không tiêu hao lượt. Khách hàng nhận mã mới bằng cách đăng ký lại
+        (`POST /auth/register`, trong hạn mức gửi mã); tài khoản Staff/Manager/Admin chưa xác thực chưa có API cấp lại mã công khai.
       security: []
       requestBody:
         required: true
@@ -258,9 +362,90 @@ paths:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
+  /api/v1/auth/forgot-password:
+    post:
+      summary: Yêu cầu đặt lại mật khẩu qua email
+      description: >-
+        Yêu cầu hợp lệ luôn nhận cùng một phản hồi `202` dù email có tài khoản hay không (#109); `400` khi dữ liệu sai,
+        `429` khi vượt giới hạn theo IP và `503` khi dịch vụ gửi email chưa được cấu hình (hai mã này không phụ thuộc vào
+        email nào). Chỉ tài khoản đã xác thực email nhận liên kết dùng một lần, có hiệu lực 30 phút.
+        Mỗi tài khoản có tối đa 3 lượt gửi trong 60 phút, cách nhau ít nhất 60 giây. Khi chạm các giới hạn theo tài khoản,
+        phản hồi vẫn là `202` và không gửi thêm email. Liên kết đã gửi vẫn dùng được nếu còn hạn và chưa dùng khi lượt
+        gửi mới đang chờ hoặc thất bại. Khi SMTP chấp nhận email mới, các liên kết cũ hơn hết hiệu lực. Nếu gửi thất bại,
+        hệ thống giữ dòng token mới, đánh dấu `used: true` và vẫn tính lượt đó vào cả hai giới hạn theo tài khoản.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        "202":
+          description: Yêu cầu đã được tiếp nhận
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [message]
+                    properties:
+                      message: { type: string }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/RateLimitedError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+
+  /api/v1/auth/reset-password:
+    post:
+      summary: Đặt mật khẩu mới bằng token từ email
+      description: >-
+        Token dùng một lần. Khi thành công: đổi mật khẩu, tăng `authorization_version` (access token đang còn hạn bị
+        từ chối ngay), thu hồi mọi refresh session và vô hiệu mọi liên kết còn lại của tài khoản. Không đăng nhập hộ.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string, pattern: '^[A-Za-z0-9_-]{32,128}$' }
+                password: { type: string, minLength: 8, maxLength: 128, description: "Có ít nhất một chữ hoa, một chữ thường và một chữ số" }
+      responses:
+        "200":
+          description: Mật khẩu đã được đổi
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [passwordReset]
+                    properties:
+                      passwordReset: { type: boolean, example: true }
+        "400":
+          description: Dữ liệu không hợp lệ (VALIDATION_ERROR) hoặc token sai, hết hạn hay đã dùng (INVALID_RESET_TOKEN)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "429": { $ref: "#/components/responses/RateLimitedError" }
+        "503": { $ref: "#/components/responses/ServiceUnavailableError" }
+
   /api/v1/auth/login:
     post:
       summary: Đăng nhập lấy Access Token và cookie refresh HttpOnly
+      description: |
+        Yêu cầu header `Origin` khớp chính xác `FRONTEND_ORIGIN` (`Referer` một mình không đủ, 403 `FORBIDDEN_ORIGIN`).
+        Ở production, `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc không phải HTTPS trả 503 `AUTH_NOT_CONFIGURED`. `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8 làm tiến trình thoát (exit 1) lúc khởi động ở production; ngoài production, khóa ngắn trả 503 `AUTH_NOT_CONFIGURED` khi cần ký token.
       security: []
       requestBody:
         required: true
@@ -299,7 +484,8 @@ paths:
       parameters:
         - { in: header, name: X-Session-User, required: true, schema: { type: string, format: uuid }, description: User ID trả về khi đăng nhập; ngăn tab dùng phiên của tài khoản khác. }
       description: |
-        Gửi cookie cinema_refresh cùng Origin hoặc Referer khớp FRONTEND_ORIGIN.
+        Gửi cookie cinema_refresh cùng header `Origin` khớp chính xác `FRONTEND_ORIGIN`; `Referer` một mình không đủ (403 `FORBIDDEN_ORIGIN`).
+        Ở production, `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc không phải HTTPS trả 503 `AUTH_NOT_CONFIGURED`. `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8 làm tiến trình thoát (exit 1) lúc khởi động ở production; ngoài production, khóa ngắn trả 503 `AUTH_NOT_CONFIGURED` khi cần ký token.
         Mỗi lần đổi cấp cookie mới và thu hồi token cũ; dùng lại thu hồi chuỗi kế thừa.
       responses:
         '429':
@@ -325,7 +511,9 @@ paths:
     post:
       summary: Đăng xuất và thu hồi Refresh Token
       security: []
-      description: Thu hồi refresh token trong cookie; yêu cầu Origin hoặc Referer khớp FRONTEND_ORIGIN.
+      description: |
+        Thu hồi refresh token trong cookie; yêu cầu header `Origin` khớp chính xác `FRONTEND_ORIGIN` (`Referer` một mình không đủ, 403 `FORBIDDEN_ORIGIN`).
+        Ở production, `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc không phải HTTPS trả 503 `AUTH_NOT_CONFIGURED`. Logout không ký token nên không phụ thuộc `AUTH_JWT_SECRET`.
       parameters:
         - { in: header, name: X-Session-User, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -1680,6 +1868,7 @@ paths:
       summary: Giải phóng toàn bộ ghế đang giữ của booking
       description: |
         Chỉ Customer sở hữu booking hoặc Guest có guestCheckoutToken của đúng booking mới được gọi.
+        Booking của Customer khác, hoặc booking của tài khoản mà Guest gọi, trả 404 BOOKING_NOT_FOUND giống booking không tồn tại (#158); Guest thiếu hoặc sai token trên booking Guest trả 403 BOOKING_FORBIDDEN.
         Nếu hold đã hết hạn hoặc booking không còn pending, trả 409. Mọi response dùng Cache-Control: no-store.
       security:
         - bearerAuth: []
@@ -1832,6 +2021,7 @@ paths:
                   items: []
                   payment: { status: succeeded, confirmationStatus: processing }
                   tickets: { count: 0, byStatus: { valid: 0, used: 0, cancelled: 0 } }
+                  cancellation: null
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/UnauthorizedError" }
         "403": { $ref: "#/components/responses/ForbiddenError" }
@@ -1933,8 +2123,9 @@ paths:
         check-in bị chặn trong khi intent đang xử lý. Trả 202 khi đang chờ refund; chỉ hoàn tất hủy và giải phóng ghế sau khi Payment xác nhận refund.
         Timeout hoặc kết quả chưa xác định phải giữ intent refund_pending. Chỉ dùng failed khi Payment Service xác nhận dứt khoát không có refund;
         trường hợp này trả REFUND_FAILED, giữ Booking confirmed, Payment succeeded và Ticket valid, đồng thời cho phép check-in.
-        Không tự động thử refund lại cho intent failed. Chuyển intent sang completed cùng transaction cập nhật Payment refunded,
-        Booking cancelled, Ticket cancelled và Seat available.
+        Không tự động thử refund lại cho intent failed. Payment Service sở hữu chuyển `payments.status = refunded`.
+        Sau khi đối soát refund đã commit, Core chuyển intent sang completed cùng transaction với
+        Booking cancelled, Ticket cancelled và Seat available; Core không ghi trực tiếp bảng Payment.
       security:
         - bearerAuth: []
         - {}
@@ -1998,7 +2189,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "403":
-          description: INVALID_BOOKING_ACCESS; OTP Guest không thể hủy booking Customer
+          description: Không còn trả INVALID_BOOKING_ACCESS (#158); booking không thuộc người gọi, kể cả OTP Guest với booking Customer, trả 404
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -2084,7 +2275,12 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
         "403":
-          description: Không sở hữu booking hoặc Guest token không đúng scope/booking
+          description: Guest token không đúng scope (không còn dùng cho booking của người khác)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+        "404":
+          description: BOOKING_NOT_FOUND; booking không tồn tại hoặc không thuộc người gọi (#158)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
@@ -2195,6 +2391,24 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         "200":
           description: Verified booking, tickets, new QR images, manualCode (null for non-valid tickets) and emailSent status
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [booking, tickets, emailSent]
+                    properties:
+                      booking:
+                        type: object
+                        required: [bookingId, referenceCode]
+                        properties:
+                          bookingId: { type: string, format: uuid }
+                          referenceCode: { type: string, minLength: 1, maxLength: 80 }
+                      tickets: { type: array, items: { type: object } }
+                      emailSent: { type: boolean }
         "400":
           description: Invalid or expired code
         '429':
@@ -2211,8 +2425,9 @@ paths:
         Chỉ Booking confirmed và Ticket valid được chuyển sang used; ghi audit cùng transaction.
         Showtime phải thuộc on_sale, started hoặc completed; draft/cancelled bị từ chối.
         Khóa Booking rồi Ticket, kiểm tra cancellation intent sau khi xác thực phạm vi rạp.
-        Intent refund_pending hoặc refunded chặn soát vé; failed không chặn; completed bị từ chối theo trạng thái Booking/Ticket đã hủy.
+        Intent preparing, refund_pending hoặc refunded chặn soát vé; failed không chặn; completed bị từ chối theo trạng thái Booking/Ticket đã hủy.
         Không trả hoặc ghi log raw QR/token. Admin/Customer không có quyền.
+        Hạn mức 429 (RATE_LIMITED, Retry-After, no-store): ngoài giới hạn IP toàn cục, mỗi tài khoản đã xác thực có quota riêng 120 yêu cầu/phút (mặc định đề xuất, chưa phải số đo production), đặt sau xác thực và trước xử lý nên yêu cầu bị chặn không đụng tới trạng thái vé; 401/403 không tiêu quota; đổi IP hoặc giả X-Forwarded-For không đặt lại quota. Bộ đếm theo từng tiến trình, có giới hạn số khóa.
       security:
         - bearerAuth: []
       requestBody:
@@ -2555,10 +2770,142 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorResponse" }
 
+  /internal/v1/payments/booking-history:
+    post:
+      summary: Read latest payment status for an authorized batch of bookings
+      description: Core-only read operation. Scope payment:booking-history. Signed exact raw body, 300-second freshness, correlation and Ed25519 service token required. No mutation or persistent receipt.
+      security:
+        - internalApiKey: []
+          internalServiceToken: []
+      parameters:
+        - $ref: '#/components/parameters/NotificationSource'
+        - $ref: '#/components/parameters/NotificationEventId'
+        - $ref: '#/components/parameters/NotificationTimestamp'
+        - $ref: '#/components/parameters/NotificationSignature'
+        - $ref: '#/components/parameters/NotificationRequestId'
+        - $ref: '#/components/parameters/NotificationRequestIdProof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [bookingIds]
+              properties:
+                bookingIds: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: One result per input booking in the same order
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    minItems: 1
+                    maxItems: 100
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [bookingId, payment]
+                      properties:
+                        bookingId: {type: string, format: uuid}
+                        payment:
+                          type: object
+                          nullable: true
+                          additionalProperties: false
+                          required: [status, confirmationStatus]
+                          properties:
+                            status: {type: string, enum: [pending, succeeded, failed, refunded]}
+                            confirmationStatus: {type: string, nullable: true, enum: [pending, processing, completed, refund_pending, refunded, null]}
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/InternalServiceUnauthorizedError' }
+        '413': { description: Request exceeds 8 KiB }
+        '415': { description: Unsupported content type or encoding }
+        '429': { description: Rate limited }
+        '503': { $ref: '#/components/responses/InternalServiceUnavailableError' }
+  /internal/v1/payments/cancellation-reservations:
+    post:
+      summary: Reserve a Payment for one cancellation intent
+      description: Requires C10_PAYMENT_OWNERSHIP_ENABLED=true on both services. The signed event ID is the intent UUID.
+      security:
+        - internalApiKey: []
+          internalServiceToken: []
+      parameters:
+        - $ref: '#/components/parameters/NotificationSource'
+        - $ref: '#/components/parameters/NotificationEventId'
+        - $ref: '#/components/parameters/NotificationTimestamp'
+        - $ref: '#/components/parameters/NotificationSignature'
+        - $ref: '#/components/parameters/NotificationRequestId'
+        - $ref: '#/components/parameters/NotificationRequestIdProof'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/x-c10-ownership/operations/reserve/request' }
+      responses:
+        '200':
+          description: Reservation committed
+          content:
+            application/json:
+              schema: { $ref: '#/x-c10-ownership/operations/reserve/responses/200' }
+        '202':
+          description: Payment confirmation or refundability is not yet established
+          content:
+            application/json:
+              schema: { $ref: '#/x-c10-ownership/operations/reserve/responses/202' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/InternalServiceUnauthorizedError' }
+        '409': { description: Event or reservation binding conflict }
+        '503': { $ref: '#/components/responses/InternalServiceUnavailableError' }
+  /internal/v1/payments/cancellation-refunds:
+    post:
+      summary: Commit or replay a fenced cancellation refund
+      description: Requires C10_PAYMENT_OWNERSHIP_ENABLED=true. The signed event ID is the intent UUID.
+      security:
+        - internalApiKey: []
+          internalServiceToken: []
+      parameters:
+        - $ref: '#/components/parameters/NotificationSource'
+        - $ref: '#/components/parameters/NotificationEventId'
+        - $ref: '#/components/parameters/NotificationTimestamp'
+        - $ref: '#/components/parameters/NotificationSignature'
+        - $ref: '#/components/parameters/NotificationRequestId'
+        - $ref: '#/components/parameters/NotificationRequestIdProof'
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+          description: "refund:<paymentId>"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/x-c10-ownership/operations/refund/request' }
+      responses:
+        '200':
+          description: Refund committed
+          content:
+            application/json:
+              schema: { $ref: '#/x-c10-ownership/operations/refund/responses/200' }
+        '202':
+          description: Outcome remains pending
+          content:
+            application/json:
+              schema: { $ref: '#/x-c10-ownership/operations/refund/responses/202' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/InternalServiceUnauthorizedError' }
+        '409': { description: Event or reservation binding conflict }
+        '503': { $ref: '#/components/responses/InternalServiceUnavailableError' }
   /internal/v1/payments/refund:
     post:
       summary: Yêu cầu hoàn tiền từ Core Service sang Payment Service
       description: |
+        Legacy shared-DB route; disabled when C10_PAYMENT_OWNERSHIP_ENABLED=true.
         D-12: Bắt buộc Ed25519 service JWT (scope payment:refund, TTL tối đa 60 giây).
         Idempotent theo payment. Core gửi Idempotency-Key ổn định `refund:<paymentId>` và paymentId trong body.
         Payment Service xác minh payment thuộc bookingId. Retry cùng key và cùng paymentId/bookingId/amountVnd
@@ -2666,6 +3013,76 @@ paths:
         content:
           application/json:
             schema: { $ref: "#/components/schemas/NotificationVerificationRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/NotificationAcceptedResponse" }
+        "400": { $ref: "#/components/responses/NotificationInvalidRequest" }
+        "401": { $ref: "#/components/responses/NotificationUnauthorized" }
+        "409": { $ref: "#/components/responses/NotificationIdempotencyConflict" }
+        "413": { $ref: "#/components/responses/NotificationPayloadTooLarge" }
+        "415": { $ref: "#/components/responses/NotificationUnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/NotificationRateLimited" }
+        "500": { $ref: "#/components/responses/NotificationInternalError" }
+        "503": { $ref: "#/components/responses/NotificationUnavailable" }
+
+  /internal/v1/notifications/send-password-reset:
+    post:
+      summary: Gửi email đặt lại mật khẩu
+      description: >-
+        Token base64url canonical 32 byte, expiry còn hạn và không quá 1805 giây; link dựng từ FRONTEND_ORIGIN, token chỉ nằm trong fragment.
+        Chỉ server-to-server, không expose qua public proxy. Scope notification:password-reset, issuer core-service, audience notification-service, JWT Ed25519 TTL tối đa 60 giây. Raw JSON tối đa 100 KiB, không nén. Chỉ trả 202 khi SMTP acceptance đã được ghi receipt sent hoặc replay chính xác của receipt sent; không phải xác nhận inbox delivery. Không retry mù processing/unknown.
+      servers:
+        - url: http://notification-service:3002
+          description: Notification Service nội bộ trong Compose
+      security:
+        - internalApiKey: []
+          internalServiceToken: []
+      parameters:
+        - $ref: "#/components/parameters/NotificationSource"
+        - $ref: "#/components/parameters/NotificationEventId"
+        - $ref: "#/components/parameters/NotificationTimestamp"
+        - $ref: "#/components/parameters/NotificationSignature"
+        - $ref: "#/components/parameters/NotificationRequestId"
+        - $ref: "#/components/parameters/NotificationRequestIdProof"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationPasswordResetRequest" }
+      responses:
+        "202": { $ref: "#/components/responses/NotificationAcceptedResponse" }
+        "400": { $ref: "#/components/responses/NotificationInvalidRequest" }
+        "401": { $ref: "#/components/responses/NotificationUnauthorized" }
+        "409": { $ref: "#/components/responses/NotificationIdempotencyConflict" }
+        "413": { $ref: "#/components/responses/NotificationPayloadTooLarge" }
+        "415": { $ref: "#/components/responses/NotificationUnsupportedMediaType" }
+        "429": { $ref: "#/components/responses/NotificationRateLimited" }
+        "500": { $ref: "#/components/responses/NotificationInternalError" }
+        "503": { $ref: "#/components/responses/NotificationUnavailable" }
+
+  /internal/v1/notifications/send-account-exists:
+    post:
+      summary: Gửi thông báo email đã có tài khoản
+      description: >-
+        Một địa chỉ nhận; event ID UUID ổn định cho slot quota đã cấp tại Core.
+        Chỉ server-to-server, không expose qua public proxy. Scope notification:account-exists, issuer core-service, audience notification-service, JWT Ed25519 TTL tối đa 60 giây. Raw JSON tối đa 100 KiB, không nén. Chỉ trả 202 khi SMTP acceptance đã được ghi receipt sent hoặc replay chính xác của receipt sent; không phải xác nhận inbox delivery. Không retry mù processing/unknown.
+      servers:
+        - url: http://notification-service:3002
+          description: Notification Service nội bộ trong Compose
+      security:
+        - internalApiKey: []
+          internalServiceToken: []
+      parameters:
+        - $ref: "#/components/parameters/NotificationSource"
+        - $ref: "#/components/parameters/NotificationEventId"
+        - $ref: "#/components/parameters/NotificationTimestamp"
+        - $ref: "#/components/parameters/NotificationSignature"
+        - $ref: "#/components/parameters/NotificationRequestId"
+        - $ref: "#/components/parameters/NotificationRequestIdProof"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotificationAccountExistsRequest" }
       responses:
         "202": { $ref: "#/components/responses/NotificationAcceptedResponse" }
         "400": { $ref: "#/components/responses/NotificationInvalidRequest" }
@@ -2825,6 +3242,22 @@ components:
         verificationCode: {"type":"string","pattern":"^[0-9]{6}$"}
         expiresAt: {"type":"string","format":"date-time","description":"ISO 8601 có múi giờ rõ ràng; runtime kiểm tra giá trị ngày giờ hợp lệ."}
         purpose: {"type":"string","enum":["registration","ticket-lookup"],"default":"registration"}
+
+    NotificationPasswordResetRequest:
+      type: object
+      additionalProperties: false
+      required: ["email","resetToken","expiresAt"]
+      properties:
+        email: {"type":"string","format":"email","maxLength":254}
+        resetToken: {"type":"string","pattern":"^[A-Za-z0-9_-]{43}$","description":"Canonical base64url encoding of 32 random bytes"}
+        expiresAt: {"type":"string","format":"date-time"}
+
+    NotificationAccountExistsRequest:
+      type: object
+      additionalProperties: false
+      required: ["email"]
+      properties:
+        email: {"type":"string","format":"email","maxLength":254}
 
     NotificationTicketRequest:
       type: object
@@ -3207,7 +3640,21 @@ components:
               description: Guest-only payment:process token also usable to release this booking's hold; null for authenticated Customer.
 
     BookingDetail:
-      $ref: "#/components/schemas/CustomerBookingItem"
+      allOf:
+        - $ref: "#/components/schemas/CustomerBookingItem"
+        - type: object
+          properties:
+            cancellation:
+              description: >-
+                Chỉ có ở chi tiết của chủ sở hữu (không có trong danh sách). Trạng thái của cancellation intent mới nhất;
+                null nếu chưa từng hủy. preparing, refund_pending hoặc refunded trong khi booking còn confirmed nghĩa là
+                yêu cầu hủy đang được xử lý: UI hiển thị chờ hoàn tiền và không mời hủy lại. completed đi cùng booking cancelled.
+              oneOf:
+                - type: "null"
+                - type: object
+                  required: [status]
+                  properties:
+                    status: { type: string, enum: [preparing, refund_pending, refunded, failed, completed] }
 
     BookingSeatSnapshot:
       type: object
@@ -3525,7 +3972,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     UnprocessableEntityError:
-      description: Vi phạm quy tắc nghiệp vụ hoặc chuyển trạng thái không hợp lệ (ví dụ `INVALID_STATUS_TRANSITION`, `CANCELLATION_WINDOW_EXPIRED` và các mã lỗi nghiệp vụ riêng của từng module)
+      description: Vi phạm quy tắc nghiệp vụ hoặc chuyển trạng thái không hợp lệ (ví dụ `INVALID_STATUS_TRANSITION`, `CANCELLATION_TOO_CLOSE` và các mã lỗi nghiệp vụ riêng của từng module)
       content:
         application/json:
           schema: { $ref: "#/components/schemas/ErrorResponse" }

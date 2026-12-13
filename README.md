@@ -140,6 +140,14 @@ Existing `.env.staging` is not used by the disposable QA runner; preserve it for
 
 Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng định hoàn tất.
 
+## Customer/Guest Booking Cancellation (C-10)
+
+- `POST /api/v1/bookings/:id/cancel` dùng JWT ownership cho Customer hoặc D-06 OTP riêng cho Guest, áp dụng policy tối thiểu 120 phút.
+- Refund dùng durable intent và key ổn định `refund:<paymentId>`; timeout/lost response giữ trạng thái chờ và chỉ hoàn tất sau khi Payment xác nhận.
+- `/account/bookings` là lịch sử Customer; Guest hủy từ `/tickets/detail` bằng OTP mới sau khi xem vé.
+- API client Customer cho thao tác hủy được giữ để tích hợp UI A-11 (#117), chưa nối vào lịch sử hiện tại.
+- D11 cancellation notification chỉ được gửi sau commit hoàn tất. Xem [C-10 technical notes](docs/c10-booking-cancellation.md) và [testing plan](docs/testing.md).
+
 ## Tài liệu
 
 - [`docs/setup-day1-4.md`](docs/setup-day1-4.md): Checklist và thao tác từng ngày.
@@ -177,7 +185,6 @@ Booking/Payment, tích hợp A-07 trên cloud, E2E và triển khai production c
 ## D-09 — Security hardening
 
 Core logging, request limits, CORS/error handling and internal-auth primitives: [security design](docs/d09-security.md). Test with `npm run test:d09` in `backend/`; replay verification uses PostgreSQL `cinema_test` and `npm run test:d09:integration`. See [verification evidence](docs/evidence/D-09/README.md). Local QA (28/11/2026): 11/11 command groups PASS. Historical evidence only; V4 integrates the official C-06 Payment routes from main. Final V4 runtime and cloud verification remain pending.
-
 
 ### D-12 service authentication
 

@@ -1,8 +1,8 @@
 import { Router } from 'express';
-import { z } from 'zod';
 import { authenticate } from '../../middleware/auth.middleware.js';
 import { getAuthService } from '../auth/auth.routes.js';
-import { registerSchema } from '../auth/auth.validation.js';
+import { outboundRequestIdHeaders } from '../../config/security-logger.js';
+import { createStaffSchema, listQuerySchema, patchSchema, updateSchema, userIdSchema } from './user.schema.js';
 
 export const adminUserRouter = Router();
 async function databaseOperation(operation) {
@@ -14,16 +14,6 @@ async function databaseOperation(operation) {
     throw error;
   }
 }
-const updateSchema = z.object({
-  role: z.enum(['customer', 'staff', 'manager', 'admin']),
-  cinemaIds: z.array(z.string().uuid()).max(100),
-}).strict().superRefine((value, ctx) => {
-  if (new Set(value.cinemaIds.map((id) => id.toLowerCase())).size !== value.cinemaIds.length ||
-      (!['staff', 'manager'].includes(value.role) && value.cinemaIds.length)) {
-    ctx.addIssue({ code: 'custom', message: 'Danh sách rạp không hợp lệ cho vai trò này.' });
-  }
-});
-
 adminUserRouter.use('/admin/users', authenticate, async (req, res, next) => {
   const db = req.app.locals.db;
   if (!db) return res.status(503).json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Dịch vụ chưa sẵn sàng.', details: null } });
@@ -36,7 +26,7 @@ adminUserRouter.use('/admin/users', authenticate, async (req, res, next) => {
 
 adminUserRouter.get('/admin/users', async (req, res) => {
   const db = req.app.locals.db;
-  const page = Math.max(1, Math.min(100000, Number.parseInt(req.query.page, 10) || 1));
+  const { page } = listQuerySchema.parse(req.query);
   const { users, assignments, total } = await databaseOperation(async () => {
     const users = await db('users').select('id', 'email', 'role', 'email_verified').orderBy('email').limit(50).offset((page - 1) * 50);
     const assignments = await db('staff_assignments').whereIn('user_id', users.map((user) => user.id)).orderBy('cinema_id').select('user_id', 'cinema_id');
@@ -46,32 +36,40 @@ adminUserRouter.get('/admin/users', async (req, res) => {
   return res.json({ data: users.map((user) => ({ id: user.id, email: user.email, role: user.role, emailVerified: user.email_verified, cinemaIds: assignments.filter((a) => a.user_id === user.id).map((a) => a.cinema_id) })), pagination: { page, limit: 50, total, totalPages: Math.ceil(total / 50) } });
 });
 
-const createStaffSchema = registerSchema.extend({ cinemaIds: z.array(z.string().uuid()).max(100) }).strict().superRefine((value, ctx) => {
-  if (new Set(value.cinemaIds.map((id) => id.toLowerCase())).size !== value.cinemaIds.length) {
-    ctx.addIssue({ code: 'custom', message: 'Danh sách rạp bị trùng.' });
-  }
-});
-
 adminUserRouter.post('/admin/users', async (req, res) => {
   const parsed = createStaffSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu không hợp lệ.', details: parsed.error.issues.map((issue) => ({ field: issue.path.join('.'), message: issue.message })) } });
-  const result = await databaseOperation(() => getAuthService(req).createStaff(parsed.data));
+  const result = await databaseOperation(() => getAuthService(req).createStaff(parsed.data, { requestId: outboundRequestIdHeaders(req)['X-Request-Id'] }));
   if (result.error) {
     const status = result.error === 'CONFLICT' ? 409 : result.error === 'INVALID_CINEMA' ? 400 : 503;
-    return res.status(status).json({ error: { code: result.error === 'INVALID_CINEMA' ? 'VALIDATION_ERROR' : result.error, message: result.error === 'CONFLICT' ? 'Email đã được đăng ký.' : result.error === 'INVALID_CINEMA' ? 'Rạp không tồn tại.' : 'Không thể gửi email xác thực.', details: null } });
+    return res.status(status).json({ error: { code: result.error === 'INVALID_CINEMA' ? 'VALIDATION_ERROR' : result.error, message: result.error === 'CONFLICT' ? 'Email đã được đăng ký.' : result.error === 'INVALID_CINEMA' ? 'Rạp không tồn tại.' : result.error === 'AUTH_NOT_CONFIGURED' ? 'Authentication service is not configured' : 'Không thể gửi email xác thực.', details: null } });
   }
   return res.status(201).json({ data: { userId: result.userId, email: parsed.data.email, role: 'staff', emailVerified: false } });
 });
 
-const patchSchema = z.object({
-  role: z.enum(['customer', 'staff', 'manager', 'admin']).optional(),
-  cinemaIds: z.array(z.string().uuid()).max(100).optional(),
-}).strict().refine((value) => value.role !== undefined || value.cinemaIds !== undefined);
+// Admin-only: re-send the verification code of an unverified Staff/Manager/Admin account (public sign-up cannot).
+adminUserRouter.post('/admin/users/:id/resend-verification', async (req, res) => {
+  if (!userIdSchema.safeParse(req.params.id).success) {
+    return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu không hợp lệ.', details: [{ field: 'id', message: 'UUID không hợp lệ.' }] } });
+  }
+  const result = await databaseOperation(() => getAuthService(req).resendStaffVerification({ userId: req.params.id.toLowerCase() }, { requestId: outboundRequestIdHeaders(req)['X-Request-Id'] }));
+  if (result.error === 'RATE_LIMITED') {
+    res.set('Retry-After', '900');
+    return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Đã gửi quá nhiều mã, vui lòng thử lại sau.', details: null } });
+  }
+  if (result.error) {
+    const status = result.error === 'NOT_FOUND' ? 404 : 503;
+    const message = result.error === 'NOT_FOUND' ? 'Không có tài khoản đặc quyền nào đang chờ xác thực email.'
+      : result.error === 'AUTH_NOT_CONFIGURED' ? 'Authentication service is not configured' : 'Không thể gửi email xác thực.';
+    return res.status(status).json({ error: { code: result.error, message, details: null } });
+  }
+  return res.status(202).json({ data: { accepted: true, expiresAt: result.expiresAt } });
+});
 
 adminUserRouter.route('/admin/users/:id').put(updateUser).patch(updateUser);
 async function updateUser(req, res) {
   const parsed = (req.method === 'PATCH' ? patchSchema : updateSchema).safeParse(req.body);
-  if (!z.string().uuid().safeParse(req.params.id).success || !parsed.success) {
+  if (!userIdSchema.safeParse(req.params.id).success || !parsed.success) {
     return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'Dữ liệu không hợp lệ.', details: parsed.success ? [{ field: 'id', message: 'UUID không hợp lệ.' }] : parsed.error.issues.map((issue) => ({ field: issue.path.join('.'), message: issue.message })) } });
   }
   if (req.params.id.toLowerCase() === req.user.userId.toLowerCase()) {

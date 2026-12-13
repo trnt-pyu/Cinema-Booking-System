@@ -135,6 +135,17 @@ describe('C-08 BookingService authorization and serialization', () => {
     expect(repository.findCustomerBooking).toHaveBeenCalledWith('BK-33333333', customerB);
   });
 
+  it('adds the latest cancellation intent to the owner detail only, never to lists', async () => {
+    repository.findCustomerBooking.mockResolvedValueOnce({ ...bookingRow(), cancellation_status: 'refund_pending' });
+    const detail = await service.getCustomerBooking('BK-33333333', { role: 'customer', userId: customerA });
+    expect(detail.data.cancellation).toEqual({ status: 'refund_pending' });
+    repository.findCustomerBooking.mockResolvedValueOnce({ ...bookingRow(), cancellation_status: null });
+    const none = await service.getCustomerBooking('BK-33333333', { role: 'customer', userId: customerA });
+    expect(none.data.cancellation).toBeNull();
+    const list = await service.getCustomerHistory({ page: 1, limit: 20 }, { role: 'customer', userId: customerA });
+    expect(list.data[0]).not.toHaveProperty('cancellation');
+  });
+
   it('restricts manager lists to all assigned cinemas or one explicitly allowed cinema', async () => {
     await service.getManagedBookings(
       { page: 1, limit: 20 },

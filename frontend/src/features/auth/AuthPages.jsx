@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,14 +11,16 @@ import { LoadingState } from "@/components/common/LoadingState.jsx";
 import { ErrorState } from "@/components/common/ErrorState.jsx";
 
 import { applyServerFieldErrors } from "@/lib/form-errors.js";
-import { loginSchema, registerSchema, verifySchema } from "./auth.schemas.js";
+import { forgotSchema, loginSchema, registerSchema, resetSchema, verifySchema } from "./auth.schemas.js";
 
 const errorsText = {
   EMAIL_NOT_VERIFIED: "Email chưa được xác thực.",
   UNAUTHORIZED: "Email hoặc mật khẩu không đúng.",
   INVALID_CODE: "Mã xác thực hoặc mật khẩu không đúng, hoặc mã đã hết hạn.",
+  INVALID_RESET_TOKEN:
+    "Liên kết đặt lại mật khẩu không đúng hoặc đã hết hạn. Hãy yêu cầu liên kết mới.",
   NOTIFICATION_UNAVAILABLE:
-    "Không thể gửi email xác thực. Vui lòng thử lại sau.",
+    "Không thể gửi email. Vui lòng thử lại sau.",
 };
 const authFieldMessages = {
   "Email must be at most 254 characters": "Email không được dài quá 254 ký tự.",
@@ -122,6 +124,11 @@ export function AuthForm({ mode }) {
           Chúng tôi đã gửi email hướng dẫn tiếp theo. Để xác thực email, hãy nhập mã trong email và mật khẩu bạn vừa chọn. Nếu email đã có tài khoản, hãy <Link className="underline" to="/login">đăng nhập</Link>.
         </p>
       )}
+      {location.state?.passwordReset && (
+        <p role="status" className="mb-4 text-sm text-emerald-700">
+          Mật khẩu đã được đổi. Hãy đăng nhập bằng mật khẩu mới.
+        </p>
+      )}
       {location.state?.verified && (
         <p role="status" className="mb-4 text-sm text-emerald-700">
           Email đã được xác thực. Bạn có thể đăng nhập.
@@ -180,6 +187,10 @@ export function AuthForm({ mode }) {
             ·{" "}
             <Link className="text-blue-700 underline" to="/verify-email">
               Xác thực email
+            </Link>{" "}
+            ·{" "}
+            <Link className="text-blue-700 underline" to="/forgot-password">
+              Quên mật khẩu?
             </Link>
           </>
         ) : (
@@ -191,6 +202,125 @@ export function AuthForm({ mode }) {
           </>
         )}
       </p>
+    </Shell>
+  );
+}
+export function ForgotPasswordPage() {
+  const [error, setError] = useState(null);
+  const [sent, setSent] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({ resolver: zodResolver(forgotSchema), defaultValues: { email: "" } });
+  const submit = handleSubmit(async (values) => {
+    setError(null);
+    try {
+      await authRequest("/auth/forgot-password", { email: values.email });
+      setSent(true);
+    } catch (e) {
+      setError(e);
+    }
+  });
+  return (
+    <Shell title="Quên mật khẩu">
+      {sent ? (
+        <p role="status" className="text-sm text-emerald-700">
+          Nếu email này dùng được, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.
+          Liên kết có hiệu lực 30 phút và chỉ dùng một lần.
+        </p>
+      ) : (
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <Message error={error} />
+          <Input
+            id="forgot-email"
+            type="email"
+            label="Email"
+            autoComplete="email"
+            error={errors.email?.message}
+            {...register("email")}
+          />
+          <Button type="submit" disabled={isSubmitting} className="w-full">
+            {isSubmitting ? "Đang xử lý…" : "Gửi hướng dẫn"}
+          </Button>
+        </form>
+      )}
+      <p className="mt-5 text-sm text-slate-600">
+        <Link className="text-blue-700 underline" to="/login">
+          Quay lại đăng nhập
+        </Link>
+      </p>
+    </Shell>
+  );
+}
+// The token travels in the URL fragment so it never reaches a server log or a Referer header.
+function tokenFromHash(hash) {
+  const token = new URLSearchParams(hash.replace(/^#/, "")).get("token") || "";
+  return /^[A-Za-z0-9_-]{32,128}$/.test(token) ? token : "";
+}
+export function ResetPasswordPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { hash, key, pathname, search, state } = location;
+  const [capturedLink, setCapturedLink] = useState(null);
+  // Keep the token in memory for the history entry whose fragment we removed.
+  const savedToken = capturedLink && capturedLink.key === state?.resetLinkKey ? capturedLink.token : "";
+  const token = hash ? tokenFromHash(hash) : savedToken;
+  const [error, setError] = useState(null);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({ resolver: zodResolver(resetSchema), defaultValues: { password: "", confirm: "" } });
+  useEffect(() => {
+    if (hash) {
+      setCapturedLink({ key, token: tokenFromHash(hash) });
+      setError(null);
+      navigate({ pathname, search, hash: "" }, { replace: true, state: { resetLinkKey: key } });
+    }
+  }, [hash, key, pathname, search, navigate]);
+  const submit = handleSubmit(async (values) => {
+    setError(null);
+    try {
+      await authRequest("/auth/reset-password", { token, password: values.password });
+      navigate("/login", { replace: true, state: { passwordReset: true } });
+    } catch (e) {
+      setError(e);
+    }
+  });
+  return (
+    <Shell title="Đặt lại mật khẩu">
+      {!token ? (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          Liên kết đặt lại mật khẩu không hợp lệ.{" "}
+          <Link className="underline" to="/forgot-password">
+            Yêu cầu liên kết mới
+          </Link>
+        </p>
+      ) : (
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <Message error={error} />
+          <Input
+            id="reset-password"
+            type="password"
+            label="Mật khẩu mới"
+            autoComplete="new-password"
+            error={errors.password?.message}
+            {...register("password")}
+          />
+          <Input
+            id="reset-confirm"
+            type="password"
+            label="Nhập lại mật khẩu mới"
+            autoComplete="new-password"
+            error={errors.confirm?.message}
+            {...register("confirm")}
+          />
+          <Button type="submit" disabled={isSubmitting} className="w-full">
+            {isSubmitting ? "Đang xử lý…" : "Đổi mật khẩu"}
+          </Button>
+        </form>
+      )}
     </Shell>
   );
 }

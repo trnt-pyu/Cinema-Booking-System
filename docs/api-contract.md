@@ -72,13 +72,14 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `400 Bad Request`   | `VALIDATION_ERROR`            | Dữ liệu đầu vào sai định dạng (Zod validate thất bại).                             |
 | `400 Bad Request`   | `INVALID_JSON`                | Payload JSON gửi lên sai cú pháp, không parse được.                              |
 | `400 Bad Request`   | `INVALID_CODE`                | Mã xác thực email không đúng, hết hạn hoặc đã sử dụng.                             |
+| `400 Bad Request`   | `INVALID_RESET_TOKEN`          | Token đặt lại mật khẩu không đúng, hết hạn hoặc đã sử dụng.                       |
 | `401 Unauthorized`  | `UNAUTHORIZED`                | Thiếu hoặc JWT token hết hạn / không hợp lệ.                                       |
 | `401 Unauthorized` | `INVALID_SERVICE_TOKEN` | Thiếu hoặc sai service JWT Ed25519 (với receiver đã cấu hình và API key hợp lệ). |
 | `403 Forbidden`     | `EMAIL_NOT_VERIFIED`          | Tài khoản phải xác thực email trước khi đăng nhập.                                 |
-| `403 Forbidden`     | `FORBIDDEN_ORIGIN`            | Header `Origin`/`Referer` không khớp `FRONTEND_ORIGIN` trên endpoint Auth cookie.  |
+| `403 Forbidden`     | `FORBIDDEN_ORIGIN`            | Thiếu hoặc sai header `Origin` so với `FRONTEND_ORIGIN` trên login/refresh/logout; `Referer` một mình không đủ. |
 | `403 Forbidden`     | `FORBIDDEN_CINEMA_SCOPE`      | Staff/Manager cố gắng thao tác trên dữ liệu rạp khác ngoài phạm vi được phân công. |
 | `403 Forbidden`     | `FORBIDDEN_ROLE`              | Vai trò người dùng không có quyền truy cập endpoint này.                           |
-| `403 Forbidden`     | `BOOKING_FORBIDDEN`           | Tài khoản không sở hữu Booking trong luồng Payment.                                 |
+| `403 Forbidden`     | `BOOKING_FORBIDDEN`           | Chỉ còn dùng khi Guest thiếu hoặc sai capability token trên booking Guest (hủy hold). Booking của người khác trả `404 BOOKING_NOT_FOUND` (#158). |
 | `404 Not Found`     | `SIMULATOR_DISABLED`          | Payment simulator bị tắt hoặc không được bật tường minh trong môi trường.          |
 | `404 Not Found`     | `RESOURCE_NOT_FOUND`          | Tài nguyên không tồn tại (`MOVIE_NOT_FOUND`, `SHOWTIME_NOT_FOUND`, etc.).          |
 | `404 Not Found`     | `TICKET_NOT_FOUND`            | Credential vé không tồn tại hoặc đã bị thu hồi.                                    |
@@ -100,17 +101,17 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `409 Conflict`      | `PRICE_INVALID`                | Giá ghế đọc từ database không phải số nguyên không âm.                             |
 | `409 Conflict`      | `BOOKING_AMOUNT_OUT_OF_RANGE`  | Tổng tiền booking không nằm trong giới hạn số nguyên của database.                 |
 | `429 Too Many Req.` | `BOOKING_HOLD_LIMIT_EXCEEDED`  | Owner đã đạt giới hạn số ghế được giữ đồng thời.                                  |
-| `403 Forbidden`     | `BOOKING_FORBIDDEN`           | Caller không sở hữu booking cần thao tác.                                           |
+| `404 Not Found`     | `BOOKING_NOT_FOUND`           | Booking không tồn tại hoặc không thuộc người gọi (hủy booking, nhả hold, Payment process/read): hai trường hợp không phân biệt được (#158). |
 | `503 Unavailable`   | `BOOKING_ACCESS_UNAVAILABLE`   | Guest checkout token chưa được cấu hình secret phía server.                        |
 | `409 Conflict`      | `RESOURCE_IN_USE`             | Không thể xóa/sửa tài nguyên đang được tham chiếu (rạp còn phòng, phòng còn lịch chiếu, ghế đã dùng). |
 | `410 Gone`          | `LOOKUP_VERIFICATION_REQUIRED` | Endpoint `GET /api/v1/tickets/lookup` đã ngừng hỗ trợ; cần xác minh OTP qua `POST`. |
 | `413 Payload Large` | `PAYLOAD_TOO_LARGE`           | Kích thước request body vượt quá giới hạn cho phép (`100kb`).                      |
 | `415 Unsupported Media Type` | `UNSUPPORTED_MEDIA_TYPE` | Charset hoặc Content-Encoding của JSON không được hỗ trợ. |
-| `422 Unprocessable` | `CANCELLATION_WINDOW_EXPIRED` | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
+| `422 Unprocessable` | `CANCELLATION_TOO_CLOSE`      | Khách yêu cầu hủy vé nhưng cách giờ chiếu ít hơn 120 phút.                         |
 | `422 Unprocessable` | `INVALID_STATUS_TRANSITION`   | Chuyển trạng thái suất chiếu không đúng luồng (`draft → on_sale → started → completed`) hoặc sửa suất đã chiếu. |
 | `429 Too Many Req.` | `RATE_LIMITED` | Vượt quota Core/D-09 hoặc giới hạn độc lập D-06 (tra cứu vé, OTP, hủy vé). |
 | `500 Server Error`  | `INTERNAL_SERVER_ERROR`       | Lỗi ngoại lệ chưa được xử lý tại backend.                                          |
-| `503 Unavailable`   | `AUTH_NOT_CONFIGURED`         | Dịch vụ xác thực chưa được cấu hình `AUTH_JWT_SECRET` phía máy chủ.                |
+| `503 Unavailable`   | `AUTH_NOT_CONFIGURED`         | Dịch vụ xác thực chưa được cấu hình (`AUTH_JWT_SECRET`, hoặc cấu hình mật khẩu `AUTH_PASSWORD_HASH_READ/WRITE` + `AUTH_PASSWORD_PEPPER` không hợp lệ, trả đồng nhất cho mọi email). |
 | `503 Unavailable`   | `AUTH_UNAVAILABLE`            | Dịch vụ xác thực không khả dụng (chưa kết nối cơ sở dữ liệu).                      |
 | `503 Unavailable` | `INTERNAL_AUTH_UNAVAILABLE` | Cấu hình xác thực nội bộ hoặc service identity phía nhận không khả dụng; fail closed. |
 | `503 Unavailable`   | `AUTH_DATABASE_UNAVAILABLE`   | Không thể xác minh quyền tài khoản từ database (fail-closed).                      |
@@ -120,7 +121,7 @@ Mọi phản hồi lỗi (HTTP status code $\ge 400$) đều phải tuân thủ 
 | `503 Unavailable`   | `DATABASE_UNAVAILABLE`        | Database chưa khả dụng cho D-07.                                                   |
 | `503 Unavailable`   | `SERVICE_UNAVAILABLE`         | Dịch vụ phụ thuộc hoặc cơ sở dữ liệu chưa sẵn sàng; bao gồm public Auth gate hoặc D-09 limiter saturation.              |
 
-D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/login` 30/15 phút, register 5/15 phút, verify-email 10/15 phút và `POST /bookings` 20/phút. Health/readiness, D-06 lookup request/verify và OPTIONS được xử lý theo policy riêng. Vượt quota trả `429 RATE_LIMITED`; bảng limiter đạt dung lượng tối đa trả `503 SERVICE_UNAVAILABLE` mà không evict bộ đếm đang hoạt động. Hai trường hợp đều có `Retry-After` và `Cache-Control: no-store`. Production Auth mặc định đóng; chỉ bật sau khi `D09_PROXY_MODE=trusted` đã cấu hình ingress IP chính xác và công khai `D09_PUBLIC_AUTH_ENABLED=true`.
+D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/login` 30/15 phút, register 5/15 phút, verify-email 10/15 phút, `POST /auth/forgot-password` 5/15 phút, `POST /auth/reset-password` 10/15 phút, `POST /bookings` và `POST /bookings/:id/cancel` 20/phút. Health/readiness, D-06 lookup request/verify và OPTIONS được xử lý theo policy riêng. Vượt quota trả `429 RATE_LIMITED`; bảng limiter đạt dung lượng tối đa trả `503 SERVICE_UNAVAILABLE` mà không evict bộ đếm đang hoạt động. Hai trường hợp đều có `Retry-After` và `Cache-Control: no-store`. Production Auth mặc định đóng; chỉ bật sau khi `D09_PROXY_MODE=trusted` đã cấu hình ingress IP chính xác và công khai `D09_PUBLIC_AUTH_ENABLED=true`.
 
 ### 1.4. Cơ Chế Xác Thực & Phân Quyền
 
@@ -145,6 +146,8 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
 | -------- | --------------------------------- | ---------------------- | ------------------------------------------------------------- |
 | `POST`   | `/api/v1/auth/register`           | Public                 | Đăng ký tài khoản Customer                                    |
 | `POST`   | `/api/v1/auth/verify-email`       | Public                 | Xác thực email bằng mã OTP và mật khẩu                            |
+| `POST`   | `/api/v1/auth/forgot-password`    | Public                 | Yêu cầu liên kết đặt lại mật khẩu (luôn `202`)                |
+| `POST`   | `/api/v1/auth/reset-password`     | Public                 | Đặt mật khẩu mới bằng token một lần                           |
 | `POST`   | `/api/v1/auth/login`              | Public                 | Đăng nhập lấy Access Token và cookie refresh                      |
 | `POST`   | `/api/v1/auth/refresh`            | Public                 | Đổi Refresh Token lấy Access Token mới                        |
 | `POST`   | `/api/v1/auth/logout`             | Public (Refresh Token) | Đăng xuất và thu hồi Refresh Token trong DB                   |
@@ -154,6 +157,7 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
 | `PUT`    | `/api/v1/admin/users/:id`         | Admin                  | Thay thế vai trò và danh sách rạp của tài khoản hiện có |
 | `POST`   | `/api/v1/admin/users`             | Admin                  | Tạo tài khoản Staff, phân công rạp và gửi OTP xác thực email |
 | `PATCH`  | `/api/v1/admin/users/:id`         | Admin                  | Cập nhật một phần vai trò hoặc danh sách rạp |
+| `POST`   | `/api/v1/admin/users/:id/resend-verification` | Admin       | Gửi lại mã xác thực cho tài khoản Staff/Manager/Admin chưa xác thực (3 mã/15 phút) |
 | `GET`    | `/api/v1/cinemas`                 | Public                 | Lấy danh sách cụm rạp (phân trang `page`, `limit`, tìm kiếm `q`) |
 | `POST`   | `/api/v1/cinemas`                 | Admin                  | Thêm mới cụm rạp                                              |
 | `GET`    | `/api/v1/cinemas/:id`             | Public                 | Chi tiết cụm rạp                                              |
@@ -167,13 +171,13 @@ D-09 giới hạn theo client IP/process: Core 600 request/phút, `POST /auth/lo
 | `GET`    | `/api/v1/rooms/:roomId/seats`     | Public                 | Lấy sơ đồ cấu hình ghế của phòng                              |
 | `PUT`/`POST` | `/api/v1/rooms/:roomId/seats` | Admin                  | Thay thế ma trận ghế (`standard`, `vip`, `couple`); chặn khi phòng đã có lịch chiếu |
 
-`POST /api/v1/admin/users` nhận `{ "email", "password", "cinemaIds" }` để tạo Staff. Admin đặt mật khẩu ban đầu và phải chuyển riêng cho nhân viên qua kênh an toàn; hệ thống gửi mã OTP đến email nhân viên, tài khoản chỉ đăng nhập được sau khi xác thực. Email trùng trả `409`; email không gửi được trả `503` và không lưu tài khoản. Danh sách `cinemaIds` có thể rỗng và chỉ chứa rạp hợp lệ. Endpoint này chỉ tạo Staff; tài khoản Manager được cấp bằng cách đổi role qua `PATCH /api/v1/admin/users/:id`.
+`POST /api/v1/admin/users` nhận `{ "email", "password", "cinemaIds" }` để tạo Staff. Admin đặt mật khẩu ban đầu và phải chuyển riêng cho nhân viên qua kênh an toàn; hệ thống gửi mã OTP đến email nhân viên, tài khoản chỉ đăng nhập được sau khi xác thực. Email trùng trả `409`. Mã OTP được lưu và commit trước, chỉ gửi sau commit (token ID là event ID Notification). Gửi lỗi *đã biết là chưa gửi* trả `503` và không để lại tài khoản; kết quả *chưa xác nhận* (`NOTIFICATION_DELIVERY_UNCONFIRMED`) trả `503` nhưng giữ tài khoản và mã, vì mã có thể đã tới; dùng `POST /api/v1/admin/users/:id/resend-verification` (`202`, `404` nếu không phải tài khoản đặc quyền chưa xác thực, `429` sau 3 mã/15 phút) để cấp mã mới. Không gửi lại tự động. Danh sách `cinemaIds` có thể rỗng và chỉ chứa rạp hợp lệ. Endpoint này chỉ tạo Staff; tài khoản Manager được cấp bằng cách đổi role qua `PATCH /api/v1/admin/users/:id`.
 
 Ghế `couple` phải có `id` và `couplePairId` là UUID của ghế đôi đối ứng trong cùng payload; hai ghế phải liên kết hai chiều trong cùng phòng. Contract không yêu cầu hai ghế cùng hàng hoặc liền kề. Ghế thường/VIP không có `couplePairId`. Các ghế cũ chưa được ghép cần cấu hình lại trước khi hỗ trợ đặt ghế đôi.
 
 #### Auth request/response examples
 
-Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoảng trắng và chuyển chữ thường); `password` tối đa 128 ký tự, khi đăng ký hoặc tạo Staff cần tối thiểu 8 ký tự gồm chữ hoa, chữ thường và chữ số. Vi phạm trả `400 VALIDATION_ERROR`. `login`, `refresh`, `logout` trả `403 FORBIDDEN_ORIGIN` khi `Origin`/`Referer` không khớp `FRONTEND_ORIGIN`.
+Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoảng trắng và chuyển chữ thường); `password` tối đa 128 ký tự, khi đăng ký hoặc tạo Staff cần tối thiểu 8 ký tự gồm chữ hoa, chữ thường và chữ số. Vi phạm trả `400 VALIDATION_ERROR`. `login`, `refresh`, `logout` trả `403 FORBIDDEN_ORIGIN` khi header `Origin` thiếu hoặc không khớp chính xác `FRONTEND_ORIGIN` (`Referer` một mình không đủ). Ở production, `FRONTEND_ORIGIN` thiếu/không hợp lệ/không phải HTTPS trả `503 AUTH_NOT_CONFIGURED` cho cả ba endpoint; `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8 làm tiến trình thoát (exit 1) lúc khởi động ở production, không phải HTTP 503; ở môi trường không phải production, khóa ngắn trả `503 AUTH_NOT_CONFIGURED` khi login/refresh cần ký token (logout không ký token nên không phụ thuộc khóa này). Từ #158 login, verify-email, register, tạo Staff và reset mật khẩu trả `503 AUTH_NOT_CONFIGURED` trước mọi truy vấn DB, đồng nhất cho email lạ/scrypt/bcrypt, khi cấu hình mật khẩu không hợp lệ: `AUTH_PASSWORD_HASH_READ` ∉ {`legacy`,`dual`}, `AUTH_PASSWORD_HASH_WRITE` ∉ {`scrypt`,`bcrypt`}, writer `bcrypt` mà reader không phải `dual`, hoặc reader `dual` thiếu/ngắn `AUTH_PASSWORD_PEPPER` (< 32 byte).
 
 `POST /api/v1/auth/register`
 
@@ -191,11 +195,15 @@ Giới hạn đầu vào: `email` tối đa 254 ký tự (được cắt khoản
 {
   "error": {
     "code": "NOTIFICATION_UNAVAILABLE",
-    "message": "Verification email could not be sent",
+    "message": "Email could not be sent. Please try again later.",
     "details": null
   }
 }
 ```
+
+`POST /api/v1/auth/forgot-password` nhận `{ "email" }` và trả cùng phản hồi `202 { "data": { "message": "..." } }` cho yêu cầu hợp lệ dù email có tài khoản hay không. `POST /api/v1/auth/reset-password` nhận `{ "token", "password" }` và trả `200 { "data": { "passwordReset": true } }` hoặc `400 INVALID_RESET_TOKEN`. Token nằm trong phần fragment của liên kết `/reset-password#token=...` (không đi vào log máy chủ hay Referer), hiệu lực 30 phút và dùng một lần.
+
+Mỗi tài khoản đã xác thực có tối đa 3 lượt gửi trong 60 phút, cách nhau ít nhất 60 giây. Khi chạm các giới hạn theo tài khoản, phản hồi vẫn là `202` và không gửi thêm email. Liên kết đã gửi vẫn dùng được nếu còn hạn và chưa dùng khi lượt gửi mới đang chờ hoặc thất bại. Khi SMTP chấp nhận email mới, các liên kết cũ hơn hết hiệu lực. Nếu gửi thất bại, hệ thống giữ dòng token mới, đánh dấu `used: true` và vẫn tính lượt đó vào cả hai giới hạn theo tài khoản.
 
 Quyết định bảo mật (#110): `register` không bao giờ trả `409` cho email đã có tài khoản. Đăng ký lại email chưa xác thực thay mật khẩu và vô hiệu mã cũ khi gửi mã mới (tối đa 3 mã mỗi 15 phút trên mỗi email); email đã xác thực nhận email thông báo và tài khoản không đổi. Admin tạo Staff (`POST /api/v1/admin/users`) vẫn nhận `409` vì đã xác thực quyền Admin.
 
@@ -257,7 +265,7 @@ Mật khẩu tuân theo cùng quy tắc với đăng ký và phải khớp mật
 
 `POST /api/v1/auth/logout`
 
-Logout dùng cookie HttpOnly, header `X-Session-User` và Origin/Referer khớp `FRONTEND_ORIGIN`; không yêu cầu Bearer Access Token.
+Logout dùng cookie HttpOnly, header `X-Session-User` và header `Origin` khớp chính xác `FRONTEND_ORIGIN` (không chấp nhận chỉ `Referer`); không yêu cầu Bearer Access Token. Ở production, login/refresh/logout trả `503 AUTH_NOT_CONFIGURED` khi `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc không phải HTTPS. `AUTH_JWT_SECRET` ngắn hơn 32 byte UTF-8 làm tiến trình thoát (exit 1) lúc khởi động ở production; logout không ký token nên không phụ thuộc khóa này. Cookie refresh được đọc bằng `cookie-parser` (gắn vào router `/auth`, không bí mật ký) kèm kiểm tra header thô: đúng một cặp `cinema_refresh`, giá trị giải mã được, và cookie JSON `j:` không bao giờ được tin; trùng hoặc sai định dạng trả `400`.
 
 ```json
 // Cookie: cinema_refresh=<HttpOnly>; X-Session-User: <UUID>; Origin: <FRONTEND_ORIGIN>
@@ -359,9 +367,9 @@ Manager không truyền `cinemaId` sẽ nhận báo cáo tổng hợp trên tấ
 | Method | Endpoint                          | Quyền hạn     | Mô tả                                                                                                                        |
 | ------ | --------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `GET` | `/api/v1/tickets/lookup` | Public | Legacy endpoint disabled; HTTP 410. |
-| `POST` | `/api/v1/tickets/lookup/request` | Public | D-06: IP limit 30/15 phút trước truy vấn (429 khi vượt); chỉ cặp booking/email đã khớp, booking confirmed có ticket mới tiêu quota email 6 và booking 8/15 phút. Không khớp hoặc hết quota email/booking: generic 202, không tạo challenge hay gửi OTP. |
+| `POST` | `/api/v1/tickets/lookup/request` | Public | D-06: IP limit 30/15 phút trước truy vấn (429 khi vượt); cặp booking/email khớp với booking confirmed có ticket tiêu quota email 6 và booking 8/15 phút. Không khớp hoặc hết quota email/booking: generic 202, không tạo challenge hay gửi OTP. Booking đã cancelled không được cấp OTP mới; không thể dùng OTP hết hạn để xác nhận lại kết quả hủy. |
 | `POST` | `/api/v1/tickets/lookup/verify` | Public | Xác minh OTP một lần, trả thông tin vé/QR và manualCode sau xác minh; no-store. |
-| `POST` | `/api/v1/tickets/check-in`        | Staff/Manager | Soát vé qua quét mã QR tại cổng rạp. Ràng buộc theo `cinemaId` và chống check-in lặp. JWT, role cinema scope, mã QR, lỗi 409 |
+| `POST` | `/api/v1/tickets/check-in`        | Staff/Manager | Soát vé qua quét mã QR tại cổng rạp. Ràng buộc theo `cinemaId` và chống check-in lặp. JWT, role cinema scope, mã QR, lỗi 409. Quota riêng 120 yêu cầu/phút theo tài khoản (`429`, `Retry-After`), cộng với giới hạn IP toàn cục 600/phút |
 | `GET`  | `/api/v1/showtimes/:id/attendees` | Staff/Manager | Danh sách khán giả đã đặt vé và tình trạng check-in theo suất chiếu. Staff/Manager, phân trang, giới hạn theo rạp            |
 | `GET` | `/api/v1/check-in/showtimes` | Staff/Manager | Danh sách suất chiếu thuộc rạp được phân công, phân trang |
 | `GET`  | `/api/v1/health`                  | Public        | Kiểm tra liveness trạng thái hoạt động của dịch vụ Express                                                                   |
@@ -400,6 +408,12 @@ Các endpoint nội bộ chỉ phục vụ giao tiếp server-to-server. **Bắt
 - Nếu callback `succeeded` đến sau khi hold hết hạn, ghế không còn được giữ hoặc booking không còn pending, Core không xác nhận booking và không phát hành vé; trả lỗi `409`. Với simulator, Payment Service chuyển payment sang `refunded`, ghi `refunded_at` và trả lỗi để client không coi booking là đã xác nhận.
 
 ### 3.2. `POST /internal/v1/payments/refund`
+
+**ADR-016:** Hợp đồng dưới đây mô tả legacy shared-DB; bị vô hiệu khi bật
+`C10_PAYMENT_OWNERSHIP_ENABLED=true` trên Payment. Hai operation reservation/refund mới cùng DTO, state và security
+được đặc tả tại [ADR-016](./decisions.md#adr-016--ranh-giới-payment-cho-c-10-hướng-được-thống-nhất-có-điều-kiện)
+và extension `x-c10-ownership` trong OpenAPI; đã triển khai sau feature gate nhưng
+chưa được nghiệm thu đầy đủ. Legacy refund không được phép bỏ qua reservation/fence sau cutover.
 
 - **Bên gọi:** `core-service` $\rightarrow$ **Bên nhận:** `payment-service`
 - **Mục đích:** Yêu cầu hoàn tiền khi khách hủy vé hợp lệ trước giờ chiếu $\ge 120$ phút.
@@ -514,6 +528,7 @@ Lỗi theo `ErrorResponse`; mọi response có `Cache-Control: no-store`. Sender
 - **Combo:** tối đa 20 phần tử, mỗi `productId` chỉ xuất hiện một lần (không phân biệt chữ hoa/thường); `quantity` là số nguyên từ 1 đến 10. Product trùng trả `400 VALIDATION_ERROR`.
 - **Guest:** `guestInfo.fullName`, `guestInfo.email`, `guestInfo.phone` tương ứng với `guest_full_name`, `guest_email`, `guest_phone`.
 - **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` yêu cầu JWT Customer; repository truy vấn trực tiếp với cả `reference_code` và `bookings.user_id = userId`. Booking của Customer khác trả `404 BOOKING_NOT_FOUND` để không cung cấp tín hiệu tồn tại; Guest dùng luồng OTP D-06 và không truy cập API này.
+- **Trạng thái hủy (additive, #158):** chi tiết của chủ sở hữu có thêm `cancellation: { status } | null` (`preparing`, `refund_pending`, `refunded`, `failed`, `completed`), lấy từ cancellation intent mới nhất; không có trong danh sách. Khi booking còn `confirmed` mà `status` là `preparing`, `refund_pending` hoặc `refunded`, yêu cầu hủy đang được xử lý nên client hiển thị chờ hoàn tiền và không mời hủy lại.
 - **Lịch sử và quản trị:** `GET /api/v1/bookings/me` chỉ áp dụng `userId` từ token đã xác minh, không nhận user ID qua query. `GET /api/v1/admin/bookings` dùng A-07 live assignments: Admin không bị giới hạn, Manager bị giới hạn theo tất cả `cinemaIds`; gửi `cinemaId` ngoài phạm vi trả `403 FORBIDDEN_CINEMA_SCOPE`. Hai endpoint có `page/limit`, lọc trạng thái/ngày và `Cache-Control: no-store`. Admin list hỗ trợ `sortBy=createdAt|startsAt|status|totalAmountVnd|referenceCode` và `sortOrder=asc|desc`; giá trị khác bị từ chối. `limit` tối đa 100, `toDate` phải bằng hoặc sau `fromDate`.
 - **Dữ liệu cá nhân tối thiểu:** history/detail Customer không trả `userId`, guest phone hoặc email. Admin list chỉ nhận `customer.displayName` của Guest và email đã che; không trả phone, JWT hoặc user ID. Chi tiết ghế/combo chỉ gồm nhãn, loại và snapshot đơn giá.
 - **Booking/Payment/Ticket read state:** `booking.status` là trạng thái nghiệp vụ có thẩm quyền. `payment.status` và `payment.confirmationStatus` được trả như tín hiệu độc lập; `payment.status = succeeded` không được client diễn giải thành `booking.status = confirmed` khi confirmation còn `pending/processing`. `tickets.count/byStatus` chỉ là dữ liệu phát hành/read-only, không cho phép quản trị sửa trạng thái.
@@ -521,7 +536,7 @@ Lỗi theo `ErrorResponse`; mọi response có `Cache-Control: no-store`. Sender
 - **Trạng thái Booking:** `pending | confirmed | cancelled | expired`. `pending` không chứng minh hold còn hiệu lực: phải kiểm tra tất cả ghế đang được giữ bởi booking và chưa hết hạn, kể cả trong Payment.
 - **Trạng thái Seat:** `available | held | sold`.
 - **Giải phóng hold:** `DELETE /api/v1/bookings/:id/hold` chỉ cho Customer sở hữu booking hoặc Guest gửi đúng `X-Guest-Checkout-Token`. Request hợp lệ chuyển booking sang `cancelled`, giải phóng nguyên tử tất cả ghế; request khác chủ sở hữu trả `403`.
-- **Lỗi:** `400 VALIDATION_ERROR`, `403 FORBIDDEN_ROLE` / `BOOKING_FORBIDDEN`, `404 SHOWTIME_NOT_FOUND` / `SEAT_NOT_FOUND` / `PRODUCT_NOT_FOUND`, `409 SHOWTIME_NOT_OPEN` / `SEAT_ALREADY_HELD` / `SEAT_PRICE_NOT_CONFIGURED` / `PRICE_INVALID` / `BOOKING_AMOUNT_OUT_OF_RANGE` / `BOOKING_HOLD_EXPIRED` / `IDEMPOTENCY_CONFLICT`, `429 BOOKING_HOLD_LIMIT_EXCEEDED`, `503 BOOKING_ACCESS_UNAVAILABLE`.
+- **Lỗi:** `400 VALIDATION_ERROR`, `403 FORBIDDEN_ROLE`, `404 SHOWTIME_NOT_FOUND` / `SEAT_NOT_FOUND` / `PRODUCT_NOT_FOUND`, `409 SHOWTIME_NOT_OPEN` / `SEAT_ALREADY_HELD` / `SEAT_PRICE_NOT_CONFIGURED` / `PRICE_INVALID` / `BOOKING_AMOUNT_OUT_OF_RANGE` / `BOOKING_HOLD_EXPIRED` / `IDEMPOTENCY_CONFLICT`, `429 BOOKING_HOLD_LIMIT_EXCEEDED`, `503 BOOKING_ACCESS_UNAVAILABLE`.
 - **Truy cập chi tiết:** `GET /api/v1/bookings/:referenceCode` không công khai. Customer phải có Bearer JWT và repository luôn ràng buộc `bookings.user_id` với `userId` trong JWT. Guest không truy cập endpoint này; sử dụng luồng OTP D-06 để tra cứu vé.
 
 ```json
@@ -606,17 +621,20 @@ Ví dụ `GET /api/v1/admin/bookings?page=1&limit=20&status=confirmed&sortBy=cre
 ### 4.3. Hủy Vé (`POST /api/v1/bookings/:id/cancel`)
 
 - **Customer:** Bắt buộc Bearer JWT; server phải xác minh `bookings.user_id` khớp `userId` trong token. OTP Guest không được dùng thay JWT cho booking thuộc Customer.
-- **Guest:** Chỉ booking có `user_id IS NULL` mới được hủy bằng OTP. Gửi yêu cầu OTP qua `POST /api/v1/tickets/lookup/request` với `referenceCode` và email Guest đã lưu, nhận `lookupId`, rồi gửi đủ `{ "lookupId", "code" }` trực tiếp vào body hủy. Không dùng riêng referenceCode/email làm bằng chứng sở hữu và không gọi `/tickets/lookup/verify` trước khi hủy, vì endpoint đó tiêu thụ challenge. Challenge phải khớp booking và email Guest, chưa dùng, chưa hết hạn; xác minh HMAC-SHA256 bằng so sánh constant-time.
+- **Guest:** Chỉ booking có `user_id IS NULL` mới được hủy bằng OTP. Gửi yêu cầu OTP qua `POST /api/v1/tickets/lookup/request` với `referenceCode` và email Guest đã lưu, nhận `lookupId`, rồi gửi đủ `{ "lookupId", "code" }` trực tiếp vào body hủy. Không dùng riêng referenceCode/email làm bằng chứng sở hữu và không gọi `/tickets/lookup/verify` trước khi hủy, vì endpoint đó tiêu thụ challenge. Challenge phải khớp booking và email Guest, chưa hết hạn; xác minh HMAC-SHA256 bằng so sánh constant-time. Challenge đã dùng chỉ được replay cho đúng cancellation intent đã bind, trong thời hạn gốc 10 phút. Sau khi hết hạn chỉ có thể xin challenge mới nếu booking vẫn `confirmed`; booking đã `cancelled` không được cấp OTP mới.
 - Áp dụng cùng chính sách D-06: tối đa 5 lần thử/challenge; rate limit bền vững theo IP (25 lần/15 phút) và challenge (7 lần/15 phút), dùng khóa HMAC thay vì lưu IP/email thô. Mỗi OTP sai phải tăng `attempts` trong transaction riêng đã commit trước khi trả lỗi; không được rollback bộ đếm nếu transaction hủy hoặc refund sau đó thất bại. Challenge hợp lệ chỉ được tiêu thụ cùng lúc lưu cancellation intent.
 - **Guest request body:**
   ```json
   { "lookupId": "uuid-from-otp-request", "code": "123456" }
   ```
-- **Điều kiện:** Booking đang `confirmed`, vé chưa check-in, và suất chiếu còn ít nhất 120 phút.
+- **Điều kiện tạo intent:** Booking đang `confirmed`, vé chưa check-in, và suất chiếu còn ít nhất 120 phút. Khôi phục intent đã tạo không áp dụng lại ngưỡng 120 phút.
 - **Lock order:** Mọi luồng Cancellation và D-07 Check-in khóa Booking trước, sau đó khóa các Ticket liên quan theo thứ tự tăng dần `ticket.id`; phải đọc lại trạng thái Booking/Ticket sau khi lấy khóa. Không quyết định từ QR/status đọc trước lock.
 - **Quy trình refund:** Trong transaction đầu, xác minh điều kiện hủy và lưu cancellation intent bền vững duy nhất cho booking/payment (cùng với việc tiêu thụ OTP hợp lệ); commit intent rồi mới gọi Payment Service ngoài transaction. Intent đang chờ phải chặn check-in và yêu cầu hủy trùng. Cần migration lưu intent/outbox trước khi triển khai endpoint; không giữ transaction DB mở trong lúc gọi mạng.
 - Refund luôn dùng idempotency key ổn định `refund:<paymentId>`. Khi timeout/lỗi mạng, giữ intent ở trạng thái chờ và retry/reconcile cùng key; Payment Service phải trả lại kết quả refund trước đó thay vì hoàn tiền lần nữa. Nếu Payment đã `refunded` nhưng intent còn `refund_pending`, đồng bộ intent sang `refunded` theo `payments.refunded_at`; không gọi lại provider để tạo refund khác. Không đánh dấu Payment `refunded`, hủy Ticket/Booking hoặc giải phóng ghế trước khi Payment xác nhận refund.
-- Khi refund đã xác nhận, transaction hoàn tất phải khóa lại Booking -> Tickets, kiểm tra lại cancellation intent và trạng thái vé, sau đó cùng một transaction cập nhật Payment `refunded`, Booking `cancelled`, Ticket `cancelled`, Seat `sold -> available`, `completed_at` và intent `completed`. Trong khi chờ, trả `202 refund_pending`; khi hoàn tất trả `200`.
+- Khi refund đã xác nhận, transaction hoàn tất phải khóa lại Booking -> Tickets, kiểm tra lại cancellation intent và trạng thái vé, sau đó cùng một transaction cập nhật Booking `cancelled`, Ticket `cancelled`, Seat `sold -> available`, `completed_at` và intent `completed`. Trong khi chờ, trả `202 refund_pending`; khi hoàn tất trả `200`.
+  Trong implementation C-10, Payment Service đã commit `payments.status = refunded`
+  trước khi internal refund trả phản hồi xác nhận; Core chỉ cập nhật tài nguyên Core-owned
+  (Booking/Ticket/Seat/cancellation intent) trong transaction hoàn tất.
 - Chỉ đánh dấu intent `failed` sau khi provider xác nhận dứt khoát không có refund. Trả `422 REFUND_FAILED`, giữ Booking `confirmed`, Payment `succeeded` và Ticket `valid`; check-in được mở lại. `failed` là terminal và không được tự động hoàn tiền lại sau khi check-in có thể diễn ra.
 - **Response `202 Accepted`:**
   ```json
@@ -633,7 +651,9 @@ Ví dụ `GET /api/v1/admin/bookings?page=1&limit=20&status=confirmed&sortBy=cre
     }
   }
   ```
-- **Lỗi:** `400 VALIDATION_ERROR` hoặc `INVALID_OR_EXPIRED_CODE`; `401 UNAUTHORIZED` cho JWT thiếu/không hợp lệ; `403 INVALID_BOOKING_ACCESS`; `404 BOOKING_NOT_FOUND`; `409 ALREADY_CANCELLED`, `TICKET_ALREADY_CHECKED_IN`, `CANCELLATION_IN_PROGRESS` hoặc `CANCELLATION_PAYMENT_MISMATCH`; `422 CANCELLATION_TOO_CLOSE` hoặc `REFUND_FAILED`; `429 RATE_LIMITED`; `503 CANCELLATION_UNAVAILABLE` nếu không lưu được intent. Mọi lỗi OTP/limit dùng thông điệp không tiết lộ booking tồn tại.
+- **Lỗi:** `400 VALIDATION_ERROR` hoặc `INVALID_OR_EXPIRED_CODE`; `401 UNAUTHORIZED` cho JWT thiếu/không hợp lệ; `404 BOOKING_NOT_FOUND` (cũng cho booking không thuộc người gọi, thay `403 INVALID_BOOKING_ACCESS` từ #158); `409 ALREADY_CANCELLED`, `TICKET_ALREADY_CHECKED_IN`, `CANCELLATION_IN_PROGRESS` hoặc `CANCELLATION_PAYMENT_MISMATCH`; `422 CANCELLATION_TOO_CLOSE` hoặc `REFUND_FAILED`; `429 RATE_LIMITED`; `503 CANCELLATION_UNAVAILABLE` nếu không lưu được intent. Mọi lỗi OTP/limit dùng thông điệp không tiết lộ booking tồn tại.
+- Verified D-06 lookup trả `booking.bookingId` chỉ sau OTP hợp lệ; Guest detail dùng ID này
+  để yêu cầu một OTP hủy mới. OTP dùng để xem vé đã tiêu thụ không được tái sử dụng.
 
 ### 4.4. Quét QR Soát Vé (`POST /api/v1/tickets/check-in`)
 
@@ -642,7 +662,7 @@ Ví dụ `GET /api/v1/admin/bookings?page=1&limit=20&status=confirmed&sortBy=cre
 - **Request:** exactly one of `{"qrCode":"ctk_v1_..."}` or `{"ticketCode":"ctm_v1_<32 lowercase hex>"}`. Ticket UUID is not a credential. Legacy tickets retain QR validity until rotation; verified lookup issues a new QR and manual code together. Optional `cinemaId` must match actual ticket cinema and cannot authorize access.
 - **Authorization:** verify JWT, current user role/email verification, and live `staff_assignments`; a non-null JWT cinema claim further limits scope. Never trust client role, staff ID or cinema ID.
 - **Atomic processing:** lock Booking then Ticket; revalidate the selected credential hash after lock; confirmed Booking + valid Ticket only; lock the Showtime row for shared read and allow only `on_sale`, `started`, `completed`. Update `valid -> used`, set `checked_in_at`, insert successful `ticket_checkins` audit with authenticated staff ID in same transaction. Cancellation (Role C) must follow same lock order and reject used tickets.
-- **Cancellation guard:** Under the Booking/Ticket locks and after authorization, call `assertBookingAllowsCheckin(trx, booking.id)`. Durable intent statuses `refund_pending` and `refunded` block check-in with `409 CANCELLATION_IN_PROGRESS`; definitive `failed` does not block; `completed` is rejected through cancelled Booking/Ticket state. Do not call this guard in D-06 QR lookup/rotation. Integration tests must cover the API and concurrent intent creation versus check-in.
+- **Cancellation guard:** Under the Booking/Ticket locks and after authorization, call `assertBookingAllowsCheckin(trx, booking.id)`. Durable intent statuses `preparing`, `refund_pending` and `refunded` block check-in with `409 CANCELLATION_IN_PROGRESS`; definitive `failed` does not block; `completed` is rejected through cancelled Booking/Ticket state. Do not call this guard in D-06 QR lookup/rotation. Integration tests must cover the API and concurrent intent creation versus check-in.
 - **200 response:** `{ "data": { "ticketId": "<uuid>", "status": "used", "showtimeId": "<uuid>", "cinemaId": "<uuid>", "seatLabel": "A1", "movieTitle": "Mai", "roomName": "Room 1", "startsAt": "<ISO timestamp>", "checkedInAt": "<ISO timestamp>", "staffEmail": "staff@example.test" } }`.
 - **Errors:** 400 `VALIDATION_ERROR` / `INVALID_JSON`; 413 `PAYLOAD_TOO_LARGE` (JSON body vượt giới hạn 100 KiB); 401 `UNAUTHORIZED`; 403 `FORBIDDEN_ROLE` / `FORBIDDEN_CINEMA_SCOPE`; 404 `TICKET_NOT_FOUND`; 409 `TICKET_ALREADY_CHECKED_IN` / `TICKET_NOT_VALID` / `SHOWTIME_NOT_ELIGIBLE` / `CANCELLATION_IN_PROGRESS`; 503 `AUTH_NOT_CONFIGURED` / `DATABASE_UNAVAILABLE` if Auth/database unavailable; 500 `INTERNAL_SERVER_ERROR` for unexpected check-in errors. No state changes for rejected requests. No raw QR/manual credential in logs or check-in response.
 - **Audience:** `GET /api/v1/showtimes/:id/attendees?page=1&limit=20` returns `{ data: [{seatLabel, status, checkedInAt}], pagination: {page, limit, total, totalPages} }`. Authorize the showtime's cinema first. Do not return customer PII, booking code, ticket code or QR.
@@ -657,3 +677,12 @@ Payment sends a locally generated `X-Request-Id` and optional `X-Internal-Reques
 ### D-12 Phase 1 — service authentication
 
 See [D-12 service authentication](d12-service-auth.md) for the additive Ed25519 header and scope matrix. Existing API key, HMAC, event IDs and refund Idempotency-Key remain mandatory where previously required.
+
+### C08 restricted Payment history (D12 candidate, cross-role review required)
+POST /internal/v1/payments/booking-history, Core → Payment, scope payment:booking-history. API key, Ed25519 TTL <=60s, raw-body HMAC +/-300s and authenticated request correlation required. Strict request {bookingIds: UUID[1..100]} unique lowercase; Core derives IDs only after user/cinema authorization and pagination. Response {data:[{bookingId,payment:{status,confirmationStatus}|null}]} in input order, one row per ID. Latest payment order created_at DESC, id DESC; no amounts, provider refs, user identifiers or credentials. Bounded read-only operation; replay inside the freshness window is a new read, no persistent mutation receipt. Restricted runtime fails closed 503 on missing/invalid response or outage, no direct SQL fallback. Legacy unrestricted profile retains existing query until reviewed cutover; no public success DTO changes.
+
+### D11 Auth Notification contract — Role A/D alignment
+- Existing verification DTO unchanged; required UUIDv4 event ID is the header, never a duplicate body property. Registration/Staff uses committed token ID and actual expiry, network outside transaction.
+- `POST /internal/v1/notifications/send-password-reset`, scope `notification:password-reset`: strict `{email,resetToken,expiresAt}`, canonical 32-byte base64url (43 chars), <=1805s remaining; Notification builds /reset-password#token= from trusted FRONTEND_ORIGIN (HTTPS in production, HTTP loopback only in dev). Missing origin returns 503. Adapter `sendPasswordReset({email,token,expiresAt,eventId},{requestId})`.
+- `POST /internal/v1/notifications/send-account-exists`, scope `notification:account-exists`: strict `{email}`. Adapter `sendAccountExistsNotice({email,eventId},{requestId})`. Core owns quota and stable UUID per admitted slot, not email-derived raw identifiers.
+- Same API key + HMAC + Ed25519 + UUID receipt/correlation rules. 202 only SMTP acceptance / exact replay of sent; 409 conflict including retired-key receipts; 503 unknown, never automatic SMTP resend. No plaintext token/OTP in receipt or logs. Receiver/client tested independently; Role A caller remains separate under #158/#163/#167.

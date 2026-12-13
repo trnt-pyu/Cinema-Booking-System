@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { Suspense } from 'react';
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
@@ -28,6 +28,35 @@ import { AdminReportsPage } from './AdminReportsPage.jsx';
 import { routes } from '../../app/router.jsx';
 import { ProtectedRoute } from '../auth/ProtectedRoute.jsx';
 import { PublicLayout } from '../../layouts/PublicLayout.jsx';
+
+const apiOverrides = {
+  getMovies: null,
+  getAdminShowtimes: null,
+};
+
+vi.mock('./admin.api.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getAdminShowtimes: (...args) => (
+      apiOverrides.getAdminShowtimes
+        ? apiOverrides.getAdminShowtimes(...args)
+        : actual.getAdminShowtimes(...args)
+    ),
+  };
+});
+
+vi.mock('../movies/movie.api.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    getMovies: (...args) => (
+      apiOverrides.getMovies
+        ? apiOverrides.getMovies(...args)
+        : actual.getMovies(...args)
+    ),
+  };
+});
 
 function renderWithProviders(ui) {
   const queryClient = new QueryClient({
@@ -57,6 +86,8 @@ function renderDomWithProviders(ui) {
 
 afterEach(() => {
   cleanup();
+  apiOverrides.getMovies = null;
+  apiOverrides.getAdminShowtimes = null;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -407,6 +438,244 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       expect(screen.getByTestId('revenue-date-chart')).toBeTruthy();
       await user.click(screen.getByRole('tab', { name: /Tỷ Lệ Lấp Đầy Theo Suất Chiếu/i }));
       expect(await screen.findByTestId('occupancy-cinema-chart')).toBeTruthy();
+    });
+
+    it('closes AdminMoviesPage delete modal and shows alert on 409 RESOURCE_IN_USE and displays pagination total', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
+        const method = (init.method || 'GET').toUpperCase();
+        if (String(url).includes('/movies/') && method === 'DELETE') {
+          return {
+            ok: false,
+            status: 409,
+            json: async () => ({
+              error: { code: 'RESOURCE_IN_USE', message: 'Phim đã có suất chiếu, không thể xóa.' },
+            }),
+          };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            data: [{
+              id: '11111111-1111-4111-8111-111111111111',
+              title: 'Mai',
+              durationMinutes: 131,
+              status: 'now_showing',
+              format: '2D',
+              rating: 'T18',
+            }],
+            pagination: { page: 1, limit: 50, total: 42, totalPages: 1 },
+          }),
+        };
+      }));
+
+      const user = userEvent.setup();
+      renderDomWithProviders(<AdminMoviesPage />);
+      expect(await screen.findByText('42')).toBeTruthy();
+
+      await user.click(screen.getByRole('button', { name: 'Xóa' }));
+      const confirmDialog = await screen.findByRole('dialog');
+      await user.click(within(confirmDialog).getByRole('button', { name: 'Xóa Phim' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const alert = await screen.findByRole('alert');
+      expect(alert.textContent).toContain('Phim đã có suất chiếu, không thể xóa.');
+    });
+
+    it('renders and saves 0 VND seat prices on AdminPricesPage and renders 0 VND cleanly on AdminShowtimesPage', async () => {
+      const postedPrices = [];
+      vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
+        const target = String(url);
+        const method = (init.method || 'GET').toUpperCase();
+        if (target.endsWith('/prices') && method === 'POST') {
+          const body = JSON.parse(init.body);
+          postedPrices.push(body);
+          return { ok: true, json: async () => ({ data: body }) };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            data: target.includes('status=draft') ? [{
+              id: 'st-free',
+              movieTitle: 'Suất Chiếu Miễn Phí',
+              cinemaName: 'CGV Vincom',
+              roomName: 'Phòng 1',
+              startsAt: '2026-12-20T12:00:00.000Z',
+              endsAt: '2026-12-20T14:00:00.000Z',
+              status: 'draft',
+              prices: [
+                { seatType: 'standard', amountVnd: 0 },
+                { seatType: 'vip', amountVnd: 0 },
+                { seatType: 'couple', amountVnd: 0 },
+              ],
+            }] : [],
+          }),
+        };
+      }));
+
+      const user = userEvent.setup();
+      renderDomWithProviders(<AdminPricesPage />);
+      const row = (await screen.findByText('Suất Chiếu Miễn Phí')).closest('tr');
+      expect(within(row).getAllByText(/^0\s*₫$/)).toHaveLength(3);
+
+      await user.click(within(row).getByRole('button', { name: /Điều Chỉnh Giá/i }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: /Lưu Thay Đổi/i }));
+      await waitFor(() => expect(postedPrices).toHaveLength(3));
+      expect(postedPrices.every((p) => p.amountVnd === 0)).toBe(true);
+
+      cleanup();
+      renderDomWithProviders(<AdminShowtimesPage />);
+      const showtimeRow = (await screen.findByText('Suất Chiếu Miễn Phí')).closest('tr');
+      expect(showtimeRow.textContent).not.toContain('NaN');
+      expect(showtimeRow.textContent).toMatch(/0\s*₫/);
+    });
+
+    it('recovers via Thử lại retry button after API failure on AdminMoviesPage, AdminShowtimesPage, and AdminPricesPage', async () => {
+      const user = userEvent.setup();
+
+      // 1. AdminMoviesPage
+      const getMoviesMock = vi.fn()
+        .mockRejectedValueOnce(new Error('Movies API tạm thời gián đoạn'))
+        .mockResolvedValueOnce({
+          data: [{
+            id: '11111111-1111-4111-8111-111111111111',
+            title: 'Phim Khôi Phục Thành Công',
+            durationMinutes: 120,
+            status: 'now_showing',
+            format: '2D',
+            rating: 'P',
+          }],
+          pagination: { page: 1, limit: 50, total: 1, totalPages: 1 },
+        });
+      apiOverrides.getMovies = getMoviesMock;
+
+      renderDomWithProviders(<AdminMoviesPage />);
+      const moviesAlert = await screen.findByRole('alert');
+      expect(moviesAlert.textContent).toContain('Movies API tạm thời gián đoạn');
+      await user.click(within(moviesAlert).getByRole('button', { name: 'Thử lại' }));
+      expect(await screen.findByText('Phim Khôi Phục Thành Công')).toBeTruthy();
+      expect(getMoviesMock).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      // 2. AdminShowtimesPage
+      cleanup();
+      apiOverrides.getMovies = null;
+      const recoveredShowtime = {
+        id: 'st-recovered',
+        movieTitle: 'Suất Chiếu Khôi Phục',
+        cinemaName: 'CGV Vincom',
+        roomName: 'Phòng 1',
+        startsAt: '2026-12-20T12:00:00.000Z',
+        endsAt: '2026-12-20T14:00:00.000Z',
+        status: 'on_sale',
+        prices: [
+          { seatType: 'standard', amountVnd: 90000 },
+          { seatType: 'vip', amountVnd: 120000 },
+          { seatType: 'couple', amountVnd: 220000 },
+        ],
+      };
+      const getShowtimesForShowtimesPage = vi.fn()
+        .mockRejectedValueOnce(new Error('Showtimes API tạm thời gián đoạn'))
+        .mockResolvedValueOnce([recoveredShowtime]);
+      apiOverrides.getAdminShowtimes = getShowtimesForShowtimesPage;
+
+      renderDomWithProviders(<AdminShowtimesPage />);
+      const showtimesAlert = await screen.findByRole('alert');
+      expect(showtimesAlert.textContent).toContain('Showtimes API tạm thời gián đoạn');
+      await user.click(within(showtimesAlert).getByRole('button', { name: 'Thử lại' }));
+      expect(await screen.findByText('Suất Chiếu Khôi Phục')).toBeTruthy();
+      expect(getShowtimesForShowtimesPage).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).toBeNull();
+
+      // 3. AdminPricesPage
+      cleanup();
+      const getShowtimesForPricesPage = vi.fn()
+        .mockRejectedValueOnce(new Error('Prices API tạm thời gián đoạn'))
+        .mockResolvedValueOnce([recoveredShowtime]);
+      apiOverrides.getAdminShowtimes = getShowtimesForPricesPage;
+
+      renderDomWithProviders(<AdminPricesPage />);
+      const pricesAlert = await screen.findByRole('alert');
+      expect(pricesAlert.textContent).toContain('Prices API tạm thời gián đoạn');
+      await user.click(within(pricesAlert).getByRole('button', { name: 'Thử lại' }));
+      expect(await screen.findByText('Suất Chiếu Khôi Phục')).toBeTruthy();
+      expect(getShowtimesForPricesPage).toHaveBeenCalledTimes(2);
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('rejects empty price inputs on AdminPricesPage and AdminShowtimesPage without calling API or saving 0 VND', async () => {
+      const fetchMock = vi.fn(async (url) => {
+        const target = String(url);
+        if (target.includes('/movies')) {
+          return { ok: true, json: async () => ({ data: [{ id: 'mov-1', title: 'Mai', durationMinutes: 131, format: '2D' }] }) };
+        }
+        if (target.includes('/cinemas')) {
+          return { ok: true, json: async () => ({ data: [{ id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', name: 'CGV Vincom' }] }) };
+        }
+        if (target.includes('/rooms')) {
+          return { ok: true, json: async () => ({ data: [{ id: 'room-01', name: 'Phòng 1', cinemaId: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa' }] }) };
+        }
+        return {
+          ok: true,
+          json: async () => ({
+            data: target.includes('status=on_sale') ? [{
+              id: 'st-price-check',
+              movieTitle: 'Phim Kiểm Tra Giá Trống',
+              cinemaName: 'CGV Vincom',
+              roomName: 'Phòng 1',
+              startsAt: '2026-12-20T12:00:00.000Z',
+              endsAt: '2026-12-20T14:00:00.000Z',
+              status: 'on_sale',
+              prices: [
+                { seatType: 'standard', amountVnd: 90000 },
+                { seatType: 'vip', amountVnd: 120000 },
+                { seatType: 'couple', amountVnd: 220000 },
+              ],
+            }] : [],
+          }),
+        };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const user = userEvent.setup();
+      renderDomWithProviders(<AdminPricesPage />);
+      const row = (await screen.findByText('Phim Kiểm Tra Giá Trống')).closest('tr');
+      await user.click(within(row).getByRole('button', { name: /Điều Chỉnh Giá/i }));
+      const priceDialog = await screen.findByRole('dialog');
+
+      const stdInput = within(priceDialog).getByLabelText(/Giá Ghế Thường/i);
+      await user.clear(stdInput);
+      expect(stdInput.value).toBe('');
+      await user.click(within(priceDialog).getByRole('button', { name: /Lưu Thay Đổi/i }));
+
+      const emptyAlert = await within(priceDialog).findByRole('alert');
+      expect(emptyAlert.textContent).toContain('số nguyên lớn hơn hoặc bằng 0 VND');
+      expect(fetchMock.mock.calls.some(([u, init]) => String(u).endsWith('/prices') && (init?.method || 'GET') === 'POST')).toBe(false);
+
+      // Verify numeric comparison (100000 > 20000 even though "20000" > "100000" lexicographically)
+      await user.type(stdInput, '100000');
+      const vipInput = within(priceDialog).getByLabelText(/Giá Ghế VIP/i);
+      await user.clear(vipInput);
+      await user.type(vipInput, '20000');
+      await user.click(within(priceDialog).getByRole('button', { name: /Lưu Thay Đổi/i }));
+      expect((await within(priceDialog).findByRole('alert')).textContent).toContain('Giá ghế VIP phải lớn hơn hoặc bằng giá ghế thường');
+      expect(fetchMock.mock.calls.some(([u, init]) => String(u).endsWith('/prices') && (init?.method || 'GET') === 'POST')).toBe(false);
+
+      // Also reject empty price input on AdminShowtimesPage create modal
+      cleanup();
+      renderDomWithProviders(<AdminShowtimesPage />);
+      await screen.findByRole('option', { name: 'CGV Vincom' });
+      await user.click(screen.getByRole('button', { name: '+ Tạo Suất Chiếu Mới' }));
+      const showtimeDialog = await screen.findByRole('dialog');
+      await screen.findByRole('option', { name: /Phòng Cinema 01/i });
+      const showtimeStdInput = within(showtimeDialog).getByLabelText('Ghế Standard');
+      await user.clear(showtimeStdInput);
+      expect(showtimeStdInput.value).toBe('');
+      await user.click(within(showtimeDialog).getByRole('button', { name: 'Lưu Suất Chiếu' }));
+
+      expect(showtimeStdInput.getAttribute('aria-invalid')).toBe('true');
+      expect(within(showtimeDialog).getByText(/số nguyên lớn hơn hoặc bằng 0 VND/i)).toBeTruthy();
+      expect(fetchMock.mock.calls.some(([u, init]) => String(u).endsWith('/showtimes') && (init?.method || 'GET') === 'POST')).toBe(false);
     });
   });
 });

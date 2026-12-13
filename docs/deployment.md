@@ -52,6 +52,20 @@ The Compose services construct DATABASE_URL from the DB settings and host db:543
 
 S-02 target architecture retains Core (3000), Payment (3001), Notification (3002), frontend (5173) and PostgreSQL (5432). Future independent services use private networking and reviewed service-discovery/internal authentication configuration; they are not running services in the current Compose file. Do not use fictional service names for current commands or hardcode internal API keys.
 
+### C-10 Notification overlay
+
+Cancellation gửi thông báo chỉ sau khi transaction hủy/refund đã commit. Khi dùng
+`docker-compose.notification.yml`, Core gọi endpoint D11 qua URL nội bộ và dùng cùng
+event ID ổn định của cancellation intent. Lỗi/timeout D11 chỉ chuyển outbox sang
+`unknown`; Booking/Payment/Ticket/Seat đã hoàn tất không bị rollback.
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.notification.yml up --build
+```
+
+Overlay yêu cầu các biến D11 và D12 có trong `.env` local theo
+`.env.example`; không commit private key hoặc secret. Mailpit UI chỉ bind loopback.
+
 From repository root (PowerShell, only in an approved development worktree):
 
 ```powershell

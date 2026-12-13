@@ -1,0 +1,78 @@
+{
+  "scope": "fresh disposable CI database only",
+  "head": "bdf759e6c4fe9ac3252eb5a088851ed0fece4b8c",
+  "c10Compose": {
+    "project": "c10-drain-2956a495",
+    "pass": true,
+    "jointStopMs": 747,
+    "preStopMs": 427,
+    "stoppedRestartMs": 315,
+    "snapshot": {
+      "refundIntentStatus": "completed",
+      "refundOutboxStatus": "completed",
+      "refundReservationStatus": "refunded",
+      "notificationStatus": "sent",
+      "notificationReceiptCount": 3,
+      "cancellationMailCount": 1,
+      "ticketMailCount": {
+        "guest": 1,
+        "customer": 1
+      }
+    }
+  },
+  "checks": [
+    "Fresh cluster, empty public schema, no conflicting roles",
+    "Migrations run as separate non-superuser owner; exhaustive table inventory",
+    "Distinct non-owner runtime logins, no role membership or elevation, 10s timeout",
+    "Effective table and column privileges match ownership matrix",
+    "Actual cross-role SQL denied (42501); history projection works; new tables fail closed",
+    "Cancellation lock denial verified (privilege boundary only; not C10 acceptance)",
+    "Original C06 and C08 assertions executed using restricted runtime pools"
+  ],
+  "suites": [
+    {
+      "name": "C06 Payment/Refund/Recovery",
+      "tests": 21,
+      "pass": 21,
+      "fail": 0,
+      "skipped": 0,
+      "todo": 0,
+      "exit": 0
+    },
+    {
+      "name": "C08 Booking history/IDOR",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "todo": 0,
+      "exit": 0
+    },
+    {
+      "name": "C10 restricted signed Payment/Notification path",
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "todo": 0,
+      "exit": 0
+    }
+  ],
+  "knownBlockers": [
+    {
+      "id": "C10_PAYMENT_ROW_LOCK",
+      "status": "BLOCKED",
+      "expectedSqlstate": "42501",
+      "deploymentBlocked": true
+    }
+  ],
+  "result": "PASS",
+  "migrations": 28,
+  "tables": {
+    "core": 21,
+    "payment": 4,
+    "migration": 2,
+    "sequences": 2
+  },
+  "privilegeAssertions": 1994
+}

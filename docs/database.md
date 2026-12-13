@@ -175,6 +175,10 @@ erDiagram
         string name
         int price_vnd
         string image_url
+        text description "nullable"
+        boolean is_active "default true"
+        timestamp created_at
+        timestamp updated_at
     }
 
     BOOKING_ITEMS {
@@ -269,7 +273,7 @@ Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nh
 
 ### 2.2.1. C-06 internal service boundary
 
-- `payment-service` chỉ đọc/ghi `payments`, `payment_confirmation_outbox` và `payment_refunds`.
+- `payment-service` chỉ đọc/ghi `payments`, `payment_confirmation_outbox`, `payment_refunds`, `payment_cancellation_reservations` và `payment_internal_event_receipts`.
 - Trước khi tạo Payment hoặc trả lịch sử Payment, Payment gọi
   `POST /internal/v1/bookings/:id/payment-access`. Core xác thực API key/HMAC,
   ownership, tổng tiền, trạng thái Booking và hold còn hiệu lực rồi trả DTO
@@ -334,8 +338,20 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
    - Tạo bảng `booking_cancellation_intents` để lưu intent hủy/refund bền vững.
    - Khóa một intent duy nhất theo `booking_id`, gắn với đúng `payment_id` và dùng `refund:<paymentId>` làm refund idempotency key; retry cùng cặp trả cùng shape, payment mismatch bị từ chối.
    - Trạng thái: `refund_pending -> refunded -> completed`; nếu Payment đã `refunded`, reconciliation đồng bộ timestamp từ `payments.refunded_at` và không tạo refund mới.
-   - `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund; đây là terminal, không tự động retry sau khi mở lại check-in. `completed` phải được ghi cùng transaction cập nhật Payment, Booking, Ticket và Seat.
-   - D-07 phải kiểm tra intent sau khi khóa Booking/Ticket. Chỉ `refund_pending` và `refunded` chặn check-in; `failed` và `completed` không chặn.
+   - `failed` chỉ khi Payment Service xác nhận dứt khoát không có refund; đây là terminal, không tự động retry sau khi mở lại check-in. Payment Service xác nhận refund trước; Core ghi `completed` cùng transaction cập nhật Booking, Ticket và Seat.
+**`20261206000100_c10_cancellation_notifications.cjs` và `20261206000200_c10_cancellation_challenge_replay.cjs`:**
+    - Bổ sung durable notification outbox/idempotency cho intent và bind đúng Guest OTP đã tiêu thụ với intent hủy.
+    - `notification_status` cho phép `pending/sent` trước khi migration claim tiếp theo mở thêm `processing/unknown`.
+    - Ban đầu mỗi intent có tối đa một challenge hủy; migration `20261210000200` sau đó cho phép nhiều challenge. Challenge đã dùng chỉ được replay cho chính intent đã bind.
+**`20261207000100_c10_notification_claim.cjs` và `20261207000200_c10_recovery_schedule.cjs`:**
+    - Lưu trạng thái claim `processing/unknown`, attempt và thời điểm reconciliation cho refund/notification.
+    - Không tự động đổi `unknown` thành thành công; caller retry bằng cùng event/idempotency key và đối soát receiver.
+   - D-07 phải kiểm tra intent sau khi khóa Booking/Ticket. `preparing`, `refund_pending` và `refunded` chặn check-in; `failed` và `completed` không chặn.
+
+**`20261210000100`–`20261210000600` (C-10):**
+   - Lưu payload, transport và claim token cho notification recovery; challenge Guest được phép bind nhiều lần vào cùng intent.
+   - Thêm trạng thái `preparing`, reservation Payment có version/fence và số tiền authoritative; tạo `payment_internal_event_receipts` chống replay.
+   - Bỏ FK cross-owner từ intent sang Payment và thêm binding/ownership bất biến cho intent Payment-owned. Các rollback guard từ chối khi dữ liệu chưa được xử lý.
 
 10. **`20261129000100_d07_manual_credential.cjs` (Role D):**
    - Bổ sung `tickets.manual_code_hash` với kiểu `VARCHAR(64)`, cho phép `NULL` và có ràng buộc `UNIQUE`.
@@ -347,6 +363,10 @@ Các migration này đã được nạp trên môi trường Foundation, **tuy�
 
 11. **`20261129000200_a07_authorization_version.cjs` (Role A):**
    - Bổ sung `users.authorization_version` (`integer`, `NOT NULL`, mặc định 0). Giá trị tăng mỗi khi role thay đổi để vô hiệu hóa access token đã cấp; xem `docs/a07-auth-version-migration.md`.
+
+12. **`20261206000200_b10_product_catalog_fields.cjs` (Role B / B-10, `#119`):**
+   - Bổ sung các cột cấu hình danh mục cho bảng `products`: `description` (`TEXT`, nullable), `is_active` (`BOOLEAN`, `NOT NULL`, mặc định `true`), `created_at` và `updated_at` (`TIMESTAMPTZ`, mặc định `NOW()`).
+   - Phối hợp quyền sở hữu với Role C: Admin quản trị danh mục combo qua `/api/v1/admin/products`; `GET /api/v1/products` và bước Checkout (`BookingRepository.calculateLockedTotals`) chỉ đọc combo `is_active = true`; cập nhật giá combo không làm thay đổi price snapshot đã lưu trong `booking_items.unit_price_vnd`; xóa combo đã phát sinh đơn bị chặn bằng `409 RESOURCE_IN_USE`.
 
 ---
 
