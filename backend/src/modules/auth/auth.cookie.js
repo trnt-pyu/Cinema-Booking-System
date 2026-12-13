@@ -35,16 +35,22 @@ export function clearRefreshCookie(res) {
   res.clearCookie(COOKIE_NAME, cookieOptions());
 }
 
-// Mounted on the auth router; unsigned only (no secret), so a `j:` JSON cookie is never trusted as a token.
-export const parseCookies = cookieParser();
+// Parse only the refresh credential after Origin validation, not every Auth request.
+// Unsigned only (no cookie signing secret); a JSON cookie is never trusted as a token.
+const parseCookies = cookieParser();
 
 // cookie-parser keeps the FIRST duplicate and leaves a malformed %-sequence undecoded, and a refresh token must be neither:
 // the raw header is checked for exactly one cinema_refresh pair and a decodable value, then the parsed value is used.
 export function readRefreshCookie(req) {
+  // Defense in depth: direct callers must not read cookie credentials without
+  // the same exact Origin policy. Production never accepts a non-HTTPS origin.
+  const trusted = frontendOrigin();
+  if (!trusted || (process.env.NODE_ENV === 'production' && !trusted.startsWith('https://'))
+    || req.headers.origin !== trusted) return undefined;
   const pairs = (req.headers.cookie || '').split(';').map((part) => part.trim()).filter((part) => part.startsWith(`${COOKIE_NAME}=`));
   if (pairs.length !== 1) return undefined;
   try { decodeURIComponent(pairs[0].slice(COOKIE_NAME.length + 1)); } catch { return undefined; }
-  if (!req.cookies) parseCookies(req, undefined, () => {}); // callers outside the router still go through cookie-parser
+  if (!req.cookies) parseCookies(req, undefined, () => {});
   const value = req.cookies?.[COOKIE_NAME];
   return typeof value === 'string' ? value : undefined;
 }

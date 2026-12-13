@@ -396,3 +396,64 @@ test('two overlapping replacements of an existing unverified account both known-
   assert.equal(kept.role, 'manager');
   assert.equal(kept.password_hash, changedHash, 'the Admin-updated account was not rolled back');
 });
+
+
+// D12-owned caller wiring regression, in the same restricted Core database suite.
+// No direct helper call: exercise the real Auth service + signed client outcome.
+test('overlapping privileged resends both known-fail: original code only, quota preserved, both settlement orders', async () => {
+  const service = app.locals.authService;
+  for (const order of ['A-first','B-first']) {
+    calls.length = 0;
+    behaviour = () => ({ status: 202 });
+    const email = address();
+    const [user] = await db('users').insert({ email, password_hash: 'fixture-hash', role: 'staff', email_verified: false }).returning('id');
+    assert.equal((await service.resendStaffVerification({ userId: user.id })).accepted, true);
+    const original = calls[0].eventId;
+    calls.length = 0;
+    const a = gated(), b = gated();
+    nthBehaviour({ status: 400, gate: a.gate }, { status: 400, gate: b.gate });
+    const first = service.resendStaffVerification({ userId: user.id });
+    await until(() => calls.length === 1);
+    const second = service.resendStaffVerification({ userId: user.id });
+    await until(() => calls.length === 2);
+    try {
+      if (order === 'A-first') { a.release(); assert.equal((await first).error, 'NOTIFICATION_UNAVAILABLE'); b.release(); }
+      else { b.release(); assert.equal((await second).error, 'NOTIFICATION_UNAVAILABLE'); a.release(); }
+      const results = await Promise.all([first,second]);
+      assert.ok(results.every(result => result.error === 'NOTIFICATION_UNAVAILABLE' && result.unconfirmed === false));
+      assert.deepEqual((await liveTokens(user.id)).map(row => row.id), [original]);
+      assert.equal((await db('email_verification_tokens').where({ user_id:user.id })).length, 3);
+      assert.deepEqual(await service.resendStaffVerification({ userId:user.id }), {error:'RATE_LIMITED'});
+    } finally { a.release(); b.release(); await Promise.allSettled([first,second]); await service.drain(); }
+  }
+});
+
+test('customer replacement does not restore the pre-Admin identity across a failed predecessor', async () => {
+  const service = app.locals.authService;
+  const email = address();
+  behaviour = () => ({ status: 202 });
+  await service.register({ email, password:'Original1Password-a16' });
+  const user = await db('users').where({email}).first('id','password_hash');
+  calls.length = 0;
+  const a = gated(), b = gated();
+  nthBehaviour({status:400,gate:a.gate},{status:400,gate:b.gate});
+  const first = service.register({email,password:'ReplaceA1Password-a16'});
+  await until(() => calls.length === 1);
+  const hashA = await hashOfUser(email);
+  // Admin changes identity between the two issuances. The second replacement
+  // may restore the immediate hash but may not traverse the first snapshot.
+  const updatedAt = new Date(Date.now()+1000);
+  await db('users').where({id:user.id}).update({authorization_version:1,updated_at:updatedAt});
+  const second = service.register({email,password:'ReplaceB1Password-a16'});
+  await until(() => calls.length === 2);
+  try {
+    a.release(); await first;
+    b.release(); await second;
+    const state = await db('users').where({id:user.id}).first('password_hash','authorization_version','updated_at');
+    assert.equal(state.password_hash,hashA);
+    assert.notEqual(state.password_hash,user.password_hash);
+    assert.equal(state.authorization_version,1);
+    assert.equal(state.updated_at.getTime(),updatedAt.getTime());
+    assert.equal((await liveTokens(user.id)).length,0);
+  } finally {a.release();b.release();await Promise.allSettled([first,second]);await service.drain();}
+});

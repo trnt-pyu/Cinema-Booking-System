@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { parseCookies, requireTrustedOrigin } from './auth.cookie.js';
+import { requireTrustedOrigin } from './auth.cookie.js';
 import { createAuthController } from './auth.controller.js';
 import { createAuthService } from './auth.service.js';
 import { logger, safeErrorMetadata } from '../../config/security-logger.js';
@@ -8,7 +8,6 @@ import { createAccountExistsNoticeSender, createPasswordResetSender, createVerif
 
 export const authRouter = Router();
 authRouter.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-authRouter.use(parseCookies);
 
 // Opt-in Notification REST (D11): all three Auth mails go through the signed receiver, and a failed REST call is never
 // retried over SMTP. Without it the legacy SMTP senders stay as before.

@@ -1,5 +1,7 @@
 # D12 Phase 3 — role isolation candidate and integrated acceptance register (#122)
 
+> **Current status:** see [A16/D11/D12 integrated acceptance register](d11-d12-final-integration.md). The dated baseline and earlier pending items below are historical; use the current register and exact-HEAD checks for final review.
+
 Original ownership baseline `52cf69519e317901a4908808aced493c6750427b`; synchronized main `1306b8acbb47d5ec4f544ae4708b597e0823bda8` (includes #151). Scope: prove a restricted PostgreSQL runtime profile without touching existing databases, deployed services, business contracts or other role branches. This is **not** completed integrated Phase 3 or production role rollout.
 
 ## Ownership decision (review required)

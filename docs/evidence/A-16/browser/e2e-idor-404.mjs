@@ -18,7 +18,11 @@ const missing = randomUUID();
 const call = async (method, base, path, token, body) => {
   const r = await fetch(`${base}${path}`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'Idempotency-Key': randomUUID() }, ...(body ? { body: JSON.stringify(body) } : {}) });
   let j = {}; try { j = await r.json(); } catch { /* empty */ }
-  return `${r.status} ${j.error?.code ?? (r.ok ? 'ok' : '')}`;
+  // Admit fixed outcomes only; never log a raw response, bearer value or error text.
+  if (r.status === 404 && j.error?.code === 'BOOKING_NOT_FOUND') return '404 BOOKING_NOT_FOUND';
+  if (r.status === 401 && j.error?.code === 'UNAUTHORIZED') return '401 UNAUTHORIZED';
+  if (r.status === 200 && r.ok) return '200 ok';
+  return 'UNEXPECTED_RESPONSE';
 };
 const CORE = 'http://127.0.0.1:3010'; const PAY = 'http://127.0.0.1:3011';
 const cases = [
@@ -35,7 +39,7 @@ for (const [name, run] of cases) {
 const ownRead = await call('GET', PAY, `/api/v1/payments/${booking.id}`, owner);
 check('control: the owner still reads their own payment (200)', ownRead.startsWith('200'), ownRead);
 const noAuth = await call('GET', PAY, `/api/v1/payments/${booking.id}`, 'invalid.token.value');
-check('control: an invalid token is still 401, not 404', noAuth.startsWith('401'), noAuth);
+check('control: an invalid token is still 401, not 404', noAuth === '401 UNAUTHORIZED');
 const state = await db('bookings').where({ id: booking.id }).first('status');
 check('the foreign attempts changed nothing (booking still confirmed)', state.status === 'confirmed', state.status);
 await db.destroy();

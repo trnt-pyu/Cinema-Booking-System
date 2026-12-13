@@ -8,8 +8,8 @@ import { createAuthDatabase } from './helpers/auth-database.js';
 const path = '/api/v1/tickets/check-in';
 const staffA = '11111111-1111-4111-8111-aaaaaaaaaaaa';
 const staffB = '11111111-1111-4111-8111-bbbbbbbbbbbb';
-function appWith(checkin) {
-  const app = createApp({ database: createAuthDatabase(), securityOptions: { checkin } });
+function appWith(checkin, checkinIngress) {
+  const app = createApp({ database: createAuthDatabase(), securityOptions: { checkin, checkinIngress } });
   app.locals.jwtSecret = TEST_JWT_SECRET;
   return app;
 }
@@ -64,5 +64,19 @@ describe('check-in per-account quota', () => {
     expect((await scan(app, bearer({ role: 'staff', userId: staffA }))).status).toBe(400);
     expect((await scan(app, bearer({ role: 'staff', userId: staffB }))).status).toBe(503);
     expect((await scan(app, bearer({ role: 'staff', userId: staffA }))).status).toBe(400);
+  });
+});
+
+describe('protected ticket route ingress', () => {
+  it('limits requests before authentication across all three protected routes without touching lookup', async () => {
+    const app = appWith({}, { limit: 2, windowMs: 60_000 });
+    expect((await request(app).post(path).send({})).status).toBe(401);
+    expect((await request(app).get('/api/v1/check-in/showtimes')).status).toBe(401);
+    const blocked = await request(app).get('/api/v1/showtimes/11111111-1111-4111-8111-111111111111/attendees');
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe('RATE_LIMITED');
+    expect(blocked.headers['cache-control']).toBe('no-store');
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThanOrEqual(1);
+    expect((await request(app).get('/api/v1/tickets/lookup')).status).toBe(410);
   });
 });

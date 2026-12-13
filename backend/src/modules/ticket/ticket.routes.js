@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { createRateLimiter } from '../../middleware/api-hardening.js';
 import { checkinAuth, checkinHandler, attendeesHandler, checkinShowtimesHandler } from './ticket.checkin.controller.js';
 import { requestTicketLookup, verifyTicketLookup } from './ticket.lookup.controller.js';
@@ -8,8 +9,19 @@ import { requestTicketLookup, verifyTicketLookup } from './ticket.lookup.control
 // never touches ticket state). It is not combined with the IP: changing IP must not reset an account's quota, and Staff of
 // one cinema do not share it. 120/min is a proposed default pending Role C's burst/shared-NAT QA. Per process and bounded;
 // a shared store belongs to D12/D13.
-export function createTicketRouter({ checkin = {} } = {}) {
+export function createTicketRouter({ checkin = {}, ingress = {} } = {}) {
   const ticketRouter = Router();
+  // Protect independently mounted routes before authentication/DB work. Core's
+  // bounded per-IP edge guard still runs first; retain the account quota and 503 capacity handling.
+  const protectedIngress = rateLimit({
+    limit: ingress.limit ?? 600, windowMs: ingress.windowMs ?? 60_000,
+    standardHeaders: false, legacyHeaders: false,
+    handler: (req, res) => {
+      res.set('Cache-Control', 'no-store');
+      res.set('Retry-After', String(Math.max(1, Math.ceil((req.rateLimit.resetTime.getTime() - Date.now()) / 1000))));
+      return res.status(429).json({ error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu, vui lòng thử lại sau.', details: null } });
+    },
+  });
   const checkinAccountLimit = createRateLimiter({ limit: 120, windowMs: 60_000, ...checkin, key: (req) => `user:${req.user.userId}` });
 
   // D-06: Secure two-step, email OTP verified lookup. Do not disclose tickets via GET.
@@ -20,8 +32,8 @@ export function createTicketRouter({ checkin = {} } = {}) {
   }));
 
   // D-07: authenticated, live cinema-scoped check-in and audience listing.
-  ticketRouter.post('/tickets/check-in', ...checkinAuth, checkinAccountLimit, checkinHandler);
-  ticketRouter.get('/showtimes/:id/attendees', ...checkinAuth, attendeesHandler);
-  ticketRouter.get('/check-in/showtimes', ...checkinAuth, checkinShowtimesHandler);
+  ticketRouter.post('/tickets/check-in', protectedIngress, ...checkinAuth, checkinAccountLimit, checkinHandler);
+  ticketRouter.get('/showtimes/:id/attendees', protectedIngress, ...checkinAuth, attendeesHandler);
+  ticketRouter.get('/check-in/showtimes', protectedIngress, ...checkinAuth, checkinShowtimesHandler);
   return ticketRouter;
 }

@@ -1,5 +1,7 @@
 # D11/D12 independent acceptance and manual handover
 
+> **Current status:** see [A16/D11/D12 integrated acceptance register](d11-d12-final-integration.md). The dated baseline and earlier pending items below are historical; use the current register and exact-HEAD checks for final review.
+
 Baseline main e363473, previous candidate 15432cd. Scope: #121/#122; keep #133, #143, #163, #158, #160 and #42 ownership boundaries. Status in this document describes implementation/evidence required, not automatic acceptance of a later HEAD.
 
 ## Logical restore QA

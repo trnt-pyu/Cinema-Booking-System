@@ -115,7 +115,7 @@ export function createApp({ database, helmetOptions, logger = defaultLogger, sec
   api.use(captureRouterErrors(showtimeRouter, '/api/v1'));
   api.use(captureRouterErrors(createCancellationRouter(securityOptions.cancellation), '/api/v1'));
   api.use(captureRouterErrors(bookingRouter, '/api/v1'));
-  api.use(captureRouterErrors(createTicketRouter({ checkin: securityOptions.checkin }), '/api/v1'));
+  api.use(captureRouterErrors(createTicketRouter({ checkin: securityOptions.checkin, ingress: securityOptions.checkinIngress }), '/api/v1'));
   api.use(captureRouterErrors(reportRouter, '/api/v1'));
   api.use(captureRouterErrors(productRouter, '/api/v1'));
   app.use('/api/v1', api);

@@ -1,24 +1,69 @@
-// Scratch fault injector for the #117 refund_pending browser evidence (not committed to the repo).
-// Core -> :3012 -> Payment :3011. While the file `proxy.mode` holds "drop", refund requests are cut at
-// connection level BEFORE reaching Payment (outcome unknown to Core). Everything else is forwarded.
+// Local fault injector for #117 browser evidence, never a production proxy.
+// Core -> :3012 -> Payment :3011; drop refund before Payment receives it.
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
 const MODE_FILE = new URL('./proxy.mode', import.meta.url);
 const mode = () => { try { return readFileSync(MODE_FILE, 'utf8').trim(); } catch { return 'pass'; } };
-const log = [];
-http.createServer((req, res) => {
-  if (req.url === '/__log') { res.end(JSON.stringify(log)); return; }
-  const isRefund = /refund/i.test(req.url);
-  if (isRefund && mode() === 'drop') {
-    log.push({ t: Date.now(), url: req.url, action: 'dropped' });
-    req.socket.destroy();
-    return;
-  }
-  if (isRefund) log.push({ t: Date.now(), url: req.url, action: 'forwarded' });
-  const upstream = http.request({ host: '127.0.0.1', port: 3011, path: req.url, method: req.method, headers: req.headers }, (up) => {
-    res.writeHead(up.statusCode, up.headers);
-    up.pipe(res);
+const routes = new Set([
+  '/internal/v1/payments/cancellation-reservations',
+  '/internal/v1/payments/cancellation-refunds',
+  '/internal/v1/payments/refund',
+  '/internal/v1/payments/booking-history',
+]);
+const refundRoutes = new Set(['/internal/v1/payments/cancellation-refunds', '/internal/v1/payments/refund']);
+const jsonHeaders = { 'Content-Type': 'application/json; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
+
+export function createRefundFaultProxy({ upstreamPort = 3011, readMode = mode } = {}) {
+  const log = [];
+  const record = (action) => {
+    if (log.length >= 1000) log.shift();
+    log.push({ action });
+  };
+  return http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'GET' && req.url === '/__log') {
+      res.end(JSON.stringify(log));
+      return;
+    }
+    if (req.method !== 'POST' || !routes.has(req.url)) {
+      res.statusCode = 404;
+      res.end('{"error":"NOT_FOUND"}');
+      return;
+    }
+    const isRefund = refundRoutes.has(req.url);
+    if (isRefund && readMode() === 'drop') {
+      record('dropped');
+      req.socket.destroy();
+      return;
+    }
+    if (isRefund) record('forwarded');
+    const upstream = http.request({ host: '127.0.0.1', port: upstreamPort, path: req.url, method: 'POST', headers: req.headers }, (up) => {
+      // Payment internal APIs are JSON-only. Never relay HTML, arbitrary upstream
+      // response headers, redirects or cookies through this local test endpoint.
+      if (!/^application\/json(?:\s*;|$)/i.test(up.headers['content-type'] || '') || (up.statusCode >= 300 && up.statusCode < 400)) {
+        up.resume();
+        res.statusCode = 502;
+        res.end('{"error":"INVALID_UPSTREAM"}');
+        return;
+      }
+      res.writeHead(up.statusCode, jsonHeaders);
+      up.on('error', () => res.destroy());
+      up.pipe(res);
+    });
+    upstream.setTimeout(15_000, () => upstream.destroy());
+    upstream.on('error', () => {
+      if (res.headersSent) res.destroy();
+      else { res.statusCode = 502; res.end('{"error":"UPSTREAM_UNAVAILABLE"}'); }
+    });
+    req.on('aborted', () => upstream.destroy());
+    req.pipe(upstream);
   });
-  upstream.on('error', () => { res.statusCode = 502; res.end(); });
-  req.pipe(upstream);
-}).listen(3012, '127.0.0.1');
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  createRefundFaultProxy().listen(3012, '127.0.0.1');
+}
