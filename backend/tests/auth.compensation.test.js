@@ -53,13 +53,8 @@ describe('verification delivery compensation', () => {
       first.reject(failure()); await expect(a).resolves.toEqual({ accepted: true });
     }
     expect(state.users).toHaveLength(1);
-    if (order === 'A then B') {
-      expect(state.users[0].password_hash).toMatch(/^scrypt\$/);
-      expect(state.tokens.map(({ id, used }) => ({ id, used }))).toEqual([{ id: 'old', used: true }, { id: 'token-1', used: true }]);
-    } else {
-      expect(state.users[0].password_hash).toBe('original-hash');
-      expect(state.tokens.map(({ id, used }) => ({ id, used }))).toEqual([{ id: 'old', used: false }]);
-    }
+    expect(state.users[0].password_hash).toBe('original-hash');
+    expect(state.tokens.map(({ id, used }) => ({ id, used }))).toEqual([{ id: 'old', used: false }]);
   });
 
   it('keeps the fresh account if another live code remains after both failures', async () => {

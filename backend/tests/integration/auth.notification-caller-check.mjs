@@ -341,3 +341,58 @@ test('privileged resend: a known failure gives back a still-valid old code, keep
   assert.deepEqual(live.map((token) => token.id), [calls.at(-1).eventId], 'unconfirmed: the possibly-delivered new code stays live, the old one stays retired');
   assert.notEqual(live[0].id, old);
 });
+
+test('two overlapping replacements of an existing unverified account both known-fail: the original password and delivered code come back in every settlement order, and an Admin update in between is not overwritten', async () => {
+  for (const order of ['A-first', 'B-first']) {
+    calls.length = 0;
+    behaviour = () => ({ status: 202 });
+    const email = address();
+    await request(app).post('/api/v1/auth/register').send({ email, password: 'Original1Password-a16' });
+    const original = await db('users').where({ email }).first('id', 'password_hash');
+    const originalCode = calls[0].eventId;
+    calls.length = 0;
+
+    const gates = [gated(), gated(), gated()];
+    nthBehaviour(...gates.map((g) => ({ status: 400, gate: g.gate })));
+    const count = 2; // the per-email quota (3 codes per 15 min, original included) allows no deeper chain
+    const pending = [];
+    for (let i = 0; i < count; i += 1) {
+      pending.push(request(app).post('/api/v1/auth/register').send({ email, password: `Replace${i}Password-a16` }).then((response) => response));
+      await until(() => calls.length === i + 1);
+    }
+    const sequence = order === 'A-first' ? [0, 1] : [1, 0];
+    for (const index of sequence) {
+      gates[index].release();
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    for (const response of await Promise.all(pending)) assert.equal(response.status, 202);
+    await app.locals.authService.drain();
+    const after = await db('users').where({ email }).first('id', 'password_hash');
+    assert.equal(after.password_hash, original.password_hash, `${order}: original password restored`);
+    assert.deepEqual((await liveTokens(original.id)).map((token) => token.id), [originalCode], `${order}: only the delivered original code is live`);
+    assert.equal((await db('email_verification_tokens').where({ user_id: original.id })).length, 1, `${order}: never-sent codes are gone`);
+  }
+
+  // An Admin update between the two failures is theirs: nothing is rolled back over it.
+  calls.length = 0;
+  behaviour = () => ({ status: 202 });
+  const email = address();
+  await request(app).post('/api/v1/auth/register').send({ email, password: 'Original1Password-a16' });
+  calls.length = 0;
+  const gates = [gated(), gated()];
+  nthBehaviour(...gates.map((g) => ({ status: 400, gate: g.gate })));
+  const first = request(app).post('/api/v1/auth/register').send({ email, password: 'ReplaceA1Password-a16' }).then((response) => response);
+  await until(() => calls.length === 1);
+  const second = request(app).post('/api/v1/auth/register').send({ email, password: 'ReplaceB1Password-a16' }).then((response) => response);
+  await until(() => calls.length === 2);
+  gates[0].release();
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  await db('users').where({ email }).update({ role: 'manager', authorization_version: db.raw('authorization_version + 1'), updated_at: new Date(Date.now() + 5) });
+  const changedHash = await hashOfUser(email);
+  gates[1].release();
+  await Promise.all([first, second]);
+  await app.locals.authService.drain();
+  const kept = await db('users').where({ email }).first('role', 'password_hash');
+  assert.equal(kept.role, 'manager');
+  assert.equal(kept.password_hash, changedHash, 'the Admin-updated account was not rolled back');
+});

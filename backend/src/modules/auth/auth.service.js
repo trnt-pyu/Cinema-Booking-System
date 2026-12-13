@@ -183,7 +183,7 @@ export function createAuthService(database, options = {}) {
   function markUnsent(delivery) {
     const now = Date.now();
     for (const [id, entry] of knownUnsent) if (entry.expiresAt <= now) knownUnsent.delete(id);
-    knownUnsent.set(delivery.tokenId, { fresh: Boolean(delivery.fresh), passwordHash: delivery.passwordHash, expiresAt: delivery.expiresAt.getTime() });
+    knownUnsent.set(delivery.tokenId, { fresh: Boolean(delivery.fresh), passwordHash: delivery.passwordHash, restore: delivery.restore, expiresAt: delivery.expiresAt.getTime() });
   }
 
   // Compensation acts only while the account is still exactly what this request left: an Admin update (role, authorization
@@ -197,10 +197,11 @@ export function createAuthService(database, options = {}) {
   // #110: an outage that is known to have sent nothing must leave an existing unverified account exactly as it was. Under the
   // user lock, only while this code is still the newest live one and the account unchanged since the replacement: put back the
   // previous password hash (compare-and-set) and the retired codes that were really delivered, and remove the never-sent code.
-  // A retired code that was itself a known non-delivery is NOT restored; if nothing deliverable is left and only an unsent fresh
-  // registration is behind the account, the account goes too.
+  // The result must not depend on which of two overlapping replacements fails first: if the state we would restore is itself the
+  // product of an earlier replacement that is already a known non-delivery (A failed first and found itself superseded), keep
+  // walking back through it to the state before it, so A-then-B and B-then-A both end at the original account and its delivered code.
   async function undoExistingAccountReplacement(delivery) {
-    const { newPasswordHash, previousPasswordHash, previousUpdatedAt, retiredTokenIds } = delivery.restore;
+    const { newPasswordHash } = delivery.restore;
     await database.transaction(async (trx) => {
       const user = await trx('users').where({ id: delivery.userId }).forUpdate().first(...COMPENSATION_COLUMNS);
       if (!user) return;
@@ -210,8 +211,23 @@ export function createAuthService(database, options = {}) {
         await voidOwnCode(trx, delivery);
         return;
       }
+      let { previousPasswordHash, previousUpdatedAt, retiredTokenIds } = delivery.restore;
+      const neverSent = [delivery.tokenId];
+      for (let walked = true; walked;) {
+        walked = false;
+        for (const id of retiredTokenIds) {
+          const earlier = knownUnsent.get(id)?.restore;
+          if (earlier && earlier.newPasswordHash === previousPasswordHash) {
+            ({ previousPasswordHash, previousUpdatedAt } = earlier);
+            retiredTokenIds = [...retiredTokenIds.filter((other) => other !== id), ...earlier.retiredTokenIds];
+            neverSent.push(id);
+            walked = true;
+            break;
+          }
+        }
+      }
       await trx('users').where({ id: user.id }).update({ password_hash: previousPasswordHash, updated_at: previousUpdatedAt });
-      await trx('email_verification_tokens').where({ id: delivery.tokenId }).delete();
+      await trx('email_verification_tokens').whereIn('id', neverSent).delete();
       const reusable = retiredTokenIds.filter((id) => !knownUnsent.has(id));
       if (reusable.length) {
         await trx('email_verification_tokens').whereIn('id', reusable).update({ used: false });
