@@ -3,8 +3,8 @@
 // Zero direct SQL writes across Payment/Notification ownership; zero secrets/tokens logged.
 
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -48,26 +48,53 @@ function defaultStateFilePath(coreBaseUrl, runTag) {
   return join(tmpdir(), `b12-tx-checkpoint-${key}.json`);
 }
 
-function loadTxCheckpoint(statePath, runTag) {
-  try {
-    if (!statePath || !existsSync(statePath)) return { runTag, items: {} };
-    const parsed = JSON.parse(readFileSync(statePath, 'utf8'));
-    if (parsed && parsed.runTag === runTag && parsed.items && typeof parsed.items === 'object') {
-      return parsed;
-    }
-  } catch {
-    // Ignore corrupt temp checkpoint and fall back to server-side idempotency lookup
-  }
-  return { runTag, items: {} };
+export function computeBookingPayloadDigest({
+  showtimeId,
+  seatIds = [],
+  combos = [],
+  actor,
+  guestFullName = null,
+} = {}) {
+  const canonical = {
+    showtimeId: String(showtimeId || ''),
+    seatIds: [...seatIds].map(String).sort(),
+    combos: [...combos]
+      .map((c) => ({ productId: String(c.productId || ''), quantity: Number(c.quantity || 0) }))
+      .sort((a, b) => a.productId.localeCompare(b.productId)),
+    actor: String(actor || ''),
+    guestFullName: guestFullName ? String(guestFullName) : null,
+  };
+  return createHash('sha256').update(JSON.stringify(canonical), 'utf8').digest('hex');
 }
 
-function saveTxCheckpoint(statePath, state) {
-  if (!statePath) return;
+export function loadTxCheckpoint(statePath, runTag) {
+  if (!statePath || !existsSync(statePath)) return { runTag, items: {} };
+  let parsed;
   try {
-    mkdirSync(dirname(statePath), { recursive: true });
-    writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8');
+    parsed = JSON.parse(readFileSync(statePath, 'utf8'));
   } catch {
-    // Non-fatal in read-only scratch contexts
+    throw safeCliError(
+      `Corrupted transaction checkpoint at ${statePath}; restore or repair the checkpoint before retrying runTag ${runTag}`,
+    );
+  }
+  if (!parsed || parsed.runTag !== runTag || !parsed.items || typeof parsed.items !== 'object' || Array.isArray(parsed.items)) {
+    throw safeCliError(
+      `Invalid or mismatched transaction checkpoint runTag at ${statePath} (expected ${runTag}); restore checkpoint before retrying`,
+    );
+  }
+  return parsed;
+}
+
+export function saveTxCheckpoint(statePath, state) {
+  if (!statePath) return;
+  mkdirSync(dirname(statePath), { recursive: true });
+  const tmpPath = `${statePath}.tmp-${process.pid}-${randomUUID()}`;
+  try {
+    writeFileSync(tmpPath, JSON.stringify(state, null, 2), { encoding: 'utf8', flush: true });
+    renameSync(tmpPath, statePath);
+  } catch (err) {
+    try { rmSync(tmpPath, { force: true }); } catch { /* ignore cleanup error */ }
+    throw err;
   }
 }
 
@@ -356,20 +383,49 @@ async function listAllAdminBookings(coreBaseUrl, adminToken, { cinemaId = null, 
   return rows;
 }
 
-async function listAllCustomerBookings(coreBaseUrl, customerToken) {
-  const rows = [];
-  for (let page = 1; ; page += 1) {
-    const qs = new URLSearchParams({ limit: '100', page: String(page) });
-    const res = await apiJson(`${coreBaseUrl}/api/v1/bookings/me?${qs.toString()}`, {
-      headers: { Authorization: `Bearer ${customerToken}` },
-    });
-    assert.equal(res.status, 200, 'Failed to list customer bookings');
-    const batch = res.body?.data || [];
-    rows.push(...batch);
-    const totalPages = Number(res.body?.pagination?.totalPages || 1);
-    if (!res.body?.pagination || page >= totalPages || batch.length === 0) break;
+async function verifyCheckedInPersisted({
+  coreBaseUrl,
+  staffToken,
+  customerToken,
+  item,
+  existing,
+  targetLabels,
+}) {
+  let expectedUsedCount = 1;
+  if (item.actor === 'customer' && customerToken && existing?.referenceCode) {
+    const detail = await apiJson(
+      `${coreBaseUrl}/api/v1/bookings/${encodeURIComponent(existing.referenceCode)}`,
+      { headers: { Authorization: `Bearer ${customerToken}` } },
+    );
+    assert.equal(detail.status, 200, `Failed to verify customer booking ${existing.referenceCode} ticket status`);
+    const b = detail.body?.data;
+    assert.equal(b?.bookingId, existing.bookingId, `Checked-in ticket verification bookingId mismatch for ${item.key}`);
+    const usedCount = Number(b?.tickets?.byStatus?.used ?? 0);
+    assert.ok(usedCount >= 1, `Expected persisted used ticket count >= 1 for ${item.key}`);
+    expectedUsedCount = usedCount;
   }
-  return rows;
+
+  const labelSet = new Set(targetLabels);
+  let matchedSeatsUsed = 0;
+  for (let page = 1; ; page += 1) {
+    const res = await apiJson(`${coreBaseUrl}/api/v1/showtimes/${item.showtime.id}/attendees?page=${page}&limit=100`, {
+      headers: { Authorization: `Bearer ${staffToken}` },
+    });
+    assert.equal(res.status, 200, `Failed to verify attendees check-in status for ${item.key}`);
+    const rows = res.body?.data || [];
+    for (const row of rows) {
+      const lbl = row.seatLabel || `${row.rowLabel ?? ''}${row.seatNumber ?? ''}`;
+      if (labelSet.has(lbl) && row.status === 'used') {
+        matchedSeatsUsed += 1;
+      }
+    }
+    const totalPages = Number(res.body?.pagination?.totalPages || 1);
+    if (!res.body?.pagination || page >= totalPages || rows.length === 0) break;
+  }
+  assert.ok(
+    matchedSeatsUsed >= expectedUsedCount,
+    `Expected >= ${expectedUsedCount} persisted 'used' attendee rows for ${item.key}, got ${matchedSeatsUsed}`,
+  );
 }
 
 export async function findExistingBookingForRetry({
@@ -380,10 +436,33 @@ export async function findExistingBookingForRetry({
   item,
   targetLabels,
   expectedComboName = null,
+  checkpointEntry = null,
+  expectedIdempotencyKey = null,
+  expectedPayloadDigest = null,
 }) {
   const expectedKey = [...targetLabels].sort().join(',');
 
   if (item.actor === 'guest') {
+    if (checkpointEntry?.bookingId && checkpointEntry?.referenceCode) {
+      if (
+        checkpointEntry.runTag && checkpointEntry.runTag !== runTag
+        || (expectedIdempotencyKey && checkpointEntry.idempotencyKey !== expectedIdempotencyKey)
+        || (expectedPayloadDigest && checkpointEntry.payloadDigest && checkpointEntry.payloadDigest !== expectedPayloadDigest)
+      ) {
+        throw safeCliError(`Checkpoint mismatch for guest booking ${item.key} (runTag ${runTag}); refusing unsafe retry`);
+      }
+      const rows = await listAllAdminBookings(coreBaseUrl, adminToken, {
+        cinemaId: item.showtime.cinemaId,
+        query: checkpointEntry.referenceCode,
+      });
+      const exact = rows.find((b) => (
+        b.bookingId === checkpointEntry.bookingId
+        && b.referenceCode === checkpointEntry.referenceCode
+        && b.showtime?.showtimeId === item.showtime.id
+      ));
+      if (exact) return exact;
+    }
+
     const guest = buildRunTagGuestIdentity(runTag, item.key);
     const bookings = await listAllAdminBookings(coreBaseUrl, adminToken, {
       cinemaId: item.showtime.cinemaId,
@@ -401,24 +480,48 @@ export async function findExistingBookingForRetry({
     }) || null;
   }
 
-  // Customer retry: scope strictly to authenticated customer's own booking history, never other accounts
-  const bookings = await listAllCustomerBookings(coreBaseUrl, customerToken);
-  const expectedStatuses = item.outcome === 'failed'
-    ? new Set(['cancelled'])
-    : item.postAction === 'cancel'
-      ? new Set(['confirmed', 'cancelled'])
-      : new Set(['confirmed']);
+  // Customer retry: FAIL CLOSED (B12-05). Never match by tuple on /bookings/me without a verified checkpoint
+  // binding exact runTag, idempotencyKey, payloadDigest, bookingId, and referenceCode.
+  if (
+    !checkpointEntry
+    || checkpointEntry.runTag !== runTag
+    || checkpointEntry.idempotencyKey !== expectedIdempotencyKey
+    || (expectedPayloadDigest && checkpointEntry.payloadDigest !== expectedPayloadDigest)
+    || !checkpointEntry.bookingId
+    || !checkpointEntry.referenceCode
+  ) {
+    throw safeCliError(
+      `Cannot safely identify customer booking ${item.key} for runTag ${runTag} without a verified checkpoint (bookingId/referenceCode/idempotencyKey/payloadDigest); restore checkpoint before retrying`,
+    );
+  }
 
-  return bookings.find((b) => {
-    if (b.showtime?.showtimeId !== item.showtime.id) return false;
-    if (!expectedStatuses.has(b.status)) return false;
-    const labels = (b.seats || []).map((s) => s.label).sort().join(',');
-    if (labels !== expectedKey) return false;
-    if (expectedComboName) {
-      return (b.items || []).some((it) => it.name === expectedComboName);
-    }
-    return (b.items || []).length === 0;
-  }) || null;
+  const detail = await apiJson(
+    `${coreBaseUrl}/api/v1/bookings/${encodeURIComponent(checkpointEntry.referenceCode)}`,
+    { headers: { Authorization: `Bearer ${customerToken}` } },
+  );
+  if (detail.status !== 200) {
+    throw safeCliError(
+      `Checkpoint booking ${checkpointEntry.referenceCode} (${item.key}, runTag ${runTag}) could not be loaded (HTTP ${detail.status})`,
+    );
+  }
+  const b = detail.body?.data;
+  const labels = (b?.seats || []).map((s) => s.label).sort().join(',');
+  const comboOk = expectedComboName
+    ? (b?.items || []).some((it) => it.name === expectedComboName)
+    : (b?.items || []).length === 0;
+  if (
+    !b
+    || b.bookingId !== checkpointEntry.bookingId
+    || b.referenceCode !== checkpointEntry.referenceCode
+    || b.showtime?.showtimeId !== item.showtime.id
+    || labels !== expectedKey
+    || !comboOk
+  ) {
+    throw safeCliError(
+      `Checkpoint booking ${checkpointEntry.referenceCode} failed verification against ${item.key} (${runTag}); aborting fail-closed`,
+    );
+  }
+  return b;
 }
 
 async function assertSeatsAvailable(coreBaseUrl, showtimeId, seatIds, contextLabel) {
@@ -457,7 +560,14 @@ function createScopedMetrics() {
 }
 
 export async function runDemoTransactions(config) {
-  const { coreBaseUrl, paymentBaseUrl, mailpitBaseUrl = null, frontendOrigin, passwords } = config;
+  const {
+    coreBaseUrl,
+    paymentBaseUrl,
+    mailpitBaseUrl = null,
+    frontendOrigin,
+    passwords,
+    onProgress = null,
+  } = config;
   const runTag = config.runTag || process.env.B12_DEMO_TX_RUN_TAG || 'b12-demo-v1';
   const statePath = config.stateFilePath === false ? null : (config.stateFilePath || defaultStateFilePath(coreBaseUrl, runTag));
   const checkpoint = loadTxCheckpoint(statePath, runTag);
@@ -545,9 +655,16 @@ export async function runDemoTransactions(config) {
     const bookingIdempotencyKey = deterministicUuid('b12-tx-booking', `${runTag}:${item.key}`);
     const paymentIdempotencyKey = deterministicUuid('b12-tx-payment', `${runTag}:${item.key}`);
     const expectedCombo = item.comboIdx !== null ? activeProducts[item.comboIdx] : null;
-    const savedCheckpoint = checkpoint.items[item.key]?.idempotencyKey === bookingIdempotencyKey
-      ? checkpoint.items[item.key]
-      : null;
+    const rawCheckpointEntry = checkpoint.items[item.key] || null;
+    if (
+      rawCheckpointEntry
+      && (rawCheckpointEntry.runTag !== runTag || rawCheckpointEntry.idempotencyKey !== bookingIdempotencyKey)
+    ) {
+      throw safeCliError(
+        `Checkpoint entry mismatch for ${item.key} (expected ${runTag}:${bookingIdempotencyKey}); refusing unsafe retry`,
+      );
+    }
+    const savedCheckpoint = rawCheckpointEntry;
 
     // Deterministic slot selection (or exact checkpointed seatIds bound to this runTag + idempotencyKey)
     let seatIds = savedCheckpoint?.seatIds?.length
@@ -559,6 +676,17 @@ export async function runDemoTransactions(config) {
     assert.ok(seatIds.length > 0, `No priced seats for ${item.key}`);
 
     const buildBookingRequest = (chosenSeatIds) => {
+      const combosList = expectedCombo
+        ? [{ productId: expectedCombo.productId || expectedCombo.id, quantity: 1 }]
+        : [];
+      const guest = item.actor === 'guest' ? buildRunTagGuestIdentity(runTag, item.key) : null;
+      const payloadDigest = computeBookingPayloadDigest({
+        showtimeId: item.showtime.id,
+        seatIds: chosenSeatIds,
+        combos: combosList,
+        actor: item.actor,
+        guestFullName: guest?.fullName || null,
+      });
       const headers = {
         'Content-Type': 'application/json',
         'Idempotency-Key': bookingIdempotencyKey,
@@ -566,24 +694,51 @@ export async function runDemoTransactions(config) {
       const payload = {
         showtimeId: item.showtime.id,
         seatIds: chosenSeatIds,
-        combos: expectedCombo
-          ? [{ productId: expectedCombo.productId || expectedCombo.id, quantity: 1 }]
-          : [],
+        combos: combosList,
       };
       if (item.actor === 'customer') {
         headers.Authorization = `Bearer ${tokens.customer}`;
       } else {
-        const guest = buildRunTagGuestIdentity(runTag, item.key);
         payload.guestInfo = {
           fullName: guest.fullName,
           email: guest.email,
           phone: '0901234567',
         };
       }
-      return { headers, payload };
+      return { headers, payload, payloadDigest, combosList };
     };
 
-    let { headers: bookingHeaders, payload: bookingPayload } = buildBookingRequest(seatIds);
+    const recordPendingIntent = (chosenSeatIds, payloadDigest, combosList) => {
+      const prior = checkpoint.items[item.key] || {};
+      if (prior.payloadDigest && prior.payloadDigest !== payloadDigest) {
+        throw safeCliError(
+          `Checkpoint payloadDigest mismatch for ${item.key} (runTag ${runTag}); refusing to mutate bound idempotency slot`,
+        );
+      }
+      checkpoint.items[item.key] = {
+        ...prior,
+        runTag,
+        idempotencyKey: bookingIdempotencyKey,
+        paymentIdempotencyKey,
+        payloadDigest,
+        showtimeId: item.showtime.id,
+        seatIds: chosenSeatIds,
+        combos: combosList,
+        actor: item.actor,
+      };
+      saveTxCheckpoint(statePath, checkpoint);
+    };
+
+    let { headers: bookingHeaders, payload: bookingPayload, payloadDigest, combosList } = buildBookingRequest(seatIds);
+    // Persist atomic intent BEFORE sending POST /bookings when creating a new fallback or primary booking
+    if (!savedCheckpoint) {
+      recordPendingIntent(seatIds, payloadDigest, combosList);
+    } else if (savedCheckpoint.payloadDigest && savedCheckpoint.payloadDigest !== payloadDigest) {
+      throw safeCliError(
+        `Checkpoint payloadDigest mismatch for ${item.key} (runTag ${runTag}); restore consistent checkpoint before retrying`,
+      );
+    }
+
     let created = await apiJsonWithRateLimitRetry(`${coreBaseUrl}/api/v1/bookings`, {
       method: 'POST',
       headers: bookingHeaders,
@@ -597,7 +752,18 @@ export async function runDemoTransactions(config) {
         requireAvailable: true,
       });
       assert.ok(seatIds.length > 0, `No available fallback seats for ${item.key}`);
-      ({ headers: bookingHeaders, payload: bookingPayload } = buildBookingRequest(seatIds));
+      ({ headers: bookingHeaders, payload: bookingPayload, payloadDigest, combosList } = buildBookingRequest(seatIds));
+      checkpoint.items[item.key] = {
+        runTag,
+        idempotencyKey: bookingIdempotencyKey,
+        paymentIdempotencyKey,
+        payloadDigest,
+        showtimeId: item.showtime.id,
+        seatIds,
+        combos: combosList,
+        actor: item.actor,
+      };
+      saveTxCheckpoint(statePath, checkpoint);
       created = await apiJsonWithRateLimitRetry(`${coreBaseUrl}/api/v1/bookings`, {
         method: 'POST',
         headers: bookingHeaders,
@@ -616,14 +782,15 @@ export async function runDemoTransactions(config) {
           requireAvailable: false,
         });
         if (!candidateSeats.length) break;
-        ({ headers: bookingHeaders, payload: bookingPayload } = buildBookingRequest(candidateSeats));
+        const nextReq = buildBookingRequest(candidateSeats);
         const probeRes = await apiJsonWithRateLimitRetry(`${coreBaseUrl}/api/v1/bookings`, {
           method: 'POST',
-          headers: bookingHeaders,
-          body: JSON.stringify(bookingPayload),
+          headers: nextReq.headers,
+          body: JSON.stringify(nextReq.payload),
         });
         if (probeRes.status !== 409 || probeRes.body?.error?.code !== 'IDEMPOTENCY_CONFLICT') {
           seatIds = candidateSeats;
+          ({ headers: bookingHeaders, payload: bookingPayload, payloadDigest, combosList } = nextReq);
           created = probeRes;
           break;
         }
@@ -637,36 +804,19 @@ export async function runDemoTransactions(config) {
     // Retry safety: same B12_DEMO_TX_RUN_TAG already finalized this booking
     if (created.status === 409 && created.body?.error?.code === 'BOOKING_NOT_PENDING') {
       counts.reusedOnRetry += 1;
-      let existing = null;
-      if (savedCheckpoint?.referenceCode) {
-        if (item.actor === 'customer') {
-          const detail = await apiJson(
-            `${coreBaseUrl}/api/v1/bookings/${encodeURIComponent(savedCheckpoint.referenceCode)}`,
-            { headers: { Authorization: `Bearer ${tokens.customer}` } },
-          );
-          if (detail.status === 200 && detail.body?.data?.bookingId === savedCheckpoint.bookingId) {
-            existing = detail.body.data;
-          }
-        } else {
-          const rows = await listAllAdminBookings(coreBaseUrl, tokens.admin, {
-            cinemaId: item.showtime.cinemaId,
-            query: savedCheckpoint.referenceCode,
-          });
-          existing = rows.find((b) => b.bookingId === savedCheckpoint.bookingId) || null;
-        }
-      }
-      if (!existing) {
-        const targetLabels = seatIds.map((id) => seatLabel(seatsById.get(id)));
-        existing = await findExistingBookingForRetry({
-          coreBaseUrl,
-          adminToken: tokens.admin,
-          customerToken: tokens.customer,
-          runTag,
-          item,
-          targetLabels,
-          expectedComboName: expectedCombo?.name || null,
-        });
-      }
+      const targetLabels = seatIds.map((id) => seatLabel(seatsById.get(id)));
+      const existing = await findExistingBookingForRetry({
+        coreBaseUrl,
+        adminToken: tokens.admin,
+        customerToken: tokens.customer,
+        runTag,
+        item,
+        targetLabels,
+        expectedComboName: expectedCombo?.name || null,
+        checkpointEntry: checkpoint.items[item.key] || null,
+        expectedIdempotencyKey: bookingIdempotencyKey,
+        expectedPayloadDigest: payloadDigest,
+      });
       assert.ok(existing, `Could not locate previously finalized booking bound to ${runTag}:${item.key} on retry`);
 
       const existingAmount = Number(existing.totalAmountVnd || 0);
@@ -693,6 +843,8 @@ export async function runDemoTransactions(config) {
           });
           assert.equal(cancelRes.status, 200, `Cancel booking failed on retry for ${item.key} (HTTP ${cancelRes.status})`);
           addMetrics(expectedDelta, item.showtime.cinemaId, -existingAmount, -existingSeats, -1);
+          checkpoint.items[item.key] = { ...checkpoint.items[item.key], postCompleted: true };
+          saveTxCheckpoint(statePath, checkpoint);
         } else {
           assert.equal(existing.status, 'cancelled', `Retried cancel booking ${item.key} must be cancelled`);
         }
@@ -705,14 +857,22 @@ export async function runDemoTransactions(config) {
       addMetrics(planConfirmedTotals, item.showtime.cinemaId, existingAmount, existingSeats, 1);
 
       if (item.postAction === 'checkin_sg' || item.postAction === 'checkin_hn') {
+        const staffToken = item.postAction === 'checkin_sg' ? tokens.staff_sg : tokens.staff_hn;
         if (Number(existing.tickets?.byStatus?.used ?? 0) >= 1) {
+          await verifyCheckedInPersisted({
+            coreBaseUrl,
+            staffToken,
+            customerToken: tokens.customer,
+            item,
+            existing,
+            targetLabels,
+          });
           counts.checkedIn += 1;
         } else if (!mailpitBaseUrl) {
           counts.checkedInSkippedNoMailpit += 1;
         } else {
           const ticketCode = await fetchTicketCodeFromMailpit(mailpitBaseUrl, existing.referenceCode);
           assert.ok(ticketCode, `Issued ticket email missing in Mailpit on retry for ${item.key}`);
-          const staffToken = item.postAction === 'checkin_sg' ? tokens.staff_sg : tokens.staff_hn;
           const checkinRes = await apiJson(`${coreBaseUrl}/api/v1/tickets/check-in`, {
             method: 'POST',
             headers: {
@@ -725,6 +885,16 @@ export async function runDemoTransactions(config) {
             checkinRes.status === 200 || (checkinRes.status === 409 && checkinRes.body?.error?.code === 'TICKET_ALREADY_CHECKED_IN'),
             `Staff check-in failed on retry for ${item.key} (HTTP ${checkinRes.status})`,
           );
+          if (checkinRes.status === 409) {
+            await verifyCheckedInPersisted({
+              coreBaseUrl,
+              staffToken,
+              customerToken: tokens.customer,
+              item,
+              existing,
+              targetLabels,
+            });
+          }
           counts.checkedIn += 1;
         }
       }
@@ -740,17 +910,23 @@ export async function runDemoTransactions(config) {
     const seatCount = Number(booking.seatCount || seatIds.length);
 
     checkpoint.items[item.key] = {
+      runTag,
       idempotencyKey: bookingIdempotencyKey,
       paymentIdempotencyKey,
+      payloadDigest,
       bookingId,
       referenceCode,
       showtimeId: item.showtime.id,
       seatIds,
+      combos: combosList,
       totalAmountVnd,
       seatCount,
       actor: item.actor,
+      paymentSubmitted: false,
+      postCompleted: false,
     };
     saveTxCheckpoint(statePath, checkpoint);
+    if (onProgress) await onProgress({ itemKey: item.key, stage: 'after_booking', seatIds, bookingId, referenceCode });
 
     const paymentHeaders = {
       'Content-Type': 'application/json',
@@ -773,6 +949,23 @@ export async function runDemoTransactions(config) {
       }),
     });
     assert.ok([200, 201].includes(payRes.status), `Payment process failed for ${item.key} (HTTP ${payRes.status})`);
+
+    checkpoint.items[item.key] = {
+      ...checkpoint.items[item.key],
+      paymentSubmitted: true,
+      paymentStatus: payRes.body?.data?.status || null,
+    };
+    saveTxCheckpoint(statePath, checkpoint);
+    if (onProgress) {
+      await onProgress({
+        itemKey: item.key,
+        stage: 'after_payment',
+        seatIds,
+        bookingId,
+        referenceCode,
+        paymentStatus: payRes.body?.data?.status || null,
+      });
+    }
 
     if (item.outcome === 'failed') {
       assert.equal(payRes.body?.data?.status, 'failed', `Expected failed payment status for ${item.key}`);
@@ -797,6 +990,8 @@ export async function runDemoTransactions(config) {
         counts.failedGuestPayment += 1;
       }
       await assertSeatsAvailable(coreBaseUrl, item.showtime.id, seatIds, item.key);
+      checkpoint.items[item.key] = { ...checkpoint.items[item.key], postCompleted: true };
+      saveTxCheckpoint(statePath, checkpoint);
       counts.failedPayment += 1;
       continue;
     }
@@ -811,6 +1006,8 @@ export async function runDemoTransactions(config) {
         body: JSON.stringify({}),
       });
       assert.equal(cancelRes.status, 200, `Cancel booking failed for ${item.key} (HTTP ${cancelRes.status})`);
+      checkpoint.items[item.key] = { ...checkpoint.items[item.key], postCompleted: true };
+      saveTxCheckpoint(statePath, checkpoint);
       counts.cancelled += 1;
       continue;
     }
@@ -850,7 +1047,22 @@ export async function runDemoTransactions(config) {
         },
         body: JSON.stringify({ ticketCode }),
       });
-      assert.equal(checkinRes.status, 200, `Staff check-in failed for ${item.key} (HTTP ${checkinRes.status})`);
+      assert.ok(
+        checkinRes.status === 200 || (checkinRes.status === 409 && checkinRes.body?.error?.code === 'TICKET_ALREADY_CHECKED_IN'),
+        `Staff check-in failed for ${item.key} (HTTP ${checkinRes.status})`,
+      );
+      if (checkinRes.status === 409) {
+        await verifyCheckedInPersisted({
+          coreBaseUrl,
+          staffToken,
+          customerToken: tokens.customer,
+          item,
+          existing: { bookingId, referenceCode },
+          targetLabels: seatIds.map((id) => seatLabel(seatsById.get(id))),
+        });
+      }
+      checkpoint.items[item.key] = { ...checkpoint.items[item.key], postCompleted: true };
+      saveTxCheckpoint(statePath, checkpoint);
       counts.checkedIn += 1;
     }
   }

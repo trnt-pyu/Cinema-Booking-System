@@ -8,18 +8,32 @@
  */
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
+import { createSecurityLogger } from '../../src/config/security-logger.js';
 import { createApp } from '../../src/app.js';
+import { createPaymentApp } from '../../src/payment-app.js';
+import { createCorePaymentClient } from '../../src/modules/payment/core-client.js';
+import { createPaymentCancellationClient } from '../../src/modules/booking/payment-cancellation.client.js';
+import { testServiceIdentities } from '../helpers/service-identities.js';
 import { runControlledUpgrade } from '../../scripts/b12-upgrade-catalog.mjs';
 import { runScheduleRefresh } from '../../scripts/b12-refresh-schedule.mjs';
 import {
   DEMO_ACCOUNTS_SPEC,
   provisionDemoAccounts,
 } from '../../scripts/b12-provision-demo-accounts.mjs';
+import {
+  runDemoTransactions,
+  selectDemoSeatsForShowtime,
+} from '../../scripts/b12-seed-demo-transactions.mjs';
 
 const require = createRequire(import.meta.url);
 const { seedCatalog } = require('../../db/catalog-seeds.cjs');
@@ -118,6 +132,25 @@ test('B-12: fresh PG17 seed, integrity invariants, 2x idempotent rerun snapshot,
       assert.equal(Number(row.price_rows), 3, `showtime ${row.id} missing 3 seat-type prices`);
     }
 
+    // Role C Point 5: verify every B-12 showtime has standard < vip < couple VND price tiers
+    const priceTiers = await db('prices')
+      .whereIn('showtime_id', db('showtimes').whereIn('room_id', b12RoomIds).select('id'))
+      .select('showtime_id', 'seat_type', 'amount_vnd');
+    const tiersBySt = new Map();
+    for (const row of priceTiers) {
+      if (!tiersBySt.has(row.showtime_id)) tiersBySt.set(row.showtime_id, {});
+      tiersBySt.get(row.showtime_id)[row.seat_type] = Number(row.amount_vnd);
+    }
+    assert.equal(tiersBySt.size, 104);
+    for (const [stId, tiers] of tiersBySt.entries()) {
+      assert.ok(
+        Number.isInteger(tiers.standard) && tiers.standard > 0
+        && Number.isInteger(tiers.vip) && tiers.vip > tiers.standard
+        && Number.isInteger(tiers.couple) && tiers.couple > tiers.vip,
+        `Showtime ${stId} failed strict standard < vip < couple integer VND ordering`,
+      );
+    }
+
     // Zero room overlaps respecting duration + cleaning buffer
     const overlaps = await db.raw(`
       SELECT a.id AS a_id, b.id AS b_id
@@ -179,7 +212,8 @@ test('B-12: fresh PG17 seed, integrity invariants, 2x idempotent rerun snapshot,
     // 4. Controlled schedule refresh adds new future occurrences without touching existing bookings/showtimes
     const refreshFrom = addDaysToDateString(resolveVietnamToday(), 14);
     const dryRefresh = await runScheduleRefresh(db, { fromDate: refreshFrom, days: 2, apply: false });
-    assert.ok(dryRefresh.insertedShowtimes > 0);
+    assert.ok(dryRefresh.plannedShowtimes > 0);
+    assert.equal(dryRefresh.insertedShowtimes, 0);
     assert.equal(await snapshotTables(db), beforeSnapshot, 'dry-run refresh must not mutate DB');
     await assert.rejects(
       runScheduleRefresh(db, { fromDate: refreshFrom, days: 2, apply: true }),
@@ -187,8 +221,25 @@ test('B-12: fresh PG17 seed, integrity invariants, 2x idempotent rerun snapshot,
       'runScheduleRefresh apply without confirm must reject',
     );
     const appliedRefresh = await runScheduleRefresh(db, { fromDate: refreshFrom, days: 2, apply: true, confirm: true });
-    assert.equal(appliedRefresh.insertedShowtimes, dryRefresh.insertedShowtimes);
+    assert.equal(appliedRefresh.insertedShowtimes, dryRefresh.plannedShowtimes);
     assert.equal(await countOf('showtimes'), 105 + appliedRefresh.insertedShowtimes);
+
+    // Role D B12-03: cancel a refreshed occurrence, snapshot DB, re-run refresh on same date -> 0 inserted & unchanged snapshot
+    const cancelledCandidate = await db('showtimes')
+      .where('starts_at', '>=', `${refreshFrom}T00:00:00+07:00`)
+      .andWhere('status', 'on_sale')
+      .orderBy('id', 'asc')
+      .first();
+    assert.ok(cancelledCandidate);
+    await db('showtimes').where({ id: cancelledCandidate.id }).update({ status: 'cancelled' });
+    await db('prices').where({ showtime_id: cancelledCandidate.id }).del();
+    await db('showtime_seats').where({ showtime_id: cancelledCandidate.id }).del();
+    const afterCancelSnapshot = await snapshotTables(db);
+    const repeatRefresh = await runScheduleRefresh(db, { fromDate: refreshFrom, days: 2, apply: true, confirm: true });
+    assert.equal(repeatRefresh.insertedShowtimes, 0, 'Must never re-insert cancelled occurrence');
+    assert.equal(repeatRefresh.insertedPrices, 0, 'Must never insert prices for cancelled occurrence');
+    assert.equal(repeatRefresh.insertedShowtimeSeats, 0, 'Must never insert showtime_seats for cancelled occurrence');
+    assert.equal(await snapshotTables(db), afterCancelSnapshot, 'Cancelled occurrence & child tables must remain untouched');
 
     // 4b. Admin unpairs a couple seat in a B-12 room -> seedCatalog rerun and controlled upgrade NEVER restore edited pairing
     const targetCoupleSeat = await db('seats')
@@ -364,20 +415,49 @@ test('B-12: controlled staging v1->v2 upgrade preserves Admin edits & bookings, 
       total_amount_vnd: 120000,
     });
 
-    // 1. Dry-run must leave DB untouched and accurately classify 5 updates (1 partial + 4 full) and 1 Admin-modified field
+    // 1. Dry-run must leave DB untouched and distinguish planned from zero inserted
     const beforeDryRun = await snapshotTables(db);
     const dryReport = await runControlledUpgrade(db, { apply: false });
     assert.equal(await snapshotTables(db), beforeDryRun, 'Dry-run must not mutate DB');
     assert.equal(dryReport.mode, 'dry-run');
     assert.equal(dryReport.updatedLegacyMovies.length, 5);
     assert.deepEqual(dryReport.skippedAdminModified, [{ id: editedId, fields: ['poster_url'] }]);
-    assert.equal(dryReport.inserted.newMovies, 19);
-    assert.equal(dryReport.inserted.cinemas, 4);
-    assert.equal(dryReport.inserted.seats, B12_SEATS.length);
+    assert.equal(dryReport.planned.newMovies, 19);
+    assert.equal(dryReport.planned.cinemas, 4);
+    assert.equal(dryReport.planned.rooms, 8);
+    assert.equal(dryReport.planned.seats, B12_SEATS.length);
+    assert.equal(dryReport.inserted.newMovies, 0);
+    assert.equal(dryReport.inserted.cinemas, 0);
+    assert.equal(dryReport.inserted.rooms, 0);
+    assert.equal(dryReport.inserted.seats, 0);
+    assert.equal(dryReport.inserted.showtimes, 0);
 
-    // 2. Apply upgrade -> preserves Admin-edited title/poster & existing booking, upgrades unmodified v1 media & adds v2 entities
+    // 2. Apply upgrade -> preserves Admin-edited title/poster & existing booking, and apply report matches exact DB delta (B12-01)
+    const countOf = async (table) => Number((await db(table).count({ c: '*' }).first()).c);
+    const preApplyCounts = {
+      movies: await countOf('movies'),
+      cinemas: await countOf('cinemas'),
+      rooms: await countOf('rooms'),
+      seats: await countOf('seats'),
+      combos: await countOf('products'),
+      showtimes: await countOf('showtimes'),
+      prices: await countOf('prices'),
+      showtimeSeats: await countOf('showtime_seats'),
+    };
     const applyReport = await runControlledUpgrade(db, { apply: true, confirm: true });
     assert.equal(applyReport.mode, 'apply');
+    assert.equal(applyReport.inserted.newMovies, (await countOf('movies')) - preApplyCounts.movies);
+    assert.equal(applyReport.inserted.cinemas, (await countOf('cinemas')) - preApplyCounts.cinemas);
+    assert.equal(applyReport.inserted.rooms, (await countOf('rooms')) - preApplyCounts.rooms);
+    assert.equal(applyReport.inserted.seats, (await countOf('seats')) - preApplyCounts.seats);
+    assert.equal(applyReport.inserted.combos, (await countOf('products')) - preApplyCounts.combos);
+    assert.equal(applyReport.inserted.showtimes, (await countOf('showtimes')) - preApplyCounts.showtimes);
+    assert.equal(applyReport.inserted.prices, (await countOf('prices')) - preApplyCounts.prices);
+    assert.equal(applyReport.inserted.showtimeSeats, (await countOf('showtime_seats')) - preApplyCounts.showtimeSeats);
+    assert.equal(applyReport.inserted.newMovies, 19);
+    assert.equal(applyReport.inserted.cinemas, 4);
+    assert.equal(applyReport.inserted.rooms, 8);
+    assert.equal(applyReport.inserted.seats, B12_SEATS.length);
     const movie1After = await db('movies').where({ id: editedId }).first();
     assert.equal(movie1After.title, 'Mai (Bản Đặc Biệt Admin Sửa)');
     assert.equal(movie1After.poster_url, customPoster, 'Admin-edited poster must be preserved');
@@ -391,11 +471,19 @@ test('B-12: controlled staging v1->v2 upgrade preserves Admin edits & bookings, 
     assert.equal(legacyBookingAfter.status, 'confirmed');
     assert.equal(legacyBookingAfter.total_amount_vnd, 120000);
 
-    // 3. Second upgrade dry-run reports 0 pending inserts/updates
+    // 3. Second upgrade apply & dry-run both report 0 inserts and 0 updates
+    const secondApply = await runControlledUpgrade(db, { apply: true, confirm: true });
+    assert.equal(secondApply.updatedLegacyMovies.length, 0);
+    assert.equal(secondApply.inserted.newMovies, 0);
+    assert.equal(secondApply.inserted.cinemas, 0);
+    assert.equal(secondApply.inserted.rooms, 0);
+    assert.equal(secondApply.inserted.seats, 0);
+    assert.equal(secondApply.inserted.showtimes, 0);
     const secondDry = await runControlledUpgrade(db, { apply: false });
     assert.equal(secondDry.updatedLegacyMovies.length, 0);
+    assert.equal(secondDry.planned.newMovies, 0);
+    assert.equal(secondDry.planned.showtimes, 0);
     assert.equal(secondDry.inserted.newMovies, 0);
-    assert.equal(secondDry.inserted.showtimes, 0);
   });
 
   // 4. Simulated mid-transaction failure rolls back cleanly leaving 0 partial rows
@@ -410,5 +498,437 @@ test('B-12: controlled staging v1->v2 upgrade preserves Admin edits & bookings, 
     );
     const moviesCount = Number((await db('movies').count({ c: '*' }).first()).c);
     assert.equal(moviesCount, 0, 'Rolled-back seed transaction must leave zero partial rows');
+  });
+});
+
+test('B-12 Role D regressions (B12-02 & B12-04): past ref date, mutated DB movie metadata, and Admin-emptied room protection', async () => {
+  // B12-04: Pre-existing B-12 room with 0 showtimes and 100% seats deleted by Admin is NEVER restored by seed or upgrade
+  await withScratchSchema(async (db) => {
+    await seedCatalog(db);
+    const emptyRoomId = B12_ROOMS[7].id;
+    const roomShowtimeIds = (await db('showtimes').where({ room_id: emptyRoomId }).select('id')).map((r) => r.id);
+    if (roomShowtimeIds.length > 0) {
+      await db('prices').whereIn('showtime_id', roomShowtimeIds).del();
+      await db('showtime_seats').whereIn('showtime_id', roomShowtimeIds).del();
+      await db('showtimes').whereIn('id', roomShowtimeIds).del();
+    }
+    await db('seats').where({ room_id: emptyRoomId }).del();
+    assert.equal(Number((await db('seats').where({ room_id: emptyRoomId }).count({ c: '*' }).first()).c), 0);
+
+    const afterDeleteSnapshot = await snapshotTables(db);
+    await seedCatalog(db);
+    assert.equal(await snapshotTables(db), afterDeleteSnapshot, 'seedCatalog rerun must not restore deleted room layout');
+    const upgradeReport = await runControlledUpgrade(db, { apply: true, confirm: true });
+    assert.ok(upgradeReport.skipped.emptyExistingRooms.includes(emptyRoomId));
+    assert.equal(await snapshotTables(db), afterDeleteSnapshot, 'runControlledUpgrade must not restore deleted room layout');
+  });
+
+  // B12-02: Past referenceDate + mutated DB movie status/format/duration must produce 0 past on_sale & 0 invalid format showtimes
+  await withScratchSchema(async (db) => {
+    await seed00.seed(db);
+    await db('cinemas').insert(B12_CINEMAS.map((c) => ({ id: c.id, name: c.name, address: c.address })));
+    await db('rooms').insert(B12_ROOMS.map((r) => ({ id: r.id, cinema_id: r.cinema_id, name: r.name })));
+    const emptyRoomId = B12_ROOMS[7].id;
+    for (const s of B12_SEATS.filter((x) => x.room_id !== emptyRoomId)) {
+      await db('seats').insert({
+        id: s.id,
+        room_id: s.room_id,
+        row_label: s.row_label,
+        seat_number: s.seat_number,
+        seat_type: s.seat_type,
+        couple_pair_id: null,
+      });
+    }
+    for (const m of LEGACY_UPGRADED_MOVIES) {
+      const mut = m.id === LEGACY_UPGRADED_MOVIES[0].id
+        ? { status: 'ended', duration_minutes: 140, format: 'IMAX' } // Non-IMAX rooms cannot host IMAX; ended cannot host on_sale
+        : {};
+      await db('movies').insert({
+        id: m.id,
+        title: m.title,
+        duration_minutes: mut.duration_minutes || m.duration_minutes,
+        poster_url: m.poster_url,
+        description: m.description,
+        genre: m.genre,
+        director: m.director,
+        cast: m.cast,
+        release_date: m.release_date,
+        rating: m.rating,
+        format: mut.format || m.format,
+        language: m.language,
+        trailer_url: m.trailer_url,
+        status: mut.status || m.status,
+      });
+    }
+    const pastRef = addDaysToDateString(resolveVietnamToday(), -20);
+    const pastReport = await runControlledUpgrade(db, {
+      apply: true,
+      confirm: true,
+      referenceDate: pastRef,
+    });
+    assert.ok(pastReport.skipped.pastShowtimes > 0, 'Past candidate on_sale slots must be skipped');
+    const createdOnSale = await db('showtimes').where({ status: 'on_sale' });
+    assert.equal(createdOnSale.length, 0, 'Zero past on_sale showtimes may be created');
+    const emptyRoomShowtimes = await db('showtimes').where({ room_id: emptyRoomId });
+    assert.equal(emptyRoomShowtimes.length, 0, 'Zero showtimes may be created for empty existing room');
+    // Historical completed showtime using DN-R1 with Mai (updated to format IMAX) must also be skipped by format check
+    assert.ok(pastReport.skipped.ineligibleShowtimes > 0);
+  });
+});
+
+test('B-12 Role D B12-05 + Role C 1-5: fail-closed customer retry, mid-run interruption, fallback seat & check-in persistence via real Core + Payment Simulator', async () => {
+  await withScratchSchema(async (db) => {
+    await seedCatalog(db);
+
+    const jwtSecret = randomBytes(32).toString('hex');
+    const passwordPepper = randomBytes(32).toString('hex');
+    const verificationPepper = randomBytes(32).toString('hex');
+    const guestSecret = randomBytes(32).toString('hex');
+    const lookupSecret = randomBytes(32).toString('hex');
+    const internalApiKey = randomBytes(24).toString('hex');
+    const signingSecret = randomBytes(32).toString('hex');
+    const d12Keys = testServiceIdentities();
+
+    const ephemeralPasswords = new Map(
+      DEMO_ACCOUNTS_SPEC.map((spec, idx) => [spec.key, `B12IntTxPass${idx}A!`]),
+    );
+    await provisionDemoAccounts(db, {
+      passwords: ephemeralPasswords,
+      hashSettings: { pepper: passwordPepper, read: 'dual', write: 'bcrypt' },
+    });
+
+    // In-process Mailpit API stand-in capturing Core ticket emails for real end-to-end Staff check-in verification
+    const mailbox = [];
+    const notificationClient = {
+      async sendVerification() { return { delivered: true }; },
+      async sendPasswordReset() { return { delivered: true }; },
+      async sendAccountExists() { return { delivered: true }; },
+      async sendCancellation() { return { delivered: true }; },
+      async sendTicket(payload) {
+        const manualCode = payload?.tickets?.[0]?.manualCode || '';
+        const ref = payload?.referenceCode || '';
+        mailbox.push({
+          ID: randomUUID(),
+          Subject: `Ve xem phim ${ref}`,
+          cinemaName: payload?.cinemaName || '',
+          Snippet: manualCode,
+          Text: `Ma tham chieu ${ref}. Ma ve: ${manualCode}`,
+        });
+        return { delivered: true };
+      },
+    };
+
+    const mailpitServer = createServer((req, res) => {
+      if (req.url === '/api/v1/messages') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ messages: mailbox }));
+        return;
+      }
+      if (req.url?.startsWith('/api/v1/message/')) {
+        const id = decodeURIComponent(req.url.slice('/api/v1/message/'.length));
+        const found = mailbox.find((m) => m.ID === id);
+        res.writeHead(found ? 200 : 404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(found || { error: 'Not found' }));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+
+    const sinkStream = new Writable({ write(_c, _e, cb) { cb(); } });
+    const quietCoreLogger = createSecurityLogger(sinkStream, 'cinema-core');
+    const quietPayLogger = createSecurityLogger(sinkStream, 'cinema-payment');
+    const prevEnv = {
+      AUTH_JWT_SECRET: process.env.AUTH_JWT_SECRET,
+      AUTH_PASSWORD_PEPPER: process.env.AUTH_PASSWORD_PEPPER,
+      AUTH_VERIFICATION_PEPPER: process.env.AUTH_VERIFICATION_PEPPER,
+      BOOKING_ACCESS_TOKEN_SECRET: process.env.BOOKING_ACCESS_TOKEN_SECRET,
+      TICKET_LOOKUP_SECRET: process.env.TICKET_LOOKUP_SECRET,
+      AUTH_PASSWORD_HASH_READ: process.env.AUTH_PASSWORD_HASH_READ,
+      AUTH_PASSWORD_HASH_WRITE: process.env.AUTH_PASSWORD_HASH_WRITE,
+      FRONTEND_ORIGIN: process.env.FRONTEND_ORIGIN,
+      C10_PAYMENT_OWNERSHIP_ENABLED: process.env.C10_PAYMENT_OWNERSHIP_ENABLED,
+    };
+
+    process.env.AUTH_JWT_SECRET = jwtSecret;
+    process.env.AUTH_PASSWORD_PEPPER = passwordPepper;
+    process.env.AUTH_VERIFICATION_PEPPER = verificationPepper;
+    process.env.BOOKING_ACCESS_TOKEN_SECRET = guestSecret;
+    process.env.TICKET_LOOKUP_SECRET = lookupSecret;
+    process.env.AUTH_PASSWORD_HASH_READ = 'dual';
+    process.env.AUTH_PASSWORD_HASH_WRITE = 'bcrypt';
+    process.env.FRONTEND_ORIGIN = 'http://localhost:5173';
+    process.env.C10_PAYMENT_OWNERSHIP_ENABLED = 'true';
+
+    let coreServer;
+    let payServer;
+    let scratchDir;
+    try {
+      const coreApp = createApp({
+        database: db,
+        logger: quietCoreLogger,
+        notificationClient,
+        securityOptions: {
+          api: { limit: 5000 },
+          login: { limit: 5000 },
+          booking: { limit: 5000 },
+          cancellation: { limit: 5000 },
+        },
+      });
+      coreApp.locals.jwtSecret = jwtSecret;
+      coreApp.locals.internalApiKey = internalApiKey;
+      coreApp.locals.internalHmacSecret = signingSecret;
+      coreApp.locals.serviceIdentity = d12Keys.core;
+
+      coreServer = coreApp.listen(0, '127.0.0.1');
+      mailpitServer.listen(0, '127.0.0.1');
+      await Promise.all([
+        new Promise((res) => coreServer.once('listening', res)),
+        new Promise((res) => mailpitServer.once('listening', res)),
+      ]);
+      const coreBaseUrl = `http://127.0.0.1:${coreServer.address().port}`;
+      const mailpitBaseUrl = `http://127.0.0.1:${mailpitServer.address().port}`;
+
+      const coreClient = createCorePaymentClient({
+        baseUrl: coreBaseUrl,
+        internalApiKey,
+        internalSigningSecret: signingSecret,
+        serviceIdentity: d12Keys.payment,
+        logger: quietPayLogger,
+      });
+      const payApp = createPaymentApp({
+        database: db,
+        coreClient,
+        jwtSecret,
+        bookingAccessTokenSecret: guestSecret,
+        paymentSimulatorEnabled: true,
+        internalApiKey,
+        internalHmacSecret: signingSecret,
+        c10PaymentOwnershipEnabled: true,
+        logger: quietPayLogger,
+        securityOptions: { payment: { limit: 5000 } },
+      });
+      payApp.locals.serviceIdentity = d12Keys.payment;
+      payServer = payApp.listen(0, '127.0.0.1');
+      await new Promise((res) => payServer.once('listening', res));
+      const paymentBaseUrl = `http://127.0.0.1:${payServer.address().port}`;
+
+      // Wire real signed Core -> Payment cancellation client so tx10/tx11 cancel-refund executes live
+      const refundClient = createPaymentCancellationClient({
+        baseUrl: paymentBaseUrl,
+        internalApiKey,
+        internalHmacSecret: signingSecret,
+        serviceIdentity: d12Keys.core,
+      });
+      coreApp.set('paymentRefundClient', refundClient);
+
+      scratchDir = mkdtempSync(join(tmpdir(), 'b12-int-ckpt-'));
+      // 1. Role D B12-05: Run A cancels customer booking tx10 -> Run B rebooks exact same seat/showtime/customer (confirmed)
+      //    -> Lose/corrupt Run A checkpoint -> Retrying Run A MUST fail closed and NEVER touch Run B's confirmed booking!
+      const runACkpt = join(scratchDir, 'run-a.json');
+      await assert.rejects(
+        runDemoTransactions({
+          coreBaseUrl,
+          paymentBaseUrl,
+          mailpitBaseUrl,
+          frontendOrigin: 'http://localhost:5173',
+          passwords: ephemeralPasswords,
+          runTag: 'b12-05-run-a',
+          stateFilePath: runACkpt,
+          onProgress: async ({ itemKey }) => {
+            if (itemKey === 'tx11') throw new Error('INTENTIONAL_STOP_AFTER_TX10');
+          },
+        }),
+        /INTENTIONAL_STOP_AFTER_TX10/,
+      );
+
+      // Find the released tx10 showtime & seat slot and have Customer book it directly in independent Run B
+      const cusLogin = await request(coreServer)
+        .post('/api/v1/auth/login')
+        .set('Origin', 'http://localhost:5173')
+        .send({ email: DEMO_ACCOUNTS_SPEC.find((a) => a.key === 'customer').email, password: ephemeralPasswords.get('customer') });
+      const customerToken = cusLogin.body.data.accessToken;
+      const onSaleSt = (await request(coreServer).get('/api/v1/showtimes?status=on_sale&page=1&limit=100')).body.data
+        .filter((s) => s.cinemaId === B12_CINEMAS[0].id)
+        .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)) || String(a.id).localeCompare(String(b.id)))[0];
+      const stSeats = (await request(coreServer).get(`/api/v1/showtimes/${onSaleSt.id}/seats`)).body.data;
+      const tx10SeatIds = selectDemoSeatsForShowtime(stSeats, 'standard', { slotIndex: 1, requireAvailable: true });
+      const runBBookingRes = await request(coreServer)
+        .post('/api/v1/bookings')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: onSaleSt.id, seatIds: tx10SeatIds, combos: [] });
+      assert.equal(runBBookingRes.status, 201);
+      const runBBookingId = runBBookingRes.body.data.bookingId;
+      const runBPayRes = await request(payServer)
+        .post('/api/v1/payments/process')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .set('Idempotency-Key', randomUUID())
+        .send({ bookingId: runBBookingId, paymentMethod: 'simulator_card', simulateOutcome: 'succeeded' });
+      assert.equal(runBPayRes.status, 200);
+
+      // Corrupt Run A checkpoint -> fail closed
+      writeFileSync(runACkpt, '{broken-json', 'utf8');
+      await assert.rejects(
+        runDemoTransactions({
+          coreBaseUrl,
+          paymentBaseUrl,
+          mailpitBaseUrl,
+          frontendOrigin: 'http://localhost:5173',
+          passwords: ephemeralPasswords,
+          runTag: 'b12-05-run-a',
+          stateFilePath: runACkpt,
+        }),
+        /Corrupted transaction checkpoint/,
+      );
+
+      // Delete Run A checkpoint -> retry hits BOOKING_NOT_PENDING on customer tx10 & MUST fail closed without cancelling Run B
+      rmSync(runACkpt, { force: true });
+      await assert.rejects(
+        runDemoTransactions({
+          coreBaseUrl,
+          paymentBaseUrl,
+          mailpitBaseUrl,
+          frontendOrigin: 'http://localhost:5173',
+          passwords: ephemeralPasswords,
+          runTag: 'b12-05-run-a',
+          stateFilePath: runACkpt,
+        }),
+        /verified checkpoint/i,
+      );
+      const runBRow = await db('bookings').where({ id: runBBookingId }).first();
+      assert.equal(runBRow.status, 'confirmed', 'Run A lost-checkpoint retry must NEVER cancel Run B booking');
+
+      // 2. Role C Point 1 & 2: Pre-hold tx01 default slot 0 -> fallback slot 1 selected -> interrupt BOTH after_payment (tx03)
+      //    and after_booking/before_payment (tx04) -> retry with same runTag recovers fallback seat, 0 duplicate payments/tickets,
+      //    executes real check-ins & retry TICKET_ALREADY_CHECKED_IN persistence check (Role C Point 4) & pricing sum check (Point 5).
+      const tx01SeatSlot0 = selectDemoSeatsForShowtime(stSeats, 'standard', { slotIndex: 0, requireAvailable: true });
+      const holdPreRes = await request(coreServer)
+        .post('/api/v1/bookings')
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          showtimeId: onSaleSt.id,
+          seatIds: tx01SeatSlot0,
+          combos: [],
+          guestInfo: { fullName: 'Pre Hold Blocker', email: 'prehold@example.invalid', phone: '0901111222' },
+        });
+      assert.equal(holdPreRes.status, 201);
+
+      const runCCkpt = join(scratchDir, 'run-c.json');
+      await assert.rejects(
+        runDemoTransactions({
+          coreBaseUrl,
+          paymentBaseUrl,
+          mailpitBaseUrl,
+          frontendOrigin: 'http://localhost:5173',
+          passwords: ephemeralPasswords,
+          runTag: 'role-c-recovery',
+          stateFilePath: runCCkpt,
+          onProgress: async ({ itemKey, stage }) => {
+            if (itemKey === 'tx03' && stage === 'after_payment') throw new Error('INTERRUPT_AFTER_PAYMENT');
+          },
+        }),
+        /INTERRUPT_AFTER_PAYMENT/,
+      );
+
+      await assert.rejects(
+        runDemoTransactions({
+          coreBaseUrl,
+          paymentBaseUrl,
+          mailpitBaseUrl,
+          frontendOrigin: 'http://localhost:5173',
+          passwords: ephemeralPasswords,
+          runTag: 'role-c-recovery',
+          stateFilePath: runCCkpt,
+          onProgress: async ({ itemKey, stage }) => {
+            if (itemKey === 'tx04' && stage === 'after_booking') throw new Error('INTERRUPT_BEFORE_PAYMENT');
+          },
+        }),
+        /INTERRUPT_BEFORE_PAYMENT/,
+      );
+
+      const recovered = await runDemoTransactions({
+        coreBaseUrl,
+        paymentBaseUrl,
+        mailpitBaseUrl,
+        frontendOrigin: 'http://localhost:5173',
+        passwords: ephemeralPasswords,
+        runTag: 'role-c-recovery',
+        stateFilePath: runCCkpt,
+      });
+      assert.equal(recovered.transactions.confirmed, 9);
+      assert.equal(recovered.transactions.checkedIn, 3, 'All 3 check-ins must complete with live Mailpit');
+      assert.equal(recovered.transactions.checkedInSkippedNoMailpit, 0);
+      assert.equal(recovered.transactions.cancelled, 2);
+      assert.ok(recovered.transactions.reusedOnRetry >= 2, 'Interrupted bookings tx01..tx03 must reuse on retry');
+      assert.equal(recovered.rbacChecks.staffCrossCinemaCheckinBlocked, true);
+
+      // Full idempotent second retry: all 13 reused (including TICKET_ALREADY_CHECKED_IN persistence check), 0 revenue delta
+      const retryFull = await runDemoTransactions({
+        coreBaseUrl,
+        paymentBaseUrl,
+        mailpitBaseUrl,
+        frontendOrigin: 'http://localhost:5173',
+        passwords: ephemeralPasswords,
+        runTag: 'role-c-recovery',
+        stateFilePath: runCCkpt,
+      });
+      assert.equal(retryFull.transactions.reusedOnRetry, 13);
+      assert.equal(retryFull.transactions.checkedIn, 3);
+      assert.equal(retryFull.reconciliation.expectedDelta.admin.revenueVnd, 0);
+
+      // Role C Point 4: Explicit 409 TICKET_ALREADY_CHECKED_IN + persisted status='used' verification
+      const staffSgLogin = await request(coreServer)
+        .post('/api/v1/auth/login')
+        .set('Origin', 'http://localhost:5173')
+        .send({ email: DEMO_ACCOUNTS_SPEC.find((a) => a.key === 'staff_sg').email, password: ephemeralPasswords.get('staff_sg') });
+      const staffSgToken = staffSgLogin.body.data.accessToken;
+      const sampleMsg = mailbox.find(
+        (m) => m.cinemaName === B12_CINEMAS[0].name && String(m.Snippet || '').startsWith('ctm_'),
+      );
+      assert.ok(sampleMsg?.Snippet, 'Expected Mailpit message with ticket manualCode');
+      const firstScan = await request(coreServer)
+        .post('/api/v1/tickets/check-in')
+        .set('Authorization', `Bearer ${staffSgToken}`)
+        .send({ ticketCode: sampleMsg.Snippet });
+      assert.ok([200, 409].includes(firstScan.status));
+      const dupCheckin = await request(coreServer)
+        .post('/api/v1/tickets/check-in')
+        .set('Authorization', `Bearer ${staffSgToken}`)
+        .send({ ticketCode: sampleMsg.Snippet });
+      assert.equal(dupCheckin.status, 409);
+      assert.equal(dupCheckin.body.error.code, 'TICKET_ALREADY_CHECKED_IN');
+      const sampleRef = String(sampleMsg.Subject || '').split(' ').pop();
+      const persistedDetail = await request(coreServer)
+        .get(`/api/v1/bookings/${encodeURIComponent(sampleRef)}`)
+        .set('Authorization', `Bearer ${customerToken}`);
+      assert.equal(persistedDetail.status, 200);
+      assert.ok(persistedDetail.body.data.tickets.byStatus.used >= 1, 'Ticket must be persisted used after 409');
+
+      // Verify zero duplicate payments & exact seat + combo totals for Role C bookings (Role C Point 1 & 5)
+      const dupPayments = await db.raw('SELECT booking_id FROM payments GROUP BY booking_id HAVING count(*) > 1');
+      assert.equal(dupPayments.rows.length, 0, 'Zero duplicate payments per booking allowed');
+      const allRunBookings = await db('bookings').whereIn('status', ['confirmed', 'cancelled']);
+      for (const bk of allRunBookings) {
+        if (bk.status === 'confirmed') {
+          const seatSum = Number((await db('booking_seats').where({ booking_id: bk.id }).sum({ s: 'unit_price_vnd' }).first()).s || 0);
+          const itemRows = await db('booking_items').where({ booking_id: bk.id }).select('quantity', 'unit_price_vnd');
+          const comboSum = itemRows.reduce((acc, it) => acc + Number(it.quantity) * Number(it.unit_price_vnd), 0);
+          assert.equal(Number(bk.total_amount_vnd), seatSum + comboSum, `Booking ${bk.id} total mismatch`);
+        }
+      }
+    } finally {
+      if (scratchDir) rmSync(scratchDir, { recursive: true, force: true });
+      const closeSrv = async (srv) => {
+        if (!srv?.listening) return;
+        srv.closeAllConnections?.();
+        await new Promise((res) => srv.close(() => res()));
+      };
+      await Promise.all([closeSrv(payServer), closeSrv(coreServer), closeSrv(mailpitServer)]);
+      for (const [k, v] of Object.entries(prevEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
   });
 });

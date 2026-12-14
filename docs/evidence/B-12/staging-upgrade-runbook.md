@@ -17,7 +17,9 @@ B12_ALLOW_CONTROLLED_UPGRADE=1 node scripts/b12-upgrade-catalog.mjs --dry-run
 ```
 
 Inspect the emitted JSON report (contains zero PII/secrets):
-- `inserted`: expected counts of new movies (`19`), cinemas (`4`), rooms (`8`), seats (`448`), combos (`6`), showtimes (`104`), prices (`312`), `showtimeSeats` (`5968`).
+- `planned`: projected inserts for new movies (`19`), cinemas (`4`), rooms (`8`), seats (`448`), combos (`6`), showtimes (`104`), prices (`312`), `showtimeSeats` (`5968`).
+- `inserted`: `0` on `--dry-run`; exact PostgreSQL `RETURNING`-measured row counts on `--apply --confirm`.
+- `skipped`: skipped counts & `emptyExistingRooms` (pre-existing B-12 rooms kept untouched even when empty).
 - `updatedLegacyMovies`: legacy IDs (`11111111-...`..`55555555-...`) whose `poster_url` / `trailer_url` still match exact v1 Unsplash / `demo_*` fingerprints.
 - `skippedAdminModified`: any legacy field previously customized by an Admin (guaranteed **not** overwritten).
 - `skippedAlreadyCurrent`: legacy rows already upgraded to v2.
@@ -49,7 +51,7 @@ B12_ALLOW_CONTROLLED_UPGRADE=1 node scripts/b12-refresh-schedule.mjs --from=2026
 
 ## 5. Step 4 — Post-Upgrade Verification & Rollback
 
-1. Re-run `--dry-run` and confirm `inserted` counts are all `0` and `updatedLegacyMovies` is `[]`.
+1. Re-run `--dry-run` and confirm `planned` and `inserted` counts are all `0` and `updatedLegacyMovies` is `[]`.
 2. Run D-08 public smoke & SSR acceptance against the staging URL (`node deploy/staging/smoke.mjs <origin>` and `node deploy/staging/ssr-acceptance.mjs <origin>`), confirming `/api/v1/movies`, `/api/v1/showtimes` (future `on_sale` > 0), `/api/v1/showtimes/:id/seats` (`standard`/`vip`/`couple`), and `/posters/b12-movie-01.svg` return HTTP `200`.
 3. Keep `STAGING_SEED_DEMO=false`.
 4. **Rollback:** If any anomaly occurs, restore the pre-upgrade PostgreSQL backup snapshot taken in Section 1.

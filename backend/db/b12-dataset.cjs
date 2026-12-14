@@ -790,11 +790,32 @@ function intervalsOverlap(aStartMs, aEndWithBufferMs, bStartMs, bEndWithBufferMs
   return aStartMs < bEndWithBufferMs && bStartMs < aEndWithBufferMs;
 }
 
-function filterNonOverlappingOccurrences(candidates = [], existingShowtimes = []) {
-  const existingIds = new Set(existingShowtimes.map((s) => s.id));
+const DEFAULT_INSERT_CHUNK_SIZE = 500;
+
+async function insertChunkedIgnore(conn, table, rows, conflictColumns, returningColumn = 'id') {
+  const inserted = [];
+  for (let i = 0; i < rows.length; i += DEFAULT_INSERT_CHUNK_SIZE) {
+    const chunk = rows.slice(i, i + DEFAULT_INSERT_CHUNK_SIZE);
+    if (chunk.length === 0) continue;
+    const ignored = conn(table).insert(chunk).onConflict(conflictColumns).ignore();
+    if (returningColumn && typeof ignored?.returning === 'function') {
+      const res = await ignored.returning(returningColumn);
+      if (Array.isArray(res)) inserted.push(...res);
+    } else {
+      const res = await ignored;
+      if (Array.isArray(res)) inserted.push(...res);
+    }
+  }
+  return inserted;
+}
+
+function filterNonOverlappingOccurrences(candidates = [], existingShowtimes = [], existingAllIds = []) {
+  const existingIds = new Set(existingAllIds);
   const byRoom = new Map();
 
   for (const row of existingShowtimes) {
+    if (row?.id) existingIds.add(row.id);
+    if (!row || row.status === 'cancelled') continue;
     if (!byRoom.has(row.room_id)) byRoom.set(row.room_id, []);
     const startMs = Date.parse(row.starts_at);
     const endMs = Date.parse(row.ends_at);
@@ -839,6 +860,87 @@ function filterNonOverlappingOccurrences(candidates = [], existingShowtimes = []
   }
 
   return { toInsert, overlaps, skippedExisting, skippedOverlap };
+}
+
+function prepareScheduleCandidates({
+  rawCandidates = [],
+  movieMap,
+  activeRoomIds,
+  seatsByRoom,
+  roomSpecById = new Map(B12_ROOMS.map((r) => [r.id, r])),
+  nowMs = Date.now(),
+  allowHistoricalCompleted = false,
+} = {}) {
+  const validCandidates = [];
+  const pricesByShowtimeId = new Map();
+  let skippedPast = 0;
+  let skippedInactiveOrMissingMovie = 0;
+  let skippedMissingRoomOrSeats = 0;
+
+  for (const cand of rawCandidates) {
+    const startMs = Date.parse(cand.starts_at);
+    if (!Number.isFinite(startMs)) {
+      skippedPast += 1;
+      continue;
+    }
+
+    if (cand.status === 'completed') {
+      if (!allowHistoricalCompleted || startMs >= nowMs) {
+        skippedPast += 1;
+        continue;
+      }
+    } else if (startMs <= nowMs) {
+      skippedPast += 1;
+      continue;
+    }
+
+    if (!activeRoomIds.has(cand.room_id) || (seatsByRoom.get(cand.room_id)?.length || 0) === 0) {
+      skippedMissingRoomOrSeats += 1;
+      continue;
+    }
+
+    const movie = movieMap.get(cand.movie_id);
+    const duration = Number(movie?.duration_minutes);
+    const roomSpec = roomSpecById.get(cand.room_id);
+    const validStatus = cand.status === 'on_sale'
+      ? movie?.status === 'now_showing'
+      : cand.status === 'draft'
+        ? movie?.status === 'coming_soon'
+        : cand.status === 'completed'
+          ? ['now_showing', 'ended'].includes(movie?.status)
+          : false;
+
+    if (
+      !movie
+      || !validStatus
+      || !Number.isInteger(duration)
+      || duration <= 0
+      || (roomSpec && movie.format && !roomSpec.supportedFormats.includes(movie.format))
+    ) {
+      skippedInactiveOrMissingMovie += 1;
+      continue;
+    }
+
+    const vnStartIso = formatVietnamIsoFromMs(startMs);
+    const vnDate = vnStartIso.slice(0, 10);
+    const vnHHMM = vnStartIso.slice(11, 16);
+    validCandidates.push({
+      ...cand,
+      ends_at: formatVietnamIsoFromMs(startMs + duration * 60_000),
+    });
+    pricesByShowtimeId.set(
+      cand.id,
+      computePricesForShowtime(cand.id, movie.format || '2D', vnHHMM, vnDate),
+    );
+  }
+
+  return {
+    validCandidates,
+    pricesByShowtimeId,
+    skippedPast,
+    skippedInactiveOrMissingMovie,
+    skippedMissingRoomOrSeats,
+  };
 }
 
 // Build deterministic non-overlapping showtimes & 3-tier VND prices from referenceDate (Asia/Ho_Chi_Minh).
@@ -973,6 +1075,8 @@ module.exports = {
   buildScheduleOccurrences,
   intervalsOverlap,
   filterNonOverlappingOccurrences,
+  insertChunkedIgnore,
+  prepareScheduleCandidates,
   safeCliError,
   formatSafeCliError,
   validateMaintenanceCliGuard,

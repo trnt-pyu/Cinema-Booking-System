@@ -15,7 +15,8 @@ const {
   B12_ROOMS,
   buildScheduleOccurrences,
   filterNonOverlappingOccurrences,
-  formatVietnamIsoFromMs,
+  insertChunkedIgnore,
+  prepareScheduleCandidates,
   isValidDateString,
   resolveVietnamToday,
   safeCliError,
@@ -25,8 +26,6 @@ const {
 } = require('../db/b12-dataset.cjs');
 
 export { filterNonOverlappingOccurrences, formatSafeCliError };
-
-const CHUNK_SIZE = 500;
 
 export function validateRefreshOptions({ fromDate, days = 14, apply = false, confirm = false, now = new Date() } = {}) {
   const todayVn = resolveVietnamToday(now);
@@ -48,15 +47,6 @@ export function validateRefreshGuard(env = process.env, { apply = false, confirm
   return validateMaintenanceCliGuard(env, { apply, confirm, operation: 'schedule refresh' });
 }
 
-async function insertChunkedIgnore(trx, table, rows, conflictColumns) {
-  for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-    const chunk = rows.slice(i, i + CHUNK_SIZE);
-    if (chunk.length > 0) {
-      await trx(table).insert(chunk).onConflict(conflictColumns).ignore();
-    }
-  }
-}
-
 export async function runScheduleRefresh(db, rawOptions = {}) {
   const now = rawOptions.now instanceof Date ? rawOptions.now : new Date();
   const { fromDate, days, apply, confirm, todayVn } = validateRefreshOptions({ ...rawOptions, now });
@@ -70,7 +60,7 @@ export async function runScheduleRefresh(db, rawOptions = {}) {
     throw safeCliError('Schedule refresh requires a Knex database instance with transaction support');
   }
 
-  const { showtimes: rawCandidates, prices: candidatePrices } = buildScheduleOccurrences({
+  const { showtimes: rawCandidates } = buildScheduleOccurrences({
     referenceDate: fromDate,
     days,
     startDayOffset: 0,
@@ -107,63 +97,76 @@ export async function runScheduleRefresh(db, rawOptions = {}) {
       .select('id', 'duration_minutes', 'status', 'format');
     const movieMap = new Map(dbMovies.map((m) => [m.id, m]));
 
-    let skippedPast = 0;
-    let skippedInactiveOrMissingMovie = 0;
-    let skippedMissingRoomOrSeats = 0;
-    const validCandidates = [];
+    const {
+      validCandidates,
+      pricesByShowtimeId,
+      skippedPast,
+      skippedInactiveOrMissingMovie,
+      skippedMissingRoomOrSeats,
+    } = prepareScheduleCandidates({
+      rawCandidates,
+      movieMap,
+      activeRoomIds,
+      seatsByRoom,
+      roomSpecById,
+      nowMs,
+      allowHistoricalCompleted: false,
+    });
 
-    for (const cand of rawCandidates) {
-      const startMs = Date.parse(cand.starts_at);
-      if (!Number.isFinite(startMs) || startMs <= nowMs) {
-        skippedPast += 1;
-        continue;
-      }
-      if (!activeRoomIds.has(cand.room_id) || (seatsByRoom.get(cand.room_id)?.length || 0) === 0) {
-        skippedMissingRoomOrSeats += 1;
-        continue;
-      }
-      const movie = movieMap.get(cand.movie_id);
-      const roomSpec = roomSpecById.get(cand.room_id);
-      if (
-        !movie
-        || movie.status !== 'now_showing'
-        || !Number.isInteger(Number(movie.duration_minutes))
-        || Number(movie.duration_minutes) <= 0
-        || (roomSpec && movie.format && !roomSpec.supportedFormats.includes(movie.format))
-      ) {
-        skippedInactiveOrMissingMovie += 1;
-        continue;
-      }
-      validCandidates.push({
-        ...cand,
-        ends_at: formatVietnamIsoFromMs(startMs + Number(movie.duration_minutes) * 60_000),
-      });
-    }
-
+    // Include ALL existing showtime rows (even cancelled) so cancelled IDs are never re-targeted
+    // while remaining non-blocking for other slots in overlap checks.
     const existingShowtimes = await conn('showtimes')
       .whereIn('room_id', sortedRoomIds)
-      .whereNot('status', 'cancelled')
-      .select('id', 'room_id', 'starts_at', 'ends_at', 'cleaning_buffer_minutes');
+      .select('id', 'room_id', 'starts_at', 'ends_at', 'cleaning_buffer_minutes', 'status');
 
     const { toInsert, overlaps, skippedExisting, skippedOverlap } = filterNonOverlappingOccurrences(
       validCandidates,
       existingShowtimes,
     );
 
-    const insertIds = new Set(toInsert.map((s) => s.id));
-    const pricesToInsert = candidatePrices.filter((p) => insertIds.has(p.showtime_id));
-
-    const showtimeSeatsToInsert = [];
-    for (const st of toInsert) {
-      for (const seatId of seatsByRoom.get(st.room_id) || []) {
-        showtimeSeatsToInsert.push({ showtime_id: st.id, seat_id: seatId, status: 'available' });
+    const plannedShowtimesCount = toInsert.length;
+    const buildChildrenForShowtimes = (list) => {
+      const prices = [];
+      const showtimeSeats = [];
+      for (const st of list) {
+        prices.push(...(pricesByShowtimeId.get(st.id) || []));
+        for (const seatId of seatsByRoom.get(st.room_id) || []) {
+          showtimeSeats.push({ showtime_id: st.id, seat_id: seatId, status: 'available' });
+        }
       }
-    }
+      return { prices, showtimeSeats };
+    };
+
+    const plannedChildren = buildChildrenForShowtimes(toInsert);
+    let insertedShowtimesCount = 0;
+    let insertedPricesCount = 0;
+    let insertedShowtimeSeatsCount = 0;
 
     if (apply && toInsert.length > 0) {
-      await insertChunkedIgnore(conn, 'showtimes', toInsert, 'id');
-      await insertChunkedIgnore(conn, 'prices', pricesToInsert, ['showtime_id', 'seat_type']);
-      await insertChunkedIgnore(conn, 'showtime_seats', showtimeSeatsToInsert, ['showtime_id', 'seat_id']);
+      const insertedShowtimeRows = await insertChunkedIgnore(conn, 'showtimes', toInsert, 'id', 'id');
+      const actuallyInsertedIds = new Set(insertedShowtimeRows.map((r) => r.id));
+      const insertedList = toInsert.filter((s) => actuallyInsertedIds.has(s.id));
+      insertedShowtimesCount = insertedList.length;
+
+      if (insertedList.length > 0) {
+        const { prices: actualPrices, showtimeSeats: actualSeats } = buildChildrenForShowtimes(insertedList);
+        const insertedPriceRows = await insertChunkedIgnore(
+          conn,
+          'prices',
+          actualPrices,
+          ['showtime_id', 'seat_type'],
+          'id',
+        );
+        const insertedSeatRows = await insertChunkedIgnore(
+          conn,
+          'showtime_seats',
+          actualSeats,
+          ['showtime_id', 'seat_id'],
+          'id',
+        );
+        insertedPricesCount = insertedPriceRows.length;
+        insertedShowtimeSeatsCount = insertedSeatRows.length;
+      }
     }
 
     return {
@@ -172,9 +175,17 @@ export async function runScheduleRefresh(db, rawOptions = {}) {
       fromDate,
       days,
       candidates: rawCandidates.length,
-      insertedShowtimes: toInsert.length,
-      insertedPrices: pricesToInsert.length,
-      insertedShowtimeSeats: showtimeSeatsToInsert.length,
+      planned: {
+        showtimes: plannedShowtimesCount,
+        prices: plannedChildren.prices.length,
+        showtimeSeats: plannedChildren.showtimeSeats.length,
+      },
+      plannedShowtimes: plannedShowtimesCount,
+      plannedPrices: plannedChildren.prices.length,
+      plannedShowtimeSeats: plannedChildren.showtimeSeats.length,
+      insertedShowtimes: apply ? insertedShowtimesCount : 0,
+      insertedPrices: apply ? insertedPricesCount : 0,
+      insertedShowtimeSeats: apply ? insertedShowtimeSeatsCount : 0,
       skippedPast,
       skippedInactiveOrMissingMovie,
       skippedMissingRoomOrSeats,

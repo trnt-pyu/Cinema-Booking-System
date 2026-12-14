@@ -15,12 +15,11 @@ const {
   B12_COMBOS,
   buildScheduleOccurrences,
   filterNonOverlappingOccurrences,
-  formatVietnamIsoFromMs,
+  insertChunkedIgnore,
+  prepareScheduleCandidates,
   isValidDateString,
   resolveVietnamToday,
 } = require('../b12-dataset.cjs');
-
-const CHUNK_SIZE = 500;
 
 function toMovieRow(movie) {
   return {
@@ -64,19 +63,10 @@ async function resolveSeedReferenceDate(trx, sortedRoomIds) {
   return { referenceDate: resolveVietnamToday(), skipSchedule: false };
 }
 
-async function insertChunkedIgnore(trx, table, rows, conflictColumns) {
-  for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
-    const chunk = rows.slice(i, i + CHUNK_SIZE);
-    if (chunk.length > 0) {
-      await trx(table).insert(chunk).onConflict(conflictColumns).ignore();
-    }
-  }
-}
-
 exports.seed = async function seedB12DemoDataset(knex) {
   const run = async (trx) => {
     // 1. Movies (19 new fictional movies; 5 legacy upgraded in 01_movie_catalog.cjs)
-    await insertChunkedIgnore(trx, 'movies', B12_NEW_MOVIES.map(toMovieRow), 'id');
+    await insertChunkedIgnore(trx, 'movies', B12_NEW_MOVIES.map(toMovieRow), 'id', 'id');
 
     // 2. Cinemas (4 fictional CineNova clusters)
     await insertChunkedIgnore(
@@ -84,30 +74,31 @@ exports.seed = async function seedB12DemoDataset(knex) {
       'cinemas',
       B12_CINEMAS.map((c) => ({ id: c.id, name: c.name, address: c.address })),
       'id',
+      'id',
     );
 
-    // 3. Rooms (8 rooms)
-    await insertChunkedIgnore(
+    // 3. Rooms (8 rooms) — capture ONLY rooms newly created in THIS seed run before locking
+    const newlyCreatedRoomRows = await insertChunkedIgnore(
       trx,
       'rooms',
       B12_ROOMS.map((r) => ({ id: r.id, cinema_id: r.cinema_id, name: r.name })),
       'id',
+      'id',
     );
+    const newlyCreatedRoomIds = new Set(newlyCreatedRoomRows.map((r) => r.id));
 
     // Lock B-12 rooms in deterministic ID order to serialize against concurrent Admin room/showtime edits
     const sortedRoomIds = B12_ROOMS.map((r) => r.id).sort();
-    await trx('rooms')
+    const lockedRooms = await trx('rooms')
       .whereIn('id', sortedRoomIds)
       .orderBy('id', 'asc')
       .forUpdate()
       .select('id');
+    const activeRoomIds = new Set(lockedRooms.map((r) => r.id));
 
-    // 4. Seats — only seed rooms that currently have 0 seats so Admin edits/deletions/unpairings are never restored
-    const roomsWithSeats = new Set(
-      (await trx('seats').whereIn('room_id', sortedRoomIds).distinct('room_id').select('room_id'))
-        .map((r) => r.room_id),
-    );
-    const seatsToSeed = B12_SEATS.filter((s) => !roomsWithSeats.has(s.room_id));
+    // 4. Seats — only provision layout for newly created rooms; never restore seats into pre-existing rooms
+    // (even if Admin deleted 100% of seats in an existing B-12 room).
+    const seatsToSeed = B12_SEATS.filter((s) => newlyCreatedRoomIds.has(s.room_id));
 
     if (seatsToSeed.length > 0) {
       await insertChunkedIgnore(
@@ -121,6 +112,7 @@ exports.seed = async function seedB12DemoDataset(knex) {
           seat_type: s.seat_type,
           couple_pair_id: null,
         })),
+        'id',
         'id',
       );
 
@@ -147,6 +139,7 @@ exports.seed = async function seedB12DemoDataset(knex) {
         is_active: p.is_active,
       })),
       'id',
+      'id',
     );
 
     // 6. Showtimes, VND prices, and full showtime_seats inventory
@@ -155,16 +148,16 @@ exports.seed = async function seedB12DemoDataset(knex) {
       return;
     }
 
-    const { showtimes: rawCandidates, prices: candidatePrices } = buildScheduleOccurrences({
+    const { showtimes: rawCandidates } = buildScheduleOccurrences({
       referenceDate,
       days: 10,
       includeHistoricalAndDraft: true,
     });
 
-    // Align ends_at & eligibility against actual DB movie metadata and actual DB room seats
+    // Align ends_at, prices & eligibility against actual DB movie metadata and actual DB room seats
     const dbMovies = await trx('movies')
       .whereIn('id', [...new Set(rawCandidates.map((s) => s.movie_id))])
-      .select('id', 'duration_minutes', 'status');
+      .select('id', 'duration_minutes', 'status', 'format');
     const movieMap = new Map(dbMovies.map((m) => [m.id, m]));
 
     const dbSeats = await trx('seats').whereIn('room_id', sortedRoomIds).select('id', 'room_id');
@@ -174,37 +167,36 @@ exports.seed = async function seedB12DemoDataset(knex) {
       seatsByRoom.get(seat.room_id).push(seat.id);
     }
 
-    const adjustedCandidates = [];
-    for (const cand of rawCandidates) {
-      const movie = movieMap.get(cand.movie_id);
-      if (!movie || (seatsByRoom.get(cand.room_id)?.length || 0) === 0) continue;
-      if (cand.status === 'on_sale' && movie.status !== 'now_showing') continue;
-      if (cand.status === 'draft' && movie.status !== 'coming_soon') continue;
-      const startMs = Date.parse(cand.starts_at);
-      adjustedCandidates.push({
-        ...cand,
-        ends_at: formatVietnamIsoFromMs(startMs + Number(movie.duration_minutes) * 60_000),
-      });
-    }
+    const { validCandidates, pricesByShowtimeId } = prepareScheduleCandidates({
+      rawCandidates,
+      movieMap,
+      activeRoomIds,
+      seatsByRoom,
+      nowMs: Date.now(),
+      allowHistoricalCompleted: true,
+    });
 
+    // Fetch ALL showtimes (including cancelled) so cancelled IDs are never re-targeted while remaining non-blocking for overlaps
     const existingRoomShowtimes = await trx('showtimes')
       .whereIn('room_id', sortedRoomIds)
-      .whereNot('status', 'cancelled')
-      .select('id', 'room_id', 'starts_at', 'ends_at', 'cleaning_buffer_minutes');
+      .select('id', 'room_id', 'starts_at', 'ends_at', 'cleaning_buffer_minutes', 'status');
 
-    const { toInsert: showtimes } = filterNonOverlappingOccurrences(adjustedCandidates, existingRoomShowtimes);
+    const { toInsert: showtimes } = filterNonOverlappingOccurrences(validCandidates, existingRoomShowtimes);
     if (showtimes.length === 0) {
       return;
     }
 
-    const showtimeIdSet = new Set(showtimes.map((s) => s.id));
-    const prices = candidatePrices.filter((p) => showtimeIdSet.has(p.showtime_id));
+    const insertedShowtimeRows = await insertChunkedIgnore(trx, 'showtimes', showtimes, 'id', 'id');
+    const actuallyInsertedIds = new Set(insertedShowtimeRows.map((r) => r.id));
+    const insertedShowtimes = showtimes.filter((s) => actuallyInsertedIds.has(s.id));
+    if (insertedShowtimes.length === 0) {
+      return;
+    }
 
-    await insertChunkedIgnore(trx, 'showtimes', showtimes, 'id');
-    await insertChunkedIgnore(trx, 'prices', prices, ['showtime_id', 'seat_type']);
-
+    const prices = [];
     const showtimeSeats = [];
-    for (const showtime of showtimes) {
+    for (const showtime of insertedShowtimes) {
+      prices.push(...(pricesByShowtimeId.get(showtime.id) || []));
       const roomSeatIds = seatsByRoom.get(showtime.room_id) || [];
       for (const seatId of roomSeatIds) {
         showtimeSeats.push({
@@ -214,7 +206,8 @@ exports.seed = async function seedB12DemoDataset(knex) {
         });
       }
     }
-    await insertChunkedIgnore(trx, 'showtime_seats', showtimeSeats, ['showtime_id', 'seat_id']);
+    await insertChunkedIgnore(trx, 'prices', prices, ['showtime_id', 'seat_type'], 'id');
+    await insertChunkedIgnore(trx, 'showtime_seats', showtimeSeats, ['showtime_id', 'seat_id'], 'id');
   };
 
   if (typeof knex?.transaction === 'function') {

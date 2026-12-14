@@ -28,6 +28,8 @@ import {
   listAllOnSaleShowtimes,
   buildRunTagGuestIdentity,
   findExistingBookingForRetry,
+  computeBookingPayloadDigest,
+  loadTxCheckpoint,
 } from '../scripts/b12-seed-demo-transactions.mjs';
 import { createPasswordHasher, BCRYPT_HASH_PREFIX } from '../src/modules/auth/password.js';
 
@@ -35,6 +37,9 @@ const require = createRequire(import.meta.url);
 const {
   LEGACY_V1_MOVIE_FINGERPRINTS,
   LEGACY_UPGRADED_MOVIES,
+  B12_ROOMS,
+  prepareScheduleCandidates,
+  deterministicUuid,
 } = require('../db/b12-dataset.cjs');
 
 describe('B-12 controlled staging catalog upgrade', () => {
@@ -161,13 +166,18 @@ describe('B-12 controlled staging catalog upgrade', () => {
       transaction: async (fn) => fn(mockDb),
     });
 
-    const report = await runControlledUpgrade(mockDb, { apply: false, referenceDate: '2026-12-20' });
+    const report = await runControlledUpgrade(mockDb, {
+      apply: false,
+      referenceDate: '2026-12-20',
+      now: new Date('2026-12-20T06:00:00+07:00'),
+    });
     expect(report.conflicts.length).toBeGreaterThanOrEqual(1);
     expect(report.conflicts[0]).toMatchObject({
       roomId: firstSlot.room_id,
       reason: 'room_overlap',
     });
-    expect(report.inserted.showtimes).toBe(sample.showtimes.length - report.conflicts.length);
+    expect(report.planned.showtimes).toBe(sample.showtimes.length - report.conflicts.length);
+    expect(report.inserted.showtimes).toBe(0);
   });
 
   it('verifies actual PG DB identity and rejects restricted runtime roles even when D12_RUNTIME_ROLE env is unset', async () => {
@@ -371,9 +381,11 @@ describe('B-12 controlled schedule refresh', () => {
       now: new Date('2026-12-23T12:00:00+07:00'),
     });
     expect(queriedTables).toContain('seats');
-    expect(report.insertedShowtimes).toBe(inclusive.showtimes.length);
-    // 1 live seat per room -> exactly 1 showtime_seat per showtime (proves DB seats used instead of static 448 B12_SEATS)
-    expect(report.insertedShowtimeSeats).toBe(inclusive.showtimes.length);
+    expect(report.plannedShowtimes).toBe(inclusive.showtimes.length);
+    expect(report.plannedShowtimeSeats).toBe(inclusive.showtimes.length);
+    // Dry-run writes zero rows
+    expect(report.insertedShowtimes).toBe(0);
+    expect(report.insertedShowtimeSeats).toBe(0);
   });
 
   it('requires --confirm and operator approval for schedule refresh, rejects past --from, and filters past/inactive DB metadata', async () => {
@@ -426,7 +438,20 @@ describe('B-12 controlled schedule refresh', () => {
           if (table === 'seats') return Promise.resolve(liveRoomSeats);
           return Promise.resolve([]);
         },
-        insert() { return { onConflict() { return { ignore: async () => [] }; } }; },
+        insert(rows) {
+          const list = Array.isArray(rows) ? rows : [rows];
+          return {
+            onConflict() {
+              return {
+                ignore() {
+                  return {
+                    returning: async () => list.map((r, i) => ({ id: r.id || `gen-${i}` })),
+                  };
+                },
+              };
+            },
+          };
+        },
       };
       return chain;
     };
@@ -843,5 +868,108 @@ describe('B-12 isolated real-API transaction & report runner guards', () => {
     } finally {
       globalThis.fetch = origFetch;
     }
+  });
+
+  it('skips cancelled showtime IDs on rerun without blocking non-identical overlapping slots and filters invalid schedule candidates uniformly', () => {
+    const cancelledExisting = [
+      {
+        id: 'cancelled-slot-1',
+        room_id: B12_ROOMS[0].id,
+        starts_at: '2026-12-24T19:00:00+07:00',
+        ends_at: '2026-12-24T21:00:00+07:00',
+        cleaning_buffer_minutes: 15,
+        status: 'cancelled',
+      },
+    ];
+    const filtered = filterNonOverlappingOccurrences([
+      { ...cancelledExisting[0], status: 'on_sale' },
+      {
+        id: 'new-slot-same-window',
+        room_id: B12_ROOMS[0].id,
+        starts_at: '2026-12-24T19:00:00+07:00',
+        ends_at: '2026-12-24T21:00:00+07:00',
+        cleaning_buffer_minutes: 15,
+        status: 'on_sale',
+      },
+    ], cancelledExisting);
+    expect(filtered.skippedExisting).toBe(1);
+    expect(filtered.skippedOverlap).toBe(0);
+    expect(filtered.toInsert.map((s) => s.id)).toEqual(['new-slot-same-window']);
+
+    const stdRoom = B12_ROOMS[0]; // SG-R1 only supports 2D/3D (not IMAX)
+    const imaxMovieId = '33333333-3333-4333-8333-333333333333';
+    const endedMovieId = '11111111-1111-4111-8111-111111111111';
+    const prep = prepareScheduleCandidates({
+      rawCandidates: [
+        { id: 'past-onsale', movie_id: endedMovieId, room_id: stdRoom.id, starts_at: '2026-12-10T10:00:00+07:00', status: 'on_sale' },
+        { id: 'bad-format', movie_id: imaxMovieId, room_id: stdRoom.id, starts_at: '2026-12-25T10:00:00+07:00', status: 'on_sale' },
+        { id: 'hist-ok', movie_id: endedMovieId, room_id: B12_ROOMS[1].id, starts_at: '2026-12-12T10:00:00+07:00', status: 'completed' },
+      ],
+      movieMap: new Map([
+        [endedMovieId, { id: endedMovieId, status: 'ended', duration_minutes: 120, format: '2D' }],
+        [imaxMovieId, { id: imaxMovieId, status: 'now_showing', duration_minutes: 165, format: 'IMAX' }],
+      ]),
+      activeRoomIds: new Set([stdRoom.id, B12_ROOMS[1].id]),
+      seatsByRoom: new Map([[stdRoom.id, ['seat-1']], [B12_ROOMS[1].id, ['seat-2']]]),
+      nowMs: Date.parse('2026-12-14T12:00:00+07:00'),
+      allowHistoricalCompleted: true,
+    });
+    expect(prep.skippedPast).toBe(1);
+    expect(prep.skippedInactiveOrMissingMovie).toBe(1);
+    expect(prep.validCandidates.map((c) => c.id)).toEqual(['hist-ok']);
+  });
+
+  it('fails closed on customer retry when checkpoint is missing, corrupted, or payload/idempotency mismatched', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'b12-ckpt-test-'));
+    const badPath = join(dir, 'corrupt.json');
+    try {
+      writeFileSync(badPath, '{not-valid-json', 'utf8');
+      expect(() => loadTxCheckpoint(badPath, 'run-A')).toThrow(/Corrupted transaction checkpoint/);
+
+      writeFileSync(badPath, JSON.stringify({ runTag: 'run-OTHER', items: {} }), 'utf8');
+      expect(() => loadTxCheckpoint(badPath, 'run-A')).toThrow(/mismatched transaction checkpoint/i);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+
+    const digest = computeBookingPayloadDigest({
+      showtimeId: 'st-1',
+      seatIds: ['s1'],
+      combos: [],
+      actor: 'customer',
+    });
+    const idem = deterministicUuid('b12-tx-booking', 'run-A:tx10');
+
+    // Missing checkpoint for customer -> fail closed (never guess from /bookings/me)
+    await expect(findExistingBookingForRetry({
+      coreBaseUrl: 'http://127.0.0.1:3000',
+      adminToken: 'adm',
+      customerToken: 'cus',
+      runTag: 'run-A',
+      item: { key: 'tx10', actor: 'customer', showtime: { id: 'st-1', cinemaId: 'cin-1' }, postAction: 'cancel' },
+      targetLabels: ['A1'],
+      checkpointEntry: null,
+      expectedIdempotencyKey: idem,
+      expectedPayloadDigest: digest,
+    })).rejects.toThrow(/verified checkpoint/i);
+
+    // Mismatched payloadDigest -> fail closed
+    await expect(findExistingBookingForRetry({
+      coreBaseUrl: 'http://127.0.0.1:3000',
+      adminToken: 'adm',
+      customerToken: 'cus',
+      runTag: 'run-A',
+      item: { key: 'tx10', actor: 'customer', showtime: { id: 'st-1', cinemaId: 'cin-1' }, postAction: 'cancel' },
+      targetLabels: ['A1'],
+      checkpointEntry: {
+        runTag: 'run-A',
+        idempotencyKey: idem,
+        payloadDigest: 'wrong-digest',
+        bookingId: 'bk-1',
+        referenceCode: 'REF-1',
+      },
+      expectedIdempotencyKey: idem,
+      expectedPayloadDigest: digest,
+    })).rejects.toThrow(/verified checkpoint/i);
   });
 });
