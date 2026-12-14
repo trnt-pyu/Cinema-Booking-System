@@ -22,7 +22,7 @@ export function ErrorState({
       <AlertTriangle className="h-10 w-10 text-red-500" />
       <div>
         <h3 className="text-sm font-semibold text-red-800">{title}</h3>
-        <p className="mt-1 text-sm text-red-600">{message}</p>
+        <p className="mt-1 text-sm text-red-700">{message}</p>
       </div>
       {onRetry && (
         <Button variant="destructive" size="sm" onClick={onRetry} className="mt-2">

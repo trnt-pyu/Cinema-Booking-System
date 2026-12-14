@@ -451,7 +451,7 @@ export function MovieDetailPage() {
                   referrerPolicy="strict-origin-when-cross-origin"
                 />
               ) : (
-                <p className="text-xs text-slate-400 text-center p-6">
+                <p className="text-xs text-slate-300 text-center p-6">
                   🎬 Trình phát trailer cho <strong>{movie.title}</strong>.<br />
                   Đường dẫn liên kết: <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">{movie.trailerUrl}</a>
                 </p>

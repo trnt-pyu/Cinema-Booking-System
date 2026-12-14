@@ -380,25 +380,68 @@ export async function getMovieById(id) {
   }
 }
 
+const SHOWTIME_PAGE_LIMIT = 100;
+const MAX_SHOWTIME_PAGES = 20;
+
 /**
- * Lấy danh sách suất chiếu theo phim, cụm rạp, ngày
+ * Lấy danh sách suất chiếu theo phim, cụm rạp, ngày (lặp hết các trang có giới hạn khi không chỉ định page/limit)
  */
 export async function getShowtimes(params = {}) {
   try {
-    const query = new URLSearchParams();
-    if (params.movieId) query.set('movieId', params.movieId);
-    if (params.cinemaId) query.set('cinemaId', params.cinemaId);
-    if (params.date) query.set('date', params.date);
-    if (params.status) query.set('status', params.status);
+    const explicitPage = params.page !== undefined || params.limit !== undefined;
+    if (explicitPage) {
+      const query = new URLSearchParams();
+      if (params.movieId) query.set('movieId', params.movieId);
+      if (params.cinemaId) query.set('cinemaId', params.cinemaId);
+      if (params.date) query.set('date', params.date);
+      if (params.status) query.set('status', params.status);
+      if (params.page !== undefined) query.set('page', String(params.page));
+      if (params.limit !== undefined) query.set('limit', String(params.limit));
 
-    const url = `${baseURL}/showtimes${query.toString() ? `?${query.toString()}` : ''}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const body = await res.json();
-    if (body?.data) return body;
-    throw new Error('Invalid response');
+      const url = `${baseURL}/showtimes${query.toString() ? `?${query.toString()}` : ''}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.json();
+      if (body?.data) return body;
+      throw new Error('Invalid response');
+    }
+
+    const collected = new Map();
+    let lastBody = null;
+    for (let page = 1; page <= MAX_SHOWTIME_PAGES; page += 1) {
+      const query = new URLSearchParams();
+      if (params.movieId) query.set('movieId', params.movieId);
+      if (params.cinemaId) query.set('cinemaId', params.cinemaId);
+      if (params.date) query.set('date', params.date);
+      if (params.status) query.set('status', params.status);
+      query.set('page', String(page));
+      query.set('limit', String(SHOWTIME_PAGE_LIMIT));
+
+      const url = `${baseURL}/showtimes?${query.toString()}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const body = await res.json();
+      if (!Array.isArray(body?.data)) throw new Error('Invalid response');
+      lastBody = body;
+      for (const item of body.data) {
+        const key = item?.id || `__idx_${collected.size}`;
+        if (!collected.has(key)) collected.set(key, item);
+      }
+      const totalPages = Number(body?.pagination?.totalPages);
+      if (body.data.length === 0 || !Number.isFinite(totalPages) || page >= totalPages) {
+        break;
+      }
+      if (page === MAX_SHOWTIME_PAGES && totalPages > MAX_SHOWTIME_PAGES) {
+        const limitErr = new Error(
+          `Showtimes exceeded maximum pagination limit (${MAX_SHOWTIME_PAGES} pages / ${MAX_SHOWTIME_PAGES * SHOWTIME_PAGE_LIMIT} records)`,
+        );
+        limitErr.code = 'PAGINATION_LIMIT_EXCEEDED';
+        throw limitErr;
+      }
+    }
+    return { ...(lastBody || {}), data: Array.from(collected.values()) };
   } catch (err) {
-    if (!isMockEnabled()) throw err;
+    if (err?.code === 'PAGINATION_LIMIT_EXCEEDED' || !isMockEnabled()) throw err;
     let list = [...FALLBACK_SHOWTIMES];
     if (params.movieId) {
       list = list.filter((s) => s.movieId === params.movieId);

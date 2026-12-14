@@ -129,6 +129,66 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       expect(showtimes.length).toBeGreaterThan(0);
     });
 
+    it('paginates through >100 admin showtimes per status and preserves filters without duplicates', async () => {
+      const makeShowtime = (n) => ({
+        id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+        status: 'on_sale',
+        cinemaId: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+      });
+      const page1 = Array.from({ length: 100 }, (_, i) => makeShowtime(i + 1));
+      const page2 = [makeShowtime(100), ...Array.from({ length: 5 }, (_, i) => makeShowtime(101 + i))];
+      const fetchMock = vi.fn().mockImplementation(async (url) => {
+        const parsed = new URL(String(url), 'http://localhost');
+        expect(parsed.searchParams.get('status')).toBe('on_sale');
+        expect(parsed.searchParams.get('cinemaId')).toBe('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');
+        const page = Number(parsed.searchParams.get('page'));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: page === 1 ? page1 : page2,
+            pagination: { page, limit: 100, total: 105, totalPages: 2 },
+          }),
+        };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        const result = await getAdminShowtimes({
+          status: 'on_sale',
+          cinemaId: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(result).toHaveLength(105);
+        expect(new Set(result.map((s) => s.id)).size).toBe(105);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('throws PAGINATION_LIMIT_EXCEEDED instead of returning truncated data when showtimes exceed 20 pages (>2000 records)', async () => {
+      const fetchMock = vi.fn().mockImplementation(async (url) => {
+        const parsed = new URL(String(url), 'http://localhost');
+        const page = Number(parsed.searchParams.get('page'));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [{ id: `st-p${page}` }],
+            pagination: { page, limit: 100, total: 2100, totalPages: 21 },
+          }),
+        };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      try {
+        await expect(getAdminShowtimes({ status: 'on_sale' })).rejects.toMatchObject({
+          code: 'PAGINATION_LIMIT_EXCEEDED',
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(20);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('detects schedule conflict 409 SHOWTIME_OVERLAP on overlapping showtime', async () => {
       // Suất showtime-001 bắt đầu 2026-11-20T10:00:00+07:00 tại room-01
       // Thử tạo một suất khác tại room-01 lúc 10:30 (trùng)
