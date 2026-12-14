@@ -26,6 +26,7 @@ import { createPaymentCancellationClient } from '../../src/modules/booking/payme
 import { testServiceIdentities } from '../helpers/service-identities.js';
 import { runControlledUpgrade } from '../../scripts/b12-upgrade-catalog.mjs';
 import { runScheduleRefresh } from '../../scripts/b12-refresh-schedule.mjs';
+import { planModernInventory } from '../../scripts/s08-modern-preflight.mjs';
 import { runModernUpgrade } from '../../scripts/s08-modern-upgrade.mjs';
 import {
   DEMO_ACCOUNTS_SPEC,
@@ -99,7 +100,7 @@ test('S08: controlled retirement keeps original identities, ignores edited media
   await withScratchSchema(async db => {
     const source = require('../../db/b12-original-media.json');
     await seed00.seed(db);
-    await db('movies').insert(source.map(movie => ({ ...movie, duration_minutes: 120 })));
+    await db('movies').insert(source);
     await db('movies').where({ id: source[5].id }).update({ title: 'Admin custom title' });
     const dry = await runControlledUpgrade(db, { fromB12: true });
     assert.equal(dry.media.archived, 18);
@@ -1146,7 +1147,7 @@ test('S08 modern upgrade preserves historical IDs, supports B12 and S08.1, and n
       if (generation === 'B12') {
         // Add original immutable B12 fixtures to the pre-existing schema; both generations must be retired.
         const original = require('../../db/b12-original-media.json');
-        await db('movies').insert(original.slice(5).map(movie => ({ ...movie, duration_minutes: 120 })));
+        await db('movies').insert(original.slice(5));
       }
       const movies = modernMechanicsFixture();
       const snapshot = await snapshotTables(db);
@@ -1154,6 +1155,7 @@ test('S08 modern upgrade preserves historical IDs, supports B12 and S08.1, and n
       const dry = await runModernUpgrade(db, movies);
       assert.equal(dry.blocked, false);
       assert.equal(dry.plan.insert.length, 19);
+      assert.deepEqual(dry.plan, planModernInventory(await db('movies').orderBy('id'), movies));
       assert.equal(await snapshotTables(db), snapshot);
       await assert.rejects(runModernUpgrade(db, movies, { apply: true }), /confirm/);
       const applied = await runModernUpgrade(db, movies, { apply: true, confirm: true });
@@ -1196,6 +1198,44 @@ test('S08 modern upgrade refuses all writes when an operator edited a retiring f
     assert.equal(report.blocked, true);
     assert.equal(report.plan.retirement.conflicts[0].id, B12_NEW_MOVIES[0].id);
     assert.deepEqual([report.inserted, report.updated, report.archived], [0, 0, 0]);
+    assert.equal(await snapshotTables(db), before);
+  });
+});
+
+test('S08 concurrent bootstrap, import and refresh writers do not mix generations', async () => {
+  await withScratchSchema(async db => {
+    await Promise.all([seedCatalog(db), seedCatalog(db)]);
+    const movies = modernMechanicsFixture();
+    const opts = { apply: true, confirm: true };
+    const results = await Promise.all([runModernUpgrade(db, movies, opts), runModernUpgrade(db, movies, opts), seedCatalog(db)]);
+    assert.deepEqual(results.slice(0, 2).map(r => r.inserted).sort((a, b) => a - b), [0, 19]);
+    const fromDate = addDaysToDateString(resolveVietnamToday(), 22);
+    const refresh = () => runScheduleRefresh(db, { ...opts, fromDate, days: 2 });
+    const counts = (await Promise.all([refresh(), refresh()])).map(r => r.insertedShowtimes);
+    assert.equal(Math.min(...counts), 0);
+    assert.ok(Math.max(...counts) > 0);
+    assert.equal((await db('movies').whereNull('archived_at')).length, 24);
+    const snapshot = await snapshotTables(db);
+    await Promise.all([seedCatalog(db), refresh(), runModernUpgrade(db, movies, opts)]);
+    assert.equal(await snapshotTables(db), snapshot);
+  });
+});
+
+test('S08 rejects edits to original B12 metadata even without a timestamp change', async () => {
+  await withScratchSchema(async db => {
+    const original = require('../../db/b12-original-media.json');
+    await db('movies').insert(original);
+    const movies = modernMechanicsFixture();
+    const dry = await runModernUpgrade(db, movies);
+    assert.equal(dry.blocked, false);
+    assert.equal(dry.plan.retirement.archive.length, 19);
+    await db('movies').where({ id: original[6].id }).update({ director: 'Operator' });
+    await db('movies').where({ id: original[0].id }).update({ description: 'Custom synopsis' });
+    const before = await snapshotTables(db);
+    const conflict = await runModernUpgrade(db, movies, { apply: true, confirm: true });
+    assert.equal(conflict.blocked, true);
+    assert.deepEqual(conflict.plan.retirement.conflicts[0].changedFields, ['director']);
+    assert.deepEqual(conflict.plan.conflicts[0].changedFields, ['description']);
     assert.equal(await snapshotTables(db), before);
   });
 });

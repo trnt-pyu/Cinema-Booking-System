@@ -10,6 +10,7 @@
 const {
   B12_NEW_MOVIES,
   MODERN_NEW_IDS,
+  lockCatalogMaintenance,
   B12_CINEMAS,
   B12_ROOMS,
   B12_SEATS,
@@ -66,6 +67,7 @@ async function resolveSeedReferenceDate(trx, sortedRoomIds) {
 
 exports.seed = async function seedB12DemoDataset(knex) {
   const run = async (trx) => {
+    await lockCatalogMaintenance(trx);
     // Existing B12 rooms require the controlled upgrade and schedule refresh.
     // A normal restart must not mix two catalogs or move an existing screening.
     // Never resurrect the retrospective catalogue after a modern import, even if a modern title is archived.
@@ -165,7 +167,7 @@ exports.seed = async function seedB12DemoDataset(knex) {
     // Align ends_at, prices & eligibility against actual DB movie metadata and actual DB room seats
     const dbMovies = await trx('movies')
       .whereIn('id', [...new Set(rawCandidates.map((s) => s.movie_id))])
-      .select('id', 'duration_minutes', 'status', 'format', 'archived_at');
+      .orderBy('id').forShare().select('id', 'duration_minutes', 'status', 'format', 'archived_at');
     const movieMap = new Map(dbMovies.map((m) => [m.id, m]));
 
     const dbSeats = await trx('seats').whereIn('room_id', sortedRoomIds).select('id', 'room_id');

@@ -4,6 +4,7 @@ exports.catalogSeedFiles=files;
 exports.seedCatalog=async function seedCatalog(db){
   if(typeof db?.transaction!=='function')throw new Error('Catalog seed requires database transaction');
   await db.transaction(async trx=>{
+    await require('./b12-dataset.cjs').lockCatalogMaintenance(trx);
     for(const name of files)await require('./seeds/'+name).seed(trx);
   });
 };

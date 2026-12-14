@@ -215,6 +215,12 @@ const MODERN_TARGETS = Object.freeze(MODERN_SELECTION.movies.map((movie, index) 
 })));
 const MODERN_NEW_IDS = Object.freeze(MODERN_TARGETS.slice(5).map(movie => movie.id));
 
+// Rooms are absent on first bootstrap. A transaction-scoped lock also
+// serializes two empty-catalogue writers before either can insert any row.
+async function lockCatalogMaintenance(conn) {
+  await conn.raw("SELECT pg_advisory_xact_lock(hashtextextended('cinenova:catalog-maintenance', 0))");
+}
+
 async function readModernRoster(conn) {
   const rows = await conn('movies').whereIn('id', MODERN_TARGETS.map(movie => movie.id)).select('*');
   const byId = new Map(rows.map(row => [row.id, row]));
@@ -222,8 +228,12 @@ async function readModernRoster(conn) {
   if (MODERN_TARGETS.some(movie => !byId.has(movie.id))) {
     throw safeCliError('Partial modern catalogue: complete controlled import before schedule refresh');
   }
-  // Intended status drives stable rotation; actual DB status/archive/format is checked again before inserting.
-  return MODERN_TARGETS.map(movie => ({ ...byId.get(movie.id), code: movie.code, status: movie.status }));
+  // Skip inactive titles before allocating slots. Recheck eligibility under lock before insertion.
+  return MODERN_TARGETS.map(movie => {
+    const row = byId.get(movie.id);
+    return { ...row, code: movie.code,
+      status: !row.archived_at && movie.status === row.status ? row.status : null };
+  });
 }
 
 // 4 fictional Vietnamese cinema clusters (CineNova fictional chain — zero real brand affiliation)
@@ -686,8 +696,10 @@ function buildScheduleOccurrences({
   }
 
   const nowShowing = movies.filter((m) => m.status === 'now_showing');
-  const imaxNowShowing = nowShowing.filter((m) => m.format === 'IMAX');
-  const standardNowShowing = nowShowing.filter((m) => m.format !== 'IMAX');
+  const imaxMovies = nowShowing.filter((m) => m.format === 'IMAX');
+  const imaxNowShowing = imaxMovies.length ? imaxMovies : nowShowing;
+  const standardMovies = nowShowing.filter((m) => m.format !== 'IMAX');
+  const standardNowShowing = standardMovies.length ? standardMovies : imaxMovies;
   const comingSoon = movies.filter((m) => m.status === 'coming_soon');
   const endedMovies = movies.filter((m) => m.status === 'ended');
 
@@ -788,6 +800,7 @@ module.exports = {
   MODERN_TARGETS,
   MODERN_NEW_IDS,
   readModernRoster,
+  lockCatalogMaintenance,
   B12_CINEMAS,
   B12_ROOMS,
   B12_SEATS,

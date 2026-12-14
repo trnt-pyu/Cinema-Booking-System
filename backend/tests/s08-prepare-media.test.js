@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inspectPosterBytes, requirePosterRatio } from '../scripts/s08-poster-bytes.mjs';
-import { matchesFilm, chooseUniqueFilm, officialTrailerCandidates } from '../scripts/s08-prepare-media.mjs';
+import { preparationFailure, matchesFilm, chooseUniqueFilm, officialTrailerCandidates } from '../scripts/s08-prepare-media.mjs';
 import { validateModernManifest, targetMovies } from '../scripts/s08-modern-preflight.mjs';
 
 describe('S08 poster header validation', () => {
@@ -21,6 +21,11 @@ describe('S08 poster header validation', () => {
 describe('S08 preparation identity and trailer filtering', () => {
   const target = { title: 'Bố già (bản điện ảnh)', year: 2021 };
   const film = { id: 1, title: "Dad, I'm Sorry", original_title: 'Bố già', release_date: '2021-03-12' };
+  it('exposes only fixed diagnostics when media preparation fails', () => {
+    expect(preparationFailure(new Error('TMDB API HTTP 429'))).toBe('TMDB API HTTP 429');
+    expect(preparationFailure(new Error('TMDB API HTTP 429 private-value'))).not.toContain('private-value');
+    expect(preparationFailure(new Error('file:///private'))).not.toContain('private');
+  });
   it('matches reviewed alias and year, rejects remakes and ambiguous IDs', () => {
     expect(matchesFilm(film, target, ['Bố già'])).toBe(true);
     expect(matchesFilm({ ...film, release_date: '2020-01-01' }, target, ['Bố già'])).toBe(false);

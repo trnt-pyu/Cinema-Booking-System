@@ -24,6 +24,7 @@ const {
   formatSafeCliError,
   validateMaintenanceCliGuard,
   verifyActualDbIdentity,
+  lockCatalogMaintenance,
 } = require('../db/b12-dataset.cjs');
 
 export { filterNonOverlappingOccurrences, formatSafeCliError };
@@ -71,6 +72,7 @@ export async function runScheduleRefresh(db, rawOptions = {}) {
       expectedDbName,
       requireCatalogWrite: Boolean(apply),
     });
+    if (apply) await lockCatalogMaintenance(conn);
 
     // Lock target rooms deterministically before reading showtimes/seats to prevent concurrent schedule overlap
     let roomsQuery = conn('rooms').whereIn('id', sortedRoomIds).orderBy('id', 'asc');

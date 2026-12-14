@@ -13,7 +13,7 @@ import { createMovieSchemas } from '../../shared/validation/movie.js';
 const require = createRequire(import.meta.url);
 const selection = require('../db/s08-modern-selection.json');
 const original = require('../db/b12-original-media.json');
-const { LEGACY_UPGRADED_MOVIES, B12_NEW_MOVIES, deterministicUuid, isValidDateString,
+const { LEGACY_UPGRADED_MOVIES, LEGACY_V1_MOVIE_FINGERPRINTS, B12_NEW_MOVIES, deterministicUuid, isValidDateString,
   validateMaintenanceCliGuard, verifyActualDbIdentity } = require('../db/b12-dataset.cjs');
 const { createMovieSchema } = createMovieSchemas(z);
 const publicRoot = fileURLToPath(new URL('../../frontend/public/', import.meta.url));
@@ -111,7 +111,10 @@ export function validateModernManifest(manifest, { assetRoot = publicRoot, verif
 const persistedFields = ['title', 'duration_minutes', 'poster_url', 'description', 'genre', 'director',
   'cast', 'release_date', 'rating', 'format', 'language', 'trailer_url', 'status'];
 function normalize(field, value) {
-  if (field === 'release_date' && value instanceof Date) return value.toISOString().slice(0, 10);
+  // pg maps a DATE to local midnight. UTC conversion changes the day east of UTC.
+  if (field === 'release_date' && value instanceof Date) {
+    return [value.getFullYear(), String(value.getMonth() + 1).padStart(2, '0'), String(value.getDate()).padStart(2, '0')].join('-');
+  }
   return value ?? null;
 }
 export function planModernRetirement(rows) {
@@ -137,17 +140,35 @@ export function planModernRetirement(rows) {
 
 export function planModernInventory(rows, validatedMovies) {
   const byId = new Map(rows.map(row => [row.id, row]));
-  const insert = [], existing = [], conflicts = [];
+  const insert = [], update = [], unchanged = [], conflicts = [];
+  const retirement = planModernRetirement(rows);
+  const fixture = byId.get('cccccccc-cccc-4ccc-cccc-cccccccccccc');
+  if (fixture && fixture.archived_at == null && fixture.title === 'Phim demo' &&
+      fixture.duration_minutes === 100 && fixture.created_at && +new Date(fixture.created_at) === +new Date(fixture.updated_at)) {
+    retirement.archive.push(fixture.id);
+  }
   for (const movie of validatedMovies) {
     const current = byId.get(movie.id);
-    if (!current) insert.push(movie.id);
-    else {
-      const changedFields = persistedFields.filter(key => normalize(key, current[key]) !== normalize(key, movie[key]));
-      if (current.archived_at != null || changedFields.length) conflicts.push({ id: movie.id, changedFields, archived: current.archived_at != null });
-      else existing.push(movie.id);
+    if (!current) { insert.push(movie.id); continue; }
+    const legacy = LEGACY_UPGRADED_MOVIES.find(row => row.id === movie.id);
+    const source = legacy && original.find(row => row.id === movie.id);
+    const patch = {};
+    const changedFields = current.archived_at == null ? [] : ['archived_at'];
+    for (const field of persistedFields) {
+      const value = normalize(field, current[field]);
+      if (value === normalize(field, movie[field])) continue;
+      // Only patch exact seed values for the same five works. Never relabel a
+      // historical translation or overwrite a value changed by an operator.
+      const known = legacy && [legacy, source, LEGACY_V1_MOVIE_FINGERPRINTS[movie.id]]
+        .some(row => row && Object.hasOwn(row, field) && value === normalize(field, row[field]));
+      if (!known) changedFields.push(field);
+      else if (field !== 'title') patch[field] = movie[field];
     }
+    if (changedFields.length) conflicts.push({ id: movie.id, changedFields });
+    else if (Object.keys(patch).length) update.push({ id: movie.id, patch });
+    else unchanged.push(movie.id);
   }
-  return { insert, existing, conflicts, retirement: planModernRetirement(rows) };
+  return { insert, update, unchanged, conflicts, retirement };
 }
 
 async function main() {
@@ -170,7 +191,7 @@ async function main() {
       const { connection, expectedDbName } = validateMaintenanceCliGuard(process.env, { operation: 'modern catalog preflight' });
       db = knex({ client: 'pg', connection, pool: { min: 0, max: 1 } });
       await verifyActualDbIdentity(db, { expectedDbName });
-      plan = planModernInventory(await db('movies').select('*'), movies);
+      plan = planModernInventory(await db('movies').orderBy('id').select('*'), movies);
     }
     console.log(JSON.stringify({ mode: 'read-only', courseDemo, targetVersion: selection.targetVersion, validatedMovies: movies.length, ...(plan ? { plan } : {}) }, null, 2));
   } catch {

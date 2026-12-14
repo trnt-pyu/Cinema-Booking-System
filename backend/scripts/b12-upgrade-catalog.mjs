@@ -29,6 +29,7 @@ const {
   formatSafeCliError,
   validateMaintenanceCliGuard,
   verifyActualDbIdentity,
+  lockCatalogMaintenance,
 } = require('../db/b12-dataset.cjs');
 
 export { formatSafeCliError };
@@ -189,6 +190,7 @@ export async function runControlledUpgrade(
       expectedDbName,
       requireCatalogWrite: Boolean(apply),
     });
+    if (apply) await lockCatalogMaintenance(conn);
 
     // Serialize maintenance in room -> movie order (same order as refresh).
     if (apply) await conn('rooms').whereIn('id', B12_ROOMS.map(room => room.id).sort()).orderBy('id', 'asc').forUpdate().select('id');

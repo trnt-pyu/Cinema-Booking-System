@@ -56,6 +56,8 @@ async function posterBytes(path) {
   } finally { await reader.cancel().catch(() => {}); }
   const bytes = Buffer.concat(chunks);
   const dimensions = inspectPosterBytes(bytes);
+  const mime = response.headers.get('content-type').split(';')[0].toLowerCase();
+  if (mime !== (dimensions.extension === 'png' ? 'image/png' : 'image/jpeg')) throw new Error('Poster CDN response rejected');
   requirePosterRatio(dimensions);
   return { url, bytes, ...dimensions, sha256: createHash('sha256').update(bytes).digest('hex') };
 }
@@ -105,6 +107,21 @@ async function prepareFilm(target, token, reviewedId, root) {
       trailerCandidates: videos, handoffTrailerCandidate: target.trailerCandidate, downloadedAt: new Date().toISOString() },
   };
 }
+// Never print dynamic fetch errors, URLs, filesystem paths or credentials.
+export function preparationFailure(error) {
+  if (error?.name === 'TimeoutError') return 'Network timeout';
+  const message = error?.message;
+  if (/^TMDB API HTTP [1-5][0-9]{2}$/.test(message)) return message;
+  const safe = [
+    'Ambiguous film identity; specify a reviewed TMDB ID', 'No exact title/year match',
+    'Invalid reviewed TMDB ID', 'Multiple search pages; specify a reviewed TMDB ID',
+    'TMDB detail identity mismatch', 'Missing or invalid TMDB poster path', 'Poster CDN response rejected',
+    'Poster exceeds 8 MiB', 'Poster size outside accepted bounds', 'Invalid PNG header', 'Not a JPEG or PNG',
+    'JPEG frame dimensions missing', 'Invalid poster dimensions', 'Poster must have a 2:3 aspect ratio',
+  ];
+  return safe.includes(message) ? message : 'Preparation failed; check local output and network';
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const output = args.find(arg => arg.startsWith('--output='));
@@ -120,7 +137,7 @@ async function main() {
   const movies = [], failures = [];
   for (const target of selection.movies) {
     try { movies.push(await prepareFilm(target, token, ids[target.code], root)); }
-    catch { failures.push({ code: target.code, reason: 'Preparation failed; inspect exact identity, metadata or network and retry in a new directory' }); }
+    catch (error) { failures.push({ code: target.code, reason: preparationFailure(error) }); }
   }
   await writeFile(join(root, 'manifest.draft.json'), JSON.stringify({
     datasetVersion: selection.targetVersion, approval: 'draft', movies, failures,
