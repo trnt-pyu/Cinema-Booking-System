@@ -483,10 +483,21 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
       assert.equal(boundaryReservations.length, 1);
       assert.equal(boundaryReservations[0].status, 'refunded');
       assert.equal(Number(boundaryReservations[0].amount_vnd), Number(boundary.payment.amount_vnd));
+      // Payment owns the authoritative amount via its reservation; refund rows
+      // carry identity/status/timestamp, not a separate amount column.
+      const [boundaryRefund] = await db('payment_refunds').where({ payment_id: boundary.payment.id });
+      assert.ok(boundaryRefund);
+      assert.equal(boundaryRefund.status, 'succeeded');
+      assert.equal(boundaryRefund.refund_idempotency_key, `refund:${boundary.payment.id}`);
+      assert.equal(boundaryReservations[0].refund_id, boundaryRefund.id);
+      assert.equal(boundaryIntent.refund_id, boundaryRefund.id);
+      assert.equal(new Date(boundaryRefund.refunded_at).toISOString(), boundaryResult.data.refundedAt);
       const boundaryReplay = await boundaryCancel(boundaryInput);
       assert.equal(boundaryReplay.httpStatus, 200);
-      assert.equal(boundaryReplay.data.refundedAt, boundaryResult.data.refundedAt);
-      assert.equal((await db('payment_refunds').where({ payment_id: boundary.payment.id })).length, 1);
+      assert.deepEqual(boundaryReplay.data, boundaryResult.data);
+      assert.equal(boundaryReplay.intentId, boundaryResult.intentId);
+      assert.deepEqual(await db('payment_refunds').where({ payment_id: boundary.payment.id }), [boundaryRefund]);
+      assert.deepEqual(await db('payment_cancellation_reservations').where({ booking_id: boundary.bookingId }), boundaryReservations);
       console.log('PASS C09 cancellation cutoff 119/121 minutes, full authoritative refund and idempotent replay');
 
       const racing = await fixture({ customer: true });

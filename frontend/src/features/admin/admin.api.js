@@ -184,28 +184,51 @@ export async function deleteMovie(id) {
   }
 }
 
+const SHOWTIME_PAGE_LIMIT = 100;
+const MAX_SHOWTIME_PAGES = 20;
+
 /**
- * Lấy danh sách suất chiếu quản trị
+ * Lấy danh sách suất chiếu quản trị (lặp hết các trang có giới hạn)
  */
 export async function getAdminShowtimes(filters = {}) {
   async function load(status) {
-    const query = new URLSearchParams();
-    if (filters.movieId) query.set('movieId', filters.movieId);
-    if (filters.cinemaId) query.set('cinemaId', filters.cinemaId);
-    if (filters.date) query.set('date', filters.date);
-    if (status) query.set('status', status);
-    const res = await fetch(`${baseURL}/showtimes?${query.toString()}`);
-    if (!res.ok) throw await parseErrorResponse(res);
-    const body = await res.json();
-    if (!Array.isArray(body?.data)) throw new Error('Invalid showtimes response');
-    return body.data;
+    const collected = new Map();
+    for (let page = 1; page <= MAX_SHOWTIME_PAGES; page += 1) {
+      const query = new URLSearchParams();
+      if (filters.movieId) query.set('movieId', filters.movieId);
+      if (filters.cinemaId) query.set('cinemaId', filters.cinemaId);
+      if (filters.date) query.set('date', filters.date);
+      if (status) query.set('status', status);
+      query.set('page', String(page));
+      query.set('limit', String(SHOWTIME_PAGE_LIMIT));
+      const res = await fetch(`${baseURL}/showtimes?${query.toString()}`);
+      if (!res.ok) throw await parseErrorResponse(res);
+      const body = await res.json();
+      if (!Array.isArray(body?.data)) throw new Error('Invalid showtimes response');
+      for (const item of body.data) {
+        const key = item?.id || `__idx_${collected.size}`;
+        if (!collected.has(key)) collected.set(key, item);
+      }
+      const totalPages = Number(body?.pagination?.totalPages);
+      if (body.data.length === 0 || !Number.isFinite(totalPages) || page >= totalPages) {
+        break;
+      }
+      if (page === MAX_SHOWTIME_PAGES && totalPages > MAX_SHOWTIME_PAGES) {
+        const limitErr = new Error(
+          `Showtimes exceeded maximum pagination limit (${MAX_SHOWTIME_PAGES} pages / ${MAX_SHOWTIME_PAGES * SHOWTIME_PAGE_LIMIT} records)`,
+        );
+        limitErr.code = 'PAGINATION_LIMIT_EXCEEDED';
+        throw limitErr;
+      }
+    }
+    return Array.from(collected.values());
   }
   try {
     if (filters.status) return await load(filters.status);
     const lists = await Promise.all(['draft', 'on_sale', 'started', 'completed'].map(load));
     return lists.flat();
   } catch (error) {
-    if (!USE_MOCK) throw error;
+    if (error?.code === 'PAGINATION_LIMIT_EXCEEDED' || !USE_MOCK) throw error;
     let list = [...localShowtimes];
     if (filters.movieId) list = list.filter((s) => s.movieId === filters.movieId);
     if (filters.cinemaId) list = list.filter((s) => s.cinemaId === filters.cinemaId);

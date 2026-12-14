@@ -55,10 +55,10 @@ jobs:
       - name: Lint generated contract with Redocly
         if: ${{ !cancelled() && hashFiles('backend/ci-logs/d13-openapi.json') != '' }}
         run: npm run openapi:lint:generated
-      - name: Coverage report (B11 owns final threshold)
+      - name: Coverage report (statements/lines >= 60 via vitest.config.js)
         if: ${{ !cancelled() }}
         run: npm run test:coverage:report
-      - name: Proposed services/API coverage report (no threshold)
+      - name: Services/API coverage report (separate D13 denominator; vitest.config.js >= 60% gate)
         if: ${{ !cancelled() }}
         run: npm run test:coverage:services-api
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -177,7 +177,7 @@ export function MovieListPage() {
           <button
             type="button"
             onClick={() => setFilters((prev) => ({ ...prev, search: '', page: 1 }))}
-            className="text-xs text-rose-600 hover:underline font-semibold"
+            className="text-xs text-rose-700 hover:underline font-semibold"
           >
             Bỏ tìm kiếm
           </button>

@@ -1,90 +1,111 @@
-# C-09 — Business regression and acceptance evidence
+# C-09 — Integrated business regression and acceptance
 
-Issue [#32](https://github.com/trnt-pyu/Cinema-Booking-System/issues/32) · Superseded Role C PR [#175](https://github.com/trnt-pyu/Cinema-Booking-System/pull/175).
+Issue [#32](https://github.com/trnt-pyu/Cinema-Booking-System/issues/32) · PR [#176](https://github.com/trnt-pyu/Cinema-Booking-System/pull/176) · supersedes #175. Owner: Role D after Role C withdrawal. Updated 2026-12-14.
 
-## 1. Takeover and scope (2026-12-14)
+## 1. Integration and scope
 
-C09 continuation on main `7a00a8e4387ecebaf8bea8990e31d0eccc01e769` after B12 #173, D13 #172 and #174. Preserve the original Role C commits and evidence below; do not redesign the C10 ownership contract. The takeover adds C09 documentation and targeted PG regressions for C04 hold expiry and the C10 cancellation cutoff; the replacement PR is owned by Role D. No production code, schema, grants, API contract or Role A/B/D shared files changed. Do not close #32 or #120 merely because CI is green.
+Synced main `837372000adb1cb3a514605d1799c4dbaa91b066` after B11 #165 (squash merge `837372000adb1cb3a514605d1799c4dbaa91b066`, reviewed HEAD `c75c1b1`). B12 #173, D13 #169/#172, D11/D12 #161 and C10 #143 are already merged. Git history preserved; no overlap between the three original C09 paths and B11 delta. Changes: C04 TTL/replay and C10 cutoff/refund linkage regressions, one test-only A07 race correction described below, and this evidence index. No production code, migration, API/DTO, data grant or B11/D10 harness change. No separate E2E harness. Keep #32/#120 open until shared #99 acceptance; PR review and merge may proceed independently of that issue closure.
 
-## 2. Verified post-merge baseline (not the new PR HEAD)
+### Previously verified C09 candidate
 
-[Main checks](https://github.com/trnt-pyu/Cinema-Booking-System/commit/7a00a8e4387ecebaf8bea8990e31d0eccc01e769/checks): 18/18 SUCCESS (push event, three CodeQL analyses; not the 19-check PR event).
-- [CI run](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49253671379): backend 1201/1201 Vitest, 74 files, native D11 26/26, service-token 53/53; frontend 481/481, 43 files; PG `npm run test:integration` 183/183 plus two additional 1/1 suites, no failures/skips.
-- [Role isolation](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49253671362/job/151529807852): separate non-superuser migrator, restricted Core/Payment logins, distinct Notification role, 10s statement timeout, negative SQL 42501, C06 25/25, C08 1/1, C10 signed Payment 3/3 (0 fail/skip). The legacy C10 direct-lock denial is an expected negative boundary check, not evidence of a successful legacy cancellation. Actual restricted cutover regression is below.
-- [Restricted Compose](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49253671362/job/151529807402): actual restricted container C08 REST before/after refund; C10 signed refund, joint Ticket/Notification drain, durable recovery/restart, replay and credential separation PASS.
-- [D13 default Compose](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49253671564/job/151529807404): mounted public catalog compression positive/negative/DTO parity, real registration/OTP/Mailpit, migration/seed/credential/restart PASS.
-- [D13 contract/coverage](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49253671564/job/151529806863) and [artifact](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49253671564/artifacts/16734239881). OpenAPI job passed; coverage measured below. No local run claimed.
+[HEAD `9a6dc31` checks](https://github.com/trnt-pyu/Cinema-Booking-System/commit/9a6dc31aed9232c534aba97c387d68bd857327e3/checks): 19/19 SUCCESS, merge checkout `583895319bb74ecfc1d4401f2d9af0218b46620f` on main `7a00a8e`. [PG log](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49271135285/job/151589382426): 184/184 + D06 1/1 + D11 1/1, zero failed/skipped; explicit TTL and cutoff PASS. [Restricted suites](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49271135117/job/151589380800): C06 25/25, C08 1/1, C10 3/3. [Actual restricted Compose](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49271135117/job/151589381298): separate identities, negative SQL, Auth/Notification/Mailpit, real C08 HTTP before/after C10 refund, joint Ticket/Notification drain, replay/restart/recovery PASS. Expected legacy direct Payment row lock 42501 is a negative boundary check, not a successful legacy deployment. Superseded #175 `61887fb` also passed [19/19](https://github.com/trnt-pyu/Cinema-Booking-System/commit/61887fbacbd461276a5dc77c6ca93622eb9cde7f/checks), PG 184+1+1; history preserved.
 
-## 2a. Superseded PR #175 verification
+### Post-B11 main observation: A07 race
 
-HEAD `61887fbacbd461276a5dc77c6ca93622eb9cde7f`, CI checkout `66b81bbfc8cec1689c5071aaabbb260577a1f347` on main `7a00a8e4387ecebaf8bea8990e31d0eccc01e769`: [19/19 checks SUCCESS](https://github.com/trnt-pyu/Cinema-Booking-System/commit/61887fbacbd461276a5dc77c6ca93622eb9cde7f/checks), including CodeQL. [PG CI job 151578879060](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49268066215/job/151578879060) explicitly reports `ok 2 - C09: multi-seat hold is bounded to ten minutes and replay does not renew expiry`, 184/184 PG + 1/1 + 1/1 supplemental, zero failed/skipped. This verifies the inherited TTL regression, not the newly added cutoff case. Both changes remain in a single replacement C09 PR. Keep B11 and D10 on their own branches; B11 `a4eb1f9` introduced its live-browser job, not a substitute for shared real Compose Playwright. Use final candidate evidence after integration.
+[Main PG job 151632007753](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49283480653/job/151632007753) observed 182/183 PASS, one failure at `a07.rbac-check.mjs:138`: concurrent Admin demotion returned 200 + 401, rather than expected 200 + 403. D06/D11 supplemental 1/1 each passed. Not a clean main PG result. Source review: `auth.middleware.js` rejects stale role/authorization_version with 401 UNAUTHORIZED; `admin-user.routes.js` rechecks actor under locks and returns 403 FORBIDDEN_ROLE when a request passed authentication but lost the race. Both denial points are legitimate; 200+200 is not. The test now requires exactly one success, the specific denial code, surviving Admin and demoted Customer with unchanged/incremented authorization_version respectively, revoked old token 401 and surviving token 200. This is a shared authorization regression correction, not a change to security semantics; Role A independent review requested. Do not accept arbitrary non-200 statuses. New CI must validate the correction.
 
-## 3. Business assertion matrix
+## 2. Business regression matrix
 
-Paths below are under `backend/tests/integration/`; verified against main source and PG log [job 151529807754](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49253671379/job/151529807754). Line numbers refer to baseline, not future refactors. PASS means baseline CI only.
+The following suites are under `backend/tests/integration/`; evidence is previous C09 PG/role-isolation/Compose above until the new candidate completes. Test names and assertions are more stable than shifted line numbers. No historical PASS is claimed as a new candidate run.
 
-| Gate | Exact test suite / key assertion | Baseline result |
+| Gate | Suite and assertion | Verified status before sync |
 | --- | --- | --- |
-| C03 availability | `booking.seats-check.mjs` L16–98: real state, expired hold read does not mutate, unknown showtime 404; PG subtest 52 | PASS |
-| C04 atomic hold | `booking.hold-check.mjs` L154–217: competing same seat 201/409, one held row; multi-seat rollback on sold seat; reciprocal couple pair; PG 51 | PASS |
-| C04 expiry/release/replay | same file L339–357, L363–462, L491–554, L848–902: expired hold rebooking, owner capability, replay conflict and no cross-owner release | PASS |
-| C04 10-minute policy | `C09: multi-seat hold is bounded to ten minutes and replay does not renew expiry`: DB-clock bracket, persisted expiry, 2 seat rows, same booking on retry; no sleep | PASS on `61887fb`; replacement candidate CI required |
-| C05 checkout/snapshot | `booking.creation-check.mjs` L225–433: Guest/Customer validation, server price/combos, exact 183000 VND persisted snapshot, invalid product/price, changed payload 409; PG 49 | PASS |
-| C06 payment result | `payment.confirmation-check.mjs` L198–345: amount binding, signed callback, invalid HMAC, duplicate/conflicting event, expiry/failure, atomic Ticket issuance; PG 58 | PASS |
-| C06 Payment Simulator | `payment.process-check.mjs` L323–551, L874–978: success/failure, expired hold compensation, lost callback and recovery, concurrent same/different keys, one Payment and Ticket; PG 59; restricted suite 25/25 | PASS |
-| C08 history/IDOR | `booking.history-check.mjs` L390–493: foreign Customer 404, Manager scope 403, no idempotency secret in DTO; PG 50, restricted C08 1/1 + Compose REST | PASS |
-| C10 policy & consistency | `booking.cancellation-check.mjs` L586–656: repeat cancel once, refunded Payment, cancelled Booking/Ticket, available seat, intent completed; foreign owner/close showtime/used Ticket rejected without refund | PASS |
-| C10 cutoff boundary | Additional regression within Payment-owned signed cancellation suite: 119 minutes rejects with no mutation or reservation/refund; 121 minutes succeeds with authoritative full amount, cancelled Ticket, released seats and idempotent replay; DB clock, no sleep | NEW — candidate CI required |
-| C10 ownership & retry | same file L169–432, L658–724, L755–909: signed Payment-owned reservation/refund, Guest OTP consumption/recovery, lost response reuses refund, pending/definitive failure and recovery fairness; PG 47 + restricted 3/3 | PASS |
-| C10 concurrency & notification | same file L910–1180: durable notification retries/quarantine, shutdown and cancellation/check-in serialize; restricted Compose real Ticket/Notification drain/restart | PASS |
-| D05/D07 Ticket integrity | `ticket.issuance-check.mjs` L117–208 and `ticket.checkin-check.mjs` L73–137, L203–258: one ticket per booking seat, rollback, concurrent check-in, scope and cancellation race; PG 66 and D07 suite | PASS |
-| B12 compatibility | `b12.seed-acceptance-check.mjs` (4 PG subtests 43–46): 24 quality movies, future showtimes, three price tiers, full inventory, real Core/Payment, retry/fallback, exact revenue/occupancy, fail-closed lost checkpoint, 3 check-ins with Mailpit API stand-in | PASS; actual B12 runner with real Mailpit not verified |
-| UI / RTL | `frontend/src/features/booking/{SeatMap,ShowtimeSeatMapPage,booking.ui}.test.jsx`, `account/BookingPages.test.jsx`, `tickets/TicketDetailPage.test.jsx`; full frontend suite 481/481 | PASS component scope only |
-| Browser | shared #99 Customer/Guest checkout, Flow 5 booking/ticket/check-in, failure/expiry/refund and responsive/keyboard | NOT VERIFIED on integrated candidate |
+| C03 availability | `booking.seats-check.mjs`: real seat state, expired hold read does not mutate, unknown showtime 404 | PASS |
+| C04 atomic hold | `booking.hold-check.mjs`: 201/409 competing same seat, atomic rollback for sold seat, reciprocal couple selection, expiry/release and ownership | PASS |
+| C04 TTL | `C09: multi-seat hold is bounded to ten minutes and replay does not renew expiry`: DB-clock bracket, 600s, two seats, reversed IDs/case-normalized replay, shortened persisted expiry, no duplicate rows | PASS |
+| C05 checkout | `booking.creation-check.mjs`: Guest/Customer validation, server-computed combo/seat price, persisted 183000 VND snapshot, invalid product/price and changed payload 409 | PASS |
+| C06 confirmation | `payment.confirmation-check.mjs`: signed callback, binding/amount, invalid HMAC, conflict/replay, expiry/failure, atomic Ticket issuance | PASS |
+| C06 simulator | `payment.process-check.mjs`: Customer/Guest capability, success/failure, expiry compensation, lost response/recovery, concurrency same/different key, one Payment/Ticket; C06 restricted 25/25 | PASS |
+| C08 history | `booking.history-check.mjs`: foreign owner 404, manager cinema 403, DTO/secret exclusion, history and pagination; restricted C08 1/1 and actual REST before/after refund | PASS |
+| C10 cutoff | `booking.cancellation-check.mjs`: DB clock 119/121 minutes; reject without reservation/refund/mutation; full authoritative amount, consistent Booking/Payment/Ticket/Seat; replay | PASS; strengthened refund ID/key/timestamp and identical reservation/refund/response assertions require new CI |
+| C10 recovery | Same suite: Guest OTP, lost response, pending/definitive failure, one refund, check-in race, notification retry/quarantine and fair recovery; signed restricted 3/3 | PASS |
+| D05/D07 | `ticket.issuance-check.mjs`, `ticket.checkin-check.mjs`: one ticket per booking seat, rollback, duplicate/foreign/invalid ticket, cancellation race | PASS |
+| B12 | `b12.seed-acceptance-check.mjs`: catalog/price/seat/combos, real Core/Payment, checkpoint/fallback, exact reports and 3 check-ins with Mailpit API stand-in | PASS within PG profile; actual B12 runner with real Mailpit not verified |
+| A07 | `a07.rbac-check.mjs`: assignments/revocation and concurrent admin demotion | Main race assertion FAIL as above; corrected test pending new CI |
 
-No test/production assertion weakened. Hold TTL 600 seconds and cancellation window 120 minutes are existing business policy, not new spec thresholds. Existing source uses database clock and compares cancellation start minus now against 120 minutes; do not change policy.
+Policy: 600-second hold, >=120-minute cancellation, 100% refund are agreed internal business rules; not numerical thresholds in the original course specification. Payment owns reservation amount; `payment_refunds` stores ID, stable key, status and refunded_at, not a separate amount. Refund linkage checks ensure the intent and reservation reference the same successful refund and the replay cannot change either durable row. No sleeps, no production DB.
 
-## 4. Coverage and performance handoff (B11 #165)
+## 3. B11 evidence now integrated
 
-Command `npm run test:coverage:services-api` includes `src/*app.js`, module service/controller/routes and Notification module. Does not include PG/native coverage or count E2E as Vitest.
+B11 HEAD `c75c1b12078b15149124d998d753066dd468f487` / CI checkout `d1d8b47c706e16fb93c3e4ecf3e981a95be23578`: [20/20 checks](https://github.com/trnt-pyu/Cinema-Booking-System/commit/c75c1b12078b15149124d998d753066dd468f487/checks), [CI run](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49282125816), 1310/1310 backend (85 files), 518/518 FE (47 files), PG 183+1+1, browser assertion 7/7. B11 source now in main; new C09 CI must confirm combined results. Main push PG failure is recorded above, not omitted.
 
-| Candidate | Statements | Branches | Functions | Lines |
+### Coverage — services/API scope
+
+Command `npm run test:coverage:services-api`: `src/*app.js`, module service/controller/routes and Notification module. Threshold statements/lines >=60%; report all four metrics; no PG/native/E2E counted as Vitest coverage. [Coverage job](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49282125854/job/151627380221) · [raw artifact](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49282125854/artifacts/16749890365).
+
+| Scope | Statements | Branches | Functions | Lines |
 | --- | ---: | ---: | ---: | ---: |
-| Main services/API `7a00a8e` | 52.99% | 39.57% | 60.28% | 54.91% |
-| Booking module | 32.90% | 26.37% | 45.04% | 33.51% |
-| Payment module | 21.24% | 12.82% | 32.25% | 22.77% |
-| Ticket module | 27.72% | 17.80% | 46.37% | 28.24% |
-| B11 separate PR `04f5f64` / test merge `6fff565` services/API | 75.40% | 64.55% | 84.11% | 76.46% |
+| Services/API total | 75.40% | 64.55% | 84.11% | 76.46% |
+| Booking | 45.16% | 39.56% | 60.36% | 46.29% |
+| Payment | 57.75% | 46.93% | 72.58% | 60.20% |
+| Ticket | 81.68% | 67.42% | 91.30% | 83.89% |
 
-Main statements/lines are below 60%; B11 passes on its own candidate, not C09 final. [B11 CI](https://github.com/trnt-pyu/Cinema-Booking-System/commit/04f5f647686790e6f3ec1dc2c130a2b6d525ce98/checks) (coverage job 151549095069). B11 owns expansion, including cancellation/refund/Payment coverage; C09 validates business assertions, not duplicate test suites. B11's unit map/75-operation map and UI evidence must be reconciled after integration.
+Total threshold PASS on B11; module percentages descriptive, not separate 60% gate. B11 [unit/operation matrix](https://github.com/trnt-pyu/Cinema-Booking-System/blob/837372000adb1cb3a514605d1799c4dbaa91b066/docs/evidence/B-11/README.md) maps Booking 13, Payment 36, Ticket 14 meaningful unit cases and success/error operations with PG integration distinguished from Vitest/contract. Reuse `SeatMap.test.jsx`, `ShowtimeSeatMapPage.test.jsx`, `booking.ui.test.jsx`, `booking-flow.reducer.test.js`, `BookingPages.test.jsx`, `TicketDetailPage.test.jsx`, checkout/ticket API tests; no duplicate coverage.
 
-Historical [Role D restricted QA](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49138920231/artifacts/16686568179), candidate `928e881`: 150 films, 300 showtimes, 14,400 seat states, 300 bookings; 3 warmups, 20 samples; actual signed Payment REST, seat p95 6.28 ms, max list p95 10.86 ms; migrator clean/upgrade/rollback/reapply 5 indexes and unchanged ACL/data. B11 candidate `04f5f64` CI isolated DB: 25 films/5 cinemas/9 rooms/454 seats/105 showtimes/5968 states/1 booking, seat p95 2.81 ms, max list p95 6.47 ms; EXPLAIN/pg_indexes and compression pass. These are separate candidate results; final timing/query/coverage confirmation requires B11 integration. No cloud benchmark or destructive operation.
+### Performance/query
 
-## 5. Shared acceptance handoff (not a second E2E harness)
+[Exact B11 PG benchmark](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49282125816/job/151627381026) · [artifact](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49282125816/artifacts/16749246900): isolated DB, 25 films/5 cinemas/9 rooms/454 seats/105 shows/5968 seat states/1 booking; 6/6 PASS, max list p95 9.93ms (<200), seat p95 3.30ms (<100), compression and EXPLAIN/index evidence. Historical [restricted QA](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49138920231/artifacts/16686568179), `928e881`: 150 films/300 shows/14400 states/300 bookings, 3 warmups/20 samples, signed Payment REST, seat p95 6.28ms, max list 10.86ms; migrator five indexes clean/upgrade/rollback/reapply and unchanged ACL/data. Isolated benchmark is not restricted REST. Preserve B11 raw dataset, timing method, index/pagination/pool evidence; C09 does not alter queries. Rerun CI on combined candidate.
 
-Use existing #99 on final integrated candidate. Capture sanitized Playwright reports/screenshots, exact SHA, Compose identities and Mailpit results. C09 business acceptance cases to share:
-- Flow 3: Customer sign-in, select future B12 showtime/seat, combo snapshot, successful payment and confirmed Ticket; refresh/history and unauthorized lookup denial.
-- Flow 4: Guest hold and checkout, failure/expiry release, successful ticket email lookup with real Mailpit; no duplicate payment/ticket on retry.
-- Flow 5: Staff cinema-scope check-in, duplicate/foreign/invalid ticket denial; cancellation of eligible booking, refund once, Ticket cancelled and seat released, Mailpit cancellation notice. Keep independent bookings for check-in and cancellation; do not cancel used ticket.
-- UI: 360/768/1280, keyboard/focus/contrast, loading/error/success, expiry/reload, VND and Vietnam time. B11 owns UI optimization and live evidence; reuse exact candidate evidence.
-- Keep C10 #120 open until its final UI/E2E gate is satisfied; actual signed restricted path already verified above. Do not rerun legacy direct Payment access as positive acceptance.
+### Browser and accessibility
 
-## 6. Current checklist status
+[B11 live browser job](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49282125816/job/151627380979) · [artifact](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49282125816/artifacts/16748609313): Lighthouse Performance/Accessibility/Best Practices 100, cold JS 140878 bytes gzip (137.58 KiB), 60/60 CDP route/content/API checks, 7/7 false-pass guards. Checkout at 360/1280, payment screen at 1280 through hold; fixture Ticket OTP lookup at 360/1280 using in-memory Notification client; customer booking history 360/768/1280. This is actual PG + Core + Payment + SPA, **not** completed payment/email or full three-service Playwright. Full responsive for all checkout/detail states, exact VND/TZ and WCAG AA beyond sampled DOM checks remain shared #99/#47. Do not claim full WCAG compliance from homepage Lighthouse.
 
-| #32 gate | Status |
+## 4. Contract and state transitions
+
+Source of truth: [OpenAPI](../openapi.yaml), [API contract](../api-contract.md), [Booking UI](../booking-payment-ui.md), [Cancellation](../c10-booking-cancellation.md), [History](../c08-booking-history.md), [Database](../database.md), [D12 integration](../d11-d12-final-integration.md). B11 OpenAPI inventory 75 REST routes, share HTML route, drift 0; exact C09 CI required. No new routes, schema, grants or state enum.
+
+| Operation | Invariant |
 | --- | --- |
-| C10 #143 implementation merged | PASS (historical accepted scope) |
-| Seat/hold/couple/expiry/concurrency | Baseline and C09 TTL regression PASS; replacement candidate pending |
-| Checkout/Payment/Ticket | Baseline PASS; final candidate pending |
-| Cancellation/refund/restricted/Notification | Baseline PASS; new cutoff regression and final candidate pending |
-| Unit/API/component/coverage | PARTIAL — B11 final integration pending |
-| Seat latency/query/index | PARTIAL — B11 and historical QA evidence above; final integration pending |
-| Actual browser/UI | NOT VERIFIED — #99/#165 |
-| Exact final CI/contract/review | PENDING — new C09 candidate and independent A/B review |
+| GET showtime seats | Read only; availability reflects current/expired holds without rewriting on GET |
+| POST bookings | 201 pending, atomically held seats and server price snapshot; same idempotency key+payload reuses booking, conflict rejects |
+| DELETE booking hold | Only owner JWT/Guest capability; release own pending hold according to contract |
+| POST payments/process | Separate Payment service; signed Core access/result, success only after committed confirmation, failure/expiry compensate, retry uses stable key |
+| Customer history/detail | Live customer ownership; no foreign data or secret fields; Payment history via signed REST |
+| POST booking cancel | JWT owner or Guest verified OTP; 200 refunded/cancelled or 202 pending; 119/121 min regression; no mutation for policy rejection |
+| Ticket issuance/lookup/check-in | Only confirmed paid booking, one ticket/seat; verified lookup; cinema scope, no repeat or cancelled check-in |
+| Notification | Durable caller/outbox and signed REST receipt; retry/replay/restart without duplicate effect within tested protocol |
 
-Do not tick final acceptance or close #32 before these gates are fulfilled. If only shared E2E evidence remains, C09 implementation PR may be reviewed/merged without waiting for #99 closure; Issue closure follows the actual shared result, not an invented PASS.
+Sequence: UI -> Core hold/snapshot -> Payment simulator -> signed Core confirmation -> committed Booking/Ticket/Seat -> Notification REST -> Mailpit. Cancellation: Core locks Booking/Ticket, persists intent -> Payment-owned reservation/refund outside Core transaction -> Core finalizes Booking/Ticket/Seat -> durable notification. Indeterminate outcome stays pending; no direct Core writes to Payment-owned tables. For current code-level state machine see C07/C10 linked docs; no duplicate diagram with divergent enum.
 
----
+## 5. Executable acceptance handoff to shared D10 #99
+
+Use existing `e2e/` and restricted Compose stack on synchronized release, with synthetic role accounts, future on_sale fixture, stable correlation IDs and Mailpit. Do not add a second harness. C09-specific acceptance matrix below is the implementation checklist for shared Playwright; browser actions and API/DB verification must correspond to the same booking.
+
+| Case ID | Actual UI / setup | Required observed assertions |
+| --- | --- | --- |
+| C09-E03 | Login Customer; seat selection, optional combo, checkout and successful simulator payment | 201 hold, server snapshot, committed success, sold seat, one valid QR per seat; actual recipient email; history/detail after reload, foreign lookup denial |
+| C09-E04 | Guest new context, hold and pay, receive email, verify lookup OTP | Guest stays unauthenticated, correct reference and QR; wrong lookup/OTP denied; no duplicate effects on retry |
+| C09-E05 | Staff assigned cinema check-in after paid booking; separate eligible booking for cancel | Check-in valid once, duplicate/foreign/cancelled rejected; reports consistent; never cancel used ticket |
+| C09-E06 | Separate Customer and Guest bookings for eligible cancellation, Guest OTP; replay cancellation | 200/202 per contract, final full refund and one durable refund, ticket cancelled, seat available, actual cancellation email; 119-min/used/foreign denial; pending not rendered as success |
+| C09-E07 | Simulator fail, expired hold/reload, lost-response retry where supported | No valid ticket on failure, seats released, pending/retry coherent; PG race/fault injection reused for concurrency and lost callbacks rather than fake browser success |
+| C09-E08 | Responsive seat/checkout/payment/result/Guest cancellation and detail at 360/768/1280 | Actual route/data, keyboard/focus, labels/contrast, correct fixture VND and Asia/Ho_Chi_Minh values, loading/error/success states; record sampled vs manual checks |
+
+Record test ID, exact release SHA, browser/viewport, Compose identities, expected vs observed network/DOM, persisted effect and sanitized report link. No secrets, OTP, guest capability, QR credentials or real customer data in Git. Shared #99 currently foundation only; all C09-E03..08 final results **NOT VERIFIED**. B11 browser artifact cannot replace these results. #32 and #120 use the same final report; no requirement to close them before #99 starts.
+
+## 6. Gate status and merge decision
+
+| #32 gate | Status on update |
+| --- | --- |
+| 1 C10 #143 merge | PASS (accepted implementation scope) |
+| 2 Seat/hold/expiry/concurrency | PASS previous C09, combined CI pending |
+| 3 Checkout/Payment/Ticket | PASS previous C09, combined CI pending |
+| 4 Cancellation/refund/recovery/restricted/Notification | PASS previous C09; new strengthened linkage and combined CI pending |
+| 5 Unit/API/RTL and coverage | B11 integrated; verified B11 report, combined CI pending |
+| 6 Seat benchmark/query/index | B11 integrated; verified B11 and historical restricted QA, combined CI pending |
+| 7 Responsive/actual Playwright | PARTIAL B11 browser; final shared #99 NOT VERIFIED |
+| 8 Contract/CI/review | Pending combined CI and independent A/B approval; main A07 race addressed test-only, new CI required |
+
+No new production defect established from existing evidence beyond test expectation race. PR #176 can be approved after exact required CI and independent A/B review (including A07 correction). Do not auto-close #32/#120 on merge. Final mandatory browser/Compose gate remains #99; attach its real results and only then complete issue acceptance. D10 cloud is separate release gate, not a prerequisite to merge C09.
 
 ## 7. Historical Role C progress (preserved verbatim)
 
