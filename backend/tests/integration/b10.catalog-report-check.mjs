@@ -171,7 +171,8 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   assertHttpResponse('/api/v1/products','get',200,publicProductsRes);
   const foundPublic = publicProductsRes.body.data.find((p) => p.productId === comboId);
   assert.ok(foundPublic);
-  assert.deepEqual(Object.keys(foundPublic).sort(), ['imageUrl', 'name', 'priceVnd', 'productId']);
+  assert.deepEqual(Object.keys(foundPublic).sort(), ['description', 'imageUrl', 'name', 'priceVnd', 'productId']);
+  assert.equal(foundPublic.description, '1 bap + 1 nuoc');
 
   // Create booking with combo -> snapshots 75000
   const bookingRes = await request(app)

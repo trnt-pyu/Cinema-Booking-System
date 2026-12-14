@@ -784,12 +784,14 @@ const COLLECT_METRICS_BROWSER_JS = `(() => {
   const images = [...document.querySelectorAll('img')].filter((el) => !isElementHiddenOrInactive(el));
   let missingAltImagesCount = 0;
   let brokenImagesCount = 0;
+  let pendingImagesCount = 0;
   for (const img of images) {
     const alt = img.getAttribute('alt');
     const role = img.getAttribute('role');
     if (alt === null && role !== 'presentation') missingAltImagesCount += 1;
     const rect = img.getBoundingClientRect();
     const shouldBeLoaded = img.loading !== 'lazy' || (rect.top < window.innerHeight && rect.bottom > 0);
+    if (shouldBeLoaded && !img.complete) pendingImagesCount += 1;
     if (shouldBeLoaded && (!img.complete || img.naturalWidth === 0)) brokenImagesCount += 1;
   }
 
@@ -843,6 +845,7 @@ const COLLECT_METRICS_BROWSER_JS = `(() => {
       unlabeledInputsCount,
       missingAltImagesCount,
       brokenImagesCount,
+      pendingImagesCount,
       contrastCheckedCount,
       minContrastRatio,
       contrastFailures,
@@ -911,7 +914,12 @@ async function waitAndCollectMetrics(cdp, expectation, { timeoutMs = 8000, minWa
           && e.params.response.status === status
         ));
       });
-    if (metrics.readyState === 'complete' && !loading && pathReady && textsReady && apisReady) {
+    // A response header can precede React painting the table or a visible image finishing.
+    // Keep the original timeout and final assertions, including failed image decodes.
+    const timeReady = !expectation.requireVnTime
+      || (VN_TIME_REGEX.test(metrics.fullText) && VN_DATE_OR_YEAR_REGEX.test(metrics.fullText));
+    if (metrics.readyState === 'complete' && !loading && pathReady && textsReady && apisReady
+        && timeReady && !metrics.domAudit?.pendingImagesCount) {
       await new Promise((r) => setTimeout(r, 150));
       metrics = await cdp.evalJs(COLLECT_METRICS_BROWSER_JS);
       break;
