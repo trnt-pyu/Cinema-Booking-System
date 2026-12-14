@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450" width="300" height="450" role="img" aria-label="Poster minh họa phim Quán Cà Phê Giờ Thứ 25">
+  <defs>
+    <linearGradient id="bg-9" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#27272a"/>
+      <stop offset="100%" stop-color="#78350f"/>
+    </linearGradient>
+    <linearGradient id="fade-9" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#020617" stop-opacity="0"/>
+      <stop offset="60%" stop-color="#020617" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#020617" stop-opacity="0.92"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="450" fill="url(#bg-9)"/>
+  <rect x="14" y="14" width="272" height="422" rx="14" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/>
+  
+        <circle cx="150" cy="172" r="68" fill="#f59e0b" opacity="0.22"/>
+        <circle cx="150" cy="172" r="42" fill="#fbbf24" opacity="0.36"/>
+        <polygon points="138,150 176,172 138,194" fill="#ffffff" opacity="0.88"/>
+  <rect width="300" height="450" fill="url(#fade-9)"/>
+  <text x="24" y="272" fill="#fbbf24" font-family="system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="1.2">TÂM LÝ</text>
+  <text x="24" y="298" fill="#ffffff" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.3">Quán Cà Phê Giờ</text>
+  <text x="24" y="325" fill="#ffffff" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.3">Thứ 25</text>
+  <line x1="24" y1="382" x2="276" y2="382" stroke="#ffffff" stroke-opacity="0.22"/>
+  <text x="24" y="402" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11" font-weight="600">Đạo diễn: Đỗ Thanh Hà</text>
+  <text x="24" y="422" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="9.5" letter-spacing="1">CINENOVA DEMO ARTWORK · 112 PHÚT</text>
+</svg>

@@ -445,11 +445,11 @@ export function AdminMoviesPage() {
             <label htmlFor="admin-movie-poster" className="block font-semibold text-slate-700 mb-1">Poster URL</label>
             <input
               id="admin-movie-poster"
-              type="url"
+              type="text"
               value={formData.posterUrl}
               onChange={(e) => setFormData({ ...formData, posterUrl: e.target.value })}
               className="w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500"
-              placeholder="https://..."
+              placeholder="/posters/b12-movie-01.svg hoặc https://..."
             />
           </div>
 

@@ -8,7 +8,7 @@ describe('D13 catalog seed boundary',()=>{
   it('allows only explicitly requested local demo databases',()=>expect(validateLocalSeed(env)).toBe(env.DATABASE_URL));
   it.each([{NODE_ENV:'production'},{D13_DEMO_SEED:'0'},{D12_RUNTIME_ROLE:'d12_core_runtime'},{D11_RUNTIME_ROLE:'d12_notification_runtime'},
     {DATABASE_URL:'postgres://synthetic:synthetic@example.invalid/cinema_dev'},{DATABASE_URL:'postgres://synthetic:synthetic@localhost/cinema_prod'},{DATABASE_URL:env.DATABASE_URL+'?options=bad'},{DATABASE_URL:undefined}])('rejects unsafe seed configuration %j',patch=>expect(()=>validateLocalSeed({...env,...patch})).toThrow());
-  it('has a frozen explicit reviewed catalog registry',()=>{expect(Object.isFrozen(catalogSeedFiles)).toBe(true);expect(catalogSeedFiles).toEqual(['00_demo_catalog.cjs','01_movie_catalog.cjs'])});
+  it('has a frozen explicit reviewed catalog registry',()=>{expect(Object.isFrozen(catalogSeedFiles)).toBe(true);expect(catalogSeedFiles).toEqual(['00_demo_catalog.cjs','01_movie_catalog.cjs','02_b12_demo_dataset.cjs'])});
   it('requires a database transaction',async()=>expect(seedCatalog({})).rejects.toThrow());
   it('propagates transaction failure without retry',async()=>{
     const transaction=vi.fn(async()=>{throw new Error('synthetic')});
