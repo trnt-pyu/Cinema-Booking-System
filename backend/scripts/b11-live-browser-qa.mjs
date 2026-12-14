@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { execSync, spawn, spawnSync } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
@@ -314,23 +314,30 @@ async function launchChromeCdp(chromePath, profileDir) {
 
 async function runLighthouseDesktop(baseUrl, outPath, chromePath) {
   const env = { ...process.env, CHROME_PATH: chromePath };
-  const res = spawnSync(
-    'npx',
-    [
-      '--yes',
-      'lighthouse@13',
-      `${baseUrl}/`,
-      '--preset=desktop',
-      '--output=json',
-      `--output-path=${outPath}`,
-      '--chrome-flags=--headless=new --no-sandbox --disable-gpu',
-      '--quiet',
-    ],
-    { env, encoding: 'utf8', stdio: 'inherit', timeout: 120_000, shell: process.platform === 'win32' },
-  );
-  if (res.error) throw res.error;
-  if (res.status !== 0 || !existsSync(outPath)) {
-    throw new Error(`Lighthouse failed with exit code ${res.status}`);
+  const exitCode = await new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn(
+      'npx',
+      [
+        '--yes',
+        'lighthouse@13',
+        `${baseUrl}/`,
+        '--preset=desktop',
+        '--output=json',
+        `--output-path=${outPath}`,
+        '--chrome-flags=--headless=new --no-sandbox --disable-gpu',
+        '--quiet',
+      ],
+      { env, stdio: 'inherit', shell: process.platform === 'win32' },
+    );
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch { /* ignore */ }
+      rejectPromise(new Error('Lighthouse timed out after 120s'));
+    }, 120_000);
+    child.on('error', (err) => { clearTimeout(timer); rejectPromise(err); });
+    child.on('exit', (code) => { clearTimeout(timer); resolvePromise(code); });
+  });
+  if (exitCode !== 0 || !existsSync(outPath)) {
+    throw new Error(`Lighthouse failed with exit code ${exitCode}`);
   }
   const lhr = JSON.parse(readFileSync(outPath, 'utf8'));
   const perf = Math.round((lhr.categories?.performance?.score || 0) * 100);
