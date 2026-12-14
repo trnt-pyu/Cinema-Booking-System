@@ -461,7 +461,7 @@ export function AdminCombosPage() {
             </label>
             <input
               id="combo-image-url"
-              type="url"
+              type="text"
               value={formData.imageUrl}
               onChange={(e) => setFormData((prev) => ({ ...prev, imageUrl: e.target.value }))}
               placeholder="https://..."

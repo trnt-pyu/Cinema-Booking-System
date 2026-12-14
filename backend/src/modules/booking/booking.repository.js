@@ -768,6 +768,6 @@ export class BookingRepository {
     return this.db('products')
       .where({ is_active: true })
       .orderBy('name', 'asc')
-      .select(['id', 'name', 'price_vnd', 'image_url']);
+      .select(['id', 'name', 'price_vnd', 'image_url', 'description']);
   }
 }

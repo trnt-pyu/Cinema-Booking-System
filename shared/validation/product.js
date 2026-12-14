@@ -2,6 +2,7 @@ export function createProductSchemas(z) {
 const MAX_PRICE_VND = 2147483647;
 
 function isSafeHttpUrl(value) {
+  if (/^\/combos\/[0-9]+\.jpg$/.test(value)) return true;
   try {
     const parsed = new URL(value);
     return parsed.protocol === 'http:' || parsed.protocol === 'https:';

@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx';
 import { MoviePoster } from './MoviePoster.jsx';
-import { isDemoShowcaseVideo } from './movie-media.js';
+import { extractYouTubeEmbedUrl, isDemoShowcaseVideo } from './movie-media.js';
 
 export function MovieCard({ movie }) {
   if (!movie) return null;
@@ -89,12 +89,12 @@ export function MovieCard({ movie }) {
             >
               Đặt Vé
             </Link>
-          ) : (
+          ) : extractYouTubeEmbedUrl(movie.trailerUrl) && !isDemoShowcaseVideo(movie.trailerUrl) && (
             <Link
               to={`/movies/${movie.id}`}
               className="flex-1 text-center py-2 px-3 rounded-lg bg-purple-50 text-purple-700 text-xs font-semibold border border-purple-200 hover:bg-purple-100 transition"
             >
-              {isDemoShowcaseVideo(movie.trailerUrl) ? 'Video Minh Họa' : 'Xem Trailer'}
+              Xem Trailer
             </Link>
           )}
         </div>

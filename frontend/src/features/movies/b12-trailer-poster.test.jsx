@@ -52,7 +52,7 @@ describe('B-12 self-authored posters & safe YouTube trailer embed', () => {
     expect(screen.getByText('Mai')).toBeTruthy();
   });
 
-  it('renders youtube-nocookie iframe with explicit demo-video label for CC-BY showcase videos vs official trailer label for custom trailers', async () => {
+  it('renders the matching trailer through youtube-nocookie and hides unrelated legacy demo videos', async () => {
     expect(isDemoShowcaseVideo('https://www.youtube.com/watch?v=YE7VzlLtp-4')).toBe(true);
     expect(isDemoShowcaseVideo('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(false);
 
@@ -65,10 +65,10 @@ describe('B-12 self-authored posters & safe YouTube trailer embed', () => {
           json: async () => ({
             data: {
               id,
-              title: 'Bình Minh Trên Phố Cảng',
+              title: 'Dune: Part Two',
               durationMinutes: 118,
               posterUrl: '/posters/b12-movie-06.svg',
-              trailerUrl: 'https://www.youtube.com/watch?v=YE7VzlLtp-4',
+              trailerUrl: 'https://www.youtube.com/watch?v=Way9Dexny3w',
               rating: 'K',
               format: '2D',
               status: 'now_showing',
@@ -89,11 +89,11 @@ describe('B-12 self-authored posters & safe YouTube trailer embed', () => {
       </AppProviders>,
     );
 
-    await user.click(await screen.findByRole('button', { name: /Xem Video Minh Họa/i }));
-    const iframe = await screen.findByTitle('Video minh họa: Bình Minh Trên Phố Cảng');
-    expect(iframe.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/YE7VzlLtp-4');
-    expect(screen.getByText(/không phải trailer phát hành chính thức/i)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'https://www.youtube.com/watch?v=YE7VzlLtp-4' })).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: /Xem trailer/i }));
+    const iframe = await screen.findByTitle('Trailer: Dune: Part Two');
+    expect(iframe.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/Way9Dexny3w');
+    expect(screen.getByText(/Trailer được phát qua YouTube/i)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'https://www.youtube.com/watch?v=Way9Dexny3w' })).toBeTruthy();
 
     cleanup();
     render(
@@ -111,7 +111,8 @@ describe('B-12 self-authored posters & safe YouTube trailer embed', () => {
         />
       </MemoryRouter>,
     );
-    expect(screen.getByRole('link', { name: /Video Minh Họa/i })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Video Minh Họa|Xem Trailer/i })).toBeNull();
+    expect(screen.getByRole('link', { name: /Thông tin/i })).toBeTruthy();
   });
 
   it('allows AdminMoviesPage to edit and validate a seeded movie with relative /posters/b12-movie-01.svg posterUrl', async () => {

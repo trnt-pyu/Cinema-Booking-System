@@ -3755,9 +3755,10 @@ components:
         productId: { type: string, format: uuid }
         name: { type: string, example: Combo bắp nước đơn }
         priceVnd: { type: integer, minimum: 0, example: 79000 }
+        description: { type: [string, "null"] }
         imageUrl:
           type: [string, "null"]
-          format: uri
+          format: uri-reference
 
     ProductAdmin:
       type: object
@@ -3766,7 +3767,7 @@ components:
         productId: { type: string, format: uuid }
         name: { type: string }
         priceVnd: { type: integer, minimum: 0 }
-        imageUrl: { type: [string, "null"], format: uri }
+        imageUrl: { type: [string, "null"], format: uri-reference }
         description: { type: [string, "null"] }
         isActive: { type: boolean }
         usedInBookings: { type: integer, minimum: 0 }
@@ -3780,7 +3781,7 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 255 }
         priceVnd: { type: integer, minimum: 0, maximum: 2147483647 }
-        imageUrl: { type: [string, "null"], format: uri, maxLength: 500 }
+        imageUrl: { type: [string, "null"], format: uri-reference, maxLength: 500 }
         description: { type: [string, "null"], maxLength: 500 }
         isActive: { type: boolean, default: true }
 
@@ -3790,7 +3791,7 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 255 }
         priceVnd: { type: integer, minimum: 0, maximum: 2147483647 }
-        imageUrl: { type: [string, "null"], format: uri, maxLength: 500 }
+        imageUrl: { type: [string, "null"], format: uri-reference, maxLength: 500 }
         description: { type: [string, "null"], maxLength: 500 }
         isActive: { type: boolean }
 

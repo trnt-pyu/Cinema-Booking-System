@@ -45,6 +45,7 @@ export class BookingService {
         name: product.name,
         priceVnd: Number(product.price_vnd),
         imageUrl: product.image_url ?? null,
+        description: product.description ?? null,
       })),
     };
   }

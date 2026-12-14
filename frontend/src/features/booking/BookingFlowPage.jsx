@@ -1,6 +1,7 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
+import { ScreeningSummary } from './ScreeningSummary.jsx';
 import { guestSchema } from './booking.schemas.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ChevronLeft, Clock, Minus, Plus, ShoppingBasket } from 'lucide-react';
@@ -174,6 +175,19 @@ function SeatStep({ seats, selectedSeatIds, onSelectionChange, onContinue }) {
   );
 }
 
+function ComboPhoto({ product }) {
+  const [failed, setFailed] = useState(null);
+  const src = product.imageUrl;
+  return (
+    <div className="grid size-[66px] place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+      {src && failed !== src
+        ? <img src={src} alt={product.name} width="66" height="66" loading="lazy" decoding="async"
+            onError={() => setFailed(src)} className="size-full object-cover" />
+        : <ShoppingBasket className="size-6 text-slate-500" aria-hidden="true" />}
+    </div>
+  );
+}
+
 function CheckoutStep({ products, selected, combos, customer, holdMutation, onBack, onSubmit, onQuantityChange, onGuestChange }) {
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(guestSchema),
@@ -189,23 +203,23 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
       onChange={(event) => {
         if (!customer && ['fullName', 'email', 'phone'].includes(event.target.name)) onGuestChange();
       }}
-      className="space-y-5"
+      className="grid min-w-0 content-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start"
       noValidate
     >
-      <Card>
+      <Card className="min-w-0">
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShoppingBasket className="h-5 w-5 text-blue-600" />Bắp nước & combo</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="divide-y divide-slate-200 px-4 sm:px-6">
           {products.length === 0 ? <p className="text-sm text-slate-500">Hiện không có sản phẩm kèm.</p> : products.map((product) => {
             const quantity = combos[product.productId] || 0;
             return (
-              <div key={product.productId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 sm:p-4">
-                {product.imageUrl && <img src={product.imageUrl} alt={product.name} loading="lazy" className="size-20 shrink-0 rounded-lg bg-slate-100 object-cover" />}
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-slate-900">{product.name}</p>
-                  {product.description && <p className="mt-1 text-sm text-slate-600">{product.description}</p>}
-                  <p className="mt-1 text-sm text-blue-700">{formatVnd(product.priceVnd)}{quantity > 0 && <strong> × {quantity} = {formatVnd(product.priceVnd * quantity)}</strong>}</p>
+              <div key={product.productId} className="grid grid-cols-[66px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-4 first:pt-0 last:pb-0 sm:grid-cols-[66px_minmax(0,1fr)_auto]">
+                <ComboPhoto product={product} />
+                <div className="min-w-0 space-y-1 wrap-anywhere">
+                  <p className="text-sm font-bold leading-5 text-slate-900">{product.name}</p>
+                  {product.description && <p className="text-xs leading-[1.125rem] text-slate-600">{product.description}</p>}
+                  <p className="text-sm font-semibold tabular-nums text-blue-700">{formatVnd(product.priceVnd)}{quantity > 0 && <strong> × {quantity} = {formatVnd(product.priceVnd * quantity)}</strong>}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="col-start-2 flex items-center gap-2 sm:col-start-auto">
                   <Button type="button" variant="secondary" size="icon" aria-label={`Giảm ${product.name}`} disabled={quantity === 0} onClick={() => onQuantityChange(product.productId, Math.max(0, quantity - 1))}>
                     <Minus />
                   </Button>
@@ -219,6 +233,7 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
           })}
         </CardContent>
       </Card>
+      <div className="min-w-0 space-y-5">
       {customer && (
         <Card>
           <CardHeader><CardTitle className="text-base">Thông tin nhận vé</CardTitle></CardHeader>
@@ -249,6 +264,7 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
       <Card className="border-blue-200">
         <CardContent className="space-y-3 p-6">
           <div className="flex justify-between text-sm"><span>Vé ({selected.length})</span><span>{formatVnd(seatTotal)}</span></div>
+          <p className="text-sm text-slate-600">Ghế {selected.map((seat) => seat.rowLabel + seat.seatNumber).join(', ')}</p>
           <div className="flex justify-between text-sm"><span>Combo</span><span>{formatVnd(comboTotal)}</span></div>
           <div className="flex justify-between border-t border-slate-200 pt-3 text-lg font-bold"><span>Tổng cộng</span><span className="text-blue-700">{formatVnd(seatTotal + comboTotal)}</span></div>
           <p className="text-xs text-slate-500">Sau bước này, ghế được giữ trong 10 phút. Không cần đăng nhập cho khách.</p>
@@ -258,6 +274,7 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
           </div>
         </CardContent>
       </Card>
+      </div>
     </form>
   );
 }
@@ -280,6 +297,7 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken, ret
         <div className="rounded-xl border border-slate-200 p-4">
           <p className="text-sm text-slate-500">Mã booking</p>
           <p className="break-all font-mono font-bold">{booking.referenceCode}</p>
+          {booking.selection && <p className="mt-3 text-sm">{booking.selection}</p>}
           <p className="mt-3 text-sm text-slate-500">Số tiền xác nhận</p>
           <p className="text-xl font-bold text-blue-700">{formatVnd(booking.totalAmountVnd)}</p>
         </div>
@@ -448,6 +466,11 @@ export function BookingFlowPage() {
       const paymentIdempotencyKey = createIdempotencyKey();
       const bookingWithPaymentKey = {
         ...booking,
+        selection: [
+          selected.map((seat) => seat.rowLabel + seat.seatNumber).join(', '),
+          ...(productsQuery.data || []).filter((product) => state.combos[product.productId])
+            .map((product) => product.name + ' × ' + state.combos[product.productId]),
+        ].filter(Boolean).join(' · '),
         ...(customer ? { customerUserId: customer.id } : {}),
         paymentIdempotencyKey,
       };
@@ -591,6 +614,7 @@ export function BookingFlowPage() {
           })}
         </ol>
       </div>
+      <ScreeningSummary screening={location.state?.screening} showtimeId={showtimeId} />
       {state.message && <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{state.message}</div>}
       {state.step === 'seats' && (
         seatsQuery.isLoading ? <LoadingState message="Đang tải trạng thái ghế..." />
