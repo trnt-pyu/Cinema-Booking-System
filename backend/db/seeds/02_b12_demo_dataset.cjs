@@ -65,7 +65,12 @@ async function resolveSeedReferenceDate(trx, sortedRoomIds) {
 
 exports.seed = async function seedB12DemoDataset(knex) {
   const run = async (trx) => {
-    // 1. Movies (19 new fictional movies; 5 legacy upgraded in 01_movie_catalog.cjs)
+    // Existing B12 rooms require the controlled upgrade and schedule refresh.
+    // A normal restart must not mix two catalogs or move an existing screening.
+    const previousIds = require('../b12-original-media.json').slice(5).map(movie => movie.id);
+    if (await trx('movies').whereIn('id', previousIds).whereNull('archived_at').first('id')) return;
+
+    // 1. Movies (19 retrospective titles; 5 legacy upgraded in 01_movie_catalog.cjs)
     await insertChunkedIgnore(trx, 'movies', B12_NEW_MOVIES.map(toMovieRow), 'id', 'id');
 
     // 2. Cinemas (4 fictional CineNova clusters)

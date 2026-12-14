@@ -14,7 +14,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 
 describe('B-12 deterministic demo dataset invariants', () => {
   it('exposes dataset version and 24 rich movies (14 now_showing, 7 coming_soon, 3 ended)', () => {
-    expect(dataset.DATASET_VERSION).toBe('2026.12-b12.1');
+    expect(dataset.DATASET_VERSION).toBe('2026.12-s08.1');
     expect(dataset.CLEANING_BUFFER_MINUTES).toBe(15);
     expect(dataset.LEGACY_UPGRADED_MOVIES).toHaveLength(5);
     expect(dataset.B12_NEW_MOVIES).toHaveLength(19);
@@ -62,7 +62,7 @@ describe('B-12 deterministic demo dataset invariants', () => {
       expect(m.description.length).toBeGreaterThanOrEqual(40);
       expect(m.director.length).toBeGreaterThanOrEqual(2);
       expect(m.cast.length).toBeGreaterThanOrEqual(5);
-      expect(m.poster_url).toMatch(/^\/posters\/b12-movie-(?:0[1-9]|1\d|2[0-4])\.svg$/);
+      expect(m.poster_url).toMatch(/^\/posters\/(?:b12-movie-0[1-5]\.svg|s08-(?:bunny|[6-9]|1\d|2[0-4])\.(?:jpg|png))$/);
       expect(m.poster_url).not.toMatch(/unsplash|placeholder/i);
       expect(m.trailer_url).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/);
       expect(m.trailer_url).not.toMatch(/demo_/i);

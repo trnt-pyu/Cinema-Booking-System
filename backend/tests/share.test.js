@@ -44,7 +44,7 @@ describe('GET /share/movies/:id', () => {
       '<meta property="og:title" content="Mùa hè">',
       '<meta property="og:description" content="Một bộ phim Việt Nam.">',
       '<meta property="og:locale" content="vi_VN">',
-      '<meta property="og:site_name" content="Cinema Booking">',
+      '<meta property="og:site_name" content="CineNova">',
       `<meta property="og:url" content="${origin}${path}">`,
       `<link rel="canonical" href="${origin}${path}">`,
       '<meta name="twitter:card" content="summary_large_image">',

@@ -124,9 +124,54 @@ function mergeSkippedAdminModified(baseSkipped, extraSkippedMap) {
   return [...byId.entries()].map(([id, set]) => ({ id, fields: [...set] }));
 }
 
+// Explicit opt-in for the original B12 demo. Existing showtimes and historical
+// FK targets remain intact. Never overwrite a field changed by an operator.
+async function upgradeOriginalMedia(conn, apply) {
+  const original = require('../db/b12-original-media.json');
+  const counts = { archived: 0, trailers: 0, products: 0, releases: 0 };
+  const applyOrCount = async (query, patch) => apply
+    ? query.update(patch)
+    : (await query.select('id')).length;
+  const archive = (where) => applyOrCount(
+    conn('movies').where(where).whereNull('archived_at').whereRaw('created_at = updated_at'),
+    { archived_at: conn.fn.now() },
+  );
+  counts.archived += await archive({ id: 'cccccccc-cccc-4ccc-cccc-cccccccccccc', title: 'Phim demo' });
+  for (const row of original) {
+    const movie = LEGACY_UPGRADED_MOVIES.find(item => item.id === row.id);
+    if (!movie) {
+      counts.archived += await archive(row);
+      continue;
+    }
+    const unchanged = () => conn('movies').where({ id: row.id, title: row.title, trailer_url: row.trailer_url });
+    if (movie.code === 'M05') {
+      counts.releases += await applyOrCount(
+        unchanged().where({ release_date: '2027-01-22', duration_minutes: 180, status: 'coming_soon' }),
+        { release_date: movie.release_date, duration_minutes: movie.duration_minutes, status: movie.status },
+      );
+    }
+    counts.trailers += await applyOrCount(unchanged(), { trailer_url: movie.trailer_url });
+  }
+  const products = [
+    ...B12_COMBOS,
+    { id: 'ffffffff-ffff-4fff-8fff-fffffffffff1', name: 'Combo bắp nước đơn', price_vnd: 79000,
+      image_url: '/combos/8261565.jpg', description: '1 bắp rang và 1 nước ngọt.' },
+    { id: 'ffffffff-ffff-4fff-8fff-fffffffffff2', name: 'Combo bắp nước đôi', price_vnd: 129000,
+      image_url: '/combos/7234394.jpg', description: '1 bắp rang và 2 nước ngọt.' },
+  ];
+  for (const { id, name, price_vnd, image_url, description } of products) {
+    const untouched = conn('products').where({ id, name, price_vnd, is_active: true })
+      .whereNull('image_url').whereRaw('created_at = updated_at');
+    if (id.startsWith('ffffffff-')) untouched.whereNull('description');
+    else untouched.where({ description });
+    counts.products += await applyOrCount(untouched, { image_url, description });
+  }
+  return counts;
+}
+
 export async function runControlledUpgrade(
   db,
-  { apply = false, confirm = false, referenceDate, expectedDbName = null, now = new Date() } = {},
+  { apply = false, confirm = false, referenceDate, expectedDbName = null, now = new Date(), fromB12 = false } = {},
 ) {
   if (apply && !confirm) {
     throw safeCliError('Applying controlled upgrade requires explicit --confirm');
@@ -144,6 +189,7 @@ export async function runControlledUpgrade(
       requireCatalogWrite: Boolean(apply),
     });
 
+    const media = fromB12 ? await upgradeOriginalMedia(conn, apply) : null;
     const sortedLegacyIds = LEGACY_UPGRADED_MOVIES.map((m) => m.id).sort();
     let legacyQuery = conn('movies')
       .whereIn('id', sortedLegacyIds)
@@ -454,6 +500,7 @@ export async function runControlledUpgrade(
       };
 
     return {
+      ...(media && { media }),
       datasetVersion: DATASET_VERSION,
       mode: apply ? 'apply' : 'dry-run',
       referenceDate: resolvedDate,
@@ -490,14 +537,16 @@ function parseCliArgs(argv) {
   let apply = false;
   let confirm = false;
   let referenceDate;
+  let fromB12 = false;
   for (const arg of args) {
     if (arg === '--apply') apply = true;
+    else if (arg === '--from-b12') fromB12 = true;
     else if (arg === '--confirm') confirm = true;
     else if (arg === '--dry-run') apply = false;
     else if (arg.startsWith('--reference-date=')) referenceDate = arg.slice('--reference-date='.length);
     else throw safeCliError(`Unknown CLI option: ${arg}`);
   }
-  return { apply, confirm, referenceDate };
+  return { apply, confirm, referenceDate, fromB12 };
 }
 
 async function main() {

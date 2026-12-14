@@ -64,8 +64,11 @@ export function renderMovieSharePage(movie, { origin } = {}) {
   const title = escapeHtml(movie.title);
   const description = escapeHtml(truncateDescription(movie.description));
   const id = encodeURIComponent(movie.id);
-  const poster = httpsUrl(movie.posterUrl);
   const trustedOrigin = shareOrigin(origin);
+  const localArt = /^\/posters\/[a-z0-9-]+\.(?:jpg|png|svg)$/.test(movie.posterUrl);
+  const poster = localArt && trustedOrigin
+    ? trustedOrigin + movie.posterUrl
+    : httpsUrl(movie.posterUrl);
   const canonical = trustedOrigin && escapeHtml(`${trustedOrigin}/share/movies/${id}`);
   const metadata = [
     description && `<meta name="description" content="${description}">`,
@@ -75,7 +78,7 @@ export function renderMovieSharePage(movie, { origin } = {}) {
     poster && `<meta property="og:image" content="${escapeHtml(poster)}">`,
     canonical && `<meta property="og:url" content="${canonical}">`,
     '<meta property="og:locale" content="vi_VN">',
-    '<meta property="og:site_name" content="Cinema Booking">',
+    '<meta property="og:site_name" content="CineNova">',
     `<meta name="twitter:card" content="${poster ? 'summary_large_image' : 'summary'}">`,
     `<meta name="twitter:title" content="${title}">`,
     description && `<meta name="twitter:description" content="${description}">`,

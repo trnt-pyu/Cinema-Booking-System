@@ -135,7 +135,7 @@ export function PublicLayout() {
             <div><h2 className="mb-3 text-sm font-semibold text-white">Khám phá</h2><ul className="space-y-2 text-sm"><li><Link to="/movies?status=now_showing" className="hover:text-white hover:underline">Phim đang chiếu</Link></li><li><Link to="/movies?status=coming_soon" className="hover:text-white hover:underline">Phim sắp chiếu</Link></li><li><Link to="/cinemas" className="hover:text-white hover:underline">Cụm rạp</Link></li><li><Link to="/tickets" className="hover:text-white hover:underline">Tra cứu vé</Link></li></ul></div>
             <div><h2 className="mb-3 text-sm font-semibold text-white">Thông tin đặt vé</h2><p className="text-sm leading-relaxed">Thanh toán được mô phỏng, không trừ tiền thật. Vé đủ điều kiện có thể hủy trước giờ chiếu ít nhất 120 phút và được hoàn tiền theo chính sách hiện hành.</p><p className="mt-3 text-xs">Giờ Việt Nam · VND</p></div>
           </div>
-          <p className="mt-8 border-t border-slate-700 pt-5 text-xs">© 2026 CineNova</p>
+          <p className="mt-8 border-t border-slate-700 pt-5 text-xs">© 2026 CineNova · <a href="/media-credits.html" className="underline hover:text-white">Nguồn ảnh và trailer</a></p>
         </div>
       </footer>
     </div>

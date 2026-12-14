@@ -92,6 +92,29 @@ test.after(async () => {
   await adminDb.destroy();
 });
 
+test('S08: controlled retirement keeps original identities, ignores edited media and is idempotent', async () => {
+  await withScratchSchema(async db => {
+    const source = require('../../db/b12-original-media.json');
+    await seed00.seed(db);
+    await db('movies').insert(source.map(movie => ({ ...movie, duration_minutes: 120 })));
+    await db('movies').where({ id: source[5].id }).update({ title: 'Admin custom title' });
+    const dry = await runControlledUpgrade(db, { fromB12: true });
+    assert.equal(dry.media.archived, 18);
+    assert.equal(dry.media.trailers, 5);
+    assert.equal((await db('movies').where({ id: source[6].id }).first()).archived_at, null);
+    const options = { apply: true, confirm: true, fromB12: true };
+    const applied = await runControlledUpgrade(db, options);
+    assert.equal(applied.media.archived, 18);
+    const original = await db('movies').where({ id: source[6].id }).first();
+    assert.equal(original.title, source[6].title);
+    assert.ok(original.archived_at);
+    assert.equal((await db('movies').where({ id: source[5].id }).first()).archived_at, null);
+    const retry = await runControlledUpgrade(db, options);
+    assert.deepEqual(retry.media, { archived: 0, trailers: 0, products: 0, releases: 0 });
+    assert.equal(retry.inserted.newMovies, 0);
+  });
+});
+
 test('B-12: fresh PG17 seed, integrity invariants, 2x idempotent rerun snapshot, rollback, real API, and A-16 demo accounts', async () => {
   await withScratchSchema(async (db) => {
     // 1. Fresh seedCatalog(db)
@@ -280,16 +303,17 @@ test('B-12: fresh PG17 seed, integrity invariants, 2x idempotent rerun snapshot,
       const moviesPage1 = await request(app).get('/api/v1/movies?page=1&limit=10');
       assert.equal(moviesPage1.status, 200);
       assert.equal(moviesPage1.body.data.length, 10);
-      assert.equal(moviesPage1.body.pagination.total, 25);
+      assert.equal(moviesPage1.body.pagination.total, 24);
+      assert.equal(await countOf('movies'), 25, 'archiving preserves the legacy fixture');
 
       const imaxMovies = await request(app).get('/api/v1/movies?format=IMAX&status=now_showing');
       assert.equal(imaxMovies.status, 200);
       assert.ok(imaxMovies.body.data.length >= 3);
       assert.ok(imaxMovies.body.data.every((m) => m.format === 'IMAX' && m.status === 'now_showing'));
 
-      const searchRes = await request(app).get('/api/v1/movies/search?q=Ph%E1%BB%91%20C%E1%BA%A3ng');
+      const searchRes = await request(app).get('/api/v1/movies/search?q=Metropolis');
       assert.equal(searchRes.status, 200);
-      assert.ok(searchRes.body.data.some((m) => m.title.includes('Phố Cảng')));
+      assert.ok(searchRes.body.data.some((m) => m.title.includes('Metropolis')));
 
       const sgCinemaId = B12_CINEMAS[0].id;
       const hnCinemaId = B12_CINEMAS[2].id;

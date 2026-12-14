@@ -23,7 +23,7 @@ export class MovieRepository {
   }
 
   async findMany({ page = 1, limit = 10, status, genre, format, cinemaId, date, timeSlot, q } = {}) {
-    const query = this.db('movies');
+    const query = this.db('movies').whereNull('movies.archived_at');
 
     if (q) {
       applySearchFilter(query, q);
@@ -76,6 +76,8 @@ export class MovieRepository {
       .clone()
       .select('movies.*')
       .orderBy('movies.created_at', 'desc')
+      .orderBy('movies.title', 'asc')
+      .orderBy('movies.id', 'asc')
       .offset(offset)
       .limit(limit);
 
@@ -84,6 +86,7 @@ export class MovieRepository {
 
   async search({ q, limit = 5 }) {
     const query = this.db('movies')
+      .whereNull('movies.archived_at')
       .select('id', 'title', 'duration_minutes', 'poster_url', 'rating', 'format', 'genre', 'status');
     applySearchFilter(query, q);
     return query
@@ -92,7 +95,7 @@ export class MovieRepository {
   }
 
   async findById(id) {
-    return this.db('movies').where({ id }).first();
+    return this.db('movies').where({ id }).whereNull('archived_at').first();
   }
 
   async findShowtimesByMovieId(movieId) {

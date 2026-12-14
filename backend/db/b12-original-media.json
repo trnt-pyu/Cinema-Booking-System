@@ -1,0 +1,170 @@
+[
+  {
+    "id": "11111111-1111-4111-8111-111111111111",
+    "title": "Mai",
+    "poster_url": "/posters/b12-movie-01.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=PVGeM40dABA",
+    "status": "now_showing"
+  },
+  {
+    "id": "22222222-2222-4222-8222-222222222222",
+    "title": "Lật Mặt 7: Một Điều Ước",
+    "poster_url": "/posters/b12-movie-02.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=WhWc3b3KhnY",
+    "status": "now_showing"
+  },
+  {
+    "id": "33333333-3333-4333-8333-333333333333",
+    "title": "Dune: Hành Tinh Cát - Phần Hai",
+    "poster_url": "/posters/b12-movie-03.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=R6MlUcmOul8",
+    "status": "now_showing"
+  },
+  {
+    "id": "44444444-4444-4444-8444-444444444444",
+    "title": "Kung Fu Panda 4",
+    "poster_url": "/posters/b12-movie-04.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=YE7VzlLtp-4",
+    "status": "now_showing"
+  },
+  {
+    "id": "55555555-5555-4555-8555-555555555555",
+    "title": "Avatar 3: Lửa Và Tro Tàn",
+    "poster_url": "/posters/b12-movie-05.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=UXqq0ZvbOnk",
+    "status": "coming_soon"
+  },
+  {
+    "id": "273f54bc-2dcf-5d74-8657-b3191b460809",
+    "title": "Bình Minh Trên Phố Cảng",
+    "poster_url": "/posters/b12-movie-06.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=eRsGyueVLvQ",
+    "status": "now_showing"
+  },
+  {
+    "id": "2b9ad42b-f6d0-5e86-bc2d-4fa0d8794c69",
+    "title": "Điệp Vụ Cầu Rồng",
+    "poster_url": "/posters/b12-movie-07.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=mN0zPOpADL4",
+    "status": "now_showing"
+  },
+  {
+    "id": "4ddd9184-7d9a-5169-9b10-2d05c455ea46",
+    "title": "Trạm Quỹ Đạo Helios-9",
+    "poster_url": "/posters/b12-movie-08.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=Y-rmzh0PI3c",
+    "status": "now_showing"
+  },
+  {
+    "id": "4d8fd383-0fc6-5978-ba05-f8108ab33486",
+    "title": "Hành Trình Của Mèo Mây",
+    "poster_url": "/posters/b12-movie-09.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=u9lj-c29dxI",
+    "status": "now_showing"
+  },
+  {
+    "id": "27d15142-26de-5960-b5a2-508e9f2c6c69",
+    "title": "Quán Cà Phê Giờ Thứ 25",
+    "poster_url": "/posters/b12-movie-10.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=lqiN98z6Dak",
+    "status": "now_showing"
+  },
+  {
+    "id": "cc4ff0ab-85a0-5a4c-a720-e5fc7198405e",
+    "title": "Biệt Đội Bếp Trưởng Bất Đắc Dĩ",
+    "poster_url": "/posters/b12-movie-11.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=Z4C82eyhwgU",
+    "status": "now_showing"
+  },
+  {
+    "id": "fe421cf2-006d-5691-b952-0a0bab1c6e53",
+    "title": "Bóng Đêm Rừng Thông Đà Lạt",
+    "poster_url": "/posters/b12-movie-12.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=_cMxraX_5RE",
+    "status": "now_showing"
+  },
+  {
+    "id": "ad5c8b89-d65b-5eab-80a1-0d3d019e08fe",
+    "title": "Biên Niên Sử Biển Sâu",
+    "poster_url": "/posters/b12-movie-13.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    "status": "now_showing"
+  },
+  {
+    "id": "5f0ef3f7-19de-57eb-8373-07409eae7a6a",
+    "title": "Đường Đua Mùa Gió Chướng",
+    "poster_url": "/posters/b12-movie-14.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=SkVqJ1SGeL0",
+    "status": "now_showing"
+  },
+  {
+    "id": "4cf92a35-0963-5778-9c67-8a48454134d7",
+    "title": "Giai Điệu Mùa Thu Hà Nội",
+    "poster_url": "/posters/b12-movie-15.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=pKmSdY56VtY",
+    "status": "now_showing"
+  },
+  {
+    "id": "c02fd801-70a3-5176-b098-72de22627724",
+    "title": "Thành Phố Ánh Sáng 2099",
+    "poster_url": "/posters/b12-movie-16.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=UXqq0ZvbOnk",
+    "status": "coming_soon"
+  },
+  {
+    "id": "37e09193-ec73-58bf-bafa-485485d3a974",
+    "title": "Tết Này Về Nhà Đi Con",
+    "poster_url": "/posters/b12-movie-17.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=WhWc3b3KhnY",
+    "status": "coming_soon"
+  },
+  {
+    "id": "156aa9d0-d5bb-5222-acf0-6467133cb25f",
+    "title": "Vương Quốc Gió Và Lửa",
+    "poster_url": "/posters/b12-movie-18.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=eRsGyueVLvQ",
+    "status": "coming_soon"
+  },
+  {
+    "id": "47cbd781-82de-5a1c-bc1d-8a09b01b63d3",
+    "title": "Lời Nguyền Hộp Nhạc Cổ",
+    "poster_url": "/posters/b12-movie-19.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=_cMxraX_5RE",
+    "status": "coming_soon"
+  },
+  {
+    "id": "51898e50-c29c-542a-99f4-12fd716316d7",
+    "title": "Đội Cứu Hộ Vịnh Xanh",
+    "poster_url": "/posters/b12-movie-20.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=R6MlUcmOul8",
+    "status": "coming_soon"
+  },
+  {
+    "id": "745f8ab5-99cd-51d0-ad35-17d5674e0cb3",
+    "title": "Học Viện Phép Thuật Giấy",
+    "poster_url": "/posters/b12-movie-21.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=u9lj-c29dxI",
+    "status": "coming_soon"
+  },
+  {
+    "id": "65e6dc48-e40f-52cb-a7b6-bc5041a69923",
+    "title": "Chuyến Tàu Hoàng Hôn",
+    "poster_url": "/posters/b12-movie-22.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=PVGeM40dABA",
+    "status": "ended"
+  },
+  {
+    "id": "4f69ae21-64b1-5a3e-b8e5-70a02138f15a",
+    "title": "Vũ Điệu Của Gió",
+    "poster_url": "/posters/b12-movie-23.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=pKmSdY56VtY",
+    "status": "ended"
+  },
+  {
+    "id": "5b4335bf-894a-59aa-8210-232438a78e06",
+    "title": "Mật Mã Đỉnh Fansipan",
+    "poster_url": "/posters/b12-movie-24.svg",
+    "trailer_url": "https://www.youtube.com/watch?v=mN0zPOpADL4",
+    "status": "ended"
+  }
+]

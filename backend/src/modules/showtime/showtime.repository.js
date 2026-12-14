@@ -9,6 +9,7 @@ export class ShowtimeRepository {
   async findMany({ cinemaId, movieId, date, status, page = 1, limit = 100 } = {}) {
     const baseQuery = this.db('showtimes')
       .join('movies', 'movies.id', 'showtimes.movie_id')
+      .whereNull('movies.archived_at')
       .join('rooms', 'rooms.id', 'showtimes.room_id')
       .join('cinemas', 'cinemas.id', 'rooms.cinema_id');
 
