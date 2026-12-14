@@ -1033,6 +1033,22 @@ async function runGuestBookingCheckoutFlow(cdp, spaOrigin, fixtures, screensDir)
     link.click();
   })()`);
 
+  for (let i = 0; i < 30; i += 1) {
+    const hasContinueCheckout = await cdp.evalJs(`(() => {
+      const btn = [...document.querySelectorAll('button')].find((b) => /Chọn combo/i.test(b.innerText || ''));
+      return Boolean(btn && !btn.disabled);
+    })()`);
+    if (hasContinueCheckout) break;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+
+  cdp.events.length = 0;
+  await cdp.evalJs(`(() => {
+    const btn = [...document.querySelectorAll('button')].find((b) => /Chọn combo/i.test(b.innerText || ''));
+    if (!btn) throw new Error('SeatStep continue button (Chọn combo & thông tin) not found on /booking/checkout.');
+    btn.click();
+  })()`);
+
   const checkoutDesktop = await auditCurrentPage(cdp, spaOrigin, '/booking/checkout (checkout-step)', {
     width: 1280,
     height: 900,
