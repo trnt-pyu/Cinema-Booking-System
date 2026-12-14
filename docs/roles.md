@@ -1,10 +1,13 @@
 # Team Responsibilities & Code Ownership
 
 **Dự án:** Cinema Ticket Booking System  
-**Số thành viên:** 4  
+**Số thành viên hiện tại** 3
+
+Nhóm hiện có 3 thành viên. Role A @thandan1241, Role B @ntnghia1612, Role D @trnt-pyu. Role C @ciroz217 đã rời nhóm. Role D nhận phần Booking/Payment còn lại và trực tiếp hoàn thiện S08. Giữ nguyên attribution của Role C trên các commit, PR và tài liệu lịch sử. Chưa có bằng chứng giảng viên chấp thuận ngoại lệ quy mô nhóm.
+
 **Kế hoạch:** 28 ngày  
 
-## 1. Phân công thành viên
+## 1. Phân công thành viên ban đầu theo #43
 
 | Role | Thành viên | Phạm vi chính | Estimate |
 |---|---|---|---|
@@ -17,7 +20,7 @@
 
 Mỗi thành viên chịu trách nhiệm chính cho module của mình, bao gồm phần backend, frontend liên quan, cơ sở dữ liệu, API Contract, kiểm thử và tài liệu. Các phần tích hợp chung cần được review bởi những người có liên quan.
 
-## 2. Chi tiết trách nhiệm
+## 2. Chi tiết trách nhiệm ban đầu
 
 ### Role A – Authentication, Cinema & Shared UI
 

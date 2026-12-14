@@ -1,0 +1,24 @@
+# CineNova · vận hành S08
+
+## Dữ liệu mới và B12 đang có
+
+- Compose demo dùng PostgreSQL 17, bootstrap migration, allowlist seed catalog và dịch vụ Mailpit riêng. Dùng project QA có volume và cổng riêng. Kiểm tra DATABASE_URL, TEST_DATABASE_URL và tên database trước khi chạy lệnh. Không xóa volume để nâng cấp.
+- Với DB B12, sao lưu và thử trên bản sao trước. Từ backend, chạy migration theo knexfile.cjs. Hai migration thêm users.full_name, users.phone và movies.archived_at. Giữ nguyên ID của năm phim thật và mọi giao dịch. Namespace S06–S24 sinh UUID riêng. Seed insert-ignore giữ nguyên hàng đã tồn tại. Riêng seed không ẩn phim cũ trên DB đã có dữ liệu.
+- Chạy `node scripts/b12-upgrade-catalog.mjs --from-b12 --dry-run` và kiểm tra media, planned, conflicts, trường do quản trị viên chỉnh sửa, cùng các suất đã có đơn. Chỉ trên DB demo được phép thay đổi, dùng `node scripts/b12-upgrade-catalog.mjs --from-b12 --apply --confirm`. Sau đó dry-run lại. Cờ --from-b12 chỉ dùng cho bản B12. Dữ liệu khác mẫu hoặc có xung đột cần kiểm tra thủ công. Khung giờ của suất cũ vẫn được giữ, kể cả phim đã ẩn.
+- Chọn ngày tương lai trống theo giờ Việt Nam. Thay YYYY-MM-DD trong `node scripts/b12-refresh-schedule.mjs --from=YYYY-MM-DD --days=10 --dry-run`. Đối chiếu số suất xung đột, chuyển --dry-run sang --apply --confirm khi đúng phạm vi. Kiểm tra /movies, /showtimes, /products và lịch sử vé cũ. Không dịch lịch để thay đổi số liệu báo cáo.
+- Với lịch sử cũ, xem lại danh sách phim đã lưu trữ trước vận hành. Không mở bán tiếp qua link ghế cũ. Vé, hoàn tiền và lịch sử tham chiếu phim cũ theo ID ban đầu. Trên bản sao QA có thể rollback hai migration bằng hai lần migrate:down, rồi migrate:latest. Down mất giá trị cột mới, không hoàn tác seed hoặc nâng cấp media. Dùng bản sao lưu để phục hồi dữ liệu nếu cần.
+- Cấp sáu tài khoản theo [README](../../../README.md) với biến môi trường riêng ngoài Git. B12_DEMO_TRANSACTIONS_ENABLE=1 chỉ dùng trong QA. Đặt CORE_BASE_URL, PAYMENT_BASE_URL, FRONTEND_ORIGIN, MAILPIT_BASE_URL trỏ cùng project. Mỗi B12_DEMO_TX_RUN_TAG đi kèm B12_DEMO_TX_STATE_FILE riêng ngoài Git. Chạy `node scripts/b12-seed-demo-transactions.mjs` từ backend. Dùng lại chính tag và file khi retry. Ba tag riêng có thể tạo 39 đơn nếu còn đủ ghế. Kiểm tra scopedManagersIsolated, expectedDelta, reusedOnRetry, vé, email và trạng thái cuối. Không sửa bảng dịch vụ khác.
+
+## Ảnh và trailer
+
+[Manifest](media.json) ghi mã, tên, năm, nguồn, tác giả, giấy phép, kênh, URL và SHA-256 bản cục bộ. [Trang ghi công](../../../frontend/public/media-credits.html) có liên kết từ footer. Hash của SVG tính trên UTF-8 xuống dòng LF. Lịch, giá và phân loại nội bộ là cấu hình mô phỏng. Các bản phục chế có thể khác thời lượng và ngày công chiếu theo nước. Chưa đối chiếu mọi bản dựng hoặc phân loại chính thức tại Việt Nam.
+
+- 5 bìa CineNova do dự án thiết kế. Chưa có giấy phép để phân phối lại poster hãng phim. 19 ảnh của phim thay thế lấy từ từng hồ sơ Wikimedia Commons. Mục 06 là ảnh phim, 24 là phác thảo. Giữ ghi công Blender Foundation và Free Art License theo từng hồ sơ. Không suy diễn từ tình trạng bản quyền của phim sang poster hoặc ngược lại. Cần kiểm tra lại phạm vi lãnh thổ trước khi phát hành rộng rãi.
+- 7 ảnh chụp Pexels minh họa thành phần chính cho 8 món theo [giấy phép](https://www.pexels.com/license/). Ảnh do CDN phân phối ở 400 px, trình duyệt hiển thị ô vuông. Số lượng và thành phần theo mô tả. Không có ảnh AI hoặc ảnh trích từ mẫu người dùng.
+- Trailer sử dụng trình phát YouTube riêng tư khi mở hộp thoại và có đường dẫn trực tiếp. Không sao chép tệp video. oEmbed xác nhận tiêu đề và kênh, không chứng minh quyền sở hữu, khả năng nhúng hay phát tại mọi khu vực. Đối chiếu [điều khoản](https://www.youtube.com/static?template=terms) và kiểm tra từng video trên tên miền phát hành. Không tự gắn nhãn chính thức cho kênh chưa xác nhận.
+
+## TMDB tùy chọn
+
+Không cần khóa để chạy bản hiện tại. Đăng nhập [TMDB](https://www.themoviedb.org/settings/api) bằng trình duyệt máy tính, mở phần API, đăng ký Developer, mô tả đúng mục đích học tập phi thương mại và đọc điều khoản. Sao chép API Read Access Token vào secret manager hoặc biến môi trường riêng TMDB_READ_TOKEN của tiến trình backend phục vụ nhập dữ liệu. Nếu dùng backend/.env, xác nhận git check-ignore backend/.env trước khi lưu. Không đặt trong VITE_*, mã nguồn, file public, URL, ảnh chụp, log hoặc chat. Thu hồi và tạo lại nếu lộ.
+
+Tên biến là đề xuất cho công cụ nhập dữ liệu sau này. Hiện ứng dụng chưa đọc biến đó. Khi tích hợp, chỉ gửi Authorization Bearer từ máy chủ tới API TMDB. Kiểm tra từng quyền ảnh và yêu cầu logo, attribution tại [FAQ](https://developer.themoviedb.org/docs/faq) và [hướng dẫn bắt đầu](https://developer.themoviedb.org/docs/getting-started). Đặt logo được duyệt và thông báo theo TMDB trên trang ghi công khi sử dụng. Khóa không tự cấp quyền phân phối lại mọi tài sản của hãng phim.

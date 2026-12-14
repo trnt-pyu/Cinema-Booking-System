@@ -1,5 +1,7 @@
 # S-08 · #177 · kiểm tra cục bộ
 
+Xem [checkpoint chính](PROGRESS.md), [bản kê media](media.json) và [quy trình vận hành](operations.md). Bảng ban đầu dưới đây là mốc audit trước khi xử lý.
+
 Base main 5a5a4f7, tiếp nhận 63fcbe9 (public/booking) và 4e52419 (Notification). Không sửa D10. Đề gốc gồm 6 ảnh trong Project Requirements.zip, mục 2–4. Đối chiếu #159/#165, #168/#173, #160/#169/#172, #121/#122/#158/#161, #32/#176, #120/#143, #42/#99, #123/#48. Kết quả các PR trước chỉ là dữ kiện lịch sử.
 
 | Acceptance | Phạm vi cần kiểm tra | Kết quả ban đầu |

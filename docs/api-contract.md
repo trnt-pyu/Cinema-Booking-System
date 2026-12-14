@@ -1,5 +1,7 @@
 # API Contract – Đặc Tả Giao Tiếp Hệ Thống (S-02)
 
+> **S08 · #177** PATCH /api/v1/users/me dùng Bearer, chỉ nhận fullName và phone. GET /api/v1/products trả thêm description. GET /api/v1/showtimes/{id}/seats giữ mảng data và bổ sung screening cho suất có ghế, bao gồm id, title, posterUrl, cinemaName, roomName và startsAt. Danh sách booking cá nhân trả movieId và posterUrl trong showtime. Xem [OpenAPI](openapi.yaml) và manifest runtime cùng commit để biết kiểu dữ liệu chính xác.
+
 Tài liệu đặc tả toàn bộ giao diện lập trình ứng dụng (API) của hệ thống **Cinema Ticket Booking System** theo kiến trúc 3 dịch vụ Express (Core, Payment, Notification) được thống nhất tại mốc S-02.
 
 - **Base URL Public:** `/api/v1` (Frontend gọi qua Reverse Proxy / Vite Dev Proxy).
