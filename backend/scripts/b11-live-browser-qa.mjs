@@ -243,10 +243,17 @@ class CdpClient {
     });
   }
 
-  send(method, params = {}) {
+  send(method, params = {}, timeoutMs = 15000) {
     const id = ++this.nextId;
     return new Promise((resolvePromise, rejectPromise) => {
-      this.pending.set(id, { resolvePromise, rejectPromise });
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        rejectPromise(new Error(`CDP timeout for ${method}`));
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolvePromise: (val) => { clearTimeout(timer); resolvePromise(val); },
+        rejectPromise: (err) => { clearTimeout(timer); rejectPromise(err); },
+      });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
@@ -319,8 +326,9 @@ async function runLighthouseDesktop(baseUrl, outPath, chromePath) {
       '--chrome-flags=--headless=new --no-sandbox --disable-gpu',
       '--quiet',
     ],
-    { env, encoding: 'utf8', stdio: 'inherit', shell: process.platform === 'win32' },
+    { env, encoding: 'utf8', stdio: 'inherit', timeout: 120_000, shell: process.platform === 'win32' },
   );
+  if (res.error) throw res.error;
   if (res.status !== 0 || !existsSync(outPath)) {
     throw new Error(`Lighthouse failed with exit code ${res.status}`);
   }
@@ -451,6 +459,15 @@ async function logoutViaUiContext(cdp) {
   })()`);
 }
 
+async function closeHttpServer(server) {
+  if (!server) return;
+  try { server.closeAllConnections?.(); } catch { /* ignore */ }
+  await Promise.race([
+    new Promise((resolvePromise) => server.close(resolvePromise)),
+    new Promise((resolvePromise) => setTimeout(resolvePromise, 2000)),
+  ]);
+}
+
 async function main() {
   const outIdx = process.argv.indexOf('--out-dir');
   const outDir = resolve(outIdx >= 0 ? process.argv[outIdx + 1] : 'ci-logs/b11-browser-qa');
@@ -542,9 +559,12 @@ async function main() {
 
     fixtures = await createEphemeralFixtures(db);
 
+    console.log(`[B11-QA] Servers ready on ${spaOrigin}; running Lighthouse Desktop...`);
     const lighthousePath = join(outDir, 'lighthouse-home-desktop.json');
     const lighthouse = await runLighthouseDesktop(spaOrigin, lighthousePath, chromePath);
+    console.log(`[B11-QA] Lighthouse complete: perf=${lighthouse.performance}, a11y=${lighthouse.accessibility}, bp=${lighthouse.bestPractices}`);
 
+    console.log('[B11-QA] Launching headless Chrome CDP checks...');
     chrome = await launchChromeCdp(chromePath, profileDir);
     const { cdp } = chrome;
 
@@ -659,18 +679,21 @@ async function main() {
       process.exitCode = 1;
     }
   } finally {
+    console.log('[B11-QA] Cleaning up servers and fixtures...');
     try { chrome?.cdp?.close(); } catch { /* ignore */ }
     try { chrome?.proc?.kill('SIGKILL'); } catch { /* ignore */ }
     try { rmSync(profileDir, { recursive: true, force: true }); } catch { /* ignore */ }
     await cleanupFixtures(db, fixtures?.created).catch(() => {});
-    if (spaServer) await new Promise((r) => spaServer.close(r));
-    if (coreServer) await new Promise((r) => coreServer.close(r));
-    if (paymentServer) await new Promise((r) => paymentServer.close(r));
-    await db.destroy();
+    await closeHttpServer(spaServer);
+    await closeHttpServer(coreServer);
+    await closeHttpServer(paymentServer);
+    await db.destroy().catch(() => {});
   }
 }
 
-main().catch((error) => {
-  console.error(error?.message || 'B-11 live browser QA failed');
-  process.exit(1);
-});
+main()
+  .then(() => process.exit(process.exitCode || 0))
+  .catch((error) => {
+    console.error(error?.message || 'B-11 live browser QA failed');
+    process.exit(1);
+  });
