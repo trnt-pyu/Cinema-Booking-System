@@ -25,8 +25,16 @@ export function assertSafeBenchmarkDatabaseUrl(connectionString, env = process.e
   }
   const parsed = new URL(connectionString);
   const dbName = parsed.pathname.replace(/^\/+/, '');
-  const allowNonTest = env.B11_BENCH_ALLOW_NON_TEST_DB === '1';
-  if (!allowNonTest && !/(test|dev|local)/i.test(dbName)) {
+  if (!dbName || /(prod|production|staging)/i.test(dbName)) {
+    throw new Error(`Refusing to run B-11 benchmark against protected database "${dbName}".`);
+  }
+  const isDefaultSafeDb = /(test|dev|local)/i.test(dbName);
+  const isExplicitIsolatedQaDb = Boolean(
+    env.B11_BENCH_ISOLATED_QA_DB
+    && env.B11_BENCH_ISOLATED_QA_DB === dbName
+    && /(qa|bench|sandbox|ci)/i.test(dbName),
+  );
+  if (!isDefaultSafeDb && !isExplicitIsolatedQaDb) {
     throw new Error(`Refusing to run B-11 benchmark against non-test/dev database "${dbName}".`);
   }
   return parsed;
@@ -155,6 +163,59 @@ export async function measureEndpoint(
   };
 }
 
+export async function verifyCompressionBoundary(
+  baseUrl,
+  { customerToken, showtimeId, fetchImpl = fetch },
+) {
+  async function probe(path, headers, expectCompressed) {
+    const res = await fetchImpl(`${baseUrl}${path}`, {
+      headers: { 'Accept-Encoding': 'gzip', ...headers },
+    });
+    const rawText = await res.text();
+    const rawBytes = Buffer.byteLength(rawText, 'utf8');
+    const contentEncoding = res.headers.get('content-encoding') || null;
+    const vary = res.headers.get('vary') || null;
+
+    let pass = res.status === 200;
+    let reason = pass ? null : `HTTP ${res.status}`;
+    if (pass && expectCompressed) {
+      if (rawBytes < 1024) {
+        pass = false;
+        reason = `PAYLOAD_BELOW_THRESHOLD (${rawBytes} < 1024)`;
+      } else if (contentEncoding !== 'gzip') {
+        pass = false;
+        reason = `EXPECTED_GZIP_GOT_${contentEncoding || 'null'}`;
+      }
+    } else if (pass && !expectCompressed && contentEncoding !== null) {
+      pass = false;
+      reason = `UNEXPECTED_CONTENT_ENCODING_${contentEncoding}`;
+    }
+
+    return {
+      endpoint: path,
+      expectCompressed,
+      status: res.status,
+      rawBytes,
+      contentEncoding,
+      vary,
+      pass,
+      reason,
+    };
+  }
+
+  const checks = [
+    await probe('/api/v1/movies?page=1&limit=10', {}, true),
+    await probe('/api/v1/movies?page=1&limit=10', { Authorization: `Bearer ${customerToken}` }, false),
+    await probe('/api/v1/bookings/me?page=1&limit=10', { Authorization: `Bearer ${customerToken}` }, false),
+    await probe(`/api/v1/showtimes/${showtimeId}/seats`, {}, false),
+  ];
+
+  return {
+    pass: checks.every((c) => c.pass),
+    checks,
+  };
+}
+
 async function ensureBenchmarkFixtures(db) {
   const created = {
     bookingIds: [],
@@ -172,6 +233,7 @@ async function ensureBenchmarkFixtures(db) {
     await db('movies').insert({
       id,
       title: 'B11 Benchmark Movie',
+      description: 'B11 isolated benchmark fixture movie '.repeat(45),
       duration_minutes: 120,
       status: 'now_showing',
     });
@@ -383,14 +445,14 @@ async function main() {
         targetMs: 200,
         warmups,
         samples,
-        validateBody: (b) => Array.isArray(b?.data),
+        validateBody: (b) => Array.isArray(b?.data) && b.data.length >= 1,
       }),
       await measureEndpoint(baseUrl, '/api/v1/bookings/me?page=1&limit=10', {
         headers: { Authorization: `Bearer ${customerToken}`, 'Accept-Encoding': 'gzip' },
         targetMs: 200,
         warmups,
         samples,
-        validateBody: (b) => Array.isArray(b?.data),
+        validateBody: (b) => Array.isArray(b?.data) && b.data.length >= 1,
       }),
       await measureEndpoint(baseUrl, `/api/v1/showtimes/${fixtures.showtime.id}/seats`, {
         headers: { 'Accept-Encoding': 'gzip' },
@@ -401,12 +463,43 @@ async function main() {
       }),
     ];
 
+    const compressionVerification = await verifyCompressionBoundary(baseUrl, {
+      customerToken,
+      showtimeId: fixtures.showtime.id,
+    });
+
     const explainPlans = {};
     const explainQueries = [
-      ['movies_list', 'SELECT * FROM movies WHERE status = ? ORDER BY created_at DESC LIMIT 10', ['now_showing']],
-      ['showtimes_on_sale', 'SELECT * FROM showtimes WHERE status = ? ORDER BY starts_at ASC LIMIT 20', ['on_sale']],
-      ['bookings_by_showtime', 'SELECT id, status FROM bookings WHERE showtime_id = ? LIMIT 20', [fixtures.showtime.id]],
-      ['seat_map_by_showtime', 'SELECT s.id, ss.status FROM showtime_seats ss JOIN seats s ON s.id = ss.seat_id WHERE ss.showtime_id = ?', [fixtures.showtime.id]],
+      [
+        'movies_list',
+        'SELECT movies.* FROM movies WHERE movies.status = ? ORDER BY movies.created_at DESC LIMIT 10',
+        ['now_showing'],
+      ],
+      [
+        'showtimes_on_sale',
+        'SELECT showtimes.*, movies.title AS movie_title, rooms.name AS room_name, cinemas.id AS cinema_id, cinemas.name AS cinema_name FROM showtimes JOIN movies ON movies.id = showtimes.movie_id JOIN rooms ON rooms.id = showtimes.room_id JOIN cinemas ON cinemas.id = rooms.cinema_id WHERE showtimes.status = ? ORDER BY showtimes.starts_at ASC, showtimes.id ASC LIMIT 20',
+        ['on_sale'],
+      ],
+      [
+        'bookings_admin_list',
+        'SELECT b.id AS booking_id, b.reference_code, b.status, b.total_amount_vnd, b.created_at, st.starts_at, m.title AS movie_title, r.name AS room_name, c.name AS cinema_name FROM bookings b JOIN showtimes st ON st.id = b.showtime_id JOIN movies m ON m.id = st.movie_id JOIN rooms r ON r.id = st.room_id JOIN cinemas c ON c.id = r.cinema_id ORDER BY b.created_at DESC, b.id DESC LIMIT 20',
+        [],
+      ],
+      [
+        'bookings_by_showtime',
+        'SELECT id, status FROM bookings WHERE showtime_id = ? LIMIT 20',
+        [fixtures.showtime.id],
+      ],
+      [
+        'seat_map_by_showtime',
+        "SELECT seats.id AS seat_id, seats.row_label, seats.seat_number, seats.seat_type, showtime_seats.id AS showtime_seat_id, prices.amount_vnd, CASE WHEN showtime_seats.status = 'sold' THEN 'sold' WHEN showtime_seats.status = 'held' AND showtime_seats.hold_expires_at > clock_timestamp() THEN 'held' ELSE 'available' END AS seat_status FROM showtimes JOIN rooms ON rooms.id = showtimes.room_id LEFT JOIN seats ON seats.room_id = showtimes.room_id LEFT JOIN showtime_seats ON showtime_seats.showtime_id = showtimes.id AND showtime_seats.seat_id = seats.id LEFT JOIN seats AS partner ON partner.id = seats.couple_pair_id AND partner.room_id = showtimes.room_id LEFT JOIN prices ON prices.showtime_id = showtimes.id AND prices.seat_type = seats.seat_type WHERE showtimes.id = ? AND showtimes.status = 'on_sale' AND showtimes.starts_at > clock_timestamp() ORDER BY seats.row_label, seats.seat_number",
+        [fixtures.showtime.id],
+      ],
+      [
+        'tickets_by_booking',
+        'SELECT t.booking_id, t.status FROM tickets t WHERE t.booking_id = ? ORDER BY t.booking_id, t.status',
+        [fixtures.booking.id],
+      ],
     ];
     for (const [name, sql, bindings] of explainQueries) {
       const { rows } = await db.raw(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${sql}`, bindings);
@@ -421,13 +514,21 @@ async function main() {
       };
     }
 
+    const indexInventoryRows = await db('pg_indexes')
+      .where('schemaname', 'public')
+      .whereIn('tablename', ['movies', 'showtimes', 'bookings', 'tickets', 'showtime_seats', 'seats', 'prices'])
+      .orderBy('tablename', 'asc')
+      .orderBy('indexname', 'asc')
+      .select('tablename', 'indexname', 'indexdef');
+
     let sha = 'unknown';
     try { sha = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim(); } catch { /* ignore */ }
 
     const report = {
       sha,
       measuredAt: new Date().toISOString(),
-      environment: `${process.platform} / Node ${process.version} / PostgreSQL (loopback single-client, ${warmups} warmups, ${samples} sequential samples)`,
+      environment: `${process.platform} / Node ${process.version} / PostgreSQL (loopback single-client isolated baseline, ${warmups} warmups, ${samples} sequential samples)`,
+      paymentHistoryMode: 'in-process-isolated-db',
       dbConfig: {
         statementTimeout: timeoutRow?.rows?.[0]?.statement_timeout || null,
         pool: { min: 0, max: 5 },
@@ -442,8 +543,12 @@ async function main() {
         bookings: Number(counts[6]?.c || 0),
       },
       endpoints,
+      compressionVerification,
       explainPlans,
-      allPassed: endpoints.length === 6 && endpoints.every((e) => e.pass && e.status === 200 && e.allRequestsOk),
+      indexInventory: indexInventoryRows,
+      allPassed: endpoints.length === 6
+        && endpoints.every((e) => e.pass && e.status === 200 && e.allRequestsOk)
+        && compressionVerification.pass,
     };
 
     const json = JSON.stringify(report, null, 2);

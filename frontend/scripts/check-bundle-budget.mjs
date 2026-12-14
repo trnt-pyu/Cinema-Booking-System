@@ -24,13 +24,28 @@ if (assetPaths.size === 0) {
   process.exit(1);
 }
 
+const visited = new Set();
+const queue = [...assetPaths].map((rel) => rel.replace(/^\/+/, ''));
 const chunks = [];
 let totalRawBytes = 0;
 let totalGzipBytes = 0;
 
-for (const rel of assetPaths) {
-  const cleanRel = rel.replace(/^\/+/, '');
-  const buf = readFileSync(join(distDir, cleanRel));
+while (queue.length > 0) {
+  const cleanRel = queue.shift();
+  if (visited.has(cleanRel)) continue;
+  visited.add(cleanRel);
+
+  const fullPath = join(distDir, cleanRel);
+  const buf = readFileSync(fullPath);
+  const code = buf.toString('utf8');
+  const baseDir = dirname(cleanRel);
+  for (const match of code.matchAll(/(?:import|export)\s+[^'"]*?\bfrom\s*['"](\.[^'"]+\.js)['"]|import\s*['"](\.[^'"]+\.js)['"]/g)) {
+    const specifier = match[1] || match[2];
+    if (!specifier) continue;
+    const resolved = join(baseDir, specifier).replace(/\\/g, '/');
+    if (!visited.has(resolved)) queue.push(resolved);
+  }
+
   const gzipBytes = gzipSync(buf, { level: 9 }).length;
   totalRawBytes += buf.length;
   totalGzipBytes += gzipBytes;

@@ -15,6 +15,8 @@ import {
   SERVICE_TOKEN_HEADER,
   createServiceIdentity,
 } from '../src/security/service-token.js';
+import { signInternalRequest } from '../src/modules/payment/internal-signing.js';
+import { signRequestCorrelation } from '../src/security/request-correlation.js';
 import { bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
 
 const TEST_INTERNAL_KEY = 'test-only-payment-internal-key-32-chars-minimum-1234';
@@ -463,5 +465,79 @@ describe('payment-app & internal refund HTTP endpoints (Supertest)', () => {
       .get(`/api/v1/payments/${randomUUID()}`)
       .set('Authorization', bearer({ role: 'admin' }));
     expect(adminRes.status).toBe(403);
+  });
+
+  it('handles POST /internal/v1/payments/booking-history across 401, 400, 503, and 200', async () => {
+    const bookingId = randomUUID();
+    const hmacSecret = 'test-only-payment-hmac-secret-32-chars-minimum-1234';
+    const path = '/internal/v1/payments/booking-history';
+
+    function signHistoryHeaders(coreIdentity, body, scope = SERVICE_SCOPES.paymentHistory) {
+      const eventId = randomUUID();
+      const requestId = randomUUID();
+      const timestamp = Math.floor(Date.now() / 1000).toString();
+      const signature = signInternalRequest({
+        body,
+        eventId,
+        timestamp,
+        method: 'POST',
+        path,
+        source: 'core-service',
+      }, hmacSecret);
+      return {
+        'Content-Type': 'application/json',
+        'X-Internal-Api-Key': TEST_INTERNAL_KEY,
+        [SERVICE_TOKEN_HEADER]: coreIdentity.issue(scope),
+        'X-Internal-Source': 'core-service',
+        'X-Internal-Event-Id': eventId,
+        'X-Internal-Timestamp': timestamp,
+        'X-Internal-Signature': signature,
+        'X-Request-Id': requestId,
+        'X-Internal-Request-Id-Proof': signRequestCorrelation(hmacSecret, signature, requestId),
+      };
+    }
+
+    const { app: noDbApp, coreIdentity: id1 } = setupPaymentApp({ db: null });
+    noDbApp.locals.internalHmacSecret = hmacSecret;
+    const validBody = JSON.stringify({ bookingIds: [bookingId] });
+
+    // 401 missing internal auth
+    expect((await request(noDbApp).post(path).set('Content-Type', 'application/json').send(validBody)).status).toBe(401);
+
+    // 400 validation error (empty bookingIds)
+    const badBody = JSON.stringify({ bookingIds: [] });
+    const badRes = await request(noDbApp).post(path).set(signHistoryHeaders(id1, badBody)).send(badBody);
+    expect(badRes.status).toBe(400);
+    expect(badRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    // 503 missing DB
+    const noDbRes = await request(noDbApp).post(path).set(signHistoryHeaders(id1, validBody)).send(validBody);
+    expect(noDbRes.status).toBe(503);
+    expect(noDbRes.body.error.code).toBe('PAYMENT_UNAVAILABLE');
+
+    // 200 success with distinctOn mock chain
+    const rows = [{ booking_id: bookingId, status: 'succeeded', confirmation_status: 'completed' }];
+    const okDb = () => ({
+      distinctOn: () => ({
+        leftJoin: () => ({
+          whereIn: () => ({
+            orderBy: () => ({
+              orderBy: () => ({
+                orderBy: () => ({
+                  select: async () => rows,
+                }),
+              }),
+            }),
+          }),
+        }),
+      }),
+    });
+    const { app: okApp, coreIdentity: id2 } = setupPaymentApp({ db: okDb });
+    okApp.locals.internalHmacSecret = hmacSecret;
+    const okRes = await request(okApp).post(path).set(signHistoryHeaders(id2, validBody)).send(validBody);
+    expect(okRes.status).toBe(200);
+    expect(okRes.body).toEqual({
+      data: [{ bookingId, payment: { status: 'succeeded', confirmationStatus: 'completed' } }],
+    });
   });
 });

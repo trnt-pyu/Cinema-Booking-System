@@ -494,6 +494,7 @@ describe('Notification HTTP App (Supertest)', () => {
       transport,
       toPng: async () => PNG_HEADER,
       rateLimitPerMinute: 600,
+      resetOrigin: 'https://cinema.example',
     });
     return { app, sender, store, transport };
   }
@@ -673,5 +674,72 @@ describe('Notification HTTP App (Supertest)', () => {
     const badProofRes = await request(app).post(path).set(badProofHeaders).send(body);
     expect(badProofRes.status).toBe(401);
     expect(badProofRes.body.error.code).toBe('INVALID_SIGNATURE');
+  });
+
+  it('accepts signed password-reset notification (202) and rejects wrong scope (401) or invalid token (400)', async () => {
+    const { app, sender, transport } = setupApp();
+    const path = notificationContracts.passwordReset.path;
+    const scope = notificationContracts.passwordReset.scope;
+    const validResetToken = Buffer.alloc(32, 7).toString('base64url');
+    const body = JSON.stringify({
+      email: 'reset@example.com',
+      resetToken: validResetToken,
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+
+    const wrongScopeRes = await request(app)
+      .post(path)
+      .set(makeSignedHeaders({ path, body, sender, scope: notificationContracts.accountExists.scope }))
+      .send(body);
+    expect(wrongScopeRes.status).toBe(401);
+
+    const badBody = JSON.stringify({
+      email: 'reset@example.com',
+      resetToken: 'too-short',
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    });
+    const badRes = await request(app)
+      .post(path)
+      .set(makeSignedHeaders({ path, body: badBody, sender, scope }))
+      .send(badBody);
+    expect(badRes.status).toBe(400);
+    expect(badRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    const okRes = await request(app)
+      .post(path)
+      .set(makeSignedHeaders({ path, body, sender, scope }))
+      .send(body);
+    expect(okRes.status).toBe(202);
+    expect(okRes.body).toEqual({ accepted: true });
+    expect(transport.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts signed account-exists notification (202) and rejects wrong scope (401) or invalid email (400)', async () => {
+    const { app, sender, transport } = setupApp();
+    const path = notificationContracts.accountExists.path;
+    const scope = notificationContracts.accountExists.scope;
+    const body = JSON.stringify({ email: 'existing@example.com' });
+
+    const wrongScopeRes = await request(app)
+      .post(path)
+      .set(makeSignedHeaders({ path, body, sender, scope: notificationContracts.passwordReset.scope }))
+      .send(body);
+    expect(wrongScopeRes.status).toBe(401);
+
+    const badBody = JSON.stringify({ email: 'invalid-email' });
+    const badRes = await request(app)
+      .post(path)
+      .set(makeSignedHeaders({ path, body: badBody, sender, scope }))
+      .send(badBody);
+    expect(badRes.status).toBe(400);
+    expect(badRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    const okRes = await request(app)
+      .post(path)
+      .set(makeSignedHeaders({ path, body, sender, scope }))
+      .send(body);
+    expect(okRes.status).toBe(202);
+    expect(okRes.body).toEqual({ accepted: true });
+    expect(transport.send).toHaveBeenCalledTimes(1);
   });
 });

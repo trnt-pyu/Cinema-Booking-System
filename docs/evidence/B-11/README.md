@@ -1,139 +1,159 @@
 # B-11 System-Wide Testing, Coverage, Performance & Usability Evidence (Issue `#159`)
 
-> **Status:** `IN REVIEW — FOLLOW-UPS ADDRESSED (PR #165)` — Synced with `upstream/main` (`579116f`, including `#133`, `#143`, `#158`, `#161`, `#164`, `#166`, `#169`, `#170`) and addressed Role A / Role C / Role D review findings.
+> **Status:** `IN REVIEW — FOLLOW-UPS ADDRESSED (PR #165)` — Synced with `upstream/main` (`7a00a8e`, including `#133`, `#143`, `#158`, `#161`, `#164`, `#166`, `#169`, `#170`, `#172`, `#173`, `#174`).
 > **Owner:** Role B (`@ntnghia1612`)
-> **Synced `upstream/main` SHA:** `579116f` (previous sync: `b63ed9a`; historical baseline: `e363473`)
-> **Related Issues / PRs:** `#159` (primary), `#165` (this PR), `#23` (B-09), `#119`/`#164` (B-10), `#32` (C-09), `#42`/`#99` (D-10), `#47` (S-05), `#123` (S-07), `#158`/`#170` (A-16), `#160`/`#169` (D-13), `#161` (D-11/D-12), `#166` (D-12 audit).
+> **Synced `upstream/main` SHA:** `7a00a8e` (previous syncs: `579116f`, `b63ed9a`; historical baseline: `e363473`)
+> **Related Issues / PRs:** `#159` (primary), `#165` (this PR), `#23` (B-09), `#119`/`#164` (B-10), `#168`/`#173` (B-12), `#32`/`#175` (C-09), `#42`/`#99` (D-10), `#47` (S-05), `#123` (S-07), `#158`/`#170` (A-16), `#160`/`#169`/`#172` (D-13), `#161` (D-11/D-12), `#166` (D-12 audit).
 
 ---
 
 ## 1. Backend Coverage Before / After (`services/api` & Broad `backend/src`)
 
-**Broad Scope (`npm run test:coverage`):** `vitest.config.js` (`provider: 'v8'`, `include: ['src/**/*.js']`, `exclude: ['src/server.js']`, `thresholds: { statements: 60, lines: 60 }`).
-**D-13 `services/api` Denominator (`npm run test:coverage:services-api:threshold`):** `include: ['src/*app.js', 'src/modules/**/*.{service,controller,routes}.js', 'src/modules/notification/**/*.js']`, `thresholds: { lines: 60 }` — **PASS locally post-merge (`75.50%` Lines / `74.17%` Stmts / `82.39%` Funcs / `62.88%` Branch, `2454/3250` lines)**.
+- **Broad Scope (`npm run test:coverage`):** `vitest.config.js` (`provider: 'v8'`, `include: ['src/**/*.js']`, `exclude: ['src/server.js']`, `thresholds: { statements: 60, lines: 60 }`).
+- **D-13 `services/api` Denominator (`npm run test:coverage:services-api:threshold`):** `include: ['src/*app.js', 'src/modules/**/*.{service,controller,routes}.js', 'src/modules/notification/**/*.js']`, `thresholds: { lines: 60 }`.
 
-| Metric | Baseline (`e363473`) | Broad `backend/src` (`5d25285` CI) | D-13 `services/api` (post-`#169` local) | Spec §3.2 Target | Result |
-| --- | ---: | ---: | ---: | ---: | :---: |
-| **Statements** | `54.82%` | **`71.75%`** | **`74.17%`** | `>= 60%` (CI gate) | **PASS** |
-| **Branches** | `48.48%` | **`65.81%`** | **`62.88%`** | `>= 60%` | **PASS** |
-| **Functions** | `57.55%` | **`75.68%`** | **`82.39%`** | `>= 60%` | **PASS** |
-| **Lines** | `57.87%` | **`73.74%`** | **`75.50%`** | `>= 60%` (CI gate) | **PASS** |
-| **Vitest Suites / Tests** | `47 files / 478 tests` | **`76 files / 1163 tests`** | **`81 files / 1246 tests`** *(1 timeout under multi-worker Windows CPU load; `auth.config-production.test.js` 27/27 PASS standalone)* | 0 failures | **PASS (CI re-run pending)** |
-| **Native `node:test` (`test:d11` + `service-token.native.mjs`)** | `26 + 53` | **`26/26 PASS` + `53/53 PASS`** | **`26/26 PASS` (post-merge)** | Preserved | **PASS** |
-| **OpenAPI 3.1 (`openapi:check-drift`, `openapi:lint`, `openapi:inventory`)** | — | — | **`75 / 75` REST routes, `0` missing, `0` stale** | No drift | **PASS** |
+| Metric | Baseline (`e363473`) | Broad `backend/src` (`928e881` CI, test-merge `a21514a`) | D-13 `services/api` (`928e881` CI) | D-13 `services/api` (post-`7a00a8e` local `--maxWorkers=1`) | Spec §3.2 Target | Result |
+| --- | ---: | ---: | ---: | ---: | ---: | :---: |
+| **Statements** | `54.82%` | `71.89%` | `74.17%` | **`75.40%`** (`2821/3741`) | `>= 60%` (CI gate) | **PASS** |
+| **Branches** | `48.48%` | `65.98%` | `62.88%` | **`64.55%`** (`1743/2700`) | `>= 60%` | **PASS** |
+| **Functions** | `57.55%` | `76.09%` | `82.39%` | **`84.11%`** (`540/642`) | `>= 60%` | **PASS** |
+| **Lines** | `57.87%` | `73.80%` | `75.50%` | **`76.46%`** (`2485/3250`) | `>= 60%` (CI gate) | **PASS** |
+| **Vitest Suites / Tests** | `47 files / 478 tests` | `81 files / 1246 tests` | `81 files / 1246 tests` | **`84 files / 1303 tests`** *(note: under 2-worker Windows CPU load `auth.config-production.test.js` timed out at 5s; standalone `27/27 PASS` & `--maxWorkers=1` `84/84` PASS)* | 0 failures | **PASS (CI re-run pending)** |
+| **Native `node:test`** | `26 + 53` | `26/26 PASS` + `53/53 PASS` | `26/26 PASS` + `53/53 PASS` | **`26/26 PASS` (`test:d11`) + `53/53 PASS` (`service-token.native.mjs`)** | Preserved | **PASS** |
+| **OpenAPI 3.1 (`openapi:lint`, `openapi:inventory`)** | — | `75 / 75` routes, `0` missing, `0` stale | `75 / 75` routes | **`75 / 75` REST routes (+ `GET /share/movies/{}`), `0` missing, `0` stale** *(tracked manifest `sourceSha256` matches Linux LF `11023a46...`)* | No drift | **PASS** |
 
 ---
 
-## 2. System-Wide Module -> Test File -> Case Count Inventory (§3.2, `>= 8` Vitest Cases/Module)
+## 2. Pure Unit Test Case Map (§3.2, `>= 8` Pure Unit Cases per Module)
+
+> Counts below list **strictly pure unit cases** (no Supertest HTTP, no native `node:test`, no PostgreSQL integration). Preserved HTTP/native/PG suites are listed separately in Section 3.
 
 ### 2.1. Backend Modules (`12 / 12` Modules in `backend/src/modules/`)
 
-| Module | Vitest Test Files | Total Vitest Cases | Stmts % | Lines % | Native / PG Suites Preserved |
-| --- | --- | ---: | ---: | ---: | --- |
-| `auth` | `auth.validation.test.js`, `auth.service.test.js`, `auth.controller.test.js`, `auth.routes.test.js`, `auth.flow02.test.js`, `auth.security.test.js`, `auth.cookie.test.js`, `auth.cors.test.js`, `auth.refresh.test.js`, `auth.login-timing.test.js` | `110` | `85.52%` | `90.20%` | `auth.db-check.mjs`, `auth.rollback-check.mjs`, `auth.security-check.mjs`, `a08.security-check.mjs` |
-| `user` | `user.unit.test.js` (8, **new**), `user.profile.test.js` (2), `admin-user.routes.test.js` (14) | `24` | `95.14%` | `98.71%` | `a07.rbac-check.mjs`, `a07.scope-check.mjs`, `s05.idor-check.mjs` |
-| `cinema` | `cinema.service.test.js` (17), `cinema.test.js` (14) | `31` | `71.53%` | `73.75%` | `cinema.db-check.mjs` |
-| `movie` | `movie.test.js` (42) | `42` | `84.33%` | `85.07%` | `movie.filter-check.mjs`, `s03.core-flow-check.mjs` |
-| `showtime` | `showtime.test.js` (30, +pagination & tie-breaker tests) | `30` | `66.92%+` | `67.82%+` | `showtime.concurrency-check.mjs` |
-| `report` | `report.test.js` (20) | `20` | `83.83%` | `86.45%` | `b10.catalog-report-check.mjs` |
-| `product` | `product.unit.test.js` (10 pure unit, **new**), `product.admin.test.js` (12) | `22` | `83.44%` | `82.57%` | `b10.catalog-report-check.mjs` |
-| `booking` | `booking.unit.test.js` (9 pure unit, **new**), `booking.creation.test.js` (6), `booking.hold.test.js` (6), `booking.history.test.js` (12), `booking.seat-map.test.js` (4), `booking.seats.test.js` (2), `booking.cancellation*.test.js` | `39+` | `54.21%+` | `55.89%+` | `booking.*.mjs`, `seat-map.api-check.mjs`, `cancellation.intent-check.mjs` |
-| `payment` | `payment.unit.test.js` (8, **new**), `payment.routes.test.js` (13), `payment.confirmation.test.js` (7), `payment.core-client.test.js` (4), `payment.guest-checkout-token.test.js` (5), `payment.internal-signing.test.js` (2), `refund-client.test.js` (18) | `57` | `81.19%` | `83.28%` | `payment.process-check.mjs`, `payment.confirmation-check.mjs` |
-| `ticket` | `ticket.unit.test.js` (10, **new**), `ticket.contract.test.js` (13), `ticket.checkin.parser.test.js` (7), `ticket.checkin.test.js` (3), `ticket.issuance.test.js` (3), `ticket.lookup.test.js` (5) | `41` | `86.22%` | `89.47%` | `ticket.db-check.mjs`, `ticket.issuance-check.mjs`, `ticket.lookup-check.mjs`, `ticket.checkin-check.mjs` |
-| `notification` | `notification.unit.test.js` (20, **new**), `email.sender.test.js` (4) | `24` | `84.57%` | `90.76%` | `d11-delivery.native.mjs` (26), `d11-business.native.mjs` (22), `d11-review.native.mjs` (7), `d11-delivery-check.mjs` |
-| `share` | `share.test.js` (26) | `26` | `96.66%` | `98.11%` | `d08-cloud-ssr.yml` |
-| **Security / Lifecycle / Infra** | `core-lifecycle.unit.test.js` (7, **new**), `b11.coverage-config.test.js` (1, **new**), `d08.helmet.test.js` (2), `d09-*.test.js` (41), `d12-service-token.test.js` (12), `health.test.js` (7), `openapi.contract.test.js` (4) | `74` | `88.31%` (`src/security`) | `91.66%` (`src/security`) | `service-token.native.mjs` (53), `d09-replay-check.mjs`, `d12-db-timeout-check.mjs` |
+| Module | Pure Unit Test Files | Pure Unit Cases | Verified Case IDs / Exact Test Names |
+| --- | --- | ---: | --- |
+| `auth` | `auth.validation.test.js` (`21`), `auth.service.test.js` (`30`) | `51` | `auth.validation.test.js`: `normalises the email`, `accepts an email of 254 characters and rejects 255`, `register password of %i characters` (`4`), `login password of %i characters` (`3`), `rejects weak password %s` (`3`), `rejects a non-email value` (`4`), `rejects an invalid verification password` (`4`), `requires a six-digit code and a UUID session user`; plus `auth.service.test.js`: `rejects login after valid credentials when email is unverified`, `delivers the verification code but stores only its hash`, `sends a notice, not a code, to a verified owner...`, `verifies email with the correct code hash and password`, `returns AUTH_NOT_CONFIGURED without inserting a refresh session...` (`30` pure unit cases total). |
+| `user` | `user.unit.test.js` (`describe('user.schema pure unit tests (no HTTP)')`) | `8` | `U1` (`updateSchema accepts valid staff/manager role with unique cinemaIds`), `U2` (`updateSchema rejects case-insensitive duplicate cinemaIds and non-empty cinemaIds for customer/admin`), `U3` (`updateSchema enforces strict keys and valid role enum`), `U4` (`createStaffSchema validates registration constraints and rejects duplicate cinemaIds`), `U5` (`createStaffSchema rejects weak passwords and unexpected extra properties`), `U6` (`patchSchema accepts partial role or cinemaIds and rejects empty or unknown-key payloads`), `U7` (`userIdSchema validates strict UUID format`), `U8` (`listQuerySchema defaults page to 1 and clamps out-of-range page numbers to 1..100000`). |
+| `cinema` | `cinema.service.test.js` | `17` | `CinemaService` pure unit suite (`17` cases across `describe('CinemaService')`, `it.each` cinema/room/seat validation, reciprocal couple pair IDs, `RESOURCE_IN_USE` conflict mapping, transactional seat replacement rollback). |
+| `movie` | `movie.test.js` (`Movie Schema Validation`, `Movie Mapper`, `MovieService domain logic`, `Vietnam Timezone`) | `15` | Schema (`5`): `validates listMoviesQuerySchema defaults and fields`, `validates searchMoviesQuerySchema`, `validates movieIdParamSchema UUID`, `validates createMovieSchema constraints`, `validates updateMovieSchema allows partial updates`; Mapper (`3`): `maps db row to camelCase DTO correctly`, `formats Date release_date using Asia/Ho_Chi_Minh timezone without shift`, `maps camelCase DTO to snake_case db columns`; Service (`6`): `lists movies with pagination metadata`, `searches movies for autocomplete suggestions`, `gets movie detail with attached showtimes`, `throws 404 RESOURCE_NOT_FOUND when movie does not exist`, `creates, updates and deletes a movie`, `rejects deleting a movie that still has showtimes with 409 RESOURCE_IN_USE`; TZ (`1`): `computes half-open UTC bounds for Asia/Ho_Chi_Minh calendar dates and rejects invalid dates`. |
+| `showtime` | `showtime.test.js` (`Showtime & Price Schema Validation`, `Showtime & Price Mappers`, `ShowtimeService Domain Logic`) | `14` | Schema (`5`): `validates listShowtimesQuerySchema defaults`, `validates showtimeIdParamSchema`, `validates createShowtimeSchema constraints`, `validates updateShowtimeSchema & updateShowtimeStatusSchema`, `validates createPriceSchema & updatePriceSchema`; Mappers (`2`): `maps showtime and prices to DTOs`, `maps price row to DTO`; Service (`7`): `throws 404 if movie or room does not exist when creating showtime`, `rejects conflicting showtime in same room within 15min cleaning buffer with 409 SHOWTIME_OVERLAP`, `successfully creates showtime when scheduled after cleaning buffer (16:20)`, `updates showtime status step-by-step and updates price`, `enforces strict status transition flow draft -> on_sale -> started -> completed`, `prevents double-booking when concurrent requests schedule overlapping showtimes in the same room`, `validates movie and room existence on updateShowtime and blocks room change when on_sale or seats are held/sold`. |
+| `report` | `report.test.js` (`Report Schema Validation`, `ReportService Domain Logic & RBAC`) | `10` | Schema (`2`): `validates revenueReportQuerySchema valid and invalid filters`, `validates occupancyReportQuerySchema`; Service (`8`): `calculates revenue summary and breakdowns correctly`, `groups revenue byDate in Asia/Ho_Chi_Minh (UTC+7) around midnight boundaries`, `sorts revenue byDate chronologically even if repository returns unordered rows`, `calculates occupancy percentage correctly across showtimes, cinema and movie`, `rejects manager accessing another cinema with 403 FORBIDDEN_CINEMA_SCOPE`, `automatically defaults manager scope to their assigned cinema`, `scopes both reports to all assignments or an explicit cinema`, `rejects missing scope or unassigned manager (never defaults to admin)`. |
+| `product` | `product.unit.test.js` | `10` | Cases `1`–`10`: `1. maps DB product rows cleanly in toAdminProductDto...`, `2. handles nullable image/description, invalid date strings, and is_active=false...`, `3. lists admin products with exact pagination metadata...`, `4. creates a product converting camelCase DTO to snake_case DB payload...`, `5. updates only provided partial fields and throws 404...`, `6. deletes an unused product cleanly...`, `7. refuses to delete a product already referenced in bookings (409 RESOURCE_IN_USE)...`, `8. translates PostgreSQL FK violation 23503...`, `9. rejects deleting a nonexistent product with 404...`, `10. enforces strict query, param, create, and update Zod bounds...`. |
+| `booking` | `booking.unit.test.js` (`8` pure unit) + `booking.cancellation.test.js` (`5` pure unit) | `13` | `booking.unit.test.js`: `returns duplicate confirmed/cancelled payment results...`, `validates applyPaymentResult inputs...`, `applies failed payment by cancelling booking...`, `validates getPaymentEligibility ownership...`, `returns seat map array from SeatMapService and throws 404...`, `validates createBookingSchema and rejects duplicate seatIds or productIds`, `validates booking query date ranges, referenceCode, and cancelBookingBodySchema`, `validates seat-map showtimeIdParamSchema UUID constraint`; `booking.cancellation.test.js`: `uses the D11 adapter without constructing SMTP...`, `accepts an empty Customer body or a complete Guest OTP body`, `uses the stable payment refund key and maps confirmed refunds`, `treats only explicit REFUND_FAILED as definitive`, `keeps lost refund responses indeterminate`. |
+| `payment` | `payment.unit.test.js` (`5` pure unit) + `payment.core-client.test.js` (`4`) + `payment.guest-checkout-token.test.js` (`5`) + `payment.internal-signing.test.js` (`2`) + `payment.cancellation.client.test.js` (`2`) + `refund-client.test.js` (`18`) | `36` | `payment.unit.test.js` (`5`): `processes simulated payment, persists outbox, and confirms with Core`, `rejects duplicate Idempotency-Key...`, `triggers simulated refund when Core rejects confirmation with BOOKING_HOLD_EXPIRED...`, `retrieves customer payment result and rejects invalid UUID / 404 / 503`, `processes internal refunds idempotently and rejects 404/409/422`; plus `payment.core-client.test.js` (`4`), `payment.guest-checkout-token.test.js` (`5`), `payment.internal-signing.test.js` (`2`), `payment.cancellation.client.test.js` (`2`), `refund-client.test.js` (`18`). |
+| `ticket` | `ticket.unit.test.js` (`9` pure unit) + `ticket.checkin.parser.test.js` (`5` pure parser cases) | `14` | `ticket.unit.test.js`: `blocks check-in when an active cancellation intent exists...`, `issues tickets idempotently for confirmed bookings...`, `verifies QR tokens cleanly across malformed, missing, used, and valid states`, `rotates QR & manual credentials only for valid tickets...`, `creates cancellation intents, enforces ticket validity, and reconciles refunded payments`, `checks in a valid manual ticket code inside assigned cinema scope`, `rejects invalid input (400), forbidden role/scope (403), missing ticket (404), and already-used/cancelling/draft states (409)`, `lists check-in showtimes and attendees scoped to staff cinema without PII`, `enforces config validation, generic anti-enumeration request, OTP verification, and rate limiting`. |
+| `notification` | `notification.unit.test.js` (first 3 `describe` blocks) | `13` | `escapes HTML control characters and rejects unsafe emails`, `renders registration and ticket-lookup verification emails...`, `renders valid and used/cancelled tickets...`, `renders cancellation email with vi-VN VND formatting...`, `validates notification contracts...`, `validates SMTP delivery configuration...`, `sends via injected transport...`, `validates notification secrets and enforces receipt reserve/conflict/finish states`, `validates notification rate limit and drains HTTP server...`, `returns unconfigured ticket mailer when SMTP env is absent`, `signs outgoing notification requests...`, `fails closed on partial Core notification env...`, `verifies freshly issued ticket hashes against DB rows and bounds in-memory dispatcher concurrency`. |
+| `share` | `share.unit.test.js` (`8` pure unit, no HTTP) | `8` | `SH1` (`escapeHtml`), `SH2` (`truncateDescription`), `SH3` (`renderMovieSharePage` OpenGraph/Twitter/canonical), `SH4` (`strips non-HTTPS or credential-bearing poster URLs`), `SH5` (`omits canonical for invalid origins and maps all status labels`), `SH6` (`renderShareErrorPage`), `SH7` (`getMovieShareHandler` 400/200 direct unit), `SH8` (`handleShareError` 400/404/500/headersSent direct unit). |
 
-### 2.2. Frontend Unit & React Testing Library Inventory (`46` Files, `511` Tests)
+### 2.2. Frontend Unit & React Testing Library Inventory (`47` Files, `518` Tests — post-`7a00a8e`)
 
 - **Pure Unit Suites (`>= 8` cases each):**
-  - Booking Flux Reducer (`booking-flow.reducer.test.js`, **new**): `12` cases (seat toggle, combo, checkout, booked, tick clamp, hold expiry with/without `paymentAttempted`, conflict, clear-session, terminal error).
-  - Intl VND & `Asia/Ho_Chi_Minh` (`format.test.js`, **expanded**): `10` cases.
-  - Server/Zod Form Error Mapping (`form-errors.test.js`, **new**): `8` cases.
-  - Auth Schema Parity (`auth.schema-parity.test.js`): `43` cases.
-  - SeatMap Rules & RTL (`SeatMap.test.jsx`): `19` cases.
-- **React Testing Library Component & Flow Suites (`>= 2` required; `25+` RTL files verified):**
-  - Auth (`auth.ui`, `auth.restore`, `auth.cookie-session`, `auth.session`), Cinema (`CinemaListPage`, `cinema.ui`), Movies (`movies`, `search.keyboard`), Booking (`SeatMap`, `ShowtimeSeatMapPage`, `booking.ui`), Account (`BookingPages`), Tickets (`ticket.ui` **new**, `ticket.routes`), Check-in (`checkin.ui`, `checkin.review`, `QrScanner`), Admin (`admin`, `AdminBookingsPage`, `AdminCombosPage`, `AdminUsersPage`, `admin.scope`, `usability-a11y` **new**), Shared (`design-system`, `dialog`, `AppProviders`, `router.integration`).
-- **Node 26 local note:** On local Node `26.13.1`, Node's experimental `globalThis.localStorage` getter requires `NODE_OPTIONS=--no-experimental-webstorage` for jsdom `localStorage` assertions (`auth.restore.test.jsx` + `BookingPages.test.jsx` `39/39 PASS`); CI runs Node `22.22.0` where jsdom works natively.
+  - `booking-flow.reducer.test.js` (`12` cases): seat toggle, combo update, checkout state, booked confirmation, tick clamp, hold expiry with/without `paymentAttempted`, conflict error, clear-session, terminal error.
+  - `format.test.js` (`10` cases): `Intl.NumberFormat('vi-VN')` VND currency & `Asia/Ho_Chi_Minh` date/time formatting.
+  - `form-errors.test.js` (`8` cases): Zod/backend validation field mapping and fallback messages.
+  - `auth.schema-parity.test.js` (`43` cases), `forms.schema-parity.test.js` (`30` cases), `user.schema-parity.test.js` (`35` cases).
+  - `SeatMap.test.jsx` (`19` cases): seat map rules, couple pair selection, sold/held exclusion, RTL interaction.
+- **React Testing Library Component & Flow Suites (`>= 2` required; `26+` RTL files verified):**
+  - Auth (`auth.ui`, `auth.restore`, `auth.cookie-session`, `auth.session`), Cinema (`CinemaListPage`, `cinema.ui`), Movies (`movies`, `movie.xss`, `b12-trailer-poster`, `search.keyboard`), Booking (`SeatMap`, `ShowtimeSeatMapPage`, `booking.ui`), Account (`BookingPages`), Tickets (`ticket.ui`, `TicketDetailPage`, `ticket.routes`), Check-in (`checkin.ui`, `checkin.review`, `QrScanner`), Admin (`admin`, `AdminBookingsPage`, `AdminCombosPage`, `AdminUsersPage`, `admin.scope`, `usability-a11y`), Shared (`design-system`, `dialog`, `AppProviders`, `router.integration`).
+- **Node 26 local note:** On local Node `26.13.1`, Node's experimental `globalThis.localStorage` getter requires `NODE_OPTIONS=--no-experimental-webstorage` for jsdom `localStorage` assertions; CI runs Node `22.22.0` where jsdom works natively.
 
 ---
 
-## 3. Primary Endpoint -> Role -> Success/Error -> Test Matrix (§3.2)
+## 3. Complete Endpoint Matrix (`75 / 75` REST Operations + `GET /share/movies/:id`)
 
-| Service / Domain | Primary Endpoints | Allowed Roles | Success / Error Codes Tested | Test Files |
+> Enumerated 1-to-1 against `backend/scripts/d13-route-inventory.mjs` (`restRuntimeCount: 75`, `nonRest: ["GET /share/movies/{}"]`, `missing: []`, `stale: []`).
+
+| Service | Method & Path | Allowed Roles | Success / Error Codes Tested | Exact Test Files & Cases |
 | --- | --- | --- | --- | --- |
-| Core / Auth | `POST /api/v1/auth/{register,login,verify-email,refresh,logout}` | Public / Cookie | `200`/`201`/`202` + `400`/`401`/`403`/`429` | `auth.routes.test.js`, `auth.cookie.test.js`, `auth.security.test.js`, `auth.cors.test.js` |
-| Core / User | `GET /api/v1/users/me`, `GET/POST/PUT/PATCH /api/v1/admin/users/:id` | Auth / Admin | `200`/`201` + `400`/`401`/`403`/`404`/`409`/`503` | `user.unit.test.js`, `user.profile.test.js`, `admin-user.routes.test.js` |
-| Core / Cinema | `GET/POST/PATCH/DELETE /api/v1/cinemas`, `/rooms`, `/rooms/:id/seats` | Public (GET) / Admin | `200`/`201` + `400`/`401`/`403`/`404`/`409` | `cinema.test.js`, `cinema.service.test.js` |
-| Core / Movie | `GET /api/v1/movies`, `/movies/search`, `/movies/:id`, `POST/PATCH/DELETE /movies` | Public (GET) / Admin | `200`/`201` + `400`/`401`/`403`/`404`/`409` | `movie.test.js` |
-| Core / Showtime & Price | `GET/POST/PATCH /api/v1/showtimes`, `/showtimes/:id/status`, `/prices` | Public (GET) / Admin, Manager (scoped) | `200`/`201` + `400`/`401`/`403`/`404`/`409`/`422` | `showtime.test.js` |
-| Core / Product | `GET /api/v1/products`, `GET/POST/PATCH/DELETE /api/v1/admin/products` | Public (GET) / Admin | `200`/`201` + `400`/`401`/`403`/`404`/`409` | `product.admin.test.js`, `product.unit.test.js` |
-| Core / Booking | `GET /showtimes/:id/seats`, `POST /bookings`, `DELETE /bookings/:id/hold`, `GET /bookings/me`, `GET /bookings/:ref`, `GET /admin/bookings` | Public/Guest/Customer/Admin,Manager | `200`/`201` + `400`/`401`/`403`/`404`/`409` | `booking.unit.test.js`, `booking.creation.test.js`, `booking.hold.test.js`, `booking.history.test.js`, `booking.seat-map.test.js` |
-| Core / Report | `GET /api/v1/reports/{revenue,occupancy}` | Admin, Manager (scoped) | `200` + `400`/`401`/`403` | `report.test.js` |
-| Core / Ticket | `POST /tickets/lookup/{request,verify}`, `GET /tickets/lookup`, `POST /tickets/check-in`, `GET /showtimes/:id/attendees`, `GET /check-in/showtimes` | Public (lookup) / Staff, Manager (scoped) | `200` + `400`/`401`/`403`/`404`/`409`/`410`/`429`/`503` | `ticket.unit.test.js`, `ticket.lookup.test.js`, `ticket.checkin.test.js` |
-| Core / Share | `GET /share/movies/:id` | Public | `200` HTML + `400`/`404`/`503` | `share.test.js` |
-| Payment | `GET /health`, `/ready`, `POST /api/v1/payments/process`, `GET /api/v1/payments/:bookingId`, `POST /internal/v1/payments/refund` | Customer/Guest / Internal Core | `200`/`201` + `400`/`401`/`403`/`404`/`409`/`422`/`503` | `payment.unit.test.js`, `payment.routes.test.js`, `payment.confirmation.test.js`, `refund-client.test.js` |
-| Notification | `GET /health`, `/ready`, `POST /internal/v1/notifications/send-{verification,ticket,cancellation}` | Internal Core (API key + HMAC + Ed25519) | `200`/`202` + `400`/`401`/`409`/`415`/`503` | `notification.unit.test.js` |
+| Core | `GET /api/v1/health`, `GET /api/v1/ready` | Public | `200` + `503` | `health.test.js` (`GET /api/v1/health`, `GET /api/v1/ready`), `route-authorization-matrix.test.js` |
+| Core / Auth | `POST /api/v1/auth/register` | Public | `202` + `400`/`429`/`503` | `auth.routes.test.js`, `d13-response-contract.test.js` (`register`), `route-authorization-matrix.test.js` |
+| Core / Auth | `POST /api/v1/auth/verify-email` | Public | `200` + `400`/`401`/`429` | `auth.routes.test.js`, `auth.verify-timing.test.js`, `d13-response-contract.test.js` (`verify-email`) |
+| Core / Auth | `POST /api/v1/auth/login` | Public | `200` + `400`/`401`/`403`/`429` | `auth.routes.test.js`, `auth.login-timing.test.js`, `auth.cookie.test.js`, `d13-response-contract.test.js` (`login`) |
+| Core / Auth | `POST /api/v1/auth/refresh` | Cookie (`cinema_refresh`) | `200` + `401`/`403` | `auth.refresh.test.js`, `auth.cookie.test.js`, `d13-response-contract.test.js` (`refresh`) |
+| Core / Auth | `POST /api/v1/auth/logout` | Cookie / Header | `200` + `401`/`403` | `auth.cookie.test.js`, `auth.cors.test.js`, `d13-response-contract.test.js` (`logout`) |
+| Core / Auth | `POST /api/v1/auth/forgot-password` | Public | `202` + `400`/`429`/`503` | `auth.password-reset.test.js`, `d13-response-contract.test.js` (`forgot-password`), `route-authorization-matrix.test.js` |
+| Core / Auth | `POST /api/v1/auth/reset-password` | Public (token) | `200` + `400`/`429` | `auth.password-reset.test.js`, `d13-response-contract.test.js` (`reset-password`), `route-authorization-matrix.test.js` |
+| Core / User | `GET /api/v1/users/me` | Any signed-in role | `200` + `401`/`503` | `user.profile.test.js`, `user.unit.test.js` (`case 1`), `route-authorization-matrix.test.js` |
+| Core / User | `GET /api/v1/admin/users`, `POST /api/v1/admin/users` | Admin | `200`/`201` + `400`/`401`/`403`/`409`/`503` | `admin-user.routes.test.js`, `user.unit.test.js` (`cases 2–5`), `route-authorization-matrix.test.js` |
+| Core / User | `PUT /api/v1/admin/users/:id`, `PATCH /api/v1/admin/users/:id` | Admin | `200` + `400`/`401`/`403`/`404`/`503` | `admin-user.routes.test.js`, `user.unit.test.js` (`cases 6–8`), `route-authorization-matrix.test.js` |
+| Core / User | `POST /api/v1/admin/users/:id/resend-verification` | Admin | `202` + `400`/`401`/`403`/`404`/`429`/`503` | `auth.resend.test.js` (`enforces admin access, validates IDs, and maps service results`), `route-authorization-matrix.test.js` |
+| Core / Cinema | `GET /api/v1/cinemas`, `GET /api/v1/cinemas/:id`, `GET /api/v1/cinemas/:id/rooms`, `GET /api/v1/rooms`, `GET /api/v1/rooms/:id/seats` | Public | `200` + `400`/`404` | `cinema.test.js` (`lists cinemas with pagination`, `serves the legacy rooms query...`, `returns 404 for an unknown cinema`), `route-authorization-matrix.test.js` |
+| Core / Cinema | `POST/PATCH/DELETE /api/v1/cinemas`, `POST /api/v1/cinemas/:id/rooms`, `PATCH/DELETE /api/v1/rooms/:id`, `POST/PUT /api/v1/rooms/:id/seats` | Admin | `200`/`201` + `400`/`401`/`403`/`404`/`409` | `cinema.test.js` (`creates a cinema for admin`, `accepts both POST and PUT seat replacement for admins`, `returns 409 when deleting a cinema with rooms`, `returns 400 when replacing seats...`), `route-authorization-matrix.test.js` |
+| Core / Movie | `GET /api/v1/movies`, `GET /api/v1/movies/search`, `GET /api/v1/movies/:id` | Public | `200` + `400`/`404` | `movie.test.js` (`Movie HTTP API` & `Admin-only protection`), `route-authorization-matrix.test.js` |
+| Core / Movie | `POST/PATCH/DELETE /api/v1/movies` | Admin | `200`/`201` + `400`/`401`/`403`/`404`/`409` | `movie.test.js` (`POST/PATCH/DELETE /api/v1/movies`), `route-authorization-matrix.test.js` |
+| Core / Showtime | `GET /api/v1/showtimes`, `GET /api/v1/showtimes/:id`, `GET /api/v1/prices` | Public | `200` + `400`/`404` | `showtime.test.js` (`GET /api/v1/showtimes`, `GET /api/v1/showtimes/:id`, `GET /api/v1/prices`, pagination `limit > 100`), `route-authorization-matrix.test.js` |
+| Core / Showtime | `POST/PATCH /api/v1/showtimes`, `PATCH /api/v1/showtimes/:id/status`, `POST/PATCH /api/v1/prices` | Admin, Manager (scoped) | `200`/`201` + `400`/`401`/`403`/`404`/`409` | `showtime.test.js` (`POST/PATCH /showtimes`, `PATCH /status`, `POST/PATCH /prices`, concurrency 409, `enforces JWT authentication, role check, manager cinema scope`), `route-authorization-matrix.test.js` |
+| Core / Product | `GET /api/v1/products` | Public | `200` | `booking.unit.test.js`, `d13-compression.test.js`, `route-authorization-matrix.test.js` |
+| Core / Product | `GET/POST/PATCH/DELETE /api/v1/admin/products` | Admin | `200`/`201` + `400`/`401`/`403`/`404`/`409`/`413`/`415`/`429`/`503` | `product.admin.test.js`, `d13-response-contract.test.js` (`Role B middleware`), `route-authorization-matrix.test.js` |
+| Core / Booking | `GET /api/v1/showtimes/:id/seats` | Public | `200` + `400`/`404` | `booking.seat-map.test.js`, `booking.seats.test.js`, `route-authorization-matrix.test.js` |
+| Core / Booking | `POST /api/v1/bookings`, `DELETE /api/v1/bookings/:id/hold` | Guest or Customer | `200`/`201` + `400`/`401`/`403`/`404`/`409` | `booking.creation.test.js`, `booking.hold.test.js`, `booking.unit.test.js`, `d13-response-contract.test.js`, `route-authorization-matrix.test.js` |
+| Core / Booking | `POST /api/v1/bookings/:id/cancel` | Guest (OTP) or Customer | `200`/`202` + `400`/`401`/`403`/`404`/`409`/`429`/`503` | `booking.cancellation.routes.test.js`, `route-authorization-matrix.test.js` |
+| Core / Booking | `GET /api/v1/bookings/me`, `GET /api/v1/bookings/:referenceCode` | Customer | `200` + `400`/`401`/`403`/`404` | `booking.history.test.js`, `booking.unit.test.js`, `route-authorization-matrix.test.js` |
+| Core / Booking | `GET /api/v1/admin/bookings` | Admin, Manager (scoped) | `200` + `400`/`401`/`403` | `booking.history.test.js` (`allows Admin and Manager but rejects Staff and Customer`), `route-authorization-matrix.test.js` |
+| Core / Report | `GET /api/v1/reports/revenue`, `GET /api/v1/reports/occupancy` | Admin, Manager (scoped) | `200` + `400`/`401`/`403` | `report.test.js` (`Report HTTP API`), `route-authorization-matrix.test.js` |
+| Core / Ticket | `POST /api/v1/tickets/lookup/request`, `POST /api/v1/tickets/lookup/verify`, `GET /api/v1/tickets/lookup` | Public | `200`/`202` + `400`/`409`/`410`/`429`/`503` | `ticket.lookup.test.js`, `ticket.unit.test.js`, `route-authorization-matrix.test.js` |
+| Core / Ticket | `POST /api/v1/tickets/check-in`, `GET /api/v1/showtimes/:id/attendees`, `GET /api/v1/check-in/showtimes` | Staff, Manager (scoped) | `200` + `400`/`401`/`403`/`404`/`409` | `ticket.checkin.test.js`, `ticket.checkin-limit.test.js`, `ticket.unit.test.js`, `d09-review-v3.test.js`, `route-authorization-matrix.test.js` |
+| Core / Internal | `PATCH /internal/v1/bookings/:id/payment-result`, `POST /internal/v1/bookings/:id/payment-access` | Internal Payment (API key + HMAC + Ed25519) | `200` + `400`/`401`/`404`/`409` | `payment.confirmation.test.js`, `d09-hmac.test.js`, `d09-correlation.test.js`, `d12-service-token.test.js` |
+| Core / Share (SSR) | `GET /share/movies/:id` | Public | `200` HTML + `400`/`404`/`429`/`500` | `share.test.js` (`GET /share/movies/:id`), `share.unit.test.js` (`SH7`, `SH8`) |
+| Payment | `GET /api/v1/health`, `GET /api/v1/ready` | Public | `200` + `503` | `payment.unit.test.js` (`serves /api/v1/health (200), /api/v1/ready (200 / 503)...`) |
+| Payment | `POST /api/v1/payments/process`, `GET /api/v1/payments/:bookingId` | Customer / Guest (`process`), Customer (`GET`) | `200`/`201` + `400`/`401`/`403`/`404`/`409`/`429`/`503` | `payment.routes.test.js`, `payment.unit.test.js` |
+| Payment / Internal | `POST /internal/v1/payments/refund`, `POST /internal/v1/payments/booking-history`, `POST /internal/v1/payments/cancellation-reservations`, `POST /internal/v1/payments/cancellation-refunds` | Internal Core (API key + HMAC + Ed25519) | `200` + `400`/`401`/`404`/`409`/`415`/`429`/`503` | `payment.unit.test.js` (`POST /internal/v1/payments/refund`, `POST /internal/v1/payments/booking-history`), `payment.routes.test.js` (`limits unauthenticated cancellation attempts`), `d12-refund-evidence-proxy.test.js`, `d13-response-contract.test.js` |
+| Notification | `GET /api/v1/health`, `GET /api/v1/ready` | Public | `200` + `503` | `notification.unit.test.js` (`serves /api/v1/health (200) and /api/v1/ready (200 / 503)`) |
+| Notification / Internal | `POST /internal/v1/notifications/send-{verification,password-reset,account-exists,ticket,cancellation}` | Internal Core (API key + HMAC + Ed25519) | `202` + `400`/`401`/`409`/`415`/`503` | `notification.unit.test.js` (covers all 5 `send-*` endpoints with `202` + `400`/`401`/`409`/`415`/`503`) |
 
 ---
 
-## 4. Security Verification Matrix (§3.1)
+## 4. Security Verification Matrix (§3.1, Post-D-13)
 
 | §3.1 Control | Verification Evidence (Exact Suites) | Status |
 | --- | --- | :---: |
-| JWT Auth, Refresh Rotation, HttpOnly Strict Cookie, CSRF Origin | `auth.cookie.test.js`, `auth.refresh.test.js`, `auth.cors.test.js`, `auth.security.test.js`, `auth.login-timing.test.js` | **PASS** |
-| RBAC, Cinema-Scope & IDOR Protection | `admin-user.routes.test.js`, `user.unit.test.js`, `report.test.js`, `showtime.test.js`, `product.admin.test.js`, `ticket.unit.test.js`, `booking.history.test.js` (+ PG `a07.*.mjs`, `s05.idor-check.mjs` in CI) | **PASS** |
-| Input Validation (Zod), SQLi/XSS Neutralization | `auth.validation.test.js`, `movie.test.js`, `product.unit.test.js`, `share.test.js`, `notification.unit.test.js`, `BookingPages.test.jsx`, `cinema.ui.test.jsx` | **PASS** |
-| Helmet / CSP / `Cache-Control: no-store` / Rate Limit / Body Limits | `d08.helmet.test.js`, `d09-security.test.js`, `d09-proxy.test.js`, `d09-integration.test.js`, `payment.unit.test.js`, `notification.unit.test.js` *(Note: D-13 `#160` owns replacing custom Map limiter with `express-rate-limit` & adding `compression`)* | **PASS (baseline)** |
-| Server-to-Server Auth (API Key + HMAC-SHA256 + Ed25519 + Replay + Correlation) | `d09-hmac.test.js`, `d09-correlation.test.js`, `d12-service-token.test.js`, `service-token.native.mjs` (53/53), `refund-client.test.js`, `notification.unit.test.js` | **PASS** |
+| JWT Auth, Refresh Rotation, HttpOnly Strict Cookie, CSRF Origin, Live Role/Version Check | `auth.cookie.test.js`, `auth.refresh.test.js`, `auth.cors.test.js`, `auth.security.test.js`, `auth.login-timing.test.js`, `auth.origin-policy.test.js`, `auth.config-production.test.js` | **PASS** |
+| RBAC, Cinema-Scope & IDOR Protection (`315`-case route matrix) | `route-authorization-matrix.test.js`, `admin-user.routes.test.js`, `user.unit.test.js`, `report.test.js`, `showtime.test.js`, `product.admin.test.js`, `ticket.unit.test.js`, `booking.history.test.js` (+ PG `a07.*.mjs`, `s05.idor-check.mjs` in CI) | **PASS** |
+| Input Validation (Zod), SQLi/XSS Neutralization & SSR Escape | `auth.validation.test.js`, `shared-validation.test.js`, `movie.test.js`, `product.unit.test.js`, `share.test.js`, `share.unit.test.js`, `notification.unit.test.js`, `movie.xss.test.jsx` | **PASS** |
+| Helmet / CSP / `Cache-Control: no-store` / `express-rate-limit` (D-13) / Public-Only Compression (D-13 `#169`/`#172`) | `d08.helmet.test.js`, `d09-security.test.js`, `d09-proxy.test.js`, `d09-integration.test.js`, `d13-rate-limit.test.js`, `d13-compression.test.js`, `payment.unit.test.js`, `notification.unit.test.js` | **PASS** |
+| Server-to-Server Auth (API Key + HMAC-SHA256 + Ed25519 + Replay + Correlation) | `d09-hmac.test.js`, `d09-correlation.test.js`, `d12-service-token.test.js`, `service-token.native.mjs` (`53/53`), `refund-client.test.js`, `notification.unit.test.js`, `payment.core-client.test.js`, `payment.internal-signing.test.js` | **PASS** |
 | PII / Credential Redaction in Logs & Admin/Attendee Responses | `d09-review-v2.test.js`, `d09-review-v3.test.js`, `ticket.unit.test.js`, `AdminBookingsPage.test.jsx` | **PASS** |
 
 ---
 
 ## 5. Performance, DB Optimization, Bundle & Lighthouse Evidence (§3.3)
 
-### 5.1. Database Indexes, Bounded Pagination & PG Latency Benchmark
-- **Forward-only index migration added:** [20261212000100_b11_perf_indexes.cjs](../../../backend/db/migrations/20261212000100_b11_perf_indexes.cjs) *(Role D migrator/ownership review requested)* — creates `movies_status_created_at_idx`, `showtimes_movie_status_starts_at_idx`, `showtimes_status_starts_at_idx`, `bookings_showtime_status_idx`, `tickets_booking_id_idx` with reversible `down()`.
-- **Bounded pagination added:** `GET /api/v1/showtimes` now validates `page >= 1` and `limit 1..100` (default `100` for backward compatibility) and returns `{ data, pagination }` without N+1 (batch `prices` query via `whereIn`). `ShowtimeRepository.findMany` uses `baseQuery.clone()` and `.offset().limit()` directly without mock-only branches; `admin.api.js` (`getAdminShowtimes`) and `movie.api.js` (`getShowtimes`) throw `PAGINATION_LIMIT_EXCEEDED` instead of silently truncating if `totalPages > 20` (`> 2,000` records).
-- **DB Pool & Statement Timeout:** `backend/src/config/db.js` enforces Knex pool `{ min: 0, max: 5 }` and bounded `statement_timeout` (`100..60000` ms, default `10000` ms; verified in `core-lifecycle.unit.test.js`).
-- **PostgreSQL Latency & `EXPLAIN (ANALYZE, BUFFERS)` Benchmark:** Reproducible script [b11-perf-benchmark.mjs](../../../backend/scripts/b11-perf-benchmark.mjs) wired into `.github/workflows/ci.yml` (`backend-db-integration`, Postgres 17). Fallback fixture fixed (`rooms` insert no longer passes non-existent `total_seats`), and `resolveBenchmarkJwtSecret` requires `AUTH_JWT_SECRET >= 32` bytes from CI env instead of a hardcoded fallback. Isolated CI baseline on run `49130137796` (`5d25285`, `allPassed: true`, every warmup & sample HTTP `200` + valid response shape; `app.locals.paymentHistory` wired in-process to DB):
-  - `GET /api/v1/movies?page=1&limit=10`: median `4.17 ms`, p95 `6.76 ms` (`< 200 ms`, `movies_status_created_at_idx`)
-  - `GET /api/v1/showtimes?status=on_sale&page=1&limit=20`: median `4.64 ms`, p95 `5.45 ms` (`< 200 ms`, `showtimes_status_starts_at_idx`)
-  - `GET /api/v1/cinemas?page=1&limit=10`: median `2.49 ms`, p95 `2.86 ms` (`< 200 ms`)
-  - `GET /api/v1/admin/bookings?page=1&limit=20`: median `8.08 ms`, p95 `11.17 ms` (`< 200 ms`, `bookings_showtime_status_idx`)
-  - `GET /api/v1/bookings/me?page=1&limit=10`: median `7.02 ms`, p95 `8.93 ms` (`< 200 ms`)
-  - `GET /api/v1/showtimes/:id/seats`: median `3.16 ms`, p95 `3.83 ms` (`< 100 ms`, `showtime_seats_showtime_id_status_hold_expires_at_index`)
-  - **Local status:** `SKIP` (no local Docker or PostgreSQL installed on this Windows workstation).
-  - **Compression & Scale Caveats:** On `5d25285` (pre-`#169` merge), CI benchmark recorded `contentEncoding: null` on a small CI dataset (`6` movies, `1` cinema, `2` showtimes, `6` seats, `1` booking). After `#169` (D-13 `compression` middleware) sync, CI re-run will verify `Content-Encoding` on public GETs; full QA-scale benchmark via restricted REST contract remains pending QA environment.
+### 5.1. Database Indexes, Migration Verification & Benchmark
+- **Index Migration (`20261212000100_b11_perf_indexes.cjs`):** Creates 5 forward-only composite indexes (`movies_status_created_at_idx`, `showtimes_movie_status_starts_at_idx`, `showtimes_status_starts_at_idx`, `bookings_showtime_status_idx`, `tickets_booking_id_idx`) with symmetric `down()`.
+  - **Role D Migrator Verification (`IC_kwDOVqNeBs8AAAAByZFxOg`, run against `928e881`):** Clean/upgrade/rollback/reapply **PASS**; all 5 indexes confirmed with correct ownership, zero duplicate definitions, and preserved data/ACLs.
+- **Role D QA-Scale Benchmark via Restricted Payment REST (`49138920231`, `928e881`):**
+  - Dataset: `150` movies, `300` showtimes, `14,400` `showtime_seats`, `300` bookings over actual restricted Payment REST contract.
+  - Result: **6/6 endpoints PASS** (list max p95 `10.86 ms < 200 ms`, seat map p95 `6.28 ms < 100 ms`).
+- **Isolated CI Loopback Baseline (`backend/scripts/b11-perf-benchmark.mjs`):**
+  - Runs Core in-process (`paymentHistoryMode: 'in-process-isolated-db'`; **isolated baseline only**, distinct from Role D's restricted REST QA benchmark above).
+  - Updated in latest B-11 commit:
+    1. Asserts `Array.isArray(b?.data) && b.data.length >= 1` on `/api/v1/admin/bookings` and `/api/v1/bookings/me`.
+    2. Adds `verifyCompressionBoundary()` verifying positive D-13 `gzip` (`>= 1024` bytes) on anonymous `/api/v1/movies` and negative (`contentEncoding: null`) on authenticated `/api/v1/movies`, `/api/v1/bookings/me`, and `/api/v1/showtimes/:id/seats`.
+    3. Executes `EXPLAIN (ANALYZE, BUFFERS)` against the actual repository hot queries (`movies_list`, `showtimes_on_sale`, `bookings_admin_list`, `bookings_by_showtime`, `seat_map_by_showtime`, `tickets_by_booking`) + `pg_indexes` inventory.
+    4. Removes `B11_BENCH_ALLOW_NON_TEST_DB=1` bypass and narrows non-test DB access to explicit `B11_BENCH_ISOLATED_QA_DB` matching `/(qa|bench|sandbox|ci)/i` (never `prod`/`production`/`staging`).
+  - **Local PostgreSQL Status:** `SKIP` (no local Docker or PostgreSQL installed on this Windows workstation; CI `backend-db-integration` re-run pending push).
 
 ### 5.2. Frontend Initial JS Bundle Budget (`<= 250 KB` gzip)
-- **Automated Gate:** [check-bundle-budget.mjs](../../../frontend/scripts/check-bundle-budget.mjs) (`npm run check:bundle`, wired into CI `frontend-checks`) sums gzipped bytes of entry script + all `<link rel="modulepreload">` JS chunks in `dist/index.html`.
-- **Measured Result (`5d25285` CI & local):** **`136.83 KB` gzip** (`140,119` bytes, `<= 250 KB` gzip — **PASS**). Raw report: [bundle-budget.json](bundle-budget.json). Zero Vite `> 500 KB` chunk warnings.
+- **Automated Gate:** [check-bundle-budget.mjs](../../../frontend/scripts/check-bundle-budget.mjs) (`npm run check:bundle`) collects entry `<script type="module">`, `<link rel="modulepreload">`, and recursively traverses static ES `import` dependencies in `dist/assets/*.js`.
+- **Measured Result (post-`7a00a8e` sync, `8395a63`):** **`137.57 KB` gzip** (`140,871` bytes / `438.28 KB` raw across `6` chunks `<= 250 KB` gzip — **PASS**). Raw report: [bundle-budget.json](bundle-budget.json).
+- **Chrome Cold-Cache Network Cross-Check (`vite preview` `/` with `Network.setCacheDisabled(true)`):** Confirmed exact `6` first-party JS files fetched on `/` totaling **`140,871` bytes gzip (`137.57 KB`)** — zero extra uncounted dynamic chunks loaded on `/`.
 
-### 5.3. Lighthouse Desktop (`>= 80` Performance)
-- **Command:** `vite preview --host 127.0.0.1 --port 4173` + `npx --yes lighthouse http://127.0.0.1:4173/ --preset=desktop --chrome-flags="--headless=new --no-sandbox"` (Lighthouse `13.8.0`, local Windows Chrome headless, offline backend preview).
-- **Raw Report:** [lighthouse-home-desktop.json](lighthouse-home-desktop.json).
-
-| Metric | B-08 Baseline (`d33916d`, live PG) | B-11 Candidate (before `ErrorState` fix) | B-11 Candidate (after `ErrorState` fix) | Target | Status |
-| --- | :---: | :---: | :---: | :---: | :---: |
-| **Performance** | `100 / 100` | `97 / 100` | **`92 / 100`** | `>= 80` | **PASS** |
-| **Accessibility (automated)** | `100 / 100` | `96 / 100` *(flagged `ErrorState` `text-red-600` on `bg-red-50`)* | **`100 / 100`** *(0 automated violations)* | WCAG AA | **PASS** |
-| **SEO** | `92 / 100` | `91 / 100` | **`91 / 100`** | — | **PASS** |
-| **Best Practices** | `100 / 100` | `77 / 100` *(local offline `/api/v1/*` 500 ECONNREFUSED)* | `77 / 100` *(same offline preview caveat)* | Re-run with live backend after final sync | **NOTE** |
-| **FCP / LCP / CLS / SI** | `0.3s / 0.3s / 0 / 0.8s` | `0.8s / 0.8s / 0 / 1.5s` | **`0.6s / 0.6s / 0 / 1.2s`** | `CLS <= 0.1` | **PASS** |
+### 5.3. Lighthouse Desktop & Responsive / WCAG AA UI Evidence
+- **Historical Offline Preview (`docs/evidence/B-11/lighthouse-home-desktop.json`, `2026-12-12`):**
+  - Ran `vite preview` + Lighthouse `13.8.0` Desktop **without live backend** (`/api/v1/health` and `/api/v1/movies` returned `502`, external security script injected in local browser).
+  - Recorded **Performance `92/100`**, **Accessibility `100/100`**, **CLS `0`**, **Best Practices `77/100`** (due to offline `502`s).
+  - **Caveat:** Kept strictly as **historical offline preview evidence**; NOT claimed as final live-backend or full-app WCAG AA sign-off.
+- **Live-Backend Lighthouse & Full-App Post-Sync Screenshots (`Auth`, `Booking`, `Ticket`, `Check-in`, `Admin`):** **`PENDING`** (cannot run live PostgreSQL + Core/Payment/Notification stack on local Windows without Docker/PostgreSQL; requires QA/Compose run on final candidate; note B-08 baseline screenshots live in [docs/evidence/B-08/](../B-08/) and B-12 live catalog screenshots live in [docs/evidence/B-12/](../B-12/)).
 
 ---
 
 ## 6. Usability, WCAG AA, Responsive & Frontend Architecture Audit (§3.4 / §1 / §2.3)
 
 - **Direct UI/a11y/CLS fixes applied in B-11 (with RTL regression tests in `usability-a11y.test.jsx`):**
-  1. `frontend/src/components/common/ErrorState.jsx` *(Role A shared file — flagged for Role A review)*: upgraded body message from `text-red-600` to `text-red-700` on `bg-red-50` (raised Lighthouse Accessibility from `96` -> `100`).
-  2. `frontend/src/features/admin/AdminCombosPage.jsx`: added `loading="lazy"`, `decoding="async"`, `width={40}`, `height={40}` to combo thumbnails to eliminate CLS.
-  3. `frontend/src/features/booking/BookingFlowPage.jsx`: upgraded inactive checkout step label from `text-slate-400` (fails WCAG AA on white) to `text-slate-600` + `aria-hidden="true"` on decorative separators; extracted pure `bookingFlowReducer` to `booking-flow.reducer.js`.
-  4. `frontend/src/layouts/PublicLayout.jsx`: upgraded footer text from `text-slate-400` to `text-slate-300` on `bg-slate-900`.
-  5. `frontend/src/features/movies/MovieDetailPage.jsx`: upgraded trailer modal caption to `text-slate-300` on `bg-black`.
-  6. `frontend/src/features/tickets/TicketDetailPage.jsx`: upgraded helper/security notes from `text-slate-500` to `text-slate-600`.
-- **Frontend Architecture Compliance:** React 19 SPA CSR (`createBrowserRouter` Data Router with route objects, nested `PublicLayout`/`DashboardLayout`, lazy chunks, `/cinemas` `loader`), TanStack Query 5 server state caching/dedup, `useReducer` Flux booking state (`booking-flow.reducer.js`), `Intl.NumberFormat('vi-VN')` VND & `Asia/Ho_Chi_Minh` date/time (`format.js`), SSR strictly isolated to `/share/movies/:id`.
-- **Responsive `360px`/`768px`/`1280px` Screenshots:** Reuses verified 22 screenshots in [docs/evidence/B-08/](../B-08/) (`home`, `movies`, `movie-detail`, `admin-movies` + modal, `admin-showtimes`, `admin-prices`, `admin-reports`); full-app post-sync browser screenshots across Auth/Booking/Ticket/Check-in/Admin will be refreshed on final synced `upstream/main` after `#133`/`#143`/`#158`/`#161`/`#160`/`#164` merge.
-- **Spec Documentation Fix:** Fixed `docs/requirements.md` §7.2 line 163 (`2` -> `8` unit test cases per module matching original lecturer spec §3.2).
-- **B-09 (`#23`) & B-10 (`#119`) Cross-Verification:** All Role B unit/API/frontend suites pass on this branch (`movie` 42, `showtime` 28, `report` 20, `product` 22, `admin` 43+, `movies` 32); B-10 follow-up fixes in PR `#164` will be merged cleanly via `upstream/main` during Task 9 final sync.
+  1. `frontend/src/components/common/ErrorState.jsx` *(Role A shared file)*: `text-red-600` -> `text-red-700` on `bg-red-50`.
+  2. `frontend/src/features/admin/AdminCombosPage.jsx`: added `loading="lazy"`, `decoding="async"`, `width={40}`, `height={40}` to combo thumbnails.
+  3. `frontend/src/features/booking/BookingFlowPage.jsx`: `text-slate-400` -> `text-slate-600` on inactive checkout steps + `aria-hidden="true"` on separators; extracted `booking-flow.reducer.js`.
+  4. `frontend/src/layouts/PublicLayout.jsx`: `text-slate-400` -> `text-slate-300` on `bg-slate-900`.
+  5. `frontend/src/features/movies/MovieDetailPage.jsx`: preserved B-12 trailer/demo modal while keeping `text-slate-300` on `bg-black` fallback text.
+  6. `frontend/src/features/tickets/TicketDetailPage.jsx`: `text-slate-500` -> `text-slate-600` on helper/security notes.
+- **Spec Documentation Fix:** Updated `docs/requirements.md` §7.2 (`2` -> `8` unit test cases per module matching §3.2).

@@ -1,20 +1,20 @@
 {
-  "sha": "499c18e",
-  "measuredAt": "2026-12-12T12:25:35.874Z",
+  "sha": "8395a63",
+  "measuredAt": "2026-12-14T09:42:29.810Z",
   "route": "/",
   "budgetKb": 250,
   "budgetBytes": 256000,
-  "totalRawKb": 434.92,
-  "totalGzipKb": 136.24,
-  "totalGzipBytes": 139507,
+  "totalRawKb": 438.28,
+  "totalGzipKb": 137.57,
+  "totalGzipBytes": 140871,
   "pass": true,
   "chunks": [
     {
-      "file": "assets/index-BQfY-_CW.js",
-      "rawBytes": 350018,
-      "rawKb": 341.81,
-      "gzipBytes": 107455,
-      "gzipKb": 104.94
+      "file": "assets/index-CE_RGZ_Y.js",
+      "rawBytes": 352472,
+      "rawKb": 344.21,
+      "gzipBytes": 108497,
+      "gzipKb": 105.95
     },
     {
       "file": "assets/hooks-CfN0NJNf.js",
@@ -24,11 +24,11 @@
       "gzipKb": 23.63
     },
     {
-      "file": "assets/movie.api-DR_NkXU1.js",
-      "rawBytes": 11623,
-      "rawKb": 11.35,
-      "gzipBytes": 4020,
-      "gzipKb": 3.93
+      "file": "assets/movie.api-C0K25vCr.js",
+      "rawBytes": 12611,
+      "rawKb": 12.32,
+      "gzipBytes": 4342,
+      "gzipKb": 4.24
     },
     {
       "file": "assets/jsx-runtime-C3cWAN_r.js",

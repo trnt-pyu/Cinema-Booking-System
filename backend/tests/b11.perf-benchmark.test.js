@@ -7,6 +7,7 @@ import {
   collectExplainIndexes,
   measureEndpoint,
   resolveBenchmarkJwtSecret,
+  verifyCompressionBoundary,
 } from '../scripts/b11-perf-benchmark.mjs';
 import { isUserJwtSecretConfigured } from '../src/config/auth.js';
 
@@ -27,11 +28,21 @@ describe('b11-perf-benchmark.mjs safety, JWT, and EXPLAIN helpers (TDD fix pass)
     });
   });
 
-  it('refuses production environments and non-test/dev/local database names (Important #1)', () => {
+  it('refuses production/staging and narrows QA DB guard to explicit isolated QA target', () => {
     expect(() => assertSafeBenchmarkDatabaseUrl(
       'postgres://u:p@127.0.0.1:5432/cinema_prod',
-      { NODE_ENV: 'development' },
+      { NODE_ENV: 'development', B11_BENCH_ALLOW_NON_TEST_DB: '1', B11_BENCH_ISOLATED_QA_DB: 'cinema_prod' },
+    )).toThrow(/protected/i);
+
+    expect(() => assertSafeBenchmarkDatabaseUrl(
+      'postgres://u:p@127.0.0.1:5432/cinema_qa',
+      { NODE_ENV: 'development', B11_BENCH_ALLOW_NON_TEST_DB: '1' },
     )).toThrow(/non-test/i);
+
+    expect(() => assertSafeBenchmarkDatabaseUrl(
+      'postgres://u:p@127.0.0.1:5432/cinema_qa',
+      { NODE_ENV: 'development', B11_BENCH_ISOLATED_QA_DB: 'cinema_qa' },
+    )).not.toThrow();
 
     expect(() => assertSafeBenchmarkDatabaseUrl(
       'postgres://u:p@127.0.0.1:5432/cinema_test',
@@ -121,5 +132,38 @@ describe('b11-perf-benchmark.mjs safety, JWT, and EXPLAIN helpers (TDD fix pass)
     const valid = 'valid-jwt-secret-that-is-at-least-32-bytes-long';
     expect(isUserJwtSecretConfigured(valid)).toBe(true);
     expect(resolveBenchmarkJwtSecret(valid)).toBe(valid);
+  });
+
+  it('verifies both positive gzip on public catalog >=1024B and negative on auth/booking/seat-map', async () => {
+    const bigBody = JSON.stringify({ data: [{ description: 'x'.repeat(1200) }] });
+    const mockFetch = async (url, init) => {
+      const authHeader = init?.headers?.Authorization;
+      if (url.includes('/api/v1/movies') && !authHeader) {
+        return new Response(bigBody, {
+          status: 200,
+          headers: { 'content-encoding': 'gzip', vary: 'Accept-Encoding' },
+        });
+      }
+      return new Response(bigBody, { status: 200 });
+    };
+
+    const okResult = await verifyCompressionBoundary('http://127.0.0.1:0', {
+      customerToken: 'token',
+      showtimeId: 'st-1',
+      fetchImpl: mockFetch,
+    });
+    expect(okResult.pass).toBe(true);
+    expect(okResult.checks).toHaveLength(4);
+
+    const leakedCompression = await verifyCompressionBoundary('http://127.0.0.1:0', {
+      customerToken: 'token',
+      showtimeId: 'st-1',
+      fetchImpl: async () => new Response(bigBody, {
+        status: 200,
+        headers: { 'content-encoding': 'gzip' },
+      }),
+    });
+    expect(leakedCompression.pass).toBe(false);
+    expect(leakedCompression.checks[1].reason).toBe('UNEXPECTED_CONTENT_ENCODING_gzip');
   });
 });

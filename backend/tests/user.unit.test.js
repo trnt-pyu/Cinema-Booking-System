@@ -2,6 +2,13 @@ import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { createApp } from '../src/app.js';
+import {
+  updateSchema,
+  createStaffSchema,
+  patchSchema,
+  userIdSchema,
+  listQuerySchema,
+} from '../src/modules/user/user.schema.js';
 import { bearer, TEST_JWT_SECRET } from './helpers/auth-token.js';
 
 function createAdminUserDb({
@@ -242,5 +249,74 @@ describe('User & Admin User Routes unit + branch coverage (>= 8 cases)', () => {
       .send({ role: 'customer' });
     expect(toCustomer.status).toBe(200);
     expect(toCustomer.body.data).toEqual({ id: targetId, role: 'customer', cinemaIds: [] });
+  });
+});
+
+describe('user.schema pure unit tests (no HTTP)', () => {
+  const cinema1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+  const cinema2 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2';
+
+  it('U1: updateSchema accepts valid staff/manager role with unique cinemaIds', () => {
+    expect(updateSchema.safeParse({ role: 'staff', cinemaIds: [cinema1, cinema2] }).success).toBe(true);
+    expect(updateSchema.safeParse({ role: 'manager', cinemaIds: [cinema1] }).success).toBe(true);
+    expect(updateSchema.safeParse({ role: 'customer', cinemaIds: [] }).success).toBe(true);
+  });
+
+  it('U2: updateSchema rejects case-insensitive duplicate cinemaIds and non-empty cinemaIds for customer/admin', () => {
+    expect(updateSchema.safeParse({ role: 'staff', cinemaIds: [cinema1.toLowerCase(), cinema1.toUpperCase()] }).success).toBe(false);
+    expect(updateSchema.safeParse({ role: 'customer', cinemaIds: [cinema1] }).success).toBe(false);
+    expect(updateSchema.safeParse({ role: 'admin', cinemaIds: [cinema1] }).success).toBe(false);
+  });
+
+  it('U3: updateSchema enforces strict keys and valid role enum', () => {
+    expect(updateSchema.safeParse({ role: 'superadmin', cinemaIds: [] }).success).toBe(false);
+    expect(updateSchema.safeParse({ role: 'staff', cinemaIds: [], extra: true }).success).toBe(false);
+  });
+
+  it('U4: createStaffSchema validates registration constraints and rejects duplicate cinemaIds', () => {
+    expect(createStaffSchema.safeParse({
+      email: 'staff@cinema.local',
+      password: 'Password1!',
+      cinemaIds: [cinema1],
+    }).success).toBe(true);
+    expect(createStaffSchema.safeParse({
+      email: 'staff@cinema.local',
+      password: 'Password1!',
+      cinemaIds: [cinema1.toLowerCase(), cinema1.toUpperCase()],
+    }).success).toBe(false);
+  });
+
+  it('U5: createStaffSchema rejects weak passwords and unexpected extra properties', () => {
+    expect(createStaffSchema.safeParse({
+      email: 'staff@cinema.local',
+      password: 'weak',
+      cinemaIds: [cinema1],
+    }).success).toBe(false);
+    expect(createStaffSchema.safeParse({
+      email: 'staff@cinema.local',
+      password: 'Password1!',
+      cinemaIds: [cinema1],
+      role: 'admin',
+    }).success).toBe(false);
+  });
+
+  it('U6: patchSchema accepts partial role or cinemaIds and rejects empty or unknown-key payloads', () => {
+    expect(patchSchema.safeParse({ role: 'manager' }).success).toBe(true);
+    expect(patchSchema.safeParse({ cinemaIds: [cinema1] }).success).toBe(true);
+    expect(patchSchema.safeParse({}).success).toBe(false);
+    expect(patchSchema.safeParse({ role: 'staff', extra: 1 }).success).toBe(false);
+  });
+
+  it('U7: userIdSchema validates strict UUID format', () => {
+    expect(userIdSchema.safeParse(cinema1).success).toBe(true);
+    expect(userIdSchema.safeParse('not-a-uuid').success).toBe(false);
+  });
+
+  it('U8: listQuerySchema defaults page to 1 and clamps out-of-range page numbers to 1..100000', () => {
+    expect(listQuerySchema.parse({})).toEqual({ page: 1 });
+    expect(listQuerySchema.parse({ page: '-5' })).toEqual({ page: 1 });
+    expect(listQuerySchema.parse({ page: 'abc' })).toEqual({ page: 1 });
+    expect(listQuerySchema.parse({ page: '999999' })).toEqual({ page: 100000 });
+    expect(listQuerySchema.parse({ page: '4' })).toEqual({ page: 4 });
   });
 });
