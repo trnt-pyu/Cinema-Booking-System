@@ -7,6 +7,8 @@ export class SeatMapRepository {
 
   async findByShowtimeId(showtimeId) {
     const rows = await this.db('showtimes')
+      .join('movies', 'movies.id', 'showtimes.movie_id')
+      .whereNull('movies.archived_at')
       .join('rooms', 'rooms.id', 'showtimes.room_id')
       .leftJoin('seats', function joinRoomSeats() {
         this.on('seats.room_id', '=', 'showtimes.room_id');

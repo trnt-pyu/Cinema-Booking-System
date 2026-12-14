@@ -134,6 +134,7 @@ async function createEphemeralFixtures(db) {
     .join('rooms as r', 'r.id', 'sh.room_id')
     .join('cinemas as c', 'c.id', 'r.cinema_id')
     .join('showtime_seats as ss', 'ss.showtime_id', 'sh.id')
+    .whereNull('m.archived_at')
     .where({ 'sh.status': 'on_sale', 'ss.status': 'available' })
     .where('sh.starts_at', '>', db.raw('clock_timestamp()'))
     .groupBy('sh.id', 'sh.movie_id', 'sh.room_id', 'm.title', 'c.name')

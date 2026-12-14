@@ -186,7 +186,10 @@ async function replayIdempotentHold(
 }
 
 async function lockOpenShowtime(trx, showtimeId) {
-  const showtime = await trx('showtimes').where({ id: showtimeId }).forUpdate().first();
+  const showtime = await trx('showtimes')
+    .where({ id: showtimeId })
+    .whereIn('movie_id', trx('movies').select('id').whereNull('archived_at'))
+    .forUpdate().first();
   if (!showtime) {
     throw new BookingError(404, 'SHOWTIME_NOT_FOUND', 'Không tìm thấy suất chiếu.');
   }

@@ -203,6 +203,12 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
       assert.deepEqual(empty.body, { data: [] });
       assert.equal(empty.headers['cache-control'], 'no-store');
 
+      await trx('movies').where({ id: movieId }).update({ archived_at: trx.fn.now() });
+      const archived = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
+      assert.equal(archived.status, 404);
+      assert.equal(archived.headers['cache-control'], 'no-store');
+      await trx('movies').where({ id: movieId }).update({ archived_at: null });
+
       for (const status of SHOWTIME_STATUS_FLOW.filter((value) => value !== 'on_sale')) {
         await trx('showtimes').where({ id: showtimeId }).update({ status });
         const snapshot = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
