@@ -1,0 +1,498 @@
+{
+  "sha": "ad3f6d9",
+  "measuredAt": "2026-12-14T11:09:58.223Z",
+  "environment": "linux / Node v22.22.0 / PostgreSQL (loopback single-client isolated baseline, 3 warmups, 20 sequential samples)",
+  "paymentHistoryMode": "in-process-isolated-db",
+  "dbConfig": {
+    "statementTimeout": "10s",
+    "pool": {
+      "min": 0,
+      "max": 5
+    }
+  },
+  "dataset": {
+    "movies": 25,
+    "cinemas": 5,
+    "rooms": 9,
+    "seats": 454,
+    "showtimes": 105,
+    "showtimeSeats": 5968,
+    "bookings": 1
+  },
+  "endpoints": [
+    {
+      "endpoint": "/api/v1/movies?page=1&limit=10",
+      "status": 200,
+      "contentEncoding": "gzip",
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 3.04,
+      "medianMs": 4.05,
+      "p95Ms": 7.73,
+      "maxMs": 8.06,
+      "targetMs": 200,
+      "pass": true,
+      "rawMs": [
+        7.73,
+        7.31,
+        5.41,
+        5.31,
+        4.82,
+        6.71,
+        5,
+        4.4,
+        4.05,
+        3.98,
+        4.63,
+        4,
+        3.74,
+        8.06,
+        3.47,
+        3.31,
+        3.2,
+        3.45,
+        3.2,
+        3.04
+      ]
+    },
+    {
+      "endpoint": "/api/v1/showtimes?status=on_sale&page=1&limit=20",
+      "status": 200,
+      "contentEncoding": "gzip",
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 4.19,
+      "medianMs": 4.86,
+      "p95Ms": 5.67,
+      "maxMs": 8.62,
+      "targetMs": 200,
+      "pass": true,
+      "rawMs": [
+        4.85,
+        5.15,
+        5.21,
+        5.28,
+        5.17,
+        5.6,
+        5.3,
+        5.43,
+        5.29,
+        8.62,
+        5.67,
+        4.58,
+        4.42,
+        4.47,
+        4.32,
+        4.37,
+        4.26,
+        4.86,
+        4.34,
+        4.19
+      ]
+    },
+    {
+      "endpoint": "/api/v1/cinemas?page=1&limit=10",
+      "status": 200,
+      "contentEncoding": null,
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 1.77,
+      "medianMs": 1.92,
+      "p95Ms": 3.01,
+      "maxMs": 3.67,
+      "targetMs": 200,
+      "pass": true,
+      "rawMs": [
+        1.95,
+        1.95,
+        2.06,
+        1.84,
+        2.06,
+        2.05,
+        1.91,
+        1.94,
+        1.95,
+        1.85,
+        1.9,
+        1.96,
+        1.77,
+        1.77,
+        3.67,
+        1.81,
+        1.92,
+        3.01,
+        1.91,
+        1.86
+      ]
+    },
+    {
+      "endpoint": "/api/v1/admin/bookings?page=1&limit=20",
+      "status": 200,
+      "contentEncoding": null,
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 5.26,
+      "medianMs": 5.95,
+      "p95Ms": 8.69,
+      "maxMs": 9.7,
+      "targetMs": 200,
+      "pass": true,
+      "rawMs": [
+        8.69,
+        5.95,
+        9.7,
+        6.1,
+        5.73,
+        6.29,
+        8.32,
+        6.34,
+        5.75,
+        6.55,
+        5.73,
+        5.41,
+        5.77,
+        5.66,
+        6.03,
+        7.14,
+        5.26,
+        5.66,
+        6.37,
+        5.7
+      ]
+    },
+    {
+      "endpoint": "/api/v1/bookings/me?page=1&limit=10",
+      "status": 200,
+      "contentEncoding": null,
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 4.7,
+      "medianMs": 4.98,
+      "p95Ms": 6.59,
+      "maxMs": 6.73,
+      "targetMs": 200,
+      "pass": true,
+      "rawMs": [
+        4.98,
+        5.01,
+        4.74,
+        4.92,
+        5.03,
+        4.95,
+        4.98,
+        5.18,
+        5.19,
+        6.59,
+        5.54,
+        5.02,
+        4.85,
+        4.73,
+        4.79,
+        6.73,
+        5.16,
+        5.34,
+        4.88,
+        4.7
+      ]
+    },
+    {
+      "endpoint": "/api/v1/showtimes/3c87891c-e159-5ae0-af67-3f7ceb39872b/seats",
+      "status": 200,
+      "contentEncoding": null,
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 2.58,
+      "medianMs": 2.69,
+      "p95Ms": 3.12,
+      "maxMs": 3.46,
+      "targetMs": 100,
+      "pass": true,
+      "rawMs": [
+        3.12,
+        2.96,
+        2.93,
+        2.77,
+        2.67,
+        2.68,
+        2.92,
+        3.46,
+        2.61,
+        2.61,
+        2.64,
+        2.75,
+        2.94,
+        2.75,
+        2.69,
+        2.62,
+        2.9,
+        2.67,
+        2.6,
+        2.58
+      ]
+    }
+  ],
+  "compressionVerification": {
+    "pass": true,
+    "checks": [
+      {
+        "endpoint": "/api/v1/movies?page=1&limit=10",
+        "expectCompressed": true,
+        "status": 200,
+        "rawBytes": 7787,
+        "contentEncoding": "gzip",
+        "vary": "Origin, Accept-Encoding",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "endpoint": "/api/v1/movies?page=1&limit=10",
+        "expectCompressed": false,
+        "status": 200,
+        "rawBytes": 7787,
+        "contentEncoding": null,
+        "vary": "Origin",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "endpoint": "/api/v1/bookings/me?page=1&limit=10",
+        "expectCompressed": false,
+        "status": 200,
+        "rawBytes": 640,
+        "contentEncoding": null,
+        "vary": "Origin",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "endpoint": "/api/v1/showtimes/3c87891c-e159-5ae0-af67-3f7ceb39872b/seats",
+        "expectCompressed": false,
+        "status": 200,
+        "rawBytes": 10514,
+        "contentEncoding": null,
+        "vary": "Origin",
+        "pass": true,
+        "reason": null
+      }
+    ]
+  },
+  "explainPlans": {
+    "movies_list": {
+      "planningTimeMs": 0.24,
+      "executionTimeMs": 0.049,
+      "rootNodeType": "Limit",
+      "nodeTypes": [
+        "Limit",
+        "Sort",
+        "Seq Scan"
+      ],
+      "indexNames": []
+    },
+    "showtimes_on_sale": {
+      "planningTimeMs": 0.197,
+      "executionTimeMs": 0.661,
+      "rootNodeType": "Limit",
+      "nodeTypes": [
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Seq Scan"
+      ],
+      "indexNames": []
+    },
+    "bookings_admin_list": {
+      "planningTimeMs": 0.296,
+      "executionTimeMs": 0.203,
+      "rootNodeType": "Limit",
+      "nodeTypes": [
+        "Limit",
+        "Sort",
+        "Hash Join",
+        "Nested Loop",
+        "Seq Scan",
+        "Memoize",
+        "Index Scan",
+        "Hash"
+      ],
+      "indexNames": [
+        "showtimes_pkey"
+      ]
+    },
+    "bookings_by_showtime": {
+      "planningTimeMs": 0.067,
+      "executionTimeMs": 0.011,
+      "rootNodeType": "Limit",
+      "nodeTypes": [
+        "Limit",
+        "Seq Scan"
+      ],
+      "indexNames": []
+    },
+    "seat_map_by_showtime": {
+      "planningTimeMs": 0.318,
+      "executionTimeMs": 0.398,
+      "rootNodeType": "Result",
+      "nodeTypes": [
+        "Result",
+        "Sort",
+        "Hash Join",
+        "Seq Scan",
+        "Hash",
+        "Nested Loop",
+        "Index Scan"
+      ],
+      "indexNames": [
+        "showtime_seats_showtime_id_seat_id_unique"
+      ]
+    },
+    "tickets_by_booking": {
+      "planningTimeMs": 0.041,
+      "executionTimeMs": 0.038,
+      "rootNodeType": "Sort",
+      "nodeTypes": [
+        "Sort",
+        "Seq Scan"
+      ],
+      "indexNames": []
+    }
+  },
+  "indexInventory": [
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_hold_idempotency_key_unique",
+      "indexdef": "CREATE UNIQUE INDEX bookings_hold_idempotency_key_unique ON public.bookings USING btree (hold_idempotency_key)"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_pkey",
+      "indexdef": "CREATE UNIQUE INDEX bookings_pkey ON public.bookings USING btree (id)"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_reference_code_lower_idx",
+      "indexdef": "CREATE INDEX bookings_reference_code_lower_idx ON public.bookings USING btree (lower((reference_code)::text))"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_reference_code_unique",
+      "indexdef": "CREATE UNIQUE INDEX bookings_reference_code_unique ON public.bookings USING btree (reference_code)"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_showtime_status_idx",
+      "indexdef": "CREATE INDEX bookings_showtime_status_idx ON public.bookings USING btree (showtime_id, status)"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_status_created_at_idx",
+      "indexdef": "CREATE INDEX bookings_status_created_at_idx ON public.bookings USING btree (status, created_at)"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_user_created_at_idx",
+      "indexdef": "CREATE INDEX bookings_user_created_at_idx ON public.bookings USING btree (user_id, created_at)"
+    },
+    {
+      "tablename": "movies",
+      "indexname": "movies_pkey",
+      "indexdef": "CREATE UNIQUE INDEX movies_pkey ON public.movies USING btree (id)"
+    },
+    {
+      "tablename": "movies",
+      "indexname": "movies_status_created_at_idx",
+      "indexdef": "CREATE INDEX movies_status_created_at_idx ON public.movies USING btree (status, created_at)"
+    },
+    {
+      "tablename": "prices",
+      "indexname": "prices_pkey",
+      "indexdef": "CREATE UNIQUE INDEX prices_pkey ON public.prices USING btree (id)"
+    },
+    {
+      "tablename": "prices",
+      "indexname": "prices_showtime_id_seat_type_unique",
+      "indexdef": "CREATE UNIQUE INDEX prices_showtime_id_seat_type_unique ON public.prices USING btree (showtime_id, seat_type)"
+    },
+    {
+      "tablename": "seats",
+      "indexname": "seats_pkey",
+      "indexdef": "CREATE UNIQUE INDEX seats_pkey ON public.seats USING btree (id)"
+    },
+    {
+      "tablename": "seats",
+      "indexname": "seats_room_id_row_label_seat_number_unique",
+      "indexdef": "CREATE UNIQUE INDEX seats_room_id_row_label_seat_number_unique ON public.seats USING btree (room_id, row_label, seat_number)"
+    },
+    {
+      "tablename": "showtime_seats",
+      "indexname": "showtime_seats_held_by_booking_id_index",
+      "indexdef": "CREATE INDEX showtime_seats_held_by_booking_id_index ON public.showtime_seats USING btree (held_by_booking_id)"
+    },
+    {
+      "tablename": "showtime_seats",
+      "indexname": "showtime_seats_pkey",
+      "indexdef": "CREATE UNIQUE INDEX showtime_seats_pkey ON public.showtime_seats USING btree (id)"
+    },
+    {
+      "tablename": "showtime_seats",
+      "indexname": "showtime_seats_showtime_id_seat_id_unique",
+      "indexdef": "CREATE UNIQUE INDEX showtime_seats_showtime_id_seat_id_unique ON public.showtime_seats USING btree (showtime_id, seat_id)"
+    },
+    {
+      "tablename": "showtime_seats",
+      "indexname": "showtime_seats_showtime_id_status_hold_expires_at_index",
+      "indexdef": "CREATE INDEX showtime_seats_showtime_id_status_hold_expires_at_index ON public.showtime_seats USING btree (showtime_id, status, hold_expires_at)"
+    },
+    {
+      "tablename": "showtimes",
+      "indexname": "showtimes_movie_status_starts_at_idx",
+      "indexdef": "CREATE INDEX showtimes_movie_status_starts_at_idx ON public.showtimes USING btree (movie_id, status, starts_at)"
+    },
+    {
+      "tablename": "showtimes",
+      "indexname": "showtimes_pkey",
+      "indexdef": "CREATE UNIQUE INDEX showtimes_pkey ON public.showtimes USING btree (id)"
+    },
+    {
+      "tablename": "showtimes",
+      "indexname": "showtimes_room_id_starts_at_index",
+      "indexdef": "CREATE INDEX showtimes_room_id_starts_at_index ON public.showtimes USING btree (room_id, starts_at)"
+    },
+    {
+      "tablename": "showtimes",
+      "indexname": "showtimes_status_starts_at_idx",
+      "indexdef": "CREATE INDEX showtimes_status_starts_at_idx ON public.showtimes USING btree (status, starts_at)"
+    },
+    {
+      "tablename": "tickets",
+      "indexname": "tickets_booking_id_idx",
+      "indexdef": "CREATE INDEX tickets_booking_id_idx ON public.tickets USING btree (booking_id)"
+    },
+    {
+      "tablename": "tickets",
+      "indexname": "tickets_booking_seat_id_unique",
+      "indexdef": "CREATE UNIQUE INDEX tickets_booking_seat_id_unique ON public.tickets USING btree (booking_seat_id)"
+    },
+    {
+      "tablename": "tickets",
+      "indexname": "tickets_manual_code_hash_unique",
+      "indexdef": "CREATE UNIQUE INDEX tickets_manual_code_hash_unique ON public.tickets USING btree (manual_code_hash)"
+    },
+    {
+      "tablename": "tickets",
+      "indexname": "tickets_pkey",
+      "indexdef": "CREATE UNIQUE INDEX tickets_pkey ON public.tickets USING btree (id)"
+    },
+    {
+      "tablename": "tickets",
+      "indexname": "tickets_qr_token_hash_unique",
+      "indexdef": "CREATE UNIQUE INDEX tickets_qr_token_hash_unique ON public.tickets USING btree (qr_token_hash)"
+    }
+  ],
+  "allPassed": true
+}
