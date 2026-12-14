@@ -131,10 +131,10 @@ Nhóm hiện có 3 thành viên. Role A @thandan1241, Role B @ntnghia1612, Role 
 |---|---|
 | A | `backend/src/modules/auth`, `cinema` và `frontend/src/features/auth`, `cinema`; Design System |
 | B | `backend/src/modules/movie`, `showtime` và `frontend/src/features/movies`; hai Layout |
-| C (lịch sử), D (tiếp nhận) | `backend/src/modules/booking` và `frontend/src/features/booking`; SeatMap preview |
+| D | Booking, SeatMap, Payment, Checkout và lịch sử đặt vé, tiếp nhận phần việc còn lại từ C |
 | D | `backend/src/modules/ticket`, `docker-compose.yml`, Dockerfile, `.github/workflows`, môi trường |
 
-Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng định hoàn tất.
+[CODEOWNERS](.github/CODEOWNERS) phân công review chéo. A do B hoặc D review, B do A hoặc D review, D do A hoặc B review. Phần dùng chung có cả ba owner. Cần ít nhất một người khác vai trò tác giả duyệt trước merge. Riêng S08 cần A và B duyệt cùng SHA. Xem [vai trò](docs/roles.md) và [quy trình](docs/contributing.md).
 
 ## Customer/Guest Booking Cancellation (C-10)
 

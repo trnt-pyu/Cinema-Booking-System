@@ -24,3 +24,15 @@ Nhánh feat/S-08-final-product-remediation. Được push đúng nhánh này và
 - Đối soát lại trong s08final14 bằng API với Manager SG, lọc đúng cinemaId, fromDate=2026-12-08, toDate=2026-12-14. PASS mua đơn 823.000, simulator succeeded, doanh thu tăng 823.000. Lúc chạy script QA đọc nhầm user.id thay cho userId trả về khi login. Tiếp tục từ đúng một đơn trùng số tiền, trạng thái và suất chiếu, không tạo lại đơn. Sau cancel, delta so với trước mua bằng 0. Không thể suy ra trạng thái ở đúng thời điểm UAT trước đây.
 - PASS PATCH hồ sơ tài khoản QA, logout 200, giao dịch Guest cùng email thất bại, login lại thấy đơn Customer và không thấy Guest, đọc trực tiếp Guest trả 404. Browser context độc lập còn cần kiểm tra.
 - PASS 6 loại email Mailpit qua API, OTP đăng ký và tra cứu, reset có CTA, email trùng, vé có CID và mã nhập tay, hủy. Không lưu OTP, QR, token hay nội dung thư vào Git.
+
+## Draft PR #178 · 08e720e326bf33b5367ae6daac37be7bff6f70ac
+
+- [PR #178](https://github.com/trnt-pyu/Cinema-Booking-System/pull/178) đã mở từ nhánh S08 vào main. Giữ Draft và chỉ cập nhật PR này. Main lúc mở 5a5a4f7.
+- PASS cả sáu workflow theo API GitHub Actions cho SHA trên. [CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49324360797), [D13](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49324360634), [D11](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49324360442), [D12 Phase 2](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49324360526), [D12 Phase 3](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49324360571), [D08](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49324360548). Không suy ra kết quả cho HEAD mới.
+- PASS cục bộ 08e720e · frontend 525 bài, 136,58 KiB gzip, backend 1.315, statements 75,37%, lines 76,41%, Linux PG 185 bài, OpenAPI lint/drift/inventory, D11 26+1, D06 1. CDP 60/60. Lighthouse desktop 99/100/100/92, CLS 0. B11 p95 (ms) movies 11,43, showtimes 9,69, cinemas 3,95, admin bookings 11,42, bookings/me 9,79, seats 8,30.
+
+## Quản trị nhóm · sau 08e720e
+
+Đối chiếu quyền GitHub ngày 14/12. A và B có write, D có admin. Đã rà toàn bộ 9 workflow, các template và script .github. Project automation đồng bộ trạng thái, không gán người. 34 dòng CODEOWNERS đưa phần việc A cho B/D, B cho A/D, D cho A/B, dùng chung cho cả ba. Không còn tự gán người đã rời nhóm. Giữ lịch sử #43, các phân công ban đầu và tác giả. PASS 9 bài Node cho CODEOWNERS và project automation, parse đủ YAML. CI kiểm tra danh sách tĩnh, quyền thực tế cần đối chiếu khi thành viên thay đổi.
+
+GitHub đọc CODEOWNERS ở base của PR. Bản trong S08 chưa thể thay đổi yêu cầu review tự động của chính PR #178 cho đến khi main có quy tắc mới. Không chuyển Ready. Tiếp tục xem CI cho commit mới, kiểm tra dashboard Manager và các context trình duyệt qua B11, rồi bổ sung bằng chứng ẩn thông tin.

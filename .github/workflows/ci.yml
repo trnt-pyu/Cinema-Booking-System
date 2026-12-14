@@ -40,6 +40,9 @@ jobs:
           node-version: '22.22.0'
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      - name: Verify independent CODEOWNERS coverage
+        working-directory: .
+        run: node --test .github/scripts/codeowners.test.mjs
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Lint
