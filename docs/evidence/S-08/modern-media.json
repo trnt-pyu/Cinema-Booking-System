@@ -1,0 +1,718 @@
+{
+  "datasetVersion": "2026.12-s08.2",
+  "approval": "draft",
+  "reviewDate": "2026-12-15",
+  "scope": "Bản đối chiếu nguồn. Ngày phát hành theo thị trường releaseRegion. Chưa xác nhận bản chiếu, định dạng, ngôn ngữ hoặc poster. Không dùng để import.",
+  "trailerProbe": "Chrome CDP, hồ sơ riêng trên http://localhost:5973. Đối chiếu oEmbed với danh tính phim và kênh. Tạo iframe youtube-nocookie độc lập, chờ HTTP 200 rồi nhấn Play. localPlayEvents ghi kPlay theo từng lượt. Không đo số giây video chính, hoàn tất phát, hộp thoại S08.2 hay cloud. Lần cuối của C26-21 có kPlay trước khi thao tác đọc chữ trong iframe gặp lỗi.",
+  "movies": [
+    {
+      "code": "M01",
+      "title": "Mai",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://cjhkentertainment.com/movies/mai/"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=EX6clvId19s",
+      "releaseDate": "2024-02-10",
+      "releaseRegion": "VN",
+      "durationMinutes": 131,
+      "director": "Trấn Thành",
+      "cast": "Phương Anh Đào, Tuấn Trần",
+      "genre": "Tâm lý, tình cảm",
+      "description": "Mai tìm một khởi đầu mới ở khu chung cư cũ. Mối tình với người hàng xóm trẻ tuổi khiến cô phải đối diện những chuyện gia đình mà cô vẫn giấu kín.",
+      "ratingCandidate": "T18",
+      "vnReference": "https://dantri.com.vn/van-hoa/phim-mai-cua-tran-thanh-dan-nhan-18-hoc-sinh-van-vo-tu-vao-rap-20240220213713451.htm",
+      "additionalSource": "https://cjhkentertainment.com/movies/mai/",
+      "trailer": {
+        "id": "EX6clvId19s",
+        "title": "MAI | MAIN TRAILER | PHIM TẾT 2024 CỦA TRẤN THÀNH",
+        "channel": "TRẤN THÀNH TOWN",
+        "channelUrl": "https://www.youtube.com/@TRANTHANHTOWN",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "M02",
+      "title": "Lật mặt 7: Một điều ước",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.bhdstar.vn/phim/lat-mat-7/"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=2ozP8jlZdCk",
+      "releaseDate": "2024-04-26",
+      "releaseRegion": "VN",
+      "durationMinutes": 138,
+      "director": "Lý Hải",
+      "cast": "Thanh Hiền, Trương Minh Cường",
+      "genre": "Gia đình",
+      "description": "Sau một tai nạn, bà Hai phải nhờ đến năm người con sống xa nhà. Những lần bà đến ở cùng từng người dần hé lộ khoảng cách giữa họ.",
+      "ratingCandidate": "K",
+      "vnReference": "https://vietphucinema.com/phim/lat-mat-7-mot-dieu-uoc.htm",
+      "additionalSource": "https://www.galaxycine.vn/phim/lat-mat-7-mot-dieu-uoc/",
+      "trailer": {
+        "id": "2ozP8jlZdCk",
+        "title": "Official Trailer Lật Mặt 7: Một Điều Ước",
+        "channel": "Lý Hải Minh Hà",
+        "channelUrl": "https://www.youtube.com/@MyChannel-t7u",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "M03",
+      "title": "Dune: Part Two",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.legendary.com/film/dune-part-two/"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=Way9Dexny3w",
+      "releaseDate": "2024-03-01",
+      "releaseRegion": "US",
+      "durationMinutes": 166,
+      "director": "Denis Villeneuve",
+      "cast": "Timothée Chalamet, Zendaya",
+      "genre": "Khoa học viễn tưởng, phiêu lưu",
+      "description": "Nương náu cùng người Fremen, Paul tìm cách trả thù cho gia tộc. Mỗi bước anh tiến gần quyền lực lại đưa viễn cảnh một cuộc thánh chiến đến gần hơn.",
+      "ratingCandidate": "T13",
+      "vnReference": "https://cine.vn/blog/phim-dune-hanh-tinh-cat-phan-hai",
+      "additionalSource": "https://www.rottentomatoes.com/m/dune_part_two",
+      "ratingConflict": "Galaxy Cinema ghi T16, Cine.vn ghi T13. Chờ đối chiếu bản chiếu.",
+      "trailer": {
+        "id": "Way9Dexny3w",
+        "title": "Dune: Part Two | Official Trailer",
+        "channel": "Warner Bros.",
+        "channelUrl": "https://www.youtube.com/@WarnerBros",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "M04",
+      "title": "Kung Fu Panda 4",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.dreamworks.com/movies/kung-fu-panda-4"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=_inKs4eeHiI",
+      "releaseDate": "2024-03-08",
+      "releaseRegion": "US",
+      "durationMinutes": 94,
+      "director": "Mike Mitchell",
+      "cast": "Jack Black, Awkwafina",
+      "genre": "Hoạt hình, hài",
+      "description": "Po phải tìm người kế nhiệm Thần Long Đại Hiệp. Để ngăn một phù thủy đánh cắp võ công, cậu bắt tay với cô cáo Zhen lắm chiêu.",
+      "ratingCandidate": "P",
+      "vnReference": "https://touchcinema.com/phim/kung-fu-panda-4",
+      "additionalSource": "https://www.rottentomatoes.com/m/kung_fu_panda_4",
+      "trailer": {
+        "id": "_inKs4eeHiI",
+        "title": "KUNG FU PANDA 4 | Official Trailer",
+        "channel": "Universal Pictures",
+        "channelUrl": "https://www.youtube.com/@UniversalPictures",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "M05",
+      "title": "Avatar: Fire and Ash",
+      "year": 2025,
+      "status": "now_showing",
+      "references": [
+        "https://movies.disney.com/avatar-fire-and-ash",
+        "https://press.disney.co.uk/press-kit/avatar-fire-and-ash-press-kit"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=nb_fFj_0rq8",
+      "releaseDate": "2025-12-19",
+      "releaseRegion": "US",
+      "durationMinutes": 195,
+      "director": "James Cameron",
+      "cast": "Sam Worthington, Zoe Saldaña",
+      "genre": "Khoa học viễn tưởng, phiêu lưu",
+      "description": "Gia đình Sully vẫn đang chịu mất mát sau trận chiến trên biển. Cuộc chạm trán với tộc Tro do Varang dẫn dắt đẩy họ vào một xung đột mới trên Pandora.",
+      "ratingCandidate": "T13",
+      "vnReference": "https://moveek.com/phim/avatar-3/",
+      "additionalSource": null,
+      "trailer": {
+        "id": "nb_fFj_0rq8",
+        "title": "Avatar: Fire and Ash | Official Trailer",
+        "channel": "Avatar",
+        "channelUrl": "https://www.youtube.com/@AvatarOfficial",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-06",
+      "title": "Spider-Man: Across the Spider-Verse",
+      "year": 2023,
+      "status": "now_showing",
+      "references": [
+        "https://www.sonypictures.com/movies/spidermanacrossthespiderverse"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=shW9i6k8cB0",
+      "releaseDate": "2023-06-02",
+      "releaseRegion": "US",
+      "durationMinutes": 140,
+      "director": "Joaquim Dos Santos, Kemp Powers, Justin K. Thompson",
+      "cast": "Shameik Moore, Hailee Steinfeld",
+      "genre": "Hoạt hình, phiêu lưu",
+      "description": "Gwen đưa Miles đến gặp những Người Nhện của các thế giới song song. Khi biết cái giá để giữ trật tự đa vũ trụ, Miles quyết định tự tìm đường cứu gia đình.",
+      "ratingCandidate": "K",
+      "vnReference": "https://vincom.com.vn/trend/spider-man",
+      "additionalSource": "https://www.rottentomatoes.com/m/spider_man_across_the_spider_verse",
+      "trailer": {
+        "id": "shW9i6k8cB0",
+        "title": "SPIDER-MAN: ACROSS THE SPIDER-VERSE - Official Trailer #2 (HD)",
+        "channel": "Sony Pictures Entertainment",
+        "channelUrl": "https://www.youtube.com/@sonypictures",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-07",
+      "title": "Gran Turismo",
+      "year": 2023,
+      "status": "now_showing",
+      "references": [
+        "https://www.sonypictures.com/movies/granturismo"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=GgKmhDaVo48",
+      "releaseDate": "2023-08-25",
+      "releaseRegion": "US",
+      "durationMinutes": 135,
+      "director": "Neill Blomkamp",
+      "cast": "Archie Madekwe, David Harbour",
+      "genre": "Thể thao, chính kịch",
+      "description": "Jann giành cơ hội lái xe đua chuyên nghiệp nhờ thành tích chơi Gran Turismo. Ra đường đua thật, cậu phải giành được lòng tin của người huấn luyện hoài nghi.",
+      "ratingCandidate": "T13",
+      "vnReference": "https://www.galaxycine.vn/dat-ve/gran-turismo/",
+      "additionalSource": "https://www.rottentomatoes.com/m/gran_turismo_based_on_a_true_story",
+      "trailer": {
+        "id": "GgKmhDaVo48",
+        "title": "GRAN TURISMO - Official Trailer 2 (HD)",
+        "channel": "Sony Pictures Entertainment",
+        "channelUrl": "https://www.youtube.com/@sonypictures",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-08",
+      "title": "Zootopia 2",
+      "year": 2025,
+      "status": "now_showing",
+      "references": [
+        "https://movies.disney.com/zootopia-2"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=5AwtptT8X8k",
+      "releaseDate": "2025-11-26",
+      "releaseRegion": "US",
+      "durationMinutes": 108,
+      "director": "Jared Bush, Byron Howard",
+      "cast": "Ginnifer Goodwin, Jason Bateman",
+      "genre": "Hoạt hình, hài",
+      "description": "Dấu vết của một vị khách bò sát bí ẩn đưa Judy và Nick đến những khu phố họ chưa từng đặt chân tới và thử thách sự ăn ý của đôi cộng sự.",
+      "ratingCandidate": "P",
+      "vnReference": "https://vietphucinema.com/phim/zootopia-phi-vu-dong-troi-2.htm",
+      "additionalSource": null,
+      "trailer": {
+        "id": "5AwtptT8X8k",
+        "title": "Zootopia 2 | Final Trailer",
+        "channel": "Walt Disney Animation Studios",
+        "channelUrl": "https://www.youtube.com/@disneyanimation",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-09",
+      "title": "Godzilla x Kong: The New Empire",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.legendary.com/film/godzilla-x-kong-the-new-empire/"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=lV1OOlGwExM",
+      "releaseDate": "2024-03-29",
+      "releaseRegion": "US",
+      "durationMinutes": 115,
+      "director": "Adam Wingard",
+      "cast": "Rebecca Hall, Brian Tyree Henry",
+      "genre": "Hành động, giả tưởng",
+      "description": "Trong hành trình tìm đồng loại ở Trái Đất Rỗng, Kong phát hiện một thế lực có thể đe dọa cả thế giới trên mặt đất. Lần này Kong cần đến Godzilla.",
+      "ratingCandidate": "K",
+      "vnReference": "https://baotintuc.vn/giai-tri-sao/godzilla-kong-va-suc-hut-cua-monsterverse-20240401115234615.htm",
+      "additionalSource": "https://www.rottentomatoes.com/m/godzilla_x_kong_the_new_empire",
+      "trailer": {
+        "id": "lV1OOlGwExM",
+        "title": "Godzilla x Kong : The New Empire | Official Trailer",
+        "channel": "Warner Bros.",
+        "channelUrl": "https://www.youtube.com/@WarnerBros",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-10",
+      "title": "The Wild Robot",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.dreamworks.com/movies/the-wild-robot"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=67vbA5ZJdKQ",
+      "releaseDate": "2024-09-27",
+      "releaseRegion": "US",
+      "durationMinutes": 102,
+      "director": "Chris Sanders",
+      "cast": "Lupita Nyong’o, Pedro Pascal",
+      "genre": "Hoạt hình, gia đình",
+      "description": "Dạt vào đảo hoang, robot Roz học cách giao tiếp với muông thú và nhận chăm sóc một chú ngỗng con trước mùa di cư.",
+      "ratingCandidate": "P",
+      "vnReference": "https://baomoi.com/tien-ich-lich-chieu-phim-robot-hoang-da.epi",
+      "additionalSource": "https://www.rottentomatoes.com/m/the_wild_robot",
+      "trailer": {
+        "id": "67vbA5ZJdKQ",
+        "title": "The Wild Robot | Official Trailer",
+        "channel": "Universal Pictures",
+        "channelUrl": "https://www.youtube.com/@UniversalPictures",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-11",
+      "title": "Uncharted",
+      "year": 2022,
+      "status": "now_showing",
+      "references": [
+        "https://www.sonypictures.com/movies/uncharted"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=eHp3MbsCbMg",
+      "releaseDate": "2022-02-18",
+      "releaseRegion": "US",
+      "durationMinutes": 116,
+      "director": "Ruben Fleischer",
+      "cast": "Tom Holland, Mark Wahlberg",
+      "genre": "Phiêu lưu, hành động",
+      "description": "Nathan Drake theo chân Sully tìm kho báu thất lạc của đoàn thám hiểm Magellan. Những manh mối cũng có thể dẫn cậu tới người anh trai mất tích.",
+      "ratingCandidate": null,
+      "vnReference": "https://tuoitre.vn/them-tho-san-co-vat-bi-cam-vi-duong-luoi-bo-lo-lang-hau-kiem-phim-chieu-mang-20220312152701451.htm",
+      "additionalSource": "https://www.rottentomatoes.com/m/uncharted_2022",
+      "distributionHold": "Không xếp lịch bán vé. Cần quyết định thay phim và đối chiếu lại nguồn Việt Nam.",
+      "trailer": {
+        "id": "eHp3MbsCbMg",
+        "title": "UNCHARTED - Official Trailer (HD)",
+        "channel": "Sony Pictures Entertainment",
+        "channelUrl": "https://www.youtube.com/@sonypictures",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-12",
+      "title": "Lilo & Stitch (live-action)",
+      "year": 2025,
+      "status": "now_showing",
+      "references": [
+        "https://movies.disney.com/lilo-and-stitch-2025"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=VWqJifMMgZE",
+      "releaseDate": "2025-05-23",
+      "releaseRegion": "US",
+      "durationMinutes": 112,
+      "director": "Dean Fleischer Camp",
+      "cast": "Maia Kealoha, Sydney Agudong",
+      "genre": "Gia đình, hài",
+      "description": "Tại Hawaii, Lilo nhận nuôi một sinh vật ngoài hành tinh đang bỏ trốn. Những trò nghịch ngợm của Stitch khiến cuộc sống của hai chị em Lilo đảo lộn.",
+      "ratingCandidate": "P",
+      "vnReference": "https://touchcinema.com/phim/lilo-stitch",
+      "additionalSource": null,
+      "trailer": {
+        "id": "VWqJifMMgZE",
+        "title": "Lilo & Stitch | Official Trailer | In Theaters May 23",
+        "channel": "Disney",
+        "channelUrl": "https://www.youtube.com/@Disney",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-13",
+      "title": "A Quiet Place: Day One",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.paramount.com/movies/a-quiet-place-day-one"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=YPY7J-flzE8",
+      "releaseDate": "2024-06-28",
+      "releaseRegion": "US",
+      "durationMinutes": 100,
+      "director": "Michael Sarnoski",
+      "cast": "Lupita Nyong’o, Joseph Quinn",
+      "genre": "Kinh dị, giật gân",
+      "description": "New York náo nhiệt bỗng phải im lặng khi những sinh vật săn mồi bằng âm thanh xuất hiện. Sam cùng chú mèo của mình băng qua thành phố giữa ngày đầu hỗn loạn.",
+      "ratingCandidate": "T16",
+      "vnReference": "https://www.galaxycine.vn/dat-ve/a-quiet-place-day-one/",
+      "additionalSource": "https://www.rottentomatoes.com/m/a_quiet_place_day_one",
+      "trailer": {
+        "id": "YPY7J-flzE8",
+        "title": "A Quiet Place: Day One | Official Trailer (2024 Movie) - Lupita Nyong'o, Joseph Quinn",
+        "channel": "Paramount Pictures",
+        "channelUrl": "https://www.youtube.com/@paramountpictures",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-14",
+      "title": "Bố già (bản điện ảnh)",
+      "year": 2021,
+      "status": "now_showing",
+      "references": [
+        "https://sovhtt.hanoi.gov.vn/phim-bo-gia-chinh-thuc-ra-mat-khan-gia-vao-thang-3/"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=jluSu8Rw6YE",
+      "releaseDate": "2021-03-12",
+      "releaseRegion": "VN",
+      "durationMinutes": 128,
+      "director": "Trấn Thành, Vũ Ngọc Đãng",
+      "cast": "Trấn Thành, Tuấn Trần",
+      "genre": "Gia đình, tâm lý",
+      "description": "Trong một xóm lao động ở Sài Gòn, Ba Sang luôn đứng ra lo cho cả họ. Con trai ông, Quắn, lại muốn cha sống cho mình dù chỉ một lần.",
+      "ratingCandidate": "T13",
+      "vnReference": "https://www.galaxycine.vn/phim/bo-gia/",
+      "additionalSource": "https://www.youtube.com/watch?v=plyr4PsTw5s",
+      "trailer": {
+        "id": "jluSu8Rw6YE",
+        "title": "BỐ GIÀ - khởi chiếu 12/03/2021/ OFFICIAL TRAILER / TRẤN THÀNH",
+        "channel": "TRẤN THÀNH TOWN",
+        "channelUrl": "https://www.youtube.com/@TRANTHANHTOWN",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-15",
+      "title": "Moana 2",
+      "year": 2024,
+      "status": "coming_soon",
+      "references": [
+        "https://movies.disney.com/moana-2"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=hDZ7y8RP5HE",
+      "releaseDate": "2024-11-27",
+      "releaseRegion": "US",
+      "durationMinutes": 100,
+      "director": "David Derrick Jr., Jason Hand, Dana Ledoux Miller",
+      "cast": "Auliʻi Cravalho, Dwayne Johnson",
+      "genre": "Hoạt hình, phiêu lưu",
+      "description": "Theo lời gọi của tổ tiên, Moana tập hợp một thủy thủ đoàn mới và ra khơi tìm hòn đảo từng kết nối các cộng đồng trên đại dương.",
+      "ratingCandidate": "P",
+      "vnReference": "https://chieuphimquocgia.com.vn/movies/10346",
+      "additionalSource": null,
+      "trailer": {
+        "id": "hDZ7y8RP5HE",
+        "title": "Moana 2 | Official Trailer",
+        "channel": "Walt Disney Animation Studios",
+        "channelUrl": "https://www.youtube.com/@disneyanimation",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-16",
+      "title": "Inside Out 2",
+      "year": 2024,
+      "status": "coming_soon",
+      "references": [
+        "https://movies.disney.com/inside-out-2"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=LEjhY15eCx0",
+      "releaseDate": "2024-06-14",
+      "releaseRegion": "US",
+      "durationMinutes": 96,
+      "director": "Kelsey Mann",
+      "cast": "Amy Poehler, Maya Hawke",
+      "genre": "Hoạt hình, gia đình",
+      "description": "Riley bước vào tuổi dậy thì đúng lúc tham gia trại khúc côn cầu. Trong đầu cô bé, Lo Âu xuất hiện với kế hoạch riêng cho tương lai của Riley.",
+      "ratingCandidate": "P",
+      "vnReference": "https://touchcinema.com/phim/nhung-manh-ghep-cam-xuc-2",
+      "additionalSource": null,
+      "trailer": {
+        "id": "LEjhY15eCx0",
+        "title": "Inside Out 2 | Official Trailer",
+        "channel": "Pixar",
+        "channelUrl": "https://www.youtube.com/@pixar",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-17",
+      "title": "Oppenheimer",
+      "year": 2023,
+      "status": "coming_soon",
+      "references": [
+        "https://www.universalpicturesathome.com/movies/oppenheimer"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=uYPbbksJxIg",
+      "releaseDate": "2023-07-21",
+      "releaseRegion": "US",
+      "durationMinutes": 180,
+      "director": "Christopher Nolan",
+      "cast": "Cillian Murphy, Emily Blunt",
+      "genre": "Tiểu sử, lịch sử",
+      "description": "Nhà vật lý J. Robert Oppenheimer dẫn dắt nhóm khoa học tại Los Alamos. Nhiều năm sau, một cuộc điều trần buộc ông nhìn lại những lựa chọn thời chiến.",
+      "ratingCandidate": "T18",
+      "vnReference": "https://www.galaxycine.vn/dat-ve/oppenheimer/",
+      "additionalSource": "https://www.rottentomatoes.com/m/oppenheimer_2023",
+      "trailer": {
+        "id": "uYPbbksJxIg",
+        "title": "Oppenheimer | New Trailer",
+        "channel": "Universal Pictures",
+        "channelUrl": "https://www.youtube.com/@UniversalPictures",
+        "localPlayEvents": [
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-18",
+      "title": "Jurassic World Rebirth",
+      "year": 2025,
+      "status": "coming_soon",
+      "references": [
+        "https://www.universalpicturesathome.com/movies/jurassic-world-rebirth"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=jan5CFWs9ic",
+      "releaseDate": "2025-07-02",
+      "releaseRegion": "US",
+      "durationMinutes": 134,
+      "director": "Gareth Edwards",
+      "cast": "Scarlett Johansson, Mahershala Ali",
+      "genre": "Phiêu lưu, khoa học viễn tưởng",
+      "description": "Đội của Zora Bennett lên đường thu thập mẫu từ ba loài khủng long khổng lồ. Cuộc gặp một gia đình gặp nạn đưa họ tới hòn đảo cất giấu bí mật của công viên cũ.",
+      "ratingCandidate": "T13",
+      "vnReference": "https://www.galaxycine.vn/dat-ve/jurassic-world-rebirth/",
+      "additionalSource": "https://editorial.rottentomatoes.com/article/summer-movie-calendar-2025/",
+      "durationNote": "Universal ghi 134 phút. Rotten Tomatoes ghi 133 phút.",
+      "trailer": {
+        "id": "jan5CFWs9ic",
+        "title": "Jurassic World Rebirth | Official Trailer",
+        "channel": "Universal Pictures",
+        "channelUrl": "https://www.youtube.com/@UniversalPictures",
+        "localPlayEvents": [
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-19",
+      "title": "Wicked",
+      "year": 2024,
+      "status": "coming_soon",
+      "references": [
+        "https://preview.universalpicturesathome.com/movies/wicked"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=6COmYeLsz4c",
+      "releaseDate": "2024-11-22",
+      "releaseRegion": "US",
+      "durationMinutes": 160,
+      "director": "Jon M. Chu",
+      "cast": "Cynthia Erivo, Ariana Grande",
+      "genre": "Nhạc kịch, giả tưởng",
+      "description": "Elphaba và Glinda từ bạn cùng phòng bất đắc dĩ trở thành đôi bạn thân tại Đại học Shiz. Cuộc gặp Phù thủy xứ Oz đưa họ đến hai ngã rẽ.",
+      "ratingCandidate": "K",
+      "vnReference": "https://touchcinema.com/phim/wicked",
+      "additionalSource": "https://www.rottentomatoes.com/m/wicked_2024",
+      "trailer": {
+        "id": "6COmYeLsz4c",
+        "title": "Wicked - Official Trailer",
+        "channel": "Universal Pictures",
+        "channelUrl": "https://www.youtube.com/@UniversalPictures",
+        "localPlayEvents": [
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-20",
+      "title": "Mission: Impossible – The Final Reckoning",
+      "year": 2025,
+      "status": "coming_soon",
+      "references": [
+        "https://www.paramount.com/movies/mission-impossible-the-final-reckoning"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=fsQgc9pCyDU",
+      "releaseDate": "2025-05-23",
+      "releaseRegion": "US",
+      "durationMinutes": 170,
+      "director": "Christopher McQuarrie",
+      "cast": "Tom Cruise, Hayley Atwell",
+      "genre": "Hành động, giật gân",
+      "description": "Ethan Hunt và đồng đội lần theo dấu vết của một tàu ngầm chìm để tìm cách ngăn trí tuệ nhân tạo đang đe dọa các hệ thống toàn cầu.",
+      "ratingCandidate": "T16",
+      "vnReference": "https://www.galaxycine.vn/phim/mission-impossible---the-final-reckoning/",
+      "additionalSource": "https://www.rottentomatoes.com/m/mission_impossible_the_final_reckoning",
+      "trailer": {
+        "id": "fsQgc9pCyDU",
+        "title": "Mission: Impossible – The Final Reckoning | Official Trailer (2025 Movie) - Tom Cruise",
+        "channel": "Paramount Pictures",
+        "channelUrl": "https://www.youtube.com/@paramountpictures",
+        "localPlayEvents": [
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-21",
+      "title": "The Batman",
+      "year": 2022,
+      "status": "coming_soon",
+      "references": [
+        "https://www.dc.com/movies/the-batman-2022"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=mqqft2x_Aa4",
+      "releaseDate": "2022-03-04",
+      "releaseRegion": "US",
+      "durationMinutes": 176,
+      "director": "Matt Reeves",
+      "cast": "Robert Pattinson, Zoë Kravitz",
+      "genre": "Trinh thám, hành động",
+      "description": "Một loạt án mạng để lại những câu đố dành riêng cho Batman. Càng đi sâu vào cuộc điều tra, Bruce Wayne càng thấy gia đình mình liên quan đến bí mật của Gotham.",
+      "ratingCandidate": "T16",
+      "vnReference": "https://www.galaxycine.vn/phim/the-batman/",
+      "additionalSource": "https://static.rottentomatoes.com/m/the_batman",
+      "trailer": {
+        "id": "mqqft2x_Aa4",
+        "title": "THE BATMAN – Main Trailer",
+        "channel": "Warner Bros.",
+        "channelUrl": "https://www.youtube.com/@WarnerBros",
+        "localPlayEvents": [
+          false,
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-22",
+      "title": "Coco",
+      "year": 2017,
+      "status": "ended",
+      "references": [
+        "https://movies.disney.com/coco"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=xlnPHQ3TLX8",
+      "releaseDate": "2017-11-22",
+      "releaseRegion": "US",
+      "durationMinutes": 106,
+      "director": "Lee Unkrich",
+      "cast": "Anthony Gonzalez, Gael García Bernal",
+      "genre": "Hoạt hình, âm nhạc",
+      "description": "Miguel mơ làm nhạc công dù gia đình cấm âm nhạc. Lạc vào vùng đất của người đã khuất, cậu cùng Héctor đi tìm lời giải cho lệnh cấm ấy.",
+      "ratingCandidate": null,
+      "vnReference": null,
+      "additionalSource": "https://www.rottentomatoes.com/m/coco_2017",
+      "durationNote": "Disney ghi 106 phút. Rotten Tomatoes ghi 109 phút.",
+      "trailer": {
+        "id": "xlnPHQ3TLX8",
+        "title": "Coco - Official US Trailer",
+        "channel": "Pixar",
+        "channelUrl": "https://www.youtube.com/@pixar",
+        "localPlayEvents": [
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-23",
+      "title": "Encanto",
+      "year": 2021,
+      "status": "ended",
+      "references": [
+        "https://movies.disney.com/encanto"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=CaimKeDcudo",
+      "releaseDate": "2021-11-24",
+      "releaseRegion": "US",
+      "durationMinutes": 102,
+      "director": "Jared Bush, Byron Howard",
+      "cast": "Stephanie Beatriz, John Leguizamo",
+      "genre": "Hoạt hình, nhạc kịch",
+      "description": "Mirabel là người duy nhất trong nhà Madrigal không được ban phép màu. Khi những vết nứt xuất hiện trong ngôi nhà, cô quyết tâm tìm hiểu chuyện gì đang xảy ra.",
+      "ratingCandidate": null,
+      "vnReference": null,
+      "additionalSource": null,
+      "trailer": {
+        "id": "CaimKeDcudo",
+        "title": "Disney's Encanto | Official Trailer",
+        "channel": "Walt Disney Animation Studios",
+        "channelUrl": "https://www.youtube.com/@disneyanimation",
+        "localPlayEvents": [
+          false,
+          true
+        ]
+      }
+    },
+    {
+      "code": "C26-24",
+      "title": "The Garfield Movie",
+      "year": 2024,
+      "status": "ended",
+      "references": [
+        "https://www.sonypictures.com/movies/thegarfieldmovie"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=S3XjsSvwSuU",
+      "releaseDate": "2024-05-24",
+      "releaseRegion": "US",
+      "durationMinutes": 101,
+      "director": "Mark Dindal",
+      "cast": "Chris Pratt, Samuel L. Jackson",
+      "genre": "Hoạt hình, hài",
+      "description": "Cuộc sống nhàn nhã của Garfield kết thúc khi cậu gặp lại người cha mèo đường phố Vic. Garfield và Odie bị kéo vào một phi vụ ở trang trại.",
+      "ratingCandidate": "K",
+      "vnReference": "https://touchcinema.com/phim/meo-beo-sieu-quay",
+      "additionalSource": "https://www.rottentomatoes.com/m/010b4029-6e96-3067-8f65-a851dbba4826",
+      "trailer": {
+        "id": "S3XjsSvwSuU",
+        "title": "THE GARFIELD MOVIE - New Trailer (HD)",
+        "channel": "Sony Pictures Entertainment",
+        "channelUrl": "https://www.youtube.com/@sonypictures",
+        "localPlayEvents": [
+          true
+        ]
+      }
+    }
+  ]
+}

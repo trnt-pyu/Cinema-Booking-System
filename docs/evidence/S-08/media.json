@@ -1,5 +1,6 @@
 {
-  "date": "2026-12-14",
+  "date": "2026-12-15",
+  "modernSelectionEvidence": "modern-media.json",
   "movies": [
     {
       "code": "M01",
@@ -540,7 +541,11 @@
       "license": "https://www.pexels.com/license/",
       "download": "https://images.pexels.com/photos/1230988/pexels-photo-1230988.jpeg?auto=compress&cs=tinysrgb&w=400",
       "displayCaption": "Hình minh họa",
-      "compositionVerification": "Chưa xác minh đầy đủ số lượng/thành phần; không dùng ảnh để thay thế mô tả sản phẩm."
+      "compositionVerification": "Bắp và ly nước, không xác nhận loại phô mai",
+      "checkoutPhotos": [
+        "/combos/1230988.jpg",
+        "/combos/7234380.jpg"
+      ]
     },
     {
       "name": "Combo Couple Caramel",
@@ -551,7 +556,11 @@
       "license": "https://www.pexels.com/license/",
       "download": "https://images.pexels.com/photos/7676087/pexels-photo-7676087.jpeg?auto=compress&cs=tinysrgb&w=400",
       "displayCaption": "Hình minh họa",
-      "compositionVerification": "Chưa xác minh đầy đủ số lượng/thành phần; không dùng ảnh để thay thế mô tả sản phẩm."
+      "compositionVerification": "Caramel và ly nước, số ly theo mô tả",
+      "checkoutPhotos": [
+        "/combos/7676087.jpg",
+        "/combos/7234380.jpg"
+      ]
     },
     {
       "name": "Combo Gia Đình CineNova",
@@ -562,7 +571,10 @@
       "license": "https://www.pexels.com/license/",
       "download": "https://images.pexels.com/photos/7234394/pexels-photo-7234394.jpeg?auto=compress&cs=tinysrgb&w=400",
       "displayCaption": "Hình minh họa",
-      "compositionVerification": "Chưa xác minh đầy đủ số lượng/thành phần; không dùng ảnh để thay thế mô tả sản phẩm."
+      "compositionVerification": "Ảnh nhóm bắp và nước, không thể hiện đủ snack",
+      "checkoutPhotos": [
+        "/combos/7234394.jpg"
+      ]
     },
     {
       "name": "Combo Trà Đào & Bắp Bơ",
@@ -573,7 +585,11 @@
       "license": "https://www.pexels.com/license/",
       "download": "https://images.pexels.com/photos/6176530/pexels-photo-6176530.jpeg?auto=compress&cs=tinysrgb&w=400",
       "displayCaption": "Hình minh họa",
-      "compositionVerification": "Chưa xác minh đầy đủ số lượng/thành phần; không dùng ảnh để thay thế mô tả sản phẩm."
+      "compositionVerification": "Trà đào và bắp, không xác nhận công thức trà",
+      "checkoutPhotos": [
+        "/combos/33573170.jpg",
+        "/combos/1230988.jpg"
+      ]
     },
     {
       "name": "Combo Nachos Phô Mai Nóng",
@@ -584,7 +600,11 @@
       "license": "https://www.pexels.com/license/",
       "download": "https://images.pexels.com/photos/13305000/pexels-photo-13305000.jpeg?auto=compress&cs=tinysrgb&w=400",
       "displayCaption": "Hình minh họa",
-      "compositionVerification": "Chưa xác minh đầy đủ số lượng/thành phần; không dùng ảnh để thay thế mô tả sản phẩm."
+      "compositionVerification": "Nachos và ly nước",
+      "checkoutPhotos": [
+        "/combos/13305000.jpg",
+        "/combos/7234380.jpg"
+      ]
     },
     {
       "name": "Nước Suối Tinh Khiết 500ml",
@@ -595,7 +615,10 @@
       "license": "https://www.pexels.com/license/",
       "download": "https://images.pexels.com/photos/11860559/pexels-photo-11860559.jpeg?auto=compress&cs=tinysrgb&w=400",
       "displayCaption": "Hình minh họa",
-      "compositionVerification": "Chưa xác minh đầy đủ số lượng/thành phần; không dùng ảnh để thay thế mô tả sản phẩm."
+      "compositionVerification": "Chai nước minh họa, thể tích theo mô tả",
+      "checkoutPhotos": [
+        "/combos/11860559.jpg"
+      ]
     },
     {
       "code": "79K",
@@ -607,7 +630,10 @@
       "license": "https://www.pexels.com/license/",
       "download": "https://images.pexels.com/photos/8261565/pexels-photo-8261565.jpeg?auto=compress&cs=tinysrgb&w=400",
       "displayCaption": "Hình minh họa",
-      "compositionVerification": "Chưa xác minh đầy đủ số lượng/thành phần; không dùng ảnh để thay thế mô tả sản phẩm."
+      "compositionVerification": "Một hộp bắp và một ly nước",
+      "checkoutPhotos": [
+        "/combos/7234380.jpg"
+      ]
     },
     {
       "code": "129K",
@@ -619,7 +645,29 @@
       "license": "https://www.pexels.com/license/",
       "download": "https://images.pexels.com/photos/7234394/pexels-photo-7234394.jpeg?auto=compress&cs=tinysrgb&w=400",
       "displayCaption": "Hình minh họa",
-      "compositionVerification": "Chưa xác minh đầy đủ số lượng/thành phần; không dùng ảnh để thay thế mô tả sản phẩm."
+      "compositionVerification": "Bắp và ly nước, số ly theo mô tả",
+      "checkoutPhotos": [
+        "/combos/8261565.jpg",
+        "/combos/7234380.jpg"
+      ]
+    }
+  ],
+  "componentPhotos": [
+    {
+      "src": "/combos/7234380.jpg",
+      "author": "Pavel Danilyuk",
+      "source": "https://www.pexels.com/photo/a-paper-tumbler-beside-a-red-disposable-cup-with-straw-7234380/",
+      "download": "https://images.pexels.com/photos/7234380/pexels-photo-7234380.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "license": "https://www.pexels.com/license/",
+      "sha256": "ac8614595099303ec22d96eb89522d48e78e9e0ca5dc6baebe6454e3e00868ea"
+    },
+    {
+      "src": "/combos/33573170.jpg",
+      "author": "2 Sóc Năng Động",
+      "source": "https://www.pexels.com/photo/refreshing-peach-iced-tea-with-straw-and-lemon-33573170/",
+      "download": "https://images.pexels.com/photos/33573170/pexels-photo-33573170.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "license": "https://www.pexels.com/license/",
+      "sha256": "e6479d08652eda1bbbe2a1ea1db0dab09a89fc116af43c1b1c8df52c84e494de"
     }
   ]
 }

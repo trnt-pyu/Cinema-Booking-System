@@ -175,18 +175,40 @@ function SeatStep({ seats, selectedSeatIds, onSelectionChange, onContinue }) {
   );
 }
 
-function ComboPhoto({ product }) {
+// Only augment the original demo products. An operator-supplied photo takes precedence.
+const drinkPhoto = '/combos/7234380.jpg';
+const demoPhotos = new Map([
+  ['ffffffff-ffff-4fff-8fff-fffffffffff1', ['/combos/8261565.jpg', drinkPhoto]],
+  ['ffffffff-ffff-4fff-8fff-fffffffffff2', ['/combos/7234394.jpg', '/combos/8261565.jpg', drinkPhoto]],
+  ['e2e682ab-3531-5fa5-bfa2-e83d4b6f107b', ['/combos/1230988.jpg', '/combos/1230988.jpg', drinkPhoto]],
+  ['188d4920-f16e-5e2c-a77d-f5adec43a635', ['/combos/7676087.jpg', '/combos/7676087.jpg', drinkPhoto]],
+  ['64d2518a-6842-56cc-bb27-e6032007d533', ['/combos/6176530.jpg', '/combos/33573170.jpg', '/combos/1230988.jpg']],
+  ['b6ea362a-4db2-5c49-bd11-3f2d750c715e', ['/combos/13305000.jpg', '/combos/13305000.jpg', drinkPhoto]],
+]);
+
+export function ComboPhoto({ product }) {
   const [failed, setFailed] = useState(null);
-  const src = product.imageUrl;
+  const [original, primary, detail] = demoPhotos.get(product.productId) ?? [];
+  const useComponents = original && original === product.imageUrl;
+  const src = useComponents ? primary : product.imageUrl;
+  const secondary = useComponents && failed !== detail ? detail : null;
+  const showPhoto = src && failed !== src;
   return (
     <figure className="min-w-0 self-start">
-      <div className="grid size-[66px] place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-slate-200 sm:size-20">
-        {src && failed !== src
-          ? <img src={src} alt={product.name} width="80" height="80" loading="lazy" decoding="async"
-              onError={() => setFailed(src)} className="size-full object-cover" />
-          : <ShoppingBasket className="size-6 text-slate-500" aria-hidden="true" />}
+      <div className="relative grid size-[66px] place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-slate-200 sm:size-20">
+        {showPhoto ? (
+          <>
+            <img src={src} alt={product.name} width="80" height="80" loading="lazy" decoding="async"
+              onError={() => setFailed(src)} className="absolute inset-0 size-full object-cover object-[50%_70%]" />
+            {secondary && (
+              <img src={secondary} alt="" width="36" height="44" loading="lazy" decoding="async"
+                onError={() => setFailed(secondary)}
+                className={`absolute bottom-0 right-0 h-[58%] w-[46%] rounded-tl-xl border-l-2 border-t-2 border-white object-cover ${secondary === drinkPhoto ? 'object-[92%_86%]' : 'object-center'}`} />
+            )}
+          </>
+        ) : <ShoppingBasket className="size-6 text-slate-500" aria-hidden="true" />}
       </div>
-      {src && failed !== src && <figcaption className="mt-1 text-center text-[11px] leading-tight text-slate-600">Hình minh họa</figcaption>}
+      {showPhoto && <figcaption className="mt-1 text-center text-[11px] leading-tight text-slate-600">Hình minh họa</figcaption>}
     </figure>
   );
 }

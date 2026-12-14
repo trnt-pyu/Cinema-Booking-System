@@ -14,8 +14,12 @@
 [Manifest](media.json) ghi mã, tên, năm, nguồn, tác giả, giấy phép, kênh, URL và SHA-256 bản cục bộ. [Trang ghi công](../../../frontend/public/media-credits.html) có liên kết từ footer. Hash của SVG tính trên UTF-8 xuống dòng LF. Lịch, giá và phân loại nội bộ là cấu hình mô phỏng. Các bản phục chế có thể khác thời lượng và ngày công chiếu theo nước. Chưa đối chiếu mọi bản dựng hoặc phân loại chính thức tại Việt Nam.
 
 - 5 bìa CineNova do dự án thiết kế. Chưa có giấy phép để phân phối lại poster hãng phim. 19 ảnh của phim thay thế lấy từ từng hồ sơ Wikimedia Commons. Mục 06 là ảnh phim, 24 là phác thảo. Giữ ghi công Blender Foundation và Free Art License theo từng hồ sơ. Không suy diễn từ tình trạng bản quyền của phim sang poster hoặc ngược lại. Cần kiểm tra lại phạm vi lãnh thổ trước khi phát hành rộng rãi.
-- 7 ảnh chụp Pexels minh họa thành phần chính cho 8 món theo [giấy phép](https://www.pexels.com/license/). Ảnh do CDN phân phối ở 400 px, trình duyệt hiển thị ô vuông. Số lượng và thành phần theo mô tả. Không có ảnh AI hoặc ảnh trích từ mẫu người dùng.
+- 9 ảnh chụp Pexels minh họa thành phần chính cho 8 món theo [giấy phép](https://www.pexels.com/license/). Bản cục bộ lấy ở chiều rộng 400 px. Checkout dùng checkoutPhotos trong bảng đối chiếu, hiển thị ô 66 hoặc 80 px và ghi Hình minh họa. Chỉ ghép thành phần với mã và ảnh gốc khớp mẫu. Ảnh do người quản lý thay thế được ưu tiên. Số lượng và thành phần theo mô tả. Không có ảnh AI hoặc ảnh trích từ mẫu người dùng.
 - Trailer sử dụng trình phát YouTube riêng tư khi mở hộp thoại và có đường dẫn trực tiếp. Không sao chép tệp video. oEmbed xác nhận tiêu đề và kênh, không chứng minh quyền sở hữu, khả năng nhúng hay phát tại mọi khu vực. Đối chiếu [điều khoản](https://www.youtube.com/static?template=terms) và kiểm tra từng video trên tên miền phát hành. Không tự gắn nhãn chính thức cho kênh chưa xác nhận.
+
+## Đối chiếu S08.2 ngày 15/12/2026
+
+[Danh mục nguồn và kết quả phát cục bộ](modern-media.json) lưu riêng 24 danh tính, ngày theo thị trường, mô tả, thời lượng, diễn viên, đạo diễn, nguồn phân loại và kênh phát. Đây là hồ sơ đối chiếu. Không dùng tệp này làm đầu vào nâng cấp. Chưa thống nhất phân loại Dune, thiếu xác nhận cho Coco và Encanto. Giữ Uncharted ngoài lịch bán cho đến khi giải quyết yêu cầu thay phim. Cần đối chiếu bản dựng và điều khoản của từng poster trước khi chạy preflight. Giữ S08.1 hoạt động khi thiếu bằng chứng.
 
 ## TMDB tùy chọn
 

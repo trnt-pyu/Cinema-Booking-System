@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
-import { BookingFlowPage } from './BookingFlowPage.jsx';
+import { BookingFlowPage, ComboPhoto } from './BookingFlowPage.jsx';
 import { createBooking, getProducts, getShowtimeSeats, processPayment } from './checkout.api.js';
 
 const { mockUseAuth } = vi.hoisted(() => ({ mockUseAuth: vi.fn() }));
@@ -730,4 +730,17 @@ describe('Booking and payment UI', () => {
     expect(await screen.findByRole('heading', { name: 'Giao dịch đã được hoàn tiền' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Booking đã được xác nhận' })).toBeNull();
   });
+});
+
+it('shows real components, isolates failed images and keeps the operator photo', () => {
+  const product = { productId: '64d2518a-6842-56cc-bb27-e6032007d533', imageUrl: '/combos/6176530.jpg', name: 'Trà đào' };
+  const { container, rerender } = render(<ComboPhoto product={product} />);
+  expect(screen.getByRole('img', { name: product.name }).getAttribute('src')).toBe('/combos/33573170.jpg');
+  const detail = container.querySelector('img[alt=""]');
+  expect(detail.getAttribute('src')).toBe('/combos/1230988.jpg');
+  fireEvent.error(detail);
+  expect(container.querySelectorAll('img')).toHaveLength(1);
+  rerender(<ComboPhoto product={{ ...product, imageUrl: '/operator.jpg' }} />);
+  expect(screen.getByRole('img').getAttribute('src')).toBe('/operator.jpg');
+  expect(container.querySelectorAll('img')).toHaveLength(1);
 });
