@@ -466,6 +466,7 @@ export function BookingFlowPage() {
       const paymentIdempotencyKey = createIdempotencyKey();
       const bookingWithPaymentKey = {
         ...booking,
+        screening: seatsQuery.data?.screening,
         selection: [
           selected.map((seat) => seat.rowLabel + seat.seatNumber).join(', '),
           ...(productsQuery.data || []).filter((product) => state.combos[product.productId])
@@ -558,7 +559,7 @@ export function BookingFlowPage() {
     },
   });
 
-  const seats = seatsQuery.data || [];
+  const seats = seatsQuery.data?.seats || [];
   const selected = seats.filter((seat) => state.selectedSeatIds.includes(seat.seatId));
   useEffect(() => {
     if (state.step !== 'seats' || state.selectedSeatIds.length === 0 || seats.length === 0) return;
@@ -614,7 +615,7 @@ export function BookingFlowPage() {
           })}
         </ol>
       </div>
-      <ScreeningSummary screening={location.state?.screening} showtimeId={showtimeId} />
+      <ScreeningSummary screening={seatsQuery.data?.screening ?? state.booking?.screening ?? location.state?.screening} showtimeId={showtimeId} />
       {state.message && <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{state.message}</div>}
       {state.step === 'seats' && (
         seatsQuery.isLoading ? <LoadingState message="Đang tải trạng thái ghế..." />

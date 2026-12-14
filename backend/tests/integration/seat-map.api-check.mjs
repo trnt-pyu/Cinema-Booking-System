@@ -124,6 +124,13 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
       const app = createApp({ database: trx });
       const response = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
       assert.equal(response.status, 200);
+      assert.deepEqual(Object.keys(response.body.screening).sort(), [
+        'cinemaName', 'id', 'posterUrl', 'roomName', 'startsAt', 'title',
+      ]);
+      assert.equal(response.body.screening.id, showtimeId);
+      assert.equal(response.body.screening.title, 'C03 Movie');
+      assert.equal(response.body.screening.roomName, 'C03 Room');
+      assert.ok(Number.isFinite(Date.parse(response.body.screening.startsAt)));
       assert.equal(response.headers['cache-control'], 'no-store');
       assert.deepEqual(response.body.data.map((seat) => seat.seatId), [
         activeHeldSeatId,

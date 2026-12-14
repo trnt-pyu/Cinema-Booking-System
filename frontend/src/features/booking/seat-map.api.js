@@ -36,5 +36,9 @@ export async function getShowtimeSeats(showtimeId, signal) {
   if (!Array.isArray(body?.data) || !body.data.every(isSeat)) {
     throw new Error('Invalid seat availability response');
   }
-  return body.data;
+  const screening = body.screening;
+  const valid = screening?.id === showtimeId
+    && [screening.title, screening.cinemaName, screening.roomName, screening.startsAt].every((s) => typeof s === 'string')
+    && (screening.posterUrl == null || typeof screening.posterUrl === 'string');
+  return { seats: body.data, screening: valid ? screening : null };
 }

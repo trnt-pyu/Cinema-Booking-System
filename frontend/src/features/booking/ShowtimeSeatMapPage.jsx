@@ -11,9 +11,9 @@ import { ScreeningSummary } from './ScreeningSummary.jsx';
 import { Button } from '@/components/ui/button';
 
 function ShowtimeSeatMap({ showtimeId }) {
-  const screening = useLocation().state?.screening;
+  const previousScreening = useLocation().state?.screening;
   const [selectedSeatIds, setSelectedSeatIds] = useState([]);
-  const { data: seats, error, isPending, isError, isFetching, refetch } = useQuery({
+  const { data: snapshot, error, isPending, isError, isFetching, refetch } = useQuery({
     queryKey: ['showtime-seats', showtimeId],
     queryFn: ({ signal }) => getShowtimeSeats(showtimeId, signal),
     retry: false,
@@ -24,6 +24,8 @@ function ShowtimeSeatMap({ showtimeId }) {
     refetchIntervalInBackground: false,
   });
 
+  const seats = snapshot?.seats;
+  const screening = snapshot?.screening ?? previousScreening;
   useEffect(() => {
     if (seats?.length === 0) setSelectedSeatIds([]);
   }, [seats]);

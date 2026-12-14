@@ -46,6 +46,20 @@ afterEach(() => {
 });
 
 describe('ShowtimeSeatMapPage', () => {
+  it('shows screening details for a direct seat link without an extra request', async () => {
+    const screening = {
+      id: firstShowtime, title: 'Mai', cinemaName: 'CineNova', roomName: 'Phòng 2',
+      posterUrl: '/posters/b12-movie-01.svg', startsAt: '2026-12-15T12:00:00Z',
+    };
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: seats, screening }) });
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Mai' })).toBeTruthy();
+    expect(screen.getByText('CineNova · Phòng 2')).toBeTruthy();
+    expect(screen.getByText(/19:00/)).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('loads the selected showtime and reconciles a couple when a refresh changes availability', async () => {
     const updated = seats.map((seat) => seat.seatId === 'c' ? { ...seat, status: 'held' } : seat);
     const fetchMock = vi.fn()

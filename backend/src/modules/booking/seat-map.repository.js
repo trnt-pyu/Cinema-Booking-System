@@ -10,6 +10,7 @@ export class SeatMapRepository {
       .join('movies', 'movies.id', 'showtimes.movie_id')
       .whereNull('movies.archived_at')
       .join('rooms', 'rooms.id', 'showtimes.room_id')
+      .join('cinemas', 'cinemas.id', 'rooms.cinema_id')
       .leftJoin('seats', function joinRoomSeats() {
         this.on('seats.room_id', '=', 'showtimes.room_id');
       })
@@ -26,6 +27,11 @@ export class SeatMapRepository {
           .andOn('prices.seat_type', '=', 'seats.seat_type');
       })
       .select(
+        'movies.title as movie_title',
+        'movies.poster_url',
+        'cinemas.name as cinema_name',
+        'rooms.name as room_name',
+        'showtimes.starts_at',
         'seats.id as seat_id',
         'seats.row_label',
         'seats.seat_number',
@@ -55,7 +61,16 @@ export class SeatMapRepository {
       throw new Error(`Seat map data incomplete for showtime ${showtimeId}`);
     }
 
+    const [session] = rows;
     return {
+      screening: {
+        id: showtimeId,
+        title: session.movie_title,
+        posterUrl: session.poster_url,
+        cinemaName: session.cinema_name,
+        roomName: session.room_name,
+        startsAt: new Date(session.starts_at).toISOString(),
+      },
       seats: rows
         .filter((row) => row.seat_id)
         .map((row) => ({

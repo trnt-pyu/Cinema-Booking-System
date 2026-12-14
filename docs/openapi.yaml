@@ -1757,6 +1757,17 @@ paths:
                   data:
                     type: array
                     items: { $ref: "#/components/schemas/SeatAvailability" }
+                  screening:
+                    type: object
+                    additionalProperties: false
+                    required: [id, title, posterUrl, cinemaName, roomName, startsAt]
+                    properties:
+                      id: { type: string, format: uuid }
+                      title: { type: string }
+                      posterUrl: { type: [string, "null"] }
+                      cinemaName: { type: string }
+                      roomName: { type: string }
+                      startsAt: { type: string, format: date-time }
         "400":
           description: Dữ liệu gửi lên không hợp lệ
           headers:

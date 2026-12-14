@@ -44,7 +44,7 @@ function renderFlow(path = '/booking/checkout?showtimeId=showtime-1') {
 beforeEach(() => {
   window.sessionStorage.clear();
   mockUseAuth.mockReturnValue({ user: null, token: null, status: 'guest' });
-  getShowtimeSeats.mockResolvedValue(seats);
+  getShowtimeSeats.mockResolvedValue({ seats });
   getProducts.mockResolvedValue([{ productId: 'combo-1', name: 'Combo bắp nước', priceVnd: 85000, imageUrl: '/combos/7234394.jpg', description: '1 bắp và 2 nước' }]);
   createBooking.mockResolvedValue({
     bookingId: 'booking-1',
@@ -416,7 +416,7 @@ describe('Booking and payment UI', () => {
     const updated = seats.map((seat) => seat.seatId === 'seat-a2'
       ? { ...seat, status: 'held' }
       : seat);
-    act(() => view.client.setQueryData(['showtime-seats', 'showtime-1'], updated));
+    act(() => view.client.setQueryData(['showtime-seats', 'showtime-1'], { seats: updated }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Ghế đôi A1/ }).getAttribute('aria-pressed')).toBe('false');
