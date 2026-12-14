@@ -40,7 +40,8 @@
     "openapi:check-drift": "npm run openapi:generate && node scripts/d13-openapi-drift.mjs",
     "openapi:update": "npm run openapi:generate && node scripts/d13-openapi-drift.mjs --update",
     "test:coverage:services-api": "vitest run --coverage --coverage.provider=v8 --coverage.include=\"src/*app.js\" --coverage.include=\"src/modules/**/*.{service,controller,routes}.js\" --coverage.include=\"src/modules/notification/**/*.js\" --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=lcov --coverage.reportsDirectory=coverage/services-api",
-    "test:coverage:services-api:threshold": "npm run test:coverage:services-api -- --coverage.thresholds.lines=60"
+    "test:coverage:services-api:threshold": "npm run test:coverage:services-api -- --coverage.thresholds.lines=60",
+    "db:seed:prepare-media": "node scripts/s08-prepare-media.mjs"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import knex from 'knex';
+import { inspectPosterBytes, requirePosterRatio } from './s08-poster-bytes.mjs';
 import { z } from 'zod';
 import { createMovieSchemas } from '../../shared/validation/movie.js';
 
@@ -36,14 +37,15 @@ function https(value) {
 const validDate = value => isValidDateString(value);
 function fail(code, reason) { throw new Error(code + ': ' + reason); }
 
-export function verifyPoster(assetRoot, relativeUrl, sha256) {
+export function verifyPoster(assetRoot, relativeUrl, sha256, evidence = {}) {
   const root = realpathSync(assetRoot);
   const asset = realpathSync(resolve(root, '.' + relativeUrl));
   if (!asset.startsWith(root + sep)) throw new Error('Poster escaped public root');
   const bytes = readFileSync(asset);
-  const png = bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'));
-  const jpeg = bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'));
-  if (!(relativeUrl.endsWith('.png') ? png : jpeg)) throw new Error('Wrong poster file type');
+  const info = inspectPosterBytes(bytes);
+  requirePosterRatio(info);
+  if (!(relativeUrl.endsWith('.png') ? info.extension === 'png' : info.extension === 'jpg')) throw new Error('Wrong poster file type');
+  if (info.width !== evidence.width || info.height !== evidence.height) throw new Error('Poster dimensions mismatch');
   if (createHash('sha256').update(bytes).digest('hex') !== sha256) throw new Error('Poster hash mismatch');
 }
 

@@ -1,0 +1,85 @@
+{
+  "M01": {
+    "vnReference": "https://moveek.com/phim/mai/"
+  },
+  "M02": {
+    "aliases": [
+      "Face Off 7: One Wish",
+      "Lật Mặt 7: Một Điều Ước"
+    ],
+    "vnReference": "https://nhandan.vn/hoi-dap-post808563.html"
+  },
+  "M03": {
+    "vnReference": "https://cine.vn/blog/phim-dune-hanh-tinh-cat-phan-hai"
+  },
+  "M04": {
+    "vnReference": "https://www.bhdstar.vn/phim/kung-fu-panda-4"
+  },
+  "M05": {
+    "vnReference": "https://moveek.com/phim/avatar-3/"
+  },
+  "C26-06": {
+    "vnReference": "https://moveek.com/phim/spider-man-across-the-spider-verse/"
+  },
+  "C26-07": {
+    "vnReference": "https://www.galaxycine.vn/phim/gran-turismo/"
+  },
+  "C26-08": {
+    "vnReference": "https://moveek.com/phim/zootopia-2/"
+  },
+  "C26-09": {
+    "vnReference": "https://moveek.com/phim/godzilla-x-kong-de-che-moi/"
+  },
+  "C26-10": {
+    "vnReference": "https://moveek.com/phim/robot-hoang-da/"
+  },
+  "C26-12": {
+    "aliases": [
+      "Lilo & Stitch"
+    ],
+    "vnReference": "https://touchcinema.com/phim/lilo-stitch"
+  },
+  "C26-13": {
+    "vnReference": "https://moveek.com/phim/vung-dat-cam-lang-ngay-mot/"
+  },
+  "C26-14": {
+    "aliases": [
+      "Bố già",
+      "Dad, I'm Sorry"
+    ],
+    "vnReference": "https://moveek.com/phim/bo-gia/"
+  },
+  "C26-15": {
+    "vnReference": "https://moveek.com/phim/hanh-trinh-cua-moana-2/"
+  },
+  "C26-16": {
+    "vnReference": "https://moveek.com/phim/inside-out-2/"
+  },
+  "C26-17": {
+    "vnReference": "https://moveek.com/phim/oppenheimer/"
+  },
+  "C26-18": {
+    "vnReference": "https://moveek.com/phim/jurassic-world-rebirth/"
+  },
+  "C26-19": {
+    "vnReference": "https://moveek.com/phim/wicked/"
+  },
+  "C26-20": {
+    "aliases": [
+      "Mission: Impossible - The Final Reckoning"
+    ],
+    "vnReference": "https://moveek.com/phim/mission-impossible-8/"
+  },
+  "C26-21": {
+    "vnReference": "https://moveek.com/phim/the-batman/"
+  },
+  "C26-22": {
+    "vnReference": "https://moveek.com/phim/coco-2017/"
+  },
+  "C26-23": {
+    "vnReference": "https://moveek.com/phim/encanto/"
+  },
+  "C26-24": {
+    "vnReference": "https://moveek.com/phim/garfield-meo-beo-sieu-quay/"
+  }
+}
