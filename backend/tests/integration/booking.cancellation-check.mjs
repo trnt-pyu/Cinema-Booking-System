@@ -433,6 +433,73 @@ test('C-10 PostgreSQL cancellation and refund consistency', async (t) => {
         console.log('PASS restricted Customer/Guest cancellation mail, invalid OTP and pending refund suppression, lost delivery acknowledgement and concurrent receipt replay');
       }
 
+      // C09: verify both sides of the 120-minute cutoff through the signed,
+      // Payment-owned path. Use the DB clock with a one-minute guard band
+      // instead of a flaky equality assertion while HTTP requests execute.
+      const boundary = await fixture({ customer: true });
+      additionalFixtures.push(boundary);
+      await db('payment_confirmation_outbox').insert({
+        payment_id: boundary.payment.id, event_id: randomUUID(),
+        payload: { bookingId: boundary.bookingId, paymentId: boundary.payment.id, status: 'succeeded' },
+        status: 'completed',
+      });
+      const boundaryCancel = createCancellationProcessor(coreDatabase, client);
+      const boundaryInput = {
+        bookingId: boundary.bookingId, actor: { type: 'customer', userId: boundary.customer.userId },
+      };
+      const seatSnapshot = () => db('showtime_seats').where({ showtime_id: boundary.showtimes[1] })
+        .orderBy('id').select('id', 'status', 'held_by_booking_id', 'hold_expires_at');
+      const originalSeats = await seatSnapshot();
+      await db('showtimes').where({ id: boundary.showtimes[1] }).update({
+        starts_at: db.raw("clock_timestamp() + interval '119 minutes'"),
+        ends_at: db.raw("clock_timestamp() + interval '219 minutes'"),
+      });
+      await assert.rejects(() => boundaryCancel(boundaryInput),
+        (error) => error instanceof BookingError && error.code === 'CANCELLATION_TOO_CLOSE');
+      assert.equal((await db('bookings').where({ id: boundary.bookingId }).first('status')).status, 'confirmed');
+      assert.equal((await db('payments').where({ id: boundary.payment.id }).first('status')).status, 'succeeded');
+      assert.equal((await db('tickets').where({ id: boundary.ticketsB[0].ticketId }).first('status')).status, 'valid');
+      assert.deepEqual(await seatSnapshot(), originalSeats);
+      assert.equal((await db('booking_cancellation_intents').where({ booking_id: boundary.bookingId })).length, 0);
+      assert.equal((await db('payment_cancellation_reservations').where({ booking_id: boundary.bookingId })).length, 0);
+      assert.equal((await db('payment_refunds').where({ payment_id: boundary.payment.id })).length, 0);
+
+      // Move only this isolated fixture to the eligible side of the cutoff.
+      await db('showtimes').where({ id: boundary.showtimes[1] }).update({
+        starts_at: db.raw("clock_timestamp() + interval '121 minutes'"),
+        ends_at: db.raw("clock_timestamp() + interval '221 minutes'"),
+      });
+      const boundaryResult = await boundaryCancel(boundaryInput);
+      assert.equal(boundaryResult.httpStatus, 200);
+      assert.equal((await db('bookings').where({ id: boundary.bookingId }).first('status')).status, 'cancelled');
+      assert.equal((await db('payments').where({ id: boundary.payment.id }).first('status')).status, 'refunded');
+      assert.equal((await db('tickets').where({ id: boundary.ticketsB[0].ticketId }).first('status')).status, 'cancelled');
+      assert.ok((await seatSnapshot()).every((seat) => seat.status === 'available'
+        && seat.held_by_booking_id === null && seat.hold_expires_at === null));
+      const boundaryIntent = await db('booking_cancellation_intents').where({ booking_id: boundary.bookingId }).first();
+      assert.equal(boundaryIntent.status, 'completed');
+      assert.equal(Number(boundaryIntent.authoritative_amount_vnd), Number(boundary.payment.amount_vnd));
+      const boundaryReservations = await db('payment_cancellation_reservations').where({ booking_id: boundary.bookingId });
+      assert.equal(boundaryReservations.length, 1);
+      assert.equal(boundaryReservations[0].status, 'refunded');
+      assert.equal(Number(boundaryReservations[0].amount_vnd), Number(boundary.payment.amount_vnd));
+      // Payment owns the authoritative amount via its reservation; refund rows
+      // carry identity/status/timestamp, not a separate amount column.
+      const [boundaryRefund] = await db('payment_refunds').where({ payment_id: boundary.payment.id });
+      assert.ok(boundaryRefund);
+      assert.equal(boundaryRefund.status, 'succeeded');
+      assert.equal(boundaryRefund.refund_idempotency_key, `refund:${boundary.payment.id}`);
+      assert.equal(boundaryReservations[0].refund_id, boundaryRefund.id);
+      assert.equal(boundaryIntent.refund_id, boundaryRefund.id);
+      assert.equal(new Date(boundaryRefund.refunded_at).toISOString(), boundaryResult.data.refundedAt);
+      const boundaryReplay = await boundaryCancel(boundaryInput);
+      assert.equal(boundaryReplay.httpStatus, 200);
+      assert.deepEqual(boundaryReplay.data, boundaryResult.data);
+      assert.equal(boundaryReplay.intentId, boundaryResult.intentId);
+      assert.deepEqual(await db('payment_refunds').where({ payment_id: boundary.payment.id }), [boundaryRefund]);
+      assert.deepEqual(await db('payment_cancellation_reservations').where({ booking_id: boundary.bookingId }), boundaryReservations);
+      console.log('PASS C09 cancellation cutoff 119/121 minutes, full authoritative refund and idempotent replay');
+
       const racing = await fixture({ customer: true });
       additionalFixtures.push(racing);
       await db('payment_confirmation_outbox').insert({
