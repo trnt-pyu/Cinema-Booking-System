@@ -1,20 +1,20 @@
 {
-  "sha": "8395a63",
-  "measuredAt": "2026-12-14T09:42:29.810Z",
+  "sha": "7a2710b",
+  "measuredAt": "2026-12-14T12:03:10.363Z",
   "route": "/",
   "budgetKb": 250,
   "budgetBytes": 256000,
   "totalRawKb": 438.28,
-  "totalGzipKb": 137.57,
-  "totalGzipBytes": 140871,
+  "totalGzipKb": 137.58,
+  "totalGzipBytes": 140878,
   "pass": true,
   "chunks": [
     {
-      "file": "assets/index-CE_RGZ_Y.js",
+      "file": "assets/index-esMJUSVB.js",
       "rawBytes": 352472,
       "rawKb": 344.21,
-      "gzipBytes": 108497,
-      "gzipKb": 105.95
+      "gzipBytes": 108504,
+      "gzipKb": 105.96
     },
     {
       "file": "assets/hooks-CfN0NJNf.js",

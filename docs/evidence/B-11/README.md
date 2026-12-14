@@ -1,9 +1,9 @@
 # B-11 System-Wide Testing, Coverage, Performance & Usability Evidence (Issue `#159`)
 
-> **Status:** `READY FOR RE-REVIEW (PR #165)` — Synced with `upstream/main` (`7a00a8e`, including `#133`, `#143`, `#158`, `#161`, `#164`, `#166`, `#169`, `#170`, `#172`, `#173`, `#174`). All `20/20` CI checks PASS on `056b376` (test-merge `ad3f6d9`), including live-backend Lighthouse Desktop (`100/100/100/92`) and `47/47` live Chrome CDP responsive/usability checks.
+> **Status:** `READY FOR RE-REVIEW (PR #165)` — Synced with `upstream/main` (`7a00a8e`, including `#133`, `#143`, `#158`, `#161`, `#164`, `#166`, `#169`, `#170`, `#172`, `#173`, `#174`). All `20/20` CI checks PASS on `7a2710b` (test-merge `11f61a1`), including live-backend Lighthouse Desktop (`100/100/100/92`) and `60/60` hardened live Chrome CDP checks (`39` screenshots, real multi-step `Tab` keyboard checks, `2,328` DOM WCAG AA contrast checks, full checkout + OTP ticket detail flows).
 > **Owner:** Role B (`@ntnghia1612`)
 > **Synced `upstream/main` SHA:** `7a00a8e` (previous syncs: `579116f`, `b63ed9a`; historical baseline: `e363473`)
-> **Verified CI Run (`056b376` / merge `ad3f6d9`):** [CI Run `49272221676`](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49272221676) | [D13 Run `49272221748`](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49272221748)
+> **Verified CI Run (`7a2710b` / merge `11f61a1`):** [CI Run `49281102019`](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49281102019) | [D13 Run `49281101995`](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49281101995)
 > **Related Issues / PRs:** `#159` (primary), `#165` (this PR), `#23` (B-09), `#119`/`#164` (B-10), `#168`/`#173` (B-12), `#32`/`#175` (C-09), `#42`/`#99` (D-10), `#47` (S-05), `#123` (S-07), `#158`/`#170` (A-16), `#160`/`#169`/`#172` (D-13), `#161` (D-11/D-12), `#166` (D-12 audit).
 
 ---
@@ -13,13 +13,13 @@
 - **Broad Scope (`npm run test:coverage` / `npm run test:coverage:report`):** `vitest.config.js` (`provider: 'v8'`, `include: ['src/**/*.js']`, `exclude: ['src/server.js']`, `thresholds: { statements: 60, lines: 60 }`).
 - **D-13 `services/api` Denominator (`npm run test:coverage:services-api` / `test:coverage:services-api:threshold`):** `include: ['src/*app.js', 'src/modules/**/*.{service,controller,routes}.js', 'src/modules/notification/**/*.js']` (enforces `vitest.config.js` `statements >= 60, lines >= 60`; `test:coverage:services-api:threshold` additionally passes `--coverage.thresholds.lines=60`).
 
-| Metric | Baseline (`e363473`) | Broad `backend/src` (`056b376` CI `ad3f6d9`) | D-13 `services/api` (`056b376` CI `ad3f6d9`) | Spec §3.2 Target | Result |
+| Metric | Baseline (`e363473`) | Broad `backend/src` (`7a2710b` CI `11f61a1`) | D-13 `services/api` (`7a2710b` CI `11f61a1`) | Spec §3.2 Target | Result |
 | --- | ---: | ---: | ---: | ---: | :---: |
-| **Statements** | `54.82%` | **`72.73%`** (`4055/5575`) | **`75.40%`** (`2821/3741`) | `>= 60%` (CI gate) | **PASS** |
-| **Branches** | `48.48%` | **`67.04%`** (`2913/4345`) | **`64.55%`** (`1743/2700`) | `>= 60%` | **PASS** |
-| **Functions** | `57.55%` | **`77.21%`** (`827/1071`) | **`84.11%`** (`540/642`) | `>= 60%` | **PASS** |
-| **Lines** | `57.87%` | **`74.45%`** (`3559/4780`) | **`76.46%`** (`2485/3250`) | `>= 60%` (CI gate) | **PASS** |
-| **Vitest Suites / Tests** | `47 files / 478 tests` | **`84 files / 1303 tests` PASS** | **`84 files / 1303 tests` PASS** | 0 failures | **PASS** |
+| **Statements** | `54.82%` | **`72.77%`** | **`75.40%`** | `>= 60%` (CI gate) | **PASS** |
+| **Branches** | `48.48%` | **`67.04%`** | **`64.55%`** | `>= 60%` | **PASS** |
+| **Functions** | `57.55%` | **`77.21%`** | **`84.11%`** | `>= 60%` | **PASS** |
+| **Lines** | `57.87%` | **`74.49%`** | **`76.46%`** | `>= 60%` (CI gate) | **PASS** |
+| **Vitest Suites / Tests** | `47 files / 478 tests` | **`85 files / 1310 tests` PASS** | **`85 files / 1310 tests` PASS** | 0 failures | **PASS** |
 | **Native `node:test`** | `26 + 53` | **`26/26` (`test:d11`) + `53/53` (`service-token.native.mjs`)** | **`26/26` + `53/53`** | Preserved | **PASS** |
 | **OpenAPI 3.1 (`openapi:lint`, `openapi:inventory`, `openapi:check-drift`)** | — | **`75 / 75` REST routes (+ `GET /share/movies/{}`), `0` missing, `0` stale** | **`75 / 75` REST routes, `0` drift** | No drift | **PASS** |
 
@@ -187,41 +187,46 @@
 
 ### 5.2. Frontend Initial JS Bundle Budget (`<= 250 KB` gzip)
 - **Automated Gate:** [check-bundle-budget.mjs](../../../frontend/scripts/check-bundle-budget.mjs) (`npm run check:bundle`) collects entry `<script type="module">`, `<link rel="modulepreload">`, and recursively traverses static ES `import` dependencies in `dist/assets/*.js`.
-- **Measured Result (post-`7a00a8e` sync):** **`137.57 KB` gzip** (`140,871` bytes / `438.28 KB` raw across `6` chunks `<= 250 KB` gzip — **PASS**). Raw report: [bundle-budget.json](bundle-budget.json).
-- **Chrome Cold-Cache Network Cross-Check (`vite preview` `/` & live CI Lighthouse `coldScriptCount: 6`):** Confirmed exact `6` first-party JS files fetched on `/` totaling **`140,871` bytes gzip (`137.57 KB`)** — zero extra uncounted dynamic chunks loaded on `/`.
+- **Measured Result (post-`7a2710b`):** **`137.58 KB` gzip** (`140,878` bytes / `438.28 KB` raw across `6` chunks `<= 250 KB` gzip — **PASS**). Raw report: [bundle-budget.json](bundle-budget.json).
+- **Chrome Cold-Cache Network Cross-Check (`vite preview` `/` & live CI Lighthouse `coldScriptCount: 6`):** Confirmed exact `6` first-party JS files fetched on `/` totaling **`140,878` bytes gzip (`137.58 KB`)** — zero extra uncounted dynamic chunks loaded on `/`.
 
 ### 5.3. Live-Backend Lighthouse Desktop (`>= 80` Performance)
-- **Automated CI Live-Backend Gate (`backend/scripts/b11-live-browser-qa.mjs` in CI `b11-live-browser-qa`, Run [`49272221676`](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49272221676)):**
+- **Automated CI Live-Backend Gate (`backend/scripts/b11-live-browser-qa.mjs` in CI `b11-live-browser-qa`, Run [`49281102019`](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49281102019)):**
   - Built production SPA (`VITE_API_BASE_URL=/api/v1 VITE_DEMO_FALLBACK=false`) served over same-origin HTTP with **live PostgreSQL 17 + Core Service + Payment Service** (`25` movies, `5` cinemas, `9` rooms, `454` seats, `105` showtimes).
-  - **Raw Report:** [lighthouse-home-desktop.json](lighthouse-home-desktop.json) (Lighthouse `13.8.0`, headless Chrome on `ubuntu-latest`, `056b376` / merge `ad3f6d9`).
+  - **Raw Report:** [lighthouse-home-desktop.json](lighthouse-home-desktop.json) (Lighthouse `13.8.0`, headless Chrome on `ubuntu-latest`, `7a2710b` / merge `11f61a1`).
 
-| Metric | B-08 Baseline (`d33916d`) | Offline Preview Historical (`2026-12-12`, 502 API) | **Live-Backend CI (`056b376` / `ad3f6d9`, PG 17 + Core + Payment)** | Target | Status |
+| Metric | B-08 Baseline (`d33916d`) | Offline Preview Historical (`2026-12-12`, 502 API) | **Live-Backend CI (`7a2710b` / `11f61a1`, PG 17 + Core + Payment)** | Target | Status |
 | --- | :---: | :---: | :---: | --- | :---: |
 | **Performance** | `100 / 100` | `92 / 100` | **`100 / 100`** | `>= 80` | **PASS** |
 | **Accessibility** | `100 / 100` | `100 / 100` | **`100 / 100`** (`0` violations) | WCAG AA | **PASS** |
 | **Best Practices** | `100 / 100` | `77 / 100` *(offline 502s)* | **`100 / 100`** (`apiErrorsCount: 0`, `liveMoviesApi200Count: 1`) | Clean live API | **PASS** |
 | **SEO** | `92 / 100` | `91 / 100` | **`92 / 100`** | — | **PASS** |
-| **FCP / LCP / CLS** | `0.3s / 0.3s / 0` | `0.6s / 0.6s / 0` | **`0.2s / 0.4s / 0`** | `CLS <= 0.1` | **PASS** |
+| **FCP / LCP / CLS** | `0.3s / 0.3s / 0` | `0.6s / 0.6s / 0` | **`0.4s / 0.5s / 0`** | `CLS <= 0.1` | **PASS** |
 
 ---
 
 ## 6. Live-Backend Browser Responsive, Usability & WCAG AA Verification (§3.4 / §1 / §2.3)
 
-- **Automated Live-Backend Chrome CDP Suite (`b11-live-browser-qa.mjs`, Run `49272221676`):** **`47 / 47` checks PASS (`0` failed)** against live PostgreSQL 17 + Core + Payment + production SPA (`VITE_DEMO_FALLBACK=false`). Raw report: [b11-live-browser-qa.json](b11-live-browser-qa.json); `27` live PNG screenshots stored in [screenshots/](screenshots/).
+- **Automated Live-Backend Chrome CDP Suite (`b11-live-browser-qa.mjs`, Run `49281102019`, unit-tested by `backend/tests/b11.live-browser-qa.test.js` `7/7` PASS):** **`60 / 60` checks PASS (`0` failed)** against live PostgreSQL 17 + Core + Payment + production SPA (`VITE_DEMO_FALLBACK=false`).
+  - Strict verification per route: exact `expectedPath` / `expectedSearch` (rejects unexpected `/login` redirects), strict `expectedTexts` substring assertions (no length bypass), expected business API HTTP `200`/`201` checks with `0` unexpected `4xx`/`5xx`/`Network.loadingFailed`/`console.error`, real 5-step CDP `rawKeyDown` `Tab` keyboard focus checks (`5/5` non-`BODY` stops with visible focus outline/shadow on `/`, `/booking/showtimes/:id/seats`, `/booking/checkout`, `/tickets/detail`, `/admin/movies`), and DOM WCAG AA landmark/label/alt/image/contrast checks (`2,328` text checks across `60` route/viewports, global minimum contrast ratio **`4.53 >= 4.5`**).
+  - Raw report: [b11-live-browser-qa.json](b11-live-browser-qa.json); `39` live PNG screenshots stored in [screenshots/](screenshots/).
 
 | Scope & Flows | Viewports Tested | Verified Conditions | Result & Screenshots |
 | --- | :---: | --- | --- |
-| Public Customer (`/`, `/movies`, `/movies/:id`, `/cinemas`, `/booking/showtimes/:id/seats`, `/login`, `/register`, `/forgot-password`, `/tickets`) | `360×800`, `768×1024`, `1280×900` | `scrollWidth <= innerWidth` (`overflowX: false`), `0` HTTP `>=500`, `0` uncaught JS errors, `0` `NaN`/`Invalid Date`, VND `₫` + `Asia/Ho_Chi_Minh` formatting, `Tab` focus indicator (visible skip link on `seat-map-1280.png`) | **PASS** ([home-360](screenshots/home-360.png), [home-768](screenshots/home-768.png), [home-1280](screenshots/home-1280.png), [movies-360](screenshots/movies-360.png), [movies-1280](screenshots/movies-1280.png), [movie-detail-1280](screenshots/movie-detail-1280.png), [seat-map-360](screenshots/seat-map-360.png), [seat-map-1280](screenshots/seat-map-1280.png)) |
-| Empty & Error States (`/movies?q=zzz-no-match-b11`, `/nonexistent-b11-404`) | `1280×900` | Clean empty search state and 404 fallback UI without crash or console errors | **PASS** |
-| Authenticated Customer (`/account/bookings` via real UI `/login`) | `360×800`, `1280×900` | Live Core + Payment REST (`POST /internal/v1/payments/booking-history` `200`), confirmed booking `90.000 ₫`, `overflowX: false` | **PASS** ([customer-bookings-360](screenshots/customer-bookings-360.png), [customer-bookings-1280](screenshots/customer-bookings-1280.png)) |
-| Admin Dashboard (`/admin/movies`, `/admin/showtimes`, `/admin/prices`, `/admin/combos`, `/admin/bookings`, `/admin/reports`, `/admin/users`) | `768×1024` (tablet), `1280×900` (desktop) | `overflowX: false`, live seeded B-12 catalog/bookings/reports rendered, `₫` & `Asia/Ho_Chi_Minh` formatting, `0` HTTP `>=500` | **PASS** ([admin-movies-768](screenshots/admin-movies-768.png), [admin-movies-1280](screenshots/admin-movies-1280.png), [admin-showtimes-1280](screenshots/admin-showtimes-1280.png), [admin-prices-1280](screenshots/admin-prices-1280.png), [admin-combos-1280](screenshots/admin-combos-1280.png), [admin-bookings-768](screenshots/admin-bookings-768.png), [admin-bookings-1280](screenshots/admin-bookings-1280.png), [admin-reports-1280](screenshots/admin-reports-1280.png), [admin-users-1280](screenshots/admin-users-1280.png)) |
-| Staff Check-in (`/admin/checkin` via real UI `/login`) | `768×1024`, `1280×900` | Cinema-scoped check-in showtimes & attendee panel rendered cleanly, `overflowX: false` | **PASS** ([staff-checkin-768](screenshots/staff-checkin-768.png), [staff-checkin-1280](screenshots/staff-checkin-1280.png)) |
+| Public Customer (`/`, `/movies`, `/movies/:id`, `/cinemas`, `/booking/showtimes/:id/seats`, `/login`, `/register`, `/forgot-password`, `/tickets`) | `360×800`, `768×1024`, `1280×900` | Strict route & heading/text match, expected APIs `200`, `overflowX: false`, `0` unexpected `4xx`/`>=500`, `0` console/uncaught errors, `0` `NaN`/`Invalid Date`, VND `₫`, 5-step `Tab` focus indicator | **PASS** ([home-360](screenshots/home-360.png), [home-768](screenshots/home-768.png), [home-1280](screenshots/home-1280.png), [movies-360](screenshots/movies-360.png), [movies-1280](screenshots/movies-1280.png), [movie-detail-1280](screenshots/movie-detail-1280.png), [seat-map-360](screenshots/seat-map-360.png), [seat-map-1280](screenshots/seat-map-1280.png)) |
+| Interactive Booking Checkout & Hold Step (`/booking/showtimes/:id/seats` -> `/booking/checkout` -> Payment Step) | `360×800`, `1280×900` | Seat selection -> CheckoutStep (`/api/v1/products` `200`, 5-step `Tab` focus, VND `75.000 ₫`) -> Guest submit `POST /api/v1/bookings` `201` -> Payment step (`Thanh toán giả lập`, `10:00` timer, VND, simulator buttons) | **PASS** ([booking-checkout-360](screenshots/booking-checkout-360.png), [booking-checkout-1280](screenshots/booking-checkout-1280.png), [booking-payment-1280](screenshots/booking-payment-1280.png)) |
+| Interactive Guest Ticket OTP Lookup (`/tickets` -> OTP via in-memory `notificationClient` -> `/tickets/detail`) | `360×800`, `1280×900` | `POST /api/v1/tickets/lookup/request` `202` + OTP verify `200` -> renders QR PNG (`naturalWidth > 0`), booking ref, cinema/room, `Asia/Ho_Chi_Minh` (`09:30 15 thg 12, 2026`), 5-step `Tab` focus | **PASS** ([ticket-detail-360](screenshots/ticket-detail-360.png), [ticket-detail-1280](screenshots/ticket-detail-1280.png)) |
+| Empty & Error States (`/movies?q=zzz-no-match-b11`, `/nonexistent-b11-404`) | `1280×900` | Verified `?search=zzz-no-match-b11` + `Không tìm thấy phim phù hợp` / `Xóa tất cả bộ lọc` (`200` API), and `404 - Không tìm thấy trang` + `Về trang chủ` UI | **PASS** |
+| Authenticated Customer (`/account/bookings`, `/account/bookings/:referenceCode`, `/profile` via `/login`) | `360×800`, `768×1024`, `1280×900` | Live Core + Payment REST (`POST /internal/v1/payments/booking-history` `200`), confirmed booking `90.000 ₫`, `09:30 · 15/12/2026` (`Asia/Ho_Chi_Minh`), profile email/verified status, `overflowX: false` | **PASS** ([customer-bookings-360](screenshots/customer-bookings-360.png), [customer-bookings-768](screenshots/customer-bookings-768.png), [customer-bookings-1280](screenshots/customer-bookings-1280.png), [customer-booking-detail-1280](screenshots/customer-booking-detail-1280.png), [profile-1280](screenshots/profile-1280.png)) |
+| Admin Dashboard (`/admin/cinemas`, `/admin/rooms`, `/admin/movies`, `/admin/showtimes`, `/admin/prices`, `/admin/combos`, `/admin/bookings`, `/admin/reports`, `/admin/users`) | `768×1024` (tablet), `1280×900` (desktop) | `overflowX: false`, live seeded B-12 catalog/cinemas/rooms/bookings/reports rendered, `₫` & `Asia/Ho_Chi_Minh` formatting, 5-step `Tab` focus on `/admin/movies`, `0` unexpected `4xx`/`>=500` | **PASS** ([admin-cinemas-1280](screenshots/admin-cinemas-1280.png), [admin-rooms-1280](screenshots/admin-rooms-1280.png), [admin-movies-768](screenshots/admin-movies-768.png), [admin-movies-1280](screenshots/admin-movies-1280.png), [admin-showtimes-1280](screenshots/admin-showtimes-1280.png), [admin-prices-1280](screenshots/admin-prices-1280.png), [admin-combos-1280](screenshots/admin-combos-1280.png), [admin-bookings-768](screenshots/admin-bookings-768.png), [admin-bookings-1280](screenshots/admin-bookings-1280.png), [admin-reports-1280](screenshots/admin-reports-1280.png), [admin-users-1280](screenshots/admin-users-1280.png)) |
+| Staff Check-in (`/admin/checkin` via real UI `/login`) | `768×1024`, `1280×900` | Cinema-scoped check-in showtimes & attendee panel (`/api/v1/check-in/showtimes` `200`), `overflowX: false` | **PASS** ([staff-checkin-768](screenshots/staff-checkin-768.png), [staff-checkin-1280](screenshots/staff-checkin-1280.png)) |
 
-- **Direct UI/a11y/CLS fixes applied in B-11 (with RTL regression tests in `usability-a11y.test.jsx`):**
+- **Direct UI/a11y/CLS fixes applied in B-11 (with RTL + live-browser contrast regression checks):**
   1. `frontend/src/components/common/ErrorState.jsx`: `text-red-600` -> `text-red-700` on `bg-red-50`.
   2. `frontend/src/features/admin/AdminCombosPage.jsx`: added `loading="lazy"`, `decoding="async"`, `width={40}`, `height={40}` to combo thumbnails.
   3. `frontend/src/features/booking/BookingFlowPage.jsx`: `text-slate-400` -> `text-slate-600` on inactive checkout steps + `aria-hidden="true"` on separators; extracted `booking-flow.reducer.js`.
   4. `frontend/src/layouts/PublicLayout.jsx`: `text-slate-400` -> `text-slate-300` on `bg-slate-900`.
   5. `frontend/src/features/movies/MovieDetailPage.jsx`: preserved B-12 trailer/demo modal while keeping `text-slate-300` on `bg-black` fallback text.
   6. `frontend/src/features/tickets/TicketDetailPage.jsx`: `text-slate-500` -> `text-slate-600` on helper/security notes.
+  7. `frontend/src/features/movies/MovieListPage.jsx`: upgraded `Bỏ tìm kiếm` button from `text-rose-600` (`4.33:1`) to `text-rose-700` (`>= 5.8:1`) after live DOM WCAG AA audit caught contrast < 4.5 on `/movies?q=zzz-no-match-b11`.
 - **Spec Documentation Fix:** Updated `docs/requirements.md` §7.2 (`2` -> `8` unit test cases per module matching §3.2).
