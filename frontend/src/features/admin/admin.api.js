@@ -201,7 +201,7 @@ export async function getAdminShowtimes(filters = {}) {
       if (status) query.set('status', status);
       query.set('page', String(page));
       query.set('limit', String(SHOWTIME_PAGE_LIMIT));
-      const res = await fetch(`${baseURL}/showtimes?${query.toString()}`);
+      const res = await fetch(`${baseURL}/admin/showtimes?${query.toString()}`, { headers: buildAuthHeaders() });
       if (!res.ok) throw await parseErrorResponse(res);
       const body = await res.json();
       if (!Array.isArray(body?.data)) throw new Error('Invalid showtimes response');
@@ -228,7 +228,7 @@ export async function getAdminShowtimes(filters = {}) {
     const lists = await Promise.all(['draft', 'on_sale', 'started', 'completed'].map(load));
     return lists.flat();
   } catch (error) {
-    if (error?.code === 'PAGINATION_LIMIT_EXCEEDED' || !USE_MOCK) throw error;
+    if (error?.code === 'PAGINATION_LIMIT_EXCEEDED' || !USE_MOCK || error.status === 401 || error.status === 403) throw error;
     let list = [...localShowtimes];
     if (filters.movieId) list = list.filter((s) => s.movieId === filters.movieId);
     if (filters.cinemaId) list = list.filter((s) => s.cinemaId === filters.cinemaId);

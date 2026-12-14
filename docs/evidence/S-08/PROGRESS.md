@@ -82,3 +82,9 @@ CodeQL #70 đã outdated, #71 vẫn chỉ ra authenticate đứng trước bộ 
 - R01: bổ sung RTL điều hướng từ reports/all sang dashboard, showtimes, prices và bookings; dashboard/reports/bookings dùng probe outlet scope, còn showtimes/prices dùng component thật với API mock. Giữ nguyên thiết kế all chỉ cho reports/bookings, hiển thị chú thích từng rạp. Chưa xác nhận browser thật.
 - R03: cấu hình `CINENOVA_HIDE_FOUNDATION_FIXTURE=1` mặc định cho local Compose; `0` phục hồi discovery fixture cho QA. Lọc đúng ID + tên + địa chỉ gốc trước count/pagination/search, detail/rooms theo discovery; giữ DB, FK, thao tác nội bộ và lịch sử. Không coi đây là authorization boundary; chưa kiểm tra mọi endpoint showtime/seat hoặc staging. Thêm PostgreSQL assertion rollback không thay dữ liệu thật.
 - SHA `f244c95f02488ef6a34ab0c6f900aa311cf8a144`: 6/6 workflow success theo GitHub, [CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49336926280). Không dùng kết quả đó để tuyên bố PASS SHA kế tiếp.
+
+## Phase 2 · R02 management
+
+- Baseline ed6ccfc: 6/6 workflows success, bao gồm [CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49337807456).
+- Thêm GET /api/v1/admin/showtimes (JWT + Admin/Manager, live cinema assignments, no-store), phân trang gồm phim archived, không mở rộng public listing. UI có nhãn phim lưu trữ, không đưa CTA mở bán draft archived; giữ lifecycle on_sale → started → completed. PG xác minh archived, quyền Guest/Customer/Manager và rạp ngoài scope, kiểm tra route matrix, API client và B11 paths.
+- OpenAPI manifest tính lại từ runtime schemas không đổi, đối chiếu chính xác SHA256 source/generated baseline trước khi tính SHA mới; CI vẫn chạy generator gốc. Chờ CI SHA mới; chưa chứng nhận toàn bộ vòng đời thanh toán/hủy/check-in.

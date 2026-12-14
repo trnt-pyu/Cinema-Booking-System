@@ -34,6 +34,7 @@ const MATRIX = [
   ['GET', '/movies', 'public'], ['GET', '/movies/search', 'public'], ['GET', `/movies/${ID}`, 'public'],
   ['POST', '/movies', ['admin']], ['PATCH', `/movies/${ID}`, ['admin']], ['DELETE', `/movies/${ID}`, ['admin']],
   ['GET', '/showtimes', 'public'], ['GET', `/showtimes/${ID}`, 'public'], ['GET', '/prices', 'public'],
+  ['GET', '/admin/showtimes', ['admin', 'manager']],
   ['POST', '/showtimes', ['admin', 'manager']], ['PATCH', `/showtimes/${ID}/status`, ['admin', 'manager']],
   ['PATCH', `/showtimes/${ID}`, ['admin', 'manager']],
   ['POST', '/prices', ['admin', 'manager']], ['PATCH', `/prices/${ID}`, ['admin', 'manager']],

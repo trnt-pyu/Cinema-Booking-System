@@ -1278,6 +1278,60 @@ paths:
         "409": { $ref: "#/components/responses/ConflictError" }
         "503": { $ref: "#/components/responses/ServiceUnavailableError" }
 
+  /api/v1/admin/showtimes:
+    get:
+      summary: Lịch chiếu quản trị (Admin/Manager)
+      description: Bao gồm phim đã lưu trữ. Manager chỉ được truy cập các rạp đang được phân công; cinemaId ngoài phạm vi trả 403. Cache-Control no-store.
+      parameters:
+        - name: cinemaId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: movieId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [draft, on_sale, started, completed]
+            default: on_sale
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 100
+      responses:
+        '503':
+          $ref: '#/components/responses/ServiceUnavailableError'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        "200":
+          description: Danh sách suất chiếu
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/ManagementShowtime" }
+                  pagination:
+                    $ref: "#/components/schemas/Pagination"
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/UnauthorizedError" }
+        "403": { $ref: "#/components/responses/ForbiddenError" }
+
   /api/v1/showtimes:
     get:
       summary: Lấy lịch chiếu suất theo rạp, phim, ngày
@@ -3665,6 +3719,14 @@ components:
           items: { $ref: "#/components/schemas/Price" }
         createdAt: { type: [string, "null"], format: date-time }
         updatedAt: { type: [string, "null"], format: date-time }
+
+    ManagementShowtime:
+      allOf:
+        - $ref: "#/components/schemas/Showtime"
+        - type: object
+          required: [movieArchived]
+          properties:
+            movieArchived: { type: boolean }
 
     ShowtimeCreateInput:
       type: object

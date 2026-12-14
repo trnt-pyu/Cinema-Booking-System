@@ -113,6 +113,16 @@ export async function listShowtimesHandler(req, res) {
   }
 }
 
+export async function listManagementShowtimesHandler(req, res) {
+  const parsed = listShowtimesQuerySchema.safeParse(req.query);
+  if (!parsed.success) return handleZodError(res, parsed.error);
+  try {
+    return res.status(200).json(await getService(req).listManagementShowtimes(parsed.data, req.user));
+  } catch (error) {
+    return handleError(res, error);
+  }
+}
+
 export async function getShowtimeByIdHandler(req, res) {
   const paramResult = showtimeIdParamSchema.safeParse(req.params);
   if (!paramResult.success) {

@@ -65,6 +65,17 @@ export class ShowtimeService {
     }
   }
 
+  async listManagementShowtimes(filters, actor) {
+    if (!actor || !['admin', 'manager'].includes(actor.role)) throw forbiddenScope();
+    const cinemaIds = actor.role === 'manager'
+      ? (actor.cinemaIds ?? (actor.cinemaId ? [actor.cinemaId] : []))
+      : undefined;
+    if (cinemaIds && (!cinemaIds.length || (filters.cinemaId && !cinemaIds.includes(filters.cinemaId)))) {
+      throw forbiddenScope();
+    }
+    return this.listShowtimes({ ...filters, cinemaIds, includeArchived: true });
+  }
+
   async listShowtimes(filters = {}) {
     const page = filters.page ?? 1;
     const limit = filters.limit ?? 100;
@@ -79,7 +90,9 @@ export class ShowtimeService {
     }
 
     return {
-      data: rows.map((r) => toShowtimeDto(r, pricesByShowtime[r.id] || [])),
+      data: rows.map((r) => ({ ...toShowtimeDto(r, pricesByShowtime[r.id] || []),
+        ...(filters.includeArchived ? { movieArchived: Boolean(r.movie_archived_at) } : {}),
+      })),
       pagination: {
         page,
         limit,

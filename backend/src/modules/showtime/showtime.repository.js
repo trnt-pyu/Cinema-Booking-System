@@ -6,13 +6,14 @@ export class ShowtimeRepository {
     this.db = database;
   }
 
-  async findMany({ cinemaId, movieId, date, status, page = 1, limit = 100 } = {}) {
+  async findMany({ cinemaId, cinemaIds, movieId, date, status, page = 1, limit = 100, includeArchived = false } = {}) {
     const baseQuery = this.db('showtimes')
       .join('movies', 'movies.id', 'showtimes.movie_id')
-      .whereNull('movies.archived_at')
       .join('rooms', 'rooms.id', 'showtimes.room_id')
       .join('cinemas', 'cinemas.id', 'rooms.cinema_id');
 
+    if (!includeArchived) baseQuery.whereNull('movies.archived_at');
+    if (cinemaIds) baseQuery.whereIn('cinemas.id', cinemaIds);
     if (cinemaId) {
       baseQuery.where('cinemas.id', cinemaId);
     }
@@ -33,6 +34,7 @@ export class ShowtimeRepository {
       .select(
         'showtimes.*',
         'movies.title as movie_title',
+        'movies.archived_at as movie_archived_at',
         'rooms.name as room_name',
         'cinemas.id as cinema_id',
         'cinemas.name as cinema_name',

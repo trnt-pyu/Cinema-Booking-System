@@ -486,6 +486,26 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   assert.equal(archivedList.status, 200);
   assert.deepEqual(archivedList.body.data, []);
 
+  const managementPath = '/api/v1/admin/showtimes';
+  const archivedQuery = `${managementPath}?movieId=${movieDraftOnly.id}&status=draft`;
+  for (const auth of [adminAuth, managerAuth]) {
+    const visible = await request(app).get(archivedQuery).set('Authorization', auth);
+    assertHttpResponse(managementPath, 'get', 200, visible);
+    assert.match(visible.headers['cache-control'], /no-store/i);
+    assert.equal(visible.body.pagination.total, 1);
+    assert.equal(visible.body.data[0].id, showtimeDraft.id);
+    assert.equal(visible.body.data[0].movieArchived, true);
+  }
+  assert.equal((await request(app).get(archivedQuery)).status, 401);
+  assert.equal((await request(app).get(archivedQuery).set('Authorization', customerAuth)).status, 403);
+  const crossScope = await request(app).get(`${managementPath}?cinemaId=${cinema2.id}`).set('Authorization', managerAuth);
+  assert.equal(crossScope.status, 403);
+  assert.equal(crossScope.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
+  const scoped = await request(app).get(`${managementPath}?status=on_sale`).set('Authorization', managerAuth);
+  assert.equal(scoped.status, 200);
+  assert.ok(scoped.body.data.some(row => row.id === showtime1.id));
+  assert.ok(scoped.body.data.every(row => row.cinemaId === cinema1.id));
+
   for (const auth of [adminAuth, managerAuth]) {
     const reopen = await request(app).patch(`/api/v1/showtimes/${showtimeDraft.id}/status`)
       .set('Authorization', auth).send({ status: 'on_sale' });

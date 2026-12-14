@@ -129,6 +129,9 @@ export function checkSpec(text,contracts=notificationContracts){
       "patch",
       "delete"
     ],
+    "/api/v1/admin/showtimes": [
+      "get"
+    ],
     "/api/v1/showtimes": [
       "get",
       "post"
