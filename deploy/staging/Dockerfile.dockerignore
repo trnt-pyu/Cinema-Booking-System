@@ -11,6 +11,8 @@ backend/**
 backend/scripts/**
 !backend/scripts/d13-openapi-check.mjs
 !backend/scripts/d13-openapi-generate.mjs
+!backend/scripts/b12-upgrade-catalog.mjs
+!backend/scripts/b12-refresh-schedule.mjs
 !backend/db/
 !backend/db/**
 !frontend/

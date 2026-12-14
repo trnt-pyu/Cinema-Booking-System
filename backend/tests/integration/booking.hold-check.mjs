@@ -170,6 +170,53 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
     }
   });
 
+  await t.test('C09: multi-seat hold is bounded to ten minutes and replay does not renew expiry', async () => {
+    const data = await fixture(2);
+    try {
+      const key = randomUUID();
+      const { now: before } = await db.select(db.raw('clock_timestamp() as now')).first();
+      const first = await hold(data.showtime, data.seats, key);
+      const { now: after } = await db.select(db.raw('clock_timestamp() as now')).first();
+      assert.equal(first.status, 201);
+      const initial = first.body.data;
+      assert.equal(initial.status, 'pending');
+      assert.equal(initial.seatCount, 2);
+      assert.equal(initial.holdRemainingSeconds, 600);
+      const expiresAt = new Date(initial.holdExpiresAt).getTime();
+      assert.ok(Number.isFinite(expiresAt));
+      assert.ok(expiresAt >= new Date(before).getTime() + 600000);
+      assert.ok(expiresAt <= new Date(after).getTime() + 600000);
+
+      // Simulate elapsed time using the persisted expiry, not a sleep or client clock.
+      const shortenedExpiry = new Date(expiresAt - 30000);
+      await db('showtime_seats').where({ showtime_id: data.showtime.id })
+        .update({ hold_expires_at: shortenedExpiry });
+
+      const replay = await hold(data.showtime, [...data.seats].reverse(), key.toUpperCase());
+      assert.equal(replay.status, 201);
+      assert.equal(replay.body.data.bookingId, initial.bookingId);
+      assert.equal(replay.body.data.referenceCode, initial.referenceCode);
+      assert.equal(replay.body.data.holdExpiresAt, shortenedExpiry.toISOString());
+      assert.ok(replay.body.data.holdRemainingSeconds > 0);
+      assert.ok(replay.body.data.holdRemainingSeconds <= 570);
+      const seats = await db('showtime_seats')
+        .where({ showtime_id: data.showtime.id })
+        .select('status', 'held_by_booking_id', 'hold_expires_at');
+      assert.equal(seats.length, 2);
+      for (const seat of seats) {
+        assert.equal(seat.status, 'held');
+        assert.equal(seat.held_by_booking_id, initial.bookingId);
+        assert.equal(new Date(seat.hold_expires_at).getTime(), shortenedExpiry.getTime());
+      }
+      const bookingCount = await db('bookings').where({ showtime_id: data.showtime.id }).count('* as n').first();
+      const seatCount = await db('booking_seats').where({ booking_id: initial.bookingId }).count('* as n').first();
+      assert.equal(Number(bookingCount.n), 1);
+      assert.equal(Number(seatCount.n), 2);
+    } finally {
+      await cleanup(data);
+    }
+  });
+
   await t.test('multi-seat hold is all-or-nothing when one seat is sold', async () => {
     const data = await fixture(2);
     try {
