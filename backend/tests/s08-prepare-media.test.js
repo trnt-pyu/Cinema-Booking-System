@@ -11,7 +11,7 @@ describe('S08 poster header validation', () => {
     png.write('IHDR', 12);
     png.writeUInt32BE(500, 16);
     png.writeUInt32BE(750, 20);
-    const jpg = Buffer.from('ffd8ffc000110802ee01f403011100021100031100ffd9', 'hex');
+    const jpg = Buffer.from('ffd8ffe00002ffc000110802ee01f403011100021100031100ffd9', 'hex');
     expect(inspectPosterBytes(png)).toEqual({ extension: 'png', width: 500, height: 750 });
     expect(inspectPosterBytes(jpg)).toEqual({ extension: 'jpg', width: 500, height: 750 });
     expect(() => requirePosterRatio({ width: 750, height: 500 })).toThrow(/aspect/);
