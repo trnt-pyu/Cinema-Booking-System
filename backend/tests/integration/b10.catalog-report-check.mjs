@@ -515,6 +515,13 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   assert.equal((await db('showtimes').where({ id: showtimeDraft.id }).first()).status, 'draft');
 
   await db('movies').where({ id: movieEvening.id }).update({ archived_at: db.fn.now() });
+  const archivedOccupancy = await request(app).get(`/api/v1/reports/occupancy?movieId=${movieEvening.id}`)
+    .set('Authorization', managerAuth);
+  assertHttpResponse('/api/v1/reports/occupancy', 'get', 200, archivedOccupancy);
+  const archivedScreening = archivedOccupancy.body.data.byShowtime.find(row => row.showtimeId === showtime1.id);
+  assert.equal(archivedScreening?.status, 'on_sale');
+  assert.equal(archivedScreening?.movieArchived, true);
+  assert.equal(archivedOccupancy.body.data.byShowtime.some(row => row.showtimeId === showtimeCinema2.id), false);
   const changeIdentity = await request(app).patch(`/api/v1/showtimes/${showtime1.id}`)
     .set('Authorization', adminAuth).send({ movieId: movieDraftOnly.id });
   assertHttpResponse('/api/v1/showtimes/{id}', 'patch', 422, changeIdentity);

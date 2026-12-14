@@ -90,9 +90,11 @@ describe('Booking and payment UI', () => {
     await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
     const photo = await screen.findByRole('img', { name: 'Combo bắp nước' });
     expect(photo.getAttribute('src')).toBe('/combos/7234394.jpg');
+    expect(screen.getByText('Hình minh họa')).toBeTruthy();
     expect(screen.getByText('1 bắp và 2 nước')).toBeTruthy();
     fireEvent.error(photo);
     expect(screen.queryByRole('img', { name: 'Combo bắp nước' })).toBeNull();
+    expect(screen.queryByText('Hình minh họa')).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Tăng Combo bắp nước' }));
     await user.type(screen.getByLabelText('Họ và tên'), 'Nguyễn Khách');
     await user.type(screen.getByLabelText('Email'), 'guest@example.com');

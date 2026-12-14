@@ -32,7 +32,9 @@ function Overview({ cinemaId }) {
         getOccupancyReport({ cinemaId, fromDate: today, toDate: localDay(6) }),
         getAdminBookings({ ...range, limit: 5, sortBy: 'createdAt', sortOrder: 'desc' }, token),
       ]);
-      if (!sales.summary || !Array.isArray(schedule.byShowtime) || !Array.isArray(orders.data)) {
+      if (!sales.summary || !['totalRevenueVnd', 'ticketsSold', 'confirmedBookings'].every(key =>
+        Number.isSafeInteger(sales.summary[key]) && sales.summary[key] >= 0)
+        || !Array.isArray(schedule.byShowtime) || !Array.isArray(orders.data)) {
         throw new Error('Dữ liệu tổng quan không đầy đủ.');
       }
       return { sales, schedule, orders };
@@ -41,7 +43,10 @@ function Overview({ cinemaId }) {
   if (query.isPending) return <p role="status">Đang tải số liệu…</p>;
   if (query.isError) return <div role="alert">Không thể tải tổng quan. <Button onClick={() => query.refetch()}>Thử lại</Button></div>;
   const { sales, schedule, orders } = query.data;
-  const upcoming = schedule.byShowtime.filter(row => Date.parse(row.startsAt) > Date.now());
+  const upcoming = schedule.byShowtime
+    .filter(row => row.status === 'on_sale' && Date.parse(row.startsAt) > Date.now()
+      && (!row.movieArchived || row.bookedSeats > 0))
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.showtimeId.localeCompare(b.showtimeId));
   const panel = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-5';
   return (
     <section className="space-y-5">
@@ -84,7 +89,7 @@ function Overview({ cinemaId }) {
           <ul className="divide-y divide-slate-200">
             {upcoming.slice(0, 5).map(row => (
               <li key={row.showtimeId} className="py-3">
-                <p className="font-medium">{row.movieTitle}</p>
+                <p className="font-medium">{row.movieTitle}{row.movieArchived && <span className="ml-2 text-xs text-slate-600">Đã lưu trữ · Có vé đã bán</span>}</p>
                 <p className="text-sm text-slate-600">{formatVietnamDateTime(row.startsAt)} · {row.cinemaName} · {row.roomName}</p>
                 <div className="flex items-center gap-3 text-xs">
                   <progress aria-label="Tỷ lệ lấp đầy" className="h-2 min-w-0 flex-1 accent-blue-700" max="100" value={row.occupancyRatePercent} />

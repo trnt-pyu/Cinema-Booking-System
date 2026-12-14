@@ -552,6 +552,7 @@ export async function getOccupancyReport(params = {}) {
       },
     ];
 
+    for (const item of showtimeItems) { item.status = 'on_sale'; item.movieArchived = false; }
     const mockOccupancy = {
       summary: {
         totalSeats: 320,

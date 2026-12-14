@@ -179,12 +179,15 @@ function ComboPhoto({ product }) {
   const [failed, setFailed] = useState(null);
   const src = product.imageUrl;
   return (
-    <div className="grid size-[66px] place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
-      {src && failed !== src
-        ? <img src={src} alt={product.name} width="66" height="66" loading="lazy" decoding="async"
-            onError={() => setFailed(src)} className="size-full object-cover" />
-        : <ShoppingBasket className="size-6 text-slate-500" aria-hidden="true" />}
-    </div>
+    <figure className="min-w-0 self-start">
+      <div className="grid size-[66px] place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-slate-200 sm:size-20">
+        {src && failed !== src
+          ? <img src={src} alt={product.name} width="80" height="80" loading="lazy" decoding="async"
+              onError={() => setFailed(src)} className="size-full object-cover" />
+          : <ShoppingBasket className="size-6 text-slate-500" aria-hidden="true" />}
+      </div>
+      {src && failed !== src && <figcaption className="mt-1 text-center text-[11px] leading-tight text-slate-600">Hình minh họa</figcaption>}
+    </figure>
   );
 }
 
@@ -212,7 +215,7 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
           {products.length === 0 ? <p className="text-sm text-slate-500">Hiện không có sản phẩm kèm.</p> : products.map((product) => {
             const quantity = combos[product.productId] || 0;
             return (
-              <div key={product.productId} className="grid grid-cols-[66px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-4 first:pt-0 last:pb-0 sm:grid-cols-[66px_minmax(0,1fr)_auto]">
+              <div key={product.productId} className="grid grid-cols-[66px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-4 first:pt-0 last:pb-0 sm:grid-cols-[80px_minmax(0,1fr)_auto]">
                 <ComboPhoto product={product} />
                 <div className="min-w-0 space-y-1 wrap-anywhere">
                   <p className="text-sm font-bold leading-5 text-slate-900">{product.name}</p>

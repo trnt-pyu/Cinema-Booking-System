@@ -88,3 +88,8 @@ CodeQL #70 đã outdated, #71 vẫn chỉ ra authenticate đứng trước bộ 
 - Baseline ed6ccfc: 6/6 workflows success, bao gồm [CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49337807456).
 - Thêm GET /api/v1/admin/showtimes (JWT + Admin/Manager, live cinema assignments, no-store), phân trang gồm phim archived, không mở rộng public listing. UI có nhãn phim lưu trữ, không đưa CTA mở bán draft archived; giữ lifecycle on_sale → started → completed. PG xác minh archived, quyền Guest/Customer/Manager và rạp ngoài scope, kiểm tra route matrix, API client và B11 paths.
 - OpenAPI manifest tính lại từ runtime schemas không đổi, đối chiếu chính xác SHA256 source/generated baseline trước khi tính SHA mới; CI vẫn chạy generator gốc. Chờ CI SHA mới; chưa chứng nhận toàn bộ vòng đời thanh toán/hủy/check-in.
+
+## Phase 2 · R06/R08
+
+- R06: trả status và movieArchived từ occupancy SQL/DTO; dashboard chỉ hiển thị suất on_sale tương lai, gồm phim archived còn vé bán để phục vụ vận hành; bỏ draft/completed/cancelled, archived không vé; kiểm tra KPI là số nguyên không âm, phân biệt lỗi và 0, sắp thứ tự ổn định. RTL kiểm tra refresh/dữ liệu lỗi, PG kiểm tra phạm vi và status. OpenAPI regenerated hashes (baseline source/generated khớp), chờ generator CI.
+- R08: tất cả ảnh combo có caption Hình minh họa, giữ mô tả/giá/quantity thật; desktop 80px, mobile 66px, caption biến mất khi ảnh lỗi; regression RTL. Manifest ghi rõ composition chưa xác minh. Không tuyên bố đã tìm ảnh chính xác từng khẩu phần.
