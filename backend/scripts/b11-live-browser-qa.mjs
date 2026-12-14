@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { execSync, spawn, spawnSync } from 'node:child_process';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -42,8 +42,35 @@ function findChromeBinary() {
   throw new Error('Google Chrome binary not found for B-11 live browser QA.');
 }
 
+function buildStaticAssetMap(distDir) {
+  const assets = new Map();
+  function walk(currentDir, prefix) {
+    for (const entry of readdirSync(currentDir, { withFileTypes: true })) {
+      const fullPath = join(currentDir, entry.name);
+      const urlPath = `${prefix}/${entry.name}`;
+      if (entry.isDirectory()) {
+        walk(fullPath, urlPath);
+      } else if (entry.isFile()) {
+        const ext = extname(entry.name);
+        assets.set(urlPath, {
+          content: readFileSync(fullPath),
+          mime: MIME_TYPES[ext] || 'application/octet-stream',
+          compressible: COMPRESSIBLE_EXT.has(ext),
+          isAsset: urlPath.startsWith('/assets/'),
+        });
+      }
+    }
+  }
+  walk(distDir, '');
+  return assets;
+}
+
 function createSpaProxyServer(distDir, getTargets) {
-  const indexHtml = readFileSync(join(distDir, 'index.html'));
+  const staticAssets = buildStaticAssetMap(distDir);
+  const indexEntry = staticAssets.get('/index.html');
+  if (!indexEntry) {
+    throw new Error('frontend/dist/index.html missing from static bundle.');
+  }
 
   return http.createServer((req, res) => {
     const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
@@ -76,30 +103,23 @@ function createSpaProxyServer(distDir, getTargets) {
       return;
     }
 
-    const safeRel = decodeURIComponent(pathname).replace(/^\/+/, '').replace(/\.\.(\/|\\)/g, '');
-    let filePath = safeRel ? join(distDir, safeRel) : join(distDir, 'index.html');
-    if (!existsSync(filePath) || statSync(filePath).isDirectory()) {
-      filePath = join(distDir, 'index.html');
-    }
-
-    const ext = extname(filePath);
-    const body = filePath === join(distDir, 'index.html') ? indexHtml : readFileSync(filePath);
+    const asset = staticAssets.get(pathname) || indexEntry;
     const headers = {
-      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+      'Content-Type': asset.mime,
+      'Cache-Control': asset.isAsset ? 'public, max-age=31536000, immutable' : 'no-cache',
       Vary: 'Accept-Encoding',
     };
 
     const acceptEncoding = String(req.headers['accept-encoding'] || '');
-    if (COMPRESSIBLE_EXT.has(ext) && acceptEncoding.includes('gzip') && body.length >= 256) {
+    if (asset.compressible && acceptEncoding.includes('gzip') && asset.content.length >= 256) {
       headers['Content-Encoding'] = 'gzip';
       res.writeHead(200, headers);
-      res.end(gzipSync(body));
+      res.end(gzipSync(asset.content));
       return;
     }
 
     res.writeHead(200, headers);
-    res.end(body);
+    res.end(asset.content);
   });
 }
 
@@ -138,7 +158,7 @@ async function createEphemeralFixtures(db) {
     });
     created.userIds.push(id);
     if (role === 'staff') {
-      await db('staff_assignments').insert({ user_id: id, cinema_id: cinema.id });
+      await db('staff_assignments').insert({ user_id: id, cinema_id: cinema.id, role: 'staff' });
     }
     users[role] = { id, email, password, role };
   }
@@ -171,7 +191,7 @@ async function createEphemeralFixtures(db) {
     id: ticketId,
     booking_id: bookingId,
     booking_seat_id: bookingSeatId,
-    qr_code_hash: qr.qrCodeHash,
+    qr_token_hash: qr.qrTokenHash,
     manual_code_hash: manual.manualCodeHash,
     status: 'valid',
   });
