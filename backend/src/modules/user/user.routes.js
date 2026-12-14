@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import { authenticate } from '../../middleware/auth.middleware.js';
 
 import { profileSchema } from './user.schema.js';
@@ -27,23 +27,31 @@ userRouter.get('/users/me', requireProfileDatabase, authenticate, async (req, re
   return sendProfile(req, res, user);
 });
 
-// The API-wide IP quota runs before JSON parsing. Limit writes per authenticated
-// user as well, without sharing a customer's quota with others on the same Wi-Fi.
+function profileLimitReached(_req, res) {
+  res.set('Cache-Control', 'no-store');
+  return res.status(429).json({
+    error: { code: 'RATE_LIMITED', message: 'Quá nhiều yêu cầu cập nhật hồ sơ. Vui lòng thử lại sau.', details: null },
+  });
+}
+
+// Bound work before authentication, then cap writes independently per authenticated account.
+const profileIngress = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  standardHeaders: 'draft-6',
+  legacyHeaders: false,
+  handler: profileLimitReached,
+});
 const profileWrites = rateLimit({
   windowMs: 60_000,
   limit: 10,
   keyGenerator: (req) => req.user.userId,
   standardHeaders: 'draft-6',
   legacyHeaders: false,
-  handler: (_req, res) => {
-    res.set('Cache-Control', 'no-store');
-    return res.status(429).json({
-      error: { code: 'RATE_LIMITED', message: 'Bạn đã cập nhật hồ sơ quá nhiều lần. Vui lòng thử lại sau.', details: null },
-    });
-  },
+  handler: profileLimitReached,
 });
 
-userRouter.patch('/users/me', requireProfileDatabase, authenticate, profileWrites, async (req, res) => {
+userRouter.patch('/users/me', profileIngress, requireProfileDatabase, authenticate, profileWrites, async (req, res) => {
   const parsed = profileSchema.safeParse(req.body);
   if (!parsed.success) {
     const details = parsed.error.issues.map(issue => ({ field: issue.path.join('.'), message: issue.message }));

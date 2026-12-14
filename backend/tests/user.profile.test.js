@@ -37,6 +37,21 @@ describe('current user profile', () => {
     await submit(second).expect(400);
     await request(app).get('/api/v1/users/me').set('Authorization', first).expect(200);
   });
+  it('limits unauthenticated PATCH traffic separately before looking up a user', async () => {
+    const app = createApp({ database: () => { throw new Error('Unexpected database access'); } });
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    const first = await request(app).patch('/api/v1/users/me').send({}).expect(401);
+    expect(Number(first.headers['ratelimit-limit'])).toBe(60);
+    const remaining = Number(first.headers['ratelimit-remaining']);
+    expect(remaining).toBeGreaterThan(0);
+    for (let i = 0; i < remaining; i += 1) {
+      await request(app).patch('/api/v1/users/me').send({}).expect(401);
+    }
+    const blocked = await request(app).patch('/api/v1/users/me').send({}).expect(429);
+    expect(blocked.body.error.code).toBe('RATE_LIMITED');
+    await request(app).get('/api/v1/users/me').expect(401);
+  });
+
   it('returns 503 when the database is not configured', async () => {
     const app = createApp();
     app.locals.jwtSecret = TEST_JWT_SECRET;

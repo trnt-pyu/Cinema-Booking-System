@@ -655,7 +655,7 @@ paths:
 
     patch:
       summary: Chỉnh sửa hồ sơ của chính tài khoản đang đăng nhập
-      description: Trường bỏ qua giữ nguyên, null xoá giá trị. Không thay đổi email, phiên hoặc quyền. Tối đa 10 lần gửi mỗi phút cho một tài khoản trên mỗi tiến trình Core, bao gồm yêu cầu không hợp lệ sau xác thực.
+      description: Trường bỏ qua giữ nguyên, null xoá giá trị. Không thay đổi email, phiên hoặc quyền. Mỗi tiến trình Core giới hạn 60 yêu cầu PATCH mỗi phút theo IP trước xác thực và 10 lần mỗi phút theo tài khoản sau xác thực, tính cả dữ liệu không hợp lệ.
       requestBody:
         required: true
         content:
