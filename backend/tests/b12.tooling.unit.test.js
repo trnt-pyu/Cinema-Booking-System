@@ -903,6 +903,7 @@ describe('B-12 isolated real-API transaction & report runner guards', () => {
       rawCandidates: [
         { id: 'past-onsale', movie_id: endedMovieId, room_id: stdRoom.id, starts_at: '2026-12-10T10:00:00+07:00', status: 'on_sale' },
         { id: 'bad-format', movie_id: imaxMovieId, room_id: stdRoom.id, starts_at: '2026-12-25T10:00:00+07:00', status: 'on_sale' },
+        { id: 'ongoing-completed', movie_id: endedMovieId, room_id: B12_ROOMS[1].id, starts_at: '2026-12-14T11:00:00+07:00', status: 'completed' },
         { id: 'hist-ok', movie_id: endedMovieId, room_id: B12_ROOMS[1].id, starts_at: '2026-12-12T10:00:00+07:00', status: 'completed' },
       ],
       movieMap: new Map([
@@ -914,7 +915,7 @@ describe('B-12 isolated real-API transaction & report runner guards', () => {
       nowMs: Date.parse('2026-12-14T12:00:00+07:00'),
       allowHistoricalCompleted: true,
     });
-    expect(prep.skippedPast).toBe(1);
+    expect(prep.skippedPast).toBe(2);
     expect(prep.skippedInactiveOrMissingMovie).toBe(1);
     expect(prep.validCandidates.map((c) => c.id)).toEqual(['hist-ok']);
   });

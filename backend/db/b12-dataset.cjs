@@ -921,12 +921,18 @@ function prepareScheduleCandidates({
       continue;
     }
 
+    const endMs = startMs + duration * 60_000;
+    if (cand.status === 'completed' && endMs > nowMs) {
+      skippedPast += 1;
+      continue;
+    }
+
     const vnStartIso = formatVietnamIsoFromMs(startMs);
     const vnDate = vnStartIso.slice(0, 10);
     const vnHHMM = vnStartIso.slice(11, 16);
     validCandidates.push({
       ...cand,
-      ends_at: formatVietnamIsoFromMs(startMs + duration * 60_000),
+      ends_at: formatVietnamIsoFromMs(endMs),
     });
     pricesByShowtimeId.set(
       cand.id,

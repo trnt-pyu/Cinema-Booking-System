@@ -574,6 +574,51 @@ test('B-12 Role D regressions (B12-02 & B12-04): past ref date, mutated DB movie
     // Historical completed showtime using DN-R1 with Mai (updated to format IMAX) must also be skipped by format check
     assert.ok(pastReport.skipped.ineligibleShowtimes > 0);
   });
+
+  // Role D #1: completed showtime with starts_at < now < ends_at (still running according to DB duration) must be skipped
+  await withScratchSchema(async (db) => {
+    await seed00.seed(db);
+    for (const m of LEGACY_UPGRADED_MOVIES) {
+      await db('movies').insert({
+        id: m.id,
+        title: m.title,
+        duration_minutes: m.duration_minutes,
+        poster_url: m.poster_url,
+        description: m.description,
+        genre: m.genre,
+        director: m.director,
+        cast: m.cast,
+        release_date: m.release_date,
+        rating: m.rating,
+        format: m.format,
+        language: m.language,
+        trailer_url: m.trailer_url,
+        status: m.status,
+      });
+    }
+    const todayVn = resolveVietnamToday();
+    const tomorrowVn = addDaysToDateString(todayVn, 1);
+    // ReferenceDate=tomorrow puts pastDay1 (15:00 & 19:00) on today. At 16:00+07:00, Mai 15:00 (131m -> ends 17:11)
+    // has started (starts_at < now) but has NOT finished (now < ends_at).
+    const nowDuring1500 = new Date(`${todayVn}T16:00:00+07:00`);
+    const report = await runControlledUpgrade(db, {
+      apply: true,
+      confirm: true,
+      referenceDate: tomorrowVn,
+      now: nowDuring1500,
+    });
+    assert.ok(report.skipped.pastShowtimes >= 1, 'Ongoing showtime (starts_at < now < ends_at) must not be marked completed');
+    const completedRows = await db('showtimes').where({ status: 'completed' });
+    assert.ok(
+      completedRows.every((r) => new Date(r.ends_at).getTime() <= nowDuring1500.getTime()),
+      'Every inserted completed showtime must have ends_at <= now',
+    );
+    assert.equal(
+      completedRows.length,
+      2,
+      'Only pastDay2 completed showtimes ending <= now may be inserted (pastDay1 15:00/19:00 skipped)',
+    );
+  });
 });
 
 test('B-12 Role D B12-05 + Role C 1-5: fail-closed customer retry, mid-run interruption, fallback seat & check-in persistence via real Core + Payment Simulator', async () => {
