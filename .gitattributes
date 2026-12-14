@@ -1,0 +1,3 @@
+# D13 checks both the OpenAPI source digest and the generated manifest byte for byte.
+/docs/openapi.yaml text eol=lf
+/docs/openapi.runtime-manifest.json text eol=lf
