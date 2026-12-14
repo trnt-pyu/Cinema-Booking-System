@@ -99,6 +99,8 @@ describe('Notification templates & contracts (pure unit)', () => {
     expect(reg.subject).toBe('Mã xác minh email – Cinema Booking');
     expect(reg.text).toContain('654321');
     expect(reg.html).toContain('<strong>654321</strong>');
+    expect(reg.html).toContain('CineNova');
+    expect(reg.html).toContain('<html lang="vi">');
     expect(reg.attachments).toEqual([]);
 
     const lookup = renderVerification({
@@ -147,6 +149,8 @@ describe('Notification templates & contracts (pure unit)', () => {
     expect(rendered.html).toContain('BK-&lt;001&gt;');
     expect(rendered.html).toContain('Dune &lt;2&gt;');
     expect(rendered.html).toContain(VALID_MANUAL);
+    expect(rendered.html).toContain('CineNova');
+    expect(rendered.html).toContain('cid:ticket-1@cinema-booking.local');
     expect(rendered.text).toContain('Vé đã sử dụng. Không có QR mới.');
 
     await expect(
