@@ -167,7 +167,7 @@ async function createEphemeralFixtures(db) {
   }
 
   const users = {};
-  for (const role of ['admin', 'staff', 'customer']) {
+  for (const role of ['admin', 'staff', 'customer', 'manager']) {
     const id = randomUUID();
     const email = `b11-qa-${role}-${id.slice(0, 8)}@example.invalid`;
     const password = makePassword();
@@ -180,8 +180,8 @@ async function createEphemeralFixtures(db) {
       email_verified: true,
     });
     created.userIds.push(id);
-    if (role === 'staff') {
-      await db('staff_assignments').insert({ user_id: id, cinema_id: cinema.id, role: 'staff' });
+    if (role === 'staff' || role === 'manager') {
+      await db('staff_assignments').insert({ user_id: id, cinema_id: cinema.id, role });
     }
     users[role] = { id, email, password, role };
   }
@@ -1013,11 +1013,24 @@ async function loginThroughUi(cdp, baseUrl, email, password) {
 }
 
 async function logoutViaUiContext(cdp) {
-  await cdp.evalJs(`(async () => {
-    try { await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }); } catch {}
-    sessionStorage.clear();
-    localStorage.clear();
+  cdp.events.length = 0;
+  await cdp.evalJs(`(() => {
+    const account = document.querySelector('header details');
+    if (account) account.open = true;
+    const signOut = [...document.querySelectorAll('button')].find(el => el.textContent.trim() === 'Đăng xuất');
+    if (!signOut) throw new Error('No logout button on the current page');
+    signOut.click();
   })()`);
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const response = cdp.events.find(e => e.method === 'Network.responseReceived'
+      && e.params.response.url.endsWith('/api/v1/auth/logout'))?.params.response;
+    if (response) {
+      if (response.status !== 200 && response.status !== 204) throw new Error('Logout did not revoke the session.');
+      if (await cdp.evalJs("location.pathname === '/login' || !!document.querySelector('header a[href=\"/login\"]')")) return;
+    }
+    await new Promise(resolvePromise => setTimeout(resolvePromise, 200));
+  }
+  throw new Error('Browser did not complete logout.');
 }
 
 async function runGuestBookingCheckoutFlow(cdp, spaOrigin, fixtures, screensDir) {
@@ -1442,7 +1455,14 @@ async function main() {
 
     // Admin tablet & desktop flows
     await loginThroughUi(cdp, spaOrigin, fixtures.users.admin.email, fixtures.users.admin.password);
+    const dashboard = {
+      route: '/admin',
+      texts: ['Hoạt động 7 ngày qua', 'Doanh thu đã xác nhận', 'Đơn mới nhất'],
+      apis: ['/api/v1/reports/revenue', '/api/v1/reports/occupancy', '/api/v1/admin/bookings'],
+      requireVnd: true,
+    };
     const adminRoutes = [
+      dashboard,
       { route: '/admin/cinemas', texts: ['Quản lý cụm rạp', fixtures.cinema.name], apis: ['/api/v1/cinemas'] },
       { route: '/admin/rooms', texts: ['Phòng chiếu & sơ đồ ghế'], apis: ['/api/v1/cinemas'] },
       { route: '/admin/movies', texts: ['Quản Lý Danh Mục Phim'], apis: ['/api/v1/movies'] },
@@ -1454,7 +1474,7 @@ async function main() {
       { route: '/admin/users', texts: ['Quản lý người dùng và phân quyền', fixtures.users.admin.email], apis: ['/api/v1/admin/users'] },
     ];
     for (const item of adminRoutes) {
-      const slug = item.route.replace('/admin/', '');
+      const slug = item === dashboard ? 'dashboard' : item.route.replace('/admin/', '');
       for (const [width, height] of [[768, 1024], [1280, 900]]) {
         checks.push(await navigateAndAudit(cdp, spaOrigin, item.route, {
           width,
@@ -1467,6 +1487,23 @@ async function main() {
           checkKeyboard: width === 1280 && slug === 'movies',
           screenshotPath: join(screensDir, `admin-${slug}-${width}.png`),
         }));
+      }
+    }
+    await logoutViaUiContext(cdp);
+
+    await loginThroughUi(cdp, spaOrigin, fixtures.users.manager.email, fixtures.users.manager.password);
+    for (const [width, height] of [[768, 1024], [1280, 900]]) {
+      checks.push(await navigateAndAudit(cdp, spaOrigin, dashboard.route, {
+        width, height, expectedPath: dashboard.route, expectedTexts: dashboard.texts,
+        expectedApis: dashboard.apis, requireVnd: true,
+        screenshotPath: join(screensDir, `manager-dashboard-${width}.png`),
+      }));
+      for (const path of dashboard.apis) {
+        const calls = cdp.events.filter(e => e.method === 'Network.requestWillBeSent'
+          && new URL(e.params.request.url).pathname === path);
+        if (!calls.length || calls.some(e => new URL(e.params.request.url).searchParams.get('cinemaId') !== fixtures.cinema.id)) {
+          throw new Error('Manager dashboard must request only its assigned cinema.');
+        }
       }
     }
     await logoutViaUiContext(cdp);
@@ -1526,6 +1563,9 @@ async function main() {
     await db.destroy().catch(() => {});
   }
 }
+
+// Also used for targeted, local CDP checks against the isolated Compose stack.
+export { findChromeBinary, launchChromeCdp, loginThroughUi, logoutViaUiContext };
 
 const isMainModule = process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
 if (isMainModule) {
