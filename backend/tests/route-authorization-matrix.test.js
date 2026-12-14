@@ -22,6 +22,7 @@ const MATRIX = [
   ['POST', '/auth/refresh', 'public'], ['POST', '/auth/logout', 'public'],
   ['POST', '/auth/forgot-password', 'public'], ['POST', '/auth/reset-password', 'public'],
   ['GET', '/users/me', 'any'],
+  ['PATCH', '/users/me', 'any'],
   ['GET', '/admin/users', ['admin']], ['POST', '/admin/users', ['admin']],
   ['PUT', `/admin/users/${ID}`, ['admin']], ['PATCH', `/admin/users/${ID}`, ['admin']],
   ['POST', `/admin/users/${ID}/resend-verification`, ['admin']],

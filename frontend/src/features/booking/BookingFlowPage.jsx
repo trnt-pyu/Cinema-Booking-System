@@ -203,7 +203,7 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-slate-900">{product.name}</p>
                   {product.description && <p className="mt-1 text-sm text-slate-600">{product.description}</p>}
-                  <p className="mt-1 text-sm text-blue-700">{formatVnd(product.priceVnd)}</p>
+                  <p className="mt-1 text-sm text-blue-700">{formatVnd(product.priceVnd)}{quantity > 0 && <strong> × {quantity} = {formatVnd(product.priceVnd * quantity)}</strong>}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button type="button" variant="secondary" size="icon" aria-label={`Giảm ${product.name}`} disabled={quantity === 0} onClick={() => onQuantityChange(product.productId, Math.max(0, quantity - 1))}>
@@ -219,6 +219,17 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
           })}
         </CardContent>
       </Card>
+      {customer && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Thông tin nhận vé</CardTitle></CardHeader>
+          <CardContent className="space-y-1 text-sm wrap-anywhere">
+            <p className="font-semibold">{customer.fullName || 'Khách hàng CineNova'}</p>
+            <p>{customer.email}</p>
+            {customer.phone && <p>{customer.phone}</p>}
+            <Link to="/profile" className="text-blue-800 underline">Kiểm tra hồ sơ</Link>
+          </CardContent>
+        </Card>
+      )}
       {!customer && (
         <Card>
           <CardHeader><CardTitle className="text-base">Thông tin khách hàng</CardTitle></CardHeader>
@@ -569,12 +580,12 @@ export function BookingFlowPage() {
     <section className="mx-auto max-w-6xl space-y-6 px-1 sm:px-0">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">Booking & checkout</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">CineNova</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Đặt vé xem phim</h1>
           <p className="mt-1 text-sm text-slate-500">Sơ đồ ghế tự cập nhật mỗi 30 giây khi tab đang mở.</p>
         </div>
         <ol className="flex items-center gap-2 text-xs font-semibold" aria-label="Tiến trình đặt vé">
-          {['Ghế', 'Checkout', 'Thanh toán'].map((label, index) => {
+          {['Ghế', 'Bắp nước', 'Thanh toán'].map((label, index) => {
             const active = ['seats', 'checkout', 'payment'].indexOf(state.step);
             return <li key={label} className={`flex items-center gap-2 ${index <= active ? 'text-blue-700' : 'text-slate-600'}`}><span className={`grid h-6 w-6 place-items-center rounded-full ${index <= active ? 'bg-blue-100' : 'bg-slate-100 text-slate-700'}`}>{index + 1}</span>{label}{index < 2 && <span className="text-slate-500" aria-hidden="true">›</span>}</li>;
           })}

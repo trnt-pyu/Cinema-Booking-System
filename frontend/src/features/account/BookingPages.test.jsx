@@ -54,7 +54,9 @@ it('renders one card and one detail link per booking with only supplied optional
     { ...booking, referenceCode: 'DEF456', status: 'expired', totalAmountVnd: 0 },
   ]));
   setup(listPath, fetch);
-  const heading = await screen.findByRole('heading', { name: 'ABC123' });
+  const heading = await screen.findByRole('heading', { name: 'Thử phim' });
+  expect(screen.getByText('ABC123')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Sao chép' })).toBeTruthy();
   const full = within(heading.parentElement);
   for (const value of ['Thử phim', 'Rạp A', 'Phòng A', '00:15 · 7/12/2026', 'A1, A2', 'Bắp × 2', '2',
     'Đã ghi nhận thanh toán', 'Đang xác nhận', 'Đã xác nhận', formatVnd(155000)]) {

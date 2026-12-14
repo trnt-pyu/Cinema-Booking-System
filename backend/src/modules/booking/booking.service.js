@@ -84,6 +84,8 @@ export class BookingService {
         showtimeId: row.showtime_id,
         startsAt: new Date(row.starts_at).toISOString(),
         movieTitle: row.movie_title,
+        movieId: row.movie_id,
+        posterUrl: row.poster_url,
         cinemaId: row.cinema_id,
         cinemaName: row.cinema_name,
         roomName: row.room_name,
