@@ -72,7 +72,8 @@ describe('GET /share/movies/:id', () => {
       id, title: movie.title, status: 'ended',
       release_date: new Date('2026-12-05T18:00:00Z'),
     });
-    const where = vi.fn().mockReturnValue({ first });
+    const whereNull = vi.fn().mockReturnValue({ first });
+    const where = vi.fn().mockReturnValue({ whereNull });
     const database = vi.fn().mockReturnValue({ where });
     const app = createApp({ database, proxyEnv: { FRONTEND_ORIGIN: origin } });
 
@@ -81,6 +82,7 @@ describe('GET /share/movies/:id', () => {
     expect(text).toContain('<dd>2026-12-06</dd>');
     expect(database).toHaveBeenCalledExactlyOnceWith('movies');
     expect(where).toHaveBeenCalledExactlyOnceWith({ id });
+    expect(whereNull).toHaveBeenCalledExactlyOnceWith('archived_at');
     expect(first).toHaveBeenCalledTimes(1);
   });
 

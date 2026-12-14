@@ -45,7 +45,7 @@ beforeEach(() => {
   window.sessionStorage.clear();
   mockUseAuth.mockReturnValue({ user: null, token: null, status: 'guest' });
   getShowtimeSeats.mockResolvedValue(seats);
-  getProducts.mockResolvedValue([{ productId: 'combo-1', name: 'Combo bắp nước', priceVnd: 85000 }]);
+  getProducts.mockResolvedValue([{ productId: 'combo-1', name: 'Combo bắp nước', priceVnd: 85000, imageUrl: '/combos/7234394.jpg', description: '1 bắp và 2 nước' }]);
   createBooking.mockResolvedValue({
     bookingId: 'booking-1',
     referenceCode: 'BK-0001',
@@ -88,6 +88,11 @@ describe('Booking and payment UI', () => {
 
     await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
     await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
+    const photo = await screen.findByRole('img', { name: 'Combo bắp nước' });
+    expect(photo.getAttribute('src')).toBe('/combos/7234394.jpg');
+    expect(screen.getByText('1 bắp và 2 nước')).toBeTruthy();
+    fireEvent.error(photo);
+    expect(screen.queryByRole('img', { name: 'Combo bắp nước' })).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Tăng Combo bắp nước' }));
     await user.type(screen.getByLabelText('Họ và tên'), 'Nguyễn Khách');
     await user.type(screen.getByLabelText('Email'), 'guest@example.com');

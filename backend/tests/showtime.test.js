@@ -735,6 +735,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
       first() { return Promise.resolve({ count: '0' }); },
       join() { return this; },
       select() { return this; },
+      whereNull(column) { expect(column).toBe('movies.archived_at'); return this; },
       where(col, op, val) {
         if (op !== undefined) rangeCalls.push([col, op, val]);
         return this;
@@ -791,6 +792,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
     const makeChain = () => {
       const c = {
         join() { return c; },
+        whereNull(column) { expect(column).toBe('movies.archived_at'); return this; },
         where() { return c; },
         andWhere() { return c; },
         select() { return c; },

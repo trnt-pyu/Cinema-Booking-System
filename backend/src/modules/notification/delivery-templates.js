@@ -32,7 +32,7 @@ export function renderVerification({ email, verificationCode, expiresAt, purpose
   const to = singleEmail(email);
   if (typeof verificationCode !== 'string' || !/^\d{6}$/u.test(verificationCode) || !['registration', 'ticket-lookup'].includes(purpose)) throw bad();
   const expiry = time(expiresAt);
-  const subject = purpose === 'registration' ? 'Mã xác minh email – Cinema Booking' : 'Mã xác minh tra cứu vé – Cinema Booking';
+  const subject = purpose === 'registration' ? 'Mã xác minh email – CineNova' : 'Mã xác minh tra cứu vé – CineNova';
   return { to, subject, text: `Mã xác minh của bạn: ${verificationCode}\nHết hạn: ${expiry} (giờ Việt Nam). Không chia sẻ mã này.`, html: emailLayout(purpose === 'registration' ? 'Xác thực địa chỉ email' : 'Xác thực tra cứu vé', `<p>Sử dụng mã xác minh dưới đây để tiếp tục.</p><div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:20px;text-align:center"><div style="font-size:13px;color:#1e40af">Mã xác minh của bạn:</div><div style="font-size:30px;letter-spacing:5px;color:#1e3a8a"><strong>${escapeHtml(verificationCode)}</strong></div></div><p>Hết hạn: ${escapeHtml(expiry)} (giờ Việt Nam). Không chia sẻ mã này.</p>`), attachments: [] };
 }
 export async function renderTicket({ email, referenceCode, tickets }, { toPng } = {}) {
@@ -100,12 +100,12 @@ export function renderPasswordReset({email,resetToken,expiresAt},resetOrigin){
   if(!validResetToken(resetToken)||!resetOrigin||readResetOrigin(resetOrigin)!==resetOrigin)throw bad();
   const link=resetOrigin+'/reset-password#token='+resetToken;
   const caution='Liên kết chỉ dùng được một lần. Nếu không yêu cầu, hãy bỏ qua email này.';
-  return {to,subject:'Đặt lại mật khẩu – Cinema Booking',
+  return {to,subject:'Đặt lại mật khẩu – CineNova',
     text:'Mở liên kết sau để đặt mật khẩu mới:\n'+link+'\nHết hạn: '+expiry+' (giờ Việt Nam). '+caution,
     html:emailLayout('Đặt lại mật khẩu','<p>Mở liên kết để tạo mật khẩu mới cho tài khoản của bạn.</p><p><a style="display:inline-block;background:#1d4ed8;color:#ffffff;border-radius:8px;padding:12px 20px;text-decoration:none;font-weight:bold" href="'+escapeHtml(link)+'">Đặt lại mật khẩu</a></p><p>Hết hạn: '+escapeHtml(expiry)+' (giờ Việt Nam). '+escapeHtml(caution)+'</p>'),attachments:[]};
 }
 export function renderAccountExists({email}){
   const to=singleEmail(email);
-  const text='Có người vừa đăng ký Cinema Booking bằng email này, nhưng email đã có tài khoản. Nếu là bạn, hãy đăng nhập bằng mật khẩu hiện tại. Nếu không phải bạn, hãy bỏ qua email này; tài khoản và mật khẩu không bị thay đổi.';
-  return {to,subject:'Email này đã có tài khoản – Cinema Booking',text,html:emailLayout('Email đã được đăng ký','<p>'+escapeHtml(text)+'</p>'),attachments:[]};
+  const text='Có người vừa đăng ký CineNova bằng email này, nhưng email đã có tài khoản. Nếu là bạn, hãy đăng nhập bằng mật khẩu hiện tại. Nếu không phải bạn, hãy bỏ qua email này; tài khoản và mật khẩu không bị thay đổi.';
+  return {to,subject:'Email này đã có tài khoản – CineNova',text,html:emailLayout('Email đã được đăng ký','<p>'+escapeHtml(text)+'</p>'),attachments:[]};
 }
