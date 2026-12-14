@@ -986,6 +986,93 @@ test('B-12 Role D B12-05 + Role C 1-5: fail-closed customer retry, mid-run inter
           assert.equal(Number(bk.total_amount_vnd), seatSum + comboSum, `Booking ${bk.id} total mismatch`);
         }
       }
+
+      // S08 R02/R06: archive a film after two future bookings are fully paid.
+      // Existing sales remain operable; new sales must fail even with a valid seat ID.
+      const managerLogin = await request(coreServer)
+        .post('/api/v1/auth/login')
+        .set('Origin', 'http://localhost:5173')
+        .send({ email: DEMO_ACCOUNTS_SPEC.find((a) => a.key === 'manager_sg').email, password: ephemeralPasswords.get('manager_sg') });
+      assert.equal(managerLogin.status, 200);
+      const managerToken = managerLogin.body.data.accessToken;
+      async function revenueForCinema() {
+        const report = await request(coreServer)
+          .get('/api/v1/reports/revenue')
+          .query({ cinemaId: B12_CINEMAS[0].id })
+          .set('Authorization', `Bearer ${managerToken}`);
+        assert.equal(report.status, 200);
+        return Number(report.body.data.summary.totalRevenueVnd);
+      }
+      async function bookAndPay() {
+        const seatsResponse = await request(coreServer).get(`/api/v1/showtimes/${onSaleSt.id}/seats`);
+        assert.equal(seatsResponse.status, 200);
+        const seatIds = selectDemoSeatsForShowtime(seatsResponse.body.data, 'standard');
+        assert.equal(seatIds.length, 1);
+        const booking = await request(coreServer)
+          .post('/api/v1/bookings')
+          .set('Authorization', `Bearer ${customerToken}`)
+          .set('Idempotency-Key', randomUUID())
+          .send({ showtimeId: onSaleSt.id, seatIds, combos: [] });
+        assert.equal(booking.status, 201);
+        const id = booking.body.data.bookingId;
+        const payment = await request(payServer)
+          .post('/api/v1/payments/process')
+          .set('Authorization', `Bearer ${customerToken}`)
+          .set('Idempotency-Key', randomUUID())
+          .send({ bookingId: id, paymentMethod: 'simulator_card', simulateOutcome: 'succeeded' });
+        assert.equal(payment.status, 200);
+        const row = await db('bookings').where({ id }).first();
+        assert.equal(row.status, 'confirmed');
+        return row;
+      }
+      const beforeArchiveSales = await revenueForCinema();
+      const scanBooking = await bookAndPay();
+      const refundBooking = await bookAndPay();
+      const paidTotal = Number(scanBooking.total_amount_vnd) + Number(refundBooking.total_amount_vnd);
+      assert.equal(await revenueForCinema(), beforeArchiveSales + paidTotal);
+      const beforeArchiveSeats = await request(coreServer).get(`/api/v1/showtimes/${onSaleSt.id}/seats`);
+      const freeSeats = selectDemoSeatsForShowtime(beforeArchiveSeats.body.data, 'standard');
+      assert.equal(freeSeats.length, 1);
+      const screening = await db('showtimes').where({ id: onSaleSt.id }).first();
+      await db('movies').where({ id: screening.movie_id }).update({ archived_at: new Date() });
+      assert.equal(await revenueForCinema(), beforeArchiveSales + paidTotal);
+      const blockedSale = await request(coreServer)
+        .post('/api/v1/bookings')
+        .set('Authorization', `Bearer ${customerToken}`)
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: onSaleSt.id, seatIds: freeSeats, combos: [] });
+      assert.equal(blockedSale.status, 404);
+      assert.equal(blockedSale.body.error.code, 'SHOWTIME_NOT_FOUND');
+      const listed = await request(coreServer)
+        .get('/api/v1/admin/showtimes')
+        .query({ cinemaId: B12_CINEMAS[0].id, status: 'on_sale', page: 1, limit: 100 })
+        .set('Authorization', `Bearer ${managerToken}`);
+      assert.equal(listed.status, 200);
+      assert.ok(listed.body.data.some(row => row.id === onSaleSt.id && row.movieArchived === true));
+      const oldDetail = await request(coreServer)
+        .get(`/api/v1/bookings/${encodeURIComponent(scanBooking.reference_code)}`)
+        .set('Authorization', `Bearer ${customerToken}`);
+      assert.equal(oldDetail.status, 200);
+      const scanMessage = mailbox.find(message => message.Subject === `Ve xem phim ${scanBooking.reference_code}`);
+      assert.ok(scanMessage?.Snippet);
+      const archivedScan = await request(coreServer)
+        .post('/api/v1/tickets/check-in')
+        .set('Authorization', `Bearer ${staffSgToken}`)
+        .send({ ticketCode: scanMessage.Snippet });
+      assert.equal(archivedScan.status, 200);
+      const checked = await db('tickets').where({ booking_id: scanBooking.id }).first();
+      assert.equal(checked.status, 'used');
+      assert.equal(await revenueForCinema(), beforeArchiveSales + paidTotal);
+
+      const refund = await request(coreServer)
+        .post(`/api/v1/bookings/${refundBooking.id}/cancel`)
+        .set('Authorization', `Bearer ${customerToken}`)
+        .send({});
+      assert.equal(refund.status, 200);
+      assert.equal((await db('bookings').where({ id: refundBooking.id }).first()).status, 'cancelled');
+      assert.equal((await db('payments').where({ booking_id: refundBooking.id }).first()).status, 'refunded');
+      assert.equal(await revenueForCinema(), beforeArchiveSales + Number(scanBooking.total_amount_vnd));
+      assert.equal((await db('showtimes').where({ id: onSaleSt.id }).first()).movie_id, screening.movie_id);
     } finally {
       if (scratchDir) rmSync(scratchDir, { recursive: true, force: true });
       const closeSrv = async (srv) => {

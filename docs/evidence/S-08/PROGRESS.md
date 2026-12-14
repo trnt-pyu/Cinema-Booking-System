@@ -109,3 +109,7 @@ CodeQL #70 đã outdated, #71 vẫn chỉ ra authenticate đứng trước bộ 
 
 - 01e6f1f: PG/Backend/B11/OpenAPI/Compose successful; frontend 531/532, remaining test mismatch was NBSP in Intl VND formatting vs Testing Library normalization. Normalize expected whitespace only, retain exact numeric assertion, refresh and error-state assertions.
 - Extend existing B11 (not D10): verify-email, invalid reset link, /booking/demo and /ui-showcase redirects, 404 at 360/768/1280; add 360px booking detail, all Admin routes, Manager dashboard and Staff check-in; profile at all three widths. No new screenshots for auth pages; no OTP, token or private data in tracked evidence. Existing overflow/accessibility/network gates retained. Await exact candidate CI; no device/real reset/manual media PASS implied.
+
+## Phase 2 · R02/R06 archived paid lifecycle regression
+
+- Extend existing isolated B12 PG/Core/Payment integration (not D10): manager revenue before two paid bookings, archive their film, new sale 404, scoped management listing retains screening, customer detail remains readable, existing manual ticket check-in persists used, separate paid booking refunds through signed Core→Payment, revenue decreases by its actual amount. No real DB or email used. Await exact SHA CI; no PASS asserted yet.
