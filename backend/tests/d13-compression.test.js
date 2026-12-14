@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import express from 'express';
 import request from 'supertest';
+import {createApp} from '../src/app.js';
 import {publicCatalogCompression} from '../src/middleware/public-compression.js';
 function fixture(){
   const app=express();app.use(publicCatalogCompression());
@@ -25,5 +26,36 @@ describe('D13 safe compression',()=>{
   it('respects identity encoding and HEAD',async()=>{
     expect((await request(fixture()).get('/api/v1/movies').set('Accept-Encoding','identity')).headers['content-encoding']).toBeUndefined();
     expect((await request(fixture()).head('/api/v1/movies').set('Accept-Encoding','gzip')).headers['content-encoding']).toBeUndefined();
+  });
+});
+
+describe('D13 compression at actual mounted Core routes',()=>{
+  const data={data:[{id:'synthetic-catalogue-row',description:'a'.repeat(4000)}]};
+  function core(){
+    const app=createApp();
+    app.set('movieService',{listMovies:async()=>data,searchMovies:async()=>data});
+    app.set('showtimeService',{listShowtimes:async()=>data});
+    app.set('cinemaService',{listCinemas:async()=>data});
+    app.set('bookingService',{listProducts:async()=>data});
+    return app;
+  }
+  it.each(['movies','showtimes','cinemas','products'])('compresses mounted /api/v1/%s and preserves its DTO',async resource=>{
+    const path='/api/v1/'+resource+(resource==='products'?'':'?page=1&limit=10');
+    const r=await request(core()).get(path).set('Accept-Encoding','gzip').expect(200);
+    expect(r.headers['content-encoding']).toBe('gzip');
+    expect(r.headers.vary).toMatch(/Accept-Encoding/i);
+    expect(r.body).toEqual(data);
+  });
+  it.each(['Authorization','Cookie','Range'])('excludes mounted catalogue requests carrying %s',async header=>{
+    const r=await request(core()).get('/api/v1/movies?page=1&limit=10')
+      .set('Accept-Encoding','gzip').set(header,'synthetic').expect(200);
+    expect(r.headers['content-encoding']).toBeUndefined();
+    expect(r.body).toEqual(data);
+  });
+  it('does not extend the allowlist to a nested non-list route',async()=>{
+    const r=await request(core()).get('/api/v1/movies/search?q=qa')
+      .set('Accept-Encoding','gzip').expect(200);
+    expect(r.headers['content-encoding']).toBeUndefined();
+    expect(r.body).toEqual(data);
   });
 });

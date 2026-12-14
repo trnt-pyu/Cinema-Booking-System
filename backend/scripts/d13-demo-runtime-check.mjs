@@ -19,6 +19,25 @@ try{
     const r=await fetch(origin+'/api/v1/ready',{signal:AbortSignal.timeout(5000)});
     assert.equal(r.status,200);
   }
+  // Real database-backed list through the mounted Core router, not a synthetic middleware fixture.
+  stage='public catalogue compression';
+  const catalogue='http://127.0.0.1:3000/api/v1/movies?page=1&limit=10';
+  const identity=await fetch(catalogue,{headers:{'Accept-Encoding':'identity'},signal:AbortSignal.timeout(5000)});
+  assert.equal(identity.status,200);
+  assert.equal(identity.headers.get('content-encoding'),null);
+  const plain=await identity.text();
+  assert.ok(Buffer.byteLength(plain)>=1024,'catalogue fixture must exceed compression threshold');
+  assert.ok(JSON.parse(plain).data.length>0);
+  const compressed=await fetch(catalogue,{headers:{'Accept-Encoding':'gzip'},signal:AbortSignal.timeout(5000)});
+  assert.equal(compressed.status,200);
+  assert.equal(compressed.headers.get('content-encoding'),'gzip');
+  assert.match(compressed.headers.get('vary')||'',/Accept-Encoding/i);
+  assert.deepEqual(await compressed.json(),JSON.parse(plain));
+  const cookie=await fetch(catalogue,{headers:{'Accept-Encoding':'gzip',Cookie:'qa=synthetic'},signal:AbortSignal.timeout(5000)});
+  assert.equal(cookie.status,200);
+  assert.equal(cookie.headers.get('content-encoding'),null);
+  assert.deepEqual(await cookie.json(),JSON.parse(plain));
+  console.log('D13 mounted catalogue compression PASS: gzip, identity, cookie exclusion, DTO parity');
   stage='public registration';
   const email='d13-demo-'+randomUUID()+'@example.invalid',password='DemoA1'+randomBytes(16).toString('hex');
   async function post(route,body){
