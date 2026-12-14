@@ -15,7 +15,7 @@ Base main 5a5a4f7, tiếp nhận 63fcbe9 (public/booking) và 4e52419 (Notificat
 | A04 · 07 | PASS · 08e720e, lịch sử, chi tiết, OTP, QR, hợp đồng hủy và hoàn tiền qua B11, D06, PG | NOT VERIFIED · mọi trường hợp trên thiết bị thật |
 | A04 · 08 | PASS · 08dab06, Mailpit 6 mẫu. 08e720e D11 26 native + 1 tích hợp | NOT VERIFIED · hộp thư ngoài QA, ngoài phạm vi |
 | A03 · 09 | PASS · 08dab06, bootstrap, 39 đơn, rerun, check-in. 08e720e PG nâng cấp và bảo toàn booking | NOT VERIFIED · ngoại lệ quy mô nhóm, không tự kết luận C09 đã hoàn tất |
-| A05 | PASS · 08e720e, 6 workflow và các ngưỡng cục bộ trong PROGRESS | Đối chiếu lại SHA mới. Không dùng kết quả SHA cũ để phê duyệt |
+| A05 | PASS · 08e720e, 6 workflow và các ngưỡng cục bộ trong PROGRESS | 6/6 workflow cũng PASS tại ada4243. Đối chiếu lại SHA mới. Không dùng kết quả SHA cũ để phê duyệt |
 | A06 | PASS · chỉ có Draft PR #178 | NOT VERIFIED · review độc lập A/B cùng HEAD |
 | A07 | Bàn giao #42/#99 theo mục dưới | NOT VERIFIED · chưa tích hợp, chưa merge |
 
@@ -27,6 +27,8 @@ B11 chụp form trống trước khi nhập dữ liệu Guest. Ảnh trước l�
 | --- | --- | --- |
 | 360 × 800 | [Checkout](screenshots/before-checkout-360.png) | [Checkout](screenshots/08e720e-checkout-360.png) |
 | 1280 × 900 | [Checkout](screenshots/before-checkout-1280.png) | [Checkout](screenshots/08e720e-checkout-1280.png) |
+
+Trang chủ với phim đang chọn và ô tìm kiếm, chạy cục bộ trước commit trên nền ada4243. [360 px](screenshots/featured-home-360.png) · [1280 px](screenshots/featured-home-1280.png). B11 đạt 64/64, bao gồm logout và dashboard theo rạp. Nguồn poster trong [bản kê](media.json).
 
 ## Tái kiểm tra
 

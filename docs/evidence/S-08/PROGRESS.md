@@ -49,3 +49,9 @@ GitHub đọc CODEOWNERS ở base của PR. Bản trong S08 chưa thể thay đ�
 [CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49326827664), staging image, D11, D12 Phase 2/3 và D13 đều PASS. Lần rerun [84db957](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49325684894) cũng PASS. Cả hai mốc chưa đủ điều kiện Ready.
 
 CodeQL #70 đã outdated, #71 vẫn chỉ ra authenticate đứng trước bộ giới hạn theo tài khoản. Đã bổ sung giới hạn 60 PATCH theo IP mỗi phút trước xác thực. Giữ mức 10 theo tài khoản sau xác thực. PASS 340 bài unit/ma trận quyền, lint và drift OpenAPI trước commit. Xem thread GitHub và run theo SHA sau push, không tự resolve. Trang chủ đang được chỉnh riêng, tránh để lẫn vào commit bảo mật.
+
+## Trang chủ và tìm kiếm · sau ada424347f1d268e8cb2bb7607409c23ad33d13f
+
+- 6/6 workflow đạt tại ada4243, gồm [CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49327732972). npm audit --omit=dev không báo lỗ hổng trong frontend và backend.
+- A02/03 · Trang chủ theo tab phim, dẫn tới lịch chiếu hoặc chi tiết. Giữ danh sách gợi ý ngoài vùng thẻ, tăng tương phản. PASS trước commit với 526 bài frontend, lint, build, 136,88 KiB gzip, B11 64/64, Lighthouse desktop 100/100/100/92, CLS 0. Ảnh trang chủ công khai trong README.
+- Tiếp theo xác minh tín hiệu phát từ iframe theo từng phim, cập nhật manifest và kiểm tra lại các luồng Guest trên Compose QA. Giữ Draft #178.
