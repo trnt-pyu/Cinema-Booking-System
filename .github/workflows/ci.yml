@@ -86,7 +86,7 @@ jobs:
           node scripts/d11-mailpit-smoke.mjs "${smtp##*:}" "${api##*:}" 2>&1 | tee ci-logs/d11-mailpit.log
       - name: Upload backend test logs
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: d04-backend-checks
           path: backend/ci-logs/
@@ -131,7 +131,7 @@ jobs:
           node scripts/check-bundle-budget.mjs --out ci-logs/bundle-budget.json 2>&1 | tee ci-logs/frontend-bundle-budget.log
       - name: Upload frontend test logs
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: d04-frontend-checks
           path: frontend/ci-logs/
@@ -207,7 +207,7 @@ jobs:
           node scripts/b11-perf-benchmark.mjs --out ci-logs/b11-perf-benchmark.json 2>&1 | tee ci-logs/b11-perf-benchmark.log
       - name: Upload PostgreSQL integration logs
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: d04-postgres-integration
           path: backend/ci-logs/
