@@ -26,6 +26,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: development
+      CINENOVA_HIDE_FOUNDATION_FIXTURE: '${CINENOVA_HIDE_FOUNDATION_FIXTURE:-1}'
       PORT: 3000
       DATABASE_URL: postgres://${POSTGRES_USER:-cinema}:${POSTGRES_PASSWORD:-cinema_local_only}@db:5432/${POSTGRES_DB:-cinema_dev}
       FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}

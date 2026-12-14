@@ -2,12 +2,23 @@ import { randomUUID } from 'node:crypto';
 import { db as defaultDb } from '../../config/db.js';
 
 export class CinemaRepository {
-  constructor(database = defaultDb) {
+  constructor(database = defaultDb, { hideFoundationFixture = process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE === '1' } = {}) {
     this.db = database;
+    this.hideFoundationFixture = hideFoundationFixture;
+  }
+
+  // Hide only the unchanged D1–D4 seed from discovery; preserve edited cinemas and all FK history.
+  excludeFoundationFixture(query) {
+    if (this.hideFoundationFixture) {
+      query.whereRaw('NOT (id = ? AND name IS NOT DISTINCT FROM ? AND address IS NOT DISTINCT FROM ?)', [
+        'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', 'Rạp mẫu A', 'Dữ liệu mẫu',
+      ]);
+    }
+    return query;
   }
 
   async findCinemas({ page = 1, limit = 10, q } = {}) {
-    const query = this.db('cinemas');
+    const query = this.excludeFoundationFixture(this.db('cinemas'));
     if (q) {
       query.where(function () {
         this.whereILike('name', `%${q}%`).orWhereILike('address', `%${q}%`);
@@ -22,8 +33,9 @@ export class CinemaRepository {
     return { rows, total };
   }
 
-  async findCinemaById(id) {
-    return this.db('cinemas').where({ id }).first();
+  async findCinemaById(id, { discovery = false } = {}) {
+    const query = this.db('cinemas').where({ id });
+    return (discovery ? this.excludeFoundationFixture(query) : query).first();
   }
 
   async createCinema(data) {

@@ -4,6 +4,8 @@ import test from 'node:test';
 import request from 'supertest';
 import knex from 'knex';
 import { createApp } from '../../src/app.js';
+import { CinemaRepository } from '../../src/modules/cinema/cinema.repository.js';
+import { CinemaService } from '../../src/modules/cinema/cinema.service.js';
 import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -38,6 +40,26 @@ test('A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL', as
       await db.destroy();
     }
   });
+
+  // Isolated rollback: prove discovery hides exactly the unchanged foundation row, not operator edits.
+  const rollback = new Error('fixture discovery test rollback');
+  await assert.rejects(db.transaction(async (trx) => {
+    const id = 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa';
+    const seed = { id, name: 'Rạp mẫu A', address: 'Dữ liệu mẫu' };
+    await trx('cinemas').insert(seed).onConflict('id').merge({ name: seed.name, address: seed.address });
+    const hidden = new CinemaRepository(trx, { hideFoundationFixture: true });
+    const visible = new CinemaRepository(trx, { hideFoundationFixture: false });
+    const service = new CinemaService(hidden);
+    assert.equal((await visible.findCinemas({ q: seed.name })).rows.some(row => row.id === id), true);
+    assert.equal((await hidden.findCinemas({ q: seed.name })).rows.some(row => row.id === id), false);
+    assert.equal((await visible.findCinemas({ q: seed.name })).total - (await hidden.findCinemas({ q: seed.name })).total, 1);
+    await assert.rejects(service.getCinema(id), { status: 404 });
+    await assert.rejects(service.listRooms(id), { status: 404 });
+    assert.equal((await hidden.findCinemaById(id)).id, id);
+    await trx('cinemas').where({ id }).update({ address: null });
+    assert.equal((await service.getCinema(id)).data.id, id);
+    throw rollback;
+  }), error => error === rollback);
 
   await db('users').insert([adminId, customerId].map((id, index) => ({
     id,

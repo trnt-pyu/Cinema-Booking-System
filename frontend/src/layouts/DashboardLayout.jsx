@@ -194,6 +194,7 @@ export function DashboardLayout() {
                   {!assignedCinemaId && <option value="">Chưa được phân công</option>}
                   {assignedCinemas.map((id) => <option key={id} value={id}>{cinemas.find((cinema) => cinema.id === id)?.name || id}</option>)}
                 </Select>
+                {!multiCinema && assignedCinemas.length > 1 && <p className="mt-1 text-xs text-slate-500">Phân hệ này quản lý theo từng rạp.</p>}
               </div>
             )}
             <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full font-medium border border-slate-200">
