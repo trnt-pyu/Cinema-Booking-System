@@ -3,7 +3,7 @@ import { execSync, spawn } from 'node:child_process';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { assertSafeBenchmarkDatabaseUrl } from './b11-perf-benchmark.mjs';
 import { createDatabase } from '../src/config/db.js';
@@ -130,14 +130,26 @@ async function createEphemeralFixtures(db) {
 
   const cinema = await db('cinemas').orderBy('name', 'asc').first('id', 'name');
   const movie = await db('movies').where({ status: 'now_showing' }).orderBy('created_at', 'desc').first('id', 'title');
-  const showtime = await db('showtimes')
-    .where({ status: 'on_sale' })
-    .where('starts_at', '>', db.raw('clock_timestamp()'))
-    .orderBy('starts_at', 'asc')
-    .first('id', 'movie_id', 'room_id');
-  const availableShowtimeSeat = showtime
-    ? await db('showtime_seats').where({ showtime_id: showtime.id, status: 'available' }).first('id', 'seat_id')
-    : null;
+  const showtime = await db('showtimes as sh')
+    .join('showtime_seats as ss', 'ss.showtime_id', 'sh.id')
+    .where({ 'sh.status': 'on_sale', 'ss.status': 'available' })
+    .where('sh.starts_at', '>', db.raw('clock_timestamp()'))
+    .groupBy('sh.id')
+    .havingRaw('COUNT(ss.id) >= 2')
+    .orderBy('sh.starts_at', 'asc')
+    .first('sh.id', 'sh.movie_id', 'sh.room_id');
+  const availableShowtimeSeats = showtime
+    ? await db('showtime_seats as ss')
+      .join('seats as s', 's.id', 'ss.seat_id')
+      .where({ 'ss.showtime_id': showtime.id, 'ss.status': 'available' })
+      .whereNot({ 's.seat_type': 'couple' })
+      .orderBy('s.row_label', 'asc')
+      .orderBy('s.seat_number', 'asc')
+      .limit(2)
+      .select('ss.id', 'ss.seat_id')
+    : [];
+  const availableShowtimeSeat = availableShowtimeSeats[0] || null;
+  const checkoutSeat = availableShowtimeSeats[1] || availableShowtimeSeats[0] || null;
 
   if (!cinema || !movie || !showtime || !availableShowtimeSeat) {
     throw new Error('Database must be seeded before running B-11 live browser QA.');
@@ -197,11 +209,39 @@ async function createEphemeralFixtures(db) {
   });
   created.ticketIds.push(ticketId);
 
-  return { cinema, movie, showtime, users, booking: { id: bookingId, referenceCode }, created };
+  const qaGuestEmail = `b11-qa-guest-${bookingId.slice(0, 8)}@example.invalid`;
+  created.qaGuestEmail = qaGuestEmail;
+
+  return {
+    cinema,
+    movie,
+    showtime,
+    checkoutSeat,
+    qaGuestEmail,
+    users,
+    booking: { id: bookingId, referenceCode },
+    created,
+  };
 }
 
 async function cleanupFixtures(db, created) {
   if (!created) return;
+  if (created.qaGuestEmail) {
+    const guestBookings = await db('bookings')
+      .whereRaw('LOWER(guest_email) = ?', [created.qaGuestEmail.toLowerCase()])
+      .select('id');
+    const guestIds = guestBookings.map((b) => b.id);
+    if (guestIds.length) {
+      await db('showtime_seats')
+        .whereIn('held_by_booking_id', guestIds)
+        .update({ status: 'available', held_by_booking_id: null, hold_expires_at: null });
+      await db('booking_seats').whereIn('booking_id', guestIds).del();
+      await db('bookings').whereIn('id', guestIds).del();
+    }
+  }
+  if (created.bookingIds.length) {
+    await db('ticket_lookup_challenges').whereIn('booking_id', created.bookingIds).del().catch(() => {});
+  }
   if (created.ticketIds.length) {
     await db('tickets').whereIn('id', created.ticketIds).del();
   }
@@ -367,7 +407,533 @@ async function runLighthouseDesktop(baseUrl, outPath, chromePath) {
   };
 }
 
-async function navigateAndAudit(cdp, baseUrl, path, { width, height, waitMs = 1100, screenshotPath = null, checkText = null, checkKeyboard = false }) {
+const LOADING_TEXT_REGEX = /Đang tải\s+(trang|danh sách|hồ sơ|lịch sử|chi tiết|sơ đồ|combo|khôi phục|phim|rạp)/i;
+const VND_FORMAT_REGEX = /\d[\d.,]*\s*₫/u;
+const VN_TIME_REGEX = /\b(?:[01]\d|2[0-3]):[0-5]\d\b/;
+const VN_DATE_OR_YEAR_REGEX = /(?:\b\d{1,2}\/\d{1,2}\/\d{4}\b|\b20\d{2}\b)/;
+
+export function matchesPathname(actualPathname, expectedPath, actualSearch = '', expectedSearch = null) {
+  if (expectedPath instanceof RegExp) {
+    if (!expectedPath.test(actualPathname)) return false;
+  } else if (typeof expectedPath === 'string' && actualPathname !== expectedPath) {
+    return false;
+  }
+  if (expectedSearch instanceof RegExp) {
+    return expectedSearch.test(actualSearch);
+  }
+  if (typeof expectedSearch === 'string' && expectedSearch.length > 0) {
+    return String(actualSearch || '').includes(expectedSearch);
+  }
+  return true;
+}
+
+function textPatternMatches(fullText, pattern) {
+  if (pattern instanceof RegExp) return pattern.test(fullText);
+  return String(fullText || '').toLowerCase().includes(String(pattern).toLowerCase());
+}
+
+export function evaluateKeyboardReport(keyboard) {
+  if (!keyboard || typeof keyboard !== 'object') {
+    return { pass: false, reasons: ['keyboard audit metrics missing'] };
+  }
+  const stops = Array.isArray(keyboard.stops) ? keyboard.stops : [];
+  const reasons = [];
+  if (stops.length < 3) {
+    reasons.push(`expected >= 3 keyboard Tab steps, got ${stops.length}`);
+  }
+  const nonBodyStops = stops.filter((stop) => stop && stop.tagName && stop.tagName !== 'BODY');
+  if (nonBodyStops.length < 2) {
+    reasons.push(`keyboard focus stuck on BODY (${nonBodyStops.length}/${stops.length} non-BODY stops)`);
+  }
+  const visibleFocusCount = nonBodyStops.filter((stop) => stop.hasVisibleFocus).length;
+  if (visibleFocusCount < 1) {
+    reasons.push('no Tab stop displayed a visible focus indicator (outline or box-shadow)');
+  }
+  const finalNonBody = nonBodyStops[nonBodyStops.length - 1] || null;
+  return {
+    pass: reasons.length === 0,
+    reasons,
+    tabSteps: stops.length,
+    nonBodyStops: nonBodyStops.length,
+    visibleFocusCount,
+    firstActiveTag: stops[0]?.tagName || null,
+    finalActiveTag: finalNonBody?.tagName || stops[stops.length - 1]?.tagName || null,
+  };
+}
+
+export function evaluateAccessibilityDom(domAudit) {
+  if (!domAudit || typeof domAudit !== 'object') {
+    return { pass: false, reasons: ['DOM accessibility audit metrics missing'] };
+  }
+  const reasons = [];
+  if (!domAudit.hasMainLandmark) {
+    reasons.push('missing <main> or [role="main"] landmark');
+  }
+  if (Number(domAudit.headingCount || 0) < 1) {
+    reasons.push('missing heading element (h1/h2)');
+  }
+  if (Number(domAudit.unlabeledInputsCount || 0) > 0) {
+    reasons.push(`found ${domAudit.unlabeledInputsCount} visible form control(s) without accessible label`);
+  }
+  if (Number(domAudit.missingAltImagesCount || 0) > 0) {
+    reasons.push(`found ${domAudit.missingAltImagesCount} visible <img> without alt attribute`);
+  }
+  if (Number(domAudit.brokenImagesCount || 0) > 0) {
+    reasons.push(`found ${domAudit.brokenImagesCount} broken <img> (naturalWidth === 0)`);
+  }
+  if (Array.isArray(domAudit.contrastFailures) && domAudit.contrastFailures.length > 0) {
+    const sample = domAudit.contrastFailures[0];
+    reasons.push(
+      `WCAG AA contrast failure (${domAudit.contrastFailures.length}): "${sample.text}" ratio ${sample.ratio} < ${sample.threshold}`,
+    );
+  }
+  return {
+    pass: reasons.length === 0,
+    reasons,
+    hasMainLandmark: Boolean(domAudit.hasMainLandmark),
+    hasNavLandmark: Boolean(domAudit.hasNavLandmark),
+    headingCount: Number(domAudit.headingCount || 0),
+    unlabeledInputsCount: Number(domAudit.unlabeledInputsCount || 0),
+    missingAltImagesCount: Number(domAudit.missingAltImagesCount || 0),
+    brokenImagesCount: Number(domAudit.brokenImagesCount || 0),
+    contrastCheckedCount: Number(domAudit.contrastCheckedCount || 0),
+    minContrastRatio: domAudit.minContrastRatio ?? null,
+    contrastFailuresCount: Array.isArray(domAudit.contrastFailures) ? domAudit.contrastFailures.length : 0,
+  };
+}
+
+export function evaluateAuditResult(metrics, events, expectation = {}) {
+  const {
+    baseUrl = '',
+    route = '/',
+    expectedPath = null,
+    expectedSearch = null,
+    expectedTexts = [],
+    forbiddenTexts = [],
+    expectedApis = [],
+    allowedHttpErrorStatuses = [],
+    minTextLength = 20,
+    checkKeyboard = false,
+    checkA11y = true,
+    requireVnd = false,
+    requireVnTime = false,
+    requireQrImage = false,
+  } = expectation;
+
+  const reasons = [];
+  const fullText = String(metrics?.fullText ?? metrics?.textSample ?? '').trim();
+  const textLength = Number.isFinite(metrics?.textLength) ? metrics.textLength : fullText.length;
+
+  if (expectedPath !== null) {
+    const pathOk = matchesPathname(metrics?.pathname || '', expectedPath, metrics?.search || '', expectedSearch);
+    if (!pathOk) {
+      reasons.push(
+        `route mismatch: expected ${String(expectedPath)}${expectedSearch ? ` (?${expectedSearch})` : ''}, got ${metrics?.pathname || ''}${metrics?.search || ''}`,
+      );
+    }
+  }
+
+  if (textLength < minTextLength) {
+    reasons.push(`rendered text too short (${textLength} < ${minTextLength})`);
+  }
+
+  const requiredList = Array.isArray(expectedTexts) ? expectedTexts : (expectedTexts ? [expectedTexts] : []);
+  for (const pattern of requiredList) {
+    if (!textPatternMatches(fullText, pattern)) {
+      reasons.push(`missing expected text: ${String(pattern)}`);
+    }
+  }
+
+  for (const forbidden of forbiddenTexts) {
+    if (textPatternMatches(fullText, forbidden)) {
+      reasons.push(`unexpected error/forbidden text rendered: ${String(forbidden)}`);
+    }
+  }
+
+  if (metrics?.overflowX) {
+    reasons.push(`horizontal overflow (${metrics.scrollWidth} > ${metrics.innerWidth})`);
+  }
+  if (metrics?.hasNaN) {
+    reasons.push('rendered NaN or Invalid Date');
+  }
+
+  const hasVnd = VND_FORMAT_REGEX.test(fullText);
+  const hasVnTime = VN_TIME_REGEX.test(fullText) && VN_DATE_OR_YEAR_REGEX.test(fullText);
+  if (requireVnd && !hasVnd) {
+    reasons.push('missing VND currency formatting (expected ₫ amount)');
+  }
+  if (requireVnTime && !hasVnTime) {
+    reasons.push('missing Asia/Ho_Chi_Minh date/time formatting (HH:mm + date/year)');
+  }
+  if (requireQrImage && !metrics?.hasLoadedQrImage) {
+    reasons.push('missing rendered ticket QR image (naturalWidth > 0)');
+  }
+
+  const normalizedEvents = Array.isArray(events) ? events : [];
+  const basePrefix = String(baseUrl || '');
+  const networkResponses = normalizedEvents
+    .filter((e) => e.method === 'Network.responseReceived' && (!basePrefix || e.params?.response?.url?.startsWith(basePrefix)))
+    .map((e) => ({
+      url: e.params?.response?.url || '',
+      pathname: (() => {
+        try { return new URL(e.params.response.url).pathname; } catch { return e.params?.response?.url || ''; }
+      })(),
+      status: Number(e.params?.response?.status || 0),
+    }));
+
+  const server500s = networkResponses.filter((r) => r.status >= 500);
+  if (server500s.length > 0) {
+    reasons.push(`server 5xx responses (${server500s.length}): ${server500s.map((r) => `${r.status} ${r.pathname}`).join(', ')}`);
+  }
+
+  const allowedSet = new Set(allowedHttpErrorStatuses);
+  const unexpected4xx = networkResponses.filter((r) => r.status >= 400 && r.status < 500 && !allowedSet.has(r.status));
+  if (unexpected4xx.length > 0) {
+    reasons.push(`unexpected 4xx responses (${unexpected4xx.length}): ${unexpected4xx.map((r) => `${r.status} ${r.pathname}`).join(', ')}`);
+  }
+
+  const loadingFailed = normalizedEvents.filter((e) => (
+    e.method === 'Network.loadingFailed'
+    && !e.params?.canceled
+  ));
+  if (loadingFailed.length > 0) {
+    reasons.push(`network loadingFailed events (${loadingFailed.length}): ${loadingFailed.map((e) => e.params?.errorText || 'failed').join(', ')}`);
+  }
+
+  for (const apiRule of expectedApis) {
+    const rule = typeof apiRule === 'string' ? { pathPrefix: apiRule, status: 200 } : apiRule;
+    const expectedStatus = rule.status ?? 200;
+    const matched = networkResponses.some((r) => r.pathname.startsWith(rule.pathPrefix) && r.status === expectedStatus);
+    if (!matched) {
+      reasons.push(`expected API call ${rule.pathPrefix} -> ${expectedStatus} not observed`);
+    }
+  }
+
+  const uncaughtErrors = normalizedEvents.filter((e) => e.method === 'Runtime.exceptionThrown');
+  if (uncaughtErrors.length > 0) {
+    reasons.push(`uncaught runtime exceptions (${uncaughtErrors.length})`);
+  }
+
+  const consoleErrors = normalizedEvents.filter((e) => (
+    e.method === 'Runtime.consoleAPICalled'
+    && e.params?.type === 'error'
+  ));
+  if (consoleErrors.length > 0 && allowedSet.size === 0) {
+    reasons.push(`console.error calls (${consoleErrors.length})`);
+  }
+
+  const keyboardReport = checkKeyboard ? evaluateKeyboardReport(metrics?.keyboard) : null;
+  if (keyboardReport && !keyboardReport.pass) {
+    reasons.push(...keyboardReport.reasons);
+  }
+
+  const a11yReport = checkA11y ? evaluateAccessibilityDom(metrics?.domAudit) : null;
+  if (a11yReport && !a11yReport.pass) {
+    reasons.push(...a11yReport.reasons);
+  }
+
+  return {
+    route,
+    pathname: metrics?.pathname || '',
+    search: metrics?.search || '',
+    viewport: metrics?.viewport || '',
+    overflowX: Boolean(metrics?.overflowX),
+    scrollWidth: metrics?.scrollWidth ?? null,
+    innerWidth: metrics?.innerWidth ?? null,
+    hasNaN: Boolean(metrics?.hasNaN),
+    hasVnd,
+    hasVnTime,
+    activeTagAfterTab: keyboardReport?.finalActiveTag || null,
+    keyboard: keyboardReport,
+    a11y: a11yReport,
+    server500Count: server500s.length,
+    unexpected4xxCount: unexpected4xx.length,
+    loadingFailedCount: loadingFailed.length,
+    uncaughtErrorsCount: uncaughtErrors.length,
+    consoleErrorsCount: consoleErrors.length,
+    observedApiStatuses: networkResponses
+      .filter((r) => r.pathname.startsWith('/api/'))
+      .map((r) => `${r.status} ${r.pathname}`),
+    reasons,
+    pass: reasons.length === 0,
+  };
+}
+
+const COLLECT_METRICS_BROWSER_JS = `(() => {
+  const fullText = (document.body?.innerText || '').trim();
+  const docEl = document.documentElement;
+  const active = document.activeElement;
+  const canvas = document.createElement('canvas');
+  canvas.width = 1;
+  canvas.height = 1;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  function parseCssColor(value) {
+    if (!value || value === 'none' || value === 'transparent') return [0, 0, 0, 0];
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0)';
+    ctx.fillStyle = value;
+    if (ctx.fillStyle === 'rgba(0, 0, 0, 0)' && !/0\\)/.test(value)) return [0, 0, 0, 0];
+    ctx.fillRect(0, 0, 1, 1);
+    const data = ctx.getImageData(0, 0, 1, 1).data;
+    return [data[0], data[1], data[2], data[3] / 255];
+  }
+
+  function extractGradientColors(bgImage) {
+    if (!bgImage || !bgImage.includes('gradient')) return [];
+    const tokens = [];
+    const prefixes = ['oklch(', 'oklab(', 'rgba(', 'rgb(', 'color('];
+    for (let i = 0; i < bgImage.length; i += 1) {
+      const slice = bgImage.slice(i);
+      if (prefixes.some((p) => slice.startsWith(p))) {
+        let depth = 0;
+        let end = i;
+        for (; end < bgImage.length; end += 1) {
+          if (bgImage[end] === '(') depth += 1;
+          else if (bgImage[end] === ')') {
+            depth -= 1;
+            if (depth === 0) {
+              tokens.push(bgImage.slice(i, end + 1));
+              i = end;
+              break;
+            }
+          }
+        }
+      }
+    }
+    return tokens;
+  }
+
+  function compositeOver(fg, bg) {
+    const a = fg[3];
+    return [
+      fg[0] * a + bg[0] * (1 - a),
+      fg[1] * a + bg[1] * (1 - a),
+      fg[2] * a + bg[2] * (1 - a),
+      1,
+    ];
+  }
+
+  function effectiveBackground(el) {
+    const layers = [];
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      const style = getComputedStyle(cur);
+      const bg = parseCssColor(style.backgroundColor);
+      if (bg[3] > 0) layers.push(bg);
+      const gradColors = extractGradientColors(style.backgroundImage);
+      for (const token of gradColors) {
+        const parsed = parseCssColor(token);
+        if (parsed[3] > 0) {
+          layers.push(parsed);
+          break;
+        }
+      }
+      if (style.backgroundColor && layers.length && layers[layers.length - 1][3] >= 0.999) break;
+      cur = cur.parentElement;
+    }
+    let result = [255, 255, 255, 1];
+    for (let i = layers.length - 1; i >= 0; i -= 1) {
+      result = compositeOver(layers[i], result);
+    }
+    return result;
+  }
+
+  function luminance([r, g, b]) {
+    const lin = [r, g, b].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  }
+
+  function isElementHiddenOrInactive(el) {
+    if (el.closest('[aria-hidden="true"], :disabled, [aria-disabled="true"]')) return true;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 2 || rect.height <= 2) return true;
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      const st = getComputedStyle(cur);
+      if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) < 0.9) return true;
+      cur = cur.parentElement;
+    }
+    return false;
+  }
+
+  const inputs = [...document.querySelectorAll('input:not([type="hidden"]), select, textarea')].filter((el) => !isElementHiddenOrInactive(el));
+  let unlabeledInputsCount = 0;
+  for (const input of inputs) {
+    const id = input.getAttribute('id');
+    const hasForLabel = id ? Boolean(document.querySelector('label[for="' + CSS.escape(id) + '"]')) : false;
+    const hasWrappingLabel = Boolean(input.closest('label'));
+    const hasAria = Boolean(input.getAttribute('aria-label') || input.getAttribute('aria-labelledby') || input.getAttribute('title'));
+    if (!hasForLabel && !hasWrappingLabel && !hasAria) unlabeledInputsCount += 1;
+  }
+
+  const images = [...document.querySelectorAll('img')].filter((el) => !isElementHiddenOrInactive(el));
+  let missingAltImagesCount = 0;
+  let brokenImagesCount = 0;
+  for (const img of images) {
+    const alt = img.getAttribute('alt');
+    const role = img.getAttribute('role');
+    if (alt === null && role !== 'presentation') missingAltImagesCount += 1;
+    if (!img.complete || img.naturalWidth === 0) brokenImagesCount += 1;
+  }
+
+  const qrImg = images.find((img) => /QR/i.test(img.getAttribute('alt') || '') || (img.getAttribute('src') || '').startsWith('data:image/png'));
+  const contrastFailures = [];
+  let contrastCheckedCount = 0;
+  let minContrastRatio = null;
+  const textCandidates = [...document.querySelectorAll('h1, h2, h3, p, a, button, label, th, td, dt, dd, strong')].slice(0, 120);
+  for (const el of textCandidates) {
+    const directText = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join(' ');
+    if (!directText || isElementHiddenOrInactive(el)) continue;
+    const style = getComputedStyle(el);
+    const bg = effectiveBackground(el);
+    const rawFg = parseCssColor(style.color);
+    const fg = rawFg[3] < 1 ? compositeOver(rawFg, bg) : rawFg;
+    const l1 = luminance(fg);
+    const l2 = luminance(bg);
+    const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    const fontSize = parseFloat(style.fontSize) || 14;
+    const fontWeight = parseInt(style.fontWeight, 10) || 400;
+    const isLarge = fontSize >= 24 || (fontSize >= 18.66 && fontWeight >= 700);
+    const threshold = isLarge ? 3.0 : 4.5;
+    contrastCheckedCount += 1;
+    if (minContrastRatio === null || ratio < minContrastRatio) minContrastRatio = Number(ratio.toFixed(2));
+    if (ratio < threshold && contrastFailures.length < 5) {
+      contrastFailures.push({
+        tag: el.tagName,
+        text: directText.slice(0, 50),
+        ratio: Number(ratio.toFixed(2)),
+        threshold,
+      });
+    }
+  }
+
+  return {
+    readyState: document.readyState,
+    pathname: location.pathname,
+    search: location.search,
+    scrollWidth: docEl.scrollWidth,
+    innerWidth: window.innerWidth,
+    overflowX: docEl.scrollWidth > window.innerWidth,
+    textLength: fullText.length,
+    hasNaN: /\\bNaN\\b|Invalid Date/i.test(fullText),
+    hasLoadedQrImage: Boolean(qrImg && qrImg.complete && qrImg.naturalWidth > 0),
+    activeTag: active ? active.tagName : null,
+    fullText,
+    domAudit: {
+      hasMainLandmark: Boolean(document.querySelector('main, [role="main"]')),
+      hasNavLandmark: Boolean(document.querySelector('header, nav, [role="navigation"]')),
+      headingCount: document.querySelectorAll('h1, h2').length,
+      unlabeledInputsCount,
+      missingAltImagesCount,
+      brokenImagesCount,
+      contrastCheckedCount,
+      minContrastRatio,
+      contrastFailures,
+    },
+  };
+})()`;
+
+async function runKeyboardTabAudit(cdp, steps = 5) {
+  await cdp.send('Page.bringToFront').catch(() => {});
+  await cdp.evalJs('(() => { try { document.body?.focus(); } catch {} })()');
+  const stops = [];
+  for (let i = 0; i < steps; i += 1) {
+    await cdp.send('Input.dispatchKeyEvent', {
+      type: 'rawKeyDown',
+      key: 'Tab',
+      code: 'Tab',
+      windowsVirtualKeyCode: 9,
+      nativeVirtualKeyCode: 9,
+    });
+    await cdp.send('Input.dispatchKeyEvent', {
+      type: 'keyUp',
+      key: 'Tab',
+      code: 'Tab',
+      windowsVirtualKeyCode: 9,
+      nativeVirtualKeyCode: 9,
+    });
+    await new Promise((r) => setTimeout(r, 90));
+    const stop = await cdp.evalJs(`(() => {
+      const el = document.activeElement;
+      if (!el) return { tagName: null, hasVisibleFocus: false };
+      const st = getComputedStyle(el);
+      const outlineWidth = parseFloat(st.outlineWidth) || 0;
+      const hasOutline = st.outlineStyle !== 'none' && outlineWidth > 0;
+      const hasShadow = Boolean(st.boxShadow && st.boxShadow !== 'none');
+      const rect = el.getBoundingClientRect();
+      return {
+        tagName: el.tagName,
+        text: (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '').trim().slice(0, 40),
+        hasVisibleFocus: (hasOutline || hasShadow || el.matches(':focus-visible')) && rect.width > 0 && rect.height > 0,
+      };
+    })()`);
+    stops.push(stop);
+  }
+  return { stops };
+}
+
+async function waitAndCollectMetrics(cdp, expectation, { timeoutMs = 8000, minWaitMs = 450 } = {}) {
+  const start = Date.now();
+  await new Promise((r) => setTimeout(r, minWaitMs));
+
+  let metrics = null;
+  while (Date.now() - start < timeoutMs) {
+    metrics = await cdp.evalJs(COLLECT_METRICS_BROWSER_JS);
+    const loading = LOADING_TEXT_REGEX.test(metrics.fullText || '');
+    const pathReady = expectation.expectedPath == null
+      || matchesPathname(metrics.pathname, expectation.expectedPath, metrics.search, expectation.expectedSearch);
+    const textsReady = !expectation.expectedTexts?.length
+      || expectation.expectedTexts.every((pattern) => textPatternMatches(metrics.fullText, pattern));
+    const apisReady = !expectation.expectedApis?.length
+      || expectation.expectedApis.every((rule) => {
+        const prefix = typeof rule === 'string' ? rule : rule.pathPrefix;
+        const status = typeof rule === 'string' ? 200 : (rule.status ?? 200);
+        return cdp.events.some((e) => (
+          e.method === 'Network.responseReceived'
+          && e.params?.response?.url?.includes(prefix)
+          && e.params.response.status === status
+        ));
+      });
+    if (metrics.readyState === 'complete' && !loading && pathReady && textsReady && apisReady) {
+      await new Promise((r) => setTimeout(r, 150));
+      metrics = await cdp.evalJs(COLLECT_METRICS_BROWSER_JS);
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  return metrics;
+}
+
+async function auditCurrentPage(cdp, baseUrl, routeLabel, expectation) {
+  const { width, height, screenshotPath = null, checkKeyboard = false } = expectation;
+  await cdp.send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height,
+    deviceScaleFactor: 1,
+    mobile: width < 768,
+  });
+  await new Promise((r) => setTimeout(r, 250));
+  const metrics = await waitAndCollectMetrics(cdp, expectation, { minWaitMs: 200, timeoutMs: 7000 });
+  if (checkKeyboard) {
+    metrics.keyboard = await runKeyboardTabAudit(cdp, 5);
+  }
+  if (screenshotPath) {
+    const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
+  }
+  return evaluateAuditResult(
+    { ...metrics, viewport: `${width}x${height}` },
+    cdp.events,
+    { ...expectation, baseUrl, route: routeLabel },
+  );
+}
+
+async function navigateAndAudit(cdp, baseUrl, path, expectation) {
+  const { width, height, screenshotPath = null, checkKeyboard = false } = expectation;
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width,
     height,
@@ -376,78 +942,45 @@ async function navigateAndAudit(cdp, baseUrl, path, { width, height, waitMs = 11
   });
   cdp.events.length = 0;
   await cdp.send('Page.navigate', { url: `${baseUrl}${path}` });
-  await new Promise((r) => setTimeout(r, waitMs));
 
+  const metrics = await waitAndCollectMetrics(cdp, expectation);
   if (checkKeyboard) {
-    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
-    await new Promise((r) => setTimeout(r, 150));
+    metrics.keyboard = await runKeyboardTabAudit(cdp, 5);
   }
-
-  const metrics = await cdp.evalJs(`(() => {
-    const text = (document.body?.innerText || '').trim();
-    const docEl = document.documentElement;
-    const active = document.activeElement;
-    return {
-      path: location.pathname + location.search,
-      scrollWidth: docEl.scrollWidth,
-      innerWidth: window.innerWidth,
-      overflowX: docEl.scrollWidth > window.innerWidth,
-      textLength: text.length,
-      hasNaN: /\\bNaN\\b|Invalid Date/i.test(text),
-      hasVnd: /₫|VND/.test(text),
-      activeTag: active ? active.tagName : null,
-      textSample: text.slice(0, 400),
-    };
-  })()`);
-
-  const server500s = cdp.events.filter((e) => (
-    e.method === 'Network.responseReceived'
-    && e.params?.response?.url?.startsWith(baseUrl)
-    && e.params.response.status >= 500
-  ));
-  const uncaughtErrors = cdp.events.filter((e) => e.method === 'Runtime.exceptionThrown');
 
   if (screenshotPath) {
     const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(screenshotPath, Buffer.from(shot.data, 'base64'));
   }
 
-  const textOk = checkText ? new RegExp(checkText, 'i').test(metrics.textSample) || metrics.textLength > 40 : metrics.textLength > 20;
-  const pass = !metrics.overflowX && !metrics.hasNaN && server500s.length === 0 && uncaughtErrors.length === 0 && textOk;
-  return {
-    route: path,
-    viewport: `${width}x${height}`,
-    overflowX: metrics.overflowX,
-    scrollWidth: metrics.scrollWidth,
-    innerWidth: metrics.innerWidth,
-    hasNaN: metrics.hasNaN,
-    hasVnd: metrics.hasVnd,
-    activeTagAfterTab: metrics.activeTag,
-    server500Count: server500s.length,
-    uncaughtErrorsCount: uncaughtErrors.length,
-    pass,
-  };
+  return evaluateAuditResult(
+    { ...metrics, viewport: `${width}x${height}` },
+    cdp.events,
+    { ...expectation, baseUrl, route: path },
+  );
+}
+
+async function setInputValueViaUi(cdp, selector, value) {
+  await cdp.evalJs(`(() => {
+    const el = document.querySelector(${JSON.stringify(selector)});
+    if (!el) throw new Error('Input not found: ' + ${JSON.stringify(selector)});
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(el, ${JSON.stringify(value)});
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
 }
 
 async function loginThroughUi(cdp, baseUrl, email, password) {
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  cdp.events.length = 0;
   await cdp.send('Page.navigate', { url: `${baseUrl}/login` });
-  await new Promise((r) => setTimeout(r, 800));
+  await waitAndCollectMetrics(cdp, { expectedPath: '/login', expectedTexts: ['Đăng nhập'] }, { minWaitMs: 350, timeoutMs: 6000 });
 
+  await setInputValueViaUi(cdp, 'input[type="email"]', email);
+  await setInputValueViaUi(cdp, 'input[type="password"]', password);
   await cdp.evalJs(`(() => {
-    const setVal = (el, value) => {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-      setter.call(el, value);
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-    };
-    const emailEl = document.querySelector('input[type="email"]');
-    const passEl = document.querySelector('input[type="password"]');
-    setVal(emailEl, ${JSON.stringify(email)});
-    setVal(passEl, ${JSON.stringify(password)});
-    const form = emailEl.closest('form');
-    form.querySelector('button[type="submit"]').click();
+    document.querySelector('form button[type="submit"]').click();
   })()`);
 
   for (let i = 0; i < 30; i += 1) {
@@ -464,6 +997,152 @@ async function logoutViaUiContext(cdp) {
     sessionStorage.clear();
     localStorage.clear();
   })()`);
+}
+
+async function runGuestBookingCheckoutFlow(cdp, spaOrigin, fixtures, screensDir) {
+  const results = [];
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  cdp.events.length = 0;
+  const seatMapPath = `/booking/showtimes/${fixtures.showtime.id}/seats`;
+  await cdp.send('Page.navigate', { url: `${spaOrigin}${seatMapPath}` });
+  await waitAndCollectMetrics(cdp, {
+    expectedPath: seatMapPath,
+    expectedTexts: ['Chọn ghế', 'Sơ đồ ghế'],
+    expectedApis: [`/api/v1/showtimes/${fixtures.showtime.id}/seats`],
+  });
+
+  // Pick a non-couple available seat button (prefer second seat if available) and continue to /booking/checkout
+  await cdp.evalJs(`(() => {
+    const buttons = [...document.querySelectorAll('button[aria-pressed="false"]:not(:disabled)')];
+    const standardOrVip = buttons.filter((b) => !/Ghế đôi/i.test(b.getAttribute('aria-label') || ''));
+    const target = standardOrVip[1] || standardOrVip[0] || buttons[0];
+    if (!target) throw new Error('No available seat button found on seat map.');
+    target.click();
+  })()`);
+
+  for (let i = 0; i < 20; i += 1) {
+    const hasContinue = await cdp.evalJs('Boolean(document.querySelector(\'a[href*="/booking/checkout"]\'))');
+    if (hasContinue) break;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+
+  cdp.events.length = 0;
+  await cdp.evalJs(`(() => {
+    const link = document.querySelector('a[href*="/booking/checkout"]');
+    if (!link) throw new Error('Continue to checkout link not rendered after seat selection.');
+    link.click();
+  })()`);
+
+  const checkoutDesktop = await auditCurrentPage(cdp, spaOrigin, '/booking/checkout (checkout-step)', {
+    width: 1280,
+    height: 900,
+    expectedPath: '/booking/checkout',
+    expectedTexts: ['Đặt vé xem phim', 'Tổng cộng', 'Giữ ghế & thanh toán'],
+    expectedApis: ['/api/v1/products'],
+    requireVnd: true,
+    checkKeyboard: true,
+    screenshotPath: join(screensDir, 'booking-checkout-1280.png'),
+  });
+  results.push(checkoutDesktop);
+
+  cdp.events.length = 0;
+  const checkoutMobile = await auditCurrentPage(cdp, spaOrigin, '/booking/checkout (checkout-step)', {
+    width: 360,
+    height: 800,
+    expectedPath: '/booking/checkout',
+    expectedTexts: ['Đặt vé xem phim', 'Tổng cộng', 'Giữ ghế & thanh toán'],
+    requireVnd: true,
+    screenshotPath: join(screensDir, 'booking-checkout-360.png'),
+  });
+  results.push(checkoutMobile);
+
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  // Fill guest form and create live booking hold -> payment step
+  await setInputValueViaUi(cdp, '#fullName', 'Khach Hang QA B11');
+  await setInputValueViaUi(cdp, '#email', fixtures.qaGuestEmail);
+  await setInputValueViaUi(cdp, '#phone', '0901234567');
+  cdp.events.length = 0;
+  await cdp.evalJs(`(() => {
+    const submitBtn = document.querySelector('form button[type="submit"]');
+    if (!submitBtn) throw new Error('Checkout submit button not found.');
+    submitBtn.click();
+  })()`);
+
+  const paymentStepDesktop = await auditCurrentPage(cdp, spaOrigin, '/booking/checkout (payment-step)', {
+    width: 1280,
+    height: 900,
+    expectedPath: '/booking/checkout',
+    expectedTexts: ['Thanh toán giả lập', 'Thời gian giữ ghế', 'Thanh toán thành công', 'Mô phỏng thất bại'],
+    expectedApis: [{ pathPrefix: '/api/v1/bookings', status: 201 }],
+    requireVnd: true,
+    screenshotPath: join(screensDir, 'booking-payment-1280.png'),
+  });
+  results.push(paymentStepDesktop);
+
+  return results;
+}
+
+async function runGuestTicketOtpLookupFlow(cdp, spaOrigin, fixtures, capturedOtps, screensDir) {
+  const results = [];
+  const lookupExpectation = {
+    expectedPath: '/tickets',
+    expectedTexts: ['Tra cứu vé điện tử'],
+  };
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  cdp.events.length = 0;
+  await cdp.send('Page.navigate', { url: `${spaOrigin}/tickets` });
+  await waitAndCollectMetrics(cdp, lookupExpectation);
+
+  await setInputValueViaUi(cdp, '#ticket-reference', fixtures.booking.referenceCode);
+  await setInputValueViaUi(cdp, '#ticket-email', fixtures.users.customer.email);
+  await cdp.evalJs(`(() => {
+    document.querySelector('form button[type="submit"]').click();
+  })()`);
+
+  const targetEmail = fixtures.users.customer.email.toLowerCase();
+  let otpCode = null;
+  for (let i = 0; i < 30; i += 1) {
+    const hasOtpInput = await cdp.evalJs('Boolean(document.querySelector("#ticket-code"))');
+    otpCode = capturedOtps.get(targetEmail);
+    if (hasOtpInput && otpCode) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  if (!otpCode) {
+    throw new Error('Ticket lookup OTP was not captured by in-memory notificationClient stub.');
+  }
+
+  cdp.events.length = 0;
+  await setInputValueViaUi(cdp, '#ticket-code', otpCode);
+  await cdp.evalJs(`(() => {
+    document.querySelector('form button[type="submit"]').click();
+  })()`);
+
+  const ticketDetailDesktop = await auditCurrentPage(cdp, spaOrigin, '/tickets/detail', {
+    width: 1280,
+    height: 900,
+    expectedPath: '/tickets/detail',
+    expectedTexts: ['Vé điện tử', fixtures.booking.referenceCode, fixtures.movie.title, fixtures.cinema.name],
+    expectedApis: [{ pathPrefix: '/api/v1/tickets/lookup/verify', status: 200 }],
+    requireVnTime: true,
+    requireQrImage: true,
+    checkKeyboard: true,
+    screenshotPath: join(screensDir, 'ticket-detail-1280.png'),
+  });
+  results.push(ticketDetailDesktop);
+
+  // Also audit /tickets/detail mobile 360x800 in the same TicketSession state
+  const ticketDetailMobile = await auditCurrentPage(cdp, spaOrigin, '/tickets/detail', {
+    width: 360,
+    height: 800,
+    expectedPath: '/tickets/detail',
+    expectedTexts: ['Vé điện tử', fixtures.booking.referenceCode, fixtures.movie.title],
+    requireVnTime: true,
+    requireQrImage: true,
+    screenshotPath: join(screensDir, 'ticket-detail-360.png'),
+  });
+  results.push(ticketDetailMobile);
+
+  return results;
 }
 
 async function closeHttpServer(server) {
@@ -517,6 +1196,20 @@ async function main() {
   process.env.BOOKING_ACCESS_TOKEN_SECRET = bookingAccessTokenSecret;
   process.env.TICKET_LOOKUP_SECRET = randomBytes(32).toString('hex');
 
+  const capturedOtps = new Map();
+  const qaNotificationClient = {
+    async sendVerification(payload) {
+      if (payload?.email && payload?.verificationCode) {
+        capturedOtps.set(String(payload.email).toLowerCase(), String(payload.verificationCode));
+      }
+      return { accepted: true };
+    },
+    async sendPasswordReset() { return { accepted: true }; },
+    async sendAccountExists() { return { accepted: true }; },
+    async sendTicket() { return { accepted: true }; },
+    async sendCancellation() { return { accepted: true }; },
+  };
+
   let paymentOrigin = '';
   let coreOrigin = '';
   let paymentApp;
@@ -550,7 +1243,7 @@ async function main() {
     paymentOrigin = `http://127.0.0.1:${paymentServer.address().port}`;
     process.env.PAYMENT_SERVICE_URL = paymentOrigin;
 
-    coreApp = createApp({ database: db });
+    coreApp = createApp({ database: db, notificationClient: qaNotificationClient });
     coreApp.locals.jwtSecret = jwtSecret;
     coreApp.locals.serviceIdentity = coreIdentity;
     coreApp.locals.paymentHistory = createPaymentHistoryClient({
@@ -580,66 +1273,151 @@ async function main() {
       checks.push(await navigateAndAudit(cdp, spaOrigin, '/', {
         width,
         height,
+        expectedPath: '/',
+        expectedTexts: ['Đặt Vé Xem Phim', 'Phim Đang & Sắp Chiếu'],
+        expectedApis: ['/api/v1/movies'],
         checkKeyboard: width === 1280,
         screenshotPath: join(screensDir, `home-${width}.png`),
       }));
       checks.push(await navigateAndAudit(cdp, spaOrigin, '/movies', {
         width,
         height,
+        expectedPath: '/movies',
+        expectedTexts: ['Danh Mục Phim Chiếu Rạp', 'Hiển thị'],
+        expectedApis: ['/api/v1/movies'],
         screenshotPath: join(screensDir, `movies-${width}.png`),
       }));
       checks.push(await navigateAndAudit(cdp, spaOrigin, `/movies/${fixtures.movie.id}`, {
         width,
         height,
+        expectedPath: `/movies/${fixtures.movie.id}`,
+        expectedTexts: [fixtures.movie.title, 'Lịch Chiếu & Đặt Vé'],
+        expectedApis: [`/api/v1/movies/${fixtures.movie.id}`],
         screenshotPath: width === 1280 ? join(screensDir, 'movie-detail-1280.png') : null,
       }));
-      checks.push(await navigateAndAudit(cdp, spaOrigin, '/cinemas', { width, height }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/cinemas', {
+        width,
+        height,
+        expectedPath: '/cinemas',
+        expectedTexts: ['Cụm rạp', fixtures.cinema.name],
+        expectedApis: ['/api/v1/cinemas'],
+      }));
       checks.push(await navigateAndAudit(cdp, spaOrigin, `/booking/showtimes/${fixtures.showtime.id}/seats`, {
         width,
         height,
+        expectedPath: `/booking/showtimes/${fixtures.showtime.id}/seats`,
+        expectedTexts: ['Chọn ghế', 'Sơ đồ ghế', 'MÀN HÌNH'],
+        expectedApis: [`/api/v1/showtimes/${fixtures.showtime.id}/seats`],
+        requireVnd: true,
         checkKeyboard: width === 1280,
         screenshotPath: width === 360 || width === 1280 ? join(screensDir, `seat-map-${width}.png`) : null,
       }));
-      checks.push(await navigateAndAudit(cdp, spaOrigin, '/login', { width, height }));
-      checks.push(await navigateAndAudit(cdp, spaOrigin, '/register', { width, height }));
-      checks.push(await navigateAndAudit(cdp, spaOrigin, '/forgot-password', { width, height }));
-      checks.push(await navigateAndAudit(cdp, spaOrigin, '/tickets', { width, height }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/login', {
+        width,
+        height,
+        expectedPath: '/login',
+        expectedTexts: ['Đăng nhập', 'Email', 'Mật khẩu'],
+      }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/register', {
+        width,
+        height,
+        expectedPath: '/register',
+        expectedTexts: ['Tạo tài khoản', 'Email', 'Mật khẩu'],
+      }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/forgot-password', {
+        width,
+        height,
+        expectedPath: '/forgot-password',
+        expectedTexts: ['Quên mật khẩu', 'Gửi hướng dẫn'],
+      }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/tickets', {
+        width,
+        height,
+        expectedPath: '/tickets',
+        expectedTexts: ['Tra cứu vé điện tử'],
+      }));
     }
 
     // Empty search & 404 checks
-    checks.push(await navigateAndAudit(cdp, spaOrigin, '/movies?q=zzz-no-match-b11', { width: 1280, height: 900 }));
-    checks.push(await navigateAndAudit(cdp, spaOrigin, '/nonexistent-b11-404', { width: 1280, height: 900 }));
+    checks.push(await navigateAndAudit(cdp, spaOrigin, '/movies?q=zzz-no-match-b11', {
+      width: 1280,
+      height: 900,
+      expectedPath: '/movies',
+      expectedSearch: 'q=zzz-no-match-b11',
+      expectedTexts: ['Không tìm thấy phim phù hợp', 'Xóa tất cả bộ lọc'],
+      expectedApis: ['/api/v1/movies'],
+    }));
+    checks.push(await navigateAndAudit(cdp, spaOrigin, '/nonexistent-b11-404', {
+      width: 1280,
+      height: 900,
+      expectedPath: '/nonexistent-b11-404',
+      expectedTexts: ['404 - Không tìm thấy trang', 'Về trang chủ'],
+    }));
+
+    // End-to-end Guest booking checkout & OTP ticket detail lookup flows
+    checks.push(...await runGuestBookingCheckoutFlow(cdp, spaOrigin, fixtures, screensDir));
+    checks.push(...await runGuestTicketOtpLookupFlow(cdp, spaOrigin, fixtures, capturedOtps, screensDir));
 
     // Customer flow
     await loginThroughUi(cdp, spaOrigin, fixtures.users.customer.email, fixtures.users.customer.password);
-    checks.push(await navigateAndAudit(cdp, spaOrigin, '/account/bookings', {
-      width: 360,
-      height: 800,
-      screenshotPath: join(screensDir, 'customer-bookings-360.png'),
-    }));
-    checks.push(await navigateAndAudit(cdp, spaOrigin, '/account/bookings', {
+    for (const [width, height] of [[360, 800], [768, 1024], [1280, 900]]) {
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/account/bookings', {
+        width,
+        height,
+        expectedPath: '/account/bookings',
+        expectedTexts: ['Vé của tôi', fixtures.booking.referenceCode],
+        expectedApis: ['/api/v1/bookings/me'],
+        requireVnd: true,
+        requireVnTime: true,
+        screenshotPath: join(screensDir, `customer-bookings-${width}.png`),
+      }));
+    }
+    for (const [width, height] of [[768, 1024], [1280, 900]]) {
+      checks.push(await navigateAndAudit(cdp, spaOrigin, `/account/bookings/${fixtures.booking.referenceCode}`, {
+        width,
+        height,
+        expectedPath: `/account/bookings/${fixtures.booking.referenceCode}`,
+        expectedTexts: ['Chi tiết đặt vé', fixtures.booking.referenceCode, fixtures.movie.title],
+        expectedApis: [`/api/v1/bookings/${fixtures.booking.referenceCode}`],
+        requireVnd: true,
+        requireVnTime: true,
+        screenshotPath: width === 1280 ? join(screensDir, 'customer-booking-detail-1280.png') : null,
+      }));
+    }
+    checks.push(await navigateAndAudit(cdp, spaOrigin, '/profile', {
       width: 1280,
       height: 900,
-      screenshotPath: join(screensDir, 'customer-bookings-1280.png'),
+      expectedPath: '/profile',
+      expectedTexts: ['Hồ sơ tài khoản', fixtures.users.customer.email, 'Đã xác thực'],
+      expectedApis: ['/api/v1/users/me'],
+      screenshotPath: join(screensDir, 'profile-1280.png'),
     }));
     await logoutViaUiContext(cdp);
 
     // Admin tablet & desktop flows
     await loginThroughUi(cdp, spaOrigin, fixtures.users.admin.email, fixtures.users.admin.password);
-    for (const adminRoute of [
-      '/admin/movies',
-      '/admin/showtimes',
-      '/admin/prices',
-      '/admin/combos',
-      '/admin/bookings',
-      '/admin/reports',
-      '/admin/users',
-    ]) {
-      const slug = adminRoute.replace('/admin/', '');
+    const adminRoutes = [
+      { route: '/admin/cinemas', texts: ['Quản lý cụm rạp', fixtures.cinema.name], apis: ['/api/v1/cinemas'] },
+      { route: '/admin/rooms', texts: ['Phòng chiếu & sơ đồ ghế'], apis: ['/api/v1/cinemas'] },
+      { route: '/admin/movies', texts: ['Quản Lý Danh Mục Phim'], apis: ['/api/v1/movies'] },
+      { route: '/admin/showtimes', texts: ['Quản Lý Lịch Chiếu Suất'], apis: ['/api/v1/showtimes'] },
+      { route: '/admin/prices', texts: ['Quản Lý Bảng Giá Vé Theo Loại Ghế'], apis: ['/api/v1/showtimes'], requireVnd: true, requireVnTime: true },
+      { route: '/admin/combos', texts: ['Quản Lý Combo Bắp Nước'], apis: ['/api/v1/admin/products'], requireVnd: true },
+      { route: '/admin/bookings', texts: ['Quản Lý Đơn Đặt Vé', fixtures.booking.referenceCode], apis: ['/api/v1/admin/bookings'], requireVnd: true, requireVnTime: true },
+      { route: '/admin/reports', texts: ['Báo Cáo Thống Kê & Doanh Thu'], apis: ['/api/v1/reports/revenue'] },
+      { route: '/admin/users', texts: ['Quản lý người dùng và phân quyền', fixtures.users.admin.email], apis: ['/api/v1/admin/users'] },
+    ];
+    for (const item of adminRoutes) {
+      const slug = item.route.replace('/admin/', '');
       for (const [width, height] of [[768, 1024], [1280, 900]]) {
-        checks.push(await navigateAndAudit(cdp, spaOrigin, adminRoute, {
+        checks.push(await navigateAndAudit(cdp, spaOrigin, item.route, {
           width,
           height,
+          expectedPath: item.route,
+          expectedTexts: item.texts,
+          expectedApis: item.apis,
+          requireVnd: Boolean(item.requireVnd),
+          requireVnTime: Boolean(item.requireVnTime),
           checkKeyboard: width === 1280 && slug === 'movies',
           screenshotPath: join(screensDir, `admin-${slug}-${width}.png`),
         }));
@@ -653,6 +1431,9 @@ async function main() {
       checks.push(await navigateAndAudit(cdp, spaOrigin, '/admin/checkin', {
         width,
         height,
+        expectedPath: '/admin/checkin',
+        expectedTexts: ['Soát vé & danh sách khán giả', '1. Soát vé', '2. Danh sách khán giả'],
+        expectedApis: ['/api/v1/check-in/showtimes'],
         screenshotPath: join(screensDir, `staff-checkin-${width}.png`),
       }));
     }
@@ -660,16 +1441,17 @@ async function main() {
     let sha = 'unknown';
     try { sha = execSync('git rev-parse --short HEAD', { encoding: 'utf8' }).trim(); } catch { /* ignore */ }
 
+    const failedChecks = checks.filter((c) => !c.pass);
     const report = {
       sha,
       measuredAt: new Date().toISOString(),
       environment: `${process.platform} / Node ${process.version} / PostgreSQL + Core + Payment + built SPA`,
       lighthouse,
       browserChecksTotal: checks.length,
-      browserChecksPassed: checks.filter((c) => c.pass).length,
-      browserChecksFailed: checks.filter((c) => !c.pass).length,
+      browserChecksPassed: checks.length - failedChecks.length,
+      browserChecksFailed: failedChecks.length,
       checks,
-      allPassed: lighthouse.pass && checks.every((c) => c.pass),
+      allPassed: lighthouse.pass && failedChecks.length === 0,
     };
 
     writeFileSync(join(outDir, 'b11-live-browser-qa.json'), `${JSON.stringify(report, null, 2)}\n`, 'utf8');
@@ -679,6 +1461,7 @@ async function main() {
       browserChecksTotal: report.browserChecksTotal,
       browserChecksPassed: report.browserChecksPassed,
       browserChecksFailed: report.browserChecksFailed,
+      failedRoutes: failedChecks.map((c) => ({ route: c.route, viewport: c.viewport, reasons: c.reasons })),
       allPassed: report.allPassed,
     }, null, 2));
 
@@ -698,9 +1481,12 @@ async function main() {
   }
 }
 
-main()
-  .then(() => process.exit(process.exitCode || 0))
-  .catch((error) => {
-    console.error(error?.message || 'B-11 live browser QA failed');
-    process.exit(1);
-  });
+const isMainModule = process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
+if (isMainModule) {
+  main()
+    .then(() => process.exit(process.exitCode || 0))
+    .catch((error) => {
+      console.error(error?.message || 'B-11 live browser QA failed');
+      process.exit(1);
+    });
+}
