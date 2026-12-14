@@ -1,6 +1,6 @@
 # S-08 · #177 · kiểm tra cục bộ
 
-Xem [checkpoint chính](PROGRESS.md), [bản kê media](media.json) và [quy trình vận hành](operations.md). Mỗi kết quả dưới đây giới hạn ở hành vi và SHA được ghi. [Danh sách route và số đo đã lọc](browser-08e720e.json).
+Xem [checkpoint chính](PROGRESS.md), [bản kê media](media.json) và [quy trình vận hành](operations.md). Mỗi kết quả dưới đây giới hạn ở hành vi và SHA được ghi. Số đo đã lọc tại [08e720e](browser-08e720e.json) và [ef869d4](browser-ef869d4.json).
 
 Base main 5a5a4f7, tiếp nhận 63fcbe9 (public/booking) và 4e52419 (Notification). Không sửa D10. Đề gốc gồm 6 ảnh trong Project Requirements.zip, mục 2–4. Đối chiếu #159/#165, #168/#173, #160/#169/#172, #121/#122/#158/#161, #32/#176, #120/#143, #42/#99, #123/#48. Kết quả các PR trước chỉ là dữ kiện lịch sử.
 
@@ -8,14 +8,14 @@ Base main 5a5a4f7, tiếp nhận 63fcbe9 (public/booking) và 4e52419 (Notificat
 | --- | --- | --- |
 | A01 · 01 | PASS · Compose 08dab06, 3 profile Chrome, A mua rồi logout, Guest cùng email có lượt thất bại và lượt thành công, A không thấy Guest, B không đọc được A, đối chiếu DB. PG S05/C08 08e720e | PASS · lookup, hủy với OTP mới và DB refunded, chi tiết bên dưới. NOT VERIFIED · thao tác từng nút trên máy thật |
 | A01 · 02 | PASS · 08dab06, đơn 823.000 qua API làm tăng doanh thu đúng rạp, hoàn về mức cũ sau cancel. Scope B12 và đối soát theo ngày VN | NOT VERIFIED · trạng thái tại lúc chụp UAT ngày 14/12 |
-| A02 · 03 | PASS · 08e720e, 60/60 B11 trên các viewport được liệt kê, console, network, overflow và lỗi server bằng 0 | NOT VERIFIED · toàn bộ WCAG AA, mọi route và mọi viewport, bao gồm reset có token |
+| A02 · 03 | PASS · ef869d4, 64/64 B11 trên các viewport được liệt kê, console, network, overflow và lỗi server bằng 0 | NOT VERIFIED · toàn bộ WCAG AA, mọi route và mọi viewport, bao gồm reset với liên kết thật trên thiết bị di động |
 | A03 · 04 | PASS · 24 phim thật, oEmbed đúng tựa, ảnh cục bộ, nguồn và giấy phép trong manifest, 8 sản phẩm trả mô tả và ảnh qua API QA | NOT VERIFIED · quyền poster hãng của 5 phim, 2 ảnh tư liệu thay poster, nguồn phát hành của 3 kênh. 24/24 có sự kiện phát kPlay trên Chrome QA |
 | A04 · 05 | PASS · 08e720e, hồ sơ và quyền qua PG, OpenAPI, RTL, PATCH qua Compose 08dab06 | Xem checkpoint riêng về quota bổ sung |
 | A04 · 06 | PASS · 08e720e, RTL và PG kiểm tra ghế đôi, thời hạn, giá, retry, server confirmation. CDP xem checkout và giữ ghế | NOT VERIFIED · mọi biến thể lỗi payment trên điện thoại thật |
 | A04 · 07 | PASS · 08e720e, lịch sử, chi tiết, OTP, QR, hợp đồng hủy và hoàn tiền qua B11, D06, PG | NOT VERIFIED · mọi trường hợp trên thiết bị thật |
 | A04 · 08 | PASS · 08dab06, Mailpit 6 mẫu. 08e720e D11 26 native + 1 tích hợp | NOT VERIFIED · hộp thư ngoài QA, ngoài phạm vi |
 | A03 · 09 | PASS · 08dab06, bootstrap, 39 đơn, rerun, check-in. 08e720e PG nâng cấp và bảo toàn booking | NOT VERIFIED · ngoại lệ quy mô nhóm, không tự kết luận C09 đã hoàn tất |
-| A05 | PASS · 08e720e, 6 workflow và các ngưỡng cục bộ trong PROGRESS | 6/6 workflow cũng PASS tại ada4243 và bdbec31. Đối chiếu lại SHA mới. Không dùng kết quả SHA cũ để phê duyệt |
+| A05 | PASS · 08e720e, 6 workflow và các ngưỡng cục bộ trong PROGRESS | 6/6 workflow cũng PASS tại ada4243, bdbec31 và ef869d4. Đối chiếu lại SHA mới. Không dùng kết quả SHA cũ để phê duyệt |
 | A06 | PASS · chỉ có Draft PR #178 | NOT VERIFIED · review độc lập A/B cùng HEAD |
 | A07 | Bàn giao #42/#99 theo mục dưới | NOT VERIFIED · chưa tích hợp, chưa merge |
 
@@ -29,6 +29,10 @@ B11 chụp form trống trước khi nhập dữ liệu Guest. Ảnh trước l�
 | 1280 × 900 | [Checkout](screenshots/before-checkout-1280.png) | [Checkout](screenshots/08e720e-checkout-1280.png) |
 
 Trang chủ với phim đang chọn và ô tìm kiếm, chạy cục bộ trước commit trên nền ada4243. [360 px](screenshots/featured-home-360.png) · [1280 px](screenshots/featured-home-1280.png). B11 đạt 64/64, bao gồm logout và dashboard theo rạp. Nguồn poster trong [bản kê](media.json).
+
+### Kiểm tra bổ sung ef869d4
+
+B11 đạt 64/64, gồm hai lượt /admin tại mỗi kích thước, Admin trước rồi Manager. Chạy thêm 15 trường hợp qua Chrome CDP trên Vite preview và API QA. Tại 360, 768 và 1280 px, kiểm tra /verify-email, /reset-password thiếu liên kết hoặc với fragment giả hợp lệ về định dạng, /booking/demo và /ui-showcase. PASS cả 15 khi chờ đúng URL và phần tử cần hiển thị, không tràn ngang, fragment đã xóa. Không gửi yêu cầu đổi mật khẩu. Lần thăm dò đầu với chờ cố định 1,05 giây trên Compose 08dab06 chưa thấy form hoặc redirect ở 3/15 trường hợp. Không quy kết lỗi ứng dụng hoặc coi hai bản chạy là cùng SHA.
 
 ## Tái kiểm tra
 
