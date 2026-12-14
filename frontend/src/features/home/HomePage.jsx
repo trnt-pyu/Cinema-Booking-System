@@ -7,6 +7,7 @@ import { MoviePoster } from '../movies/MoviePoster.jsx';
 import { MovieCard } from '../movies/MovieCard.jsx';
 import { MovieSearchBar } from '../movies/MovieSearchBar.jsx';
 import { ErrorState } from '@/components/common/ErrorState';
+import { loadFeaturedMovie } from './home-featured.js';
 
 export function HomePage() {
   const [activeTab, setActiveTab] = useState('now_showing');
@@ -23,8 +24,13 @@ export function HomePage() {
   });
 
   const movies = moviesResponse?.data || [];
-  const featured = movies[0];
-  const onSale = activeTab === 'now_showing';
+  const featuredQuery = useQuery({
+    queryKey: ['home-featured'],
+    queryFn: loadFeaturedMovie,
+    refetchInterval: 30_000,
+  });
+  const featured = !featuredQuery.isError && featuredQuery.data?.lastStartsAt > Date.now()
+    ? featuredQuery.data.movie : null;
 
   return (
     <div className="space-y-10 pb-12" data-testid="home-page">
@@ -45,22 +51,32 @@ export function HomePage() {
         </div>
         <div className="min-w-0 md:min-h-64">
           {featured && (
-            <Link to={`/movies/${featured.id}${onSale ? '#showtimes' : ''}`}
-              aria-label={`${onSale ? 'Xem suất chiếu' : 'Xem thông tin'} · ${featured.title}`}
+            <Link to={`/movies/${featured.id}#showtimes`}
+              aria-label={`Xem suất chiếu · ${featured.title}`}
               className="group flex items-center gap-4 rounded-xl border border-white/15 bg-white/5 p-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300 md:min-h-64 md:flex-col md:justify-center lg:flex-row lg:p-5">
               <div className="aspect-2/3 w-16 shrink-0 overflow-hidden rounded-lg md:w-24 lg:w-32 xl:w-40">
                 <MoviePoster src={featured.posterUrl} title={featured.title} priority />
               </div>
               <div className="min-w-0 space-y-2 md:text-center lg:text-left">
-                <p className="text-xs font-medium text-sky-300">{onSale ? 'Đang chiếu' : 'Sắp chiếu'} tại CineNova</p>
+                <p className="text-xs font-medium text-sky-300">Đang chiếu tại CineNova</p>
                 <h2 className="line-clamp-3 text-lg font-bold leading-tight wrap-anywhere xl:text-2xl">{featured.title}</h2>
                 <p className="text-xs text-slate-300">{[featured.format, featured.durationMinutes && featured.durationMinutes + ' phút'].filter(Boolean).join(' · ')}</p>
                 <span className="inline-flex items-center gap-1 text-sm font-bold group-hover:underline">
-                  {onSale ? 'Xem suất chiếu' : 'Xem thông tin'} <ArrowUpRight aria-hidden="true" className="size-4" />
+                  Xem suất chiếu <ArrowUpRight aria-hidden="true" className="size-4" />
                 </span>
               </div>
             </Link>
           )}
+          {!featured && (featuredQuery.isPending ? (
+            <p role="status" className="text-sm text-slate-300">Đang tải phim nổi bật…</p>
+          ) : featuredQuery.isError ? (
+            <div role="alert" className="space-y-2 text-sm text-slate-300">
+              <p>Không thể tải phim nổi bật.</p>
+              <button type="button" className="min-h-10 rounded-lg border border-white/40 px-3 focus-visible:outline-2 focus-visible:outline-sky-300" onClick={() => featuredQuery.refetch()}>Thử lại</button>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-300">Chưa có phim nổi bật với suất chiếu đang mở bán.</p>
+          ))}
         </div>
       </section>
 
