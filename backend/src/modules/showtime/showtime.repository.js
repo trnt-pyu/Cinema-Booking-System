@@ -62,6 +62,7 @@ export class ShowtimeRepository {
       .select(
         'showtimes.*',
         'movies.title as movie_title',
+        'movies.archived_at as movie_archived_at',
         'rooms.name as room_name',
         'cinemas.id as cinema_id',
         'cinemas.name as cinema_name',
@@ -208,6 +209,9 @@ export class ShowtimeRepository {
     const query = this.db('showtimes').where({ id });
     if (expectedCurrentStatus) {
       query.where({ status: expectedCurrentStatus });
+    }
+    if (status === 'on_sale') {
+      query.whereIn('movie_id', this.db('movies').select('id').whereNull('archived_at'));
     }
     const [updated] = await query.update({
       status,

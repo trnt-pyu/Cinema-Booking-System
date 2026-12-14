@@ -105,7 +105,7 @@ export class ShowtimeService {
 
   async createShowtime(payload, actor) {
     const movie = await this.repo.findMovieById(payload.movieId);
-    if (!movie) {
+    if (!movie || movie.archived_at) {
       const error = new Error('Phim không tồn tại.');
       error.code = 'RESOURCE_NOT_FOUND';
       error.status = 404;
@@ -193,8 +193,14 @@ export class ShowtimeService {
       error.status = 409;
       throw error;
     }
+    if (existing.row.movie_archived_at && movieId !== existing.row.movie_id) {
+      const error = new Error('Không thể thay đổi phim của suất chiếu đã lưu trữ.');
+      error.code = 'INVALID_STATUS_TRANSITION';
+      error.status = 422;
+      throw error;
+    }
     const movie = await this.repo.findMovieById(movieId);
-    if (!movie) {
+    if (!movie || (movie.archived_at && movieId !== existing.row.movie_id)) {
       const error = new Error('Phim không tồn tại.');
       error.code = 'RESOURCE_NOT_FOUND';
       error.status = 404;
@@ -291,6 +297,13 @@ export class ShowtimeService {
             + `Trạng thái hợp lệ tiếp theo là "${expectedNext}" (luồng: draft → on_sale → started → completed).`
           : `Suất chiếu đang ở trạng thái cuối "${existing.row.status}" và không thể chuyển tiếp.`,
       );
+      error.code = 'INVALID_STATUS_TRANSITION';
+      error.status = 422;
+      throw error;
+    }
+
+    if (status === 'on_sale' && existing.row.movie_archived_at) {
+      const error = new Error('Không thể mở bán suất chiếu của phim đã lưu trữ.');
       error.code = 'INVALID_STATUS_TRANSITION';
       error.status = 422;
       throw error;

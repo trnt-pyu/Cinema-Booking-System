@@ -472,4 +472,44 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
     .set('Authorization', customerAuth);
   assert.equal(custDeniedBookings.status, 403);
   assert.equal(custDeniedBookings.body.error.code, 'FORBIDDEN_ROLE');
+
+  // S08 R02: archive without deleting the movie or its historical FK targets.
+  await db('movies').where({ id: movieDraftOnly.id }).update({ archived_at: db.fn.now() });
+  for (const status of ['draft', 'on_sale']) {
+    const createArchived = await request(app).post('/api/v1/showtimes')
+      .set('Authorization', adminAuth)
+      .send({ movieId: movieDraftOnly.id, roomId: room1.id, startsAt: '2027-02-02T12:30:00.000Z', status });
+    assertHttpResponse('/api/v1/showtimes', 'post', 404, createArchived);
+    assert.equal(createArchived.body.error.code, 'RESOURCE_NOT_FOUND');
+  }
+  const archivedList = await request(app).get(`/api/v1/showtimes?movieId=${movieDraftOnly.id}&status=draft`);
+  assert.equal(archivedList.status, 200);
+  assert.deepEqual(archivedList.body.data, []);
+
+  for (const auth of [adminAuth, managerAuth]) {
+    const reopen = await request(app).patch(`/api/v1/showtimes/${showtimeDraft.id}/status`)
+      .set('Authorization', auth).send({ status: 'on_sale' });
+    assertHttpResponse('/api/v1/showtimes/{id}/status', 'patch', 422, reopen);
+    assert.equal(reopen.body.error.code, 'INVALID_STATUS_TRANSITION');
+  }
+  assert.equal((await db('showtimes').where({ id: showtimeDraft.id }).first()).status, 'draft');
+
+  await db('movies').where({ id: movieEvening.id }).update({ archived_at: db.fn.now() });
+  const changeIdentity = await request(app).patch(`/api/v1/showtimes/${showtime1.id}`)
+    .set('Authorization', adminAuth).send({ movieId: movieDraftOnly.id });
+  assertHttpResponse('/api/v1/showtimes/{id}', 'patch', 422, changeIdentity);
+  assert.equal((await db('showtimes').where({ id: showtime1.id }).first()).movie_id, movieEvening.id);
+  for (const status of ['started', 'completed']) {
+    const advance = await request(app).patch(`/api/v1/showtimes/${showtime1.id}/status`)
+      .set('Authorization', managerAuth).send({ status });
+    assertHttpResponse('/api/v1/showtimes/{id}/status', 'patch', 200, advance);
+    assert.equal(advance.body.data.status, status);
+    assert.equal(advance.body.data.movieId, movieEvening.id);
+  }
+  const historicalOrders = await request(app)
+    .get(`/api/v1/admin/bookings?query=${encodeURIComponent(bookingRes.body.data.referenceCode)}`)
+    .set('Authorization', managerAuth);
+  assert.equal(historicalOrders.status, 200);
+  const historicalOrder = historicalOrders.body.data.find((b) => b.bookingId === bookingId);
+  assert.equal(historicalOrder?.tickets?.count, 1);
 });
