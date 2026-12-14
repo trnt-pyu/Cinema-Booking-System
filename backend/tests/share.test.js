@@ -30,6 +30,20 @@ function setup(overrides = {}, { frontendOrigin = origin, ...options } = {}) {
 }
 
 describe('GET /share/movies/:id', () => {
+  it.each(['M01.jpg', 'C26-06.jpeg', 'C26-24.png'])('serves modern local OG art for %s', async file => {
+    const posterUrl = '/posters/s08-modern/' + file;
+    const { app } = setup({ posterUrl });
+    const { text } = await request(app).get(path).expect(200);
+    expect(text).toContain('property="og:image" content="' + origin + posterUrl + '"');
+    expect(text).toContain('content="summary_large_image"');
+  });
+
+  it.each(['../M01.jpg', 'M01.svg', 'M99.jpg', 'C26-06.jpg?host=other'])('rejects unlisted local art %s', async file => {
+    const { app } = setup({ posterUrl: '/posters/s08-modern/' + file });
+    const { text } = await request(app).get(path).expect(200);
+    expect(text).not.toContain('og:image');
+  });
+
   it('serves complete Vietnamese HTML with metadata, public facts and a SPA link', async () => {
     const { app, getMovieInfo } = setup();
     const response = await request(app).get(path).set('Origin', origin).expect(200)

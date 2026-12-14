@@ -65,7 +65,7 @@ export function renderMovieSharePage(movie, { origin } = {}) {
   const description = escapeHtml(truncateDescription(movie.description));
   const id = encodeURIComponent(movie.id);
   const trustedOrigin = shareOrigin(origin);
-  const localArt = /^\/posters\/[a-z0-9-]+\.(?:jpg|png|svg)$/.test(movie.posterUrl);
+  const localArt = /^\/posters\/(?:[a-z0-9-]+\.(?:jpg|png|svg)|s08-modern\/(?:M0[1-5]|C26-(?:0[6-9]|1[0-9]|2[0-4]))\.(?:jpe?g|png))$/.test(movie.posterUrl);
   const poster = localArt && trustedOrigin
     ? trustedOrigin + movie.posterUrl
     : httpsUrl(movie.posterUrl);

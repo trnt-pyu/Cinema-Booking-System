@@ -1,3 +1,4 @@
+import { excludeFoundation } from './discovery.js';
 import { randomUUID } from 'node:crypto';
 import { db as defaultDb } from '../../config/db.js';
 
@@ -9,12 +10,7 @@ export class CinemaRepository {
 
   // Hide only the unchanged D1–D4 seed from discovery; preserve edited cinemas and all FK history.
   excludeFoundationFixture(query) {
-    if (this.hideFoundationFixture) {
-      query.whereRaw('NOT (id = ? AND name IS NOT DISTINCT FROM ? AND address IS NOT DISTINCT FROM ?)', [
-        'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa', 'Rạp mẫu A', 'Dữ liệu mẫu',
-      ]);
-    }
-    return query;
+    return excludeFoundation(query, this.hideFoundationFixture);
   }
 
   async findCinemas({ page = 1, limit = 10, q } = {}) {
@@ -61,8 +57,12 @@ export class CinemaRepository {
     return this.db('rooms').where({ cinema_id: cinemaId }).orderBy('name', 'asc');
   }
 
-  async findRoomById(id) {
-    return this.db('rooms').where({ id }).first();
+  async findRoomById(id, { discovery = false } = {}) {
+    const query = this.db('rooms').where({ 'rooms.id': id });
+    if (discovery && this.hideFoundationFixture) {
+      this.excludeFoundationFixture(query.join('cinemas', 'cinemas.id', 'rooms.cinema_id')).select('rooms.*');
+    }
+    return query.first();
   }
 
   async createRoom(data) {

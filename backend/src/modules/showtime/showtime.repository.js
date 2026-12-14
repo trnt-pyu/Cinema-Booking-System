@@ -1,3 +1,4 @@
+import { excludeFoundation } from '../cinema/discovery.js';
 import { db as defaultDb } from '../../config/db.js';
 import { requireVietnamDayBounds } from '../../utils/vietnam-time.js';
 
@@ -12,7 +13,7 @@ export class ShowtimeRepository {
       .join('rooms', 'rooms.id', 'showtimes.room_id')
       .join('cinemas', 'cinemas.id', 'rooms.cinema_id');
 
-    if (!includeArchived) baseQuery.whereNull('movies.archived_at');
+    if (!includeArchived) excludeFoundation(baseQuery).whereNull('movies.archived_at');
     if (cinemaIds) baseQuery.whereIn('cinemas.id', cinemaIds);
     if (cinemaId) {
       baseQuery.where('cinemas.id', cinemaId);
@@ -56,7 +57,7 @@ export class ShowtimeRepository {
     return { rows, prices, total };
   }
 
-  async findById(id) {
+  async findById(id, { publicOnly = false } = {}) {
     const row = await this.db('showtimes')
       .join('movies', 'movies.id', 'showtimes.movie_id')
       .join('rooms', 'rooms.id', 'showtimes.room_id')
@@ -70,12 +71,30 @@ export class ShowtimeRepository {
         'cinemas.name as cinema_name',
       )
       .where('showtimes.id', id)
+      .modify(query => { if (publicOnly) excludeFoundation(query).whereNull('movies.archived_at'); })
       .first();
 
     if (!row) return null;
 
     const prices = await this.db('prices').where('showtime_id', id);
     return { row, prices };
+  }
+
+  async lockScreeningInputs(trx, movieId, existing) {
+    if (existing) {
+      const row = await trx('showtimes').where({ id: existing.id }).forUpdate().first();
+      if (!row || ['movie_id', 'room_id', 'status'].some(key => row[key] !== existing[key])
+          || +new Date(row.updated_at) !== +new Date(existing.updated_at)) {
+        throw Object.assign(new Error('Suất chiếu đã thay đổi. Vui lòng tải lại.'), { status: 409, code: 'SHOWTIME_CHANGED' });
+      }
+    }
+    const ids = existing ? [existing.movie_id, movieId] : [movieId];
+    const locked = await trx('movies').whereIn('id', ids).orderBy('id').forShare();
+    const movie = locked.find(row => row.id === movieId);
+    if (!movie || locked.some(row => row.archived_at)) {
+      throw Object.assign(new Error('Phim không còn khả dụng.'), { status: 404, code: 'RESOURCE_NOT_FOUND' });
+    }
+    return movie;
   }
 
   async findMovieById(movieId) {
@@ -90,8 +109,8 @@ export class ShowtimeRepository {
       .first();
   }
 
-  async findSeatsByRoomId(roomId) {
-    return this.db('seats').where({ room_id: roomId });
+  async findSeatsByRoomId(roomId, trx = null) {
+    return (trx || this.db)('seats').where({ room_id: roomId });
   }
 
   async withRoomLock(roomId, callback) {
@@ -207,13 +226,16 @@ export class ShowtimeRepository {
     }
   }
 
-  async updateStatus(id, status, expectedCurrentStatus = null) {
+  async updateStatus(id, status, expectedCurrentStatus = null, expected = null) {
     const query = this.db('showtimes').where({ id });
     if (expectedCurrentStatus) {
       query.where({ status: expectedCurrentStatus });
     }
+    if (expected) query.where({ movie_id: expected.movie_id, room_id: expected.room_id });
     if (status === 'on_sale') {
-      query.whereIn('movie_id', this.db('movies').select('id').whereNull('archived_at'));
+      const movie = this.db('movies').select('id').whereNull('archived_at').forShare();
+      if (expected) movie.where({ id: expected.movie_id });
+      query.whereIn('movie_id', movie);
     }
     const [updated] = await query.update({
       status,

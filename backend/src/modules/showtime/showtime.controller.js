@@ -58,10 +58,10 @@ function handleError(res, error) {
     });
   }
 
-  if (error.code === 'ROOM_CHANGE_NOT_ALLOWED') {
+  if (['ROOM_CHANGE_NOT_ALLOWED', 'MOVIE_CHANGE_NOT_ALLOWED', 'SHOWTIME_CHANGED'].includes(error.code)) {
     return res.status(409).json({
       error: {
-        code: 'ROOM_CHANGE_NOT_ALLOWED',
+        code: error.code,
         message: error.message || 'Không thể đổi phòng chiếu khi suất chiếu đã mở bán hoặc có ghế giữ/đặt.',
         details: null,
       },

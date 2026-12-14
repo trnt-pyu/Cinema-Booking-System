@@ -204,6 +204,63 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, e
   const ticketAfter = await db('tickets').where({ id: ticketId }).first('status');
   assert.equal(ticketAfter.status, 'valid');
 
+  await t.test('archive wins over concurrent sales, edits, new screenings and holds while history survives', async () => {
+    const draft = await insertId('showtimes', {
+      movie_id: fixtures.movieId, room_id: room1Id,
+      starts_at: '2030-07-15T10:00:00+07:00', ends_at: '2030-07-15T12:00:00+07:00', status: 'draft',
+    });
+    const seat = await db('seats').where({ room_id: room2Id, seat_type: 'standard' }).first();
+    const archive = await db.transaction();
+    const { pid } = await archive.select(archive.raw('pg_backend_pid() as pid')).first();
+    await archive('movies').where({ id: fixtures.movieId }).update({ archived_at: archive.fn.now() });
+    const edit = request(app).patch('/api/v1/movies/' + fixtures.movieId).set('Authorization', adminAuth)
+      .send({ title: 'Concurrent update' });
+    const competing = Promise.all([
+      request(app).post('/api/v1/showtimes').set('Authorization', adminAuth)
+        .send({ movieId: fixtures.movieId, roomId: room1Id, startsAt: '2030-08-10T12:00:00+07:00' }),
+      request(app).patch('/api/v1/showtimes/' + draft + '/status').set('Authorization', adminAuth).send({ status: 'on_sale' }),
+      request(app).post('/api/v1/bookings').set('Idempotency-Key', randomUUID()).send({
+        showtimeId, seatIds: [seat.id], combos: [],
+        guestInfo: { fullName: 'QA Guest', email: 'archive@example.invalid', phone: '0901234567' },
+      }),
+      edit,
+    ]);
+    let waiting = 0;
+    try {
+      for (let n = 0; n < 100 && waiting < 4; n++) {
+        // A tuple lock may queue behind another waiter. Count the whole wait
+        // graph, not just transactions immediately blocked by the archive.
+        const { rows } = await archive.raw(`
+          WITH RECURSIVE waiting(pid) AS (
+            SELECT ?::int
+            UNION
+            SELECT locks.pid FROM pg_locks locks JOIN waiting w
+              ON w.pid = ANY(pg_blocking_pids(locks.pid)) WHERE NOT locks.granted
+          ) SELECT count(*) - 1 AS waiting FROM waiting`, [pid]);
+        waiting = Number(rows[0].waiting);
+        if (waiting < 4) await new Promise(resolve => setTimeout(resolve, 20));
+      }
+    } finally { await archive.commit(); }
+    const results = await competing;
+    assert.deepEqual(results.map(res => res.status), [404, 422, 404, 404]);
+    assert.equal(waiting, 4);
+    assert.equal((await db('showtimes').where({ id: draft }).first()).status, 'draft');
+    assert.equal((await db('movies').where({ id: fixtures.movieId }).first()).title, 'Concurrency Test Movie');
+    await request(app).get('/api/v1/showtimes/' + showtimeId).expect(404);
+    await request(app).get('/api/v1/showtimes/' + showtimeId + '/seats').expect(404);
+    const managed = await request(app).get('/api/v1/admin/showtimes?movieId=' + fixtures.movieId + '&limit=1')
+      .set('Authorization', adminAuth).expect(200);
+    assert.equal(managed.body.pagination.total, 1); // Default status is on_sale.
+    assert.equal(managed.body.data[0].id, showtimeId);
+    const drafts = await request(app).get('/api/v1/admin/showtimes?movieId=' + fixtures.movieId + '&status=draft')
+      .set('Authorization', adminAuth).expect(200);
+    assert.equal(drafts.body.pagination.total, 1);
+    assert.equal(drafts.body.data[0].id, draft);
+    assert.equal(managed.body.pagination.total + drafts.body.pagination.total, 2);
+    assert.equal(managed.body.data[0].movieArchived, true);
+    assert.match(managed.headers['cache-control'], /no-store/);
+  });
+
   // 5) Finish lifecycle on_sale -> started -> completed and ensure completed showtime cannot be edited
   for (const nextStatus of ['started', 'completed']) {
     const res = await request(app)

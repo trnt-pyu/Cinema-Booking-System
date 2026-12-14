@@ -106,7 +106,7 @@ export class CinemaService {
   }
 
   async listSeats(roomId) {
-    const room = await this.repo.findRoomById(roomId);
+    const room = await this.repo.findRoomById(roomId, { discovery: true });
     if (!room) throw notFound('Phòng chiếu không tồn tại.');
     const rows = await this.repo.findSeatsByRoom(roomId);
     return { data: rows.map(toSeatDto) };

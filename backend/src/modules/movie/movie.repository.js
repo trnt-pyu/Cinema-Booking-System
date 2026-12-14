@@ -1,3 +1,4 @@
+import { excludeFoundation } from '../cinema/discovery.js';
 import { db as defaultDb } from '../../config/db.js';
 import { requireVietnamDayBounds } from '../../utils/vietnam-time.js';
 
@@ -50,10 +51,10 @@ export class MovieRepository {
           .whereRaw('showtimes.movie_id = movies.id')
           .where('showtimes.status', 'on_sale');
 
-        if (cinemaId) {
-          sub.join('rooms', 'rooms.id', 'showtimes.room_id')
-            .where('rooms.cinema_id', cinemaId);
-        }
+        const hideFixture = process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE === '1';
+        if (cinemaId || hideFixture) sub.join('rooms', 'rooms.id', 'showtimes.room_id');
+        if (cinemaId) sub.where('rooms.cinema_id', cinemaId);
+        if (hideFixture) excludeFoundation(sub.join('cinemas', 'cinemas.id', 'rooms.cinema_id'));
 
         if (dayBounds) {
           sub.where('showtimes.starts_at', '>=', dayBounds.startIso)
@@ -103,6 +104,7 @@ export class MovieRepository {
       return await this.db('showtimes')
         .join('rooms', 'rooms.id', 'showtimes.room_id')
         .join('cinemas', 'cinemas.id', 'rooms.cinema_id')
+        .modify(excludeFoundation)
         .where('showtimes.movie_id', movieId)
         .where('showtimes.status', 'on_sale')
         .select(
@@ -134,7 +136,7 @@ export class MovieRepository {
       updatePayload.updated_at = new Date();
     }
 
-    const [updated] = await this.db('movies').where({ id }).update(updatePayload).returning('*');
+    const [updated] = await this.db('movies').where({ id }).whereNull('archived_at').update(updatePayload).returning('*');
     return updated;
   }
 
@@ -147,6 +149,6 @@ export class MovieRepository {
   }
 
   async delete(id) {
-    return this.db('movies').where({ id }).del();
+    return this.db('movies').where({ id }).whereNull('archived_at').del();
   }
 }

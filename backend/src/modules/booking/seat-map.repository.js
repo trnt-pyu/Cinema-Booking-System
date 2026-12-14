@@ -1,3 +1,4 @@
+import { excludeFoundation } from '../cinema/discovery.js';
 import { db as defaultDb } from '../../config/db.js';
 
 export class SeatMapRepository {
@@ -50,6 +51,7 @@ export class SeatMapRepository {
           END AS seat_status
         `),
       )
+      .modify(excludeFoundation)
       .where('showtimes.id', showtimeId)
       .where('showtimes.status', 'on_sale')
       .where('showtimes.starts_at', '>', this.db.raw('clock_timestamp()'))

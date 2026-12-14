@@ -188,9 +188,12 @@ async function replayIdempotentHold(
 async function lockOpenShowtime(trx, showtimeId) {
   const showtime = await trx('showtimes')
     .where({ id: showtimeId })
-    .whereIn('movie_id', trx('movies').select('id').whereNull('archived_at'))
     .forUpdate().first();
-  if (!showtime) {
+  // An archive can commit while a hold waits on the screening. Recheck under a
+  // movie row lock and retain it until the complete booking transaction ends.
+  const movie = showtime && await trx('movies').where({ id: showtime.movie_id })
+    .whereNull('archived_at').forShare().first('id');
+  if (!movie) {
     throw new BookingError(404, 'SHOWTIME_NOT_FOUND', 'Không tìm thấy suất chiếu.');
   }
   const { now } = await trx.select(trx.raw('clock_timestamp() as now')).first();

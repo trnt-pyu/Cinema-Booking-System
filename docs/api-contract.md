@@ -296,9 +296,10 @@ Logout dùng cookie HttpOnly, header `X-Session-User` và header `Origin` khớp
 | `PATCH`  | `/api/v1/movies/:id`           | Admin         | Cập nhật thông tin hoặc trạng thái phim (`now_showing`, `coming_soon`, `ended`)                                  |
 | `DELETE` | `/api/v1/movies/:id`           | Admin         | Xóa phim (chặn `409 RESOURCE_IN_USE` nếu phim đang có suất chiếu)                                               |
 | `GET`    | `/api/v1/showtimes`            | Public        | Lấy danh sách suất chiếu (lọc theo `cinemaId`, `movieId`, `date`, `status`)                                      |
-| `GET`    | `/api/v1/showtimes/:id`        | Public        | Chi tiết suất chiếu kèm bảng giá theo loại ghế                                                                   |
+| `GET`    | `/api/v1/admin/showtimes`      | Admin/Manager | Lọc theo rạp được cấp, phân trang theo trạng thái (mặc định on_sale). Có movieArchived, Cache-Control no-store. |
+| `GET`    | `/api/v1/showtimes/:id`        | Public        | Chi tiết suất kèm giá. Phim đã lưu trữ trả 404                                                                   |
 | `POST`   | `/api/v1/showtimes`            | Admin/Manager | Tạo suất chiếu mới kèm bảng giá (kiểm tra chống trùng phòng $\ge 15$ phút dọn phòng)                             |
-| `PATCH`  | `/api/v1/showtimes/:id`        | Admin/Manager | Chỉnh sửa giờ chiếu, phòng chiếu                                                                                 |
+| `PATCH`  | `/api/v1/showtimes/:id`        | Admin/Manager | Đổi phim chỉ khi còn nháp và chưa giữ ghế hoặc đặt vé. 409 nếu dữ liệu đã thay đổi.                                                                                 |
 | `PATCH`  | `/api/v1/showtimes/:id/status` | Admin/Manager | Chuyển trạng thái suất chiếu (`draft` $\rightarrow$ `on_sale` $\rightarrow$ `started` $\rightarrow$ `completed`) |
 | `GET`    | `/api/v1/prices`               | Public        | Xem bảng giá vé cơ sở theo suất chiếu                                                                            |
 | `POST`   | `/api/v1/prices`               | Admin/Manager | Thiết lập giá theo loại ghế (`standard`, `vip`, `couple`)                                                        |

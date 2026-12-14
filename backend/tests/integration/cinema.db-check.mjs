@@ -56,8 +56,13 @@ test('A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL', as
     await assert.rejects(service.getCinema(id), { status: 404 });
     await assert.rejects(service.listRooms(id), { status: 404 });
     assert.equal((await hidden.findCinemaById(id)).id, id);
+    const room = randomUUID();
+    await trx('rooms').insert({ id: room, name: 'Foundation QA', cinema_id: id });
+    await assert.rejects(service.listSeats(room), { status: 404 });
+    assert.equal((await hidden.findRoomById(room)).id, room);
     await trx('cinemas').where({ id }).update({ address: null });
     assert.equal((await service.getCinema(id)).data.id, id);
+    assert.deepEqual((await service.listSeats(room)).data, []);
     throw rollback;
   }), error => error === rollback);
 
