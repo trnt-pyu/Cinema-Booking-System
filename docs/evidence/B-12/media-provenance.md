@@ -8,14 +8,15 @@
 - Served same-origin via `/posters/b12-movie-XX.svg` (`img-src 'self'` CSP compliant on Vite dev server and `deploy/staging/server.mjs`), `< 4 KB` per file, zero `<script>` or inline event handlers, zero external hotlinking, zero third-party copyright risk, and zero network dependency during DB bootstrap.
 - Every `<MoviePoster>` preserves `width={300}`, `height={450}`, `loading="lazy"` (except above-the-fold hero poster with `fetchPriority="high"`), descriptive `alt="Poster phim <title>"`, and an automatic inline gradient fallback on `onError`.
 
-## 2. Trailer URL Policy
+## 2. Illustrative Video & Trailer URL Policy
 
 - Zero fake `demo_*` YouTube IDs and zero rehosted video files.
-- All 24 movie `trailer_url` entries point to **real, publicly accessible, Creative Commons (CC-BY 3.0 / 4.0) open movie showcase videos** published on YouTube by **Blender Foundation / Blender Studio**, embedded safely via `https://www.youtube-nocookie.com/embed/<11-char-id>` (matching staging CSP `frame-src`) with a direct fallback link when embeds are blocked or offline.
+- All 24 seeded `trailer_url` entries point to **real, publicly accessible, Creative Commons (CC-BY 3.0 / 4.0) Blender Foundation / Blender Studio open-movie showcase videos** on YouTube, embedded safely via `https://www.youtube-nocookie.com/embed/<11-char-id>` (matching staging CSP `frame-src`) with a direct fallback link when embeds are blocked or offline.
+- **Explicit UI distinction:** The frontend (`frontend/src/features/movies/movie-media.js`, `MovieDetailPage.jsx`, `MovieCard.jsx`) explicitly labels seeded CC-BY showcase videos as **demo illustrative videos** (`Xem Video Minh Họa` / `Video minh họa (CC-BY Blender Open Movie — không phải trailer thương mại chính thức)` / `Video minh họa: ...`), while keeping `Xem Trailer Chính Thức` strictly for real official/custom trailers configured by Admin.
 
 ## 3. Complete 24-Movie Media Inventory
 
-| # | Movie ID | Title | Origin Type | Status | Format | Poster Asset (Self-Authored SVG) | Trailer URL (Blender Open Movie, CC-BY) |
+| # | Movie ID | Title | Origin Type | Status | Format | Poster Asset (Self-Authored SVG) | Demo Showcase Video URL (Blender Open Movie, CC-BY) |
 | :-: | --- | --- | --- | --- | :-: | --- | --- |
 | 01 | `11111111-1111-4111-8111-111111111111` | Mai | Legacy fixture ID preserved (`01_movie_catalog.cjs`) | `now_showing` | `2D` | `/posters/b12-movie-01.svg` | `https://www.youtube.com/watch?v=PVGeM40dABA` (Coffee Run) |
 | 02 | `22222222-2222-4222-8222-222222222222` | Lật Mặt 7: Một Điều Ước | Legacy fixture ID preserved (`01_movie_catalog.cjs`) | `now_showing` | `2D` | `/posters/b12-movie-02.svg` | `https://www.youtube.com/watch?v=WhWc3b3KhnY` (Spring) |

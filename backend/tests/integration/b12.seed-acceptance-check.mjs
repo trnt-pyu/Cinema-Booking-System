@@ -181,9 +181,31 @@ test('B-12: fresh PG17 seed, integrity invariants, 2x idempotent rerun snapshot,
     const dryRefresh = await runScheduleRefresh(db, { fromDate: refreshFrom, days: 2, apply: false });
     assert.ok(dryRefresh.insertedShowtimes > 0);
     assert.equal(await snapshotTables(db), beforeSnapshot, 'dry-run refresh must not mutate DB');
-    const appliedRefresh = await runScheduleRefresh(db, { fromDate: refreshFrom, days: 2, apply: true });
+    await assert.rejects(
+      runScheduleRefresh(db, { fromDate: refreshFrom, days: 2, apply: true }),
+      /--confirm/,
+      'runScheduleRefresh apply without confirm must reject',
+    );
+    const appliedRefresh = await runScheduleRefresh(db, { fromDate: refreshFrom, days: 2, apply: true, confirm: true });
     assert.equal(appliedRefresh.insertedShowtimes, dryRefresh.insertedShowtimes);
     assert.equal(await countOf('showtimes'), 105 + appliedRefresh.insertedShowtimes);
+
+    // 4b. Admin unpairs a couple seat in a B-12 room -> seedCatalog rerun and controlled upgrade NEVER restore edited pairing
+    const targetCoupleSeat = await db('seats')
+      .where({ room_id: B12_ROOMS[0].id, seat_type: 'couple' })
+      .whereNotNull('couple_pair_id')
+      .first();
+    assert.ok(targetCoupleSeat);
+    const partnerId = targetCoupleSeat.couple_pair_id;
+    await db('seats').whereIn('id', [targetCoupleSeat.id, partnerId]).update({ couple_pair_id: null });
+    const afterSeatEditSnapshot = await snapshotTables(db);
+    await seedCatalog(db);
+    assert.equal(await snapshotTables(db), afterSeatEditSnapshot, 'seedCatalog rerun must not restore unpaired couple seats');
+    await runControlledUpgrade(db, { apply: true, confirm: true });
+    assert.equal(await snapshotTables(db), afterSeatEditSnapshot, 'runControlledUpgrade must not restore unpaired couple seats');
+    // Restore original pair so downstream seat-map checks observe valid couple pairs
+    await db('seats').where({ id: targetCoupleSeat.id }).update({ couple_pair_id: partnerId });
+    await db('seats').where({ id: partnerId }).update({ couple_pair_id: targetCoupleSeat.id });
 
     // 5. Real Core HTTP API checks (catalog, filters, search, showtimes draft exclusion, seat map, combos)
     const jwtSecret = randomBytes(32).toString('hex');
@@ -257,6 +279,22 @@ test('B-12: fresh PG17 seed, integrity invariants, 2x idempotent rerun snapshot,
       });
       assert.equal(provRerun.createdUsers, 0);
       assert.equal(provRerun.existingUsers, 6);
+
+      // Existing account with unexpected extra cinema scope must fail closed without adding assignments
+      const staffSgSpec = DEMO_ACCOUNTS_SPEC.find((a) => a.key === 'staff_sg');
+      await db('staff_assignments').insert({
+        user_id: staffSgSpec.id,
+        cinema_id: hnCinemaId,
+        role: 'staff',
+      });
+      await assert.rejects(
+        provisionDemoAccounts(db, {
+          passwords: ephemeralPasswords,
+          hashSettings: { pepper: passwordPepper, read: 'dual', write: 'bcrypt' },
+        }),
+        /cinema scope/i,
+      );
+      await db('staff_assignments').where({ user_id: staffSgSpec.id, cinema_id: hnCinemaId }).del();
 
       // Login as manager_sg (assigned SG + TD) and attempt to edit price on HN showtime -> 403 FORBIDDEN_CINEMA_SCOPE
       const mgrSgSpec = DEMO_ACCOUNTS_SPEC.find((a) => a.key === 'manager_sg');

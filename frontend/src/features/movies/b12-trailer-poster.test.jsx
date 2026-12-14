@@ -8,7 +8,8 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient } from '@tanstack/react-query';
 import { AppProviders } from '../../app/AppProviders.jsx';
 import { MoviePoster } from './MoviePoster.jsx';
-import { MovieDetailPage, extractYouTubeEmbedUrl } from './MovieDetailPage.jsx';
+import { MovieDetailPage, extractYouTubeEmbedUrl, isDemoShowcaseVideo } from './MovieDetailPage.jsx';
+import { MovieCard } from './MovieCard.jsx';
 import { AdminMoviesPage } from '../admin/AdminMoviesPage.jsx';
 
 afterEach(() => {
@@ -51,7 +52,10 @@ describe('B-12 self-authored posters & safe YouTube trailer embed', () => {
     expect(screen.getByText('Mai')).toBeTruthy();
   });
 
-  it('renders youtube-nocookie iframe + fallback link in MovieDetailPage modal for valid YouTube trailers', async () => {
+  it('renders youtube-nocookie iframe with explicit demo-video label for CC-BY showcase videos vs official trailer label for custom trailers', async () => {
+    expect(isDemoShowcaseVideo('https://www.youtube.com/watch?v=YE7VzlLtp-4')).toBe(true);
+    expect(isDemoShowcaseVideo('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(false);
+
     const id = '11111111-1111-4111-8111-111111111111';
     vi.stubGlobal('fetch', vi.fn(async (url) => {
       const target = String(url);
@@ -85,10 +89,29 @@ describe('B-12 self-authored posters & safe YouTube trailer embed', () => {
       </AppProviders>,
     );
 
-    await user.click(await screen.findByRole('button', { name: /Xem Trailer Chính Thức/i }));
-    const iframe = await screen.findByTitle('Trailer: Bình Minh Trên Phố Cảng');
+    await user.click(await screen.findByRole('button', { name: /Xem Video Minh Họa/i }));
+    const iframe = await screen.findByTitle('Video minh họa: Bình Minh Trên Phố Cảng');
     expect(iframe.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/YE7VzlLtp-4');
+    expect(screen.getByText(/không phải trailer phát hành chính thức/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'https://www.youtube.com/watch?v=YE7VzlLtp-4' })).toBeTruthy();
+
+    cleanup();
+    render(
+      <MemoryRouter>
+        <MovieCard
+          movie={{
+            id,
+            title: 'Thành Phố Ánh Sáng 2099',
+            status: 'coming_soon',
+            rating: 'T16',
+            format: 'IMAX',
+            posterUrl: '/posters/b12-movie-16.svg',
+            trailerUrl: 'https://www.youtube.com/watch?v=UXqq0ZvbOnk',
+          }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('link', { name: /Video Minh Họa/i })).toBeTruthy();
   });
 
   it('allows AdminMoviesPage to edit and validate a seeded movie with relative /posters/b12-movie-01.svg posterUrl', async () => {

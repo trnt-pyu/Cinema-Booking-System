@@ -3,8 +3,11 @@
 // Zero direct SQL writes across Payment/Notification ownership; zero secrets/tokens logged.
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { DEMO_ACCOUNTS_SPEC } from './b12-provision-demo-accounts.mjs';
@@ -22,6 +25,51 @@ const CINEMA_BY_CODE = Object.fromEntries(B12_CINEMAS.map((c) => [c.code, c.id])
 const MANAGER_SG_CINEMAS = new Set([CINEMA_BY_CODE.SG, CINEMA_BY_CODE.TD]);
 const MANAGER_HN_CINEMAS = new Set([CINEMA_BY_CODE.HN]);
 const MANUAL_TICKET_CODE_RE = new RegExp(`\\b${['ctm', 'v1'].join('_')}_[0-9a-f]{32}\\b`);
+
+export function buildRunTagGuestIdentity(runTag, itemKey) {
+  const tagMarker = createHash('sha256')
+    .update(String(runTag || 'b12-demo-v1'), 'utf8')
+    .digest('hex')
+    .slice(0, 8);
+  const queryToken = `B12-${tagMarker}-${itemKey}`;
+  return {
+    tagMarker,
+    queryToken,
+    email: `guest-b12-${tagMarker}-${itemKey}@cinenova-demo.example.invalid`,
+    fullName: `Khách Demo ${queryToken}`,
+  };
+}
+
+function defaultStateFilePath(coreBaseUrl, runTag) {
+  if (process.env.B12_DEMO_TX_STATE_FILE) {
+    return process.env.B12_DEMO_TX_STATE_FILE;
+  }
+  const key = createHash('sha256').update(`${coreBaseUrl}|${runTag}`, 'utf8').digest('hex').slice(0, 12);
+  return join(tmpdir(), `b12-tx-checkpoint-${key}.json`);
+}
+
+function loadTxCheckpoint(statePath, runTag) {
+  try {
+    if (!statePath || !existsSync(statePath)) return { runTag, items: {} };
+    const parsed = JSON.parse(readFileSync(statePath, 'utf8'));
+    if (parsed && parsed.runTag === runTag && parsed.items && typeof parsed.items === 'object') {
+      return parsed;
+    }
+  } catch {
+    // Ignore corrupt temp checkpoint and fall back to server-side idempotency lookup
+  }
+  return { runTag, items: {} };
+}
+
+function saveTxCheckpoint(statePath, state) {
+  if (!statePath) return;
+  try {
+    mkdirSync(dirname(statePath), { recursive: true });
+    writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8');
+  } catch {
+    // Non-fatal in read-only scratch contexts
+  }
+}
 
 export function extractManualTicketCodeFromText(text) {
   if (typeof text !== 'string') return null;
@@ -270,15 +318,31 @@ async function fetchReportPair(coreBaseUrl, token) {
   return { revenue: revenueRes.body?.data, occupancy: occupancyRes.body?.data };
 }
 
-async function listAllAdminBookings(coreBaseUrl, adminToken, cinemaId) {
+export async function listAllOnSaleShowtimes(coreBaseUrl) {
   const rows = [];
-  for (let page = 1; page <= 10; page += 1) {
+  for (let page = 1; ; page += 1) {
+    const res = await apiJson(`${coreBaseUrl}/api/v1/showtimes?status=on_sale&page=${page}&limit=100`);
+    assert.equal(res.status, 200, 'Failed to list on_sale showtimes');
+    const batch = res.body?.data || [];
+    rows.push(...batch);
+    const totalPages = Number(res.body?.pagination?.totalPages);
+    if (!res.body?.pagination || !Number.isFinite(totalPages) || page >= totalPages || batch.length === 0) {
+      break;
+    }
+  }
+  return rows;
+}
+
+async function listAllAdminBookings(coreBaseUrl, adminToken, { cinemaId = null, query = null } = {}) {
+  const rows = [];
+  for (let page = 1; ; page += 1) {
     const qs = new URLSearchParams({
       limit: '100',
       page: String(page),
       sortBy: 'createdAt',
       sortOrder: 'desc',
       ...(cinemaId ? { cinemaId } : {}),
+      ...(query ? { query } : {}),
     });
     const res = await apiJson(`${coreBaseUrl}/api/v1/admin/bookings?${qs.toString()}`, {
       headers: { Authorization: `Bearer ${adminToken}` },
@@ -287,21 +351,73 @@ async function listAllAdminBookings(coreBaseUrl, adminToken, cinemaId) {
     const batch = res.body?.data || [];
     rows.push(...batch);
     const totalPages = Number(res.body?.pagination?.totalPages || 1);
-    if (page >= totalPages || batch.length === 0) break;
+    if (!res.body?.pagination || page >= totalPages || batch.length === 0) break;
   }
   return rows;
 }
 
-async function findExistingBookingForRetry(coreBaseUrl, adminToken, item, targetLabels) {
-  const bookings = await listAllAdminBookings(coreBaseUrl, adminToken, item.showtime.cinemaId);
-  const expectedType = item.actor === 'customer' ? 'registered' : 'guest';
+async function listAllCustomerBookings(coreBaseUrl, customerToken) {
+  const rows = [];
+  for (let page = 1; ; page += 1) {
+    const qs = new URLSearchParams({ limit: '100', page: String(page) });
+    const res = await apiJson(`${coreBaseUrl}/api/v1/bookings/me?${qs.toString()}`, {
+      headers: { Authorization: `Bearer ${customerToken}` },
+    });
+    assert.equal(res.status, 200, 'Failed to list customer bookings');
+    const batch = res.body?.data || [];
+    rows.push(...batch);
+    const totalPages = Number(res.body?.pagination?.totalPages || 1);
+    if (!res.body?.pagination || page >= totalPages || batch.length === 0) break;
+  }
+  return rows;
+}
+
+export async function findExistingBookingForRetry({
+  coreBaseUrl,
+  adminToken,
+  customerToken,
+  runTag,
+  item,
+  targetLabels,
+  expectedComboName = null,
+}) {
   const expectedKey = [...targetLabels].sort().join(',');
+
+  if (item.actor === 'guest') {
+    const guest = buildRunTagGuestIdentity(runTag, item.key);
+    const bookings = await listAllAdminBookings(coreBaseUrl, adminToken, {
+      cinemaId: item.showtime.cinemaId,
+      query: guest.queryToken,
+    });
+    return bookings.find((b) => {
+      if (b.showtime?.showtimeId !== item.showtime.id) return false;
+      if (b.customer?.type !== 'guest' || b.customer?.displayName !== guest.fullName) return false;
+      const labels = (b.seats || []).map((s) => s.label).sort().join(',');
+      if (labels !== expectedKey) return false;
+      if (expectedComboName) {
+        return (b.items || []).some((it) => it.name === expectedComboName);
+      }
+      return (b.items || []).length === 0;
+    }) || null;
+  }
+
+  // Customer retry: scope strictly to authenticated customer's own booking history, never other accounts
+  const bookings = await listAllCustomerBookings(coreBaseUrl, customerToken);
+  const expectedStatuses = item.outcome === 'failed'
+    ? new Set(['cancelled'])
+    : item.postAction === 'cancel'
+      ? new Set(['confirmed', 'cancelled'])
+      : new Set(['confirmed']);
 
   return bookings.find((b) => {
     if (b.showtime?.showtimeId !== item.showtime.id) return false;
-    if (b.customer?.type !== expectedType) return false;
+    if (!expectedStatuses.has(b.status)) return false;
     const labels = (b.seats || []).map((s) => s.label).sort().join(',');
-    return labels === expectedKey;
+    if (labels !== expectedKey) return false;
+    if (expectedComboName) {
+      return (b.items || []).some((it) => it.name === expectedComboName);
+    }
+    return (b.items || []).length === 0;
   }) || null;
 }
 
@@ -342,7 +458,9 @@ function createScopedMetrics() {
 
 export async function runDemoTransactions(config) {
   const { coreBaseUrl, paymentBaseUrl, mailpitBaseUrl = null, frontendOrigin, passwords } = config;
-  const runTag = process.env.B12_DEMO_TX_RUN_TAG || 'b12-demo-v1';
+  const runTag = config.runTag || process.env.B12_DEMO_TX_RUN_TAG || 'b12-demo-v1';
+  const statePath = config.stateFilePath === false ? null : (config.stateFilePath || defaultStateFilePath(coreBaseUrl, runTag));
+  const checkpoint = loadTxCheckpoint(statePath, runTag);
 
   const tokens = {
     admin: await loginRole(coreBaseUrl, frontendOrigin, 'admin', passwords.get('admin')),
@@ -353,10 +471,9 @@ export async function runDemoTransactions(config) {
     customer: await loginRole(coreBaseUrl, frontendOrigin, 'customer', passwords.get('customer')),
   };
 
-  const showtimesRes = await apiJson(`${coreBaseUrl}/api/v1/showtimes?status=on_sale`);
-  assert.equal(showtimesRes.status, 200, 'Failed to list on_sale showtimes');
+  const allOnSaleShowtimes = await listAllOnSaleShowtimes(coreBaseUrl);
   const nowMs = Date.now();
-  const futureShowtimes = (showtimesRes.body?.data || [])
+  const futureShowtimes = allOnSaleShowtimes
     .filter((s) => Date.parse(s.startsAt) > nowMs)
     .sort((a, b) => String(a.startsAt).localeCompare(String(b.startsAt)) || String(a.id).localeCompare(String(b.id)));
 
@@ -425,32 +542,41 @@ export async function runDemoTransactions(config) {
     assert.equal(seatsRes.status, 200, `Failed to read seat map for ${item.key}`);
     const showtimeSeats = seatsRes.body?.data || [];
     const seatsById = new Map(showtimeSeats.map((s) => [s.seatId, s]));
+    const bookingIdempotencyKey = deterministicUuid('b12-tx-booking', `${runTag}:${item.key}`);
+    const paymentIdempotencyKey = deterministicUuid('b12-tx-payment', `${runTag}:${item.key}`);
+    const expectedCombo = item.comboIdx !== null ? activeProducts[item.comboIdx] : null;
+    const savedCheckpoint = checkpoint.items[item.key]?.idempotencyKey === bookingIdempotencyKey
+      ? checkpoint.items[item.key]
+      : null;
 
-    // Deterministic slot selection allows safe idempotent retry under the same B12_DEMO_TX_RUN_TAG
-    let seatIds = selectDemoSeatsForShowtime(showtimeSeats, item.seatType, {
-      slotIndex: item.seatSlot,
-      requireAvailable: false,
-    });
+    // Deterministic slot selection (or exact checkpointed seatIds bound to this runTag + idempotencyKey)
+    let seatIds = savedCheckpoint?.seatIds?.length
+      ? savedCheckpoint.seatIds
+      : selectDemoSeatsForShowtime(showtimeSeats, item.seatType, {
+        slotIndex: item.seatSlot,
+        requireAvailable: false,
+      });
     assert.ok(seatIds.length > 0, `No priced seats for ${item.key}`);
 
     const buildBookingRequest = (chosenSeatIds) => {
       const headers = {
         'Content-Type': 'application/json',
-        'Idempotency-Key': deterministicUuid('b12-tx-booking', `${runTag}:${item.key}`),
+        'Idempotency-Key': bookingIdempotencyKey,
       };
       const payload = {
         showtimeId: item.showtime.id,
         seatIds: chosenSeatIds,
-        combos: item.comboIdx !== null && activeProducts[item.comboIdx]
-          ? [{ productId: activeProducts[item.comboIdx].productId || activeProducts[item.comboIdx].id, quantity: 1 }]
+        combos: expectedCombo
+          ? [{ productId: expectedCombo.productId || expectedCombo.id, quantity: 1 }]
           : [],
       };
       if (item.actor === 'customer') {
         headers.Authorization = `Bearer ${tokens.customer}`;
       } else {
+        const guest = buildRunTagGuestIdentity(runTag, item.key);
         payload.guestInfo = {
-          fullName: 'Khách Demo Tổng Hợp',
-          email: `guest-${item.key}@cinenova-demo.example.invalid`,
+          fullName: guest.fullName,
+          email: guest.email,
           phone: '0901234567',
         };
       }
@@ -479,22 +605,28 @@ export async function runDemoTransactions(config) {
       });
     }
 
-    // If an interrupted runTag created a pending hold on a fallback seat (because deterministic slot was already sold),
-    // replay with the matching held seat(s) so Core returns the exact existing pending booking without duplicating.
+    // Exact fingerprint probe when an earlier interrupted run with this same runTag + idempotencyKey
+    // fell back to non-default seat(s) (which may still be held OR already sold). Core's replayIdempotentHold
+    // returns IDEMPOTENCY_CONFLICT for every wrong seat and 200/BOOKING_NOT_PENDING ONLY for the exact bound seat(s).
     if (created.status === 409 && created.body?.error?.code === 'IDEMPOTENCY_CONFLICT') {
-      const heldOnly = showtimeSeats.filter((s) => s.status === 'held');
-      const heldCandidate = selectDemoSeatsForShowtime(heldOnly, item.seatType, {
-        slotIndex: 0,
-        requireAvailable: false,
-      });
-      if (heldCandidate.length > 0) {
-        seatIds = heldCandidate;
-        ({ headers: bookingHeaders, payload: bookingPayload } = buildBookingRequest(seatIds));
-        created = await apiJsonWithRateLimitRetry(`${coreBaseUrl}/api/v1/bookings`, {
+      const probePool = showtimeSeats.filter((s) => s.status === 'held' || s.status === 'sold');
+      for (let slot = 0; slot < probePool.length; slot += 1) {
+        const candidateSeats = selectDemoSeatsForShowtime(probePool, item.seatType, {
+          slotIndex: slot,
+          requireAvailable: false,
+        });
+        if (!candidateSeats.length) break;
+        ({ headers: bookingHeaders, payload: bookingPayload } = buildBookingRequest(candidateSeats));
+        const probeRes = await apiJsonWithRateLimitRetry(`${coreBaseUrl}/api/v1/bookings`, {
           method: 'POST',
           headers: bookingHeaders,
           body: JSON.stringify(bookingPayload),
         });
+        if (probeRes.status !== 409 || probeRes.body?.error?.code !== 'IDEMPOTENCY_CONFLICT') {
+          seatIds = candidateSeats;
+          created = probeRes;
+          break;
+        }
       }
     }
 
@@ -505,9 +637,37 @@ export async function runDemoTransactions(config) {
     // Retry safety: same B12_DEMO_TX_RUN_TAG already finalized this booking
     if (created.status === 409 && created.body?.error?.code === 'BOOKING_NOT_PENDING') {
       counts.reusedOnRetry += 1;
-      const targetLabels = seatIds.map((id) => seatLabel(seatsById.get(id)));
-      const existing = await findExistingBookingForRetry(coreBaseUrl, tokens.admin, item, targetLabels);
-      assert.ok(existing, `Could not locate previously finalized booking for ${item.key} on retry`);
+      let existing = null;
+      if (savedCheckpoint?.referenceCode) {
+        if (item.actor === 'customer') {
+          const detail = await apiJson(
+            `${coreBaseUrl}/api/v1/bookings/${encodeURIComponent(savedCheckpoint.referenceCode)}`,
+            { headers: { Authorization: `Bearer ${tokens.customer}` } },
+          );
+          if (detail.status === 200 && detail.body?.data?.bookingId === savedCheckpoint.bookingId) {
+            existing = detail.body.data;
+          }
+        } else {
+          const rows = await listAllAdminBookings(coreBaseUrl, tokens.admin, {
+            cinemaId: item.showtime.cinemaId,
+            query: savedCheckpoint.referenceCode,
+          });
+          existing = rows.find((b) => b.bookingId === savedCheckpoint.bookingId) || null;
+        }
+      }
+      if (!existing) {
+        const targetLabels = seatIds.map((id) => seatLabel(seatsById.get(id)));
+        existing = await findExistingBookingForRetry({
+          coreBaseUrl,
+          adminToken: tokens.admin,
+          customerToken: tokens.customer,
+          runTag,
+          item,
+          targetLabels,
+          expectedComboName: expectedCombo?.name || null,
+        });
+      }
+      assert.ok(existing, `Could not locate previously finalized booking bound to ${runTag}:${item.key} on retry`);
 
       const existingAmount = Number(existing.totalAmountVnd || 0);
       const existingSeats = Number(existing.seatCount || seatIds.length);
@@ -579,9 +739,22 @@ export async function runDemoTransactions(config) {
     const totalAmountVnd = Number(booking.totalAmountVnd || 0);
     const seatCount = Number(booking.seatCount || seatIds.length);
 
+    checkpoint.items[item.key] = {
+      idempotencyKey: bookingIdempotencyKey,
+      paymentIdempotencyKey,
+      bookingId,
+      referenceCode,
+      showtimeId: item.showtime.id,
+      seatIds,
+      totalAmountVnd,
+      seatCount,
+      actor: item.actor,
+    };
+    saveTxCheckpoint(statePath, checkpoint);
+
     const paymentHeaders = {
       'Content-Type': 'application/json',
-      'Idempotency-Key': deterministicUuid('b12-tx-payment', `${runTag}:${item.key}`),
+      'Idempotency-Key': paymentIdempotencyKey,
     };
     if (item.actor === 'customer') {
       paymentHeaders.Authorization = `Bearer ${tokens.customer}`;

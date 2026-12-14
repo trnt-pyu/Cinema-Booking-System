@@ -1,7 +1,8 @@
 // B-12 (#168) opt-in out-of-Git demo account provisioning CLI.
 // Strictly separated from public catalog seeding (catalog-seeds.cjs).
-// Reuses A-16 createPasswordHasher (bcrypt-hmac-sha384$v1$ + legacy scrypt) and never commits
-// or logs passwords, hashes, peppers, JWTs, or database credentials.
+// Verifies actual PG DB identity, validates existing account ID/role/email_verified/cinema scope
+// before inserting assignments, reuses A-16 createPasswordHasher (bcrypt-hmac-sha384$v1$ + scrypt),
+// and never commits or logs passwords, hashes, peppers, JWTs, or database credentials.
 
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,12 +17,14 @@ const {
   deterministicUuid,
   safeCliError,
   formatSafeCliError,
+  verifyActualDbIdentity,
 } = require('../db/b12-dataset.cjs');
 
 export { formatSafeCliError };
 
 const CINEMA_BY_CODE = Object.fromEntries(B12_CINEMAS.map((c) => [c.code, c.id]));
 const PASSWORD_POLICY_RE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{10,128}$/;
+const PLACEHOLDER_PEPPER_RE = /^replace-with/i;
 
 export const DEMO_ACCOUNTS_SPEC = Object.freeze([
   Object.freeze({
@@ -115,6 +118,9 @@ export function validateProvisioningEnv(env = process.env) {
     read: env.AUTH_PASSWORD_HASH_READ,
     write: env.AUTH_PASSWORD_HASH_WRITE,
   };
+  if (hashSettings.pepper && PLACEHOLDER_PEPPER_RE.test(hashSettings.pepper)) {
+    throw safeCliError('AUTH_PASSWORD_PEPPER must not use an example placeholder value');
+  }
   if (
     hashSettings.pepper
     && [env.AUTH_JWT_SECRET, env.AUTH_VERIFICATION_PEPPER, env.TICKET_LOOKUP_SECRET].includes(hashSettings.pepper)
@@ -138,10 +144,15 @@ export function validateProvisioningEnv(env = process.env) {
     passwords.set(spec.key, rawPassword);
   }
 
-  return { connection: url.href, passwords, hashSettings };
+  return {
+    connection: url.href,
+    expectedDbName: decodeURIComponent(url.pathname.slice(1)),
+    passwords,
+    hashSettings,
+  };
 }
 
-export async function provisionDemoAccounts(db, { passwords, hashSettings }) {
+export async function provisionDemoAccounts(db, { passwords, hashSettings, expectedDbName = null }) {
   if (typeof db?.transaction !== 'function') {
     throw safeCliError('Demo account provisioning requires a Knex database instance with transaction support');
   }
@@ -163,37 +174,84 @@ export async function provisionDemoAccounts(db, { passwords, hashSettings }) {
   }
 
   return db.transaction(async (trx) => {
+    await verifyActualDbIdentity(trx, {
+      expectedDbName,
+      forbiddenRoles: ['d12_payment_runtime', 'd12_notification_runtime'],
+      allowedDbNames: ['cinema_dev', 'cinema_test'],
+      requireUserProvisionWrite: true,
+    });
+
+    // Verify all target B-12 cinemas exist in DB before assigning staff/managers
+    const requiredCinemaIds = [...new Set(DEMO_ACCOUNTS_SPEC.flatMap((s) => s.cinemaIds))];
+    if (requiredCinemaIds.length > 0) {
+      const existingCinemas = await trx('cinemas').whereIn('id', requiredCinemaIds).select('id');
+      const foundIds = new Set(existingCinemas.map((c) => c.id));
+      if (requiredCinemaIds.some((id) => !foundIds.has(id))) {
+        throw safeCliError('Required B-12 cinemas are missing; run catalog seed before demo account provisioning');
+      }
+    }
+
     let createdUsers = 0;
     let existingUsers = 0;
     let createdAssignments = 0;
     let existingAssignments = 0;
 
     for (const spec of DEMO_ACCOUNTS_SPEC) {
-      const inserted = await trx('users')
-        .insert({
-          id: spec.id,
-          email: spec.email,
-          password_hash: hashedByKey.get(spec.key),
-          role: spec.role,
-          email_verified: true,
-        })
-        .onConflict('email')
-        .ignore()
-        .returning('id');
+      const matchedUsers = await trx('users')
+        .where({ email: spec.email })
+        .orWhere({ id: spec.id })
+        .forUpdate()
+        .select('id', 'email', 'role', 'email_verified');
 
-      if (inserted.length > 0) createdUsers += 1;
-      else existingUsers += 1;
+      if (matchedUsers.length > 1) {
+        throw safeCliError(`Existing demo account identity conflict for role "${spec.key}"`);
+      }
+
+      const existing = matchedUsers[0] || null;
+      if (existing) {
+        if (existing.id !== spec.id) {
+          throw safeCliError(`Existing demo account ID mismatch for role "${spec.key}"`);
+        }
+        if (existing.email !== spec.email) {
+          throw safeCliError(`Existing demo account email mismatch for role "${spec.key}"`);
+        }
+        if (existing.role !== spec.role) {
+          throw safeCliError(`Existing demo account role mismatch for "${spec.key}"`);
+        }
+        if (existing.email_verified !== true) {
+          throw safeCliError(`Existing demo account "${spec.key}" is not email_verified`);
+        }
+
+        const currentAssignments = await trx('staff_assignments')
+          .where({ user_id: existing.id })
+          .forUpdate()
+          .select('cinema_id', 'role');
+        const allowedCinemas = new Set(spec.cinemaIds);
+        for (const assignment of currentAssignments) {
+          if (assignment.role !== spec.role || !allowedCinemas.has(assignment.cinema_id)) {
+            throw safeCliError(`Existing demo account cinema scope mismatch for "${spec.key}"`);
+          }
+        }
+        existingUsers += 1;
+      } else {
+        await trx('users')
+          .insert({
+            id: spec.id,
+            email: spec.email,
+            password_hash: hashedByKey.get(spec.key),
+            role: spec.role,
+            email_verified: true,
+          })
+          .onConflict('email')
+          .ignore();
+        createdUsers += 1;
+      }
 
       if (spec.cinemaIds.length > 0) {
-        // Look up actual user id if email already existed (never fail if user was pre-created)
-        const userId = inserted[0]?.id
-          || (await trx('users').where({ email: spec.email }).select('id').first())?.id
-          || spec.id;
-
         for (const cinemaId of spec.cinemaIds) {
           const assigned = await trx('staff_assignments')
             .insert({
-              user_id: userId,
+              user_id: spec.id,
               cinema_id: cinemaId,
               role: spec.role,
             })

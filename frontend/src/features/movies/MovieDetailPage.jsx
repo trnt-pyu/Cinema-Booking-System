@@ -6,32 +6,9 @@ import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx
 import { MoviePoster } from './MoviePoster.jsx';
 import { formatVnd, formatVietnamTime } from '../../lib/format.js';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { extractYouTubeEmbedUrl, isDemoShowcaseVideo } from './movie-media.js';
 
-const YOUTUBE_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
-
-export function extractYouTubeEmbedUrl(rawUrl) {
-  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
-  let parsed;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== 'https:') return null;
-  const host = parsed.hostname.toLowerCase();
-  let videoId = null;
-  if (host === 'www.youtube.com' || host === 'youtube.com' || host === 'm.youtube.com') {
-    if (parsed.pathname === '/watch') {
-      videoId = parsed.searchParams.get('v');
-    } else if (parsed.pathname.startsWith('/embed/')) {
-      videoId = parsed.pathname.slice('/embed/'.length).split('/')[0];
-    }
-  } else if (host === 'youtu.be') {
-    videoId = parsed.pathname.slice(1).split('/')[0];
-  }
-  if (!videoId || !YOUTUBE_ID_PATTERN.test(videoId) || /^demo_/i.test(videoId)) return null;
-  return `https://www.youtube-nocookie.com/embed/${videoId}`;
-}
+export { extractYouTubeEmbedUrl, isDemoShowcaseVideo };
 
 function getVietnamHour(iso) {
   const date = new Date(iso);
@@ -226,7 +203,7 @@ export function MovieDetailPage() {
                 <svg className="w-4 h-4 text-rose-600" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M8 5v14l11-7z" />
                 </svg>
-                Xem Trailer Chính Thức
+                {isDemoShowcaseVideo(movie.trailerUrl) ? 'Xem Video Minh Họa' : 'Xem Trailer Chính Thức'}
               </button>
             )}
           </div>
@@ -444,44 +421,55 @@ export function MovieDetailPage() {
         )}
       </section>
 
-      {/* Trailer Modal */}
-      <Dialog
-        open={showTrailer}
-        onClose={() => setShowTrailer(false)}
-        className="max-w-3xl bg-slate-900 border-slate-800 text-white p-4 pr-12"
-      >
-        <DialogHeader className="pb-3 border-b border-slate-800 mb-3">
-          <DialogTitle className="text-sm font-bold text-white break-words leading-snug">Trailer: {movie.title}</DialogTitle>
-          <DialogDescription className="text-xs text-slate-300">
-            Xem liên kết trailer chính thức của bộ phim.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="aspect-video w-full bg-black rounded-lg overflow-hidden flex items-center justify-center">
-          {extractYouTubeEmbedUrl(movie.trailerUrl) ? (
-            <iframe
-              src={extractYouTubeEmbedUrl(movie.trailerUrl)}
-              title={`Trailer: ${movie.title}`}
-              className="w-full h-full border-0"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-            />
-          ) : (
-            <p className="text-xs text-slate-400 text-center p-6">
-              🎬 Trình phát trailer cho <strong>{movie.title}</strong>.<br />
-              Đường dẫn liên kết: <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">{movie.trailerUrl}</a>
-            </p>
-          )}
-        </div>
-        {extractYouTubeEmbedUrl(movie.trailerUrl) && (
-          <p className="mt-2.5 text-xs text-slate-300 text-center break-all">
-            Mở trực tiếp trên YouTube nếu trình phát bị chặn:{' '}
-            <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">
-              {movie.trailerUrl}
-            </a>
-          </p>
-        )}
-      </Dialog>
+      {/* Trailer / Demo Video Modal */}
+      {(() => {
+        const embedUrl = extractYouTubeEmbedUrl(movie.trailerUrl);
+        const demoShowcase = isDemoShowcaseVideo(movie.trailerUrl);
+        const modalTitle = demoShowcase ? `Video minh họa: ${movie.title}` : `Trailer: ${movie.title}`;
+        return (
+          <Dialog
+            open={showTrailer}
+            onClose={() => setShowTrailer(false)}
+            className="max-w-3xl bg-slate-900 border-slate-800 text-white p-4 pr-12"
+          >
+            <DialogHeader className="pb-3 border-b border-slate-800 mb-3">
+              <DialogTitle className="text-sm font-bold text-white break-words leading-snug">{modalTitle}</DialogTitle>
+              <DialogDescription className="text-xs text-slate-300">
+                {demoShowcase
+                  ? 'Video minh họa mã nguồn mở (Blender CC-BY) dùng cho demo học thuật, không phải trailer phát hành chính thức.'
+                  : 'Xem liên kết trailer chính thức của bộ phim.'}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="aspect-video w-full bg-black rounded-lg overflow-hidden flex items-center justify-center">
+              {embedUrl ? (
+                <iframe
+                  src={embedUrl}
+                  title={modalTitle}
+                  className="w-full h-full border-0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              ) : (
+                <p className="text-xs text-slate-400 text-center p-6">
+                  🎬 Trình phát trailer cho <strong>{movie.title}</strong>.<br />
+                  Đường dẫn liên kết: <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">{movie.trailerUrl}</a>
+                </p>
+              )}
+            </div>
+            {embedUrl && (
+              <p className="mt-2.5 text-xs text-slate-300 text-center break-all">
+                {demoShowcase
+                  ? 'Video minh họa (CC-BY) — không phải trailer chính thức. Mở trên YouTube nếu trình phát bị chặn: '
+                  : 'Mở trực tiếp trên YouTube nếu trình phát bị chặn: '}
+                <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">
+                  {movie.trailerUrl}
+                </a>
+              </p>
+            )}
+          </Dialog>
+        );
+      })()}
     </div>
   );
 }

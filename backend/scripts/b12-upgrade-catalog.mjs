@@ -1,7 +1,7 @@
 // B-12 (#168) controlled staging / existing-DB catalog upgrade CLI.
 // Default mode is --dry-run (read-only inventory report). Applying requires --apply --confirm.
-// Upgrades ONLY unmodified legacy v1 seed-owned media fields (matched by exact v1 fingerprint),
-// preserves all Admin-edited rows and business data (bookings/payments/tickets), and inserts missing B-12 v2 entities.
+// Verifies actual PG DB identity, acquires room/movie row locks, uses CAS updates to protect concurrent
+// Admin edits, never restores edited/unpaired seats, and reports room-overlap conflicts cleanly.
 
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -20,10 +20,13 @@ const {
   B12_COMBOS,
   buildScheduleOccurrences,
   filterNonOverlappingOccurrences,
+  formatVietnamIsoFromMs,
   isValidDateString,
   resolveVietnamToday,
   safeCliError,
   formatSafeCliError,
+  validateMaintenanceCliGuard,
+  verifyActualDbIdentity,
 } = require('../db/b12-dataset.cjs');
 
 export { formatSafeCliError };
@@ -93,28 +96,7 @@ export function planLegacyMovieUpgrades(existingRows = []) {
 }
 
 export function validateUpgradeGuard(env = process.env, { apply = false, confirm = false } = {}) {
-  if (env.D12_RUNTIME_ROLE !== undefined || env.D11_RUNTIME_ROLE !== undefined) {
-    throw safeCliError('Controlled catalog upgrade must not run under a restricted runtime role');
-  }
-  if (apply && !confirm) {
-    throw safeCliError('Applying controlled upgrade requires explicit --confirm');
-  }
-  if (env.NODE_ENV === 'production' && env.B12_ALLOW_CONTROLLED_UPGRADE !== '1') {
-    throw safeCliError('Production/staging upgrade requires explicit B12_ALLOW_CONTROLLED_UPGRADE=1 operator approval');
-  }
-  if (!env.DATABASE_URL) {
-    throw safeCliError('Explicit DATABASE_URL required for controlled catalog upgrade');
-  }
-  let parsed;
-  try {
-    parsed = new URL(env.DATABASE_URL);
-  } catch {
-    throw safeCliError('Invalid DATABASE_URL');
-  }
-  if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) {
-    throw safeCliError('DATABASE_URL must use postgres:// or postgresql://');
-  }
-  return parsed.href;
+  return validateMaintenanceCliGuard(env, { apply, confirm, operation: 'catalog upgrade' });
 }
 
 async function insertChunkedIgnore(trx, table, rows, conflictColumns) {
@@ -126,16 +108,15 @@ async function insertChunkedIgnore(trx, table, rows, conflictColumns) {
   }
 }
 
-async function resolveUpgradeReferenceDate(conn, explicitDate) {
+async function resolveUpgradeReferenceDate(conn, explicitDate, sortedRoomIds) {
   if (explicitDate) {
     if (!isValidDateString(explicitDate)) {
       throw safeCliError(`Invalid referenceDate: ${explicitDate}`);
     }
     return { referenceDate: explicitDate, skipSchedule: false };
   }
-  const roomIds = B12_ROOMS.map((r) => r.id);
   const existing = await conn('showtimes')
-    .whereIn('room_id', roomIds)
+    .whereIn('room_id', sortedRoomIds)
     .first('id');
   if (existing) {
     return { referenceDate: null, skipSchedule: true };
@@ -143,7 +124,16 @@ async function resolveUpgradeReferenceDate(conn, explicitDate) {
   return { referenceDate: resolveVietnamToday(), skipSchedule: false };
 }
 
-export async function runControlledUpgrade(db, { apply = false, confirm = false, referenceDate } = {}) {
+function mergeSkippedAdminModified(baseSkipped, extraSkippedMap) {
+  const byId = new Map(baseSkipped.map((entry) => [entry.id, new Set(entry.fields)]));
+  for (const [id, fields] of extraSkippedMap.entries()) {
+    if (!byId.has(id)) byId.set(id, new Set());
+    for (const f of fields) byId.get(id).add(f);
+  }
+  return [...byId.entries()].map(([id, set]) => ({ id, fields: [...set] }));
+}
+
+export async function runControlledUpgrade(db, { apply = false, confirm = false, referenceDate, expectedDbName = null } = {}) {
   if (apply && !confirm) {
     throw safeCliError('Applying controlled upgrade requires explicit --confirm');
   }
@@ -152,81 +142,24 @@ export async function runControlledUpgrade(db, { apply = false, confirm = false,
   }
 
   const execute = async (conn) => {
-    const legacyIds = LEGACY_UPGRADED_MOVIES.map((m) => m.id);
-    const existingLegacy = await conn('movies')
-      .whereIn('id', legacyIds)
-      .select('id', 'poster_url', 'trailer_url');
+    await verifyActualDbIdentity(conn, {
+      expectedDbName,
+      requireCatalogWrite: Boolean(apply),
+    });
+
+    const sortedLegacyIds = LEGACY_UPGRADED_MOVIES.map((m) => m.id).sort();
+    let legacyQuery = conn('movies')
+      .whereIn('id', sortedLegacyIds)
+      .orderBy('id', 'asc');
+    if (apply) legacyQuery = legacyQuery.forUpdate();
+    const existingLegacy = await legacyQuery.select('id', 'poster_url', 'trailer_url');
     const legacyPlan = planLegacyMovieUpgrades(existingLegacy);
 
     const newMovieIds = B12_NEW_MOVIES.map((m) => m.id);
-    const existingNewMovies = new Set(
-      (await conn('movies').whereIn('id', newMovieIds).select('id')).map((r) => r.id),
-    );
-    const existingCinemas = new Set(
-      (await conn('cinemas').whereIn('id', B12_CINEMAS.map((c) => c.id)).select('id')).map((r) => r.id),
-    );
-    const existingRooms = new Set(
-      (await conn('rooms').whereIn('id', B12_ROOMS.map((r) => r.id)).select('id')).map((r) => r.id),
-    );
-    const existingSeats = new Set(
-      (await conn('seats').whereIn('id', B12_SEATS.map((s) => s.id)).select('id')).map((r) => r.id),
-    );
-    const existingCombos = new Set(
-      (await conn('products').whereIn('id', B12_COMBOS.map((p) => p.id)).select('id')).map((r) => r.id),
-    );
+    const sortedRoomIds = B12_ROOMS.map((r) => r.id).sort();
 
-    const { referenceDate: resolvedDate, skipSchedule } = await resolveUpgradeReferenceDate(conn, referenceDate);
-    let showtimesToInsert = [];
-    let pricesToInsert = [];
-    let conflicts = [];
-
-    if (!skipSchedule) {
-      const { showtimes: candidates, prices: candidatePrices } = buildScheduleOccurrences({
-        referenceDate: resolvedDate,
-        days: 10,
-        includeHistoricalAndDraft: true,
-      });
-      const roomIds = B12_ROOMS.map((r) => r.id);
-      const existingRoomShowtimes = await conn('showtimes')
-        .whereIn('room_id', roomIds)
-        .whereNot('status', 'cancelled')
-        .select('id', 'room_id', 'starts_at', 'ends_at', 'cleaning_buffer_minutes');
-
-      const filtered = filterNonOverlappingOccurrences(candidates, existingRoomShowtimes);
-      showtimesToInsert = filtered.toInsert;
-      conflicts = filtered.overlaps;
-
-      const insertIdSet = new Set(showtimesToInsert.map((s) => s.id));
-      pricesToInsert = candidatePrices.filter((p) => insertIdSet.has(p.showtime_id));
-    }
-
-    const seatsByRoom = new Map();
-    for (const seat of B12_SEATS) {
-      if (!seatsByRoom.has(seat.room_id)) seatsByRoom.set(seat.room_id, []);
-      seatsByRoom.get(seat.room_id).push(seat.id);
-    }
-
-    const showtimeSeatsToInsert = [];
-    for (const st of showtimesToInsert) {
-      for (const seatId of seatsByRoom.get(st.room_id) || []) {
-        showtimeSeatsToInsert.push({ showtime_id: st.id, seat_id: seatId, status: 'available' });
-      }
-    }
-
-    const inserted = {
-      legacyMovies: legacyPlan.missing.length,
-      newMovies: newMovieIds.length - existingNewMovies.size,
-      cinemas: B12_CINEMAS.length - existingCinemas.size,
-      rooms: B12_ROOMS.length - existingRooms.size,
-      seats: B12_SEATS.length - existingSeats.size,
-      combos: B12_COMBOS.length - existingCombos.size,
-      showtimes: showtimesToInsert.length,
-      prices: pricesToInsert.length,
-      showtimeSeats: showtimeSeatsToInsert.length,
-    };
-
+    // Insert cinemas & rooms first on apply so room rows exist to lock deterministically
     if (apply) {
-      // 1. Insert any missing legacy movies & patch ONLY exact-match unmodified v1 media fields
       if (legacyPlan.missing.length > 0) {
         const missingSet = new Set(legacyPlan.missing);
         await insertChunkedIgnore(
@@ -236,13 +169,6 @@ export async function runControlledUpgrade(db, { apply = false, confirm = false,
           'id',
         );
       }
-      for (const item of legacyPlan.toUpdate) {
-        await conn('movies')
-          .where({ id: item.id })
-          .update({ ...item.patch, updated_at: conn.fn.now() });
-      }
-
-      // 2. Insert missing B-12 v2 entities non-destructively
       await insertChunkedIgnore(conn, 'movies', B12_NEW_MOVIES.map(toMovieRow), 'id');
       await insertChunkedIgnore(
         conn,
@@ -256,25 +182,55 @@ export async function runControlledUpgrade(db, { apply = false, confirm = false,
         B12_ROOMS.map((r) => ({ id: r.id, cinema_id: r.cinema_id, name: r.name })),
         'id',
       );
-      await insertChunkedIgnore(
-        conn,
-        'seats',
-        B12_SEATS.map((s) => ({
-          id: s.id,
-          room_id: s.room_id,
-          row_label: s.row_label,
-          seat_number: s.seat_number,
-          seat_type: s.seat_type,
-          couple_pair_id: null,
-        })),
-        'id',
-      );
-      for (const seat of B12_SEATS) {
-        if (seat.couple_pair_id) {
-          await conn('seats')
-            .where({ id: seat.id, seat_type: 'couple' })
-            .whereNull('couple_pair_id')
-            .update({ couple_pair_id: seat.couple_pair_id });
+      await conn('rooms')
+        .whereIn('id', sortedRoomIds)
+        .orderBy('id', 'asc')
+        .forUpdate()
+        .select('id');
+    }
+
+    const existingNewMovies = new Set(
+      (await conn('movies').whereIn('id', newMovieIds).select('id')).map((r) => r.id),
+    );
+    const existingCinemas = new Set(
+      (await conn('cinemas').whereIn('id', B12_CINEMAS.map((c) => c.id)).select('id')).map((r) => r.id),
+    );
+    const existingRooms = new Set(
+      (await conn('rooms').whereIn('id', sortedRoomIds).select('id')).map((r) => r.id),
+    );
+    const roomsWithSeats = new Set(
+      (await conn('seats').whereIn('room_id', sortedRoomIds).distinct('room_id').select('room_id'))
+        .map((r) => r.room_id),
+    );
+    // Only seed rooms that currently have 0 seats so edited/unpaired room layouts are never restored
+    const seatsToInsert = B12_SEATS.filter((s) => !roomsWithSeats.has(s.room_id));
+
+    const existingCombos = new Set(
+      (await conn('products').whereIn('id', B12_COMBOS.map((p) => p.id)).select('id')).map((r) => r.id),
+    );
+
+    if (apply) {
+      if (seatsToInsert.length > 0) {
+        await insertChunkedIgnore(
+          conn,
+          'seats',
+          seatsToInsert.map((s) => ({
+            id: s.id,
+            room_id: s.room_id,
+            row_label: s.row_label,
+            seat_number: s.seat_number,
+            seat_type: s.seat_type,
+            couple_pair_id: null,
+          })),
+          'id',
+        );
+        for (const seat of seatsToInsert) {
+          if (seat.couple_pair_id) {
+            await conn('seats')
+              .where({ id: seat.id, seat_type: 'couple' })
+              .whereNull('couple_pair_id')
+              .update({ couple_pair_id: seat.couple_pair_id });
+          }
         }
       }
       await insertChunkedIgnore(
@@ -290,6 +246,123 @@ export async function runControlledUpgrade(db, { apply = false, confirm = false,
         })),
         'id',
       );
+    }
+
+    // Read actual DB movie metadata & actual DB seats per room for schedule validation
+    const dbMoviesRows = await conn('movies')
+      .whereIn('id', [...sortedLegacyIds, ...newMovieIds])
+      .select('id', 'duration_minutes', 'status', 'format');
+    const dbMovieMap = new Map(dbMoviesRows.map((m) => [m.id, m]));
+    for (const fallback of [...LEGACY_UPGRADED_MOVIES, ...B12_NEW_MOVIES]) {
+      if (!dbMovieMap.has(fallback.id)) {
+        dbMovieMap.set(fallback.id, {
+          id: fallback.id,
+          duration_minutes: fallback.duration_minutes,
+          status: fallback.status,
+          format: fallback.format,
+        });
+      }
+    }
+
+    const dbSeatsRows = await conn('seats').whereIn('room_id', sortedRoomIds).select('id', 'room_id');
+    const seatsByRoom = new Map();
+    for (const seat of dbSeatsRows) {
+      if (!seatsByRoom.has(seat.room_id)) seatsByRoom.set(seat.room_id, []);
+      seatsByRoom.get(seat.room_id).push(seat.id);
+    }
+    if (!apply) {
+      for (const seat of seatsToInsert) {
+        if (!seatsByRoom.has(seat.room_id)) seatsByRoom.set(seat.room_id, []);
+        seatsByRoom.get(seat.room_id).push(seat.id);
+      }
+    }
+
+    const { referenceDate: resolvedDate, skipSchedule } = await resolveUpgradeReferenceDate(
+      conn,
+      referenceDate,
+      sortedRoomIds,
+    );
+    let showtimesToInsert = [];
+    let pricesToInsert = [];
+    let conflicts = [];
+
+    if (!skipSchedule) {
+      const { showtimes: rawCandidates, prices: candidatePrices } = buildScheduleOccurrences({
+        referenceDate: resolvedDate,
+        days: 10,
+        includeHistoricalAndDraft: true,
+      });
+
+      const adjustedCandidates = [];
+      for (const cand of rawCandidates) {
+        const movie = dbMovieMap.get(cand.movie_id);
+        if (!movie) continue;
+        if (cand.status === 'on_sale' && movie.status !== 'now_showing') continue;
+        if (cand.status === 'draft' && movie.status !== 'coming_soon') continue;
+        const startMs = Date.parse(cand.starts_at);
+        adjustedCandidates.push({
+          ...cand,
+          ends_at: formatVietnamIsoFromMs(startMs + Number(movie.duration_minutes) * 60_000),
+        });
+      }
+
+      const existingRoomShowtimes = await conn('showtimes')
+        .whereIn('room_id', sortedRoomIds)
+        .whereNot('status', 'cancelled')
+        .select('id', 'room_id', 'starts_at', 'ends_at', 'cleaning_buffer_minutes');
+
+      const filtered = filterNonOverlappingOccurrences(adjustedCandidates, existingRoomShowtimes);
+      showtimesToInsert = filtered.toInsert;
+      conflicts = filtered.overlaps;
+
+      const insertIdSet = new Set(showtimesToInsert.map((s) => s.id));
+      pricesToInsert = candidatePrices.filter((p) => insertIdSet.has(p.showtime_id));
+    }
+
+    const showtimeSeatsToInsert = [];
+    for (const st of showtimesToInsert) {
+      for (const seatId of seatsByRoom.get(st.room_id) || []) {
+        showtimeSeatsToInsert.push({ showtime_id: st.id, seat_id: seatId, status: 'available' });
+      }
+    }
+
+    const inserted = {
+      legacyMovies: legacyPlan.missing.length,
+      newMovies: apply ? 0 : (newMovieIds.length - existingNewMovies.size),
+      cinemas: apply ? 0 : (B12_CINEMAS.length - existingCinemas.size),
+      rooms: apply ? 0 : (B12_ROOMS.length - existingRooms.size),
+      seats: seatsToInsert.length,
+      combos: B12_COMBOS.length - existingCombos.size,
+      showtimes: showtimesToInsert.length,
+      prices: pricesToInsert.length,
+      showtimeSeats: showtimeSeatsToInsert.length,
+    };
+
+    let actualUpdated = legacyPlan.toUpdate.map((u) => ({ id: u.id, fields: Object.keys(u.patch) }));
+    const casSkippedMap = new Map();
+
+    if (apply) {
+      // Compare-and-swap per field against exact v1 fingerprint so concurrent Admin edits are never overwritten
+      actualUpdated = [];
+      for (const item of legacyPlan.toUpdate) {
+        const appliedFields = [];
+        const v1 = LEGACY_V1_MOVIE_FINGERPRINTS[item.id];
+        for (const [field, nextValue] of Object.entries(item.patch)) {
+          const updatedCount = await conn('movies')
+            .where({ id: item.id, [field]: v1[field] })
+            .update({ [field]: nextValue, updated_at: conn.fn.now() });
+          if (Number(updatedCount) > 0) {
+            appliedFields.push(field);
+          } else {
+            if (!casSkippedMap.has(item.id)) casSkippedMap.set(item.id, []);
+            casSkippedMap.get(item.id).push(field);
+          }
+        }
+        if (appliedFields.length > 0) {
+          actualUpdated.push({ id: item.id, fields: appliedFields });
+        }
+      }
+
       if (showtimesToInsert.length > 0) {
         await insertChunkedIgnore(conn, 'showtimes', showtimesToInsert, 'id');
         await insertChunkedIgnore(conn, 'prices', pricesToInsert, ['showtime_id', 'seat_type']);
@@ -302,8 +375,8 @@ export async function runControlledUpgrade(db, { apply = false, confirm = false,
       mode: apply ? 'apply' : 'dry-run',
       referenceDate: resolvedDate,
       inserted,
-      updatedLegacyMovies: legacyPlan.toUpdate.map((u) => ({ id: u.id, fields: Object.keys(u.patch) })),
-      skippedAdminModified: legacyPlan.skippedAdminModified,
+      updatedLegacyMovies: actualUpdated,
+      skippedAdminModified: mergeSkippedAdminModified(legacyPlan.skippedAdminModified, casSkippedMap),
       skippedAlreadyCurrent: legacyPlan.skippedAlreadyCurrent,
       conflicts,
     };
@@ -334,9 +407,9 @@ async function main() {
   let db;
   try {
     const opts = parseCliArgs(process.argv);
-    const connection = validateUpgradeGuard(process.env, opts);
+    const { connection, expectedDbName } = validateUpgradeGuard(process.env, opts);
     db = knex({ client: 'pg', connection, pool: { min: 0, max: 2 } });
-    const report = await runControlledUpgrade(db, opts);
+    const report = await runControlledUpgrade(db, { ...opts, expectedDbName });
     console.log(JSON.stringify(report, null, 2));
   } catch (error) {
     console.error(`B-12 controlled upgrade rejected: ${formatSafeCliError(error)}`);

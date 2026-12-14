@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx';
 import { MoviePoster } from './MoviePoster.jsx';
+import { isDemoShowcaseVideo } from './movie-media.js';
 
 export function MovieCard({ movie }) {
   if (!movie) return null;
@@ -93,7 +94,7 @@ export function MovieCard({ movie }) {
               to={`/movies/${movie.id}`}
               className="flex-1 text-center py-2 px-3 rounded-lg bg-purple-50 text-purple-700 text-xs font-semibold border border-purple-200 hover:bg-purple-100 transition"
             >
-              Xem Trailer
+              {isDemoShowcaseVideo(movie.trailerUrl) ? 'Video Minh Họa' : 'Xem Trailer'}
             </Link>
           )}
         </div>

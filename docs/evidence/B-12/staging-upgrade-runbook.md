@@ -6,7 +6,7 @@
 
 1. Deploy the B-12 build image first so `frontend/dist/posters/b12-movie-01.svg`..`24.svg` are present in `./staging/public/posters/`.
 2. Take a full PostgreSQL logical/snapshot backup (`pg_dump` or managed provider point-in-time snapshot) **before** running `--apply`.
-3. Run from a one-off maintenance shell using the **migrator/maintenance DB identity** (never a restricted `d12_core_runtime` / `d12_payment_runtime` / `d12_notification_runtime` login — `b12-upgrade-catalog.mjs` refuses restricted roles).
+3. Run from a one-off maintenance shell using the **migrator/maintenance DB identity** (both `b12-upgrade-catalog.mjs` and `b12-refresh-schedule.mjs` verify actual PostgreSQL `current_database()`, `current_user`, `session_user`, and required table privileges, refusing restricted `d12_*_runtime` roles).
 4. Verify migrations are up to date (`node staging/db-maintenance.mjs verify`).
 
 ## 2. Step 1 — Dry-Run Inventory (Read-Only, Zero DB Writes)
@@ -36,15 +36,15 @@ Behavior:
 
 ## 4. Step 3 — Controlled Future Schedule Refresh (Periodic Demo Prep)
 
-Whenever the demo window ages and new future `on_sale` showtimes are needed without shifting existing bookings:
+Whenever the demo window ages and new future `on_sale` showtimes are needed without shifting existing bookings (rejects `--from` before today `Asia/Ho_Chi_Minh`, filters out any slot `<= now`, acquires `rooms` `FOR UPDATE` locks, validates active `movies`/`rooms`/`seats` in DB, and requires `--apply --confirm` + `B12_ALLOW_CONTROLLED_UPGRADE=1` / `B12_ALLOW_SCHEDULE_REFRESH=1` in `NODE_ENV=production`):
 
 ```bash
 # Preview non-overlapping future occurrences
 cd /app/backend
-node scripts/b12-refresh-schedule.mjs --from=2026-12-24 --days=14 --dry-run
+B12_ALLOW_CONTROLLED_UPGRADE=1 node scripts/b12-refresh-schedule.mjs --from=2026-12-24 --days=14 --dry-run
 
 # Apply non-overlapping future occurrences + prices + showtime_seats
-node scripts/b12-refresh-schedule.mjs --from=2026-12-24 --days=14 --apply
+B12_ALLOW_CONTROLLED_UPGRADE=1 node scripts/b12-refresh-schedule.mjs --from=2026-12-24 --days=14 --apply --confirm
 ```
 
 ## 5. Step 4 — Post-Upgrade Verification & Rollback

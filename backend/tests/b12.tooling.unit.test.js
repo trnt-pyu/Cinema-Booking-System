@@ -11,6 +11,7 @@ import {
 import {
   filterNonOverlappingOccurrences,
   validateRefreshOptions,
+  validateRefreshGuard,
   runScheduleRefresh,
 } from '../scripts/b12-refresh-schedule.mjs';
 import {
@@ -24,6 +25,9 @@ import {
   selectDemoSeatsForShowtime,
   extractManualTicketCodeFromText,
   reconcileReportSnapshots,
+  listAllOnSaleShowtimes,
+  buildRunTagGuestIdentity,
+  findExistingBookingForRetry,
 } from '../scripts/b12-seed-demo-transactions.mjs';
 import { createPasswordHasher, BCRYPT_HASH_PREFIX } from '../src/modules/auth/password.js';
 
@@ -134,6 +138,8 @@ describe('B-12 controlled staging catalog upgrade', () => {
         whereIn(col, vals) { if (col === 'id') onlyIds = vals; return chain; },
         whereNot() { return chain; },
         andWhere() { return chain; },
+        distinct() { return chain; },
+        orderBy() { return chain; },
         select() {
           if (table === 'showtimes' && onlyIds === null) return Promise.resolve([adminOverlapRow]);
           return Promise.resolve([]);
@@ -143,7 +149,15 @@ describe('B-12 controlled staging catalog upgrade', () => {
       return chain;
     };
     const mockDb = Object.assign((table) => makeBuilder(table), {
-      raw: (sql) => sql,
+      raw: async () => ({
+        rows: [{
+          db_name: 'cinema_staging',
+          current_role: 'd12_migrator',
+          session_role: 'd12_migrator',
+          can_write_movies: true,
+          can_write_showtimes: true,
+        }],
+      }),
       transaction: async (fn) => fn(mockDb),
     });
 
@@ -155,14 +169,97 @@ describe('B-12 controlled staging catalog upgrade', () => {
     });
     expect(report.inserted.showtimes).toBe(sample.showtimes.length - report.conflicts.length);
   });
+
+  it('verifies actual PG DB identity and rejects restricted runtime roles even when D12_RUNTIME_ROLE env is unset', async () => {
+    const mockDb = Object.assign(() => ({
+      whereIn() { return this; },
+      select() { return Promise.resolve([]); },
+      first() { return Promise.resolve(null); },
+    }), {
+      raw: async () => ({
+        rows: [{
+          db_name: 'cinema_dev',
+          current_role: 'd12_core_runtime',
+          session_role: 'd12_core_runtime',
+          can_write_movies: true,
+          can_write_showtimes: true,
+        }],
+      }),
+      transaction: async (fn) => fn(mockDb),
+    });
+
+    await expect(
+      runControlledUpgrade(mockDb, { apply: false, expectedDbName: 'cinema_dev' }),
+    ).rejects.toThrow(/restricted runtime/i);
+  });
+
+  it('protects concurrent Admin edits via FOR UPDATE + CAS where-clause and reports skippedAdminModified on race loss', async () => {
+    const m1 = LEGACY_UPGRADED_MOVIES[0];
+    const v1 = LEGACY_V1_MOVIE_FINGERPRINTS[m1.id];
+    let lockedMovies = false;
+    let lockedRooms = false;
+
+    const makeChain = (table) => {
+      let whereClause = {};
+      const chain = {
+        where(cond) { whereClause = { ...whereClause, ...cond }; return chain; },
+        whereIn() { return chain; },
+        whereNot() { return chain; },
+        whereNull() { return chain; },
+        andWhere() { return chain; },
+        distinct() { return chain; },
+        orderBy() { return chain; },
+        forUpdate() {
+          if (table === 'movies') lockedMovies = true;
+          if (table === 'rooms') lockedRooms = true;
+          return chain;
+        },
+        select() {
+          if (table === 'movies') {
+            return Promise.resolve([{ id: m1.id, poster_url: v1.poster_url, trailer_url: v1.trailer_url }]);
+          }
+          if (table === 'rooms') return Promise.resolve([]);
+          return Promise.resolve([]);
+        },
+        first() { return Promise.resolve(table === 'showtimes' ? { id: 'skip' } : null); },
+        insert() { return { onConflict() { return { ignore: async () => [] }; } }; },
+        // Simulate concurrent Admin modifying poster_url right before CAS update, while trailer_url succeeds
+        update() {
+          if (table === 'movies' && whereClause.poster_url === v1.poster_url) return Promise.resolve(0);
+          return Promise.resolve(1);
+        },
+      };
+      return chain;
+    };
+    const mockDb = Object.assign((t) => makeChain(t), {
+      fn: { now: () => new Date() },
+      raw: async () => ({
+        rows: [{
+          db_name: 'cinema_staging',
+          current_role: 'd12_migrator',
+          session_role: 'd12_migrator',
+          can_write_movies: true,
+          can_write_showtimes: true,
+        }],
+      }),
+      transaction: async (fn) => fn(mockDb),
+    });
+
+    const report = await runControlledUpgrade(mockDb, { apply: true, confirm: true, expectedDbName: 'cinema_staging' });
+    expect(lockedMovies).toBe(true);
+    expect(lockedRooms).toBe(true);
+    expect(report.updatedLegacyMovies).toEqual([{ id: m1.id, fields: ['trailer_url'] }]);
+    expect(report.skippedAdminModified).toEqual([{ id: m1.id, fields: ['poster_url'] }]);
+  });
 });
 
 describe('B-12 controlled schedule refresh', () => {
   it('validates fromDate and days bounds strictly', () => {
-    expect(validateRefreshOptions({ fromDate: '2026-12-20', days: 7 })).toEqual({
+    expect(validateRefreshOptions({ fromDate: '2026-12-20', days: 7 })).toMatchObject({
       fromDate: '2026-12-20',
       days: 7,
       apply: false,
+      confirm: false,
     });
     expect(() => validateRefreshOptions({ fromDate: '2026-02-30', days: 7 })).toThrow();
     expect(() => validateRefreshOptions({ fromDate: '2026-12-20', days: 0 })).toThrow();
@@ -221,7 +318,7 @@ describe('B-12 controlled schedule refresh', () => {
   });
 
   it('starts schedule refresh inclusively on --from date and queries live DB seats for showtime_seats', async () => {
-    const { B12_ROOMS, buildScheduleOccurrences } = require('../db/b12-dataset.cjs');
+    const { ALL_B12_QUALITY_MOVIES, B12_ROOMS, buildScheduleOccurrences } = require('../db/b12-dataset.cjs');
     const inclusive = buildScheduleOccurrences({
       referenceDate: '2026-12-24',
       days: 3,
@@ -232,25 +329,131 @@ describe('B-12 controlled schedule refresh', () => {
     expect(dates).toEqual(['2026-12-24', '2026-12-25', '2026-12-26']);
 
     const liveRoomSeats = B12_ROOMS.map((r, idx) => ({ id: `live-seat-${idx}`, room_id: r.id }));
+    const liveMovies = ALL_B12_QUALITY_MOVIES.map((m) => ({
+      id: m.id,
+      duration_minutes: m.duration_minutes,
+      status: m.status,
+      format: m.format,
+    }));
+    const liveRooms = B12_ROOMS.map((r) => ({ id: r.id, cinema_id: r.cinema_id, name: r.name }));
     const queriedTables = [];
     const mockDb = Object.assign((table) => {
       queriedTables.push(table);
       const chain = {
         whereIn() { return chain; },
         whereNot() { return chain; },
+        orderBy() { return chain; },
         select() {
+          if (table === 'movies') return Promise.resolve(liveMovies);
+          if (table === 'rooms') return Promise.resolve(liveRooms);
           if (table === 'seats') return Promise.resolve(liveRoomSeats);
           return Promise.resolve([]);
         },
       };
       return chain;
-    }, { transaction: async (fn) => fn(mockDb) });
+    }, {
+      raw: async () => ({
+        rows: [{
+          db_name: 'cinema_dev',
+          current_role: 'd12_migrator',
+          session_role: 'd12_migrator',
+          can_write_movies: true,
+          can_write_showtimes: true,
+        }],
+      }),
+      transaction: async (fn) => fn(mockDb),
+    });
 
-    const report = await runScheduleRefresh(mockDb, { fromDate: '2026-12-24', days: 3, apply: false });
+    const report = await runScheduleRefresh(mockDb, {
+      fromDate: '2026-12-24',
+      days: 3,
+      apply: false,
+      now: new Date('2026-12-23T12:00:00+07:00'),
+    });
     expect(queriedTables).toContain('seats');
     expect(report.insertedShowtimes).toBe(inclusive.showtimes.length);
     // 1 live seat per room -> exactly 1 showtime_seat per showtime (proves DB seats used instead of static 448 B12_SEATS)
     expect(report.insertedShowtimeSeats).toBe(inclusive.showtimes.length);
+  });
+
+  it('requires --confirm and operator approval for schedule refresh, rejects past --from, and filters past/inactive DB metadata', async () => {
+    expect(() => validateRefreshGuard({
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://migrator:pass@db:5432/cinema_staging',
+    }, { apply: true, confirm: true })).toThrow(/B12_ALLOW_CONTROLLED_UPGRADE|B12_ALLOW_SCHEDULE_REFRESH/);
+
+    expect(() => validateRefreshGuard({
+      NODE_ENV: 'development',
+      D12_RUNTIME_ROLE: 'd12_core_runtime',
+      DATABASE_URL: 'postgres://core:pass@db:5432/cinema_dev',
+    }, { apply: false, confirm: false })).toThrow(/restricted runtime role/i);
+
+    await expect(
+      runScheduleRefresh({}, { fromDate: '2026-12-24', days: 2, apply: true, confirm: false }),
+    ).rejects.toThrow(/--confirm/);
+
+    // Past --from date rejected against explicit now
+    await expect(
+      runScheduleRefresh({ transaction: async (fn) => fn({}) }, {
+        fromDate: '2026-12-10',
+        days: 2,
+        apply: false,
+        now: new Date('2026-12-14T13:00:00+07:00'),
+      }),
+    ).rejects.toThrow(/past/i);
+
+    // Same-day refresh at 13:00+07:00 skips morning (09:30/09:45) slots and skips movies marked ended in DB
+    const { ALL_B12_QUALITY_MOVIES, B12_ROOMS } = require('../db/b12-dataset.cjs');
+    const liveMovies = ALL_B12_QUALITY_MOVIES.map((m, idx) => ({
+      id: m.id,
+      duration_minutes: idx === 0 ? 155 : m.duration_minutes,
+      status: m.id === '22222222-2222-4222-8222-222222222222' ? 'ended' : m.status,
+      format: m.format,
+    }));
+    const liveRooms = B12_ROOMS.map((r) => ({ id: r.id, cinema_id: r.cinema_id, name: r.name }));
+    const liveRoomSeats = B12_ROOMS.map((r, idx) => ({ id: `live-seat-${idx}`, room_id: r.id }));
+    let lockedRooms = false;
+
+    const makeChain = (table) => {
+      const chain = {
+        whereIn() { return chain; },
+        whereNot() { return chain; },
+        orderBy() { return chain; },
+        forUpdate() { if (table === 'rooms') lockedRooms = true; return chain; },
+        select() {
+          if (table === 'movies') return Promise.resolve(liveMovies);
+          if (table === 'rooms') return Promise.resolve(liveRooms);
+          if (table === 'seats') return Promise.resolve(liveRoomSeats);
+          return Promise.resolve([]);
+        },
+        insert() { return { onConflict() { return { ignore: async () => [] }; } }; },
+      };
+      return chain;
+    };
+    const mockDb = Object.assign((t) => makeChain(t), {
+      raw: async () => ({
+        rows: [{
+          db_name: 'cinema_dev',
+          current_role: 'd12_migrator',
+          session_role: 'd12_migrator',
+          can_write_movies: true,
+          can_write_showtimes: true,
+        }],
+      }),
+      transaction: async (fn) => fn(mockDb),
+    });
+
+    const report = await runScheduleRefresh(mockDb, {
+      fromDate: '2026-12-14',
+      days: 1,
+      apply: true,
+      confirm: true,
+      now: new Date('2026-12-14T13:00:00+07:00'),
+    });
+    expect(lockedRooms).toBe(true);
+    expect(report.skippedPast).toBeGreaterThan(0);
+    expect(report.skippedInactiveOrMissingMovie).toBeGreaterThanOrEqual(1);
+    expect(report.insertedShowtimes).toBeGreaterThan(0);
   });
 });
 
@@ -294,7 +497,72 @@ describe('B-12 opt-in A-16 demo account provisioning', () => {
     expect(() => validateProvisioningEnv({ ...validEnv, B12_DEMO_ADMIN_PASSWORD: 'short' })).toThrow();
     expect(() => validateProvisioningEnv({ ...validEnv, AUTH_PASSWORD_HASH_READ: 'legacy', AUTH_PASSWORD_HASH_WRITE: 'bcrypt' })).toThrow();
     expect(() => validateProvisioningEnv({ ...validEnv, AUTH_PASSWORD_PEPPER: 'too-short' })).toThrow();
+    expect(() => validateProvisioningEnv({ ...validEnv, AUTH_PASSWORD_PEPPER: 'replace-with-local-pepper-32-bytes' })).toThrow();
   });
+
+  it('rejects existing demo account with mismatched role/id/unverified or out-of-scope cinema assignment', async () => {
+    const { B12_CINEMAS } = require('../db/b12-dataset.cjs');
+    const validated = validateProvisioningEnv(validEnv);
+    const mgrSg = DEMO_ACCOUNTS_SPEC.find((a) => a.key === 'manager_sg');
+    const foreignCinemaId = B12_CINEMAS.find((c) => !mgrSg.cinemaIds.includes(c.id)).id;
+
+    const makeMockDb = ({ existingRole = 'manager', existingId = mgrSg.id, extraCinema = false }) => {
+      const makeChain = (table) => {
+        const chain = {
+          where(cond) { chain._where = cond; return chain; },
+          orWhere() { return chain; },
+          whereIn() { return chain; },
+          forUpdate() { return chain; },
+          select() {
+            if (table === 'cinemas') return Promise.resolve(B12_CINEMAS.map((c) => ({ id: c.id })));
+            if (table === 'users') {
+              if (chain._where?.email === mgrSg.email) {
+                return Promise.resolve([{
+                  id: existingId,
+                  email: mgrSg.email,
+                  role: existingRole,
+                  email_verified: true,
+                }]);
+              }
+              return Promise.resolve([]);
+            }
+            if (table === 'staff_assignments') {
+              if (extraCinema) return Promise.resolve([{ cinema_id: foreignCinemaId, role: 'manager' }]);
+              return Promise.resolve([]);
+            }
+            return Promise.resolve([]);
+          },
+          insert(row) {
+            return {
+              onConflict() {
+                return {
+                  ignore() {
+                    return { returning: async () => [{ id: row.id || 'assign-1' }] };
+                  },
+                };
+              },
+            };
+          },
+        };
+        return chain;
+      };
+      const identityRow = {
+        db_name: 'cinema_dev',
+        current_role: 'd12_core_runtime',
+        session_role: 'd12_core_runtime',
+        can_write_users: true,
+        can_write_assignments: true,
+      };
+      return Object.assign((t) => makeChain(t), {
+        raw: async () => ({ rows: [identityRow] }),
+        transaction: async (fn) => fn(Object.assign((t) => makeChain(t), { raw: async () => ({ rows: [identityRow] }) })),
+      });
+    };
+
+    await expect(provisionDemoAccounts(makeMockDb({ existingRole: 'customer' }), validated)).rejects.toThrow(/role/i);
+    await expect(provisionDemoAccounts(makeMockDb({ existingId: '99999999-9999-4999-8999-999999999999' }), validated)).rejects.toThrow(/id/i);
+    await expect(provisionDemoAccounts(makeMockDb({ extraCinema: true }), validated)).rejects.toThrow(/scope|cinema/i);
+  }, 20000);
 
   it('sanitizes malformed password-file parse errors and unexpected DB/runtime errors without leaking secrets', () => {
     const dir = mkdtempSync(join(tmpdir(), 'b12-pw-test-'));
@@ -327,9 +595,18 @@ describe('B-12 opt-in A-16 demo account provisioning', () => {
   });
 
   it('hashes provisioned passwords via A-16 bcrypt-hmac-sha384$v1$ and never leaks secrets in summary', async () => {
+    const { B12_CINEMAS } = require('../db/b12-dataset.cjs');
     const insertedUsers = [];
     const insertedAssignments = [];
-    const mockTrx = (table) => ({
+    const makeTrx = (table) => ({
+      where() { return this; },
+      orWhere() { return this; },
+      whereIn() { return this; },
+      forUpdate() { return this; },
+      async select() {
+        if (table === 'cinemas') return B12_CINEMAS.map((c) => ({ id: c.id }));
+        return [];
+      },
       insert(row) {
         return {
           onConflict() {
@@ -343,6 +620,17 @@ describe('B-12 opt-in A-16 demo account provisioning', () => {
           },
         };
       },
+    });
+    const mockTrx = Object.assign((table) => makeTrx(table), {
+      raw: async () => ({
+        rows: [{
+          db_name: 'cinema_dev',
+          current_role: 'd12_core_runtime',
+          session_role: 'd12_core_runtime',
+          can_write_users: true,
+          can_write_assignments: true,
+        }],
+      }),
     });
     const mockDb = { transaction: async (fn) => fn(mockTrx) };
 
@@ -472,5 +760,88 @@ describe('B-12 isolated real-API transaction & report runner guards', () => {
     const sample = ['ctm', 'v1', 'a'.repeat(32)].join('_');
     expect(extractManualTicketCodeFromText(`Ma ve cua ban: ${sample} (dung tai quay)`)).toBe(sample);
     expect(extractManualTicketCodeFromText('No ticket credential here')).toBeNull();
+  });
+
+  it('paginates GET /api/v1/showtimes across all B-11 pages and handles unpaginated legacy responses', async () => {
+    const origFetch = globalThis.fetch;
+    const calls = [];
+    globalThis.fetch = async (url) => {
+      calls.push(String(url));
+      const parsed = new URL(String(url));
+      const page = Number(parsed.searchParams.get('page') || 1);
+      const data = page === 1
+        ? [{ id: 'st-1', startsAt: '2026-12-20T10:00:00+07:00' }]
+        : [{ id: 'st-2', startsAt: '2026-12-20T14:00:00+07:00' }];
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        text: async () => JSON.stringify({
+          data,
+          pagination: { page, limit: 100, total: 2, totalPages: 2 },
+        }),
+      };
+    };
+    try {
+      const all = await listAllOnSaleShowtimes('http://127.0.0.1:3000');
+      expect(all.map((s) => s.id)).toEqual(['st-1', 'st-2']);
+      expect(calls).toHaveLength(2);
+      expect(calls[0]).toContain('page=1');
+      expect(calls[1]).toContain('page=2');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it('binds guest retry lookup to runTag identity and avoids matching another runTag booking on the same showtime/seat', async () => {
+    const origFetch = globalThis.fetch;
+    const runA = buildRunTagGuestIdentity('run-A', 'tx04');
+    const runB = buildRunTagGuestIdentity('run-B', 'tx04');
+    expect(runA.email).not.toBe(runB.email);
+    expect(runA.fullName).not.toBe(runB.fullName);
+
+    globalThis.fetch = async (url) => {
+      expect(String(url)).toContain(encodeURIComponent(runB.tagMarker));
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        text: async () => JSON.stringify({
+          data: [
+            {
+              bookingId: 'bk-run-a',
+              referenceCode: 'BK-A',
+              showtime: { showtimeId: 'st-1' },
+              customer: { type: 'guest', displayName: runA.fullName },
+              seats: [{ label: 'A1' }],
+              items: [],
+            },
+            {
+              bookingId: 'bk-run-b',
+              referenceCode: 'BK-B',
+              showtime: { showtimeId: 'st-1' },
+              customer: { type: 'guest', displayName: runB.fullName },
+              seats: [{ label: 'A1' }],
+              items: [],
+            },
+          ],
+          pagination: { page: 1, limit: 100, total: 2, totalPages: 1 },
+        }),
+      };
+    };
+    try {
+      const matched = await findExistingBookingForRetry({
+        coreBaseUrl: 'http://127.0.0.1:3000',
+        adminToken: 'adm',
+        customerToken: 'cus',
+        runTag: 'run-B',
+        item: { key: 'tx04', actor: 'guest', showtime: { id: 'st-1', cinemaId: 'cin-1' }, comboIdx: null },
+        targetLabels: ['A1'],
+        expectedComboName: null,
+      });
+      expect(matched?.bookingId).toBe('bk-run-b');
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

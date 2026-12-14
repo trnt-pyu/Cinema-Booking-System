@@ -8,6 +8,11 @@ const crypto = require('node:crypto');
 
 const DATASET_VERSION = '2026.12-b12.1';
 const CLEANING_BUFFER_MINUTES = 15;
+const RESTRICTED_RUNTIME_ROLES = Object.freeze([
+  'd12_core_runtime',
+  'd12_payment_runtime',
+  'd12_notification_runtime',
+]);
 
 function deterministicUuid(namespace, key) {
   const hash = crypto
@@ -55,11 +60,8 @@ function getDayOfWeek(dateStr) {
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay(); // 0=Sun, 6=Sat
 }
 
-function formatVietnamIso(dateStr, hhmm, addMinutes = 0) {
-  const [hour, minute] = hhmm.split(':').map(Number);
-  const startUtcMs = Date.parse(`${dateStr}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+07:00`);
-  const targetMs = startUtcMs + addMinutes * 60_000;
-  // Convert back to Asia/Ho_Chi_Minh wall-clock (+07:00 fixed offset, no DST)
+function formatVietnamIsoFromMs(targetMs) {
+  // Convert UTC epoch ms to Asia/Ho_Chi_Minh wall-clock (+07:00 fixed offset, no DST)
   const vnMs = targetMs + 7 * 60 * 60_000;
   const dt = new Date(vnMs);
   const y = String(dt.getUTCFullYear()).padStart(4, '0');
@@ -68,6 +70,12 @@ function formatVietnamIso(dateStr, hhmm, addMinutes = 0) {
   const h = String(dt.getUTCHours()).padStart(2, '0');
   const mi = String(dt.getUTCMinutes()).padStart(2, '0');
   return `${y}-${mo}-${d}T${h}:${mi}:00+07:00`;
+}
+
+function formatVietnamIso(dateStr, hhmm, addMinutes = 0) {
+  const [hour, minute] = hhmm.split(':').map(Number);
+  const startUtcMs = Date.parse(`${dateStr}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+07:00`);
+  return formatVietnamIsoFromMs(startUtcMs + addMinutes * 60_000);
 }
 
 // Exact v1 seed field values from upstream/main:backend/db/seeds/01_movie_catalog.cjs
@@ -704,6 +712,80 @@ function formatSafeCliError(error, fallback = 'Unexpected database or runtime er
   return `${fallback}${code}`;
 }
 
+function validateMaintenanceCliGuard(env = process.env, { apply = false, confirm = false, operation = 'catalog maintenance' } = {}) {
+  if (env.D12_RUNTIME_ROLE !== undefined || env.D11_RUNTIME_ROLE !== undefined) {
+    throw safeCliError(`Controlled ${operation} must not run under a restricted runtime role`);
+  }
+  if (apply && !confirm) {
+    throw safeCliError(`Applying controlled ${operation} requires explicit --confirm`);
+  }
+  if (env.NODE_ENV === 'production') {
+    const approved = env.B12_ALLOW_CONTROLLED_UPGRADE === '1'
+      || (operation === 'schedule refresh' && env.B12_ALLOW_SCHEDULE_REFRESH === '1');
+    if (!approved) {
+      throw safeCliError(
+        `Production/staging ${operation} requires explicit B12_ALLOW_CONTROLLED_UPGRADE=1 operator approval`,
+      );
+    }
+  }
+  if (!env.DATABASE_URL) {
+    throw safeCliError(`Explicit DATABASE_URL required for controlled ${operation}`);
+  }
+  let parsed;
+  try {
+    parsed = new URL(env.DATABASE_URL);
+  } catch {
+    throw safeCliError('Invalid DATABASE_URL');
+  }
+  if (!['postgres:', 'postgresql:'].includes(parsed.protocol) || parsed.pathname.length < 2) {
+    throw safeCliError('DATABASE_URL must use postgres:// or postgresql:// with a database name');
+  }
+  return {
+    connection: parsed.href,
+    expectedDbName: decodeURIComponent(parsed.pathname.slice(1)),
+  };
+}
+
+async function verifyActualDbIdentity(conn, {
+  expectedDbName = null,
+  forbiddenRoles = RESTRICTED_RUNTIME_ROLES,
+  allowedDbNames = null,
+  requireCatalogWrite = false,
+  requireUserProvisionWrite = false,
+} = {}) {
+  if (typeof conn?.raw !== 'function') {
+    throw safeCliError('Unable to verify actual PostgreSQL database identity');
+  }
+  const privilegeSql = requireUserProvisionWrite
+    ? ", has_table_privilege(current_user, 'users', 'SELECT, INSERT') AS can_write_users, has_table_privilege(current_user, 'staff_assignments', 'SELECT, INSERT') AS can_write_assignments"
+    : requireCatalogWrite
+      ? ", has_table_privilege(current_user, 'movies', 'SELECT, INSERT, UPDATE') AS can_write_movies, has_table_privilege(current_user, 'showtimes', 'SELECT, INSERT, UPDATE') AS can_write_showtimes"
+      : '';
+  const res = await conn.raw(
+    `SELECT current_database() AS db_name, current_user AS current_role, session_user AS session_role${privilegeSql}`,
+  );
+  const row = res?.rows?.[0];
+  if (!row || !row.db_name || !row.current_role) {
+    throw safeCliError('Unable to verify actual PostgreSQL database identity');
+  }
+  if (forbiddenRoles.includes(row.current_role) || forbiddenRoles.includes(row.session_role)) {
+    throw safeCliError('Operation refused under restricted runtime database role');
+  }
+  if (expectedDbName && row.db_name !== expectedDbName) {
+    throw safeCliError('Connected database name does not match configured target');
+  }
+  if (allowedDbNames && !allowedDbNames.includes(row.db_name)) {
+    throw safeCliError('Operation is restricted to local cinema_dev/cinema_test databases');
+  }
+  if (requireCatalogWrite && (!row.can_write_movies || !row.can_write_showtimes)) {
+    throw safeCliError('Connected database role lacks required catalog write privileges');
+  }
+  if (requireUserProvisionWrite && (!row.can_write_users || !row.can_write_assignments)) {
+    throw safeCliError('Connected database role lacks required account provisioning privileges');
+  }
+  return row;
+}
+
 function intervalsOverlap(aStartMs, aEndWithBufferMs, bStartMs, bEndWithBufferMs) {
   return aStartMs < bEndWithBufferMs && bStartMs < aEndWithBufferMs;
 }
@@ -887,9 +969,13 @@ module.exports = {
   isValidDateString,
   resolveVietnamToday,
   addDaysToDateString,
+  formatVietnamIsoFromMs,
   buildScheduleOccurrences,
   intervalsOverlap,
   filterNonOverlappingOccurrences,
   safeCliError,
   formatSafeCliError,
+  validateMaintenanceCliGuard,
+  verifyActualDbIdentity,
+  RESTRICTED_RUNTIME_ROLES,
 };
