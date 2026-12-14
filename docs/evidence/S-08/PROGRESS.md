@@ -55,3 +55,11 @@ CodeQL #70 đã outdated, #71 vẫn chỉ ra authenticate đứng trước bộ 
 - 6/6 workflow đạt tại ada4243, gồm [CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49327732972). npm audit --omit=dev không báo lỗ hổng trong frontend và backend.
 - A02/03 · Trang chủ theo tab phim, dẫn tới lịch chiếu hoặc chi tiết. Giữ danh sách gợi ý ngoài vùng thẻ, tăng tương phản. PASS trước commit với 526 bài frontend, lint, build, 136,88 KiB gzip, B11 64/64, Lighthouse desktop 100/100/100/92, CLS 0. Ảnh trang chủ công khai trong README.
 - Tiếp theo xác minh tín hiệu phát từ iframe theo từng phim, cập nhật manifest và kiểm tra lại các luồng Guest trên Compose QA. Giữ Draft #178.
+
+## Trailer và Guest · sau bdbec31ddedee8d08fa83db33e56d1e4767faa00
+
+- PASS 6/6 workflow [CI bdbec31](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49328444839). GitHub trả về cả hai thread CodeQL #70, #71 ở trạng thái outdated. Không tự resolve.
+- A01 · Compose 08dab06, đã bổ sung Guest thanh toán thành công cùng email, OTP tra cứu, OTP mới khi hủy, DB cancelled/refunded và user_id NULL. Kiểm tra API và DOM bằng Chrome profile riêng. Chi tiết trong [ma trận](README.md).
+- A03 · 24/24 decode ảnh, đúng iframe, HTTP 200, sự kiện phát, URL dự phòng và Escape khi focus ở nút trong dialog trên Compose 08dab06. Trong iframe Escape có thể bị YouTube giữ lại. Thêm nút đóng sau video và đường dẫn Mở trên YouTube. RTL kiểm tra Tab, Enter và gỡ iframe. 32/32 SHA-256 ảnh khớp [manifest](media.json).
+- PASS trước commit · 526 frontend, lint/build/budget 136,88 KiB, 1.317 backend 75,41% statements và 76,45% lines, D11 26+1, D06 1, OpenAPI drift/inventory/lint, 9 bài kiểm tra phân công và automation.
+- Đối chiếu HEAD với [Draft #178](https://github.com/trnt-pyu/Cinema-Booking-System/pull/178) và [Checks](https://github.com/trnt-pyu/Cinema-Booking-System/pull/178/checks) khi tiếp tục. SHA và CI của commit chứa checkpoint cập nhật trực tiếp trên PR. Chờ kết quả Linux PG và B11 sau chỉnh sửa. Các hạn chế A02/A03, review A/B, tích hợp #42 và #99 còn mở. Không tự chuyển Ready.

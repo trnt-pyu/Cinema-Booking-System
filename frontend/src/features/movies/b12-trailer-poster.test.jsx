@@ -93,7 +93,15 @@ describe('B-12 self-authored posters & safe YouTube trailer embed', () => {
     const iframe = await screen.findByTitle('Trailer: Dune: Part Two');
     expect(iframe.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/Way9Dexny3w');
     expect(screen.getByText(/Trailer được phát qua YouTube/i)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'https://www.youtube.com/watch?v=Way9Dexny3w' })).toBeTruthy();
+    const external = screen.getByRole('link', { name: 'Mở trên YouTube' });
+    expect(external.getAttribute('href')).toBe('https://www.youtube.com/watch?v=Way9Dexny3w');
+    expect(external.getAttribute('target')).toBe('_blank');
+    external.focus();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Đóng trailer' }));
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(iframe.isConnected).toBe(false);
 
     cleanup();
     render(

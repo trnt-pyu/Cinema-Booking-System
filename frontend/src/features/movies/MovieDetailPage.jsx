@@ -456,12 +456,16 @@ export function MovieDetailPage() {
               ) : <p>Trailer hiện không khả dụng.</p>}
             </div>
             {embedUrl && (
-              <p className="mt-2.5 text-xs text-slate-300 text-center break-all">
-                Nếu trình phát bị chặn, mở trực tiếp trên YouTube.
-                <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">
-                  {movie.trailerUrl}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <a href={movie.trailerUrl} target="_blank" rel="noreferrer"
+                  className="inline-flex min-h-11 items-center text-sky-300 underline underline-offset-4 focus-visible:outline-2">
+                  Mở trên YouTube
                 </a>
-              </p>
+                <button type="button" onClick={() => setShowTrailer(false)}
+                  className="min-h-11 rounded-lg bg-slate-700 px-4 font-semibold hover:bg-slate-600 focus-visible:outline-2">
+                  Đóng trailer
+                </button>
+              </div>
             )}
           </Dialog>
         );
