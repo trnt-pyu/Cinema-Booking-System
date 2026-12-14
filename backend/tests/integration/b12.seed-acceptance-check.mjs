@@ -1001,3 +1001,41 @@ test('B-12 Role D B12-05 + Role C 1-5: fail-closed customer retry, mid-run inter
     }
   });
 });
+
+
+test('S08: archived movies never receive new occurrences from refresh or controlled upgrade', async () => {
+  await withScratchSchema(async (db) => {
+    await seedCatalog(db);
+    const movieId = LEGACY_UPGRADED_MOVIES[0].id;
+    const existing = await db('showtimes').where({ movie_id: movieId }).orderBy('id');
+    assert.ok(existing.length > 0);
+    await db('movies').where({ id: movieId }).update({ archived_at: new Date() });
+    const before = await snapshotTables(db);
+    await seedCatalog(db);
+    assert.equal(await snapshotTables(db), before);
+
+    const fromDate = addDaysToDateString(resolveVietnamToday(), 20);
+    const dry = await runScheduleRefresh(db, { fromDate, days: 10 });
+    assert.ok(dry.skippedInactiveOrMissingMovie > 0);
+    assert.equal(await snapshotTables(db), before);
+    const applied = await runScheduleRefresh(db, { fromDate, days: 10, apply: true, confirm: true });
+    assert.equal(applied.insertedShowtimes, dry.plannedShowtimes);
+    assert.deepEqual(await db('showtimes').where({ movie_id: movieId }).orderBy('id'), existing);
+    const afterRefresh = await snapshotTables(db);
+    const repeat = await runScheduleRefresh(db, { fromDate, days: 10, apply: true, confirm: true });
+    assert.equal(repeat.insertedShowtimes, 0);
+    assert.equal(await snapshotTables(db), afterRefresh);
+
+    const referenceDate = addDaysToDateString(resolveVietnamToday(), 40);
+    const planned = await runControlledUpgrade(db, { referenceDate });
+    assert.ok(planned.skipped.ineligibleShowtimes > 0);
+    assert.equal(await snapshotTables(db), afterRefresh);
+    const upgraded = await runControlledUpgrade(db, { referenceDate, apply: true, confirm: true });
+    assert.equal(upgraded.inserted.showtimes, planned.planned.showtimes);
+    assert.deepEqual(await db('showtimes').where({ movie_id: movieId }).orderBy('id'), existing);
+    assert.ok((await db('movies').where({ id: movieId }).first()).archived_at);
+    const afterUpgrade = await snapshotTables(db);
+    await runControlledUpgrade(db, { referenceDate, apply: true, confirm: true });
+    assert.equal(await snapshotTables(db), afterUpgrade);
+  });
+});

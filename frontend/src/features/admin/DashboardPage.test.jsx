@@ -70,7 +70,7 @@ it('displays only future operational screenings and sorts by actual start time',
   open('manager', 'sg');
   const first = await screen.findByText('Trước');
   const second = screen.getByText('Sau');
-  expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(first.compareDocumentPosition(second) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByText('Lưu trữ còn vé')).toBeTruthy();
   expect(screen.getByText('Đã lưu trữ · Có vé đã bán')).toBeTruthy();
   for (const title of ['Nháp', 'Đã qua', 'Đã chiếu', 'Đã hủy', 'Lưu trữ chưa bán']) {

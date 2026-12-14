@@ -94,7 +94,7 @@ export async function runScheduleRefresh(db, rawOptions = {}) {
     const movieIds = [...new Set(rawCandidates.map((s) => s.movie_id))];
     const dbMovies = await conn('movies')
       .whereIn('id', movieIds)
-      .select('id', 'duration_minutes', 'status', 'format');
+      .select('id', 'duration_minutes', 'status', 'format', 'archived_at');
     const movieMap = new Map(dbMovies.map((m) => [m.id, m]));
 
     const {

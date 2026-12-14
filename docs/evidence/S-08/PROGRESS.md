@@ -93,3 +93,8 @@ CodeQL #70 đã outdated, #71 vẫn chỉ ra authenticate đứng trước bộ 
 
 - R06: trả status và movieArchived từ occupancy SQL/DTO; dashboard chỉ hiển thị suất on_sale tương lai, gồm phim archived còn vé bán để phục vụ vận hành; bỏ draft/completed/cancelled, archived không vé; kiểm tra KPI là số nguyên không âm, phân biệt lỗi và 0, sắp thứ tự ổn định. RTL kiểm tra refresh/dữ liệu lỗi, PG kiểm tra phạm vi và status. OpenAPI regenerated hashes (baseline source/generated khớp), chờ generator CI.
 - R08: tất cả ảnh combo có caption Hình minh họa, giữ mô tả/giá/quantity thật; desktop 80px, mobile 66px, caption biến mất khi ảnh lỗi; regression RTL. Manifest ghi rõ composition chưa xác minh. Không tuyên bố đã tìm ảnh chính xác từng khẩu phần.
+
+## Phase 2 · R05 maintenance guard
+
+- ed955c5: 6/6 workflows success ([CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49339598489)). 6b23f52: 5/6; CI frontend lint reported Node undefined in a test; backend/PG/B11/OpenAPI/Compose jobs succeeded. Correct the test global to window.Node without weakening assertions.
+- Add archived_at to schedule candidate metadata in seed, controlled upgrade and refresh; reject archived movies before materializing new showtimes. Add isolated PG regression for dry-run, apply, idempotency and unchanged historical rows. No production DB operation. Modern catalogue activation and concurrent-archive race remain open; await CI on this commit.

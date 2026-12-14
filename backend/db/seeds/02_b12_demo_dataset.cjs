@@ -162,7 +162,7 @@ exports.seed = async function seedB12DemoDataset(knex) {
     // Align ends_at, prices & eligibility against actual DB movie metadata and actual DB room seats
     const dbMovies = await trx('movies')
       .whereIn('id', [...new Set(rawCandidates.map((s) => s.movie_id))])
-      .select('id', 'duration_minutes', 'status', 'format');
+      .select('id', 'duration_minutes', 'status', 'format', 'archived_at');
     const movieMap = new Map(dbMovies.map((m) => [m.id, m]));
 
     const dbSeats = await trx('seats').whereIn('room_id', sortedRoomIds).select('id', 'room_id');

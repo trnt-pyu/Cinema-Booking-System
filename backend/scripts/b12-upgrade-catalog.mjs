@@ -322,7 +322,7 @@ export async function runControlledUpgrade(
     // Read actual DB movie metadata & actual DB seats per room for schedule validation
     const dbMoviesRows = await conn('movies')
       .whereIn('id', [...sortedLegacyIds, ...newMovieIds])
-      .select('id', 'duration_minutes', 'status', 'format');
+      .select('id', 'duration_minutes', 'status', 'format', 'archived_at');
     const dbMovieMap = new Map(dbMoviesRows.map((m) => [m.id, m]));
     if (!apply) {
       // In dry-run, only supply planned metadata for B-12 movies not yet in DB; existing DB movies use real DB values

@@ -606,6 +606,7 @@ function prepareScheduleCandidates({
 
     if (
       !movie
+      || movie.archived_at != null
       || !validStatus
       || !Number.isInteger(duration)
       || duration <= 0
