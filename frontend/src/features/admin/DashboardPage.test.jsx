@@ -85,11 +85,12 @@ it('refreshes actual KPI values after a transaction and does not invent values f
   getAdminBookings.mockResolvedValue({ data: [] });
   getOccupancyReport.mockResolvedValue({ byShowtime: [] });
   open('manager', 'sg');
-  expect(await screen.findByText(formatVnd(823000))).toBeTruthy();
+  const displayedVnd = (value) => formatVnd(value).replace(/\s+/g, ' ').trim();
+  expect(await screen.findByText(displayedVnd(823000))).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }));
-  expect(await screen.findByText(formatVnd(0))).toBeTruthy();
+  expect(await screen.findByText(displayedVnd(0))).toBeTruthy();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Làm mới' }).disabled).toBe(false));
   fireEvent.click(screen.getByRole('button', { name: 'Làm mới' }));
   expect(await screen.findByRole('alert')).toBeTruthy();
-  expect(screen.queryByText(formatVnd(0))).toBeNull();
+  expect(screen.queryByText(displayedVnd(0))).toBeNull();
 });

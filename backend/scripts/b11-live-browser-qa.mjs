@@ -1391,6 +1391,27 @@ async function main() {
         expectedPath: '/tickets',
         expectedTexts: ['Tra cứu vé điện tử'],
       }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/verify-email', {
+        width, height, expectedPath: '/verify-email', expectedTexts: ['Xác thực email', 'Email'],
+      }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/reset-password', {
+        width, height, expectedPath: '/reset-password',
+        expectedTexts: ['Đặt lại mật khẩu', 'Liên kết đặt lại mật khẩu không hợp lệ.'],
+      }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/booking/demo', {
+        width, height, expectedPath: '/movies',
+        expectedTexts: ['Danh Mục Phim Chiếu Rạp', 'Hiển thị'],
+        expectedApis: ['/api/v1/movies'],
+      }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/ui-showcase', {
+        width, height, expectedPath: '/',
+        expectedTexts: ['Đặt Vé Xem Phim', 'Phim Đang & Sắp Chiếu'],
+        expectedApis: ['/api/v1/movies'],
+      }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/nonexistent-b11-404', {
+        width, height, expectedPath: '/nonexistent-b11-404',
+        expectedTexts: ['404 - Không tìm thấy trang', 'Về trang chủ'],
+      }));
     }
 
     // Empty search & 404 checks
@@ -1401,12 +1422,6 @@ async function main() {
       expectedSearch: 'search=zzz-no-match-b11',
       expectedTexts: ['Không tìm thấy phim phù hợp', 'Xóa tất cả bộ lọc'],
       expectedApis: ['/api/v1/movies'],
-    }));
-    checks.push(await navigateAndAudit(cdp, spaOrigin, '/nonexistent-b11-404', {
-      width: 1280,
-      height: 900,
-      expectedPath: '/nonexistent-b11-404',
-      expectedTexts: ['404 - Không tìm thấy trang', 'Về trang chủ'],
     }));
 
     // End-to-end Guest booking checkout & OTP ticket detail lookup flows
@@ -1427,7 +1442,7 @@ async function main() {
         screenshotPath: join(screensDir, `customer-bookings-${width}.png`),
       }));
     }
-    for (const [width, height] of [[768, 1024], [1280, 900]]) {
+    for (const [width, height] of [[360, 800], [768, 1024], [1280, 900]]) {
       checks.push(await navigateAndAudit(cdp, spaOrigin, `/account/bookings/${fixtures.booking.referenceCode}`, {
         width,
         height,
@@ -1443,14 +1458,15 @@ async function main() {
         screenshotPath: width === 1280 ? join(screensDir, 'customer-booking-detail-1280.png') : null,
       }));
     }
-    checks.push(await navigateAndAudit(cdp, spaOrigin, '/profile', {
-      width: 1280,
-      height: 900,
-      expectedPath: '/profile',
-      expectedTexts: ['Hồ sơ tài khoản', fixtures.users.customer.email, 'Đã xác thực'],
-      expectedApis: ['/api/v1/users/me'],
-      screenshotPath: join(screensDir, 'profile-1280.png'),
-    }));
+    for (const [width, height] of [[360, 800], [768, 1024], [1280, 900]]) {
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/profile', {
+        width, height,
+        expectedPath: '/profile',
+        expectedTexts: ['Hồ sơ tài khoản', fixtures.users.customer.email, 'Đã xác thực'],
+        expectedApis: ['/api/v1/users/me'],
+        screenshotPath: width === 1280 ? join(screensDir, 'profile-1280.png') : null,
+      }));
+    }
     await logoutViaUiContext(cdp);
 
     // Admin tablet & desktop flows
@@ -1475,7 +1491,7 @@ async function main() {
     ];
     for (const item of adminRoutes) {
       const slug = item === dashboard ? 'dashboard' : item.route.replace('/admin/', '');
-      for (const [width, height] of [[768, 1024], [1280, 900]]) {
+      for (const [width, height] of [[360, 800], [768, 1024], [1280, 900]]) {
         checks.push(await navigateAndAudit(cdp, spaOrigin, item.route, {
           width,
           height,
@@ -1492,7 +1508,7 @@ async function main() {
     await logoutViaUiContext(cdp);
 
     await loginThroughUi(cdp, spaOrigin, fixtures.users.manager.email, fixtures.users.manager.password);
-    for (const [width, height] of [[768, 1024], [1280, 900]]) {
+    for (const [width, height] of [[360, 800], [768, 1024], [1280, 900]]) {
       checks.push(await navigateAndAudit(cdp, spaOrigin, dashboard.route, {
         width, height, expectedPath: dashboard.route, expectedTexts: dashboard.texts,
         expectedApis: dashboard.apis, requireVnd: true,
@@ -1510,7 +1526,7 @@ async function main() {
 
     // Staff check-in flow
     await loginThroughUi(cdp, spaOrigin, fixtures.users.staff.email, fixtures.users.staff.password);
-    for (const [width, height] of [[768, 1024], [1280, 900]]) {
+    for (const [width, height] of [[360, 800], [768, 1024], [1280, 900]]) {
       checks.push(await navigateAndAudit(cdp, spaOrigin, '/admin/checkin', {
         width,
         height,
