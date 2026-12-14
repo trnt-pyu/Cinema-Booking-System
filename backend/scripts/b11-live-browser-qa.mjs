@@ -129,7 +129,6 @@ async function createEphemeralFixtures(db) {
   const makePassword = () => `Qa${randomBytes(12).toString('hex')}9aZ!`;
 
   const cinema = await db('cinemas').orderBy('name', 'asc').first('id', 'name');
-  const movie = await db('movies').where({ status: 'now_showing' }).orderBy('created_at', 'desc').first('id', 'title');
   const showtime = await db('showtimes as sh')
     .join('movies as m', 'm.id', 'sh.movie_id')
     .join('rooms as r', 'r.id', 'sh.room_id')
@@ -147,6 +146,8 @@ async function createEphemeralFixtures(db) {
       'm.title as showtimeMovieTitle',
       'c.name as showtimeCinemaName',
     );
+  // The legacy draft fixture has no public detail route. Audit the actual on-sale movie.
+  const movie = showtime && { id: showtime.movie_id, title: showtime.showtimeMovieTitle };
   const availableShowtimeSeats = showtime
     ? await db('showtime_seats as ss')
       .join('seats as s', 's.id', 'ss.seat_id')

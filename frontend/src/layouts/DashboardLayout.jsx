@@ -16,6 +16,9 @@ export function DashboardLayout() {
   const assignedCinemaId = assignedCinemas.includes(selectedCinemaId) ? selectedCinemaId : assignedCinemas[0] || null;
   const { data: cinemas = [] } = useQuery({ queryKey: ['cinemas-all'], queryFn: allCinemas, enabled: currentRole === 'manager' });
   const location = useLocation();
+  const multiCinema = ['/admin/reports', '/admin/bookings'].includes(location.pathname);
+  const allSelected = multiCinema && selectedCinemaId === 'all';
+  const activeCinemaId = allSelected ? '' : assignedCinemaId;
 
   // Danh mục navigation phân nhóm theo module và vai trò
   const navGroups = [
@@ -100,9 +103,7 @@ export function DashboardLayout() {
         {/* Brand Header */}
         <div className="p-5 border-b border-slate-800 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-sm shadow">
-              CN
-            </div>
+            <img src="/cinenova.svg" alt="" width="36" height="36" />
             <div>
               <div className="font-bold text-white text-sm leading-none">CineNova</div>
               <div className="text-[10px] text-slate-400 mt-1">Hệ thống Quản trị</div>
@@ -186,9 +187,10 @@ export function DashboardLayout() {
             </h1>
           </div>
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
-            {currentRole === 'manager' && (
+            {currentRole === 'manager' && location.pathname !== '/admin/checkin' && (
               <div className="w-full min-w-0 sm:w-72">
-                <Select label="Rạp đang quản lý" value={assignedCinemaId || ''} onChange={(event) => setSelectedCinemaId(event.target.value)}>
+                <Select label="Rạp đang quản lý" value={allSelected ? 'all' : assignedCinemaId || ''} title={cinemas.find(c => c.id === activeCinemaId)?.name} onChange={(event) => setSelectedCinemaId(event.target.value)}>
+                  {multiCinema && assignedCinemas.length > 0 && <option value="all">Tất cả rạp được phân công</option>}
                   {!assignedCinemaId && <option value="">Chưa được phân công</option>}
                   {assignedCinemas.map((id) => <option key={id} value={id}>{cinemas.find((cinema) => cinema.id === id)?.name || id}</option>)}
                 </Select>
@@ -202,7 +204,7 @@ export function DashboardLayout() {
 
         {/* Dynamic Page Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet key={`${currentRole}:${assignedCinemaId || ''}`} context={{ currentRole, assignedCinemaId, assignedCinemaIds: assignedCinemas }} />
+          <Outlet key={`${currentRole}:${activeCinemaId || ''}`} context={{ currentRole, assignedCinemaId: activeCinemaId, assignedCinemaIds: assignedCinemas, selectCinema: setSelectedCinemaId }} />
         </main>
       </div>
     </div>

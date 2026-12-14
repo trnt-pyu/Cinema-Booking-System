@@ -19,7 +19,7 @@ function CopyReference({ code }) {
   const [message, setMessage] = useState('');
   async function copy() {
     try {
-      await navigator.clipboard.writeText(code);
+      await globalThis.navigator.clipboard.writeText(code);
       setMessage('Đã sao chép');
     } catch {
       setMessage('Hãy chọn mã để sao chép thủ công.');
@@ -87,7 +87,7 @@ export function BookingHistoryPage() {
             <h2 className="text-xl font-bold">{booking.movieTitle ?? booking.referenceCode ?? 'Mã đặt vé không xác định'}</h2>
             {booking.movieTitle && booking.referenceCode && <CopyReference code={booking.referenceCode} />}
             {booking.usedTickets > 0 && <p className="text-sm font-semibold text-slate-700">Đã soát {booking.usedTickets} vé</p>}
-            <BookingSummary booking={booking} showHoldExpiry={booking.status === 'pending'} />
+            <BookingSummary booking={booking} showMovie={false} showHoldExpiry={booking.status === 'pending'} />
             {booking.referenceCode && (
               <Link to={'/account/bookings/' + encodeURIComponent(booking.referenceCode)}
                 state={{ listSearch }} className={buttonVariants({ variant: 'outline' })}>

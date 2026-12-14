@@ -38,7 +38,10 @@ export function AdminReportsPage() {
   const isManager = currentRole === 'manager';
 
   // Filters State (không hardcode cinemaId; Manager lấy từ JWT scope trên server)
-  const [selectedCinemaId, setSelectedCinemaId] = useState('');
+  const [localCinema, setLocalCinema] = useState('');
+  const sharedScope = isManager && context.selectCinema;
+  const selectedCinemaId = sharedScope ? context.assignedCinemaId || '' : localCinema;
+  const setSelectedCinemaId = id => sharedScope ? context.selectCinema(id || 'all') : setLocalCinema(id);
   const effectiveCinemaId = isManager && !assignedCinemaIds.includes(selectedCinemaId) ? '' : selectedCinemaId;
   const managerMissingScope = isManager && assignedCinemaIds.length === 0;
   const [selectedMovieId, setSelectedMovieId] = useState('');
@@ -76,6 +79,8 @@ export function AdminReportsPage() {
   } = useQuery({
     queryKey: ['report-revenue', userKey, scopeKey, effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
     enabled: datesValid && !managerMissingScope,
+    refetchInterval: 30000,
+    refetchOnMount: 'always',
     queryFn: () =>
       getRevenueReport(
         {
@@ -98,6 +103,8 @@ export function AdminReportsPage() {
   } = useQuery({
     queryKey: ['report-occupancy', userKey, scopeKey, effectiveCinemaId, selectedMovieId, startDate, endDate, currentRole],
     enabled: datesValid && !managerMissingScope,
+    refetchInterval: 30000,
+    refetchOnMount: 'always',
     queryFn: () =>
       getOccupancyReport({
         cinemaId: effectiveCinemaId || undefined,
@@ -107,8 +114,8 @@ export function AdminReportsPage() {
       }),
   });
 
-  const revSummary = datesValid ? (revenueData?.summary || { totalRevenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 }) : { totalRevenueVnd: 0, ticketsSold: 0, confirmedBookings: 0 };
-  const occSummary = datesValid ? (occupancyData?.summary || { totalSeats: 0, bookedSeats: 0, occupancyRatePercent: 0 }) : { totalSeats: 0, bookedSeats: 0, occupancyRatePercent: 0 };
+  const revSummary = datesValid && !revenueFailed ? revenueData?.summary : null;
+  const occSummary = datesValid && !occupancyFailed ? occupancyData?.summary : null;
   const byMovie = datesValid ? (revenueData?.byMovie || []) : [];
   const byCinema = datesValid ? (revenueData?.byCinema || []) : [];
   const byDate = datesValid ? (revenueData?.byDate || []) : [];
@@ -154,7 +161,7 @@ export function AdminReportsPage() {
             <h2 className="text-xl font-bold text-slate-900">Báo Cáo Thống Kê & Doanh Thu</h2>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Số liệu tài chính, doanh thu theo rạp/phim và tỷ lệ lấp đầy ghế ngồi theo phân quyền RBAC.
+            Doanh thu và vé bán tính theo ngày tạo đơn đã xác nhận, gồm cả bắp nước trong tổng tiền. Lấp đầy tính theo ngày chiếu. Giờ Việt Nam (UTC+7).
           </p>
         </div>
 
@@ -221,15 +228,15 @@ export function AdminReportsPage() {
         </div>
       </div>
 
-      {/* KPI Cards (4 metrics) */}
+      {(isRevLoading || isOccLoading) && <p role="status">Đang tải số liệu…</p>}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-testid="report-kpi-cards">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">Tổng Doanh Thu</span>
             <div className="text-xl sm:text-2xl font-black text-blue-600 mt-1">
-              {formatVnd(revSummary.totalRevenueVnd)}
+              {revSummary ? formatVnd(revSummary.totalRevenueVnd) : '—'}
             </div>
-            <span className="text-[11px] text-emerald-700 font-semibold mt-1 block">✓ Đã thanh toán</span>
+            <span className="text-[11px] text-emerald-700 font-semibold mt-1 block">Theo ngày tạo đơn</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-2xl font-bold">
             💵
@@ -240,9 +247,9 @@ export function AdminReportsPage() {
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">Số Vé Đã Bán</span>
             <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
-              {revSummary.ticketsSold} <span className="text-sm font-normal text-slate-600">vé</span>
+              {revSummary?.ticketsSold ?? '—'} <span className="text-sm font-normal text-slate-600">vé</span>
             </div>
-            <span className="text-[11px] text-slate-600 mt-1 block">Toàn bộ cụm rạp</span>
+            <span className="text-[11px] text-slate-600 mt-1 block">Trong phạm vi đã chọn</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-2xl font-bold">
             🎟️
@@ -253,9 +260,9 @@ export function AdminReportsPage() {
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">Đơn Hàng Thành Công</span>
             <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
-              {revSummary.confirmedBookings} <span className="text-sm font-normal text-slate-600">đơn</span>
+              {revSummary?.confirmedBookings ?? '—'} <span className="text-sm font-normal text-slate-600">đơn</span>
             </div>
-            <span className="text-[11px] text-emerald-700 font-semibold mt-1 block">Trạng thái CONFIRMED</span>
+            <span className="text-[11px] text-emerald-700 font-semibold mt-1 block">Đã xác nhận</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-2xl font-bold">
             📋
@@ -266,9 +273,9 @@ export function AdminReportsPage() {
           <div>
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-600">Tỷ Lệ Lấp Đầy Ghế</span>
             <div className="text-xl sm:text-2xl font-black text-emerald-700 mt-1">
-              {occSummary.occupancyRatePercent}%
+              {occSummary?.totalSeats ? occSummary.occupancyRatePercent + '%' : '—'}
             </div>
-            <span className="text-[11px] text-slate-600 mt-1 block">{occSummary.bookedSeats}/{occSummary.totalSeats} ghế</span>
+            <span className="text-[11px] text-slate-600 mt-1 block">{occSummary ? occSummary.bookedSeats + '/' + occSummary.totalSeats + ' ghế' : ''}</span>
           </div>
           <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-2xl font-bold">
             📊
@@ -307,7 +314,7 @@ export function AdminReportsPage() {
       </div>
 
       {/* TAB 1: DOANH THU */}
-      {activeTab === 'revenue' && (
+      {datesValid && !revenueFailed && activeTab === 'revenue' && (
         <div className="space-y-6">
           {/* Revenue by Movie with Visual Progress Bar */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
@@ -421,7 +428,7 @@ export function AdminReportsPage() {
       )}
 
       {/* TAB 2: TỶ LỆ LẤP ĐẦY */}
-      {activeTab === 'occupancy' && (
+      {datesValid && !occupancyFailed && activeTab === 'occupancy' && (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-100 font-bold text-sm text-slate-900 flex items-center justify-between">
             <span>💺 Tỷ Lệ Lấp Đầy Ghế Theo Từng Suất Chiếu</span>

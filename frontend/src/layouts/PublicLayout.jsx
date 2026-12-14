@@ -41,7 +41,7 @@ export function PublicLayout() {
   const navLinks = [
     { to: '/', label: 'Trang chủ', end: true },
     { to: '/movies', label: 'Phim' },
-    { to: '/cinemas', label: 'Cụm rạp' },
+    { to: '/cinemas', label: 'Hệ thống cụm rạp' },
     { to: '/tickets', label: 'Tra cứu vé' },
     ...(user?.role === 'customer' ? [{ to: '/account/bookings', label: 'Vé của tôi' }] : []),
   ];
@@ -50,16 +50,21 @@ export function PublicLayout() {
     return 'block shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ' + (isActive ? 'bg-blue-50 text-blue-800' : 'text-slate-700 hover:bg-slate-100');
   }
 
-  const accountLabel = user?.email ? user.email.slice(0, 1).toUpperCase() : 'U';
+  const accountLabel = (user?.fullName || user?.email || 'U').slice(0, 1).toLocaleUpperCase('vi');
 
   return (
     <div className="flex min-h-screen min-w-0 flex-col bg-slate-50 font-sans text-slate-900">
       <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-lg focus:bg-blue-700 focus:p-3 focus:text-white">Chuyển tới nội dung chính</a>
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white shadow-sm">
+      <header onKeyDown={event => {
+        if (mobileMenuOpen && event.key === 'Escape') {
+          setMobileMenuOpen(false);
+          event.currentTarget.querySelector('[aria-controls="mobile-navigation"]').focus();
+        }
+      }} className="sticky top-0 z-40 border-b border-slate-200 bg-white shadow-sm">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex min-h-16 items-center justify-between gap-3">
             <Link to="/" className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-blue-700" aria-label="CineNova – Trang chủ">
-              <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-xl bg-slate-900 text-lg font-black tracking-tight text-white">CN</span>
+              <img src="/cinenova.svg" width="40" height="40" alt="" />
               <span className="flex flex-col">
                 <span className="text-xl font-black leading-tight tracking-tight">CineNova</span>
                 <span className="text-xs text-slate-600">Rạp chiếu phim</span>
@@ -74,7 +79,16 @@ export function PublicLayout() {
               </form>
               <Link to="/movies?status=now_showing" className={primaryClass}>Đặt vé</Link>
               {user ? (
-                <details className="relative">
+                <details className="relative" onBlur={event => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+                }} onKeyDown={event => {
+                  if (event.key === 'Escape') {
+                    event.currentTarget.open = false;
+                    event.currentTarget.querySelector('summary').focus();
+                  }
+                }} onClick={event => {
+                  if (event.target.closest('a')) event.currentTarget.open = false;
+                }}>
                   <summary aria-label="Tài khoản của tôi" className="flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-full border border-slate-300 p-1.5 pr-3 focus-visible:outline-2 focus-visible:outline-blue-700">
                     <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-900">{accountLabel}</span>
                     <span aria-hidden="true">⌄</span>
@@ -103,7 +117,7 @@ export function PublicLayout() {
               <Link to="/movies?status=now_showing" onClick={() => setMobileMenuOpen(false)} className={primaryClass + ' w-full'}>Đặt vé</Link>
               {user ? (
                 <>
-                  <Link to="/profile" onClick={() => setMobileMenuOpen(false)} className={navClass({ isActive: false })}>Hồ sơ cá nhân</Link>
+                  <Link to="/profile" onClick={() => setMobileMenuOpen(false)} className={navClass({ isActive: false })}>Hồ sơ</Link>
                   {canAdmin && <Link to="/admin" onClick={() => setMobileMenuOpen(false)} className={navClass({ isActive: false })}>Quản trị</Link>}
                   <button type="button" onClick={signOut} disabled={signingOut} className={secondaryClass + ' w-full disabled:opacity-50'}>{signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>
                 </>
@@ -117,11 +131,11 @@ export function PublicLayout() {
       <footer className="mt-auto border-t border-slate-800 bg-slate-900 text-slate-300">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-            <div className="space-y-3"><Link to="/" className="text-xl font-black text-white">CineNova</Link><p className="text-sm leading-relaxed">Khám phá phim, chọn suất chiếu và đặt vé điện tử tại CineNova.</p><p className="text-xs">Hệ thống rạp và lịch chiếu mô phỏng phục vụ đồ án.</p></div>
+            <div className="space-y-3"><Link to="/" className="text-xl font-black text-white">CineNova</Link><p className="text-sm leading-relaxed">Khám phá phim, chọn suất chiếu và đặt vé điện tử tại CineNova.</p><p className="text-xs">Lịch chiếu mô phỏng. Thanh toán thử nghiệm, không thu tiền thật.</p></div>
             <div><h2 className="mb-3 text-sm font-semibold text-white">Khám phá</h2><ul className="space-y-2 text-sm"><li><Link to="/movies?status=now_showing" className="hover:text-white hover:underline">Phim đang chiếu</Link></li><li><Link to="/movies?status=coming_soon" className="hover:text-white hover:underline">Phim sắp chiếu</Link></li><li><Link to="/cinemas" className="hover:text-white hover:underline">Cụm rạp</Link></li><li><Link to="/tickets" className="hover:text-white hover:underline">Tra cứu vé</Link></li></ul></div>
             <div><h2 className="mb-3 text-sm font-semibold text-white">Thông tin đặt vé</h2><p className="text-sm leading-relaxed">Thanh toán được mô phỏng, không trừ tiền thật. Vé đủ điều kiện có thể hủy trước giờ chiếu ít nhất 120 phút và được hoàn tiền theo chính sách hiện hành.</p><p className="mt-3 text-xs">Giờ Việt Nam · VND</p></div>
           </div>
-          <p className="mt-8 border-t border-slate-700 pt-5 text-xs">© 2026 CineNova · Đồ án học tập</p>
+          <p className="mt-8 border-t border-slate-700 pt-5 text-xs">© 2026 CineNova</p>
         </div>
       </footer>
     </div>

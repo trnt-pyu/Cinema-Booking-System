@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter, Link } from 'react-router';
+import { createBrowserRouter, Link, Navigate } from 'react-router';
 import { PublicLayout } from '../layouts/PublicLayout.jsx';
 import { HomePage } from '../features/home/HomePage.jsx';
 import { ProtectedRoute } from '../features/auth/ProtectedRoute.jsx';
@@ -24,7 +24,7 @@ const ShowtimeSeatMapPage = lazyNamed(() => import('../features/booking/Showtime
 const TicketLookupPage = lazyNamed(() => import('../features/tickets/TicketLookupPage.jsx'), 'TicketLookupPage');
 const TicketDetailPage = lazyNamed(() => import('../features/tickets/TicketDetailPage.jsx'), 'TicketDetailPage');
 const UiShowcase = lazyNamed(() => import('../features/showcase/UiShowcase.jsx'), 'UiShowcase');
-const AdminPlaceholder = lazyNamed(() => import('../features/admin/AdminPlaceholder.jsx'), 'AdminPlaceholder');
+const DashboardPage = lazyNamed(() => import('../features/admin/DashboardPage.jsx'), 'DashboardPage');
 const AdminUsersPage = lazyNamed(() => import('../features/admin/AdminUsersPage.jsx'), 'AdminUsersPage');
 const AdminMoviesPage = lazyNamed(() => import('../features/admin/AdminMoviesPage.jsx'), 'AdminMoviesPage');
 const AdminShowtimesPage = lazyNamed(() => import('../features/admin/AdminShowtimesPage.jsx'), 'AdminShowtimesPage');
@@ -59,12 +59,12 @@ export const createAppRoutes = (queryClient) => [
       { path: '/account/bookings/:referenceCode', element: <ProtectedRoute roles={['customer']}>{withSuspense(<BookingDetailPage />)}</ProtectedRoute> },
       { path: '/movies', element: withSuspense(<MovieListPage />) },
       { path: '/movies/:id', element: withSuspense(<MovieDetailPage />) },
-      { path: '/booking/demo', element: withSuspense(<SeatMapPreview />) },
+      { path: '/booking/demo', element: import.meta.env.MODE === 'test' ? withSuspense(<SeatMapPreview />) : <Navigate replace to="/movies" /> },
       { path: '/booking/checkout', element: withSuspense(<BookingCheckoutRoute />) },
       { path: '/booking/showtimes/:showtimeId/seats', element: withSuspense(<ShowtimeSeatMapPage />) },
       { path: '/tickets', element: withSuspense(<TicketLookupPage />) },
       { path: '/tickets/detail', element: withSuspense(<TicketDetailPage />) },
-      { path: '/ui-showcase', element: withSuspense(<UiShowcase />) },
+      { path: '/ui-showcase', element: import.meta.env.MODE === 'test' ? withSuspense(<UiShowcase />) : <Navigate replace to="/" /> },
       {
         path: '*',
         element: (
@@ -83,7 +83,7 @@ export const createAppRoutes = (queryClient) => [
     path: '/admin',
     element: <ProtectedRoute roles={['admin', 'manager', 'staff']}>{withSuspense(<DashboardLayoutLazy />)}</ProtectedRoute>,
     children: [
-      { index: true, element: withSuspense(<AdminPlaceholder />) },
+      { index: true, element: withSuspense(<DashboardPage />) },
       { path: 'cinemas', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminCinemasPage />)}</ProtectedRoute> },
       { path: 'rooms', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminRoomsPage />)}</ProtectedRoute> },
       { path: 'users', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminUsersPage />)}</ProtectedRoute> },
@@ -93,9 +93,9 @@ export const createAppRoutes = (queryClient) => [
       { path: 'combos', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminCombosPage />)}</ProtectedRoute> },
       { path: 'reports', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminReportsPage />)}</ProtectedRoute> },
       { path: 'bookings', element: <ProtectedRoute roles={['admin', 'manager']}>{withSuspense(<AdminBookingsPage />)}</ProtectedRoute> },
-      { path: 'payments', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminPlaceholder title="Quản Lý Giao Dịch Thanh Toán" moduleOwner="Role C (Payment)" />)}</ProtectedRoute> },
+      { path: 'payments', element: <ProtectedRoute roles={['admin']}>{withSuspense(<Navigate replace to="/admin/bookings" />)}</ProtectedRoute> },
       { path: 'checkin', element: <ProtectedRoute roles={['manager', 'staff']}>{withSuspense(<CheckinPage />)}</ProtectedRoute> },
-      { path: 'system', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminPlaceholder title="Giám Sát Hệ Thống & Nhật Ký Log" moduleOwner="Role D (DevOps)" />)}</ProtectedRoute> },
+      { path: 'system', element: <ProtectedRoute roles={['admin']}>{withSuspense(<Navigate replace to="/admin" />)}</ProtectedRoute> },
     ],
   },
 ];

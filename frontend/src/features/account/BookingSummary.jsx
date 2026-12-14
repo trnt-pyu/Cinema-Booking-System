@@ -34,7 +34,7 @@ function Field({ label, children }) {
   );
 }
 
-export function BookingSummary({ booking, showHoldExpiry }) {
+export function BookingSummary({ booking, showHoldExpiry, showMovie = true }) {
   const { status, confirmationStatus, paymentStatus } = booking;
   const confirmed = status === 'confirmed' && !getRefundNote(confirmationStatus);
 
@@ -46,7 +46,7 @@ export function BookingSummary({ booking, showHoldExpiry }) {
         </Badge>
       </Field>
       <Field label="Tổng tiền">{booking.totalAmountVnd === null ? unknown : formatVnd(booking.totalAmountVnd)}</Field>
-      <Field label="Phim">{booking.movieTitle}</Field>
+      {showMovie && <Field label="Phim">{booking.movieTitle}</Field>}
       <Field label="Rạp">{booking.cinemaName}</Field>
       <Field label="Phòng">{booking.roomName}</Field>
       <Field label="Suất chiếu">{booking.startsAt && formatVietnamDateTime(booking.startsAt)}</Field>
