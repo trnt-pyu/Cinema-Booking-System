@@ -18,6 +18,25 @@ describe('current user profile', () => {
     expect(res.body.data).not.toHaveProperty('password_hash');
     expect((await request(app).get('/api/v1/users/me').set('Authorization', bearer({ userId: '22222222-2222-4222-8222-222222222222', role: 'customer' }))).status).toBe(401);
   });
+  it('bounds authenticated profile writes by owner without blocking reads or another owner', async () => {
+    const db = () => ({ where: ({ id }) => ({ first: async () => ({
+      id, role: 'customer', email_verified: true, authorization_version: 0,
+    }) }) });
+    const app = createApp({ database: db });
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    const first = bearer({ userId: '33333333-3333-4333-8333-333333333333', role: 'customer' });
+    const second = bearer({ userId: '44444444-4444-4444-8444-444444444444', role: 'customer' });
+    const submit = (token) => request(app).patch('/api/v1/users/me').set('Authorization', token).send({ role: 'admin' });
+    for (let i = 0; i < 10; i += 1) {
+      await submit(first).expect(400);
+    }
+    const blocked = await submit(first).expect(429);
+    expect(blocked.body.error.code).toBe('RATE_LIMITED');
+    expect(blocked.headers['cache-control']).toBe('no-store');
+    expect(Number(blocked.headers['retry-after'])).toBeGreaterThan(0);
+    await submit(second).expect(400);
+    await request(app).get('/api/v1/users/me').set('Authorization', first).expect(200);
+  });
   it('returns 503 when the database is not configured', async () => {
     const app = createApp();
     app.locals.jwtSecret = TEST_JWT_SECRET;

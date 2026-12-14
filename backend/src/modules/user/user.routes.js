@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { authenticate } from '../../middleware/auth.middleware.js';
 
 import { profileSchema } from './user.schema.js';
@@ -26,7 +27,23 @@ userRouter.get('/users/me', requireProfileDatabase, authenticate, async (req, re
   return sendProfile(req, res, user);
 });
 
-userRouter.patch('/users/me', requireProfileDatabase, authenticate, async (req, res) => {
+// The API-wide IP quota runs before JSON parsing. Limit writes per authenticated
+// user as well, without sharing a customer's quota with others on the same Wi-Fi.
+const profileWrites = rateLimit({
+  windowMs: 60_000,
+  limit: 10,
+  keyGenerator: (req) => req.user.userId,
+  standardHeaders: 'draft-6',
+  legacyHeaders: false,
+  handler: (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    return res.status(429).json({
+      error: { code: 'RATE_LIMITED', message: 'Bạn đã cập nhật hồ sơ quá nhiều lần. Vui lòng thử lại sau.', details: null },
+    });
+  },
+});
+
+userRouter.patch('/users/me', requireProfileDatabase, authenticate, profileWrites, async (req, res) => {
   const parsed = profileSchema.safeParse(req.body);
   if (!parsed.success) {
     const details = parsed.error.issues.map(issue => ({ field: issue.path.join('.'), message: issue.message }));
