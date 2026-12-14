@@ -113,3 +113,9 @@ CodeQL #70 đã outdated, #71 vẫn chỉ ra authenticate đứng trước bộ 
 ## Phase 2 · R02/R06 archived paid lifecycle regression
 
 - Extend existing isolated B12 PG/Core/Payment integration (not D10): manager revenue before two paid bookings, archive their film, new sale 404, scoped management listing retains screening, customer detail remains readable, existing manual ticket check-in persists used, separate paid booking refunds through signed Core→Payment, revenue decreases by its actual amount. No real DB or email used. Await exact SHA CI; no PASS asserted yet.
+
+## Phase 3 · Modern import transaction and catalogue-aware scheduling
+
+- Baseline 8bdf6c4: 6/6 workflow success ([CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49342468799)). User approved coursework poster-rights exception; explicit --course-demo relaxes only rights evidence, not identity/hash/metadata/trailer checks. No rights claim.
+- New transactional modern upgrade: dry-run by default, --apply --confirm required; all-or-nothing conflict block, preserve legacy titles/UUIDs, update only recognized media fields, retire unchanged B12/S08.1 rows, retain all showtimes and booking FKs. Seed/old upgrade cannot recreate obsolete catalogue after modern switch. Refresh detects modern roster from DB, refuses partial imports and uses stable IDs, current DB eligibility, room locks and movie share locks. PG integration uses synthetic metadata strictly to test mechanics; does not establish real media readiness.
+- Real binary downloads unavailable in editing environment. Runtime remains S08.1 until a complete manifest and assets are supplied and controlled command applied. New CLI: npm run db:seed:modern-upgrade -- --manifest=/path/to/manifest.json --course-demo (dry-run); add --apply --confirm only after conflict-free review. Schedule refresh after import. Await CI for new SHA.

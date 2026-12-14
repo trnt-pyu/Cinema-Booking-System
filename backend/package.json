@@ -32,6 +32,7 @@
     "openapi:inventory": "node scripts/d13-route-inventory.mjs",
     "db:seed:catalog": "node scripts/d13-seed-catalog.mjs",
     "db:seed:upgrade": "node scripts/b12-upgrade-catalog.mjs",
+    "db:seed:modern-upgrade": "node scripts/s08-modern-upgrade.mjs",
     "db:seed:refresh-schedule": "node scripts/b12-refresh-schedule.mjs",
     "db:seed:demo-accounts": "node scripts/b12-provision-demo-accounts.mjs",
     "db:seed:demo-transactions": "node scripts/b12-seed-demo-transactions.mjs",

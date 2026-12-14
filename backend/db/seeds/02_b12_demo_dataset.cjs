@@ -9,6 +9,7 @@
 
 const {
   B12_NEW_MOVIES,
+  MODERN_NEW_IDS,
   B12_CINEMAS,
   B12_ROOMS,
   B12_SEATS,
@@ -67,6 +68,8 @@ exports.seed = async function seedB12DemoDataset(knex) {
   const run = async (trx) => {
     // Existing B12 rooms require the controlled upgrade and schedule refresh.
     // A normal restart must not mix two catalogs or move an existing screening.
+    // Never resurrect the retrospective catalogue after a modern import, even if a modern title is archived.
+    if (await trx('movies').whereIn('id', MODERN_NEW_IDS).first('id')) return;
     const previousIds = require('../b12-original-media.json').slice(5).map(movie => movie.id);
     if (await trx('movies').whereIn('id', previousIds).whereNull('archived_at').first('id')) return;
 

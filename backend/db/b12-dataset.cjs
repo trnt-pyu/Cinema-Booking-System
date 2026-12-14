@@ -207,6 +207,25 @@ const ALL_B12_QUALITY_MOVIES = Object.freeze([
   ...B12_NEW_MOVIES,
 ]);
 
+// Modern IDs are stable even when an operator changes a movie's status or metadata.
+const MODERN_SELECTION = require('./s08-modern-selection.json');
+const MODERN_TARGETS = Object.freeze(MODERN_SELECTION.movies.map((movie, index) => Object.freeze({
+  ...movie,
+  id: index < 5 ? LEGACY_UPGRADED_MOVIES[index].id : deterministicUuid('movie', movie.code),
+})));
+const MODERN_NEW_IDS = Object.freeze(MODERN_TARGETS.slice(5).map(movie => movie.id));
+
+async function readModernRoster(conn) {
+  const rows = await conn('movies').whereIn('id', MODERN_TARGETS.map(movie => movie.id)).select('*');
+  const byId = new Map(rows.map(row => [row.id, row]));
+  if (!MODERN_NEW_IDS.some(id => byId.has(id))) return null;
+  if (MODERN_TARGETS.some(movie => !byId.has(movie.id))) {
+    throw safeCliError('Partial modern catalogue: complete controlled import before schedule refresh');
+  }
+  // Intended status drives stable rotation; actual DB status/archive/format is checked again before inserting.
+  return MODERN_TARGETS.map(movie => ({ ...byId.get(movie.id), code: movie.code, status: movie.status }));
+}
+
 // 4 fictional Vietnamese cinema clusters (CineNova fictional chain — zero real brand affiliation)
 const RAW_CINEMAS = [
   {
@@ -654,6 +673,7 @@ function buildScheduleOccurrences({
   days = 10,
   startDayOffset = 1,
   includeHistoricalAndDraft = true,
+  movies = ALL_B12_QUALITY_MOVIES,
 } = {}) {
   if (!isValidDateString(referenceDate)) {
     throw safeCliError(`Invalid B-12 referenceDate: ${String(referenceDate)}`);
@@ -665,11 +685,11 @@ function buildScheduleOccurrences({
     throw safeCliError(`Invalid B-12 startDayOffset: ${String(startDayOffset)}`);
   }
 
-  const nowShowing = ALL_B12_QUALITY_MOVIES.filter((m) => m.status === 'now_showing');
+  const nowShowing = movies.filter((m) => m.status === 'now_showing');
   const imaxNowShowing = nowShowing.filter((m) => m.format === 'IMAX');
   const standardNowShowing = nowShowing.filter((m) => m.format !== 'IMAX');
-  const comingSoon = ALL_B12_QUALITY_MOVIES.filter((m) => m.status === 'coming_soon');
-  const endedMovies = ALL_B12_QUALITY_MOVIES.filter((m) => m.status === 'ended');
+  const comingSoon = movies.filter((m) => m.status === 'coming_soon');
+  const endedMovies = movies.filter((m) => m.status === 'ended');
 
   const imaxRooms = B12_ROOMS.filter((r) => r.supportedFormats.includes('IMAX'));
   const nonImaxRooms = B12_ROOMS.filter((r) => !r.supportedFormats.includes('IMAX'));
@@ -678,6 +698,7 @@ function buildScheduleOccurrences({
   const prices = [];
 
   function addOccurrence({ room, movie, dateStr, startHHMM, status }) {
+    if (!movie || !room.supportedFormats.includes(movie.format)) return;
     const id = deterministicUuid('showtime', `${room.code}|${dateStr}|${startHHMM}|${movie.code}|${status}`);
     const startsAt = formatVietnamIso(dateStr, startHHMM, 0);
     const endsAt = formatVietnamIso(dateStr, startHHMM, movie.duration_minutes);
@@ -693,7 +714,7 @@ function buildScheduleOccurrences({
     prices.push(...computePricesForShowtime(id, movie.format, startHHMM, dateStr));
   }
 
-  // Time slots per room spaced >= 4.5 hours apart (max movie 180m + 15m buffer = 195m < 270m -> guaranteed zero overlap)
+  // Slots are spaced for long features; actual durations and buffers are also checked against existing rows.
   // Full day (days 1..8) = 2*2 (IMAX rooms) + 6*1 (non-IMAX rooms) = 10 slots/day (80 slots);
   // Tail days (days 9..10) = 2*1 + 6*1 = 8 slots/day (16 slots) -> 96 future on_sale showtimes across 10 days.
   let imaxCursor = 0;
@@ -764,6 +785,9 @@ module.exports = {
   LEGACY_UPGRADED_MOVIES,
   B12_NEW_MOVIES,
   ALL_B12_QUALITY_MOVIES,
+  MODERN_TARGETS,
+  MODERN_NEW_IDS,
+  readModernRoster,
   B12_CINEMAS,
   B12_ROOMS,
   B12_SEATS,

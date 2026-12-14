@@ -12,6 +12,7 @@ import knex from 'knex';
 const require = createRequire(import.meta.url);
 const {
   DATASET_VERSION,
+  readModernRoster,
   B12_ROOMS,
   buildScheduleOccurrences,
   filterNonOverlappingOccurrences,
@@ -60,13 +61,6 @@ export async function runScheduleRefresh(db, rawOptions = {}) {
     throw safeCliError('Schedule refresh requires a Knex database instance with transaction support');
   }
 
-  const { showtimes: rawCandidates } = buildScheduleOccurrences({
-    referenceDate: fromDate,
-    days,
-    startDayOffset: 0,
-    includeHistoricalAndDraft: false,
-  });
-
   const sortedRoomIds = B12_ROOMS.map((r) => r.id).sort();
   const roomSpecById = new Map(B12_ROOMS.map((r) => [r.id, r]));
   const nowMs = now.getTime();
@@ -91,10 +85,15 @@ export async function runScheduleRefresh(db, rawOptions = {}) {
       seatsByRoom.get(seat.room_id).push(seat.id);
     }
 
+    const modern = await readModernRoster(conn);
+    const { showtimes: rawCandidates } = buildScheduleOccurrences({
+      referenceDate: fromDate, days, startDayOffset: 0, includeHistoricalAndDraft: false,
+      ...(modern ? { movies: modern } : {}),
+    });
     const movieIds = [...new Set(rawCandidates.map((s) => s.movie_id))];
-    const dbMovies = await conn('movies')
-      .whereIn('id', movieIds)
-      .select('id', 'duration_minutes', 'status', 'format', 'archived_at');
+    let movieQuery = conn('movies').whereIn('id', movieIds).orderBy('id', 'asc');
+    if (apply) movieQuery = movieQuery.forShare();
+    const dbMovies = await movieQuery.select('id', 'duration_minutes', 'status', 'format', 'archived_at');
     const movieMap = new Map(dbMovies.map((m) => [m.id, m]));
 
     const {
@@ -170,7 +169,7 @@ export async function runScheduleRefresh(db, rawOptions = {}) {
     }
 
     return {
-      datasetVersion: DATASET_VERSION,
+      datasetVersion: modern ? '2026.12-s08.2' : DATASET_VERSION,
       mode: apply ? 'apply' : 'dry-run',
       fromDate,
       days,

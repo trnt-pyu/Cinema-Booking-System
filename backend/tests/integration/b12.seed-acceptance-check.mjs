@@ -26,6 +26,7 @@ import { createPaymentCancellationClient } from '../../src/modules/booking/payme
 import { testServiceIdentities } from '../helpers/service-identities.js';
 import { runControlledUpgrade } from '../../scripts/b12-upgrade-catalog.mjs';
 import { runScheduleRefresh } from '../../scripts/b12-refresh-schedule.mjs';
+import { runModernUpgrade } from '../../scripts/s08-modern-upgrade.mjs';
 import {
   DEMO_ACCOUNTS_SPEC,
   provisionDemoAccounts,
@@ -41,6 +42,8 @@ const seed00 = require('../../db/seeds/00_demo_catalog.cjs');
 const {
   LEGACY_V1_MOVIE_FINGERPRINTS,
   LEGACY_UPGRADED_MOVIES,
+  MODERN_TARGETS,
+  B12_NEW_MOVIES,
   B12_CINEMAS,
   B12_ROOMS,
   B12_SEATS,
@@ -1124,5 +1127,75 @@ test('S08: archived movies never receive new occurrences from refresh or control
     const afterUpgrade = await snapshotTables(db);
     await runControlledUpgrade(db, { referenceDate, apply: true, confirm: true });
     assert.equal(await snapshotTables(db), afterUpgrade);
+  });
+});
+
+
+// Synthetic metadata only exercises database mechanics; no media verification is implied.
+function modernMechanicsFixture() {
+  return MODERN_TARGETS.map((target, index) => {
+    const source = index < 5 ? LEGACY_UPGRADED_MOVIES[index] : B12_NEW_MOVIES[index - 5];
+    return { ...source, id: target.id, code: target.code, title: target.title, status: target.status };
+  });
+}
+
+test('S08 modern upgrade preserves historical IDs, supports B12 and S08.1, and never resurrects retired movies', async () => {
+  for (const generation of ['B12', 'S08.1']) {
+    await withScratchSchema(async db => {
+      await seedCatalog(db);
+      if (generation === 'B12') {
+        // Add original immutable B12 fixtures to the pre-existing schema; both generations must be retired.
+        const original = require('../../db/b12-original-media.json');
+        await db('movies').insert(original.slice(5).map(movie => ({ ...movie, duration_minutes: 120 })));
+      }
+      const movies = modernMechanicsFixture();
+      const snapshot = await snapshotTables(db);
+      const showtimes = await db('showtimes').orderBy('id');
+      const dry = await runModernUpgrade(db, movies);
+      assert.equal(dry.blocked, false);
+      assert.equal(dry.plan.insert.length, 19);
+      assert.equal(await snapshotTables(db), snapshot);
+      await assert.rejects(runModernUpgrade(db, movies, { apply: true }), /confirm/);
+      const applied = await runModernUpgrade(db, movies, { apply: true, confirm: true });
+      assert.equal(applied.blocked, false);
+      assert.equal(applied.inserted, 19);
+      assert.equal(applied.archived, generation === 'B12' ? 38 : 19);
+      assert.equal(Number((await db('movies').whereNull('archived_at').count({ c: '*' }).first()).c), 24);
+      assert.deepEqual(await db('showtimes').orderBy('id'), showtimes);
+      const after = await snapshotTables(db);
+      const retry = await runModernUpgrade(db, movies, { apply: true, confirm: true });
+      assert.equal(retry.blocked, false);
+      assert.deepEqual([retry.inserted, retry.updated, retry.archived], [0, 0, 0]);
+      await seedCatalog(db);
+      assert.equal(await snapshotTables(db), after);
+      await assert.rejects(runControlledUpgrade(db, { apply: true, confirm: true }), /Modern catalogue/);
+      const fromDate = addDaysToDateString(resolveVietnamToday(), 20);
+      const planned = await runScheduleRefresh(db, { fromDate, days: 10 });
+      assert.equal(planned.datasetVersion, '2026.12-s08.2');
+      assert.equal(await snapshotTables(db), after);
+      const refreshed = await runScheduleRefresh(db, { fromDate, days: 10, apply: true, confirm: true });
+      assert.equal(refreshed.insertedShowtimes, planned.plannedShowtimes);
+      assert.ok(refreshed.insertedShowtimes > 0);
+      const fresh = await db('showtimes').where('starts_at', '>=', `${fromDate}T00:00:00+07:00`);
+      const modernIds = new Set(MODERN_TARGETS.map(movie => movie.id));
+      assert.ok(fresh.every(row => modernIds.has(row.movie_id)));
+      assert.ok(fresh.some(row => MODERN_TARGETS.slice(5).some(movie => movie.id === row.movie_id)));
+      const afterRefresh = await snapshotTables(db);
+      await runScheduleRefresh(db, { fromDate, days: 10, apply: true, confirm: true });
+      assert.equal(await snapshotTables(db), afterRefresh);
+    });
+  }
+});
+
+test('S08 modern upgrade refuses all writes when an operator edited a retiring film', async () => {
+  await withScratchSchema(async db => {
+    await seedCatalog(db);
+    await db('movies').where({ id: B12_NEW_MOVIES[0].id }).update({ title: 'Operator edit' });
+    const before = await snapshotTables(db);
+    const report = await runModernUpgrade(db, modernMechanicsFixture(), { apply: true, confirm: true });
+    assert.equal(report.blocked, true);
+    assert.equal(report.plan.retirement.conflicts[0].id, B12_NEW_MOVIES[0].id);
+    assert.deepEqual([report.inserted, report.updated, report.archived], [0, 0, 0]);
+    assert.equal(await snapshotTables(db), before);
   });
 });

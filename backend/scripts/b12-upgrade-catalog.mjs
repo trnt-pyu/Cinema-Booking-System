@@ -14,6 +14,7 @@ const {
   LEGACY_V1_MOVIE_FINGERPRINTS,
   LEGACY_UPGRADED_MOVIES,
   B12_NEW_MOVIES,
+  MODERN_NEW_IDS,
   B12_CINEMAS,
   B12_ROOMS,
   B12_SEATS,
@@ -189,6 +190,11 @@ export async function runControlledUpgrade(
       requireCatalogWrite: Boolean(apply),
     });
 
+    // Serialize maintenance in room -> movie order (same order as refresh).
+    if (apply) await conn('rooms').whereIn('id', B12_ROOMS.map(room => room.id).sort()).orderBy('id', 'asc').forUpdate().select('id');
+    if (await conn('movies').whereIn('id', MODERN_NEW_IDS).first('id')) {
+      throw safeCliError('Modern catalogue already present; use S08 modern upgrade or schedule refresh');
+    }
     const media = fromB12 ? await upgradeOriginalMedia(conn, apply) : null;
     const sortedLegacyIds = LEGACY_UPGRADED_MOVIES.map((m) => m.id).sort();
     let legacyQuery = conn('movies')

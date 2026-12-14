@@ -49,8 +49,8 @@ export function verifyPoster(assetRoot, relativeUrl, sha256) {
 
 // The evidence fields record a human/media QA decision; they are not proof of legal rights
 // or playback by themselves. Validate shape, actual bytes and exact identity; fail closed.
-export function validateModernManifest(manifest, { assetRoot = publicRoot, verify = verifyPoster } = {}) {
-  if (manifest?.datasetVersion !== selection.targetVersion || manifest.approval !== 'verified'
+export function validateModernManifest(manifest, { assetRoot = publicRoot, verify = verifyPoster, courseDemo = false } = {}) {
+  if (manifest?.datasetVersion !== selection.targetVersion || (manifest.approval !== 'verified' && !(courseDemo && manifest.approval === 'course-demo'))
       || !Array.isArray(manifest.movies) || manifest.movies.length !== 24) {
     throw new Error('A separate verified 24-film manifest is required; selection-only input is not importable');
   }
@@ -72,8 +72,8 @@ export function validateModernManifest(manifest, { assetRoot = publicRoot, verif
       || !['description', 'genre', 'director', 'cast', 'rating', 'format', 'language'].every(key => isText(row[key]))) {
       fail(target.code, 'verified metadata, classification and format sources required');
     }
-    if (!poster || !https(poster.sourceUrl) || !https(poster.rightsUrl)
-      || !isText(poster.provider) || !isText(poster.usageTerms) || !validDate(poster.verifiedAt)
+    if (!poster || !https(poster.sourceUrl) || (!courseDemo && (!https(poster.rightsUrl) || !isText(poster.usageTerms)))
+      || !isText(poster.provider) || !validDate(poster.verifiedAt)
       || poster.identityVerified !== true || poster.decoded !== true
       || !Number.isInteger(poster.width) || !Number.isInteger(poster.height)
       || poster.width <= 0 || poster.height <= 0 || Math.abs(poster.width / poster.height - 2 / 3) > 0.04
@@ -84,7 +84,7 @@ export function validateModernManifest(manifest, { assetRoot = publicRoot, verif
     }
     if (posterHashes.has(poster.sha256)) fail(target.code, 'duplicate poster bytes');
     posterHashes.add(poster.sha256);
-    try { verify(assetRoot, row.posterUrl, poster.sha256); } catch { fail(target.code, 'poster bytes missing or invalid'); }
+    try { verify(assetRoot, row.posterUrl, poster.sha256, poster); } catch { fail(target.code, 'poster bytes missing or invalid'); }
     if (!trailer || !isText(trailer.channel) || !https(trailer.channelUrl) || trailer.officialChannelVerified !== true
       || trailer.identityVerified !== true || trailer.playbackVerified !== true
       || !validDate(trailer.playbackVerifiedAt) || !https(trailer.playbackOrigin)
@@ -155,12 +155,13 @@ async function main() {
     const manifestArg = args.find(arg => arg.startsWith('--manifest='));
     const rootArg = args.find(arg => arg.startsWith('--public-root='));
     const inventory = args.includes('--inventory');
-    if (args.some(arg => !arg.startsWith('--manifest=') && !arg.startsWith('--public-root=') && arg !== '--inventory')) {
+    const courseDemo = args.includes('--course-demo');
+    if (args.some(arg => !arg.startsWith('--manifest=') && !arg.startsWith('--public-root=') && arg !== '--inventory' && arg !== '--course-demo')) {
       throw new Error('Only read-only preflight flags are accepted; no apply mode');
     }
     if (!manifestArg) throw new Error('Supply --manifest=<verified-manifest.json>; the selection is not importable');
     const movies = validateModernManifest(JSON.parse(readFileSync(manifestArg.slice(11), 'utf8')), {
-      assetRoot: rootArg ? resolve(rootArg.slice(14)) : publicRoot,
+      assetRoot: rootArg ? resolve(rootArg.slice(14)) : publicRoot, courseDemo,
     });
     let plan;
     if (inventory) {
@@ -169,7 +170,7 @@ async function main() {
       await verifyActualDbIdentity(db, { expectedDbName });
       plan = planModernInventory(await db('movies').select('*'), movies);
     }
-    console.log(JSON.stringify({ mode: 'read-only', targetVersion: selection.targetVersion, validatedMovies: movies.length, ...(plan ? { plan } : {}) }, null, 2));
+    console.log(JSON.stringify({ mode: 'read-only', courseDemo, targetVersion: selection.targetVersion, validatedMovies: movies.length, ...(plan ? { plan } : {}) }, null, 2));
   } catch {
     // Keep connection strings, filesystem paths and input contents out of logs.
     console.error('Modern catalog preflight rejected; check manifest, media hashes, source evidence and database guard.');
