@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { getHealth } from '../../lib/api.js';
 import { getMovies } from '../movies/movie.api.js';
 import { MovieCard } from '../movies/MovieCard.jsx';
 import { MovieSearchBar } from '../movies/MovieSearchBar.jsx';
@@ -9,13 +8,6 @@ import { ErrorState } from '@/components/common/ErrorState';
 
 export function HomePage() {
   const [activeTab, setActiveTab] = useState('now_showing');
-
-  // Health check query
-  const { data: healthData, isPending: isHealthPending, isError: isHealthError } = useQuery({
-    queryKey: ['health'],
-    queryFn: getHealth,
-    retry: false,
-  });
 
   // Movies query
   const {
@@ -37,7 +29,7 @@ export function HomePage() {
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white p-6 sm:p-12 shadow-xl">
         <div className="relative z-10 max-w-2xl space-y-4">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-semibold uppercase tracking-wider">
-            🎬 HCMUS · Cinema Ticket Booking
+            CineNova · Đặt vé xem phim
           </span>
           <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
             Đặt Vé Xem Phim Nhanh Chóng & Dễ Dàng
@@ -52,7 +44,7 @@ export function HomePage() {
           </div>
 
           {/* Quick Stats or Highlights */}
-          <div className="flex items-center gap-6 pt-4 text-xs sm:text-sm text-slate-300">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-4 text-xs sm:text-sm text-slate-300">
             <div className="flex items-center gap-2">
               <span className="text-emerald-400 font-bold">✓</span>
               <span>Chọn ghế trực quan</span>
@@ -63,7 +55,7 @@ export function HomePage() {
             </div>
             <div className="flex items-center gap-2">
               <span className="text-emerald-400 font-bold">✓</span>
-              <span>Bảo mật chuẩn SOA</span>
+              <span>Thanh toán mô phỏng</span>
             </div>
           </div>
         </div>
@@ -157,41 +149,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Backend Health Check & System Status */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-sm text-slate-800">Trạng thái kết nối Backend & Kiến trúc</h2>
-          <span className="text-xs font-mono text-slate-600">S-02 3-Service SOA</span>
-        </div>
-        {isHealthPending && <p className="text-xs text-slate-500">Đang kiểm tra kết nối API...</p>}
-        {isHealthError && (
-          <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-            <span>⚠️</span>
-            <span>Chưa kết nối API Backend thật (`http://localhost:3000`). Giao diện đang tự động kích hoạt chế độ <strong>Fallback Mock Data</strong> an toàn.</span>
-          </div>
-        )}
-        {healthData && (
-          <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-lg border border-emerald-200">
-            <span>✅</span>
-            <span>Backend đang phản hồi trực tiếp: <strong>{healthData.status}</strong> · {healthData.phase || 'SOA Ready'}</span>
-          </div>
-        )}
-      </section>
-
-      {/* Team Roles Matrix */}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { role: 'Role A – Auth & Cinema', desc: 'Quản lý tài khoản, rạp chiếu, phòng và sơ đồ ghế', color: 'border-l-blue-500' },
-          { role: 'Role B – Movie & Showtime', desc: 'Quản lý danh mục phim, lịch chiếu, bảng giá và báo cáo', color: 'border-l-indigo-500' },
-          { role: 'Role C – Booking & Payment', desc: 'Chọn ghế thời gian thực, giữ chỗ và thanh toán VNPay/MoMo', color: 'border-l-emerald-500' },
-          { role: 'Role D – Ticket & Check-in', desc: 'Phát hành vé mã QR, soát vé khán giả và CI/CD', color: 'border-l-amber-500' },
-        ].map((item) => (
-          <div key={item.role} className={`rounded-xl border border-slate-200 border-l-4 ${item.color} bg-white p-4 shadow-xs`}>
-            <strong className="text-xs text-slate-900 block">{item.role}</strong>
-            <p className="mt-1 text-[11px] text-slate-500 leading-snug">{item.desc}</p>
-          </div>
-        ))}
-      </section>
     </div>
   );
 }

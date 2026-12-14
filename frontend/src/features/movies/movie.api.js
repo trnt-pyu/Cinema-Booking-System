@@ -6,7 +6,7 @@ const CINEMA_PAGE_LIMIT = 50;
 const MAX_CINEMA_PAGES = 20;
 
 function isMockEnabled() {
-  return import.meta.env.MODE === 'test' || import.meta.env.VITE_DEMO_FALLBACK === 'true';
+  return import.meta.env.MODE === 'test' || (import.meta.env.DEV && import.meta.env.VITE_DEMO_FALLBACK === 'true');
 }
 
 export const FALLBACK_CINEMAS = [

@@ -198,9 +198,11 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
           {products.length === 0 ? <p className="text-sm text-slate-500">Hiện không có sản phẩm kèm.</p> : products.map((product) => {
             const quantity = combos[product.productId] || 0;
             return (
-              <div key={product.productId} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-4">
-                <div>
+              <div key={product.productId} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 sm:p-4">
+                {product.imageUrl && <img src={product.imageUrl} alt={product.name} loading="lazy" className="size-20 shrink-0 rounded-lg bg-slate-100 object-cover" />}
+                <div className="min-w-0 flex-1">
                   <p className="font-semibold text-slate-900">{product.name}</p>
+                  {product.description && <p className="mt-1 text-sm text-slate-600">{product.description}</p>}
                   <p className="mt-1 text-sm text-blue-700">{formatVnd(product.priceVnd)}</p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -255,7 +257,7 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken, ret
     && ['succeeded', 'failed'].includes(booking.paymentOutcome);
 
   return (
-    <Card className="max-w-2xl">
+    <Card className="mx-auto w-full max-w-2xl">
       <CardHeader>
         <CardTitle>Thanh toán giả lập</CardTitle>
       </CardHeader>
@@ -275,7 +277,7 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken, ret
             Phiên Customer không còn trong trình duyệt. <Link to="/login" state={{ from: returnPath }} className="font-semibold underline">Đăng nhập lại</Link> rồi mở lại suất chiếu này trước khi phiên giữ ghế kết thúc.
           </div>
         )}
-        <p className="text-sm text-slate-600">Trang này mô phỏng hai kết quả từ cổng thanh toán. Chỉ kết quả thành công được backend xác nhận mới hiển thị vé đã phát hành.</p>
+        <p className="text-sm text-slate-600">Đây là cổng thanh toán mô phỏng, không phát sinh giao dịch tiền thật. Vé chỉ được phát hành sau khi hệ thống xác nhận thanh toán.</p>
         {canCheckPendingPayment ? (
           <div className="space-y-2">
             <p className="text-sm text-amber-800">Payment đã được gửi. Kiểm tra lại bằng cùng Idempotency-Key; không chọn một kết quả mới hoặc tạo giao dịch khác.</p>

@@ -2,7 +2,7 @@
 import { FALLBACK_MOVIES, FALLBACK_CINEMAS, FALLBACK_SHOWTIMES } from '../movies/movie.api.js';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-const USE_MOCK = import.meta.env.MODE === 'test' || import.meta.env.VITE_DEMO_FALLBACK === 'true';
+const USE_MOCK = import.meta.env.MODE === 'test' || (import.meta.env.DEV && import.meta.env.VITE_DEMO_FALLBACK === 'true');
 
 let inMemoryAccessToken = null;
 

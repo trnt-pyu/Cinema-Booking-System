@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingState } from '@/components/common/LoadingState';
 import { SeatMap, SeatMapLegend, SelectedSeatsSummary } from './SeatMap.jsx';
 import { getShowtimeSeats } from './seat-map.api.js';
+import { Button } from '@/components/ui/button';
 
 function ShowtimeSeatMap({ showtimeId }) {
   const [selectedSeatIds, setSelectedSeatIds] = useState([]);
@@ -56,9 +57,9 @@ function ShowtimeSeatMap({ showtimeId }) {
             <p className="text-sm text-slate-600" role="status">
               {isFetching ? 'Đang cập nhật trạng thái ghế...' : 'Sơ đồ ghế đã được cập nhật.'}
             </p>
-            <button type="button" onClick={() => refetch()} disabled={isFetching} className="text-sm font-semibold text-blue-700 hover:underline disabled:opacity-50">
+            <Button type="button" variant="outline" onClick={() => refetch()} disabled={isFetching}>
               Làm mới
-            </button>
+            </Button>
           </div>
           <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
             <div className="min-w-0 space-y-5">
