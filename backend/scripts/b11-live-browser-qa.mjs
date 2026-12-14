@@ -131,13 +131,22 @@ async function createEphemeralFixtures(db) {
   const cinema = await db('cinemas').orderBy('name', 'asc').first('id', 'name');
   const movie = await db('movies').where({ status: 'now_showing' }).orderBy('created_at', 'desc').first('id', 'title');
   const showtime = await db('showtimes as sh')
+    .join('movies as m', 'm.id', 'sh.movie_id')
+    .join('rooms as r', 'r.id', 'sh.room_id')
+    .join('cinemas as c', 'c.id', 'r.cinema_id')
     .join('showtime_seats as ss', 'ss.showtime_id', 'sh.id')
     .where({ 'sh.status': 'on_sale', 'ss.status': 'available' })
     .where('sh.starts_at', '>', db.raw('clock_timestamp()'))
-    .groupBy('sh.id')
+    .groupBy('sh.id', 'sh.movie_id', 'sh.room_id', 'm.title', 'c.name')
     .havingRaw('COUNT(ss.id) >= 2')
     .orderBy('sh.starts_at', 'asc')
-    .first('sh.id', 'sh.movie_id', 'sh.room_id');
+    .first(
+      'sh.id',
+      'sh.movie_id',
+      'sh.room_id',
+      'm.title as showtimeMovieTitle',
+      'c.name as showtimeCinemaName',
+    );
   const availableShowtimeSeats = showtime
     ? await db('showtime_seats as ss')
       .join('seats as s', 's.id', 'ss.seat_id')
@@ -777,7 +786,9 @@ const COLLECT_METRICS_BROWSER_JS = `(() => {
     const alt = img.getAttribute('alt');
     const role = img.getAttribute('role');
     if (alt === null && role !== 'presentation') missingAltImagesCount += 1;
-    if (!img.complete || img.naturalWidth === 0) brokenImagesCount += 1;
+    const rect = img.getBoundingClientRect();
+    const shouldBeLoaded = img.loading !== 'lazy' || (rect.top < window.innerHeight && rect.bottom > 0);
+    if (shouldBeLoaded && (!img.complete || img.naturalWidth === 0)) brokenImagesCount += 1;
   }
 
   const qrImg = images.find((img) => /QR/i.test(img.getAttribute('alt') || '') || (img.getAttribute('src') || '').startsWith('data:image/png'));
@@ -1137,7 +1148,12 @@ async function runGuestTicketOtpLookupFlow(cdp, spaOrigin, fixtures, capturedOtp
     width: 1280,
     height: 900,
     expectedPath: '/tickets/detail',
-    expectedTexts: ['Vé điện tử', fixtures.booking.referenceCode, fixtures.movie.title, fixtures.cinema.name],
+    expectedTexts: [
+      'Vé điện tử',
+      fixtures.booking.referenceCode,
+      fixtures.showtime.showtimeMovieTitle,
+      fixtures.showtime.showtimeCinemaName,
+    ],
     expectedApis: [{ pathPrefix: '/api/v1/tickets/lookup/verify', status: 200 }],
     requireVnTime: true,
     requireQrImage: true,
@@ -1151,7 +1167,7 @@ async function runGuestTicketOtpLookupFlow(cdp, spaOrigin, fixtures, capturedOtp
     width: 360,
     height: 800,
     expectedPath: '/tickets/detail',
-    expectedTexts: ['Vé điện tử', fixtures.booking.referenceCode, fixtures.movie.title],
+    expectedTexts: ['Vé điện tử', fixtures.booking.referenceCode, fixtures.showtime.showtimeMovieTitle],
     requireVnTime: true,
     requireQrImage: true,
     screenshotPath: join(screensDir, 'ticket-detail-360.png'),
@@ -1359,7 +1375,7 @@ async function main() {
       width: 1280,
       height: 900,
       expectedPath: '/movies',
-      expectedSearch: 'q=zzz-no-match-b11',
+      expectedSearch: 'search=zzz-no-match-b11',
       expectedTexts: ['Không tìm thấy phim phù hợp', 'Xóa tất cả bộ lọc'],
       expectedApis: ['/api/v1/movies'],
     }));
@@ -1393,7 +1409,11 @@ async function main() {
         width,
         height,
         expectedPath: `/account/bookings/${fixtures.booking.referenceCode}`,
-        expectedTexts: ['Chi tiết đặt vé', fixtures.booking.referenceCode, fixtures.movie.title],
+        expectedTexts: [
+          'Chi tiết đặt vé',
+          fixtures.booking.referenceCode,
+          fixtures.showtime.showtimeMovieTitle,
+        ],
         expectedApis: [`/api/v1/bookings/${fixtures.booking.referenceCode}`],
         requireVnd: true,
         requireVnTime: true,
