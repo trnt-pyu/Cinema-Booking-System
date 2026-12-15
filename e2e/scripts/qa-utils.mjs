@@ -1,6 +1,9 @@
 import { createServer } from 'node:net';
 import { spawn } from 'node:child_process';
-export const services=['db','notification-db','mailpit','backend','payment-service','notification-service','frontend'];
+export const services=Object.freeze(['db','notification-db','mailpit','backend','payment-service','notification-service','frontend']);
+export const setupServices=Object.freeze(['demo-secrets','bootstrap']);
+const diagnosticServices=[...services,...setupServices];
+const composeLogLine=new RegExp('^\\s*('+diagnosticServices.join('|')+')(?:-\\d+)?\\s*\\|\\s*(.*)$');
 export async function choosePorts(count){
   const servers=[];
   try{
@@ -14,9 +17,9 @@ export async function choosePorts(count){
 const events=new Set(['server_started','payment_server_started','notification_started','notification_startup_failed','server_startup_failed','payment_reconciliation_startup_failure','payment_reconciliation_failure','notification_db_error','db_error','notification_smtp_accepted','notification_delivery_unconfirmed','request_failed','payment_request_failed','http_request']);
 // Fixed event/status counters only. No raw log text or arbitrary field values.
 export function sanitizeLogs(raw){
-  const result=Object.fromEntries(services.map(s=>[s,{lines:0,events:{},httpStatus:{},unparsed:0}]));
+  const result=Object.fromEntries(diagnosticServices.map(s=>[s,{lines:0,events:{},httpStatus:{},unparsed:0}]));
   for(const line of raw.split(/\r?\n/)){
-    const m=line.match(/^\s*(db|notification-db|mailpit|backend|payment-service|notification-service|frontend)(?:-\d+)?\s*\|\s*(.*)$/);
+    const m=line.match(composeLogLine);
     if(!m)continue;
     const row=result[m[1]];row.lines++;
     try{

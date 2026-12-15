@@ -11,3 +11,11 @@ test('log projection excludes secret text',()=>{
 });
 test('nonzero child status fails closed',async()=>{assert.equal((await execute(process.execPath,['-e','process.exit(7)'])).status,7)});
 test('abort terminates long-lived child',async()=>{const ctl=new AbortController();const pending=execute(process.execPath,['-e','setInterval(()=>{},1000)'],{signal:ctl.signal,timeout:10000});setTimeout(()=>ctl.abort(),100);const r=await pending;assert.equal(r.status,1);assert.equal(r.aborted,true)});
+
+test('one-shot diagnostics preserve counts but never raw bootstrap text',()=>{
+  const out=sanitizeLogs('demo-secrets-1 | private credential text\nbootstrap-1 | {"event":"server_started","secret":"do-not-copy"}\nunknown-1 | arbitrary text');
+  assert.equal(out['demo-secrets'].unparsed,1);
+  assert.equal(out.bootstrap.events.server_started,1);
+  assert.equal(Object.hasOwn(out,'unknown'),false);
+  assert.ok(!JSON.stringify(out).includes('do-not-copy'));
+});

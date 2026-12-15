@@ -61,11 +61,11 @@ async function verifyIsolation(ports){
   assert.ok(shared(core,db)&&shared(pay,db)&&shared(core,notify)&&shared(notify,ndb)&&shared(core,mail)&&shared(notify,mail));
   for(const c of [core,pay,db,front,mail])assert.ok(!shared(c,ndb));
   for(const c of [db,pay,front])assert.ok(!shared(c,notify));
-  assert.ok(!shared(mail,db));
+  assert.ok(!shared(mail,db)&&!shared(mail,pay)&&!shared(mail,front));
   for(const k of ['D12_CORE_PRIVATE_KEY','D12_PAYMENT_PRIVATE_KEY','DATABASE_URL','AUTH_JWT_SECRET','BOOKING_ACCESS_TOKEN_SECRET'])assert.ok(!envNames(notify).has(k));
   for(const c of [core,pay])for(const k of ['D11_RECEIPT_SECRET','NOTIFICATION_DATABASE_URL','D10_NOTIFICATION_DB_PASSWORD'])assert.ok(!envNames(c).has(k));
   assert.ok(!envNames(core).has('D12_PAYMENT_PRIVATE_KEY')&&!envNames(pay).has('D12_CORE_PRIVATE_KEY'));
-  for(const k of ['D11_INTERNAL_API_KEY','D11_INTERNAL_HMAC_SECRET','D12_CORE_PRIVATE_KEY','AUTH_JWT_SECRET','DATABASE_URL'])assert.ok(!envNames(front).has(k));
+  for(const k of ['D11_INTERNAL_API_KEY','D11_INTERNAL_HMAC_SECRET','D11_RECEIPT_SECRET','D12_CORE_PRIVATE_KEY','D12_PAYMENT_PRIVATE_KEY','AUTH_JWT_SECRET','DATABASE_URL','NOTIFICATION_DATABASE_URL','BOOKING_ACCESS_TOKEN_SECRET','INTERNAL_API_KEY','INTERNAL_HMAC_SECRET'])assert.ok(!envNames(front).has(k));
   for(const c of [db,ndb])for(const mount of c.Mounts.filter(m=>m.Type==='volume'))assert.ok(mount.Name.startsWith(project+'_'));
 }
 async function diagnostics(){

@@ -18,7 +18,7 @@ node --test scripts/qa-utils.test.mjs
 npm.cmd run test:list
 npm.cmd run test:qa
 # Replace <project> with exact printed project name:
-npx.cmd playwright show-report qa-runs/<project>/playwright-report
+npm.cmd run report -- qa-runs/<project>/playwright-report
 ```
 Per-run reports in ignored qa-runs/<project>; CI uploads summary (including actual checkout/tree), safe diagnostics and HTML, seven-day retention. A separate Linux CI lifecycle probe starts a second real stack, sends SIGTERM after all seven services are healthy, requires runner exit 1 and FAIL/interrupted/cleanup=true, verifies sanitized diagnostics and zero project-labelled resources again. Its expected-interruption.json marks that intentional failure as a successful lifecycle regression; it is not a failed business test. No secret file is written by runner; Docker container config exists until cleanup.
 
@@ -37,3 +37,6 @@ docker volume ls -q --filter $label | ForEach-Object { docker volume rm $_ }
 ```
 
 Keep #99 and #42 open. Five business flows, integrated D11 callers, D12, performance/coverage/accessibility and final cloud release remain pending.
+
+### Review follow-up
+Keep E2E on docs-only changes for exact-candidate verification; a skipped mandatory check is not acceptance. Artifact upload warns if setup fails before any report exists; the original failure still fails the job. The runner verifies frontend credential separation and Mailpit network isolation symmetrically. Dynamic service-name projection includes one-shot setup services without retaining their raw logs. Random loopback reservation still has a bind race; never fall back to another project's endpoint.
