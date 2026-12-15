@@ -1485,20 +1485,40 @@ test('S08 review: public prices hide archived movies and unchanged foundation ci
     const oldFlag = process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE;
     try {
       await seedCatalog(db);
-      const foundationMovie = 'cccccccc-cccc-4ccc-cccc-cccccccccccc';
-      const foundationShowtime = 'dddddddd-dddd-4ddd-dddd-dddddddddddd';
-      await db('movies').where({ id: foundationMovie }).update({ archived_at: null });
+      // The original foundation showtime ID has a non-RFC UUID variant and
+      // cannot be sent through the public query schema. Use an API-valid
+      // screening in the same unchanged foundation cinema instead.
+      const foundationShowtime = randomUUID();
+      const foundationRoom = await db('rooms').where({ cinema_id: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa' }).first();
+      const activeMovie = await db('movies').whereNull('archived_at').where({ status: 'now_showing' }).first();
+      assert.ok(foundationRoom && activeMovie);
+      const startsAt = new Date(Date.now() + 60 * 86400000);
+      await db('showtimes').insert({
+        id: foundationShowtime, movie_id: activeMovie.id, room_id: foundationRoom.id,
+        starts_at: startsAt, ends_at: new Date(+startsAt + activeMovie.duration_minutes * 60000),
+        status: 'draft',
+      });
       await db('prices').insert({ showtime_id: foundationShowtime, seat_type: 'standard', amount_vnd: 10000 });
       const app = createApp({ database: db });
       process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE = '0';
       const visible = await request(app).get('/api/v1/prices').query({ showtimeId: foundationShowtime }).expect(200);
       assert.equal(visible.body.data.length, 1);
+      assert.equal(visible.body.data[0].showtimeId, foundationShowtime);
+      assert.equal(visible.body.data[0].amountVnd, 10000);
+      const invalid = await request(app).get('/api/v1/prices')
+        .query({ showtimeId: 'dddddddd-dddd-4ddd-dddd-dddddddddddd' }).expect(400);
+      assert.equal(invalid.body.error.code, 'VALIDATION_ERROR');
       process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE = '1';
       const hidden = await request(app).get('/api/v1/prices').query({ showtimeId: foundationShowtime }).expect(200);
       assert.deepEqual(hidden.body.data, []);
       const publicList = await request(app).get('/api/v1/prices').expect(200);
       assert.ok(publicList.body.data.length > 0);
       assert.ok(!publicList.body.data.some(price => price.showtimeId === foundationShowtime));
+      // Independently prove archive exclusion even when foundation hiding is off.
+      process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE = '0';
+      await db('movies').where({ id: activeMovie.id }).update({ archived_at: db.fn.now() });
+      const archived = await request(app).get('/api/v1/prices').query({ showtimeId: foundationShowtime }).expect(200);
+      assert.deepEqual(archived.body.data, []);
       assert.equal((await db('prices').where({ showtime_id: foundationShowtime })).length, 1);
     } finally {
       if (oldFlag === undefined) delete process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE;
