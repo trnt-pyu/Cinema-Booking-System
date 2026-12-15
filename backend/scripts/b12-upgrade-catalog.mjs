@@ -15,6 +15,7 @@ const {
   LEGACY_UPGRADED_MOVIES,
   B12_NEW_MOVIES,
   MODERN_NEW_IDS,
+  hasModernInstallation,
   B12_CINEMAS,
   B12_ROOMS,
   B12_SEATS,
@@ -194,7 +195,7 @@ export async function runControlledUpgrade(
 
     // Serialize maintenance in room -> movie order (same order as refresh).
     if (apply) await conn('rooms').whereIn('id', B12_ROOMS.map(room => room.id).sort()).orderBy('id', 'asc').forUpdate().select('id');
-    if (await conn('movies').whereIn('id', MODERN_NEW_IDS).first('id')) {
+    if (await hasModernInstallation(conn) || await conn('movies').whereIn('id', MODERN_NEW_IDS).first('id')) {
       throw safeCliError('Modern catalogue already present; use S08 modern upgrade or schedule refresh');
     }
     const media = fromB12 ? await upgradeOriginalMedia(conn, apply) : null;

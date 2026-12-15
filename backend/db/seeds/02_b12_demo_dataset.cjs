@@ -48,8 +48,9 @@ async function resolveSeedReferenceDate(trx, sortedRoomIds) {
 exports.seed = async function seedB12DemoDataset(knex) {
   const run = async (trx) => {
     await lockCatalogMaintenance(trx);
-    // Refuse mixed generations or incomplete imports. Restarts on B12 or
-    // S08.1 must leave the previous dataset and all existing schedules intact.
+    // Refuse mixed generations or unmarked incomplete imports. After successful
+    // installation, deleted titles are omitted from the roster, never restored.
+    // Restarts on B12 or S08.1 leave the previous dataset and schedules intact.
     const movies = await readModernRoster(trx);
     if (!movies) return;
 

@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 const selection = require('../db/s08-modern-selection.json');
 const original = require('../db/b12-original-media.json');
 const { LEGACY_UPGRADED_MOVIES, LEGACY_V1_MOVIE_FINGERPRINTS, B12_NEW_MOVIES, deterministicUuid, isValidDateString,
-  validateMaintenanceCliGuard, verifyActualDbIdentity } = require('../db/b12-dataset.cjs');
+  validateMaintenanceCliGuard, verifyActualDbIdentity, hasModernInstallation } = require('../db/b12-dataset.cjs');
 const { createMovieSchema } = createMovieSchemas(z);
 const publicRoot = fileURLToPath(new URL('../../frontend/public/', import.meta.url));
 const retiredIds = new Set([...original.slice(5).map(row => row.id), ...B12_NEW_MOVIES.map(row => row.id)]);
@@ -138,7 +138,7 @@ export function planModernRetirement(rows) {
   return { archive, alreadyArchived, conflicts };
 }
 
-export function planModernInventory(rows, validatedMovies) {
+export function planModernInventory(rows, validatedMovies, { installed = false } = {}) {
   const byId = new Map(rows.map(row => [row.id, row]));
   const insert = [], update = [], unchanged = [], conflicts = [];
   const retirement = planModernRetirement(rows);
@@ -149,7 +149,11 @@ export function planModernInventory(rows, validatedMovies) {
   }
   for (const movie of validatedMovies) {
     const current = byId.get(movie.id);
-    if (!current) { insert.push(movie.id); continue; }
+    if (!current) {
+      if (installed) conflicts.push({ id: movie.id, changedFields: ['deleted_after_installation'] });
+      else insert.push(movie.id);
+      continue;
+    }
     const legacy = LEGACY_UPGRADED_MOVIES.find(row => row.id === movie.id);
     const source = legacy && original.find(row => row.id === movie.id);
     const patch = {};
@@ -191,7 +195,7 @@ async function main() {
       const { connection, expectedDbName } = validateMaintenanceCliGuard(process.env, { operation: 'modern catalog preflight' });
       db = knex({ client: 'pg', connection, pool: { min: 0, max: 1 } });
       await verifyActualDbIdentity(db, { expectedDbName });
-      plan = planModernInventory(await db('movies').orderBy('id').select('*'), movies);
+      plan = planModernInventory(await db('movies').orderBy('id').select('*'), movies, { installed: await hasModernInstallation(db) });
     }
     console.log(JSON.stringify({ mode: 'read-only', courseDemo, targetVersion: selection.targetVersion, validatedMovies: movies.length, ...(plan ? { plan } : {}) }, null, 2));
   } catch {

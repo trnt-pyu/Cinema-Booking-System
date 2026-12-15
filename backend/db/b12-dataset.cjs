@@ -234,18 +234,28 @@ async function lockCatalogMaintenance(conn) {
   await conn.raw("SELECT pg_advisory_xact_lock(hashtextextended('cinenova:catalog-maintenance', 0))");
 }
 
+async function hasModernInstallation(conn) {
+  const rows = await conn('catalog_installations').whereIn('version', [DATASET_VERSION]).select('version');
+  return rows.length > 0;
+}
+
+async function markModernInstallation(conn) {
+  await conn('catalog_installations').insert({ version: DATASET_VERSION }).onConflict('version').ignore();
+}
+
 async function readModernRoster(conn) {
   const rows = await conn('movies').whereIn('id', CATALOG_MOVIE_IDS).select('id', 'status', 'duration_minutes', 'format', 'archived_at');
   const byId = new Map(rows.map(row => [row.id, row]));
-  if (!MODERN_NEW_IDS.some(id => byId.has(id))) return null;
-  if (MODERN_TARGETS.some(movie => !byId.has(movie.id))) {
+  const installed = await hasModernInstallation(conn);
+  if (!installed && !MODERN_NEW_IDS.some(id => byId.has(id))) return null;
+  if (!installed && MODERN_TARGETS.some(movie => !byId.has(movie.id))) {
     throw safeCliError('Partial modern catalogue: complete controlled import before schedule refresh');
   }
   if (RETIRED_MOVIE_IDS.some(id => byId.has(id) && byId.get(id).archived_at == null)) {
     throw safeCliError('Mixed catalogue: retire previous titles through the controlled upgrade before schedule refresh');
   }
   // Skip inactive titles before allocating slots. Recheck eligibility under lock before insertion.
-  return MODERN_TARGETS.map(movie => {
+  return MODERN_TARGETS.filter(movie => byId.has(movie.id)).map(movie => {
     const row = byId.get(movie.id);
     return { ...row, code: movie.code,
       status: !row.archived_at && movie.status === row.status ? row.status : null };
@@ -822,6 +832,8 @@ module.exports = {
   MODERN_NEW_IDS,
   CATALOG_MOVIE_IDS,
   readModernRoster,
+  hasModernInstallation,
+  markModernInstallation,
   lockCatalogMaintenance,
   B12_CINEMAS,
   B12_ROOMS,

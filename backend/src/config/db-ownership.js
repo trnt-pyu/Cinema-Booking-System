@@ -7,7 +7,7 @@ export const coreTables = Object.freeze([
   'internal_event_receipts',
 ]);
 export const paymentTables = Object.freeze(['payments','payment_refunds','payment_confirmation_outbox','payment_cancellation_reservations','payment_internal_event_receipts']);
-export const migrationTables = Object.freeze(['knex_migrations','knex_migrations_lock']);
+export const migrationTables = Object.freeze(['knex_migrations','knex_migrations_lock','catalog_installations']);
 // C08 restricted read model now uses signed REST; no Payment column grants.
 export const corePaymentRead = Object.freeze({});
 

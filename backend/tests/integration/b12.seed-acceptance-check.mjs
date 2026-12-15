@@ -20,6 +20,8 @@ import knex from 'knex';
 import request from 'supertest';
 import { createSecurityLogger } from '../../src/config/security-logger.js';
 import { createApp } from '../../src/app.js';
+import { MovieService } from '../../src/modules/movie/movie.service.js';
+import { MovieRepository } from '../../src/modules/movie/movie.repository.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { createCorePaymentClient } from '../../src/modules/payment/core-client.js';
 import { createPaymentCancellationClient } from '../../src/modules/booking/payment-cancellation.client.js';
@@ -1390,5 +1392,35 @@ test('S08 rejects edits to original B12 metadata even without a timestamp change
     assert.deepEqual(conflict.plan.retirement.conflicts[0].changedFields, ['director']);
     assert.deepEqual(conflict.plan.conflicts[0].changedFields, ['description']);
     assert.equal(await snapshotTables(db), before);
+  });
+});
+
+
+test('S08 review: Admin deletion survives seed restart and refresh without resurrecting films', async () => {
+  await withScratchSchema(async db => {
+    await seedCatalog(db);
+    const movie = await db('movies').where({ title: 'Wicked' }).first();
+    assert.ok(movie);
+    assert.equal((await db('showtimes').where({ movie_id: movie.id })).length, 0);
+    await new MovieService(new MovieRepository(db)).deleteMovie(movie.id);
+    assert.equal(await db('movies').where({ id: movie.id }).first(), undefined);
+    const before = await snapshotTables(db);
+    await seedCatalog(db);
+    await seedCatalog(db);
+    assert.equal(await snapshotTables(db), before);
+    const fromDate = addDaysToDateString(resolveVietnamToday(), 20);
+    const dry = await runScheduleRefresh(db, { fromDate, days: 10 });
+    assert.equal(dry.datasetVersion, '2026.12-s08.2');
+    assert.equal(await snapshotTables(db), before);
+    const applied = await runScheduleRefresh(db, { fromDate, days: 10, apply: true, confirm: true });
+    assert.ok(applied.insertedShowtimes > 0);
+    assert.equal((await db('showtimes').where({ movie_id: movie.id })).length, 0);
+    const after = await snapshotTables(db);
+    const retry = await runScheduleRefresh(db, { fromDate, days: 10, apply: true, confirm: true });
+    assert.equal(retry.insertedShowtimes, 0);
+    const importRetry = await runModernUpgrade(db, await loadModernCatalog(), { apply: true, confirm: true });
+    assert.equal(importRetry.blocked, true);
+    assert.ok(importRetry.plan.conflicts.some(c => c.id === movie.id && c.changedFields.includes('deleted_after_installation')));
+    assert.equal(await snapshotTables(db), after);
   });
 });

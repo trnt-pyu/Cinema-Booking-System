@@ -7,16 +7,16 @@ import knex from 'knex';
 import { validateModernManifest, planModernInventory } from './s08-modern-preflight.mjs';
 
 const require = createRequire(import.meta.url);
-const { MODERN_TARGETS, B12_ROOMS, lockCatalogMaintenance,
+const { MODERN_TARGETS, B12_ROOMS, lockCatalogMaintenance, hasModernInstallation, markModernInstallation,
   validateMaintenanceCliGuard, verifyActualDbIdentity, safeCliError, formatSafeCliError } = require('../db/b12-dataset.cjs');
 const fields = ['title', 'duration_minutes', 'poster_url', 'description', 'genre', 'director', 'cast',
   'release_date', 'rating', 'format', 'language', 'trailer_url', 'status'];
-export function planModernUpgrade(rows, movies) {
+export function planModernUpgrade(rows, movies, options) {
   if (movies.length !== MODERN_TARGETS.length || movies.some((movie, i) =>
     movie.id !== MODERN_TARGETS[i].id || movie.code !== MODERN_TARGETS[i].code)) {
     throw safeCliError('Exact validated modern catalogue is required');
   }
-  return planModernInventory(rows, movies);
+  return planModernInventory(rows, movies, options);
 }
 
 export async function runModernUpgrade(db, movies, { apply = false, confirm = false, expectedDbName = null } = {}) {
@@ -29,7 +29,7 @@ export async function runModernUpgrade(db, movies, { apply = false, confirm = fa
     let query = conn('movies').orderBy('id', 'asc');
     if (apply) query = query.forUpdate();
     const rows = await query.select('*');
-    const plan = planModernUpgrade(rows, movies);
+    const plan = planModernUpgrade(rows, movies, { installed: await hasModernInstallation(conn) });
     const blocked = plan.conflicts.length > 0 || plan.retirement.conflicts.length > 0;
     const result = { mode: apply ? 'apply' : 'dry-run', datasetVersion: '2026.12-s08.2', blocked, plan,
       inserted: 0, updated: 0, archived: 0 };
@@ -47,6 +47,7 @@ export async function runModernUpgrade(db, movies, { apply = false, confirm = fa
       result.archived = await conn('movies').whereIn('id', plan.retirement.archive).whereNull('archived_at')
         .update({ archived_at: conn.fn.now() });
     }
+    await markModernInstallation(conn);
     return result;
   };
   return apply ? db.transaction(execute) : execute(db);
