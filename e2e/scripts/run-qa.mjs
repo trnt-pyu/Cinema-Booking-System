@@ -26,7 +26,7 @@ process.on('SIGINT',stop);process.on('SIGTERM',stop);
 const hostEnv=Object.fromEntries(Object.entries(process.env).filter(([k])=>! /^(COMPOSE_|D10_|PLAYWRIGHT_HTML_|B12_DEMO_|D13_|POSTGRES_|DB_PORT$|FRONTEND_PORT$|BACKEND_PORT$|PAYMENT_PORT$|D11_MAILPIT_PORT$|AUTH_|INTERNAL_|BOOKING_ACCESS_TOKEN_SECRET$|TICKET_LOOKUP_SECRET$|D12_|D11_|C10_|PAYMENT_SIMULATOR_ENABLED$|CINENOVA_)/i.test(k)));
 const compose=['compose','--env-file',envFile,...(restricted?restrictedComposeFiles:['docker-compose.e2e.yml']).flatMap(f=>['-f',f]),'-p',project],label='label=com.docker.compose.project='+project;
 let env=hostEnv,owned=false,status=1,stage='preflight';
-const summary={project,topology,acceptanceScope:restricted?'integrated customer and guest flows (admin, operations and full release acceptance pending)':'historical foundation-only',startedAt:new Date().toISOString(),result:'FAIL',checks:[],cleanup:false};
+const summary={project,topology,acceptanceScope:restricted?'integrated five-flow local QA (cloud/review acceptance separate)':'historical foundation-only',startedAt:new Date().toISOString(),result:'FAIL',checks:[],cleanup:false};
 function note(name){summary.checks.push(name);console.log('PASS '+name)}
 const secret=()=>randomBytes(32).toString('hex'),key=(k,type)=>k.export({format:'der',type}).toString('base64');
 async function command(exe,argv,{cleanup=false,inherit=false,cwd=root,customEnv=env,timeout=300000}={}){
@@ -129,11 +129,39 @@ try{
   await docker(['exec','-T','backend','node',...(restricted?['--env-file=/run/d13/runtime.env']:[]),'scripts/d11-compose-smoke.mjs']);
   assert.equal(await count('notification-db',notificationUser,'cinema_notification',"SELECT COUNT(*) FROM notification_receipts WHERE status = 'sent'"),1);
   note('Signed Core client to real Notification SMTP, exact replay and durable sent receipt (not business caller)');
+  const qaAccounts={};
+  if(restricted){
+    stage='Disposable role provisioning';
+    for(const role of ['ADMIN','MANAGER_SG','MANAGER_HN','STAFF_SG','STAFF_HN','CUSTOMER'])qaAccounts['B12_DEMO_'+role+'_PASSWORD']='Qa9'+secret();
+    const provisionEnv={...env,...qaAccounts,B12_DEMO_ACCOUNTS_ENABLE:'1'};
+    await docker(['exec','-T',...Object.keys(qaAccounts).flatMap(k=>['-e',k]),'-e','B12_DEMO_ACCOUNTS_ENABLE','backend','node','--env-file=/run/d13/runtime.env','scripts/b12-provision-demo-accounts.mjs'],{customEnv:provisionEnv});
+    note('Six real demo role identities provisioned with per-run passwords outside Git and reports');
+  }
   stage='Playwright';
-  const tests=await command(process.execPath,[cli,'test',...args],{cwd:e2e,customEnv:{...hostEnv,...endpoints,D10_REPORT_DIR:reportDir,D10_QA_TOPOLOGY:topology,D10_S08_CATALOGUE:existsSync(path.join(root,'backend/db/s08-modern-catalog.json'))?'1':'0'},inherit:true,timeout:900000});
+  const tests=await command(process.execPath,[cli,'test',...args],{cwd:e2e,customEnv:{...hostEnv,...endpoints,...qaAccounts,D10_REPORT_DIR:reportDir,D10_QA_TOPOLOGY:topology,D10_S08_CATALOGUE:existsSync(path.join(root,'backend/db/s08-modern-catalog.json'))?'1':'0'},inherit:true,timeout:900000});
   assert.equal(tests.status,0);
   summary.playwrightPassed=assertPlaywrightSummary(JSON.parse(readFileSync(path.join(reportDir,'playwright-summary.json'),'utf8')),restricted?integratedCases:foundationCases);
-  note('Playwright '+topology+': '+summary.playwrightPassed+' passed, no skip/retry');status=0;
+  note('Playwright '+topology+': '+summary.playwrightPassed+' passed, no skip/retry');
+  if(restricted){
+    stage='Restart and persistence';
+    const snapshot=async()=>{
+      const tables=['catalog_installations','cinemas','rooms','seats','movies','products','showtimes','prices','showtime_seats','bookings','payments','tickets','ticket_checkins'];
+      const digest=async(service,user,db,table)=>docker(['exec','-T',service,'psql','-U',user,'-d',db,'-v','ON_ERROR_STOP=1','-tAc',"SELECT md5(COALESCE(string_agg(to_jsonb(t)::text, '|' ORDER BY to_jsonb(t)::text),'')) FROM public."+table+" t"]);
+      const data={};
+      for(const table of tables)data[table]=await digest('db',businessUser,businessDb,table);
+      data.notification=await digest('notification-db',notificationUser,'cinema_notification','notification_receipts');
+      for(const hash of Object.values(data))assert.match(hash,/^[0-9a-f]{32}$/);
+      return data;
+    };
+    const before=await snapshot();
+    await docker(['stop',...services],{timeout:120000});
+    await docker(['up','--no-build','-d','--wait','--wait-timeout','300'],{timeout:420000});
+    await verifyIsolation(ports);await verifyRestrictedQa(docker,inspect,project);
+    await docker(['exec','-T','backend','node','-e',probe]);
+    assert.deepEqual(await snapshot(),before);
+    note('Restart: business rows and separate Notification receipts unchanged; restricted roles and readiness verified');
+  }
+  status=0;
 }catch{
   summary.failedStage=stage;console.error('D10 QA failed at '+stage+'; see sanitized evidence.');
 }finally{
