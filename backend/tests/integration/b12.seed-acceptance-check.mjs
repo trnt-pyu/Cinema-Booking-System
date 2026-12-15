@@ -93,6 +93,7 @@ async function snapshotTables(db) {
   for (const table of tables) {
     state[table] = await db(table).select('*').orderBy('id');
   }
+  state.catalog_installations = await db('catalog_installations').select('*').orderBy('version');
   return createHash('sha256').update(JSON.stringify(state)).digest('hex');
 }
 
@@ -1406,7 +1407,15 @@ test('S08 review: Admin deletion survives seed restart and refresh without resur
     await new MovieService(new MovieRepository(db)).deleteMovie(movie.id);
     assert.equal(await db('movies').where({ id: movie.id }).first(), undefined);
     const before = await snapshotTables(db);
+    // Exact Knex seed runner used by npm run db:seed, plus the staging/D13 registry.
+    await db.seed.run({ directory: fileURLToPath(new URL('../../db/seeds', import.meta.url)), loadExtensions: ['.cjs'] });
     await seedCatalog(db);
+    assert.equal(await snapshotTables(db), before);
+    // Simulate a pre-fix S08.2 database that already deleted an unscheduled film.
+    const markerMigration = require('../../db/migrations/20261215000100_s08_catalog_installation.cjs');
+    await markerMigration.down(db);
+    await markerMigration.up(db);
+    assert.equal(await snapshotTables(db), before);
     await seedCatalog(db);
     assert.equal(await snapshotTables(db), before);
     const fromDate = addDaysToDateString(resolveVietnamToday(), 20);
@@ -1467,5 +1476,33 @@ test('S08 review: profile PATCH persists partial updates and null for the authen
     }
     assert.deepEqual(await db('users').where({ id: other }).first(), original);
     assert.ok(!Object.hasOwn(read.body.data, 'password_hash'));
+  });
+});
+
+
+test('S08 review: public prices hide archived movies and unchanged foundation cinema without deleting prices', async () => {
+  await withScratchSchema(async db => {
+    const oldFlag = process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE;
+    try {
+      await seedCatalog(db);
+      const foundationMovie = 'cccccccc-cccc-4ccc-cccc-cccccccccccc';
+      const foundationShowtime = 'dddddddd-dddd-4ddd-dddd-dddddddddddd';
+      await db('movies').where({ id: foundationMovie }).update({ archived_at: null });
+      await db('prices').insert({ showtime_id: foundationShowtime, seat_type: 'standard', amount_vnd: 10000 });
+      const app = createApp({ database: db });
+      process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE = '0';
+      const visible = await request(app).get('/api/v1/prices').query({ showtimeId: foundationShowtime }).expect(200);
+      assert.equal(visible.body.data.length, 1);
+      process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE = '1';
+      const hidden = await request(app).get('/api/v1/prices').query({ showtimeId: foundationShowtime }).expect(200);
+      assert.deepEqual(hidden.body.data, []);
+      const publicList = await request(app).get('/api/v1/prices').expect(200);
+      assert.ok(publicList.body.data.length > 0);
+      assert.ok(!publicList.body.data.some(price => price.showtimeId === foundationShowtime));
+      assert.equal((await db('prices').where({ showtime_id: foundationShowtime })).length, 1);
+    } finally {
+      if (oldFlag === undefined) delete process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE;
+      else process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE = oldFlag;
+    }
   });
 });

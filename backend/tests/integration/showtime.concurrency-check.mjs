@@ -9,6 +9,7 @@ import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
+import { ShowtimeRepository } from '../../src/modules/showtime/showtime.repository.js';
 import { TEST_JWT_SECRET, bearer } from '../helpers/auth-token.js';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -252,6 +253,9 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, e
     await request(app).patch('/api/v1/showtimes/' + draft)
       .set('Authorization', adminAuth).send({ cleaningBufferMinutes: 20 }).expect(404);
     assert.deepEqual(await db('showtimes').where({ id: draft }).first(), prior);
+    // Verify the locked repository path too; service precheck alone is insufficient.
+    await assert.rejects(db.transaction(trx => new ShowtimeRepository(db).lockScreeningInputs(trx, fixtures.movieId, prior)),
+      error => error.status === 404 && error.code === 'RESOURCE_NOT_FOUND');
     const publicPrices = await request(app).get('/api/v1/prices?showtimeId=' + showtimeId).expect(200);
     assert.deepEqual(publicPrices.body.data, []);
     const allPrices = await request(app).get('/api/v1/prices').expect(200);

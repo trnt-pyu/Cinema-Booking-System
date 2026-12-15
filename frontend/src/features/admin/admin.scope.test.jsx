@@ -22,7 +22,11 @@ vi.mock('./admin.api.js', () => ({
   createShowtime: vi.fn(), updateShowtimeStatus: vi.fn(), updateShowtimePrices: vi.fn(),
   getRevenueReport: vi.fn(async () => ({ byMovie: [], byCinema: [], byDate: [] })),
   getOccupancyReport: vi.fn(async () => ({ byShowtime: [], byCinema: [] })),
-  getAdminBookings: vi.fn(async () => ({ data: [], pagination: { page: 1, limit: 20, total: 40, totalPages: 2 } })),
+  getAdminBookings: vi.fn(async filters => ({
+    data: [{ bookingId: 'booking-' + (filters.cinemaId || 'all'), referenceCode: 'BK-TEST', status: 'confirmed', totalAmountVnd: 90000,
+      createdAt: '2026-06-01T00:00:00Z', showtime: { movieTitle: 'Phim', cinemaId: filters.cinemaId, startsAt: '2026-06-02T00:00:00Z' } }],
+    pagination: { page: filters.page, limit: 20, total: 40, totalPages: 2 },
+  })),
 }));
 
 function ScopeProbe() {
@@ -139,6 +143,8 @@ it('preserves booking search, status, dates and sort on cinema change while rese
   fireEvent.change(field('from-date'), { target: { value: '2026-01-01' } });
   fireEvent.change(field('to-date'), { target: { value: '2026-12-01' } });
   await user.selectOptions(field('sort'), 'totalAmountVnd:desc');
+  await user.click(await screen.findByRole('button', { name: 'Trang sau' }));
+  await waitFor(() => expect(getAdminBookings).toHaveBeenCalledWith(expect.objectContaining({ cinemaId: 'a', page: 2 }), undefined));
   await user.selectOptions(screen.getByLabelText('Rạp đang quản lý'), 'b');
   for (const [id, value] of Object.entries({ query: 'BK-TEST', status: 'confirmed', 'from-date': '2026-01-01', 'to-date': '2026-12-01', sort: 'totalAmountVnd:desc' })) {
     expect(field(id).value).toBe(value);
@@ -146,6 +152,7 @@ it('preserves booking search, status, dates and sort on cinema change while rese
   await waitFor(() => expect(getAdminBookings).toHaveBeenCalledWith(expect.objectContaining({
     cinemaId: 'b', query: 'BK-TEST', status: 'confirmed', fromDate: '2026-01-01', toDate: '2026-12-01', sortBy: 'totalAmountVnd', sortOrder: 'desc', page: 1,
   }), undefined));
+  expect((await screen.findByRole('button', { name: 'Trang trước' })).disabled).toBe(true);
   await user.selectOptions(field('cinema'), '');
   expect(field('query').value).toBe('BK-TEST');
   await waitFor(() => expect(getAdminBookings).toHaveBeenCalledWith(expect.objectContaining({

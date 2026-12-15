@@ -195,6 +195,9 @@ try{
     await deny(c,'CREATE TEMP TABLE d12_forbidden(id int)');
     await deny(c,'SET ROLE d12_migrator');
     await deny(c,'SELECT * FROM public.knex_migrations');
+    await deny(c,'SELECT * FROM public.catalog_installations');
+    await deny(c,"INSERT INTO public.catalog_installations (version) VALUES ('forbidden')");
+    await deny(c,'DELETE FROM public.catalog_installations WHERE false');
     await deny(c,'TRUNCATE public.'+(c===core?'users':'payments'));
     await deny(c,'ALTER TABLE public.'+(c===core?'users':'payments')+' ADD COLUMN d12_forbidden int');
   }
