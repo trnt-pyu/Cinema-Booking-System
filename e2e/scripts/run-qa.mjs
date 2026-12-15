@@ -4,8 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { choosePorts, execute, sanitizeLogs, services } from './qa-utils.mjs';
+import { choosePorts, execute, sanitizeLogs, services, setupServices } from './qa-utils.mjs';
+import { selectQaTopology, restrictedComposeFiles, verifyRestrictedQa } from './restricted-qa.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)),e2e=path.join(root,'e2e');
+const topology=selectQaTopology(...['docker-compose.override.yml','backend/scripts/d13-bootstrap-demo.mjs','backend/scripts/d13-demo-secrets.mjs'].map(f=>existsSync(path.join(root,f))));
+const restricted=topology==='restricted';
 const project='cinema-d10-e2e-'+randomBytes(6).toString('hex');
 const args=process.argv.slice(2);
 if(args.some(x=>x!=='--headed')||args.length>1)throw new Error('Usage: npm run test:qa [-- --headed]');
@@ -19,10 +22,10 @@ const ctl=new AbortController();
 let interrupted=false;
 const stop=()=>{interrupted=true;ctl.abort()};
 process.on('SIGINT',stop);process.on('SIGTERM',stop);
-const hostEnv=Object.fromEntries(Object.entries(process.env).filter(([k])=>!/^COMPOSE_|^D10_|^PLAYWRIGHT_HTML_/i.test(k)));
-const compose=['compose','--env-file',envFile,'-f','docker-compose.e2e.yml','-p',project],label='label=com.docker.compose.project='+project;
+const hostEnv=Object.fromEntries(Object.entries(process.env).filter(([k])=>! /^(COMPOSE_|D10_|PLAYWRIGHT_HTML_|B12_DEMO_|D13_|POSTGRES_|DB_PORT$|FRONTEND_PORT$|BACKEND_PORT$|PAYMENT_PORT$|D11_MAILPIT_PORT$|AUTH_|INTERNAL_|BOOKING_ACCESS_TOKEN_SECRET$|TICKET_LOOKUP_SECRET$|D12_|D11_|C10_|PAYMENT_SIMULATOR_ENABLED$|CINENOVA_)/i.test(k)));
+const compose=['compose','--env-file',envFile,...(restricted?restrictedComposeFiles:['docker-compose.e2e.yml']).flatMap(f=>['-f',f]),'-p',project],label='label=com.docker.compose.project='+project;
 let env=hostEnv,owned=false,status=1,stage='preflight';
-const summary={project,startedAt:new Date().toISOString(),result:'FAIL',checks:[],cleanup:false};
+const summary={project,topology,acceptanceScope:'foundation-only (business flows and release gates not yet certified)',startedAt:new Date().toISOString(),result:'FAIL',checks:[],cleanup:false};
 function note(name){summary.checks.push(name);console.log('PASS '+name)}
 const secret=()=>randomBytes(32).toString('hex'),key=(k,type)=>k.export({format:'der',type}).toString('base64');
 async function command(exe,argv,{cleanup=false,inherit=false,cwd=root,customEnv=env,timeout=300000}={}){
@@ -39,8 +42,8 @@ async function resources(cleanup=false){
   for(const args of [['ps','-aq','--filter',label],['volume','ls','-q','--filter',label],['network','ls','-q','--filter',label]])results.push(await checked('docker',args,{cleanup,timeout:30000}));
   return results.filter(Boolean).length;
 }
-async function inspect(name){
-  const id=await docker(['ps','-q',name]);assert.ok(id);
+async function inspect(name,all=false){
+  const id=await docker(['ps',all?'-aq':'-q',name]);assert.match(id,/^[a-f0-9]+$/);
   return JSON.parse(await checked('docker',['inspect',id]))[0];
 }
 const envNames=c=>new Set(c.Config.Env.map(v=>v.split('=')[0]));
@@ -71,7 +74,7 @@ async function verifyIsolation(ports){
 async function diagnostics(){
   const r=await command('docker',[...compose,'logs','--no-color','--tail','100'],{cleanup:true,timeout:30000});
   const states={};
-  for(const name of services){
+  for(const name of restricted?[...services,...setupServices]:services){
     const p=await command('docker',[...compose,'ps','-aq',name],{cleanup:true,timeout:10000});
     const id=p.stdout.trim();if(!/^[a-f0-9]+$/.test(id)){states[name]={present:false};continue}
     const x=await command('docker',['inspect',id],{cleanup:true,timeout:10000});
@@ -84,21 +87,37 @@ try{
   const gitHead=await checked('git',['rev-parse','HEAD']),gitTree=await checked('git',['rev-parse','HEAD^{tree}']);
   assert.match(gitHead,/^[a-f0-9]{40}$/);assert.match(gitTree,/^[a-f0-9]{40}$/);
   summary.git={head:gitHead,tree:gitTree,node:process.version};
-  const ports=await choosePorts(3),core=generateKeyPairSync('ed25519'),pay=generateKeyPairSync('ed25519');
-  const endpoints={D10_FRONTEND_ORIGIN:'http://localhost:'+ports[0],D10_BACKEND_ORIGIN:'http://localhost:'+ports[1],D10_MAILPIT_ORIGIN:'http://localhost:'+ports[2]};
-  env={...hostEnv,...endpoints,D10_FRONTEND_PORT:String(ports[0]),D10_CORE_PORT:String(ports[1]),D10_MAILPIT_PORT:String(ports[2]),
-    D10_CORE_PRIVATE_KEY:key(core.privateKey,'pkcs8'),D10_CORE_PUBLIC_KEY:key(core.publicKey,'spki'),D10_PAYMENT_PRIVATE_KEY:key(pay.privateKey,'pkcs8'),D10_PAYMENT_PUBLIC_KEY:key(pay.publicKey,'spki')};
-  for(const name of ['DB_PASSWORD','NOTIFICATION_DB_PASSWORD','JWT_SECRET','VERIFICATION_PEPPER','TICKET_LOOKUP_SECRET','BOOKING_SECRET','INTERNAL_API_KEY','INTERNAL_HMAC_SECRET','NOTIFICATION_API_KEY','NOTIFICATION_HMAC_SECRET','NOTIFICATION_RECEIPT_SECRET'])env['D10_'+name]=secret();
-  summary.ports=ports;
+  summary.git.clean=!(await checked('git',['status','--porcelain','--untracked-files=normal']));
+  assert.equal(summary.git.clean,true,'Run from a clean worktree; do not certify a different tree');
+  const legacyCredentials={};
+  if(!restricted){
+    const core=generateKeyPairSync('ed25519'),pay=generateKeyPairSync('ed25519');
+    Object.assign(legacyCredentials,{D10_CORE_PRIVATE_KEY:key(core.privateKey,'pkcs8'),D10_CORE_PUBLIC_KEY:key(core.publicKey,'spki'),D10_PAYMENT_PRIVATE_KEY:key(pay.privateKey,'pkcs8'),D10_PAYMENT_PUBLIC_KEY:key(pay.publicKey,'spki')});
+    for(const name of ['DB_PASSWORD','NOTIFICATION_DB_PASSWORD','JWT_SECRET','VERIFICATION_PEPPER','TICKET_LOOKUP_SECRET','BOOKING_SECRET','INTERNAL_API_KEY','INTERNAL_HMAC_SECRET','NOTIFICATION_API_KEY','NOTIFICATION_HMAC_SECRET','NOTIFICATION_RECEIPT_SECRET'])legacyCredentials['D10_'+name]=secret();
+  }
+  let ports,endpoints;
+  const reserve=async()=>{
+    ports=await choosePorts(3);
+    endpoints={D10_FRONTEND_ORIGIN:'http://localhost:'+ports[0],D10_BACKEND_ORIGIN:'http://localhost:'+ports[1],D10_MAILPIT_ORIGIN:'http://localhost:'+ports[2]};
+    env={...hostEnv,...legacyCredentials,...endpoints,D10_FRONTEND_PORT:String(ports[0]),D10_CORE_PORT:String(ports[1]),D10_MAILPIT_PORT:String(ports[2]),FRONTEND_PORT:String(ports[0]),BACKEND_PORT:String(ports[1]),D11_MAILPIT_PORT:String(ports[2]),D13_DEMO_SEED:'1'};
+    summary.ports=ports;
+  };
+  await reserve();
   assert.equal(await resources(),0);await docker(['config','--quiet']);note('Compose configuration and unique project');
-  owned=true;stage='Compose build/start';
-  await docker(['up','--build','-d','--wait','--wait-timeout','300'],{timeout:720000});
-  stage='Runtime isolation';await verifyIsolation(ports);note('Seven healthy services, network/credential/loopback isolation');
+  owned=true;stage='Compose build';
+  await docker(['build'],{timeout:720000});
+  // Build first, reserve again just before binding. A residual race still fails closed.
+  await reserve();await docker(['config','--quiet']);
+  stage='Compose start';await docker(['up','--no-build','-d','--wait','--wait-timeout','300'],{timeout:420000});
+  stage='Runtime isolation';await verifyIsolation(ports);
+  if(restricted){await verifyRestrictedQa(docker,inspect,project);note('D13 bootstrap and three actual restricted runtime connections with negative SQL');}
+  note('Seven healthy services, network/credential/loopback isolation');
   stage='Database verification';
   const count=async(service,user,db,sql)=>Number(await docker(['exec','-T',service,'psql','-U',user,'-d',db,'-v','ON_ERROR_STOP=1','-tAc',sql]));
-  const migrations=await count('db','cinema_e2e','cinema_e2e','SELECT COUNT(*) FROM knex_migrations'),movies=await count('db','cinema_e2e','cinema_e2e','SELECT COUNT(*) FROM movies');
+  const businessUser=restricted?'d13_bootstrap':'cinema_e2e',businessDb=restricted?'cinema_dev':'cinema_e2e',notificationUser=restricted?'d13_notification_bootstrap':'notification';
+  const migrations=await count('db',businessUser,businessDb,'SELECT COUNT(*) FROM knex_migrations'),movies=await count('db',businessUser,businessDb,'SELECT COUNT(*) FROM movies');
   assert.ok(Number.isInteger(migrations)&&migrations>0&&Number.isInteger(movies)&&movies>0);
-  assert.equal(await count('notification-db','notification','cinema_notification','SELECT COUNT(*) FROM notification_receipts'),0);
+  assert.equal(await count('notification-db',notificationUser,'cinema_notification','SELECT COUNT(*) FROM notification_receipts'),0);
   summary.database={migrations,movies};note('Business migrations/catalog and empty separate receipt store');
   stage='Health and routing';
   const probe="const a=require('node:assert/strict');(async()=>{for(const [u,service] of [['http://backend:3000','core-service'],['http://payment-service:3001','cinema-payment'],['http://notification-service:3002',null]]){for(const p of ['health','ready']){const r=await fetch(u+'/api/v1/'+p,{signal:AbortSignal.timeout(5000)});a.equal(r.status,200);const b=await r.json();a.equal(b.status,p==='health'?'ok':'ready');if(service&&p==='health')a.equal(b.service,service);}}})().catch(()=>process.exit(1))";
@@ -106,8 +125,8 @@ try{
   const proxy=await fetch(endpoints.D10_FRONTEND_ORIGIN+'/api/v1/payments/00000000-0000-4000-8000-000000000001',{signal:AbortSignal.timeout(10000)});
   assert.equal(proxy.status,401);note('Payment API proxied through frontend; guest denied');
   stage='Notification transport';
-  await docker(['exec','-T','backend','node','scripts/d11-compose-smoke.mjs']);
-  assert.equal(await count('notification-db','notification','cinema_notification',"SELECT COUNT(*) FROM notification_receipts WHERE status = 'sent'"),1);
+  await docker(['exec','-T','backend','node',...(restricted?['--env-file=/run/d13/runtime.env']:[]),'scripts/d11-compose-smoke.mjs']);
+  assert.equal(await count('notification-db',notificationUser,'cinema_notification',"SELECT COUNT(*) FROM notification_receipts WHERE status = 'sent'"),1);
   note('Signed Core client to real Notification SMTP, exact replay and durable sent receipt (not business caller)');
   stage='Playwright';
   const tests=await command(process.execPath,[cli,'test',...args],{cwd:e2e,customEnv:{...hostEnv,...endpoints,D10_REPORT_DIR:reportDir},inherit:true,timeout:900000});

@@ -19,3 +19,18 @@ test('one-shot diagnostics preserve counts but never raw bootstrap text',()=>{
   assert.equal(Object.hasOwn(out,'unknown'),false);
   assert.ok(!JSON.stringify(out).includes('do-not-copy'));
 });
+
+import { selectQaTopology, assertRuntimeMounts } from './restricted-qa.mjs';
+test('integrated topology never silently falls back on incomplete bootstrap',()=>{
+  assert.equal(selectQaTopology(true,true,true),'restricted');assert.equal(selectQaTopology(false,false,false),'foundation');
+  for(const bits of [[true,false,false],[false,true,true],[true,true,false],[false,false,true]])assert.throws(()=>selectQaTopology(...bits));
+});
+test('runtime volume must be project-owned, read-only and isolated; no credentials in container env',()=>{
+  const project='cinema-d10-e2e-0123456789ab';
+  const good={Mounts:[{Type:'volume',Name:project+'_core_runtime',Destination:'/run/d13',RW:false}],Config:{Env:['NODE_ENV=development']}};
+  assert.doesNotThrow(()=>assertRuntimeMounts(good,project,'core_runtime'));
+  assert.throws(()=>assertRuntimeMounts({...good,Mounts:[{...good.Mounts[0],RW:true}]},project,'core_runtime'));
+  assert.throws(()=>assertRuntimeMounts(good,project,'payment_runtime'));
+  assert.throws(()=>assertRuntimeMounts({...good,Config:{Env:['DATABASE_URL=not-for-logs']}},project,'core_runtime'));
+  assert.throws(()=>assertRuntimeMounts(good,project,null));
+});
