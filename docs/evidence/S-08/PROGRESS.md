@@ -178,3 +178,12 @@ Fast-forward từ 9db47a3, giữ e2e/ và backend/ci-logs/ ngoài Git. Main 5a5a
 - [CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49450750581) và 5 workflow PASS. Chrome s08fresh20 kiểm tra 24/24 poster, iframe, liên kết dự phòng, Escape, trả focus và kPlay. Hai mẫu currentTime tăng trong video ngoài quảng cáo cho cả 24. Bản nâng cấp giữ 33 đơn của tài khoản khách QA, đơn Guest cùng email trả 404. Admin thấy 44 đơn, 29 confirmed và 9.291.000 VND. Link suất của phim lưu trữ và sơ đồ ghế trả 404, danh sách quản trị còn suất cũ. Kiểm tra lại Manager 2 rạp đạt và đã khôi phục quyền.
 - Linux PG 194/194, backend 1.342/1.342, coverage services/API 75,4% statements và 76,5% lines. D11 26+1, D06 1, D09 trong bộ tổng. Lint, OpenAPI và governance đạt. Hero Dune dùng 1 lượt lịch ở bản sạch và 2 lượt ở bản nâng cấp có 140 suất, thêm 1 lượt chi tiết. Không có chuỗi truy vấn từng phim.
 - R07 · Ô tìm kiếm bị cắt chữ ở 360 px, lưới một cột, nút xem trailer trên thẻ mở trang chi tiết nhưng cần nhấn thêm lần nữa. Rút gọn gợi ý, lưới 2/3/4 cột, hiện nút khi dùng bàn phím, mở đúng trailer và cuộn tới lịch sau khi dữ liệu tải xong. Đồng bộ nhãn ngày theo lịch Việt Nam. Chrome giả lập múi giờ Los Angeles, 360/768/1280 đều đúng số cột, không tràn, mở trailer một lần nhấn, Escape và focus đạt. Frontend 534/534, lint, build, bundle 137,45 KB gzip, governance 9/9. Tiếp theo chạy B11, benchmark và CI của bản giao diện.
+
+## Final evidence closure · candidate b9070e6
+
+Owner gửi 22 ảnh UI; xem [index](screenshots/manual-s08.2-index.md) và [acceptance](acceptance.md). Hai tài liệu Codex chỉnh dở được bảo toàn/cập nhật. Không còn blocker catalogue trong phạm vi thử; còn giới hạn A02/A03 và independent review/merge. Giữ Draft.
+## Kiểm tra chốt tài liệu
+
+Local gates 2026-12-15 11:39:31 +07:00 : services/API statements 75.4%, lines 76.5%; initial JS 137.45 KB gzip.
+
+Read-only: cả hai project 7 service healthy, catalogue 24/4, 14/7/3, 19/4/1 format; 48 poster HTTP 200 JPEG và SHA-256 khớp manifest. Preflight 24 phim; frontend lint/unit/build/bundle, backend lint/services-API coverage, D11 native, OpenAPI check/lint/inventory/drift/generated lint, governance đều chạy thành công trước commit. CI của commit tài liệu chưa xác nhận lúc ghi. Không chạy seed, upgrade, reset volume hoặc thay dữ liệu.

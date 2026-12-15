@@ -1,4 +1,11 @@
-# S-08 · #177 · kiểm tra cục bộ
+# S-08 · #177 · nghiệm thu S08.2
+
+**Hồ sơ hiện hành:** [acceptance.md](acceptance.md) · [22 ảnh UAT thủ công](screenshots/manual-s08.2-index.md) · [checkpoint](PROGRESS.md) · [vận hành](operations.md) · [media](media.json).
+
+Bản triển khai S08.2 tại `b9070e66c08c5344aae4276e1196fdedbe65e816` có đủ 24 poster TMDB cục bộ, 24 trailer theo evidence, fresh/upgrade B12/S08.1 và 6/6 workflow PASS. Các kết quả bên dưới là hồ sơ lịch sử của các candidate trước đó; các mục media/dataset cũ không mô tả catalogue đang hoạt động. Xem acceptance.md để biết kết quả cập nhật và giới hạn. Review A/B và merge chưa thực hiện.
+
+## Hồ sơ lịch sử (giữ nguyên để truy vết)
+
 
 Xem [checkpoint chính](PROGRESS.md), [bản kê media](media.json) và [quy trình vận hành](operations.md). Mỗi kết quả dưới đây giới hạn ở hành vi và SHA được ghi. Số đo đã lọc tại [08e720e](browser-08e720e.json) và [ef869d4](browser-ef869d4.json).
 
