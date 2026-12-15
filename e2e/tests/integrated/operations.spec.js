@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {randomUUID} from 'node:crypto';
 import {ORIGIN,customerFixture} from '../../fixtures/qa.js';
 import {buy,verifyTickets,cancelGuest,read,vietnamDate} from '../../fixtures/business.js';
 import {signInRole,roleContext,createRoomAndSeats,createMovie,createShowtime,changeStatus,checkIn} from '../../fixtures/management.js';
@@ -29,17 +30,21 @@ test('D10-E2E-05 Manager and Staff run a real screening and reconcile reports af
     const ticket=(await verifyTickets(guest,request,user,order)).tickets[0];
     const refundUser=customerFixture();
     const refundOrder=await buy(guest,request,{user:refundUser,guest:true,targetShowtimeId:show.id});
-    await verifyTickets(guest,request,refundUser,refundOrder);
+    const refundedTicket=(await verifyTickets(guest,request,refundUser,refundOrder)).tickets[0];
     await cancelGuest(guest,request,refundUser,refundOrder);
     const staff=await roleContext(browser,'staff_sg');contexts.push(staff.context);
     const otherStaff=await roleContext(browser,'staff_hn');contexts.push(otherStaff.context);
     await otherStaff.page.goto('/admin/checkin');
+    await expect(otherStaff.page).toHaveURL(/\/admin\/checkin$/);
     expect((await checkIn(otherStaff.page,ticket.manualCode,403)).error.code).toBe('FORBIDDEN_CINEMA_SCOPE');
     await staff.page.goto('/admin/checkin');
+    await expect(staff.page).toHaveURL(/\/admin\/checkin$/);
     const verified=await checkIn(staff.page,ticket.manualCode,200);
     expect(verified.data).toMatchObject({status:'used',ticketId:ticket.ticketId,showtimeId:show.id});
     await expect(staff.page.getByText('Soát vé thành công',{exact:true})).toBeVisible();
     expect((await checkIn(staff.page,ticket.manualCode,409)).error.code).toBe('TICKET_ALREADY_CHECKED_IN');
+    expect((await checkIn(staff.page,'ctm_v1_'+randomUUID().replaceAll('-',''),404)).error.code).toBe('TICKET_NOT_FOUND');
+    expect((await checkIn(staff.page,refundedTicket.manualCode,409)).error.code).toBe('TICKET_NOT_VALID');
     const attendees=await read(staff.page.request,'/api/v1/showtimes/'+show.id+'/attendees',staff.session.accessToken);
     expect(attendees.some(a=>a.seatLabel===ticket.seatLabel&&a.status==='used')).toBe(true);
     // The list is paginated by descending screening date. Select the actual page, not a fixed option.
@@ -60,8 +65,11 @@ test('D10-E2E-05 Manager and Staff run a real screening and reconcile reports af
     await manager.page.locator('#report-filter-start-date').fill(vietnamDate());
     await manager.page.locator('#report-filter-end-date').fill(vietnamDate(1));
     const amount=new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'}).format(order.total);
-    await expect(manager.page.getByText('Tổng Doanh Thu',{exact:true}).locator('..')).toContainText(amount);
-    await expect(manager.page.getByText('Tỷ Lệ Lấp Đầy Ghế',{exact:true}).locator('..')).toContainText(order.chosen.length+'/'+seats.length+' ghế');
+    const kpis=manager.page.getByTestId('report-kpi-cards');
+    await expect(kpis.getByText('Tổng Doanh Thu',{exact:true}).locator('..')).toContainText(amount);
+    await expect(kpis.getByText('Số Vé Đã Bán',{exact:true}).locator('..')).toContainText(order.chosen.length+' vé');
+    await expect(kpis.getByText('Đơn Hàng Thành Công',{exact:true}).locator('..')).toContainText('1 đơn');
+    await expect(kpis.getByText('Tỷ Lệ Lấp Đầy Ghế',{exact:true}).locator('..')).toContainText(order.chosen.length+'/'+seats.length+' ghế');
     await manager.page.goto('/admin');
     await manager.page.getByLabel('Rạp đang quản lý').selectOption(cinema.id);
     const dashboard=await read(manager.page.request,'/api/v1/reports/revenue?'+new URLSearchParams({cinemaId:cinema.id,fromDate:vietnamDate(-6),toDate:vietnamDate()}),manager.session.accessToken);

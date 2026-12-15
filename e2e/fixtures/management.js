@@ -9,7 +9,14 @@ export async function signInRole(page,role){
   const password=process.env['B12_DEMO_'+role.toUpperCase()+'_PASSWORD'];
   if(!roles[role]||!password)throw Error('Missing disposable QA role credential');
   await page.goto('/login');
-  return login(page,{email:roles[role]+'@cinenova-demo.example.invalid',password});
+  const session=await login(page,{email:roles[role]+'@cinenova-demo.example.invalid',password});
+  // HTTP 200 is not the end of login: AuthProvider still reads /users/me,
+  // persists the session identity and navigates. Do not interrupt that work.
+  await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByRole('heading',{name:'Hồ sơ tài khoản',exact:true})).toBeVisible();
+  const profile=await read(page.request,'/api/v1/users/me',session.accessToken);
+  expect(profile.id===session.userId&&profile.role===role.split('_')[0]).toBe(true);
+  return session;
 }
 export async function roleContext(browser,role){
   const context=await browser.newContext({baseURL:ORIGIN});
@@ -25,6 +32,8 @@ async function mutation(page,method,path,button,status){
 export async function createCinema(page,request){
   const name=uniqueName('cinema'),address='QA synthetic address';
   await page.goto('/admin/cinemas');
+  await expect(page).toHaveURL(/\/admin\/cinemas$/);
+  await expect(page.getByRole('heading',{name:'Quản lý cụm rạp',exact:true})).toBeVisible();
   await page.locator('#cinema-name').fill(name);
   await page.locator('#cinema-address').fill(address);
   const cinema=await mutation(page,'POST','/api/v1/cinemas','Lưu',201);
