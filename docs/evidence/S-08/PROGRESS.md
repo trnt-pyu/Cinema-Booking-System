@@ -187,3 +187,7 @@ Owner gửi 22 ảnh UI; xem [index](screenshots/manual-s08.2-index.md) và [acc
 Local gates 2026-12-15 11:39:31 +07:00 : services/API statements 75.4%, lines 76.5%; initial JS 137.45 KB gzip.
 
 Read-only: cả hai project 7 service healthy, catalogue 24/4, 14/7/3, 19/4/1 format; 48 poster HTTP 200 JPEG và SHA-256 khớp manifest. Preflight 24 phim; frontend lint/unit/build/bundle, backend lint/services-API coverage, D11 native, OpenAPI check/lint/inventory/drift/generated lint, governance đều chạy thành công trước commit. CI của commit tài liệu chưa xác nhận lúc ghi. Không chạy seed, upgrade, reset volume hoặc thay dữ liệu.
+
+
+## 15/12/2026 — A/B review follow-up (verification pending)
+Role B approved `851d567` with three non-blocking findings; Role A requested changes (two blockers, two recommendations, README duplicate). Changes on the new branch: persisted installation marker with real PG delete/seed/refresh/upgrade regression; preserve filters on multi-cinema views while resetting booking page and stale modal; archived showtime edits fail closed consistently and public price discovery filters archived/unchanged foundation rows; real PG profile PATCH/readback/owner isolation; README and responsive comment cleanup. This is a new candidate, not covered by the previous approval or 20/20 checks. Await exact-head CI and independent re-review; no release/merge claimed.

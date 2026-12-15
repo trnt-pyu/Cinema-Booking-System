@@ -22,6 +22,7 @@ import { createSecurityLogger } from '../../src/config/security-logger.js';
 import { createApp } from '../../src/app.js';
 import { MovieService } from '../../src/modules/movie/movie.service.js';
 import { MovieRepository } from '../../src/modules/movie/movie.repository.js';
+import { TEST_JWT_SECRET, bearer } from '../helpers/auth-token.js';
 import { createPaymentApp } from '../../src/payment-app.js';
 import { createCorePaymentClient } from '../../src/modules/payment/core-client.js';
 import { createPaymentCancellationClient } from '../../src/modules/booking/payment-cancellation.client.js';
@@ -1422,5 +1423,49 @@ test('S08 review: Admin deletion survives seed restart and refresh without resur
     assert.equal(importRetry.blocked, true);
     assert.ok(importRetry.plan.conflicts.some(c => c.id === movie.id && c.changedFields.includes('deleted_after_installation')));
     assert.equal(await snapshotTables(db), after);
+  });
+});
+
+
+test('S08 review: profile PATCH persists partial updates and null for the authenticated owner only', async () => {
+  await withScratchSchema(async db => {
+    const owner = randomUUID(), other = randomUUID();
+    await db('users').insert([
+      { id: owner, email: 'profile-owner@example.invalid', password_hash: 'test', role: 'customer', email_verified: true },
+      { id: other, email: 'profile-other@example.invalid', password_hash: 'test', role: 'customer', email_verified: true, full_name: 'Other Person', phone: '0901111111' },
+    ]);
+    const app = createApp({ database: db });
+    app.locals.jwtSecret = TEST_JWT_SECRET;
+    const token = bearer({ userId: owner, role: 'customer' });
+    const patch = body => request(app).patch('/api/v1/users/me').set('Authorization', token).send(body);
+    const original = await db('users').where({ id: other }).first();
+    const initial = await db('users').where({ id: owner }).first();
+    const a = await patch({ fullName: 'Hà An' }).expect(200);
+    assert.equal(a.body.data.fullName, 'Hà An');
+    assert.equal(a.body.data.phone, null);
+    assert.equal(a.body.data.id, owner);
+    assert.equal(a.body.data.role, 'customer');
+    assert.equal(a.body.data.email, initial.email);
+    assert.match(a.headers['cache-control'], /no-store/);
+    assert.equal((await db('users').where({ id: owner }).first()).full_name, 'Hà An');
+    const b = await patch({ phone: '0900000000' }).expect(200);
+    assert.equal(b.body.data.phone, '0900000000');
+    assert.equal(b.body.data.fullName, 'Hà An');
+    assert.equal((await db('users').where({ id: owner }).first()).phone, '0900000000');
+    await patch({ phone: null }).expect(200);
+    await patch({ role: 'admin' }).expect(400);
+    await patch({}).expect(400);
+    await patch({ id: other, fullName: 'Unauthorized' }).expect(400);
+    const read = await request(app).get('/api/v1/users/me').set('Authorization', token).expect(200);
+    assert.equal(read.body.data.fullName, 'Hà An');
+    assert.equal(read.body.data.phone, null);
+    const saved = await db('users').where({ id: owner }).first();
+    assert.equal(saved.phone, null);
+    assert.equal(saved.full_name, 'Hà An');
+    for (const key of ['id','email','role','email_verified','password_hash','authorization_version','created_at']) {
+      assert.deepEqual(saved[key], initial[key]);
+    }
+    assert.deepEqual(await db('users').where({ id: other }).first(), original);
+    assert.ok(!Object.hasOwn(read.body.data, 'password_hash'));
   });
 });
