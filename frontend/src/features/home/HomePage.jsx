@@ -123,7 +123,7 @@ export function HomePage() {
 
         {/* Movies Grid */}
         {isMoviesLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 min-[350px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
             {Array.from({ length: 4 }).map((_, idx) => (
               <div key={idx} className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 animate-pulse">
                 <div className="aspect-2/3 bg-slate-200 rounded-lg" />
@@ -139,7 +139,7 @@ export function HomePage() {
             onRetry={() => refetchMovies()}
           />
         ) : movies.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 min-[350px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
             {movies.map((movie) => (
               <MovieCard key={movie.id} movie={movie} />
             ))}

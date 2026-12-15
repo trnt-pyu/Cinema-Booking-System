@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient } from '@tanstack/react-query';
@@ -50,6 +50,35 @@ describe('B-12 self-authored posters & safe YouTube trailer embed', () => {
     expect(img.getAttribute('loading')).toBe('lazy');
     fireEvent.error(img);
     expect(screen.getByText('Mai')).toBeTruthy();
+  });
+
+  it('opens a coming-soon card trailer in one action and returns focus after Escape', async () => {
+    const movie = {
+      id: '22222222-2222-4222-8222-222222222222', title: 'Moana 2',
+      trailerUrl: 'https://www.youtube.com/watch?v=hDZ7y8RP5HE', status: 'coming_soon',
+    };
+    vi.stubGlobal('fetch', vi.fn(async url => ({
+      ok: true,
+      json: async () => ({ data: String(url).includes('/movies/') ? movie : [] }),
+    })));
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <AppProviders queryClient={queryClient}>
+        <MemoryRouter>
+          <Routes>
+            <Route path="/" element={<MovieCard movie={movie} />} />
+            <Route path="/movies/:id" element={<MovieDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AppProviders>,
+    );
+    await user.click(screen.getByRole('link', { name: /xem trailer/i }));
+    const frame = await screen.findByTitle('Trailer: Moana 2');
+    expect(frame.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/hDZ7y8RP5HE');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /xem trailer/i })));
   });
 
   it('renders the matching trailer through youtube-nocookie and hides unrelated legacy demo videos', async () => {
