@@ -1,31 +1,21 @@
 'use strict';
 
-// Seed data danh mục phim phục vụ demo và tra cứu khách hàng (Issue B-03, upgraded in B-12 #168).
-// Preserves the exact 5 legacy movie UUIDs (11111111-... through 55555555-...) with non-placeholder media
-// and uses onConflict('id').ignore() so existing/Admin-edited rows are never overwritten on rerun.
-const { LEGACY_UPGRADED_MOVIES } = require('../b12-dataset.cjs');
+const {
+  CATALOG_MOVIE_IDS, loadModernCatalog, lockCatalogMaintenance,
+} = require('../b12-dataset.cjs');
 
-function toMovieRow(movie) {
-  return {
-    id: movie.id,
-    title: movie.title,
-    duration_minutes: movie.duration_minutes,
-    poster_url: movie.poster_url,
-    description: movie.description,
-    genre: movie.genre,
-    director: movie.director,
-    cast: movie.cast,
-    release_date: movie.release_date,
-    rating: movie.rating,
-    format: movie.format,
-    language: movie.language,
-    trailer_url: movie.trailer_url,
-    status: movie.status,
-  };
-}
-
-exports.seed = async function (knex) {
-  for (const movie of LEGACY_UPGRADED_MOVIES) {
-    await knex('movies').insert(toMovieRow(movie)).onConflict('id').ignore();
-  }
+exports.seed = async function seedMovieCatalog(knex) {
+  await knex.transaction(async trx => {
+    await lockCatalogMaintenance(trx);
+    // Only a fresh catalogue can use this path. Existing generations, including
+    // archived rows, require the explicit, conflict-aware upgrade command.
+    if (await trx('movies').whereIn('id', CATALOG_MOVIE_IDS).first('id')) return;
+    const movies = await loadModernCatalog();
+    const rows = movies.map(movie => {
+      const row = { ...movie };
+      delete row.code;
+      return row;
+    });
+    await trx('movies').insert(rows);
+  });
 };

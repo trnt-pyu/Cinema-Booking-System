@@ -44,6 +44,7 @@ const {
   LEGACY_V1_MOVIE_FINGERPRINTS,
   LEGACY_UPGRADED_MOVIES,
   MODERN_TARGETS,
+  loadModernCatalog,
   B12_NEW_MOVIES,
   B12_CINEMAS,
   B12_ROOMS,
@@ -119,10 +120,18 @@ test('S08: controlled retirement keeps original identities, ignores edited media
   });
 });
 
+// The old importer is the explicit S08.1 fixture builder. The default
+// bootstrap must never switch an existing DB to the newer generation.
+async function seedRetrospective(db) {
+  await seed00.seed(db);
+  const result = await runControlledUpgrade(db, { apply: true, confirm: true });
+  assert.equal(result.datasetVersion, '2026.12-s08.1');
+}
+
 test('B-12: fresh PG17 seed, integrity invariants, 2x idempotent rerun snapshot, rollback, real API, and A-16 demo accounts', async () => {
   await withScratchSchema(async (db) => {
-    // 1. Fresh seedCatalog(db)
-    await seedCatalog(db);
+    // 1. Populate S08.1 to exercise the legacy upgrade and rerun checks.
+    await seedRetrospective(db);
 
     const countOf = async (table) => Number((await db(table).count({ c: '*' }).first()).c);
     assert.equal(await countOf('movies'), 25, 'Expected 24 B-12 quality movies + 1 legacy Phim demo');
@@ -532,7 +541,7 @@ test('B-12: controlled staging v1->v2 upgrade preserves Admin edits & bookings, 
 test('B-12 Role D regressions (B12-02 & B12-04): past ref date, mutated DB movie metadata, and Admin-emptied room protection', async () => {
   // B12-04: Pre-existing B-12 room with 0 showtimes and 100% seats deleted by Admin is NEVER restored by seed or upgrade
   await withScratchSchema(async (db) => {
-    await seedCatalog(db);
+    await seedRetrospective(db);
     const emptyRoomId = B12_ROOMS[7].id;
     const roomShowtimeIds = (await db('showtimes').where({ room_id: emptyRoomId }).select('id')).map((r) => r.id);
     if (roomShowtimeIds.length > 0) {
@@ -651,7 +660,7 @@ test('B-12 Role D regressions (B12-02 & B12-04): past ref date, mutated DB movie
 
 test('B-12 Role D B12-05 + Role C 1-5: fail-closed customer retry, mid-run interruption, fallback seat & check-in persistence via real Core + Payment Simulator', async () => {
   await withScratchSchema(async (db) => {
-    await seedCatalog(db);
+    await seedRetrospective(db);
 
     const jwtSecret = randomBytes(32).toString('hex');
     const passwordPepper = randomBytes(32).toString('hex');
@@ -1007,8 +1016,13 @@ test('B-12 Role D B12-05 + Role C 1-5: fail-closed customer retry, mid-run inter
         assert.equal(report.status, 200);
         return Number(report.body.data.summary.totalRevenueVnd);
       }
+      const screening = await db('showtimes')
+        .whereIn('room_id', B12_ROOMS.filter(r => r.cinema_id === B12_CINEMAS[0].id).map(r => r.id))
+        .whereIn('movie_id', B12_NEW_MOVIES.map(movie => movie.id))
+        .where({ status: 'on_sale' }).orderBy('starts_at').first();
+      assert.ok(screening);
       async function bookAndPay() {
-        const seatsResponse = await request(coreServer).get(`/api/v1/showtimes/${onSaleSt.id}/seats`);
+        const seatsResponse = await request(coreServer).get(`/api/v1/showtimes/${screening.id}/seats`);
         assert.equal(seatsResponse.status, 200);
         const seatIds = selectDemoSeatsForShowtime(seatsResponse.body.data, 'standard');
         assert.equal(seatIds.length, 1);
@@ -1016,7 +1030,7 @@ test('B-12 Role D B12-05 + Role C 1-5: fail-closed customer retry, mid-run inter
           .post('/api/v1/bookings')
           .set('Authorization', `Bearer ${customerToken}`)
           .set('Idempotency-Key', randomUUID())
-          .send({ showtimeId: onSaleSt.id, seatIds, combos: [] });
+          .send({ showtimeId: screening.id, seatIds, combos: [] });
         assert.equal(booking.status, 201);
         const id = booking.body.data.bookingId;
         const payment = await request(payServer)
@@ -1034,17 +1048,28 @@ test('B-12 Role D B12-05 + Role C 1-5: fail-closed customer retry, mid-run inter
       const refundBooking = await bookAndPay();
       const paidTotal = Number(scanBooking.total_amount_vnd) + Number(refundBooking.total_amount_vnd);
       assert.equal(await revenueForCinema(), beforeArchiveSales + paidTotal);
-      const beforeArchiveSeats = await request(coreServer).get(`/api/v1/showtimes/${onSaleSt.id}/seats`);
+      const beforeArchiveSeats = await request(coreServer).get(`/api/v1/showtimes/${screening.id}/seats`);
       const freeSeats = selectDemoSeatsForShowtime(beforeArchiveSeats.body.data, 'standard');
       assert.equal(freeSeats.length, 1);
-      const screening = await db('showtimes').where({ id: onSaleSt.id }).first();
-      await db('movies').where({ id: screening.movie_id }).update({ archived_at: new Date() });
+      // Exercise the real import with paid tickets. Compare every booking owner,
+      // payment, ticket and check-in before attempting a second scan or refund.
+      const history = () => Promise.all(['bookings', 'payments', 'tickets'].map(table => db(table).orderBy('id')));
+      const beforeUpgrade = await history();
+      assert.ok(beforeUpgrade[0].some(row => row.user_id === null && row.guest_email));
+      const movies = await loadModernCatalog();
+      const dry = await runModernUpgrade(db, movies);
+      assert.equal(dry.blocked, false);
+      assert.ok(dry.plan.retirement.archive.includes(screening.movie_id));
+      const applied = await runModernUpgrade(db, movies, { apply: true, confirm: true });
+      assert.deepEqual([applied.inserted, applied.archived], [19, 19]);
+      assert.deepEqual(await history(), beforeUpgrade);
+      assert.ok((await db('movies').where({ id: screening.movie_id }).first()).archived_at);
       assert.equal(await revenueForCinema(), beforeArchiveSales + paidTotal);
       const blockedSale = await request(coreServer)
         .post('/api/v1/bookings')
         .set('Authorization', `Bearer ${customerToken}`)
         .set('Idempotency-Key', randomUUID())
-        .send({ showtimeId: onSaleSt.id, seatIds: freeSeats, combos: [] });
+        .send({ showtimeId: screening.id, seatIds: freeSeats, combos: [] });
       assert.equal(blockedSale.status, 404);
       assert.equal(blockedSale.body.error.code, 'SHOWTIME_NOT_FOUND');
       const listed = await request(coreServer)
@@ -1052,7 +1077,7 @@ test('B-12 Role D B12-05 + Role C 1-5: fail-closed customer retry, mid-run inter
         .query({ cinemaId: B12_CINEMAS[0].id, status: 'on_sale', page: 1, limit: 100 })
         .set('Authorization', `Bearer ${managerToken}`);
       assert.equal(listed.status, 200);
-      assert.ok(listed.body.data.some(row => row.id === onSaleSt.id && row.movieArchived === true));
+      assert.ok(listed.body.data.some(row => row.id === screening.id && row.movieArchived === true));
       const oldDetail = await request(coreServer)
         .get(`/api/v1/bookings/${encodeURIComponent(scanBooking.reference_code)}`)
         .set('Authorization', `Bearer ${customerToken}`);
@@ -1076,7 +1101,7 @@ test('B-12 Role D B12-05 + Role C 1-5: fail-closed customer retry, mid-run inter
       assert.equal((await db('bookings').where({ id: refundBooking.id }).first()).status, 'cancelled');
       assert.equal((await db('payments').where({ booking_id: refundBooking.id }).first()).status, 'refunded');
       assert.equal(await revenueForCinema(), beforeArchiveSales + Number(scanBooking.total_amount_vnd));
-      assert.equal((await db('showtimes').where({ id: onSaleSt.id }).first()).movie_id, screening.movie_id);
+      assert.equal((await db('showtimes').where({ id: screening.id }).first()).movie_id, screening.movie_id);
     } finally {
       if (scratchDir) rmSync(scratchDir, { recursive: true, force: true });
       const closeSrv = async (srv) => {
@@ -1096,7 +1121,7 @@ test('B-12 Role D B12-05 + Role C 1-5: fail-closed customer retry, mid-run inter
 
 test('S08: archived movies never receive new occurrences from refresh or controlled upgrade', async () => {
   await withScratchSchema(async (db) => {
-    await seedCatalog(db);
+    await seedRetrospective(db);
     const movieId = LEGACY_UPGRADED_MOVIES[0].id;
     const existing = await db('showtimes').where({ movie_id: movieId }).orderBy('id');
     assert.ok(existing.length > 0);
@@ -1132,24 +1157,152 @@ test('S08: archived movies never receive new occurrences from refresh or control
 });
 
 
-// Synthetic metadata only exercises database mechanics; no media verification is implied.
-function modernMechanicsFixture() {
-  return MODERN_TARGETS.map((target, index) => {
-    const source = index < 5 ? LEGACY_UPGRADED_MOVIES[index] : B12_NEW_MOVIES[index - 5];
-    return { ...source, id: target.id, code: target.code, title: target.title, status: target.status };
+test('S08.2: concurrent clean bootstraps publish the verified catalogue and preserve edits on restart', async () => {
+  await withScratchSchema(async db => {
+    const movies = await loadModernCatalog();
+    await Promise.all([seedCatalog(db), seedCatalog(db)]);
+    const active = await db('movies').whereNull('archived_at');
+    const byId = new Map(active.map(movie => [movie.id, movie]));
+    assert.equal(active.length, 24);
+    for (const movie of movies) {
+      const saved = byId.get(movie.id);
+      assert.equal(saved.title, movie.title);
+      assert.equal(saved.poster_url, movie.poster_url);
+      assert.equal(saved.trailer_url, movie.trailer_url);
+    }
+    const count = status => active.filter(movie => movie.status === status).length;
+    assert.deepEqual(['now_showing', 'coming_soon', 'ended'].map(count), [14, 7, 3]);
+    const plan = await runModernUpgrade(db, movies);
+    assert.equal(plan.blocked, false);
+    assert.equal(plan.plan.unchanged.length, 24);
+    const roomIds = B12_ROOMS.map(room => room.id);
+    assert.equal((await db('cinemas').whereIn('id', B12_CINEMAS.map(cinema => cinema.id))).length, 4);
+    assert.equal((await db('rooms').whereIn('id', roomIds)).length, 8);
+    assert.equal((await db('seats').whereIn('room_id', roomIds)).length, 448);
+    assert.equal((await db('products').where({ is_active: true })).length, 8);
+    const shows = await db('showtimes').whereIn('room_id', roomIds).orderBy('starts_at');
+    assert.equal(shows.length, 104);
+    const onSale = shows.filter(s => s.status === 'on_sale');
+    assert.equal(onSale.length, 96);
+    assert.equal(shows.filter(s => s.status === 'draft').length, 4);
+    assert.equal(shows.filter(s => s.status === 'completed').length, 4);
+    assert.equal(new Set(onSale.map(s => s.movie_id)).size, 14);
+    assert.deepEqual(new Set(onSale.map(s => byId.get(s.movie_id).format)), new Set(['2D', '3D', 'IMAX']));
+    const nextAvailable = new Map();
+    for (const show of shows) {
+      const movie = byId.get(show.movie_id);
+      assert.ok(B12_ROOMS.find(r => r.id === show.room_id).supportedFormats.includes(movie.format));
+      assert.equal(+show.ends_at - +show.starts_at, movie.duration_minutes * 60_000);
+      assert.ok(+show.starts_at >= (nextAvailable.get(show.room_id) || 0));
+      nextAvailable.set(show.room_id, +show.ends_at + show.cleaning_buffer_minutes * 60_000);
+      if (show.status === 'on_sale') {
+        assert.equal(movie.status, 'now_showing');
+        assert.ok(+show.starts_at > Date.now());
+      }
+    }
+    assert.equal(Number((await db('prices').count({ n: '*' }).first()).n), 312);
+    assert.equal((await db('users')).length, 0);
+    const app = createApp({ database: db });
+    const discovery = await request(app).get('/api/v1/movies?limit=50');
+    assert.equal(discovery.status, 200);
+    assert.deepEqual(new Set(discovery.body.data.map(m => m.id)), new Set(byId.keys()));
+
+    await db('movies').where({ id: movies[1].id }).update({ description: 'Operator edited synopsis' });
+    await db('movies').where({ id: movies[0].id }).update({ archived_at: db.fn.now() });
+    const edited = await snapshotTables(db);
+    await seedCatalog(db);
+    await seedCatalog(db);
+    assert.equal(await snapshotTables(db), edited);
+    const blocked = await runModernUpgrade(db, movies, { apply: true, confirm: true });
+    assert.equal(blocked.blocked, true);
+    assert.equal(await snapshotTables(db), edited);
+    const oldShows = await db('showtimes').where({ movie_id: movies[0].id }).orderBy('id');
+    const fromDate = addDaysToDateString(resolveVietnamToday(), 20);
+    const refreshed = await runScheduleRefresh(db, { fromDate, days: 10, apply: true, confirm: true });
+    assert.equal(refreshed.datasetVersion, '2026.12-s08.2');
+    assert.ok(refreshed.insertedShowtimes > 0);
+    assert.deepEqual(await db('showtimes').where({ movie_id: movies[0].id }).orderBy('id'), oldShows);
+
+    await db('movies').insert(require('../../db/b12-original-media.json')[5]);
+    const mixed = await snapshotTables(db);
+    await assert.rejects(seedCatalog(db), /Mixed catalogue/);
+    await assert.rejects(runScheduleRefresh(db, { fromDate, days: 10, apply: true, confirm: true }), /Mixed catalogue/);
+    assert.equal(await snapshotTables(db), mixed);
   });
-}
+});
+
+test('S08.2: a partial import cannot be completed implicitly by bootstrap or refresh', async () => {
+  await withScratchSchema(async db => {
+    const movie = { ...(await loadModernCatalog())[5] };
+    delete movie.code;
+    await db('movies').insert(movie);
+    const before = await snapshotTables(db);
+    await assert.rejects(seedCatalog(db), /Partial modern catalogue/);
+    const fromDate = addDaysToDateString(resolveVietnamToday(), 1);
+    await assert.rejects(runScheduleRefresh(db, { fromDate, days: 10 }), /Partial modern catalogue/);
+    assert.equal(await snapshotTables(db), before);
+  });
+});
+
+test('S08.2: original B12 alone upgrades without changing the booking or the retired film identity', async () => {
+  await withScratchSchema(async db => {
+    const original = require('../../db/b12-original-media.json');
+    const movies = await loadModernCatalog();
+    await seed00.seed(db);
+    await db('movies').insert(original);
+    const film = original[5];
+    const showtimeId = randomUUID();
+    const bookingId = randomUUID();
+    const starts = Date.now() + 15 * 86400_000;
+    await db('showtimes').insert({
+      id: showtimeId, movie_id: film.id, room_id: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',
+      starts_at: new Date(starts), ends_at: new Date(starts + film.duration_minutes * 60_000), status: 'on_sale',
+    });
+    await db('bookings').insert({
+      id: bookingId, showtime_id: showtimeId, reference_code: 'B12-HISTORY',
+      guest_email: 'history@example.invalid', status: 'pending', total_amount_vnd: 85000,
+    });
+    const before = await snapshotTables(db);
+    await seedCatalog(db);
+    const dry = await runModernUpgrade(db, movies);
+    assert.equal(dry.blocked, false);
+    assert.equal(dry.plan.retirement.archive.length, 19);
+    assert.equal(await snapshotTables(db), before);
+    const history = async () => Promise.all([
+      db('bookings').where({ id: bookingId }).first(),
+      db('showtimes').where({ id: showtimeId }).first(),
+      db('movies').where({ id: film.id }).first('id', 'title', 'poster_url'),
+    ]);
+    const prior = await history();
+    const apply = () => runModernUpgrade(db, movies, { apply: true, confirm: true });
+    const result = await apply();
+    assert.deepEqual([result.inserted, result.archived], [19, 19]);
+    assert.ok((await db('movies').where({ id: film.id }).first()).archived_at);
+    const after = await snapshotTables(db);
+    const retry = await apply();
+    assert.deepEqual([retry.inserted, retry.updated, retry.archived], [0, 0, 0]);
+    assert.equal(await snapshotTables(db), after);
+    await seedCatalog(db);
+    const fromDate = addDaysToDateString(resolveVietnamToday(), 20);
+    const refresh = () => runScheduleRefresh(db, { fromDate, days: 10, apply: true, confirm: true });
+    assert.ok((await refresh()).insertedShowtimes > 0);
+    const afterRefresh = await snapshotTables(db);
+    assert.equal((await refresh()).insertedShowtimes, 0);
+    assert.equal(await snapshotTables(db), afterRefresh);
+    assert.deepEqual(await history(), prior);
+  });
+});
 
 test('S08 modern upgrade preserves historical IDs, supports B12 and S08.1, and never resurrects retired movies', async () => {
   for (const generation of ['B12', 'S08.1']) {
     await withScratchSchema(async db => {
-      await seedCatalog(db);
+      await seedRetrospective(db);
       if (generation === 'B12') {
         // Add original immutable B12 fixtures to the pre-existing schema; both generations must be retired.
         const original = require('../../db/b12-original-media.json');
         await db('movies').insert(original.slice(5));
       }
-      const movies = modernMechanicsFixture();
+      const movies = await loadModernCatalog();
       const snapshot = await snapshotTables(db);
       const showtimes = await db('showtimes').orderBy('id');
       const dry = await runModernUpgrade(db, movies);
@@ -1191,10 +1344,10 @@ test('S08 modern upgrade preserves historical IDs, supports B12 and S08.1, and n
 
 test('S08 modern upgrade refuses all writes when an operator edited a retiring film', async () => {
   await withScratchSchema(async db => {
-    await seedCatalog(db);
+    await seedRetrospective(db);
     await db('movies').where({ id: B12_NEW_MOVIES[0].id }).update({ title: 'Operator edit' });
     const before = await snapshotTables(db);
-    const report = await runModernUpgrade(db, modernMechanicsFixture(), { apply: true, confirm: true });
+    const report = await runModernUpgrade(db, await loadModernCatalog(), { apply: true, confirm: true });
     assert.equal(report.blocked, true);
     assert.equal(report.plan.retirement.conflicts[0].id, B12_NEW_MOVIES[0].id);
     assert.deepEqual([report.inserted, report.updated, report.archived], [0, 0, 0]);
@@ -1204,8 +1357,8 @@ test('S08 modern upgrade refuses all writes when an operator edited a retiring f
 
 test('S08 concurrent bootstrap, import and refresh writers do not mix generations', async () => {
   await withScratchSchema(async db => {
-    await Promise.all([seedCatalog(db), seedCatalog(db)]);
-    const movies = modernMechanicsFixture();
+    await seedRetrospective(db);
+    const movies = await loadModernCatalog();
     const opts = { apply: true, confirm: true };
     const results = await Promise.all([runModernUpgrade(db, movies, opts), runModernUpgrade(db, movies, opts), seedCatalog(db)]);
     assert.deepEqual(results.slice(0, 2).map(r => r.inserted).sort((a, b) => a - b), [0, 19]);
@@ -1225,7 +1378,7 @@ test('S08 rejects edits to original B12 metadata even without a timestamp change
   await withScratchSchema(async db => {
     const original = require('../../db/b12-original-media.json');
     await db('movies').insert(original);
-    const movies = modernMechanicsFixture();
+    const movies = await loadModernCatalog();
     const dry = await runModernUpgrade(db, movies);
     assert.equal(dry.blocked, false);
     assert.equal(dry.plan.retirement.archive.length, 19);

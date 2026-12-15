@@ -6,7 +6,9 @@
 
 const crypto = require('node:crypto');
 
-const DATASET_VERSION = '2026.12-s08.1';
+const RETROSPECTIVE_VERSION = '2026.12-s08.1';
+const MODERN_SELECTION = require('./s08-modern-selection.json');
+const DATASET_VERSION = MODERN_SELECTION.targetVersion;
 const CLEANING_BUFFER_MINUTES = 15;
 const RESTRICTED_RUNTIME_ROLES = Object.freeze([
   'd12_core_runtime',
@@ -208,12 +210,23 @@ const ALL_B12_QUALITY_MOVIES = Object.freeze([
 ]);
 
 // Modern IDs are stable even when an operator changes a movie's status or metadata.
-const MODERN_SELECTION = require('./s08-modern-selection.json');
 const MODERN_TARGETS = Object.freeze(MODERN_SELECTION.movies.map((movie, index) => Object.freeze({
   ...movie,
   id: index < 5 ? LEGACY_UPGRADED_MOVIES[index].id : deterministicUuid('movie', movie.code),
 })));
 const MODERN_NEW_IDS = Object.freeze(MODERN_TARGETS.slice(5).map(movie => movie.id));
+const RETIRED_MOVIE_IDS = Object.freeze([
+  ...require('./b12-original-media.json').slice(5).map(movie => movie.id),
+  ...B12_NEW_MOVIES.map(movie => movie.id),
+]);
+const CATALOG_MOVIE_IDS = Object.freeze([...MODERN_TARGETS.map(movie => movie.id), ...RETIRED_MOVIE_IDS]);
+
+// The checked-in manifest must pass the same identity, metadata and local
+// byte checks as a controlled import. No token or network is needed on boot.
+async function loadModernCatalog() {
+  const { validateModernManifest } = await import('../scripts/s08-modern-preflight.mjs');
+  return validateModernManifest(require('./s08-modern-catalog.json'), { courseDemo: true });
+}
 
 // Rooms are absent on first bootstrap. A transaction-scoped lock also
 // serializes two empty-catalogue writers before either can insert any row.
@@ -222,11 +235,14 @@ async function lockCatalogMaintenance(conn) {
 }
 
 async function readModernRoster(conn) {
-  const rows = await conn('movies').whereIn('id', MODERN_TARGETS.map(movie => movie.id)).select('*');
+  const rows = await conn('movies').whereIn('id', CATALOG_MOVIE_IDS).select('id', 'status', 'duration_minutes', 'format', 'archived_at');
   const byId = new Map(rows.map(row => [row.id, row]));
   if (!MODERN_NEW_IDS.some(id => byId.has(id))) return null;
   if (MODERN_TARGETS.some(movie => !byId.has(movie.id))) {
     throw safeCliError('Partial modern catalogue: complete controlled import before schedule refresh');
+  }
+  if (RETIRED_MOVIE_IDS.some(id => byId.has(id) && byId.get(id).archived_at == null)) {
+    throw safeCliError('Mixed catalogue: retire previous titles through the controlled upgrade before schedule refresh');
   }
   // Skip inactive titles before allocating slots. Recheck eligibility under lock before insertion.
   return MODERN_TARGETS.map(movie => {
@@ -770,7 +786,10 @@ function buildScheduleOccurrences({
       { room: B12_ROOMS[7], movie: comingSoon[3], startHHMM: '15:00' },
     ];
     for (const item of draftPairs) {
-      addOccurrence({ ...item, dateStr: draftDate, status: 'draft' });
+      // IMAX-only features cannot be drafted into a standard room.
+      const movie = item.room.supportedFormats.includes(item.movie?.format)
+        ? item.movie : comingSoon.find(m => item.room.supportedFormats.includes(m.format));
+      addOccurrence({ ...item, movie, dateStr: draftDate, status: 'draft' });
     }
 
     // 4 completed showtimes (1 per cinema on day -2/-1) for ended/historical reporting
@@ -792,6 +811,8 @@ function buildScheduleOccurrences({
 
 module.exports = {
   DATASET_VERSION,
+  RETROSPECTIVE_VERSION,
+  loadModernCatalog,
   CLEANING_BUFFER_MINUTES,
   LEGACY_V1_MOVIE_FINGERPRINTS,
   LEGACY_UPGRADED_MOVIES,
@@ -799,6 +820,7 @@ module.exports = {
   ALL_B12_QUALITY_MOVIES,
   MODERN_TARGETS,
   MODERN_NEW_IDS,
+  CATALOG_MOVIE_IDS,
   readModernRoster,
   lockCatalogMaintenance,
   B12_CINEMAS,

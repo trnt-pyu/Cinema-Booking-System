@@ -14,7 +14,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 
 describe('B-12 deterministic demo dataset invariants', () => {
   it('exposes dataset version and 24 rich movies (14 now_showing, 7 coming_soon, 3 ended)', () => {
-    expect(dataset.DATASET_VERSION).toBe('2026.12-s08.1');
+    expect(dataset.DATASET_VERSION).toBe('2026.12-s08.2');
+    expect(dataset.RETROSPECTIVE_VERSION).toBe('2026.12-s08.1');
     expect(dataset.CLEANING_BUFFER_MINUTES).toBe(15);
     expect(dataset.LEGACY_UPGRADED_MOVIES).toHaveLength(5);
     expect(dataset.B12_NEW_MOVIES).toHaveLength(19);

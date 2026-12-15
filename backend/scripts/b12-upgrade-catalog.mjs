@@ -10,7 +10,7 @@ import knex from 'knex';
 
 const require = createRequire(import.meta.url);
 const {
-  DATASET_VERSION,
+  RETROSPECTIVE_VERSION,
   LEGACY_V1_MOVIE_FINGERPRINTS,
   LEGACY_UPGRADED_MOVIES,
   B12_NEW_MOVIES,
@@ -509,7 +509,7 @@ export async function runControlledUpgrade(
 
     return {
       ...(media && { media }),
-      datasetVersion: DATASET_VERSION,
+      datasetVersion: RETROSPECTIVE_VERSION,
       mode: apply ? 'apply' : 'dry-run',
       referenceDate: resolvedDate,
       planned,

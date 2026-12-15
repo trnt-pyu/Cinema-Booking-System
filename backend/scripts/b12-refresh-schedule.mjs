@@ -12,6 +12,7 @@ import knex from 'knex';
 const require = createRequire(import.meta.url);
 const {
   DATASET_VERSION,
+  RETROSPECTIVE_VERSION,
   readModernRoster,
   B12_ROOMS,
   buildScheduleOccurrences,
@@ -171,7 +172,7 @@ export async function runScheduleRefresh(db, rawOptions = {}) {
     }
 
     return {
-      datasetVersion: modern ? '2026.12-s08.2' : DATASET_VERSION,
+      datasetVersion: modern ? DATASET_VERSION : RETROSPECTIVE_VERSION,
       mode: apply ? 'apply' : 'dry-run',
       fromDate,
       days,

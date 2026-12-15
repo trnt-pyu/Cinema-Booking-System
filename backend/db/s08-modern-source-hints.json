@@ -10,7 +10,7 @@
     "vnReference": "https://nhandan.vn/hoi-dap-post808563.html"
   },
   "M03": {
-    "vnReference": "https://cine.vn/blog/phim-dune-hanh-tinh-cat-phan-hai"
+    "vnReference": "https://sodulich.ninhbinh.gov.vn/uploads/images/2024_Danh_muc_phim_T1_75E55E382271F180C65EDD9D26967400_sdk2_.pdf#page=3"
   },
   "M04": {
     "vnReference": "https://www.bhdstar.vn/phim/kung-fu-panda-4"
@@ -32,6 +32,9 @@
   },
   "C26-10": {
     "vnReference": "https://moveek.com/phim/robot-hoang-da/"
+  },
+  "C26-11": {
+    "vnReference": "https://moveek.com/phim/spider-man-no-way-home/"
   },
   "C26-12": {
     "aliases": [
@@ -74,7 +77,7 @@
     "vnReference": "https://moveek.com/phim/the-batman/"
   },
   "C26-22": {
-    "vnReference": "https://moveek.com/phim/coco-2017/"
+    "vnReference": "https://touchcinema.com/phim/coco"
   },
   "C26-23": {
     "vnReference": "https://moveek.com/phim/encanto/"

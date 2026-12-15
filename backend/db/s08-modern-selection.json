@@ -1,7 +1,7 @@
 {
   "targetVersion": "2026.12-s08.2",
   "state": "selection_only_not_approved_for_seed",
-  "note": "Simulated CineNova schedule. References are not asset licenses. See docs/evidence/S-08/modern-media.json for local trailer probes and unresolved metadata.",
+  "note": "Simulated CineNova schedule. References are not asset licenses. See docs/evidence/S-08/modern-media.json for source checks and db/s08-modern-catalog.json for the separate course-demo manifest.",
   "movies": [
     {
       "code": "M01",
@@ -106,13 +106,14 @@
     },
     {
       "code": "C26-11",
-      "title": "Uncharted",
-      "year": 2022,
+      "title": "Spider-Man: No Way Home",
+      "year": 2021,
       "status": "now_showing",
       "references": [
-        "https://www.sonypictures.com/movies/uncharted"
+        "https://www.sonypictures.com/movies/spidermannowayhome",
+        "https://www.imax.com/movie/spider-man-no-way-home"
       ],
-      "trailerCandidate": "https://www.youtube.com/watch?v=eHp3MbsCbMg"
+      "trailerCandidate": "https://www.youtube.com/watch?v=JfVOs4VSpmA"
     },
     {
       "code": "C26-12",

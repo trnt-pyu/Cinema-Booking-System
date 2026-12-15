@@ -1,15 +1,14 @@
 'use strict';
 
 // B-12 (#168) idempotent demo catalog seed:
-// 19 new movies (24 quality total with 01_movie_catalog.cjs), 4 fictional CineNova cinemas,
+// 24 validated movies from 01_movie_catalog.cjs, 4 fictional CineNova cinemas,
 // 8 rooms, 448 seats (32 bidirectional couple pairs), 104 non-overlapping showtimes (96 on_sale,
 // 4 draft, 4 completed), 312 VND price rows, full showtime_seats inventory, and 6 new combos.
 // Never inserts users/credentials, never writes Payment/Notification tables, never overwrites existing rows,
 // never restores edited/unpaired seats, and locks target rooms before schedule checks.
 
 const {
-  B12_NEW_MOVIES,
-  MODERN_NEW_IDS,
+  readModernRoster,
   lockCatalogMaintenance,
   B12_CINEMAS,
   B12_ROOMS,
@@ -22,25 +21,6 @@ const {
   isValidDateString,
   resolveVietnamToday,
 } = require('../b12-dataset.cjs');
-
-function toMovieRow(movie) {
-  return {
-    id: movie.id,
-    title: movie.title,
-    duration_minutes: movie.duration_minutes,
-    poster_url: movie.poster_url,
-    description: movie.description,
-    genre: movie.genre,
-    director: movie.director,
-    cast: movie.cast,
-    release_date: movie.release_date,
-    rating: movie.rating,
-    format: movie.format,
-    language: movie.language,
-    trailer_url: movie.trailer_url,
-    status: movie.status,
-  };
-}
 
 async function resolveSeedReferenceDate(trx, sortedRoomIds) {
   const explicit = process.env.B12_DEMO_REFERENCE_DATE;
@@ -68,15 +48,10 @@ async function resolveSeedReferenceDate(trx, sortedRoomIds) {
 exports.seed = async function seedB12DemoDataset(knex) {
   const run = async (trx) => {
     await lockCatalogMaintenance(trx);
-    // Existing B12 rooms require the controlled upgrade and schedule refresh.
-    // A normal restart must not mix two catalogs or move an existing screening.
-    // Never resurrect the retrospective catalogue after a modern import, even if a modern title is archived.
-    if (await trx('movies').whereIn('id', MODERN_NEW_IDS).first('id')) return;
-    const previousIds = require('../b12-original-media.json').slice(5).map(movie => movie.id);
-    if (await trx('movies').whereIn('id', previousIds).whereNull('archived_at').first('id')) return;
-
-    // 1. Movies (19 retrospective titles; 5 legacy upgraded in 01_movie_catalog.cjs)
-    await insertChunkedIgnore(trx, 'movies', B12_NEW_MOVIES.map(toMovieRow), 'id', 'id');
+    // Refuse mixed generations or incomplete imports. Restarts on B12 or
+    // S08.1 must leave the previous dataset and all existing schedules intact.
+    const movies = await readModernRoster(trx);
+    if (!movies) return;
 
     // 2. Cinemas (4 fictional CineNova clusters)
     await insertChunkedIgnore(
@@ -162,6 +137,7 @@ exports.seed = async function seedB12DemoDataset(knex) {
       referenceDate,
       days: 10,
       includeHistoricalAndDraft: true,
+      movies,
     });
 
     // Align ends_at, prices & eligibility against actual DB movie metadata and actual DB room seats

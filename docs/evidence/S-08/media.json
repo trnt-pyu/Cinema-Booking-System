@@ -6,6 +6,891 @@
       "code": "M01",
       "title": "Mai",
       "year": 2024,
+      "metadata": "https://www.themoviedb.org/movie/1210973",
+      "artwork": {
+        "src": "/posters/s08-modern/M01.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/uFsn8qBEzbeJCqH0LsViwPom5ww.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "34cdd633490ced3490e05c26b4106f281dc6c1e4de2e357004bb0e9ac7dc6974",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 44724
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=EX6clvId19s",
+        "channel": "TRẤN THÀNH TOWN",
+        "channelUrl": "https://www.youtube.com/@TRANTHANHTOWN",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "M02",
+      "title": "Lật mặt 7: Một điều ước",
+      "year": 2024,
+      "metadata": "https://www.themoviedb.org/movie/1258626",
+      "artwork": {
+        "src": "/posters/s08-modern/M02.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/2mg6ktvWxsOG9iMBP4P1pwOYltk.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "d5967cc48276f890158d9631c76613ff7948128f22978ede44d07b891610a2aa",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 94048
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=2ozP8jlZdCk",
+        "channel": "Lý Hải Minh Hà",
+        "channelUrl": "https://www.youtube.com/@MyChannel-t7u",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "M03",
+      "title": "Dune: Part Two",
+      "year": 2024,
+      "metadata": "https://www.themoviedb.org/movie/693134",
+      "artwork": {
+        "src": "/posters/s08-modern/M03.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/6izwz7rsy95ARzTR3poZ8H6c5pp.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "9bb123fff8281b027d0d6b1a6a7fba62c40dd520db843419ad8b658f725df3e7",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 36376
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=Way9Dexny3w",
+        "channel": "Warner Bros.",
+        "channelUrl": "https://www.youtube.com/@WarnerBros",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "M04",
+      "title": "Kung Fu Panda 4",
+      "year": 2024,
+      "metadata": "https://www.themoviedb.org/movie/1011985",
+      "artwork": {
+        "src": "/posters/s08-modern/M04.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/kDp1vUBnMpe8ak4rjgl3cLELqjU.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "eb18b484e6aeecd30b729ed333187c8fea018e0c97779c5ef1ca6afab6ad07a2",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 115135
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=_inKs4eeHiI",
+        "channel": "Universal Pictures",
+        "channelUrl": "https://www.youtube.com/@UniversalPictures",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "M05",
+      "title": "Avatar: Fire and Ash",
+      "year": 2025,
+      "metadata": "https://www.themoviedb.org/movie/83533",
+      "artwork": {
+        "src": "/posters/s08-modern/M05.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/bRBeSHfGHwkEpImlhxPmOcUsaeg.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "20d2a4721b57ea91f1654ed4614f69359fc3dccda8a8ef4173a02dba3859d8c7",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 121471
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=nb_fFj_0rq8",
+        "channel": "Avatar",
+        "channelUrl": "https://www.youtube.com/@AvatarOfficial",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-06",
+      "title": "Spider-Man: Across the Spider-Verse",
+      "year": 2023,
+      "metadata": "https://www.themoviedb.org/movie/569094",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-06.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/8Vt6mWEReuy4Of61Lnj5Xj704m8.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "058067fc74f3fa2505692534bf97dcde00bf1f1d89ae995fcc50724a4d93fd79",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 83690
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=shW9i6k8cB0",
+        "channel": "Sony Pictures Entertainment",
+        "channelUrl": "https://www.youtube.com/@sonypictures",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-07",
+      "title": "Gran Turismo",
+      "year": 2023,
+      "metadata": "https://www.themoviedb.org/movie/980489",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-07.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/51tqzRtKMMZEYUpSYkrUE7v9ehm.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "9aa4792a85965a98cb75cef1690461cffbf1e3e69269fd7b387ebd5fb3f58d9f",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 86319
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=GgKmhDaVo48",
+        "channel": "Sony Pictures Entertainment",
+        "channelUrl": "https://www.youtube.com/@sonypictures",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-08",
+      "title": "Zootopia 2",
+      "year": 2025,
+      "metadata": "https://www.themoviedb.org/movie/1084242",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-08.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/oJ7g2CifqpStmoYQyaLQgEU32qO.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "ed2478fb0df09591fba84d22352342bf0cc9cd9ff95897e5850fa5df9bc587ea",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 104506
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=5AwtptT8X8k",
+        "channel": "Walt Disney Animation Studios",
+        "channelUrl": "https://www.youtube.com/@disneyanimation",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-09",
+      "title": "Godzilla x Kong: The New Empire",
+      "year": 2024,
+      "metadata": "https://www.themoviedb.org/movie/823464",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-09.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/z1p34vh7dEOnLDmyCrlUVLuoDzd.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "ac0142e29cc49295cb0e16ed2d57de0c4e05c5fb6e33b374b171b372e9cf9975",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 57557
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=lV1OOlGwExM",
+        "channel": "Warner Bros.",
+        "channelUrl": "https://www.youtube.com/@WarnerBros",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-10",
+      "title": "The Wild Robot",
+      "year": 2024,
+      "metadata": "https://www.themoviedb.org/movie/1184918",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-10.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/wTnV3PCVW5O92JMrFvvrRcV39RU.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "11db291acddca7b89e9cd2771106a4dc9246704c55e11292d21d434ae70c5798",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 72201
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=67vbA5ZJdKQ",
+        "channel": "Universal Pictures",
+        "channelUrl": "https://www.youtube.com/@UniversalPictures",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-11",
+      "title": "Spider-Man: No Way Home",
+      "year": 2021,
+      "metadata": "https://www.themoviedb.org/movie/634649",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-11.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/1g0dhYtq4irTY1GPXvft6k4YLjm.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "3b2d56eaa497446e7e64c8c0e405287d7353a4052bbe6f4b3db17acec5d9bb41",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 127142
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=JfVOs4VSpmA",
+        "channel": "Sony Pictures Entertainment",
+        "channelUrl": "https://www.youtube.com/@sonypictures",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:6073",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-12",
+      "title": "Lilo & Stitch (live-action)",
+      "year": 2025,
+      "metadata": "https://www.themoviedb.org/movie/552524",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-12.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/ckQzKpQJO4ZQDCN5evdpKcfm7Ys.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "d2bd6a6b350a247d1b41ffe5d96ee552815a58a20b45d78fc8b7452942e46898",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 79147
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=VWqJifMMgZE",
+        "channel": "Disney",
+        "channelUrl": "https://www.youtube.com/@Disney",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-13",
+      "title": "A Quiet Place: Day One",
+      "year": 2024,
+      "metadata": "https://www.themoviedb.org/movie/762441",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-13.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/hU42CRk14JuPEdqZG3AWmagiPAP.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "4041765dd069bd61e00846cb4442a5cc273f653ad50049f53fceae0b7a727504",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 94496
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=YPY7J-flzE8",
+        "channel": "Paramount Pictures",
+        "channelUrl": "https://www.youtube.com/@paramountpictures",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-14",
+      "title": "Bố già (bản điện ảnh)",
+      "year": 2021,
+      "metadata": "https://www.themoviedb.org/movie/787459",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-14.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/ucXxqYqNLjZ3auyLTzU9NsClsms.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "bd5f21277cca2ce5dd08d5ae5fb027a11dfec6c04f77b0a50ebffcb21c7e8c74",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 101877
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=jluSu8Rw6YE",
+        "channel": "TRẤN THÀNH TOWN",
+        "channelUrl": "https://www.youtube.com/@TRANTHANHTOWN",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-15",
+      "title": "Moana 2",
+      "year": 2024,
+      "metadata": "https://www.themoviedb.org/movie/1241982",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-15.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/aLVkiINlIeCkcZIzb7XHzPYgO6L.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "2a723bcd0bb30498ed90d5e1114a1fb1e23c3c905b7f053be1093fef9215fa14",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 92254
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=hDZ7y8RP5HE",
+        "channel": "Walt Disney Animation Studios",
+        "channelUrl": "https://www.youtube.com/@disneyanimation",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-16",
+      "title": "Inside Out 2",
+      "year": 2024,
+      "metadata": "https://www.themoviedb.org/movie/1022789",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-16.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/vpnVM9B6NMmQpWeZvzLvDESb2QY.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "b0711f176ef9669303a613b4a082fe16c6be24c5c7514856a7f25bf41623eaf0",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 105117
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=LEjhY15eCx0",
+        "channel": "Pixar",
+        "channelUrl": "https://www.youtube.com/@pixar",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-17",
+      "title": "Oppenheimer",
+      "year": 2023,
+      "metadata": "https://www.themoviedb.org/movie/872585",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-17.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "dd62ec21b39ef2a4d7112db2d6e92396180085196eae54ddf7002171a63ddeaa",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 90522
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=uYPbbksJxIg",
+        "channel": "Universal Pictures",
+        "channelUrl": "https://www.youtube.com/@UniversalPictures",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-18",
+      "title": "Jurassic World Rebirth",
+      "year": 2025,
+      "metadata": "https://www.themoviedb.org/movie/1234821",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-18.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/1RICxzeoNCAO5NpcRMIgg1XT6fm.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "8c439f6a6f40042251922b20f9cd6081b216d3b9f3ae012b6d1a953005a94abf",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 138580
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=jan5CFWs9ic",
+        "channel": "Universal Pictures",
+        "channelUrl": "https://www.youtube.com/@UniversalPictures",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-19",
+      "title": "Wicked",
+      "year": 2024,
+      "metadata": "https://www.themoviedb.org/movie/402431",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-19.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/xDGbZ0JJ3mYaGKy4Nzd9Kph6M9L.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "8ffd1b3ef1abe08c2726c54e49f827328b241dfcb27c4423cfe73998cc2491ad",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 120296
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=6COmYeLsz4c",
+        "channel": "Universal Pictures",
+        "channelUrl": "https://www.youtube.com/@UniversalPictures",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-20",
+      "title": "Mission: Impossible – The Final Reckoning",
+      "year": 2025,
+      "metadata": "https://www.themoviedb.org/movie/575265",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-20.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/iKPsC9EFUafRP9SrUznI61getVP.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "5a80dda72ec4850ea8278314bdd927dab9c1d3f31a12442c949efe19a3a78150",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 95463
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=fsQgc9pCyDU",
+        "channel": "Paramount Pictures",
+        "channelUrl": "https://www.youtube.com/@paramountpictures",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-21",
+      "title": "The Batman",
+      "year": 2022,
+      "metadata": "https://www.themoviedb.org/movie/414906",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-21.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/74xTEgt7R36Fpooo50r9T25onhq.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "48540dcfe50866478d07f7b31a959821da35c23d73ffc29cea97a634c69b1f35",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 99386
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=mqqft2x_Aa4",
+        "channel": "Warner Bros.",
+        "channelUrl": "https://www.youtube.com/@WarnerBros",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-22",
+      "title": "Coco",
+      "year": 2017,
+      "metadata": "https://www.themoviedb.org/movie/354912",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-22.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/6Ryitt95xrO8KXuqRGm1fUuNwqF.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "44e0b2cc00b806e071ca0a36d3a666f00ac8373e8d8bf4fd6edf96b5975901b2",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 124487
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=xlnPHQ3TLX8",
+        "channel": "Pixar",
+        "channelUrl": "https://www.youtube.com/@pixar",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-23",
+      "title": "Encanto",
+      "year": 2021,
+      "metadata": "https://www.themoviedb.org/movie/568124",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-23.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/4j0PNHkMr5ax3IA8tjtxcmPU3QT.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "7f978b392dd471b57ab9c8fa26d434b0efd9ed29a125d0377fd38631bf5820dc",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 160947
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=CaimKeDcudo",
+        "channel": "Walt Disney Animation Studios",
+        "channelUrl": "https://www.youtube.com/@disneyanimation",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    },
+    {
+      "code": "C26-24",
+      "title": "The Garfield Movie",
+      "year": 2024,
+      "metadata": "https://www.themoviedb.org/movie/748783",
+      "artwork": {
+        "src": "/posters/s08-modern/C26-24.jpg",
+        "provider": "TMDB",
+        "sourceUrl": "https://image.tmdb.org/t/p/w500/xYduFGuch9OwbCOEUiamml18ZoB.jpg",
+        "width": 500,
+        "height": 750,
+        "sha256": "93bc88ba7fefcb7b3d548f9de93d15732b902db775dad10a919539d391eb2a9e",
+        "identityVerified": true,
+        "decoded": true,
+        "verifiedAt": "2026-12-15",
+        "mimeType": "image/jpeg",
+        "bytes": 50396
+      },
+      "trailer": {
+        "url": "https://www.youtube.com/watch?v=S3XjsSvwSuU",
+        "channel": "Sony Pictures Entertainment",
+        "channelUrl": "https://www.youtube.com/@sonypictures",
+        "officialChannelVerified": true,
+        "identityVerified": true,
+        "playbackVerified": true,
+        "playbackVerifiedAt": "2026-12-15",
+        "playbackOrigin": "https://www.youtube-nocookie.com",
+        "embeddingPageOrigin": "http://localhost:5973",
+        "probe": "Chrome CDP kPlay after click"
+      }
+    }
+  ],
+  "products": [
+    {
+      "name": "Combo Solo Bắp Phô Mai",
+      "src": "/combos/1230988.jpg",
+      "sha256": "5fde546af8d9dacb0dd290b986fd09469043d075d1bc9bd7f9f106591490a13f",
+      "author": "icon0 com",
+      "source": "https://www.pexels.com/photo/popcorn-on-disposable-cup-1230988/",
+      "license": "https://www.pexels.com/license/",
+      "download": "https://images.pexels.com/photos/1230988/pexels-photo-1230988.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "displayCaption": "Hình minh họa",
+      "compositionVerification": "Bắp và ly nước, không xác nhận loại phô mai",
+      "checkoutPhotos": [
+        "/combos/1230988.jpg",
+        "/combos/7234380.jpg"
+      ]
+    },
+    {
+      "name": "Combo Couple Caramel",
+      "src": "/combos/7676087.jpg",
+      "sha256": "7182437acf90334a053bc1f26ac4eb7eb04ac757b80be0f2f509bf295994dc32",
+      "author": "Mikhail Nilov",
+      "source": "https://www.pexels.com/photo/close-up-shot-of-caramel-popcorn-7676087/",
+      "license": "https://www.pexels.com/license/",
+      "download": "https://images.pexels.com/photos/7676087/pexels-photo-7676087.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "displayCaption": "Hình minh họa",
+      "compositionVerification": "Caramel và ly nước, số ly theo mô tả",
+      "checkoutPhotos": [
+        "/combos/7676087.jpg",
+        "/combos/7234380.jpg"
+      ]
+    },
+    {
+      "name": "Combo Gia Đình CineNova",
+      "src": "/combos/7234394.jpg",
+      "sha256": "b7a0a693a06abc5c0c3685ed5cc4694b81e5826c6d7e7ea95582a0bffbfcbccf",
+      "author": "Pavel Danilyuk",
+      "source": "https://www.pexels.com/photo/popcorn-and-beverages-on-paper-cups-7234394/",
+      "license": "https://www.pexels.com/license/",
+      "download": "https://images.pexels.com/photos/7234394/pexels-photo-7234394.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "displayCaption": "Hình minh họa",
+      "compositionVerification": "Ảnh nhóm bắp và nước, không thể hiện đủ snack",
+      "checkoutPhotos": [
+        "/combos/7234394.jpg"
+      ]
+    },
+    {
+      "name": "Combo Trà Đào & Bắp Bơ",
+      "src": "/combos/6176530.jpg",
+      "sha256": "1b95eefde46f93a009c4f4f2c26a155022a03e756852e7235d2389db0d8b502a",
+      "author": "Deybson Mallony",
+      "source": "https://www.pexels.com/photo/a-clear-drinking-glass-with-brown-liquid-6176530/",
+      "license": "https://www.pexels.com/license/",
+      "download": "https://images.pexels.com/photos/6176530/pexels-photo-6176530.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "displayCaption": "Hình minh họa",
+      "compositionVerification": "Trà đào và bắp, không xác nhận công thức trà",
+      "checkoutPhotos": [
+        "/combos/33573170.jpg",
+        "/combos/1230988.jpg"
+      ]
+    },
+    {
+      "name": "Combo Nachos Phô Mai Nóng",
+      "src": "/combos/13305000.jpg",
+      "sha256": "bde0e5cf9f2e101d6a5db1be9d70afa625f6985407a73e0066bebd60ff7d4f18",
+      "author": "Israel Albornoz",
+      "source": "https://www.pexels.com/photo/a-close-up-shot-of-nachos-13305000/",
+      "license": "https://www.pexels.com/license/",
+      "download": "https://images.pexels.com/photos/13305000/pexels-photo-13305000.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "displayCaption": "Hình minh họa",
+      "compositionVerification": "Nachos và ly nước",
+      "checkoutPhotos": [
+        "/combos/13305000.jpg",
+        "/combos/7234380.jpg"
+      ]
+    },
+    {
+      "name": "Nước Suối Tinh Khiết 500ml",
+      "src": "/combos/11860559.jpg",
+      "sha256": "a1550c880a64db9ceec392a8bb6c222ac3aeeec77e96ae9eb106d1759fc5b16f",
+      "author": "nerea arance",
+      "source": "https://www.pexels.com/photo/a-clear-plastic-bottle-in-blue-background-11860559/",
+      "license": "https://www.pexels.com/license/",
+      "download": "https://images.pexels.com/photos/11860559/pexels-photo-11860559.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "displayCaption": "Hình minh họa",
+      "compositionVerification": "Chai nước minh họa, thể tích theo mô tả",
+      "checkoutPhotos": [
+        "/combos/11860559.jpg"
+      ]
+    },
+    {
+      "code": "79K",
+      "name": "Combo bắp nước đơn",
+      "src": "/combos/8261565.jpg",
+      "sha256": "f35b281eea8795408234d20e8391ce932ddb9c34d4bbe286846e1398f728924d",
+      "author": "cottonbro studio",
+      "source": "https://www.pexels.com/photo/a-bucket-of-popcorn-on-a-round-table-8261565/",
+      "license": "https://www.pexels.com/license/",
+      "download": "https://images.pexels.com/photos/8261565/pexels-photo-8261565.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "displayCaption": "Hình minh họa",
+      "compositionVerification": "Một hộp bắp và một ly nước",
+      "checkoutPhotos": [
+        "/combos/7234380.jpg"
+      ]
+    },
+    {
+      "code": "129K",
+      "name": "Combo bắp nước đôi",
+      "src": "/combos/7234394.jpg",
+      "sha256": "b7a0a693a06abc5c0c3685ed5cc4694b81e5826c6d7e7ea95582a0bffbfcbccf",
+      "author": "Pavel Danilyuk",
+      "source": "https://www.pexels.com/photo/popcorn-and-beverages-on-paper-cups-7234394/",
+      "license": "https://www.pexels.com/license/",
+      "download": "https://images.pexels.com/photos/7234394/pexels-photo-7234394.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "displayCaption": "Hình minh họa",
+      "compositionVerification": "Bắp và ly nước, số ly theo mô tả",
+      "checkoutPhotos": [
+        "/combos/8261565.jpg",
+        "/combos/7234380.jpg"
+      ]
+    }
+  ],
+  "componentPhotos": [
+    {
+      "src": "/combos/7234380.jpg",
+      "author": "Pavel Danilyuk",
+      "source": "https://www.pexels.com/photo/a-paper-tumbler-beside-a-red-disposable-cup-with-straw-7234380/",
+      "download": "https://images.pexels.com/photos/7234380/pexels-photo-7234380.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "license": "https://www.pexels.com/license/",
+      "sha256": "ac8614595099303ec22d96eb89522d48e78e9e0ca5dc6baebe6454e3e00868ea"
+    },
+    {
+      "src": "/combos/33573170.jpg",
+      "author": "2 Sóc Năng Động",
+      "source": "https://www.pexels.com/photo/refreshing-peach-iced-tea-with-straw-and-lemon-33573170/",
+      "download": "https://images.pexels.com/photos/33573170/pexels-photo-33573170.jpeg?auto=compress&cs=tinysrgb&w=400",
+      "license": "https://www.pexels.com/license/",
+      "sha256": "e6479d08652eda1bbbe2a1ea1db0dab09a89fc116af43c1b1c8df52c84e494de"
+    }
+  ],
+  "historicalMovies": [
+    {
+      "code": "M01",
+      "title": "Mai",
+      "year": 2024,
       "metadata": "https://en.wikipedia.org/wiki/Mai_(2024_film)",
       "artwork": {
         "src": "/posters/b12-movie-01.svg",
@@ -531,143 +1416,11 @@
       }
     }
   ],
-  "products": [
-    {
-      "name": "Combo Solo Bắp Phô Mai",
-      "src": "/combos/1230988.jpg",
-      "sha256": "5fde546af8d9dacb0dd290b986fd09469043d075d1bc9bd7f9f106591490a13f",
-      "author": "icon0 com",
-      "source": "https://www.pexels.com/photo/popcorn-on-disposable-cup-1230988/",
-      "license": "https://www.pexels.com/license/",
-      "download": "https://images.pexels.com/photos/1230988/pexels-photo-1230988.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "displayCaption": "Hình minh họa",
-      "compositionVerification": "Bắp và ly nước, không xác nhận loại phô mai",
-      "checkoutPhotos": [
-        "/combos/1230988.jpg",
-        "/combos/7234380.jpg"
-      ]
-    },
-    {
-      "name": "Combo Couple Caramel",
-      "src": "/combos/7676087.jpg",
-      "sha256": "7182437acf90334a053bc1f26ac4eb7eb04ac757b80be0f2f509bf295994dc32",
-      "author": "Mikhail Nilov",
-      "source": "https://www.pexels.com/photo/close-up-shot-of-caramel-popcorn-7676087/",
-      "license": "https://www.pexels.com/license/",
-      "download": "https://images.pexels.com/photos/7676087/pexels-photo-7676087.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "displayCaption": "Hình minh họa",
-      "compositionVerification": "Caramel và ly nước, số ly theo mô tả",
-      "checkoutPhotos": [
-        "/combos/7676087.jpg",
-        "/combos/7234380.jpg"
-      ]
-    },
-    {
-      "name": "Combo Gia Đình CineNova",
-      "src": "/combos/7234394.jpg",
-      "sha256": "b7a0a693a06abc5c0c3685ed5cc4694b81e5826c6d7e7ea95582a0bffbfcbccf",
-      "author": "Pavel Danilyuk",
-      "source": "https://www.pexels.com/photo/popcorn-and-beverages-on-paper-cups-7234394/",
-      "license": "https://www.pexels.com/license/",
-      "download": "https://images.pexels.com/photos/7234394/pexels-photo-7234394.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "displayCaption": "Hình minh họa",
-      "compositionVerification": "Ảnh nhóm bắp và nước, không thể hiện đủ snack",
-      "checkoutPhotos": [
-        "/combos/7234394.jpg"
-      ]
-    },
-    {
-      "name": "Combo Trà Đào & Bắp Bơ",
-      "src": "/combos/6176530.jpg",
-      "sha256": "1b95eefde46f93a009c4f4f2c26a155022a03e756852e7235d2389db0d8b502a",
-      "author": "Deybson Mallony",
-      "source": "https://www.pexels.com/photo/a-clear-drinking-glass-with-brown-liquid-6176530/",
-      "license": "https://www.pexels.com/license/",
-      "download": "https://images.pexels.com/photos/6176530/pexels-photo-6176530.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "displayCaption": "Hình minh họa",
-      "compositionVerification": "Trà đào và bắp, không xác nhận công thức trà",
-      "checkoutPhotos": [
-        "/combos/33573170.jpg",
-        "/combos/1230988.jpg"
-      ]
-    },
-    {
-      "name": "Combo Nachos Phô Mai Nóng",
-      "src": "/combos/13305000.jpg",
-      "sha256": "bde0e5cf9f2e101d6a5db1be9d70afa625f6985407a73e0066bebd60ff7d4f18",
-      "author": "Israel Albornoz",
-      "source": "https://www.pexels.com/photo/a-close-up-shot-of-nachos-13305000/",
-      "license": "https://www.pexels.com/license/",
-      "download": "https://images.pexels.com/photos/13305000/pexels-photo-13305000.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "displayCaption": "Hình minh họa",
-      "compositionVerification": "Nachos và ly nước",
-      "checkoutPhotos": [
-        "/combos/13305000.jpg",
-        "/combos/7234380.jpg"
-      ]
-    },
-    {
-      "name": "Nước Suối Tinh Khiết 500ml",
-      "src": "/combos/11860559.jpg",
-      "sha256": "a1550c880a64db9ceec392a8bb6c222ac3aeeec77e96ae9eb106d1759fc5b16f",
-      "author": "nerea arance",
-      "source": "https://www.pexels.com/photo/a-clear-plastic-bottle-in-blue-background-11860559/",
-      "license": "https://www.pexels.com/license/",
-      "download": "https://images.pexels.com/photos/11860559/pexels-photo-11860559.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "displayCaption": "Hình minh họa",
-      "compositionVerification": "Chai nước minh họa, thể tích theo mô tả",
-      "checkoutPhotos": [
-        "/combos/11860559.jpg"
-      ]
-    },
-    {
-      "code": "79K",
-      "name": "Combo bắp nước đơn",
-      "src": "/combos/8261565.jpg",
-      "sha256": "f35b281eea8795408234d20e8391ce932ddb9c34d4bbe286846e1398f728924d",
-      "author": "cottonbro studio",
-      "source": "https://www.pexels.com/photo/a-bucket-of-popcorn-on-a-round-table-8261565/",
-      "license": "https://www.pexels.com/license/",
-      "download": "https://images.pexels.com/photos/8261565/pexels-photo-8261565.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "displayCaption": "Hình minh họa",
-      "compositionVerification": "Một hộp bắp và một ly nước",
-      "checkoutPhotos": [
-        "/combos/7234380.jpg"
-      ]
-    },
-    {
-      "code": "129K",
-      "name": "Combo bắp nước đôi",
-      "src": "/combos/7234394.jpg",
-      "sha256": "b7a0a693a06abc5c0c3685ed5cc4694b81e5826c6d7e7ea95582a0bffbfcbccf",
-      "author": "Pavel Danilyuk",
-      "source": "https://www.pexels.com/photo/popcorn-and-beverages-on-paper-cups-7234394/",
-      "license": "https://www.pexels.com/license/",
-      "download": "https://images.pexels.com/photos/7234394/pexels-photo-7234394.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "displayCaption": "Hình minh họa",
-      "compositionVerification": "Bắp và ly nước, số ly theo mô tả",
-      "checkoutPhotos": [
-        "/combos/8261565.jpg",
-        "/combos/7234380.jpg"
-      ]
-    }
-  ],
-  "componentPhotos": [
-    {
-      "src": "/combos/7234380.jpg",
-      "author": "Pavel Danilyuk",
-      "source": "https://www.pexels.com/photo/a-paper-tumbler-beside-a-red-disposable-cup-with-straw-7234380/",
-      "download": "https://images.pexels.com/photos/7234380/pexels-photo-7234380.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "license": "https://www.pexels.com/license/",
-      "sha256": "ac8614595099303ec22d96eb89522d48e78e9e0ca5dc6baebe6454e3e00868ea"
-    },
-    {
-      "src": "/combos/33573170.jpg",
-      "author": "2 Sóc Năng Động",
-      "source": "https://www.pexels.com/photo/refreshing-peach-iced-tea-with-straw-and-lemon-33573170/",
-      "download": "https://images.pexels.com/photos/33573170/pexels-photo-33573170.jpeg?auto=compress&cs=tinysrgb&w=400",
-      "license": "https://www.pexels.com/license/",
-      "sha256": "e6479d08652eda1bbbe2a1ea1db0dab09a89fc116af43c1b1c8df52c84e494de"
-    }
-  ]
+  "version": "2026.12-s08.2",
+  "attribution": "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  "logo": {
+    "src": "/tmdb-credit.svg",
+    "source": "https://www.themoviedb.org/assets/v4/logos/v2/blue_long_2-9665a76b1ae401a510ec1e0ca40ddcb3b0cfe45f1d51b77a308fea0845885648.svg",
+    "terms": "https://developer.themoviedb.org/docs/faq"
+  }
 }

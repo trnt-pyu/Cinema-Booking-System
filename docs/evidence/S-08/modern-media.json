@@ -2,8 +2,8 @@
   "datasetVersion": "2026.12-s08.2",
   "approval": "draft",
   "reviewDate": "2026-12-15",
-  "scope": "Bản đối chiếu nguồn. Ngày phát hành theo thị trường releaseRegion. Chưa xác nhận bản chiếu, định dạng, ngôn ngữ hoặc poster. Không dùng để import.",
-  "trailerProbe": "Chrome CDP, hồ sơ riêng trên http://localhost:5973. Đối chiếu oEmbed với danh tính phim và kênh. Tạo iframe youtube-nocookie độc lập, chờ HTTP 200 rồi nhấn Play. localPlayEvents ghi kPlay theo từng lượt. Không đo số giây video chính, hoàn tất phát, hộp thoại S08.2 hay cloud. Lần cuối của C26-21 có kPlay trước khi thao tác đọc chữ trong iframe gặp lỗi.",
+  "scope": "Đối chiếu bản chiếu và nguồn Việt Nam. Ngày theo releaseRegion. Xem s08-modern-catalog.json để biết dữ liệu và SHA-256 nhập thực tế.",
+  "trailerProbe": "Chrome CDP, hồ sơ riêng trên http://localhost:5973 (C26-11 mới trên http://localhost:6073). Đối chiếu oEmbed với danh tính phim và kênh. Tạo iframe youtube-nocookie độc lập, chờ HTTP 200 rồi nhấn Play. localPlayEvents ghi kPlay theo từng lượt. Không đo số giây video chính, hoàn tất phát, hộp thoại S08.2 hay cloud. Lần cuối của C26-21 có kPlay trước khi thao tác đọc chữ trong iframe gặp lỗi.",
   "movies": [
     {
       "code": "M01",
@@ -22,7 +22,7 @@
       "genre": "Tâm lý, tình cảm",
       "description": "Mai tìm một khởi đầu mới ở khu chung cư cũ. Mối tình với người hàng xóm trẻ tuổi khiến cô phải đối diện những chuyện gia đình mà cô vẫn giấu kín.",
       "ratingCandidate": "T18",
-      "vnReference": "https://dantri.com.vn/van-hoa/phim-mai-cua-tran-thanh-dan-nhan-18-hoc-sinh-van-vo-tu-vao-rap-20240220213713451.htm",
+      "vnReference": "https://sodulich.ninhbinh.gov.vn/uploads/images/2024_Danh_muc_phim_T1_75E55E382271F180C65EDD9D26967400_sdk2_.pdf#page=1",
       "additionalSource": "https://cjhkentertainment.com/movies/mai/",
       "trailer": {
         "id": "EX6clvId19s",
@@ -79,10 +79,9 @@
       "cast": "Timothée Chalamet, Zendaya",
       "genre": "Khoa học viễn tưởng, phiêu lưu",
       "description": "Nương náu cùng người Fremen, Paul tìm cách trả thù cho gia tộc. Mỗi bước anh tiến gần quyền lực lại đưa viễn cảnh một cuộc thánh chiến đến gần hơn.",
-      "ratingCandidate": "T13",
-      "vnReference": "https://cine.vn/blog/phim-dune-hanh-tinh-cat-phan-hai",
+      "ratingCandidate": "T16",
+      "vnReference": "https://sodulich.ninhbinh.gov.vn/uploads/images/2024_Danh_muc_phim_T1_75E55E382271F180C65EDD9D26967400_sdk2_.pdf#page=3",
       "additionalSource": "https://www.rottentomatoes.com/m/dune_part_two",
-      "ratingConflict": "Galaxy Cinema ghi T16, Cine.vn ghi T13. Chờ đối chiếu bản chiếu.",
       "trailer": {
         "id": "Way9Dexny3w",
         "title": "Dune: Part Two | Official Trailer",
@@ -91,7 +90,8 @@
         "localPlayEvents": [
           true
         ]
-      }
+      },
+      "classificationNote": "Cục Điện ảnh, 19/GPPLP-CĐA/2024NN, mục B.19."
     },
     {
       "code": "M04",
@@ -299,27 +299,27 @@
     },
     {
       "code": "C26-11",
-      "title": "Uncharted",
-      "year": 2022,
+      "title": "Spider-Man: No Way Home",
+      "year": 2021,
       "status": "now_showing",
       "references": [
-        "https://www.sonypictures.com/movies/uncharted"
+        "https://www.sonypictures.com/movies/spidermannowayhome",
+        "https://www.imax.com/movie/spider-man-no-way-home"
       ],
-      "trailerCandidate": "https://www.youtube.com/watch?v=eHp3MbsCbMg",
-      "releaseDate": "2022-02-18",
-      "releaseRegion": "US",
-      "durationMinutes": 116,
-      "director": "Ruben Fleischer",
-      "cast": "Tom Holland, Mark Wahlberg",
-      "genre": "Phiêu lưu, hành động",
-      "description": "Nathan Drake theo chân Sully tìm kho báu thất lạc của đoàn thám hiểm Magellan. Những manh mối cũng có thể dẫn cậu tới người anh trai mất tích.",
-      "ratingCandidate": null,
-      "vnReference": "https://tuoitre.vn/them-tho-san-co-vat-bi-cam-vi-duong-luoi-bo-lo-lang-hau-kiem-phim-chieu-mang-20220312152701451.htm",
-      "additionalSource": "https://www.rottentomatoes.com/m/uncharted_2022",
-      "distributionHold": "Không xếp lịch bán vé. Cần quyết định thay phim và đối chiếu lại nguồn Việt Nam.",
+      "trailerCandidate": "https://www.youtube.com/watch?v=JfVOs4VSpmA",
+      "releaseDate": "2021-12-17",
+      "releaseRegion": "VN",
+      "durationMinutes": 148,
+      "director": "Jon Watts",
+      "cast": "Tom Holland, Zendaya, Benedict Cumberbatch",
+      "genre": "Hành động, phiêu lưu",
+      "description": "Khi danh tính Người Nhện bị công khai, Peter Parker nhờ Doctor Strange giúp đỡ. Phép thuật gặp trục trặc đưa những đối thủ từ các thế giới khác đến New York.",
+      "ratingCandidate": "T13",
+      "vnReference": "https://moveek.com/phim/spider-man-no-way-home/",
+      "additionalSource": "https://www.galaxycine.vn/dat-ve/spider-man-no-way-home/",
       "trailer": {
-        "id": "eHp3MbsCbMg",
-        "title": "UNCHARTED - Official Trailer (HD)",
+        "id": "JfVOs4VSpmA",
+        "title": "SPIDER-MAN: NO WAY HOME - Official Trailer (HD)",
         "channel": "Sony Pictures Entertainment",
         "channelUrl": "https://www.youtube.com/@sonypictures",
         "localPlayEvents": [
@@ -640,8 +640,8 @@
       "cast": "Anthony Gonzalez, Gael García Bernal",
       "genre": "Hoạt hình, âm nhạc",
       "description": "Miguel mơ làm nhạc công dù gia đình cấm âm nhạc. Lạc vào vùng đất của người đã khuất, cậu cùng Héctor đi tìm lời giải cho lệnh cấm ấy.",
-      "ratingCandidate": null,
-      "vnReference": null,
+      "ratingCandidate": "P",
+      "vnReference": "https://touchcinema.com/phim/coco",
       "additionalSource": "https://www.rottentomatoes.com/m/coco_2017",
       "durationNote": "Disney ghi 106 phút. Rotten Tomatoes ghi 109 phút.",
       "trailer": {
@@ -671,8 +671,8 @@
       "cast": "Stephanie Beatriz, John Leguizamo",
       "genre": "Hoạt hình, nhạc kịch",
       "description": "Mirabel là người duy nhất trong nhà Madrigal không được ban phép màu. Khi những vết nứt xuất hiện trong ngôi nhà, cô quyết tâm tìm hiểu chuyện gì đang xảy ra.",
-      "ratingCandidate": null,
-      "vnReference": null,
+      "ratingCandidate": "P",
+      "vnReference": "https://moveek.com/phim/encanto/",
       "additionalSource": null,
       "trailer": {
         "id": "CaimKeDcudo",
@@ -714,5 +714,6 @@
         ]
       }
     }
-  ]
+  ],
+  "catalog": "../../../backend/db/s08-modern-catalog.json"
 }

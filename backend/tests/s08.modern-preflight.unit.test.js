@@ -5,12 +5,27 @@ const require = createRequire(import.meta.url);
 const { B12_NEW_MOVIES, LEGACY_UPGRADED_MOVIES } = require('../db/b12-dataset.cjs');
 const original = require('../db/b12-original-media.json');
 
-describe('S08 modern selection preflight (not active seed)', () => {
+describe('S08 modern selection and offline catalogue preflight', () => {
   it('keeps five original IDs, allocates nineteen distinct new IDs and exact status counts', () => {
     expect(targetMovies.slice(0, 5).map(row => row.id)).toEqual(LEGACY_UPGRADED_MOVIES.map(row => row.id));
     expect(new Set(targetMovies.map(row => row.id)).size).toBe(24);
     expect(targetMovies.slice(5).every(row => ![...original, ...B12_NEW_MOVIES].some(old => old.id === row.id))).toBe(true);
     expect(['now_showing', 'coming_soon', 'ended'].map(status => targetMovies.filter(row => row.status === status).length)).toEqual([14, 7, 3]);
+  });
+  it('binds the offline course manifest to the reviewed identities, exact trailer IDs and actual poster bytes', () => {
+    const manifest = require('../db/s08-modern-catalog.json');
+    expect(() => validateModernManifest(manifest)).toThrow(/verified 24-film/);
+    const rows = validateModernManifest(manifest, { courseDemo: true });
+    expect(rows.map(m => m.trailer_url)).toEqual(targetMovies.map(m => m.trailerCandidate));
+    expect(new Set(manifest.movies.map(m => m.tmdbId)).size).toBe(24);
+    expect(manifest.movies.find(m => m.code === 'M01')).toMatchObject({ tmdbId: 1210973, director: 'Trấn Thành' });
+    expect(manifest.movies.find(m => m.code === 'C26-11')).toMatchObject({
+      title: 'Spider-Man: No Way Home', year: 2021, tmdbId: 634649, rating: 'T13',
+    });
+    for (const movie of manifest.movies) {
+      expect(movie.evidence.poster).toMatchObject({ width: 500, height: 750, mimeType: 'image/jpeg' });
+      expect(movie.evidence.metadataSources).toContain('https://www.themoviedb.org/movie/' + movie.tmdbId);
+    }
   });
   it('rejects selection-only inputs, incomplete metadata and missing poster evidence', () => {
     expect(() => validateModernManifest(require('../db/s08-modern-selection.json'))).toThrow(/verified 24-film/);

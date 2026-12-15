@@ -31,8 +31,11 @@ COPY backend/src ./src
 COPY shared /app/shared
 COPY backend/db ./db
 COPY backend/scripts/b12-upgrade-catalog.mjs backend/scripts/b12-refresh-schedule.mjs ./scripts/
+COPY backend/scripts/s08-modern-preflight.mjs backend/scripts/s08-poster-bytes.mjs backend/scripts/s08-modern-upgrade.mjs ./scripts/
 COPY deploy/staging/config.mjs deploy/staging/server.mjs deploy/staging/bundle-check.mjs deploy/staging/db-maintenance.mjs ./staging/
 COPY --from=frontend-build /build/frontend/dist ./staging/public
+# Resolve the validator's source-relative public root against the served build.
+RUN mkdir -p /app/frontend && ln -s /app/backend/staging/public /app/frontend/public
 COPY --from=swagger-build /build/docs/openapi.json ./staging/swagger/openapi.json
 COPY deploy/staging/swagger-index.html ./staging/swagger/index.html
 COPY deploy/staging/swagger-init.js ./staging/swagger/swagger-init.js
