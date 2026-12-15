@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { customerFixture } from '../../fixtures/qa.js';
+import { customerFixture, ORIGIN } from '../../fixtures/qa.js';
 import { registerCustomer, buy, history, verifyCustomerOrder, verifyTickets } from '../../fixtures/business.js';
 
 test('D10-E2E-03 Customer UI purchase, committed payment, tickets and history', async ({ page, request }) => {
@@ -13,7 +13,7 @@ test('D10-E2E-03 Customer UI purchase, committed payment, tickets and history', 
 test('D10-E2E-04 Guest UI purchase, verified tickets, payment failure and same-email isolation', async ({ browser, page, request }) => {
   test.setTimeout(240_000);
   const { user, session } = await registerCustomer(page, request);
-  const guestContext = await browser.newContext();
+  const guestContext = await browser.newContext({ baseURL: ORIGIN });
   try {
     const guest = await guestContext.newPage();
     const order = await buy(guest, request, { user, guest: true });

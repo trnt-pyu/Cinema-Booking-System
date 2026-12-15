@@ -13,7 +13,8 @@ export async function registerCustomer(page, request) {
   await page.getByLabel('Mật khẩu', { exact: true }).fill(user.password);
   expect((await submitAuth(page, 'register', 'Tạo tài khoản')).status()).toBe(202);
   await expect(page).toHaveURL(/\/verify-email$/);
-  await page.getByLabel('Mã xác thực', { exact: true }).fill(await verificationCode(request, user.email));
+  await page.getByLabel('Mã xác thực', { exact: true }).fill(await verificationCode(request, user.email, /^Mã xác minh email/));
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(user.password);
   expect((await submitAuth(page, 'verify-email', 'Xác thực email')).status()).toBe(200);
   await expect(page).toHaveURL(/\/login$/);
   const session = await login(page, user);
@@ -83,6 +84,7 @@ export async function buy(page, request, { user, guest = false, mixed = false, s
   for (const s of chosen) await expect(seatButton(page, s)).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('link', { name: 'Tiếp tục đặt vé' }).click();
   await expect(page).toHaveURL(/\/booking\/checkout\?/);
+  await page.getByRole('button', { name: 'Chọn combo & thông tin', exact: true }).click();
   const products = await read(request, '/api/v1/products');
   const product = products.find(p => Number.isSafeInteger(p.priceVnd) && p.priceVnd > 0);
   if (!product) throw Error('No real active product');

@@ -15,8 +15,14 @@ export default class SafeReporter {
     row.status=statuses.has(result.status)?result.status:'unknown';
     row.attempts++;
     row.durationMs+=Number.isFinite(result.duration)?Math.max(0,Math.round(result.duration)):0;
-    // Never output error messages, step arguments, stack traces or arbitrary titles.
-    console.log(row.id+' '+row.status+' ('+row.durationMs+' ms)');
+    // Project only a repository test/helper basename and numeric source location;
+    // never output error messages, step arguments, full stack or arbitrary titles.
+    if(row.status!=='passed'){
+      const source=result.errors?.map(e=>e.stack||'').join('\n')||'';
+      const loc=source.match(/(?:^|[\\/])(?:tests|fixtures)[\\/](?:integrated[\\/])?([a-z][a-z0-9.-]*\.(?:js|mjs)):(\d{1,6}):(\d{1,6})\b/m);
+      if(loc)row.location=loc[1]+':'+loc[2]+':'+loc[3];
+    }
+    console.log(row.id+' '+row.status+' ('+row.durationMs+' ms)'+(row.location?' at '+row.location:''));
   }
   onEnd(result){
     const cases=[...(this.rows?.values()||[])];

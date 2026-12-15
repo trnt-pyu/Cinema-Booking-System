@@ -22,6 +22,7 @@ test('D10-F09 real registration, email OTP, login, refresh, RBAC and logout', as
   await expect(page).toHaveURL(/\/verify-email$/);
   const code = await verificationCode(request, user.email);
   await page.getByLabel('Mã xác thực', { exact: true }).fill(code);
+  if(integrated) await page.getByLabel('Mật khẩu', { exact: true }).fill(user.password);
   const verification = await submitAuth(page, 'verify-email', 'Xác thực email');
   expect(verification.status()).toBe(200);
   await expect(page).toHaveURL(/\/login$/);
