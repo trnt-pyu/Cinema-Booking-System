@@ -12,7 +12,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  reporter: [['list'], ['html', { open: 'never', ...(reportDir ? { outputFolder: path.join(reportDir, 'playwright-report') } : {}) }]],
+  reporter: [['./scripts/safe-reporter.mjs'], ...(!process.env.CI ? [['html', { open: 'never', ...(reportDir ? { outputFolder: path.join(reportDir, 'playwright-report') } : {}) }]] : [])],
   outputDir: reportDir ? path.join(reportDir, 'test-results') : 'test-results',
   use: {
     ...devices['Desktop Chrome'],

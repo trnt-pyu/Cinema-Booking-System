@@ -50,6 +50,7 @@ jobs:
             e2e/qa-runs/*/qa-summary.json
             e2e/qa-runs/*/expected-interruption.json
             e2e/qa-runs/*/compose-diagnostics.json
-            e2e/qa-runs/*/playwright-report/
+            e2e/qa-runs/*/playwright-summary.json
+            e2e/qa-runs/*/playwright-summary.html
           if-no-files-found: warn
           retention-days: 7

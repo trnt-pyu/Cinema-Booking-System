@@ -34,3 +34,14 @@ test('runtime volume must be project-owned, read-only and isolated; no credentia
   assert.throws(()=>assertRuntimeMounts({...good,Config:{Env:['DATABASE_URL=not-for-logs']}},project,'core_runtime'));
   assert.throws(()=>assertRuntimeMounts(good,project,null));
 });
+
+import { assertPlaywrightSummary, foundationCases, caseId } from './report-contract.mjs';
+test('mandatory browser report requires exact IDs and no skip, expected failure, retry or missing test',()=>{
+  const cases=Object.entries(foundationCases).flatMap(([id,n])=>Array.from({length:n},()=>({id,expected:'passed',status:'passed',attempts:1})));
+  const summary={status:'passed',globalErrors:0,cases};
+  assert.equal(assertPlaywrightSummary(summary),11);
+  assert.equal(caseId('D10-F07 mobile'), 'D10-F07');assert.equal(caseId('private value'),'UNCLASSIFIED');
+  for(const row of [{status:'skipped'},{expected:'failed'},{attempts:2},{id:'UNCLASSIFIED'}])assert.throws(()=>assertPlaywrightSummary({...summary,cases:[{...cases[0],...row},...cases.slice(1)]}));
+  assert.throws(()=>assertPlaywrightSummary({...summary,cases:cases.slice(1)}));
+  assert.throws(()=>assertPlaywrightSummary({...summary,globalErrors:1}));
+});

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { choosePorts, execute, sanitizeLogs, services, setupServices } from './qa-utils.mjs';
 import { selectQaTopology, restrictedComposeFiles, verifyRestrictedQa } from './restricted-qa.mjs';
+import { assertPlaywrightSummary } from './report-contract.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)),e2e=path.join(root,'e2e');
 const topology=selectQaTopology(...['docker-compose.override.yml','backend/scripts/d13-bootstrap-demo.mjs','backend/scripts/d13-demo-secrets.mjs'].map(f=>existsSync(path.join(root,f))));
 const restricted=topology==='restricted';
@@ -129,8 +130,10 @@ try{
   assert.equal(await count('notification-db',notificationUser,'cinema_notification',"SELECT COUNT(*) FROM notification_receipts WHERE status = 'sent'"),1);
   note('Signed Core client to real Notification SMTP, exact replay and durable sent receipt (not business caller)');
   stage='Playwright';
-  const tests=await command(process.execPath,[cli,'test',...args],{cwd:e2e,customEnv:{...hostEnv,...endpoints,D10_REPORT_DIR:reportDir},inherit:true,timeout:900000});
-  assert.equal(tests.status,0);note('Playwright Foundation');status=0;
+  const tests=await command(process.execPath,[cli,'test',...args],{cwd:e2e,customEnv:{...hostEnv,...endpoints,D10_REPORT_DIR:reportDir,D10_QA_TOPOLOGY:topology,D10_S08_CATALOGUE:existsSync(path.join(root,'backend/db/s08-modern-catalog.json'))?'1':'0'},inherit:true,timeout:900000});
+  assert.equal(tests.status,0);
+  summary.playwrightPassed=assertPlaywrightSummary(JSON.parse(readFileSync(path.join(reportDir,'playwright-summary.json'),'utf8')));
+  note('Playwright Foundation: '+summary.playwrightPassed+' passed, no skip/retry');status=0;
 }catch{
   summary.failedStage=stage;console.error('D10 QA failed at '+stage+'; see sanitized evidence.');
 }finally{
