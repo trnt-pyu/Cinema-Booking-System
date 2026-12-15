@@ -3,7 +3,7 @@ import { customerFixture, login, submitAuth, verificationCode, waitForMailpit, w
 
 const modern = process.env.D10_S08_CATALOGUE === '1';
 const auth = token => ({ Authorization: 'Bearer ' + token });
-export const contact = { fullName: 'D10 QA Customer', phone: '0901234567' };
+export const contact = { fullName: 'Nguyễn Minh An', phone: '0901234567' };
 
 export async function registerCustomer(page, request, { negativeOtp = false } = {}) {
   const user = customerFixture();

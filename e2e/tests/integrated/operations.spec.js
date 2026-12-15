@@ -5,7 +5,7 @@ import {signInRole,roleContext,createRoomAndSeats,createMovie,createShowtime,cha
 
 test('D10-E2E-05 Manager and Staff run a real screening and reconcile reports after refund',async({page,browser,request})=>{
   test.setTimeout(300_000);
-  const cinemas=await read(request,'/api/v1/cinemas?limit=100');
+  const cinemas=await read(request,'/api/v1/cinemas?limit=50');
   const cinema=cinemas.find(c=>c.name==='CineNova Sài Gòn Center'),foreign=cinemas.find(c=>c.name==='CineNova Hoàn Kiếm');
   expect(Boolean(cinema&&foreign)).toBe(true);
   await signInRole(page,'admin');
