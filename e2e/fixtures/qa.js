@@ -18,13 +18,13 @@ export async function waitForMailpit(request) {
     catch { return 0; }
   }, { timeout: 30_000, message: 'QA SMTP mailbox must be ready' }).toBe(200);
 }
-export async function verificationCode(request, email) {
+export async function verificationCode(request, email, subject) {
   let id;
   await expect.poll(async () => {
     const response = await request.get(`${MAILPIT}/api/v1/messages`, { timeout: 5_000 });
     if (!response.ok()) return false;
     const body = await response.json();
-    id = body.messages?.find(m => m.To?.some(to => to.Address === email))?.ID;
+    id = body.messages?.find(m => m.To?.some(to => to.Address === email) && (!subject || subject.test(m.Subject || '')))?.ID;
     return Boolean(id);
   }, { timeout: 20_000, message: 'A real SMTP verification email must arrive for the unique test account' }).toBe(true);
   const response = await request.get(`${MAILPIT}/api/v1/message/${encodeURIComponent(id)}`);

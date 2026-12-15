@@ -6,6 +6,7 @@ if (!/^http:\/\/localhost:\d+$/.test(origin)) throw new Error('Only loopback QA 
 
 export default defineConfig({
   testDir: './tests',
+  testIgnore: process.env.D10_QA_TOPOLOGY === 'restricted' ? [] : ['**/integrated/**'],
   fullyParallel: false,
   workers: 1,
   retries: 0,

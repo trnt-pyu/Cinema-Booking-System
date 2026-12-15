@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { choosePorts, execute, sanitizeLogs, services, setupServices } from './qa-utils.mjs';
 import { selectQaTopology, restrictedComposeFiles, verifyRestrictedQa } from './restricted-qa.mjs';
-import { assertPlaywrightSummary } from './report-contract.mjs';
+import { assertPlaywrightSummary, integratedCases, foundationCases } from './report-contract.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)),e2e=path.join(root,'e2e');
 const topology=selectQaTopology(...['docker-compose.override.yml','backend/scripts/d13-bootstrap-demo.mjs','backend/scripts/d13-demo-secrets.mjs'].map(f=>existsSync(path.join(root,f))));
 const restricted=topology==='restricted';
@@ -26,7 +26,7 @@ process.on('SIGINT',stop);process.on('SIGTERM',stop);
 const hostEnv=Object.fromEntries(Object.entries(process.env).filter(([k])=>! /^(COMPOSE_|D10_|PLAYWRIGHT_HTML_|B12_DEMO_|D13_|POSTGRES_|DB_PORT$|FRONTEND_PORT$|BACKEND_PORT$|PAYMENT_PORT$|D11_MAILPIT_PORT$|AUTH_|INTERNAL_|BOOKING_ACCESS_TOKEN_SECRET$|TICKET_LOOKUP_SECRET$|D12_|D11_|C10_|PAYMENT_SIMULATOR_ENABLED$|CINENOVA_)/i.test(k)));
 const compose=['compose','--env-file',envFile,...(restricted?restrictedComposeFiles:['docker-compose.e2e.yml']).flatMap(f=>['-f',f]),'-p',project],label='label=com.docker.compose.project='+project;
 let env=hostEnv,owned=false,status=1,stage='preflight';
-const summary={project,topology,acceptanceScope:'foundation-only (business flows and release gates not yet certified)',startedAt:new Date().toISOString(),result:'FAIL',checks:[],cleanup:false};
+const summary={project,topology,acceptanceScope:restricted?'integrated purchase smoke (full five-flow acceptance still pending)':'historical foundation-only',startedAt:new Date().toISOString(),result:'FAIL',checks:[],cleanup:false};
 function note(name){summary.checks.push(name);console.log('PASS '+name)}
 const secret=()=>randomBytes(32).toString('hex'),key=(k,type)=>k.export({format:'der',type}).toString('base64');
 async function command(exe,argv,{cleanup=false,inherit=false,cwd=root,customEnv=env,timeout=300000}={}){
@@ -132,8 +132,8 @@ try{
   stage='Playwright';
   const tests=await command(process.execPath,[cli,'test',...args],{cwd:e2e,customEnv:{...hostEnv,...endpoints,D10_REPORT_DIR:reportDir,D10_QA_TOPOLOGY:topology,D10_S08_CATALOGUE:existsSync(path.join(root,'backend/db/s08-modern-catalog.json'))?'1':'0'},inherit:true,timeout:900000});
   assert.equal(tests.status,0);
-  summary.playwrightPassed=assertPlaywrightSummary(JSON.parse(readFileSync(path.join(reportDir,'playwright-summary.json'),'utf8')));
-  note('Playwright Foundation: '+summary.playwrightPassed+' passed, no skip/retry');status=0;
+  summary.playwrightPassed=assertPlaywrightSummary(JSON.parse(readFileSync(path.join(reportDir,'playwright-summary.json'),'utf8')),restricted?integratedCases:foundationCases);
+  note('Playwright '+topology+': '+summary.playwrightPassed+' passed, no skip/retry');status=0;
 }catch{
   summary.failedStage=stage;console.error('D10 QA failed at '+stage+'; see sanitized evidence.');
 }finally{
