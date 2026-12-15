@@ -70,26 +70,33 @@ export function AdminBookingsPage() {
   const [toDate, setToDate] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOption, setSortOption] = useState('createdAt:desc');
-  const [page, setPage] = useState(1);
+  const pageScope = `${identityScopeKey}|${selectedCinemaId}`;
+  const [paginationState, setPaginationState] = useState({ scope: pageScope, page: 1 });
+  const page = paginationState.scope === pageScope ? paginationState.page : 1;
+  const setPage = next => setPaginationState(previous => ({
+    scope: pageScope,
+    page: typeof next === 'function' ? next(previous.scope === pageScope ? previous.page : 1) : next,
+  }));
   const [selectedBookingState, setSelectedBookingState] = useState({
     scopeKey: '',
     booking: null,
   });
 
-  const selectedBooking = selectedBookingState.scopeKey === identityScopeKey
+  const selectedBooking = selectedBookingState.scopeKey === pageScope
     ? selectedBookingState.booking
     : null;
 
   const setSelectedBooking = (booking) => {
     setSelectedBookingState({
-      scopeKey: identityScopeKey,
+      scopeKey: pageScope,
       booking: booking || null,
     });
   };
 
   useEffect(() => {
-    setSelectedBookingState({ scopeKey: identityScopeKey, booking: null });
-  }, [identityScopeKey]);
+    setSelectedBookingState({ scopeKey: pageScope, booking: null });
+    setPaginationState({ scope: pageScope, page: 1 });
+  }, [pageScope]);
 
   const effectiveCinemaId = isManager && selectedCinemaId && !assignedCinemaIds.includes(selectedCinemaId)
     ? ''

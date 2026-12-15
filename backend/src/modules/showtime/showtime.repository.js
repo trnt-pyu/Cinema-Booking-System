@@ -245,11 +245,17 @@ export class ShowtimeRepository {
   }
 
   async findPrices({ showtimeId } = {}) {
-    const query = this.db('prices');
+    const query = this.db('prices')
+      .join('showtimes', 'showtimes.id', 'prices.showtime_id')
+      .join('movies', 'movies.id', 'showtimes.movie_id')
+      .join('rooms', 'rooms.id', 'showtimes.room_id')
+      .join('cinemas', 'cinemas.id', 'rooms.cinema_id')
+      .select('prices.*');
+    excludeFoundation(query).whereNull('movies.archived_at');
     if (showtimeId) {
-      query.where('showtime_id', showtimeId);
+      query.where('prices.showtime_id', showtimeId);
     }
-    return query.orderBy('created_at', 'asc');
+    return query.orderBy('prices.created_at', 'asc').orderBy('prices.id', 'asc');
   }
 
   async findPriceById(id) {

@@ -248,6 +248,15 @@ test('Role B: PostgreSQL FOR UPDATE prevents concurrent overlapping showtimes, e
     assert.equal((await db('movies').where({ id: fixtures.movieId }).first()).title, 'Concurrency Test Movie');
     await request(app).get('/api/v1/showtimes/' + showtimeId).expect(404);
     await request(app).get('/api/v1/showtimes/' + showtimeId + '/seats').expect(404);
+    const prior = await db('showtimes').where({ id: draft }).first();
+    await request(app).patch('/api/v1/showtimes/' + draft)
+      .set('Authorization', adminAuth).send({ cleaningBufferMinutes: 20 }).expect(404);
+    assert.deepEqual(await db('showtimes').where({ id: draft }).first(), prior);
+    const publicPrices = await request(app).get('/api/v1/prices?showtimeId=' + showtimeId).expect(200);
+    assert.deepEqual(publicPrices.body.data, []);
+    const allPrices = await request(app).get('/api/v1/prices').expect(200);
+    assert.ok(!allPrices.body.data.some(price => price.showtimeId === showtimeId));
+    assert.ok((await db('prices').where({ showtime_id: showtimeId })).length > 0);
     const managed = await request(app).get('/api/v1/admin/showtimes?movieId=' + fixtures.movieId + '&limit=1')
       .set('Authorization', adminAuth).expect(200);
     assert.equal(managed.body.pagination.total, 1); // Default status is on_sale.

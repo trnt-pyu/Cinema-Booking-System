@@ -242,7 +242,7 @@ export function MovieListPage() {
         </div>
       )}
 
-      {/* Movies Grid (Responsive: 360px 1 col, 768px 2-3 col, 1280px 4 col) */}
+      {/* Movies Grid (Responsive: 350px+ 2 cols, 768px 2-3 col, 1280px 4 col) */}
       {!isLoading && !isError && movies.length > 0 && (
         <div
           className="grid grid-cols-1 min-[350px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6"

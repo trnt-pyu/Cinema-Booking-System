@@ -310,6 +310,8 @@ describe('ShowtimeService Domain Logic (Overlap Conflict & Creation)', () => {
     await expect(service.updateShowtime(existingShowtimeId, { movieId: archivedId }))
       .rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
     mockRepo.showtimes[0].movie_archived_at = new Date();
+    await expect(service.updateShowtime(existingShowtimeId, { cleaningBufferMinutes: 20 }))
+      .rejects.toMatchObject({ status: 404, code: 'RESOURCE_NOT_FOUND' });
     await expect(service.updateShowtime(existingShowtimeId, { movieId: archivedId }))
       .rejects.toMatchObject({ code: 'INVALID_STATUS_TRANSITION', status: 422 });
     expect(mockRepo.showtimes[0].movie_id).toBe(movieId);

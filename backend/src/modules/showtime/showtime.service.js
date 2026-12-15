@@ -218,7 +218,7 @@ export class ShowtimeService {
       throw error;
     }
     let movie = await this.repo.findMovieById(movieId);
-    if (!movie || (movie.archived_at && movieId !== existing.row.movie_id)) {
+    if (!movie || movie.archived_at || existing.row.movie_archived_at) {
       const error = new Error('Phim không tồn tại.');
       error.code = 'RESOURCE_NOT_FOUND';
       error.status = 404;

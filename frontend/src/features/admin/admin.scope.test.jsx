@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React from 'react';
+import React, { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -22,7 +22,8 @@ vi.mock('./admin.api.js', () => ({
 
 function ScopeProbe() {
   const { assignedCinemaId } = useOutletContext();
-  return <output data-testid="scope-probe">{assignedCinemaId || 'all'}</output>;
+  const [value, setValue] = useState('');
+  return <><output data-testid="scope-probe">{assignedCinemaId || 'all'}</output><input aria-label="Filter probe" value={value} onChange={e => setValue(e.target.value)} /></>;
 }
 
 function renderPage(path) {
@@ -85,4 +86,17 @@ it('keeps all-cinema scope on reports and bookings only, and scopes single-cinem
   expect(screen.getByTestId('scope-probe').textContent).toBe('b');
   await user.selectOptions(selector(), 'all');
   expect(screen.getByTestId('scope-probe').textContent).toBe('all');
+});
+
+
+it.each(['/admin/reports','/admin/bookings'])('preserves filter state when switching manager scope at %s', async path => {
+  fixture.user = { id: 'manager-1', role: 'manager', cinemaIds: ['a','b'] };
+  const user = userEvent.setup();
+  renderPage(path);
+  await user.type(screen.getByLabelText('Filter probe'), 'keep this filter');
+  for (const id of ['b','all','a']) {
+    await user.selectOptions(screen.getByLabelText('Rạp đang quản lý'), id);
+    expect(screen.getByTestId('scope-probe').textContent).toBe(id);
+    expect(screen.getByLabelText('Filter probe').value).toBe('keep this filter');
+  }
 });
