@@ -116,11 +116,34 @@ export async function createShowtime(page,request,{cinemaId,roomId,movieId,manag
   return saved;
 }
 export async function changeStatus(page,id,button,status){
+  const prior={on_sale:'draft',started:'on_sale',completed:'started'}[status];
+  if(!prior)throw Error('Unsupported QA showtime transition');
+  // Creating a showtime selects draft automatically. A successful mutation
+  // leaves that filter unchanged, so the transitioned row is no longer visible.
+  const filter=page.locator('#showtime-filter-status');
+  await filter.selectOption(prior);
+  await expect(filter).toHaveValue(prior);
   const row=page.getByRole('row').filter({hasText:'ID: '+id});
-  const pending=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/v1/showtimes/'+id+'/status'&&r.request().method()==='PATCH',{timeout:20_000});
-  await row.getByRole('button',{name:button}).click();
-  const response=await pending;expect(response.status()).toBe(200);
-  expect((await response.json()).data.status).toBe(status);
+  const control=row.getByRole('button',{name:button});
+  await expect(control).toBeVisible();
+  const [response]=await Promise.all([
+    page.waitForResponse(r=>new URL(r.url()).origin===ORIGIN&&new URL(r.url()).pathname==='/api/v1/showtimes/'+id+'/status'&&r.request().method()==='PATCH',{timeout:20_000}),
+    control.click(),
+  ]);
+  expect(response.status()).toBe(200);
+  const changed=(await response.json()).data;
+  expect(changed.status).toBe(status);
+  // Observe the actual post-mutation list, not just the PATCH acknowledgement.
+  await filter.selectOption(status);
+  await expect(filter).toHaveValue(status);
+  await expect(row.getByText(new RegExp('\\('+status+'\\)
+export async function checkIn(page,code,expectedStatus){
+  await page.getByLabel('Mã vé hoặc nội dung QR').fill(code);
+  const response=await action(page,'POST','/api/v1/tickets/check-in','Xác nhận soát vé');
+  expect(response.status()).toBe(expectedStatus);
+  return response.json();
+}
+))).toBeVisible();
 }
 export async function checkIn(page,code,expectedStatus){
   await page.getByLabel('Mã vé hoặc nội dung QR').fill(code);
