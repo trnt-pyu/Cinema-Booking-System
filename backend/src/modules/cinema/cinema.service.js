@@ -30,7 +30,7 @@ export class CinemaService {
   }
 
   async getCinema(id) {
-    const row = await this.repo.findCinemaById(id);
+    const row = await this.repo.findCinemaById(id, { discovery: true });
     if (!row) throw notFound('Cụm rạp không tồn tại.');
     return { data: toCinemaDto(row) };
   }
@@ -63,7 +63,7 @@ export class CinemaService {
   }
 
   async listRooms(cinemaId) {
-    const cinema = await this.repo.findCinemaById(cinemaId);
+    const cinema = await this.repo.findCinemaById(cinemaId, { discovery: true });
     if (!cinema) throw notFound('Cụm rạp không tồn tại.');
     const rows = await this.repo.findRoomsByCinema(cinemaId);
     return { data: rows.map(toRoomDto) };
@@ -106,7 +106,7 @@ export class CinemaService {
   }
 
   async listSeats(roomId) {
-    const room = await this.repo.findRoomById(roomId);
+    const room = await this.repo.findRoomById(roomId, { discovery: true });
     if (!room) throw notFound('Phòng chiếu không tồn tại.');
     const rows = await this.repo.findSeatsByRoom(roomId);
     return { data: rows.map(toSeatDto) };

@@ -129,12 +129,12 @@ async function createEphemeralFixtures(db) {
   const makePassword = () => `Qa${randomBytes(12).toString('hex')}9aZ!`;
 
   const cinema = await db('cinemas').orderBy('name', 'asc').first('id', 'name');
-  const movie = await db('movies').where({ status: 'now_showing' }).orderBy('created_at', 'desc').first('id', 'title');
   const showtime = await db('showtimes as sh')
     .join('movies as m', 'm.id', 'sh.movie_id')
     .join('rooms as r', 'r.id', 'sh.room_id')
     .join('cinemas as c', 'c.id', 'r.cinema_id')
     .join('showtime_seats as ss', 'ss.showtime_id', 'sh.id')
+    .whereNull('m.archived_at')
     .where({ 'sh.status': 'on_sale', 'ss.status': 'available' })
     .where('sh.starts_at', '>', db.raw('clock_timestamp()'))
     .groupBy('sh.id', 'sh.movie_id', 'sh.room_id', 'm.title', 'c.name')
@@ -147,6 +147,8 @@ async function createEphemeralFixtures(db) {
       'm.title as showtimeMovieTitle',
       'c.name as showtimeCinemaName',
     );
+  // The legacy draft fixture has no public detail route. Audit the actual on-sale movie.
+  const movie = showtime && { id: showtime.movie_id, title: showtime.showtimeMovieTitle };
   const availableShowtimeSeats = showtime
     ? await db('showtime_seats as ss')
       .join('seats as s', 's.id', 'ss.seat_id')
@@ -165,7 +167,7 @@ async function createEphemeralFixtures(db) {
   }
 
   const users = {};
-  for (const role of ['admin', 'staff', 'customer']) {
+  for (const role of ['admin', 'staff', 'customer', 'manager']) {
     const id = randomUUID();
     const email = `b11-qa-${role}-${id.slice(0, 8)}@example.invalid`;
     const password = makePassword();
@@ -178,8 +180,8 @@ async function createEphemeralFixtures(db) {
       email_verified: true,
     });
     created.userIds.push(id);
-    if (role === 'staff') {
-      await db('staff_assignments').insert({ user_id: id, cinema_id: cinema.id, role: 'staff' });
+    if (role === 'staff' || role === 'manager') {
+      await db('staff_assignments').insert({ user_id: id, cinema_id: cinema.id, role });
     }
     users[role] = { id, email, password, role };
   }
@@ -782,12 +784,14 @@ const COLLECT_METRICS_BROWSER_JS = `(() => {
   const images = [...document.querySelectorAll('img')].filter((el) => !isElementHiddenOrInactive(el));
   let missingAltImagesCount = 0;
   let brokenImagesCount = 0;
+  let pendingImagesCount = 0;
   for (const img of images) {
     const alt = img.getAttribute('alt');
     const role = img.getAttribute('role');
     if (alt === null && role !== 'presentation') missingAltImagesCount += 1;
     const rect = img.getBoundingClientRect();
     const shouldBeLoaded = img.loading !== 'lazy' || (rect.top < window.innerHeight && rect.bottom > 0);
+    if (shouldBeLoaded && !img.complete) pendingImagesCount += 1;
     if (shouldBeLoaded && (!img.complete || img.naturalWidth === 0)) brokenImagesCount += 1;
   }
 
@@ -841,6 +845,7 @@ const COLLECT_METRICS_BROWSER_JS = `(() => {
       unlabeledInputsCount,
       missingAltImagesCount,
       brokenImagesCount,
+      pendingImagesCount,
       contrastCheckedCount,
       minContrastRatio,
       contrastFailures,
@@ -909,7 +914,12 @@ async function waitAndCollectMetrics(cdp, expectation, { timeoutMs = 8000, minWa
           && e.params.response.status === status
         ));
       });
-    if (metrics.readyState === 'complete' && !loading && pathReady && textsReady && apisReady) {
+    // A response header can precede React painting the table or a visible image finishing.
+    // Keep the original timeout and final assertions, including failed image decodes.
+    const timeReady = !expectation.requireVnTime
+      || (VN_TIME_REGEX.test(metrics.fullText) && VN_DATE_OR_YEAR_REGEX.test(metrics.fullText));
+    if (metrics.readyState === 'complete' && !loading && pathReady && textsReady && apisReady
+        && timeReady && !metrics.domAudit?.pendingImagesCount) {
       await new Promise((r) => setTimeout(r, 150));
       metrics = await cdp.evalJs(COLLECT_METRICS_BROWSER_JS);
       break;
@@ -1003,11 +1013,24 @@ async function loginThroughUi(cdp, baseUrl, email, password) {
 }
 
 async function logoutViaUiContext(cdp) {
-  await cdp.evalJs(`(async () => {
-    try { await fetch('/api/v1/auth/logout', { method: 'POST', credentials: 'include' }); } catch {}
-    sessionStorage.clear();
-    localStorage.clear();
+  cdp.events.length = 0;
+  await cdp.evalJs(`(() => {
+    const account = document.querySelector('header details');
+    if (account) account.open = true;
+    const signOut = [...document.querySelectorAll('button')].find(el => el.textContent.trim() === 'Đăng xuất');
+    if (!signOut) throw new Error('No logout button on the current page');
+    signOut.click();
   })()`);
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const response = cdp.events.find(e => e.method === 'Network.responseReceived'
+      && e.params.response.url.endsWith('/api/v1/auth/logout'))?.params.response;
+    if (response) {
+      if (response.status !== 200 && response.status !== 204) throw new Error('Logout did not revoke the session.');
+      if (await cdp.evalJs("location.pathname === '/login' || !!document.querySelector('header a[href=\"/login\"]')")) return;
+    }
+    await new Promise(resolvePromise => setTimeout(resolvePromise, 200));
+  }
+  throw new Error('Browser did not complete logout.');
 }
 
 async function runGuestBookingCheckoutFlow(cdp, spaOrigin, fixtures, screensDir) {
@@ -1368,6 +1391,27 @@ async function main() {
         expectedPath: '/tickets',
         expectedTexts: ['Tra cứu vé điện tử'],
       }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/verify-email', {
+        width, height, expectedPath: '/verify-email', expectedTexts: ['Xác thực email', 'Email'],
+      }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/reset-password', {
+        width, height, expectedPath: '/reset-password',
+        expectedTexts: ['Đặt lại mật khẩu', 'Liên kết đặt lại mật khẩu không hợp lệ.'],
+      }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/booking/demo', {
+        width, height, expectedPath: '/movies',
+        expectedTexts: ['Danh Mục Phim Chiếu Rạp', 'Hiển thị'],
+        expectedApis: ['/api/v1/movies'],
+      }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/ui-showcase', {
+        width, height, expectedPath: '/',
+        expectedTexts: ['Đặt Vé Xem Phim', 'Phim Đang & Sắp Chiếu'],
+        expectedApis: ['/api/v1/movies'],
+      }));
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/nonexistent-b11-404', {
+        width, height, expectedPath: '/nonexistent-b11-404',
+        expectedTexts: ['404 - Không tìm thấy trang', 'Về trang chủ'],
+      }));
     }
 
     // Empty search & 404 checks
@@ -1378,12 +1422,6 @@ async function main() {
       expectedSearch: 'search=zzz-no-match-b11',
       expectedTexts: ['Không tìm thấy phim phù hợp', 'Xóa tất cả bộ lọc'],
       expectedApis: ['/api/v1/movies'],
-    }));
-    checks.push(await navigateAndAudit(cdp, spaOrigin, '/nonexistent-b11-404', {
-      width: 1280,
-      height: 900,
-      expectedPath: '/nonexistent-b11-404',
-      expectedTexts: ['404 - Không tìm thấy trang', 'Về trang chủ'],
     }));
 
     // End-to-end Guest booking checkout & OTP ticket detail lookup flows
@@ -1404,7 +1442,7 @@ async function main() {
         screenshotPath: join(screensDir, `customer-bookings-${width}.png`),
       }));
     }
-    for (const [width, height] of [[768, 1024], [1280, 900]]) {
+    for (const [width, height] of [[360, 800], [768, 1024], [1280, 900]]) {
       checks.push(await navigateAndAudit(cdp, spaOrigin, `/account/bookings/${fixtures.booking.referenceCode}`, {
         width,
         height,
@@ -1420,32 +1458,40 @@ async function main() {
         screenshotPath: width === 1280 ? join(screensDir, 'customer-booking-detail-1280.png') : null,
       }));
     }
-    checks.push(await navigateAndAudit(cdp, spaOrigin, '/profile', {
-      width: 1280,
-      height: 900,
-      expectedPath: '/profile',
-      expectedTexts: ['Hồ sơ tài khoản', fixtures.users.customer.email, 'Đã xác thực'],
-      expectedApis: ['/api/v1/users/me'],
-      screenshotPath: join(screensDir, 'profile-1280.png'),
-    }));
+    for (const [width, height] of [[360, 800], [768, 1024], [1280, 900]]) {
+      checks.push(await navigateAndAudit(cdp, spaOrigin, '/profile', {
+        width, height,
+        expectedPath: '/profile',
+        expectedTexts: ['Hồ sơ tài khoản', fixtures.users.customer.email, 'Đã xác thực'],
+        expectedApis: ['/api/v1/users/me'],
+        screenshotPath: width === 1280 ? join(screensDir, 'profile-1280.png') : null,
+      }));
+    }
     await logoutViaUiContext(cdp);
 
     // Admin tablet & desktop flows
     await loginThroughUi(cdp, spaOrigin, fixtures.users.admin.email, fixtures.users.admin.password);
+    const dashboard = {
+      route: '/admin',
+      texts: ['Hoạt động 7 ngày qua', 'Doanh thu đã xác nhận', 'Đơn mới nhất'],
+      apis: ['/api/v1/reports/revenue', '/api/v1/reports/occupancy', '/api/v1/admin/bookings'],
+      requireVnd: true,
+    };
     const adminRoutes = [
+      dashboard,
       { route: '/admin/cinemas', texts: ['Quản lý cụm rạp', fixtures.cinema.name], apis: ['/api/v1/cinemas'] },
       { route: '/admin/rooms', texts: ['Phòng chiếu & sơ đồ ghế'], apis: ['/api/v1/cinemas'] },
       { route: '/admin/movies', texts: ['Quản Lý Danh Mục Phim'], apis: ['/api/v1/movies'] },
-      { route: '/admin/showtimes', texts: ['Quản Lý Lịch Chiếu Suất'], apis: ['/api/v1/showtimes'] },
-      { route: '/admin/prices', texts: ['Quản Lý Bảng Giá Vé Theo Loại Ghế'], apis: ['/api/v1/showtimes'], requireVnd: true, requireVnTime: true },
+      { route: '/admin/showtimes', texts: ['Quản Lý Lịch Chiếu Suất'], apis: ['/api/v1/admin/showtimes'] },
+      { route: '/admin/prices', texts: ['Quản Lý Bảng Giá Vé Theo Loại Ghế'], apis: ['/api/v1/admin/showtimes'], requireVnd: true, requireVnTime: true },
       { route: '/admin/combos', texts: ['Quản Lý Combo Bắp Nước'], apis: ['/api/v1/admin/products'], requireVnd: true },
       { route: '/admin/bookings', texts: ['Quản Lý Đơn Đặt Vé', fixtures.booking.referenceCode], apis: ['/api/v1/admin/bookings'], requireVnd: true, requireVnTime: true },
       { route: '/admin/reports', texts: ['Báo Cáo Thống Kê & Doanh Thu'], apis: ['/api/v1/reports/revenue'] },
       { route: '/admin/users', texts: ['Quản lý người dùng và phân quyền', fixtures.users.admin.email], apis: ['/api/v1/admin/users'] },
     ];
     for (const item of adminRoutes) {
-      const slug = item.route.replace('/admin/', '');
-      for (const [width, height] of [[768, 1024], [1280, 900]]) {
+      const slug = item === dashboard ? 'dashboard' : item.route.replace('/admin/', '');
+      for (const [width, height] of [[360, 800], [768, 1024], [1280, 900]]) {
         checks.push(await navigateAndAudit(cdp, spaOrigin, item.route, {
           width,
           height,
@@ -1461,9 +1507,26 @@ async function main() {
     }
     await logoutViaUiContext(cdp);
 
+    await loginThroughUi(cdp, spaOrigin, fixtures.users.manager.email, fixtures.users.manager.password);
+    for (const [width, height] of [[360, 800], [768, 1024], [1280, 900]]) {
+      checks.push(await navigateAndAudit(cdp, spaOrigin, dashboard.route, {
+        width, height, expectedPath: dashboard.route, expectedTexts: dashboard.texts,
+        expectedApis: dashboard.apis, requireVnd: true,
+        screenshotPath: join(screensDir, `manager-dashboard-${width}.png`),
+      }));
+      for (const path of dashboard.apis) {
+        const calls = cdp.events.filter(e => e.method === 'Network.requestWillBeSent'
+          && new URL(e.params.request.url).pathname === path);
+        if (!calls.length || calls.some(e => new URL(e.params.request.url).searchParams.get('cinemaId') !== fixtures.cinema.id)) {
+          throw new Error('Manager dashboard must request only its assigned cinema.');
+        }
+      }
+    }
+    await logoutViaUiContext(cdp);
+
     // Staff check-in flow
     await loginThroughUi(cdp, spaOrigin, fixtures.users.staff.email, fixtures.users.staff.password);
-    for (const [width, height] of [[768, 1024], [1280, 900]]) {
+    for (const [width, height] of [[360, 800], [768, 1024], [1280, 900]]) {
       checks.push(await navigateAndAudit(cdp, spaOrigin, '/admin/checkin', {
         width,
         height,
@@ -1516,6 +1579,9 @@ async function main() {
     await db.destroy().catch(() => {});
   }
 }
+
+// Also used for targeted, local CDP checks against the isolated Compose stack.
+export { findChromeBinary, launchChromeCdp, loginThroughUi, logoutViaUiContext };
 
 const isMainModule = process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url;
 if (isMainModule) {

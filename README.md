@@ -125,14 +125,15 @@ Existing `.env.staging` is not used by the disposable QA runner; preserve it for
 
 ## Module ownership
 
+Nhóm hiện có 3 thành viên. Role A @thandan1241, Role B @ntnghia1612, Role D @trnt-pyu. Role C @ciroz217 đã rời nhóm. Role D nhận phần Booking/Payment còn lại và trực tiếp hoàn thiện S08. Giữ nguyên attribution của Role C trên các commit, PR và tài liệu lịch sử. Chưa có bằng chứng giảng viên chấp thuận ngoại lệ quy mô nhóm.
+
 | Role | Chịu trách nhiệm |
 |---|---|
 | A | `backend/src/modules/auth`, `cinema` và `frontend/src/features/auth`, `cinema`; Design System |
 | B | `backend/src/modules/movie`, `showtime` và `frontend/src/features/movies`; hai Layout |
-| C | `backend/src/modules/booking` và `frontend/src/features/booking`; SeatMap preview |
-| D | `backend/src/modules/ticket`, `docker-compose.yml`, Dockerfile, `.github/workflows`, môi trường |
+| D | Booking, SeatMap, Payment, Checkout và lịch sử đặt vé, tiếp nhận phần việc còn lại từ C; `backend/src/modules/ticket`, `docker-compose.yml`, Dockerfile, `.github/workflows`, môi trường |
 
-Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng định hoàn tất.
+[CODEOWNERS](.github/CODEOWNERS) phân công review chéo. A do B hoặc D review, B do A hoặc D review, D do A hoặc B review. Phần dùng chung có cả ba owner. Cần ít nhất một người khác vai trò tác giả duyệt trước merge. Riêng S08 cần A và B duyệt cùng SHA. Xem [vai trò](docs/roles.md) và [quy trình](docs/contributing.md).
 
 ## Customer/Guest Booking Cancellation (C-10)
 
@@ -161,9 +162,10 @@ Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng
 
 ## Bộ dữ liệu demo & tài khoản theo vai trò (B-12 / #168)
 
-Khi chạy `docker compose up --build -d --wait` (hoặc `npm run db:seed:catalog` trên DB local đã migrate), allowlist `backend/db/catalog-seeds.cjs` tự động nạp bộ dữ liệu demo versioned (`2026.12-b12.1`) một cách idempotent mà không ghi đè dữ liệu nghiệp vụ hoặc xóa fixture gốc:
+Khi chạy `docker compose up --build -d --wait` (hoặc `npm run db:seed:catalog` trên DB local đã migrate), allowlist `backend/db/catalog-seeds.cjs` tự động nạp bộ dữ liệu demo versioned (`2026.12-s08.2`) trên catalogue sạch, theo cách idempotent và không ghi đè dữ liệu nghiệp vụ hoặc xóa fixture gốc. B12/S08.1 đã có dữ liệu phải nâng cấp bằng quy trình riêng bên dưới:
 
-- **Catalog công khai:** `24` phim chất lượng (`14` đang chiếu, `7` sắp chiếu, `3` đã ngừng chiếu — không tính `Phim demo` legacy), `24` poster SVG tự tạo tại `/posters/b12-movie-01.svg`..`24.svg`, trailer YouTube công khai/CC-BY, `4` cụm rạp hư cấu (`CineNova Sài Gòn Center`, `Thủ Đức Plaza`, `Hoàn Kiếm`, `Sông Hàn`), `8` phòng chiếu (`448` vị trí ghế có ghế đôi `couple_pair_id` hai chiều), `104` suất chiếu (`96` `on_sale` phủ 10 ngày tới từ `ngày mai` theo `Asia/Ho_Chi_Minh` để ổn định theo mọi khung giờ, `4` `draft`, `4` `completed`), `312` dòng giá VND, đủ tồn kho `showtime_seats`, và `8` combo active. Khi xem `/movies/:id` chọn tab từ `Ngày mai`, và khi xem tỷ lệ lấp đầy ghế tại `/admin/reports` đặt `Đến ngày` tới `hôm nay + 10 ngày`.
+- **Catalog công khai:** `24` phim chất lượng (`14` đang chiếu, `7` sắp chiếu, `3` đã ngừng chiếu — không tính `Phim demo` legacy), 24 poster thật đã kiểm tra cục bộ (500 × 750 px), không cần token TMDB khi chạy, trailer nhúng qua YouTube, [nguồn, ghi công và giới hạn sử dụng](docs/evidence/S-08/media.json), `4` cụm rạp hư cấu (`CineNova Sài Gòn Center`, `Thủ Đức Plaza`, `Hoàn Kiếm`, `Sông Hàn`), `8` phòng chiếu (`448` vị trí ghế có ghế đôi `couple_pair_id` hai chiều), `104` suất chiếu (`96` `on_sale` phủ 10 ngày tới từ `ngày mai` theo `Asia/Ho_Chi_Minh` để ổn định theo mọi khung giờ, `4` `draft`, `4` `completed`), `312` dòng giá VND, đủ tồn kho `showtime_seats`, và `8` combo active. Khi xem `/movies/:id` chọn tab từ `Ngày mai`, và khi xem tỷ lệ lấp đầy ghế tại `/admin/reports` đặt `Đến ngày` tới `hôm nay + 10 ngày`.
+- **Nâng cấp từ B12 hoặc S08.1** · Xem [nghiệm thu S08.2](docs/evidence/S-08/acceptance.md) và [quy trình và giới hạn S08](docs/evidence/S-08/operations.md) trước khi thay đổi dữ liệu. Seed thông thường giữ nguyên bản ghi có sẵn.
 - **Bổ sung lịch chiếu tương lai có kiểm soát** (không dịch chuyển lịch/booking cũ, từ chối `--from` quá khứ và suất `<= now`, yêu cầu `--apply --confirm`, đặt `B12_ALLOW_CONTROLLED_UPGRADE=1` hoặc `B12_ALLOW_SCHEDULE_REFRESH=1` nếu chạy ở `NODE_ENV=production`):
   ```bash
   cd backend

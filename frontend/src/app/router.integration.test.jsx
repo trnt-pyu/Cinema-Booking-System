@@ -240,7 +240,9 @@ it.each([
   expect((await screen.findByRole('alert')).textContent).toContain('Bạn không có quyền truy cập trang này.');
   expect(router.state.location.pathname).toBe(path);
   expect(screen.queryByRole('link', { name: 'Vé của tôi' })).toBeNull();
-  await user.click(screen.getByRole('link', { name: 'test@example.test' }));
+  expect(screen.queryByRole('link', { name: 'test@example.test' })).toBeNull();
+  await user.click(screen.getByLabelText('Tài khoản của tôi'));
+  await user.click(screen.getByRole('link', { name: 'Hồ sơ cá nhân' }));
   await screen.findByRole('heading', { name: 'Hồ sơ tài khoản' });
   expect(screen.queryByRole('link', { name: 'Lịch sử đặt vé' })).toBeNull();
   expect(fetch.mock.calls.some(([url]) => url.startsWith('/api/v1/bookings/'))).toBe(false);
@@ -254,7 +256,7 @@ it('opens both lazy customer routes and shows the links in navigation and profil
   await user.click(screen.getByRole('button', { name: 'Mở menu' }));
   expect(screen.getAllByRole('link', { name: 'Vé của tôi' })).toHaveLength(2);
   await user.click(screen.getByRole('link', { name: 'Hồ sơ' }));
-  const profileLink = await screen.findByRole('link', { name: 'Lịch sử đặt vé' });
+  const profileLink = await within(screen.getByRole('main')).findByRole('link', { name: 'Lịch sử đặt vé' });
   expect(profileLink.getAttribute('href')).toBe(historyPath);
   await user.click(profileLink);
   await user.click(await screen.findByRole('link', { name: 'Xem chi tiết' }));

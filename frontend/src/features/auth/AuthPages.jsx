@@ -6,7 +6,9 @@ import { Input } from "@/components/ui/input.jsx";
 import { Button } from "@/components/ui/button.jsx";
 import { authRequest, request } from "./auth.api.js";
 import { useAuth } from "./AuthProvider.jsx";
-import { useQuery } from "@tanstack/react-query";
+import { profileSchema } from "../admin/user.schemas.js";
+import { formatVietnamDate } from "@/lib/format.js";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { LoadingState } from "@/components/common/LoadingState.jsx";
 import { ErrorState } from "@/components/common/ErrorState.jsx";
 
@@ -325,12 +327,24 @@ export function ResetPasswordPage() {
   );
 }
 export function ProfilePage() {
-  const { token, user } = useAuth();
+  const { token, user, updateContact } = useAuth();
+  const [editing, setEditing] = useState(false);
   const query = useQuery({
     queryKey: ["profile", user?.id],
     queryFn: () => request("/users/me", { token }),
     enabled: !!token,
   });
+  const save = useMutation({
+    mutationFn: body => request("/users/me", { method: "PATCH", token, body }),
+    onSuccess: profile => {
+      updateContact(profile);
+      setEditing(false);
+      query.refetch();
+    },
+  });
+  const form = useForm({ resolver: zodResolver(profileSchema) });
+  const profile = query.data;
+  const optional = { setValueAs: value => value?.trim() || null };
   return (
     <Shell title="Hồ sơ tài khoản">
       {user?.role === "customer" && (
@@ -343,22 +357,44 @@ export function ProfilePage() {
       ) : !query.data ? (
         <LoadingState message="Đang tải hồ sơ…" />
       ) : (
-        <dl className="space-y-3 text-sm">
-          <div>
-            <dt className="text-slate-500">Email</dt>
-            <dd>{query.data.email}</dd>
+        <div className="space-y-5">
+          <div className="flex items-center gap-3 border-b border-slate-200 pb-5">
+            <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full bg-blue-100 text-xl font-bold text-blue-900">
+              {(profile.fullName || profile.email)?.slice(0, 1).toLocaleUpperCase("vi")}
+            </span>
+            <div className="min-w-0 wrap-anywhere">
+              <h2 className="font-bold">{profile.fullName || "Tài khoản CineNova"}</h2>
+              <p className="text-sm text-slate-700">{profile.email}</p>
+            </div>
           </div>
-          <div>
-            <dt className="text-slate-500">Vai trò</dt>
-            <dd>{query.data.role}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Xác thực email</dt>
-            <dd>
-              {query.data.emailVerified ? "Đã xác thực" : "Chưa xác thực"}
-            </dd>
-          </div>
-        </dl>
+          <dl className="grid grid-cols-2 gap-3 text-sm [&_dt]:text-slate-600 [&_dd]:font-semibold">
+            <div><dt>Xác thực email</dt><dd>{profile.emailVerified ? "Đã xác thực" : "Chưa xác thực"}</dd></div>
+            <div><dt>Vai trò</dt><dd>{{ customer: "Khách hàng", staff: "Nhân viên", manager: "Quản lý", admin: "Quản trị viên" }[profile.role]}</dd></div>
+            <div><dt>Số điện thoại</dt><dd>{profile.phone || "Chưa cập nhật"}</dd></div>
+            {profile.createdAt && <div><dt>Ngày tham gia</dt><dd>{formatVietnamDate(profile.createdAt)}</dd></div>}
+          </dl>
+          {editing ? (
+            <form className="space-y-4" noValidate onSubmit={form.handleSubmit(values => save.mutate(values))}>
+              <Input id="profile-name" label="Họ và tên" autoComplete="name" error={form.formState.errors.fullName?.message} {...form.register("fullName", optional)} />
+              <Input id="profile-phone" label="Số điện thoại" type="tel" autoComplete="tel" error={form.formState.errors.phone?.message} {...form.register("phone", optional)} />
+              <Message error={save.error} />
+              <div className="flex gap-3">
+                <Button type="submit" disabled={save.isPending}>{save.isPending ? "Đang lưu…" : "Lưu thay đổi"}</Button>
+                <Button type="button" variant="outline" disabled={save.isPending} onClick={() => setEditing(false)}>Hủy</Button>
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-3">
+              {save.isSuccess && <p role="status" className="text-sm text-emerald-800">Đã cập nhật hồ sơ.</p>}
+              <Button type="button" onClick={() => {
+                save.reset();
+                form.reset({ fullName: profile.fullName || "", phone: profile.phone || "" });
+                setEditing(true);
+              }}>Chỉnh sửa hồ sơ</Button>
+            </div>
+          )}
+          <Link to="/forgot-password" className="block text-sm font-semibold text-blue-800 underline">Đổi mật khẩu qua email</Link>
+        </div>
       )}
     </Shell>
   );

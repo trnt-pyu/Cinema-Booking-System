@@ -171,7 +171,8 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
   assertHttpResponse('/api/v1/products','get',200,publicProductsRes);
   const foundPublic = publicProductsRes.body.data.find((p) => p.productId === comboId);
   assert.ok(foundPublic);
-  assert.deepEqual(Object.keys(foundPublic).sort(), ['imageUrl', 'name', 'priceVnd', 'productId']);
+  assert.deepEqual(Object.keys(foundPublic).sort(), ['description', 'imageUrl', 'name', 'priceVnd', 'productId']);
+  assert.equal(foundPublic.description, '1 bap + 1 nuoc');
 
   // Create booking with combo -> snapshots 75000
   const bookingRes = await request(app)
@@ -471,4 +472,71 @@ test('B-10: combo CRUD + snapshots + movie timeSlot/FK 409 + reports on PostgreS
     .set('Authorization', customerAuth);
   assert.equal(custDeniedBookings.status, 403);
   assert.equal(custDeniedBookings.body.error.code, 'FORBIDDEN_ROLE');
+
+  // S08 R02: archive without deleting the movie or its historical FK targets.
+  await db('movies').where({ id: movieDraftOnly.id }).update({ archived_at: db.fn.now() });
+  for (const status of ['draft', 'on_sale']) {
+    const createArchived = await request(app).post('/api/v1/showtimes')
+      .set('Authorization', adminAuth)
+      .send({ movieId: movieDraftOnly.id, roomId: room1.id, startsAt: '2027-02-02T12:30:00.000Z', status });
+    assertHttpResponse('/api/v1/showtimes', 'post', 404, createArchived);
+    assert.equal(createArchived.body.error.code, 'RESOURCE_NOT_FOUND');
+  }
+  const archivedList = await request(app).get(`/api/v1/showtimes?movieId=${movieDraftOnly.id}&status=draft`);
+  assert.equal(archivedList.status, 200);
+  assert.deepEqual(archivedList.body.data, []);
+
+  const managementPath = '/api/v1/admin/showtimes';
+  const archivedQuery = `${managementPath}?movieId=${movieDraftOnly.id}&status=draft`;
+  for (const auth of [adminAuth, managerAuth]) {
+    const visible = await request(app).get(archivedQuery).set('Authorization', auth);
+    assertHttpResponse(managementPath, 'get', 200, visible);
+    assert.match(visible.headers['cache-control'], /no-store/i);
+    assert.equal(visible.body.pagination.total, 1);
+    assert.equal(visible.body.data[0].id, showtimeDraft.id);
+    assert.equal(visible.body.data[0].movieArchived, true);
+  }
+  assert.equal((await request(app).get(archivedQuery)).status, 401);
+  assert.equal((await request(app).get(archivedQuery).set('Authorization', customerAuth)).status, 403);
+  const crossScope = await request(app).get(`${managementPath}?cinemaId=${cinema2.id}`).set('Authorization', managerAuth);
+  assert.equal(crossScope.status, 403);
+  assert.equal(crossScope.body.error.code, 'FORBIDDEN_CINEMA_SCOPE');
+  const scoped = await request(app).get(`${managementPath}?status=on_sale`).set('Authorization', managerAuth);
+  assert.equal(scoped.status, 200);
+  assert.ok(scoped.body.data.some(row => row.id === showtime1.id));
+  assert.ok(scoped.body.data.every(row => row.cinemaId === cinema1.id));
+
+  for (const auth of [adminAuth, managerAuth]) {
+    const reopen = await request(app).patch(`/api/v1/showtimes/${showtimeDraft.id}/status`)
+      .set('Authorization', auth).send({ status: 'on_sale' });
+    assertHttpResponse('/api/v1/showtimes/{id}/status', 'patch', 422, reopen);
+    assert.equal(reopen.body.error.code, 'INVALID_STATUS_TRANSITION');
+  }
+  assert.equal((await db('showtimes').where({ id: showtimeDraft.id }).first()).status, 'draft');
+
+  await db('movies').where({ id: movieEvening.id }).update({ archived_at: db.fn.now() });
+  const archivedOccupancy = await request(app).get(`/api/v1/reports/occupancy?movieId=${movieEvening.id}`)
+    .set('Authorization', managerAuth);
+  assertHttpResponse('/api/v1/reports/occupancy', 'get', 200, archivedOccupancy);
+  const archivedScreening = archivedOccupancy.body.data.byShowtime.find(row => row.showtimeId === showtime1.id);
+  assert.equal(archivedScreening?.status, 'on_sale');
+  assert.equal(archivedScreening?.movieArchived, true);
+  assert.equal(archivedOccupancy.body.data.byShowtime.some(row => row.showtimeId === showtimeCinema2.id), false);
+  const changeIdentity = await request(app).patch(`/api/v1/showtimes/${showtime1.id}`)
+    .set('Authorization', adminAuth).send({ movieId: movieDraftOnly.id });
+  assertHttpResponse('/api/v1/showtimes/{id}', 'patch', 422, changeIdentity);
+  assert.equal((await db('showtimes').where({ id: showtime1.id }).first()).movie_id, movieEvening.id);
+  for (const status of ['started', 'completed']) {
+    const advance = await request(app).patch(`/api/v1/showtimes/${showtime1.id}/status`)
+      .set('Authorization', managerAuth).send({ status });
+    assertHttpResponse('/api/v1/showtimes/{id}/status', 'patch', 200, advance);
+    assert.equal(advance.body.data.status, status);
+    assert.equal(advance.body.data.movieId, movieEvening.id);
+  }
+  const historicalOrders = await request(app)
+    .get(`/api/v1/admin/bookings?query=${encodeURIComponent(bookingRes.body.data.referenceCode)}`)
+    .set('Authorization', managerAuth);
+  assert.equal(historicalOrders.status, 200);
+  const historicalOrder = historicalOrders.body.data.find((b) => b.bookingId === bookingId);
+  assert.equal(historicalOrder?.tickets?.count, 1);
 });

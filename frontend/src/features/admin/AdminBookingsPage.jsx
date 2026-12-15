@@ -62,31 +62,41 @@ export function AdminBookingsPage() {
   const identityScopeKey = `${userIdentityKey}|${currentRole}|${assignedCinemaScopeKey}`;
 
   const [status, setStatus] = useState('');
-  const [selectedCinemaId, setSelectedCinemaId] = useState('');
+  const [localCinema, setLocalCinema] = useState('');
+  const sharedScope = isManager && context.selectCinema;
+  const selectedCinemaId = sharedScope ? context.assignedCinemaId || '' : localCinema;
+  const setSelectedCinemaId = id => sharedScope ? context.selectCinema(id || 'all') : setLocalCinema(id);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOption, setSortOption] = useState('createdAt:desc');
-  const [page, setPage] = useState(1);
+  const pageScope = `${identityScopeKey}|${selectedCinemaId}`;
+  const [paginationState, setPaginationState] = useState({ scope: pageScope, page: 1 });
+  const page = paginationState.scope === pageScope ? paginationState.page : 1;
+  const setPage = next => setPaginationState(previous => ({
+    scope: pageScope,
+    page: typeof next === 'function' ? next(previous.scope === pageScope ? previous.page : 1) : next,
+  }));
   const [selectedBookingState, setSelectedBookingState] = useState({
     scopeKey: '',
     booking: null,
   });
 
-  const selectedBooking = selectedBookingState.scopeKey === identityScopeKey
+  const selectedBooking = selectedBookingState.scopeKey === pageScope
     ? selectedBookingState.booking
     : null;
 
   const setSelectedBooking = (booking) => {
     setSelectedBookingState({
-      scopeKey: identityScopeKey,
+      scopeKey: pageScope,
       booking: booking || null,
     });
   };
 
   useEffect(() => {
-    setSelectedBookingState({ scopeKey: identityScopeKey, booking: null });
-  }, [identityScopeKey]);
+    setSelectedBookingState({ scopeKey: pageScope, booking: null });
+    setPaginationState({ scope: pageScope, page: 1 });
+  }, [pageScope]);
 
   const effectiveCinemaId = isManager && selectedCinemaId && !assignedCinemaIds.includes(selectedCinemaId)
     ? ''
@@ -172,11 +182,7 @@ export function AdminBookingsPage() {
 
   const bookings = response?.data || [];
   const pagination = response?.pagination || { page: 1, limit: 20, total: bookings.length, totalPages: 0 };
-  const summary = response?.summary || {
-    totalBookings: 0,
-    confirmedRevenueVnd: 0,
-    byStatus: { pending: 0, confirmed: 0, cancelled: 0, expired: 0 },
-  };
+  const summary = response?.summary;
 
   return (
     <div className="space-y-6" data-testid="admin-bookings-page">
@@ -205,7 +211,7 @@ export function AdminBookingsPage() {
         )}
       </div>
 
-      {/* Summary Cards */}
+      {datesValid && summary && !isError && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <div className="text-xs font-semibold text-slate-500 uppercase">Tổng đơn đặt vé</div>
@@ -231,6 +237,7 @@ export function AdminBookingsPage() {
         </div>
       </div>
 
+      )}
       {/* Filters */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">

@@ -53,7 +53,7 @@ export function AuthProvider({ children }) {
       if (version.current !== attempt) return;
       setAdminAccessToken(tokens.accessToken);
       writeSessionUserId(tokens.userId);
-      setSession({ ...tokens, user });
+      setSession({ ...tokens, user, issuedAt: Date.now() });
       setRestoreUserId(null);
     }).catch(() => {
       if (version.current !== attempt) return;
@@ -79,7 +79,7 @@ export function AuthProvider({ children }) {
       }
       setAdminAccessToken(tokens.accessToken);
       writeSessionUserId(tokens.userId);
-      setSession({ ...tokens, user });
+      setSession({ ...tokens, user, issuedAt: Date.now() });
       setRestoreUserId(null);
     }).catch((error) => {
       if (restoreUserId && version.current === attempt) {
@@ -101,7 +101,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!session?.accessToken) return undefined;
     const current = version.current;
-    const delay = Math.max(1000, ((Number(session.expiresIn) || 900) - 30) * 1000);
+    const delay = Math.max(1000, ((Number(session.expiresIn) || 900) - 30) * 1000 - (Date.now() - session.issuedAt));
     const timer = setTimeout(() => {
       enqueue(async () => {
         if (version.current !== current) return;
@@ -116,7 +116,7 @@ export function AuthProvider({ children }) {
           }
           setAdminAccessToken(tokens.accessToken);
           writeSessionUserId(tokens.userId ?? session.userId);
-          setSession((previous) => previous ? { ...previous, ...tokens, user } : null);
+          setSession((previous) => previous ? { ...previous, ...tokens, user, issuedAt: Date.now() } : null);
         } catch {
           if (version.current === current) {
             writeSessionUserId(null);
@@ -129,7 +129,12 @@ export function AuthProvider({ children }) {
     }, delay);
     return () => clearTimeout(timer);
   }, [session, enqueue, queryClient]);
+  const updateContact = ({ id, fullName, phone }) => {
+    setSession(current => current?.user.id === id
+      ? { ...current, user: { ...current.user, fullName, phone } }
+      : current);
+  };
   const status = session ? 'authenticated' : restoreUserId ? 'restoring' : 'guest';
-  return <AuthContext.Provider value={{ user: session?.user || null, token: session?.accessToken || null, login, logout, status }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user: session?.user || null, token: session?.accessToken || null, login, logout, updateContact, status }}>{children}</AuthContext.Provider>;
 }
 export function useAuth() { return useContext(AuthContext); }

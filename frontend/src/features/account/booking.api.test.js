@@ -48,7 +48,7 @@ const required = { referenceCode: 'ABC123', status: 'pending', totalAmountVnd: 0
 const minimal = {
   ...required,
   bookingId: null, usedTickets: null, cancelledTickets: null,
-  seatCount: null, holdExpiresAt: null, movieTitle: null, cinemaName: null, roomName: null,
+  seatCount: null, holdExpiresAt: null, posterUrl: null, movieTitle: null, cinemaName: null, roomName: null,
   startsAt: null, seats: [], combos: [], paymentStatus: null, confirmationStatus: null,
   cancellationStatus: null,
 };
@@ -86,11 +86,11 @@ it('accepts nested names, showtime and payment and preserves an unfamiliar statu
 it('reads the booking-history API shape: showtime.* names, seats with labels and items as combos', () => {
   expect(normalizeBooking({
     ...required, seatCount: 2,
-    showtime: { showtimeId: 'x', startsAt, movieTitle: 'Phim', cinemaId: 'c', cinemaName: 'Rạp', roomName: 'P1' },
+    showtime: { showtimeId: 'x', posterUrl: '/posters/test.jpg', startsAt, movieTitle: 'Phim', cinemaId: 'c', cinemaName: 'Rạp', roomName: 'P1' },
     seats: [{ label: 'A1', seatType: 'standard', unitPriceVnd: 1 }, { label: 'A2' }],
     items: [{ name: 'Bắp', quantity: 2, unitPriceVnd: 5 }, { name: 'Lỗi', quantity: -1 }],
   })).toEqual({
-    ...minimal, seatCount: 2, movieTitle: 'Phim', cinemaName: 'Rạp', roomName: 'P1', startsAt,
+    ...minimal, posterUrl: '/posters/test.jpg', seatCount: 2, movieTitle: 'Phim', cinemaName: 'Rạp', roomName: 'P1', startsAt,
     seats: ['A1', 'A2'], combos: [{ name: 'Bắp', quantity: 2 }],
   });
 });

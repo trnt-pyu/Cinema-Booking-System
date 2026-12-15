@@ -6,7 +6,9 @@
 
 const crypto = require('node:crypto');
 
-const DATASET_VERSION = '2026.12-b12.1';
+const RETROSPECTIVE_VERSION = '2026.12-s08.1';
+const MODERN_SELECTION = require('./s08-modern-selection.json');
+const DATASET_VERSION = MODERN_SELECTION.targetVersion;
 const CLEANING_BUFFER_MINUTES = 15;
 const RESTRICTED_RUNTIME_ROLES = Object.freeze([
   'd12_core_runtime',
@@ -103,8 +105,7 @@ const LEGACY_V1_MOVIE_FINGERPRINTS = Object.freeze({
   }),
 });
 
-// 5 preserved legacy UUIDs with upgraded bespoke SVG posters & verified open-licensed YouTube playback links
-// (Blender Studio / Blender Foundation CC-BY showcase videos — see docs/evidence/B-12/media-provenance.md).
+// Same works and UUIDs. Use the distributor trailers with the existing local title artwork.
 const LEGACY_UPGRADED_MOVIES = Object.freeze([
   Object.freeze({
     id: '11111111-1111-4111-8111-111111111111',
@@ -120,7 +121,7 @@ const LEGACY_UPGRADED_MOVIES = Object.freeze([
     rating: 'T18',
     format: '2D',
     language: 'Tiếng Việt - Phụ đề Tiếng Anh',
-    trailer_url: 'https://www.youtube.com/watch?v=PVGeM40dABA',
+    trailer_url: 'https://www.youtube.com/watch?v=EX6clvId19s',
     status: 'now_showing',
   }),
   Object.freeze({
@@ -137,7 +138,7 @@ const LEGACY_UPGRADED_MOVIES = Object.freeze([
     rating: 'K',
     format: '2D',
     language: 'Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=WhWc3b3KhnY',
+    trailer_url: 'https://www.youtube.com/watch?v=2ozP8jlZdCk',
     status: 'now_showing',
   }),
   Object.freeze({
@@ -154,7 +155,7 @@ const LEGACY_UPGRADED_MOVIES = Object.freeze([
     rating: 'T16',
     format: 'IMAX',
     language: 'Tiếng Anh - Phụ đề Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=R6MlUcmOul8',
+    trailer_url: 'https://www.youtube.com/watch?v=Way9Dexny3w',
     status: 'now_showing',
   }),
   Object.freeze({
@@ -169,337 +170,32 @@ const LEGACY_UPGRADED_MOVIES = Object.freeze([
     cast: 'Jack Black, Awkwafina, Viola Davis, Dustin Hoffman',
     release_date: '2024-03-08',
     rating: 'P',
-    format: '3D',
-    language: 'Lồng tiếng Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=YE7VzlLtp-4',
+    format: 'IMAX',
+    language: 'Tiếng Anh - Phụ đề Tiếng Việt',
+    trailer_url: 'https://www.youtube.com/watch?v=_inKs4eeHiI',
     status: 'now_showing',
   }),
   Object.freeze({
     id: '55555555-5555-4555-8555-555555555555',
     code: 'M05',
-    title: 'Avatar 3: Lửa Và Tro Tàn',
-    duration_minutes: 180,
+    title: 'Avatar: Fire and Ash',
+    duration_minutes: 195,
     poster_url: '/posters/b12-movie-05.svg',
     description: 'Phần tiếp theo trong thiên anh hùng ca Pandora của James Cameron, giới thiệu Tộc Người Tro Tàn - bộ tộc Na vi hung hãn gắn liền với núi lửa.',
     genre: 'Khoa học viễn tưởng, Hành động',
     director: 'James Cameron',
     cast: 'Sam Worthington, Zoe Saldaña, Sigourney Weaver',
-    release_date: '2027-01-22',
+    release_date: '2025-12-19',
     rating: 'T13',
-    format: '3D',
+    format: 'IMAX',
     language: 'Tiếng Anh - Phụ đề Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=UXqq0ZvbOnk',
-    status: 'coming_soon',
+    trailer_url: 'https://www.youtube.com/watch?v=nb_fFj_0rq8',
+    status: 'now_showing',
   }),
 ]);
 
-// 19 original fictional demo films (explicitly synthetic catalog metadata for academic showcase).
-const RAW_B12_NEW_MOVIES = [
-  {
-    code: 'M06',
-    title: 'Bình Minh Trên Phố Cảng',
-    duration_minutes: 118,
-    poster_url: '/posters/b12-movie-06.svg',
-    description: 'Một kỹ sư đóng tàu trẻ tại Hải Phòng tình cờ phát hiện cuốn nhật ký hàng hải bị thất lạc, mở ra hành trình hàn gắn giữa ba thế hệ gia đình vùng biển.',
-    genre: 'Gia đình, Tâm lý',
-    director: 'Nguyễn Hoàng Minh',
-    cast: 'Lê Minh Khang, Trần Thảo Vy, NSƯT Phạm Quốc Hùng, Võ Ngọc Lan',
-    release_date: '2026-11-15',
-    rating: 'K',
-    format: '2D',
-    language: 'Tiếng Việt - Phụ đề Tiếng Anh',
-    trailer_url: 'https://www.youtube.com/watch?v=eRsGyueVLvQ',
-    status: 'now_showing',
-  },
-  {
-    code: 'M07',
-    title: 'Điệp Vụ Cầu Rồng',
-    duration_minutes: 124,
-    poster_url: '/posters/b12-movie-07.svg',
-    description: 'Đội đặc nhiệm an ninh mạng và cảnh sát hình sự chạy đua 48 giờ tại Đà Nẵng để ngăn chặn một âm mưu đánh cắp dữ liệu năng lượng quốc gia.',
-    genre: 'Hành động, Giật gân',
-    director: 'Phan Gia Bảo',
-    cast: 'Huỳnh Quốc Anh, Đặng Hải Yến, Ngô Tấn Phát, Lý Bảo Trâm',
-    release_date: '2026-11-20',
-    rating: 'T16',
-    format: '2D',
-    language: 'Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=mN0zPOpADL4',
-    status: 'now_showing',
-  },
-  {
-    code: 'M08',
-    title: 'Trạm Quỹ Đạo Helios-9',
-    duration_minutes: 142,
-    poster_url: '/posters/b12-movie-08.svg',
-    description: 'Khi cơn bão mặt trời cắt đứt liên lạc với Trái Đất, phi hành đoàn quốc tế trên trạm Helios-9 phải đưa ra quyết định sinh tử giữa cứu dữ liệu hay trở về nhà.',
-    genre: 'Khoa học viễn tưởng, Hành động',
-    director: 'Elena Rostova',
-    cast: 'Marcus Vance, Hana Takahashi, David Okafor, Clara Lindqvist',
-    release_date: '2026-11-28',
-    rating: 'T13',
-    format: 'IMAX',
-    language: 'Tiếng Anh - Phụ đề Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=Y-rmzh0PI3c',
-    status: 'now_showing',
-  },
-  {
-    code: 'M09',
-    title: 'Hành Trình Của Mèo Mây',
-    duration_minutes: 96,
-    poster_url: '/posters/b12-movie-09.svg',
-    description: 'Chú mèo nhỏ sống trên gác mái phố cổ lạc vào thế giới mây ngũ sắc và kết bạn cùng những sinh vật vui nhộn để tìm đường về với cô chủ nhỏ.',
-    genre: 'Hoạt hình, Gia đình, Phiêu lưu',
-    director: 'Sora Watanabe',
-    cast: 'Aoi Nakamura, Kenji Sato, Minh Thư, Đức Phúc',
-    release_date: '2026-12-01',
-    rating: 'P',
-    format: '3D',
-    language: 'Lồng tiếng Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=u9lj-c29dxI',
-    status: 'now_showing',
-  },
-  {
-    code: 'M10',
-    title: 'Quán Cà Phê Giờ Thứ 25',
-    duration_minutes: 112,
-    poster_url: '/posters/b12-movie-10.svg',
-    description: 'Một quán cà phê nhỏ trong hẻm Sài Gòn chỉ mở cửa sau nửa đêm, nơi những vị khách xa lạ kể lại kỷ niệm và tìm thấy dũng khí bắt đầu lại.',
-    genre: 'Tâm lý, Tình cảm',
-    director: 'Đỗ Thanh Hà',
-    cast: 'Bùi Nhật Nam, Phạm Khánh Linh, Trương Mỹ Duyên, Hồ Trọng Nghĩa',
-    release_date: '2026-11-25',
-    rating: 'T13',
-    format: '2D',
-    language: 'Tiếng Việt - Phụ đề Tiếng Anh',
-    trailer_url: 'https://www.youtube.com/watch?v=lqiN98z6Dak',
-    status: 'now_showing',
-  },
-  {
-    code: 'M11',
-    title: 'Biệt Đội Bếp Trưởng Bất Đắc Dĩ',
-    duration_minutes: 105,
-    poster_url: '/posters/b12-movie-11.svg',
-    description: 'Ba người bạn chưa từng nấu ăn buộc phải tiếp quản nhà hàng gia truyền trước cuộc thi ẩm thực lớn nhất năm, tạo nên hàng loạt tình huống dở khóc dở cười.',
-    genre: 'Hài hước, Gia đình',
-    director: 'Vũ Quang Huy',
-    cast: 'Trịnh Công Thành, Mai Ngọc Ánh, Dương Gia Kiệt, Lê Phương Nhi',
-    release_date: '2026-12-04',
-    rating: 'P',
-    format: '2D',
-    language: 'Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=Z4C82eyhwgU',
-    status: 'now_showing',
-  },
-  {
-    code: 'M12',
-    title: 'Bóng Đêm Rừng Thông Đà Lạt',
-    duration_minutes: 109,
-    poster_url: '/posters/b12-movie-12.svg',
-    description: 'Nhóm sinh viên kiến trúc tìm đến một căn biệt thự bỏ hoang giữa rừng thông để khảo sát công trình cổ, nhưng nhanh chóng bị cuốn vào chuỗi bí ẩn rùng rợn.',
-    genre: 'Kinh dị, Bí ẩn',
-    director: 'Lâm Nhật Minh',
-    cast: 'Cao Thiên Phúc, Nguyễn Bảo Ngọc, Trần Đình Khoa, Võ Hạ Vy',
-    release_date: '2026-12-05',
-    rating: 'T18',
-    format: '2D',
-    language: 'Tiếng Việt - Phụ đề Tiếng Anh',
-    trailer_url: 'https://www.youtube.com/watch?v=_cMxraX_5RE',
-    status: 'now_showing',
-  },
-  {
-    code: 'M13',
-    title: 'Biên Niên Sử Biển Sâu',
-    duration_minutes: 136,
-    poster_url: '/posters/b12-movie-13.svg',
-    description: 'Tàu lặn thám hiểm chạm trán nền văn minh phát sáng dưới rãnh đại dương sâu 8.000 mét, buộc các nhà khoa học phải bảo vệ kỳ quan này trước lòng tham thương mại.',
-    genre: 'Phiêu lưu, Khoa học viễn tưởng',
-    director: 'Liam Mercer',
-    cast: 'Sophie Laurent, Daniel Kim, Mateo Alvarez, Grace Bennett',
-    release_date: '2026-12-06',
-    rating: 'T13',
-    format: 'IMAX',
-    language: 'Tiếng Anh - Phụ đề Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
-    status: 'now_showing',
-  },
-  {
-    code: 'M14',
-    title: 'Đường Đua Mùa Gió Chướng',
-    duration_minutes: 121,
-    poster_url: '/posters/b12-movie-14.svg',
-    description: 'Hai tay đua xe địa hình từng là đối thủ không đội trời chung buộc phải bắt cặp vượt qua chặng đua xuyên cao nguyên đầy khắc nghiệt.',
-    genre: 'Hành động, Thể thao',
-    director: 'Park Min-seo',
-    cast: 'Kang Ji-hoon, Choi Yoo-jin, Nguyễn Tuấn Kiệt, Seo Tae-yang',
-    release_date: '2026-12-08',
-    rating: 'T13',
-    format: '3D',
-    language: 'Tiếng Hàn - Phụ đề Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=SkVqJ1SGeL0',
-    status: 'now_showing',
-  },
-  {
-    code: 'M15',
-    title: 'Giai Điệu Mùa Thu Hà Nội',
-    duration_minutes: 115,
-    poster_url: '/posters/b12-movie-15.svg',
-    description: 'Nghệ sĩ dương cầm trẻ trở về Hà Nội chuẩn bị đêm diễn kỷ niệm cho người thầy cũ, đánh thức những ký ức thanh xuân qua từng con phố mùa thu.',
-    genre: 'Tình cảm, Âm nhạc, Tâm lý',
-    director: 'Trần Bích Ngọc',
-    cast: 'Hoàng Gia Hưng, Đỗ Minh Châu, NSND Lê Văn Sơn, Nguyễn Tường Vy',
-    release_date: '2026-12-10',
-    rating: 'K',
-    format: '2D',
-    language: 'Tiếng Việt - Phụ đề Tiếng Anh',
-    trailer_url: 'https://www.youtube.com/watch?v=pKmSdY56VtY',
-    status: 'now_showing',
-  },
-  {
-    code: 'M16',
-    title: 'Thành Phố Ánh Sáng 2099',
-    duration_minutes: 148,
-    poster_url: '/posters/b12-movie-16.svg',
-    description: 'Trong đô thị nổi chạy bằng năng lượng thủy triều, một nữ thám tử phát hiện trí tuệ nhân tạo điều phối giao thông đang che giấu một vụ mất tích hàng loạt.',
-    genre: 'Khoa học viễn tưởng, Hành động',
-    director: 'Arthur Vance',
-    cast: 'Nadia Moreau, Ethan Brooks, Mei-Ling Zhou, Lucas Novak',
-    release_date: '2027-02-05',
-    rating: 'T16',
-    format: 'IMAX',
-    language: 'Tiếng Anh - Phụ đề Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=UXqq0ZvbOnk',
-    status: 'coming_soon',
-  },
-  {
-    code: 'M17',
-    title: 'Tết Này Về Nhà Đi Con',
-    duration_minutes: 116,
-    poster_url: '/posters/b12-movie-17.svg',
-    description: 'Chuyến xe khách đêm 28 Tết gom đủ hành khách từ khắp miền đất nước, mang theo tiếng cười rộn ràng và nỗi mong chờ bữa cơm đoàn viên ấm áp.',
-    genre: 'Hài hước, Gia đình',
-    director: 'Lê Quốc Trung',
-    cast: 'Phạm Hữu Tín, Võ Ngọc Trinh, NSƯT Trần Văn Hòa, Đặng Minh Anh',
-    release_date: '2027-01-29',
-    rating: 'P',
-    format: '2D',
-    language: 'Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=WhWc3b3KhnY',
-    status: 'coming_soon',
-  },
-  {
-    code: 'M18',
-    title: 'Vương Quốc Gió Và Lửa',
-    duration_minutes: 102,
-    poster_url: '/posters/b12-movie-18.svg',
-    description: 'Cô bé thợ rèn dũng cảm cùng chú chim lửa huyền thoại lên đường tìm chiếc la bàn cổ để cứu hòn đảo bay khỏi cơn bão vĩnh cửu.',
-    genre: 'Hoạt hình, Phiêu lưu',
-    director: 'Haruto Fujimoto',
-    cast: 'Yuki Tanaka, Ren Kobayashi, Bảo Hân, Gia Bảo',
-    release_date: '2027-02-14',
-    rating: 'P',
-    format: '3D',
-    language: 'Tiếng Nhật - Phụ đề Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=eRsGyueVLvQ',
-    status: 'coming_soon',
-  },
-  {
-    code: 'M19',
-    title: 'Lời Nguyền Hộp Nhạc Cổ',
-    duration_minutes: 104,
-    poster_url: '/posters/b12-movie-19.svg',
-    description: 'Mỗi khi giai điệu từ chiếc hộp nhạc thế kỷ 19 vang lên trong tiệm đồ cổ, một bí mật bị chôn vùi hàng chục năm lại hiện về đòi lời giải đáp.',
-    genre: 'Kinh dị, Tâm lý',
-    director: 'Clara Jensen',
-    cast: 'Freja Lind, Owen Gallagher, Mia Sato, Viktor Koval',
-    release_date: '2027-02-20',
-    rating: 'T18',
-    format: '2D',
-    language: 'Tiếng Anh - Phụ đề Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=_cMxraX_5RE',
-    status: 'coming_soon',
-  },
-  {
-    code: 'M20',
-    title: 'Đội Cứu Hộ Vịnh Xanh',
-    duration_minutes: 126,
-    poster_url: '/posters/b12-movie-20.svg',
-    description: 'Trước siêu bão lịch sử tiến vào vịnh biển miền Trung, đội tàu cứu hộ hàng hải trẻ tuổi dốc toàn lực giải cứu con tàu chở hàng bị trôi dạt.',
-    genre: 'Hành động, Phiêu lưu',
-    director: 'Ngô Minh Đức',
-    cast: 'Trần Nhật Hoàng, Lê Thanh Trúc, Phạm Đức Long, Huỳnh Ngọc Hân',
-    release_date: '2027-03-05',
-    rating: 'T13',
-    format: '3D',
-    language: 'Tiếng Việt - Phụ đề Tiếng Anh',
-    trailer_url: 'https://www.youtube.com/watch?v=R6MlUcmOul8',
-    status: 'coming_soon',
-  },
-  {
-    code: 'M21',
-    title: 'Học Viện Phép Thuật Giấy',
-    duration_minutes: 98,
-    poster_url: '/posters/b12-movie-21.svg',
-    description: 'Cậu học trò hậu đậu tại học viện gấp giấy origami vô tình đánh thức chú rồng giấy cổ đại và phải hợp sức cùng bạn bè giữ gìn trật tự trường học.',
-    genre: 'Hoạt hình, Hài hước, Gia đình',
-    director: 'Min-ji Kang',
-    cast: 'Soo-bin Lee, Tae-ho Kim, Khánh Vy, Tuấn Minh',
-    release_date: '2027-03-19',
-    rating: 'P',
-    format: '2D',
-    language: 'Lồng tiếng Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=u9lj-c29dxI',
-    status: 'coming_soon',
-  },
-  {
-    code: 'M22',
-    title: 'Chuyến Tàu Hoàng Hôn',
-    duration_minutes: 114,
-    poster_url: '/posters/b12-movie-22.svg',
-    description: 'Cuộc gặp gỡ tình cờ trên chuyến tàu Bắc - Nam năm 1998 đưa hai nhà báo trẻ đi qua những câu chuyện đời thường đầy nhân văn dọc chiều dài đất nước.',
-    genre: 'Chính kịch, Tâm lý',
-    director: 'Nguyễn Hữu Phước',
-    cast: 'Đoàn Quốc Đam, Trương Quỳnh Anh, NSƯT Hoàng Hải, Mai Thu Huyền',
-    release_date: '2026-06-15',
-    rating: 'K',
-    format: '2D',
-    language: 'Tiếng Việt',
-    trailer_url: 'https://www.youtube.com/watch?v=PVGeM40dABA',
-    status: 'ended',
-  },
-  {
-    code: 'M23',
-    title: 'Vũ Điệu Của Gió',
-    duration_minutes: 108,
-    poster_url: '/posters/b12-movie-23.svg',
-    description: 'Nhóm vũ công đường phố trẻ tại TP.HCM vượt qua chấn thương và định kiến gia đình để mang bản sắc dân gian lên sân khấu quốc tế.',
-    genre: 'Âm nhạc, Gia đình',
-    director: 'Võ Thanh Tùng',
-    cast: 'Lý Gia Huy, Nguyễn Ngọc Thảo, Trần Bảo Nam, Hồ Kim Ngân',
-    release_date: '2026-07-10',
-    rating: 'P',
-    format: '2D',
-    language: 'Tiếng Việt - Phụ đề Tiếng Anh',
-    trailer_url: 'https://www.youtube.com/watch?v=pKmSdY56VtY',
-    status: 'ended',
-  },
-  {
-    code: 'M24',
-    title: 'Mật Mã Đỉnh Fansipan',
-    duration_minutes: 128,
-    poster_url: '/posters/b12-movie-24.svg',
-    description: 'Nhà khảo cổ học và đội dẫn đường bản địa lần theo tấm bản đồ đồng cổ xuyên qua dãy Hoàng Liên Sơn để tìm lại bảo vật lịch sử.',
-    genre: 'Phiêu lưu, Hành động',
-    director: 'Hoàng Việt Dũng',
-    cast: 'Nguyễn Quang Tuấn, Phan Minh Huyền, Vũ Đình Khang, Lò Thị Mai',
-    release_date: '2026-08-22',
-    rating: 'T13',
-    format: 'IMAX',
-    language: 'Tiếng Việt - Phụ đề Tiếng Anh',
-    trailer_url: 'https://www.youtube.com/watch?v=mN0zPOpADL4',
-    status: 'ended',
-  },
-];
+// New code namespace for S08 keeps the original B12 UUIDs and transaction history intact.
+const RAW_B12_NEW_MOVIES = require('./s08-retrospective.json');
 
 const B12_NEW_MOVIES = Object.freeze(
   RAW_B12_NEW_MOVIES.map((movie) => Object.freeze({
@@ -512,6 +208,59 @@ const ALL_B12_QUALITY_MOVIES = Object.freeze([
   ...LEGACY_UPGRADED_MOVIES,
   ...B12_NEW_MOVIES,
 ]);
+
+// Modern IDs are stable even when an operator changes a movie's status or metadata.
+const MODERN_TARGETS = Object.freeze(MODERN_SELECTION.movies.map((movie, index) => Object.freeze({
+  ...movie,
+  id: index < 5 ? LEGACY_UPGRADED_MOVIES[index].id : deterministicUuid('movie', movie.code),
+})));
+const MODERN_NEW_IDS = Object.freeze(MODERN_TARGETS.slice(5).map(movie => movie.id));
+const RETIRED_MOVIE_IDS = Object.freeze([
+  ...require('./b12-original-media.json').slice(5).map(movie => movie.id),
+  ...B12_NEW_MOVIES.map(movie => movie.id),
+]);
+const CATALOG_MOVIE_IDS = Object.freeze([...MODERN_TARGETS.map(movie => movie.id), ...RETIRED_MOVIE_IDS]);
+
+// The checked-in manifest must pass the same identity, metadata and local
+// byte checks as a controlled import. No token or network is needed on boot.
+async function loadModernCatalog() {
+  const { validateModernManifest } = await import('../scripts/s08-modern-preflight.mjs');
+  return validateModernManifest(require('./s08-modern-catalog.json'), { courseDemo: true });
+}
+
+// Rooms are absent on first bootstrap. A transaction-scoped lock also
+// serializes two empty-catalogue writers before either can insert any row.
+async function lockCatalogMaintenance(conn) {
+  await conn.raw("SELECT pg_advisory_xact_lock(hashtextextended('cinenova:catalog-maintenance', 0))");
+}
+
+async function hasModernInstallation(conn) {
+  const rows = await conn('catalog_installations').whereIn('version', [DATASET_VERSION]).select('version');
+  return rows.length > 0;
+}
+
+async function markModernInstallation(conn) {
+  await conn('catalog_installations').insert({ version: DATASET_VERSION }).onConflict('version').ignore();
+}
+
+async function readModernRoster(conn) {
+  const rows = await conn('movies').whereIn('id', CATALOG_MOVIE_IDS).select('id', 'status', 'duration_minutes', 'format', 'archived_at');
+  const byId = new Map(rows.map(row => [row.id, row]));
+  const installed = await hasModernInstallation(conn);
+  if (!installed && !MODERN_NEW_IDS.some(id => byId.has(id))) return null;
+  if (!installed && MODERN_TARGETS.some(movie => !byId.has(movie.id))) {
+    throw safeCliError('Partial modern catalogue: complete controlled import before schedule refresh');
+  }
+  if (RETIRED_MOVIE_IDS.some(id => byId.has(id) && byId.get(id).archived_at == null)) {
+    throw safeCliError('Mixed catalogue: retire previous titles through the controlled upgrade before schedule refresh');
+  }
+  // Skip inactive titles before allocating slots. Recheck eligibility under lock before insertion.
+  return MODERN_TARGETS.filter(movie => byId.has(movie.id)).map(movie => {
+    const row = byId.get(movie.id);
+    return { ...row, code: movie.code,
+      status: !row.archived_at && movie.status === row.status ? row.status : null };
+  });
+}
 
 // 4 fictional Vietnamese cinema clusters (CineNova fictional chain — zero real brand affiliation)
 const RAW_CINEMAS = [
@@ -610,7 +359,7 @@ const RAW_COMBOS = [
     name: 'Combo Solo Bắp Phô Mai',
     description: '1 bắp rang phô mai cỡ lớn (64oz) + 1 nước ngọt tươi (22oz), phù hợp cho 1 khách.',
     price_vnd: 89000,
-    image_url: null,
+    image_url: '/combos/1230988.jpg',
     is_active: true,
   },
   {
@@ -618,7 +367,7 @@ const RAW_COMBOS = [
     name: 'Combo Couple Caramel',
     description: '1 bắp rang caramel siêu lớn (85oz) + 2 nước ngọt tươi (22oz), dành riêng cho cặp đôi.',
     price_vnd: 149000,
-    image_url: null,
+    image_url: '/combos/7676087.jpg',
     is_active: true,
   },
   {
@@ -626,7 +375,7 @@ const RAW_COMBOS = [
     name: 'Combo Gia Đình CineNova',
     description: '2 bắp rang hai vị (ngọt & phô mai) + 4 nước ngọt tươi + 1 hộp snack khoai tây giòn.',
     price_vnd: 269000,
-    image_url: null,
+    image_url: '/combos/7234394.jpg',
     is_active: true,
   },
   {
@@ -634,7 +383,7 @@ const RAW_COMBOS = [
     name: 'Combo Trà Đào & Bắp Bơ',
     description: '1 bắp bơ truyền thống (44oz) + 1 trà đào cam sả mát lạnh (22oz).',
     price_vnd: 95000,
-    image_url: null,
+    image_url: '/combos/6176530.jpg',
     is_active: true,
   },
   {
@@ -642,7 +391,7 @@ const RAW_COMBOS = [
     name: 'Combo Nachos Phô Mai Nóng',
     description: '1 phần bánh bắp Nachos giòn kèm sốt phô mai nóng + 1 nước ngọt có ga (22oz).',
     price_vnd: 109000,
-    image_url: null,
+    image_url: '/combos/13305000.jpg',
     is_active: true,
   },
   {
@@ -650,7 +399,7 @@ const RAW_COMBOS = [
     name: 'Nước Suối Tinh Khiết 500ml',
     description: '1 chai nước khoáng tinh khiết ướp lạnh 500ml, lựa chọn gọn nhẹ cho mọi suất chiếu.',
     price_vnd: 25000,
-    image_url: null,
+    image_url: '/combos/11860559.jpg',
     is_active: true,
   },
 ];
@@ -912,6 +661,7 @@ function prepareScheduleCandidates({
 
     if (
       !movie
+      || movie.archived_at != null
       || !validStatus
       || !Number.isInteger(duration)
       || duration <= 0
@@ -959,6 +709,7 @@ function buildScheduleOccurrences({
   days = 10,
   startDayOffset = 1,
   includeHistoricalAndDraft = true,
+  movies = ALL_B12_QUALITY_MOVIES,
 } = {}) {
   if (!isValidDateString(referenceDate)) {
     throw safeCliError(`Invalid B-12 referenceDate: ${String(referenceDate)}`);
@@ -970,11 +721,13 @@ function buildScheduleOccurrences({
     throw safeCliError(`Invalid B-12 startDayOffset: ${String(startDayOffset)}`);
   }
 
-  const nowShowing = ALL_B12_QUALITY_MOVIES.filter((m) => m.status === 'now_showing');
-  const imaxNowShowing = nowShowing.filter((m) => m.format === 'IMAX');
-  const standardNowShowing = nowShowing.filter((m) => m.format !== 'IMAX');
-  const comingSoon = ALL_B12_QUALITY_MOVIES.filter((m) => m.status === 'coming_soon');
-  const endedMovies = ALL_B12_QUALITY_MOVIES.filter((m) => m.status === 'ended');
+  const nowShowing = movies.filter((m) => m.status === 'now_showing');
+  const imaxMovies = nowShowing.filter((m) => m.format === 'IMAX');
+  const imaxNowShowing = imaxMovies.length ? imaxMovies : nowShowing;
+  const standardMovies = nowShowing.filter((m) => m.format !== 'IMAX');
+  const standardNowShowing = standardMovies.length ? standardMovies : imaxMovies;
+  const comingSoon = movies.filter((m) => m.status === 'coming_soon');
+  const endedMovies = movies.filter((m) => m.status === 'ended');
 
   const imaxRooms = B12_ROOMS.filter((r) => r.supportedFormats.includes('IMAX'));
   const nonImaxRooms = B12_ROOMS.filter((r) => !r.supportedFormats.includes('IMAX'));
@@ -983,6 +736,7 @@ function buildScheduleOccurrences({
   const prices = [];
 
   function addOccurrence({ room, movie, dateStr, startHHMM, status }) {
+    if (!movie || !room.supportedFormats.includes(movie.format)) return;
     const id = deterministicUuid('showtime', `${room.code}|${dateStr}|${startHHMM}|${movie.code}|${status}`);
     const startsAt = formatVietnamIso(dateStr, startHHMM, 0);
     const endsAt = formatVietnamIso(dateStr, startHHMM, movie.duration_minutes);
@@ -998,7 +752,7 @@ function buildScheduleOccurrences({
     prices.push(...computePricesForShowtime(id, movie.format, startHHMM, dateStr));
   }
 
-  // Time slots per room spaced >= 4.5 hours apart (max movie 180m + 15m buffer = 195m < 270m -> guaranteed zero overlap)
+  // Slots are spaced for long features; actual durations and buffers are also checked against existing rows.
   // Full day (days 1..8) = 2*2 (IMAX rooms) + 6*1 (non-IMAX rooms) = 10 slots/day (80 slots);
   // Tail days (days 9..10) = 2*1 + 6*1 = 8 slots/day (16 slots) -> 96 future on_sale showtimes across 10 days.
   let imaxCursor = 0;
@@ -1036,23 +790,26 @@ function buildScheduleOccurrences({
     // 4 draft showtimes (1 per cinema on day +11) for coming_soon movies — never leaked to public on_sale
     const draftDate = addDaysToDateString(referenceDate, Math.max(days, 10) + 1);
     const draftPairs = [
-      { room: B12_ROOMS[1], movie: comingSoon[0], startHHMM: '18:30' }, // SG-R2 IMAX / Avatar 3 (3D)
-      { room: B12_ROOMS[3], movie: comingSoon[2], startHHMM: '19:00' }, // TD-R2 / Tết Này Về Nhà Đi Con (2D)
-      { room: B12_ROOMS[5], movie: comingSoon[1], startHHMM: '19:30' }, // HN-R2 IMAX / Thành Phố Ánh Sáng 2099 (IMAX)
-      { room: B12_ROOMS[7], movie: comingSoon[3], startHHMM: '15:00' }, // DN-R2 / Vương Quốc Gió Và Lửa (3D)
+      { room: B12_ROOMS[1], movie: comingSoon[0], startHHMM: '18:30' },
+      { room: B12_ROOMS[3], movie: comingSoon[2], startHHMM: '19:00' },
+      { room: B12_ROOMS[5], movie: comingSoon[1], startHHMM: '19:30' },
+      { room: B12_ROOMS[7], movie: comingSoon[3], startHHMM: '15:00' },
     ];
     for (const item of draftPairs) {
-      addOccurrence({ ...item, dateStr: draftDate, status: 'draft' });
+      // IMAX-only features cannot be drafted into a standard room.
+      const movie = item.room.supportedFormats.includes(item.movie?.format)
+        ? item.movie : comingSoon.find(m => item.room.supportedFormats.includes(m.format));
+      addOccurrence({ ...item, movie, dateStr: draftDate, status: 'draft' });
     }
 
     // 4 completed showtimes (1 per cinema on day -2/-1) for ended/historical reporting
     const pastDay2 = addDaysToDateString(referenceDate, -2);
     const pastDay1 = addDaysToDateString(referenceDate, -1);
     const completedPairs = [
-      { room: B12_ROOMS[0], movie: endedMovies[0], dateStr: pastDay2, startHHMM: '14:00' }, // SG-R1 / Chuyến Tàu Hoàng Hôn (2D)
-      { room: B12_ROOMS[2], movie: endedMovies[1], dateStr: pastDay2, startHHMM: '18:30' }, // TD-R1 / Vũ Điệu Của Gió (2D)
-      { room: B12_ROOMS[5], movie: endedMovies[2], dateStr: pastDay1, startHHMM: '19:00' }, // HN-R2 IMAX / Mật Mã Đỉnh Fansipan (IMAX)
-      { room: B12_ROOMS[6], movie: nowShowing[0], dateStr: pastDay1, startHHMM: '15:00' },  // DN-R1 / Mai (2D)
+      { room: B12_ROOMS[0], movie: endedMovies[0], dateStr: pastDay2, startHHMM: '14:00' },
+      { room: B12_ROOMS[2], movie: endedMovies[1], dateStr: pastDay2, startHHMM: '18:30' },
+      { room: B12_ROOMS[5], movie: endedMovies[2], dateStr: pastDay1, startHHMM: '19:00' },
+      { room: B12_ROOMS[6], movie: nowShowing[0], dateStr: pastDay1, startHHMM: '15:00' },
     ];
     for (const item of completedPairs) {
       addOccurrence({ ...item, status: 'completed' });
@@ -1064,11 +821,20 @@ function buildScheduleOccurrences({
 
 module.exports = {
   DATASET_VERSION,
+  RETROSPECTIVE_VERSION,
+  loadModernCatalog,
   CLEANING_BUFFER_MINUTES,
   LEGACY_V1_MOVIE_FINGERPRINTS,
   LEGACY_UPGRADED_MOVIES,
   B12_NEW_MOVIES,
   ALL_B12_QUALITY_MOVIES,
+  MODERN_TARGETS,
+  MODERN_NEW_IDS,
+  CATALOG_MOVIE_IDS,
+  readModernRoster,
+  hasModernInstallation,
+  markModernInstallation,
+  lockCatalogMaintenance,
   B12_CINEMAS,
   B12_ROOMS,
   B12_SEATS,

@@ -150,7 +150,7 @@ export function MovieListPage() {
           {/* Autocomplete Search in Hero */}
           <div className="mt-6 max-w-xl">
             <MovieSearchBar
-              placeholder="Nhập tên phim, diễn viên hoặc thể loại..."
+              placeholder="Tên phim, diễn viên…"
               onSearch={(term) => setFilters((prev) => ({ ...prev, search: term, page: 1 }))}
             />
           </div>
@@ -186,7 +186,7 @@ export function MovieListPage() {
 
       {/* Loading State */}
       {isLoading && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6" data-testid="movie-loading-skeleton">
+        <div className="grid grid-cols-1 min-[350px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6" data-testid="movie-loading-skeleton">
           {Array.from({ length: 8 }).map((_, idx) => (
             <div key={idx} className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs animate-pulse">
               <div className="aspect-2/3 bg-slate-200" />
@@ -242,10 +242,10 @@ export function MovieListPage() {
         </div>
       )}
 
-      {/* Movies Grid (Responsive: 360px 1 col, 768px 2-3 col, 1280px 4 col) */}
+      {/* Movies Grid (Responsive: 350px+ 2 cols, 768px 2-3 col, 1280px 4 col) */}
       {!isLoading && !isError && movies.length > 0 && (
         <div
-          className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"
+          className="grid grid-cols-1 min-[350px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6"
           data-testid="movie-grid"
         >
           {movies.map((movie) => (

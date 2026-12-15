@@ -89,6 +89,7 @@ export class MovieService {
 
     const dbPayload = toMovieDb(payload);
     const updated = await this.repo.update(id, dbPayload);
+    if (!updated) throw Object.assign(new Error('Phim không tồn tại.'), { status: 404, code: 'RESOURCE_NOT_FOUND' });
     return { data: toMovieDto(updated) };
   }
 

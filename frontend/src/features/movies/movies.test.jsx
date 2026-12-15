@@ -635,7 +635,7 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
                 ...FALLBACK_MOVIES[0],
                 id: '11111111-1111-4111-8111-111111111111',
                 title: longTitle,
-                trailerUrl: 'https://www.youtube.com/watch?v=long_title_demo',
+                trailerUrl: 'https://www.youtube.com/watch?v=Way9Dexny3w',
               },
             }),
           };
@@ -658,10 +658,10 @@ describe('Movie Catalog & API Client (Issue B-06 / B-04)', () => {
         </AppProviders>
       );
 
-      await user.click(await screen.findByRole('button', { name: /Xem Trailer Chính Thức/i }));
+      await user.click(await screen.findByRole('button', { name: /Xem Trailer/i }));
       const dialog = screen.getByRole('dialog', {
         name: `Trailer: ${longTitle}`,
-        description: 'Xem liên kết trailer chính thức của bộ phim.',
+        description: 'Trailer được phát qua YouTube.',
       });
       expect(dialog.className).toContain('p-4');
       expect(dialog.className).toContain('pr-12');

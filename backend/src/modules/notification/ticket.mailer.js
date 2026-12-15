@@ -23,7 +23,7 @@ export function createTicketMailer(env = process.env) {
     async sendOtp({ to, code }) {
       await transport.sendMail({
         from: env.SMTP_FROM, to,
-        subject: 'Mã xác minh tra cứu vé – Cinema Booking',
+        subject: 'Mã xác minh tra cứu vé – CineNova',
         text: `Mã xác minh của bạn: ${code}\nMã có hiệu lực trong 10 phút. Không chia sẻ mã này.`,
         html: `<p>Mã xác minh tra cứu vé:</p><p style="font-size:24px;font-weight:bold">${code}</p><p>Có hiệu lực 10 phút. Không chia sẻ mã này.</p>`,
       });

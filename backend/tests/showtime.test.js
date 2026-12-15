@@ -282,6 +282,41 @@ describe('ShowtimeService Domain Logic (Overlap Conflict & Creation)', () => {
     })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
   });
 
+  it('rejects creating a showtime for an archived film, including drafts', async () => {
+    mockRepo.movies[0].archived_at = new Date('2026-11-19T00:00:00Z');
+    for (const status of ['draft', 'on_sale']) {
+      await expect(service.createShowtime({
+        movieId, roomId, startsAt: '2026-11-20T17:00:00+07:00', status,
+      })).rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
+    }
+    expect(mockRepo.showtimes).toHaveLength(1);
+  });
+
+  it('rejects opening sales for an archived film but allows historical status progression', async () => {
+    const row = mockRepo.showtimes[0];
+    row.movie_archived_at = new Date('2026-11-19T00:00:00Z');
+    row.status = 'draft';
+    await expect(service.updateShowtimeStatus(existingShowtimeId, 'on_sale'))
+      .rejects.toMatchObject({ code: 'INVALID_STATUS_TRANSITION', status: 422 });
+    expect(row.status).toBe('draft');
+    row.status = 'on_sale';
+    expect((await service.updateShowtimeStatus(existingShowtimeId, 'started')).data.status).toBe('started');
+    expect((await service.updateShowtimeStatus(existingShowtimeId, 'completed')).data.status).toBe('completed');
+  });
+
+  it('rejects assigning an archived film or replacing the identity of an archived screening', async () => {
+    const archivedId = '99999999-9999-4999-8999-999999999999';
+    mockRepo.movies.push({ id: archivedId, title: 'Archived film', duration_minutes: 100, archived_at: new Date() });
+    await expect(service.updateShowtime(existingShowtimeId, { movieId: archivedId }))
+      .rejects.toMatchObject({ code: 'RESOURCE_NOT_FOUND', status: 404 });
+    mockRepo.showtimes[0].movie_archived_at = new Date();
+    await expect(service.updateShowtime(existingShowtimeId, { cleaningBufferMinutes: 20 }))
+      .rejects.toMatchObject({ status: 404, code: 'RESOURCE_NOT_FOUND' });
+    await expect(service.updateShowtime(existingShowtimeId, { movieId: archivedId }))
+      .rejects.toMatchObject({ code: 'INVALID_STATUS_TRANSITION', status: 422 });
+    expect(mockRepo.showtimes[0].movie_id).toBe(movieId);
+  });
+
   it('rejects conflicting showtime in same room within 15min cleaning buffer with 409 SHOWTIME_OVERLAP', async () => {
     // Existing showtime is 14:00 - 16:00 (+15m buffer -> 16:15).
     // Attempting 15:30 -> overlaps existing
@@ -735,6 +770,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
       first() { return Promise.resolve({ count: '0' }); },
       join() { return this; },
       select() { return this; },
+      whereNull(column) { expect(column).toBe('movies.archived_at'); return this; },
       where(col, op, val) {
         if (op !== undefined) rangeCalls.push([col, op, val]);
         return this;
@@ -791,6 +827,7 @@ describe('Showtime & Pricing HTTP API (Integration via Supertest)', () => {
     const makeChain = () => {
       const c = {
         join() { return c; },
+        whereNull(column) { expect(column).toBe('movies.archived_at'); return this; },
         where() { return c; },
         andWhere() { return c; },
         select() { return c; },

@@ -1,13 +1,20 @@
+import { excludeFoundation } from './discovery.js';
 import { randomUUID } from 'node:crypto';
 import { db as defaultDb } from '../../config/db.js';
 
 export class CinemaRepository {
-  constructor(database = defaultDb) {
+  constructor(database = defaultDb, { hideFoundationFixture = process.env.CINENOVA_HIDE_FOUNDATION_FIXTURE === '1' } = {}) {
     this.db = database;
+    this.hideFoundationFixture = hideFoundationFixture;
+  }
+
+  // Hide only the unchanged D1–D4 seed from discovery; preserve edited cinemas and all FK history.
+  excludeFoundationFixture(query) {
+    return excludeFoundation(query, this.hideFoundationFixture);
   }
 
   async findCinemas({ page = 1, limit = 10, q } = {}) {
-    const query = this.db('cinemas');
+    const query = this.excludeFoundationFixture(this.db('cinemas'));
     if (q) {
       query.where(function () {
         this.whereILike('name', `%${q}%`).orWhereILike('address', `%${q}%`);
@@ -22,8 +29,9 @@ export class CinemaRepository {
     return { rows, total };
   }
 
-  async findCinemaById(id) {
-    return this.db('cinemas').where({ id }).first();
+  async findCinemaById(id, { discovery = false } = {}) {
+    const query = this.db('cinemas').where({ id });
+    return (discovery ? this.excludeFoundationFixture(query) : query).first();
   }
 
   async createCinema(data) {
@@ -49,8 +57,12 @@ export class CinemaRepository {
     return this.db('rooms').where({ cinema_id: cinemaId }).orderBy('name', 'asc');
   }
 
-  async findRoomById(id) {
-    return this.db('rooms').where({ id }).first();
+  async findRoomById(id, { discovery = false } = {}) {
+    const query = this.db('rooms').where({ 'rooms.id': id });
+    if (discovery && this.hideFoundationFixture) {
+      this.excludeFoundationFixture(query.join('cinemas', 'cinemas.id', 'rooms.cinema_id')).select('rooms.*');
+    }
+    return query.first();
   }
 
   async createRoom(data) {

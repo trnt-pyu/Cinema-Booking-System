@@ -35,6 +35,7 @@ export function normalizeBooking(raw) {
     totalAmountVnd: count(booking?.totalAmountVnd),
     seatCount: count(booking?.seatCount),
     holdExpiresAt: dateTime(booking?.holdExpiresAt),
+    posterUrl: text(booking?.showtime?.posterUrl),
     movieTitle: text(booking?.movieTitle) ?? text(booking?.movie?.title) ?? text(booking?.showtime?.movieTitle),
     cinemaName: text(booking?.cinemaName) ?? text(booking?.cinema?.name) ?? text(booking?.showtime?.cinemaName),
     roomName: text(booking?.roomName) ?? text(booking?.room?.name) ?? text(booking?.showtime?.roomName),

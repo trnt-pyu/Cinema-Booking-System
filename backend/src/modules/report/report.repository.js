@@ -73,6 +73,7 @@ export class ReportRepository {
         'showtimes.starts_at',
         'showtimes.ends_at',
         'showtimes.status',
+        'movies.archived_at as movie_archived_at',
         'movies.id as movie_id',
         'movies.title as movie_title',
         'rooms.id as room_id',

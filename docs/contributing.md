@@ -56,9 +56,9 @@ Không commit `.env`, secrets, mật khẩu, API keys, `node_modules`, thư mụ
 3. Tạo branch riêng.
 4. Thực hiện code và kiểm thử trong phạm vi được phân công.
 5. Cập nhật tài liệu nếu thay đổi API, DB hoặc cách sử dụng.
-6. Tạo Pull Request vào `main`.
-7. Gắn reviewer và xử lý các nhận xét.
-8. Kiểm tra CI trước khi merge.
+6. Tạo một Draft PR vào `main` khi cần lưu tiến độ. Cập nhật cùng PR khi push.
+7. Khi đáp ứng tiêu chí và CI đạt, chuyển sang Ready và mời reviewer độc lập.
+8. Xử lý phản hồi, kiểm tra lại CI và xác nhận review trên HEAD trước merge.
 9. Merge và cập nhật Issue kèm link PR, kết quả test.
 
 Nếu chưa đáp ứng Acceptance Criteria, giữ Issue ở trạng thái đang thực hiện và ghi rõ phần còn thiếu.
@@ -87,7 +87,7 @@ Thay đổi ở module riêng: reviewer kiểm tra đúng chức năng, dữ li�
 
 Thay đổi API/Database dùng chung: phải có ý kiến của owner module bị ảnh hưởng.
 
-Thay đổi Docker, CI/CD và môi trường: Role D rà soát tác động đối với những module khác.
+Role D phụ trách Docker, CI/CD và môi trường. Nếu D là tác giả, A hoặc B rà soát độc lập tác động tích hợp.
 
 Điều kiện merge:
 
@@ -114,16 +114,21 @@ Không tự merge chỉ để hoàn thành tiến độ nếu vẫn còn lỗi h
 **Quy tắc liên kết Issue trong PR & Review chéo:**
 - Dùng `Closes #ISSUE` khi PR hoàn tất toàn bộ Acceptance Criteria của Issue (GitHub sẽ tự đóng Issue khi merge).
 - Dùng `Refs #ISSUE` khi PR chỉ là bản vá/phần phụ liên quan (workflow sẽ **không** kéo ngược các Issue đã `CLOSED` từ `Done` về lại `In review`/`In progress`).
-- Mỗi PR phải được **ít nhất 1 thành viên khác Role** review theo ma trận `.github/CODEOWNERS` (Role A ↔ B/C/D, Role B ↔ D/A/C, Role C ↔ D/B, Role D ↔ C/B). Khi sửa shared files (`app.js`, `router.jsx`, `migrations/`, `docs/api-contract.md`, `docs/openapi.yaml`, `.github/`), phải có xác nhận của các owner liên quan trước khi merge.
+- Mỗi PR phải được **ít nhất 1 thành viên khác Role** review theo ma trận `.github/CODEOWNERS` (A do B hoặc D review, B do A hoặc D review, D do A hoặc B review). Khi sửa shared files (`app.js`, `router.jsx`, `migrations/`, `docs/api-contract.md`, `docs/openapi.yaml`, `.github/`), phải có xác nhận của các owner liên quan trước khi merge.
 
 ## 7. Code ownership
 
-| Role          | Phạm vi                                            |
-| ------------- | -------------------------------------------------- |
-| A – Đan Thần  | Auth, Cinema, RBAC, Shared Design System           |
-| B – Trung     | Movie, Showtime, Pricing, Reports, Layout          |
-| C – Hoàng Anh | Booking, SeatMap, Payment, Checkout                |
-| D – Trâm      | Ticket, Check-in, Email, Docker, CI/CD, Deployment |
+| Vai trò hiện tại | Phụ trách | Reviewer độc lập |
+| --- | --- | --- |
+| A · @thandan1241 | Auth, Cinema, RBAC, Shared Design System | B hoặc D |
+| B · @ntnghia1612 | Movie, Showtime, Pricing, Reports, Layout | A hoặc D |
+| D · @trnt-pyu | Booking, SeatMap, Payment, Checkout, Ticket, Check-in, Email, hạ tầng | A hoặc B |
+
+Phần việc trước đây của Hoàng Anh (Role C) được ghi nhận trong [lịch sử phân công](roles.md). Role D tiếp nhận công việc còn lại.
+
+Mỗi dòng [CODEOWNERS](../.github/CODEOWNERS) có ít nhất hai người có quyền ghi. Đây là danh sách có thể review. Tác giả không tính là reviewer độc lập. PR S08 của D cần A và B xác nhận trên cùng SHA theo #177. Kiểm tra bằng `node --test .github/scripts/codeowners.test.mjs` và đối chiếu quyền GitHub khi thay đổi nhân sự.
+
+[GitHub dùng CODEOWNERS của nhánh đích](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) và không tự mời code owner khi PR còn Draft. Trước khi chuyển Ready, kiểm tra quy tắc thực tế trên main. Thay đổi ở nhánh tính năng có hiệu lực với các PR vào main sau khi được tích hợp.
 
 Những file dùng chung như API Contract, OpenAPI, migrations, cấu hình app/router, shared styles và CI phải được trao đổi trước khi sửa.
 

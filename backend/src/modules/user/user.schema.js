@@ -2,7 +2,7 @@ import * as z from 'zod';
 import { registerSchema } from '../auth/auth.validation.js';
 import { createUserSchemas } from '../../../../shared/validation/user.js';
 
-export const { updateSchema, createStaffSchema, patchSchema, userIdSchema } = createUserSchemas(z, registerSchema);
+export const { profileSchema, updateSchema, createStaffSchema, patchSchema, userIdSchema } = createUserSchemas(z, registerSchema);
 
 // GET /admin/users retains lenient pagination and caps it at 100000.
 export const listQuerySchema = z.object({

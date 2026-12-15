@@ -1,15 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
+import { Link, useParams, useLocation } from 'react-router';
 import { ErrorState } from '@/components/common/ErrorState';
 import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingState } from '@/components/common/LoadingState';
 import { SeatMap, SeatMapLegend, SelectedSeatsSummary } from './SeatMap.jsx';
 import { getShowtimeSeats } from './seat-map.api.js';
+import { RefreshCw } from 'lucide-react';
+import { ScreeningSummary } from './ScreeningSummary.jsx';
+import { Button } from '@/components/ui/button';
 
 function ShowtimeSeatMap({ showtimeId }) {
+  const previousScreening = useLocation().state?.screening;
   const [selectedSeatIds, setSelectedSeatIds] = useState([]);
-  const { data: seats, error, isPending, isError, isFetching, refetch } = useQuery({
+  const { data: snapshot, error, isPending, isError, isFetching, refetch } = useQuery({
     queryKey: ['showtime-seats', showtimeId],
     queryFn: ({ signal }) => getShowtimeSeats(showtimeId, signal),
     retry: false,
@@ -20,6 +24,8 @@ function ShowtimeSeatMap({ showtimeId }) {
     refetchIntervalInBackground: false,
   });
 
+  const seats = snapshot?.seats;
+  const screening = snapshot?.screening ?? previousScreening;
   useEffect(() => {
     if (seats?.length === 0) setSelectedSeatIds([]);
   }, [seats]);
@@ -35,6 +41,7 @@ function ShowtimeSeatMap({ showtimeId }) {
           Quay lại danh sách phim
         </Link>
       </header>
+      <ScreeningSummary screening={screening} showtimeId={showtimeId} />
 
       {isPending || (isFetching && !seats) ? (
         <LoadingState message="Đang tải sơ đồ ghế..." />
@@ -56,9 +63,10 @@ function ShowtimeSeatMap({ showtimeId }) {
             <p className="text-sm text-slate-600" role="status">
               {isFetching ? 'Đang cập nhật trạng thái ghế...' : 'Sơ đồ ghế đã được cập nhật.'}
             </p>
-            <button type="button" onClick={() => refetch()} disabled={isFetching} className="text-sm font-semibold text-blue-700 hover:underline disabled:opacity-50">
+            <Button type="button" variant="outline" onClick={() => refetch()} disabled={isFetching}>
+              <RefreshCw aria-hidden="true" className={isFetching ? 'animate-spin' : ''} />
               Làm mới
-            </button>
+            </Button>
           </div>
           <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
             <div className="min-w-0 space-y-5">
@@ -73,6 +81,7 @@ function ShowtimeSeatMap({ showtimeId }) {
                 Lựa chọn này chưa giữ ghế. Bước đặt vé sẽ kiểm tra lại trạng thái và xác nhận giá trên máy chủ.
               </p>
               <Link
+                state={{ screening }}
                 to={`/booking/checkout?showtimeId=${encodeURIComponent(showtimeId)}&seatIds=${selectedSeatIds.join(',')}`}
                 className="inline-flex h-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"
               >

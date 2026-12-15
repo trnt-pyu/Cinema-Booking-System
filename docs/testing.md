@@ -1,5 +1,7 @@
 # Testing Strategy & Test Plan (S-02)
 
+> **S08 · #177** Xem [ma trận S08](evidence/S-08/README.md). Tách PostgreSQL cinema_test và Compose QA khỏi dữ liệu người dùng. B11 thực hiện CDP và Lighthouse. D10 sở hữu Playwright tích hợp, năm luồng nghiệp vụ và triển khai.
+
 Tài liệu quy chuẩn kế hoạch kiểm thử phần mềm cho hệ thống **Cinema Ticket Booking System** theo kiến trúc 3 dịch vụ Express và cơ sở dữ liệu PostgreSQL 17.
 
 ---

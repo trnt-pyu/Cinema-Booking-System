@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { MoviePoster } from '../movies/MoviePoster.jsx';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -12,6 +14,25 @@ import { LoginPrompt } from './LoginPrompt.jsx';
 import { bookingStatusLabels, isBookingStatus, normalizeBooking } from './normalizeBooking.js';
 
 const limit = 10;
+
+function CopyReference({ code }) {
+  const [message, setMessage] = useState('');
+  async function copy() {
+    try {
+      await globalThis.navigator.clipboard.writeText(code);
+      setMessage('Đã sao chép');
+    } catch {
+      setMessage('Hãy chọn mã để sao chép thủ công.');
+    }
+  }
+  return (
+    <div className="text-sm text-slate-600">
+      Mã đặt vé <code className="select-all">{code}</code>
+      <Button type="button" size="sm" variant="outline" onClick={copy} className="ml-2">Sao chép</Button>
+      <span role="status" className="block">{message}</span>
+    </div>
+  );
+}
 
 export function BookingHistoryPage() {
   const { user, token } = useAuth();
@@ -58,10 +79,15 @@ export function BookingHistoryPage() {
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {data.bookings.map(normalizeBooking).map((booking, index) => (
           <Card key={booking.referenceCode ?? index} className="min-w-0 space-y-4 p-5 wrap-anywhere">
-            <h2 className="text-lg font-semibold">
-              {booking.referenceCode ?? 'Mã đặt vé không xác định'}
-            </h2>
-            <BookingSummary booking={booking} showHoldExpiry={booking.status === 'pending'} />
+            {booking.posterUrl && (
+              <div className="h-36 overflow-hidden rounded-xl bg-slate-900">
+                <MoviePoster src={booking.posterUrl} title={booking.movieTitle} imgClassName="size-full object-cover object-[center_25%]" />
+              </div>
+            )}
+            <h2 className="text-xl font-bold">{booking.movieTitle ?? booking.referenceCode ?? 'Mã đặt vé không xác định'}</h2>
+            {booking.movieTitle && booking.referenceCode && <CopyReference code={booking.referenceCode} />}
+            {booking.usedTickets > 0 && <p className="text-sm font-semibold text-slate-700">Đã soát {booking.usedTickets} vé</p>}
+            <BookingSummary booking={booking} showMovie={false} showHoldExpiry={booking.status === 'pending'} />
             {booking.referenceCode && (
               <Link to={'/account/bookings/' + encodeURIComponent(booking.referenceCode)}
                 state={{ listSearch }} className={buttonVariants({ variant: 'outline' })}>

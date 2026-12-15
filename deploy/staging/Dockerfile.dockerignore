@@ -13,6 +13,9 @@ backend/scripts/**
 !backend/scripts/d13-openapi-generate.mjs
 !backend/scripts/b12-upgrade-catalog.mjs
 !backend/scripts/b12-refresh-schedule.mjs
+!backend/scripts/s08-modern-preflight.mjs
+!backend/scripts/s08-poster-bytes.mjs
+!backend/scripts/s08-modern-upgrade.mjs
 !backend/db/
 !backend/db/**
 !frontend/

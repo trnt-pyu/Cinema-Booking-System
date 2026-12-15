@@ -137,8 +137,10 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
       });
       const page1 = Array.from({ length: 100 }, (_, i) => makeShowtime(i + 1));
       const page2 = [makeShowtime(100), ...Array.from({ length: 5 }, (_, i) => makeShowtime(101 + i))];
-      const fetchMock = vi.fn().mockImplementation(async (url) => {
+      const fetchMock = vi.fn().mockImplementation(async (url, options) => {
         const parsed = new URL(String(url), 'http://localhost');
+        expect(parsed.pathname).toBe('/api/v1/admin/showtimes');
+        expect(options.headers.Authorization).toBe('Bearer test-management-token');
         expect(parsed.searchParams.get('status')).toBe('on_sale');
         expect(parsed.searchParams.get('cinemaId')).toBe('aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa');
         const page = Number(parsed.searchParams.get('page'));
@@ -152,6 +154,7 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
         };
       });
       vi.stubGlobal('fetch', fetchMock);
+      setAdminAccessToken('test-management-token');
       try {
         const result = await getAdminShowtimes({
           status: 'on_sale',
@@ -161,6 +164,7 @@ describe('Role B Admin Modules (Issues B-06, B-07, B-08)', () => {
         expect(result).toHaveLength(105);
         expect(new Set(result.map((s) => s.id)).size).toBe(105);
       } finally {
+        setAdminAccessToken(null);
         vi.unstubAllGlobals();
       }
     });

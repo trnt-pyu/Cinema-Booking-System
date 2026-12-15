@@ -1,10 +1,23 @@
 # Team Responsibilities & Code Ownership
 
 **Dự án:** Cinema Ticket Booking System  
-**Số thành viên:** 4  
+**Số thành viên hiện tại** 3
+
+Nhóm hiện có 3 thành viên. Role A @thandan1241, Role B @ntnghia1612, Role D @trnt-pyu. Role C @ciroz217 đã rời nhóm. Role D nhận phần Booking/Payment còn lại và trực tiếp hoàn thiện S08. Giữ nguyên attribution của Role C trên các commit, PR và tài liệu lịch sử. Chưa có bằng chứng giảng viên chấp thuận ngoại lệ quy mô nhóm.
+
 **Kế hoạch:** 28 ngày  
 
-## 1. Phân công thành viên
+## Phân công và review hiện tại
+
+| Phụ trách | Phạm vi | Người review độc lập |
+| --- | --- | --- |
+| A · @thandan1241 | Tài khoản, rạp, phân quyền và UI dùng chung | B hoặc D |
+| B · @ntnghia1612 | Phim, lịch, giá, báo cáo và layout | A hoặc D |
+| D · @trnt-pyu | Đặt vé, thanh toán, vé, email, check-in, hạ tầng và S08 | A hoặc B |
+
+Các mục 1–2 ghi nhận phân công gốc. Mục 3–5 mô tả phối hợp hiện tại. [Quy trình review](contributing.md) và [CODEOWNERS](../.github/CODEOWNERS) phân công người duyệt khác tác giả. S08 cần cả A và B duyệt đúng SHA khi đủ điều kiện.
+
+## 1. Phân công thành viên ban đầu theo #43
 
 | Role | Thành viên | Phạm vi chính | Estimate |
 |---|---|---|---|
@@ -17,7 +30,7 @@
 
 Mỗi thành viên chịu trách nhiệm chính cho module của mình, bao gồm phần backend, frontend liên quan, cơ sở dữ liệu, API Contract, kiểm thử và tài liệu. Các phần tích hợp chung cần được review bởi những người có liên quan.
 
-## 2. Chi tiết trách nhiệm
+## 2. Chi tiết trách nhiệm ban đầu
 
 ### Role A – Authentication, Cinema & Shared UI
 
@@ -136,13 +149,13 @@ Phụ trách:
 | Bên cung cấp | Bên sử dụng | Nội dung cần thống nhất |
 |---|---|---|
 | A | B | Cinema ID, Room ID, cấu trúc phòng và quyền Manager |
-| A | C | User ID, Seat ID, Cinema/Room và dữ liệu ghế |
+| A | D | User ID, Seat ID, Cinema/Room và dữ liệu ghế |
 | A | D | JWT, RBAC, Staff assignment, Cinema scope |
-| B | C | Showtime ID, trạng thái suất chiếu, giá và loại ghế |
+| B | D | Showtime ID, trạng thái suất chiếu, giá và loại ghế |
 | B | D | Showtime ID, thời gian chiếu và trạng thái vận hành |
-| C | D | Booking ID, trạng thái confirmed, mã đặt chỗ, danh sách ghế đã mua |
-| D | C | Quy tắc phát hành Ticket, xử lý request lặp và trạng thái phát hành |
-| D | A/B/C | Docker, CI, môi trường, cấu hình và quy trình tích hợp |
+| D | B | Booking ID, trạng thái confirmed, mã đặt chỗ, danh sách ghế đã mua |
+| D | A, B | Quy tắc phát hành Ticket, xử lý request lặp và trạng thái phát hành |
+| D | A/B | Docker, CI, môi trường, cấu hình và quy trình tích hợp |
 
 Các dữ liệu truyền giữa module phải sử dụng contract thống nhất. Không tự thay đổi kiểu dữ liệu, tên trường, endpoint hoặc trạng thái nghiệp vụ khi các module khác đang sử dụng.
 
@@ -150,10 +163,10 @@ Các dữ liệu truyền giữa module phải sử dụng contract thống nh�
 
 | Luồng | Phụ trách chính | Phối hợp |
 |---|---|---|
-| 1. Admin thiết lập hệ thống | A, B | C |
+| 1. Admin thiết lập hệ thống | A, B | D |
 | 2. Customer đăng ký/xác thực/đăng nhập | A | D (môi trường và email nếu cần) |
-| 3. Customer đặt vé/thanh toán/nhận vé | C | A, B, D |
-| 4. Guest đặt vé/nhận vé/tra cứu | C, D | B |
+| 3. Customer đặt vé/thanh toán/nhận vé | D | A, B |
+| 4. Guest đặt vé/nhận vé/tra cứu | D | A, B |
 | 5. Manager vận hành suất chiếu, Staff check-in | B, D | A |
 
 Người phụ trách chính chịu trách nhiệm chuẩn bị chức năng và test case. Các phần phụ thuộc phải được tích hợp trước khi quay video demo.
@@ -196,4 +209,4 @@ Mỗi thành viên cần cập nhật:
 - Link Pull Request, test evidence và phần Google Docs liên quan.
 - Blocker, phụ thuộc và thay đổi phạm vi nếu phát sinh.
 
-Nhóm chỉ coi phân công hoàn tất khi cả bốn thành viên nhận đúng phạm vi, biết các đầu vào cần lấy từ người khác và xác nhận quy tắc làm việc chung.
+Nhóm chỉ coi phân công hoàn tất khi cả ba thành viên hiện tại nhận đúng phạm vi, biết các đầu vào cần lấy từ người khác và xác nhận quy tắc làm việc chung.

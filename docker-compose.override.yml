@@ -116,6 +116,7 @@ services:
     networks: [default, notification-requests]
     environment: !override
       NODE_ENV: development
+      CINENOVA_HIDE_FOUNDATION_FIXTURE: '${CINENOVA_HIDE_FOUNDATION_FIXTURE:-1}'
       PORT: 3000
       FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
       PAYMENT_SERVICE_URL: http://payment-service:3001

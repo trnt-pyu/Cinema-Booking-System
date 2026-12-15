@@ -189,7 +189,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       total_amount_vnd: amountVnd,
       created_at: createdAt,
       updated_at: createdAt,
-    }).returning(['id', 'reference_code']);
+    }).returning(['id', 'reference_code', 'guest_email']);
     const [bookingSeat] = await db('booking_seats').insert({
       booking_id: booking.id,
       showtime_seat_id: showtimeSeat.id,
@@ -288,7 +288,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       role: 'manager',
       email_verified: true,
     },
-  ]).returning(['id', 'role']);
+  ]).returning(['id', 'role', 'email']);
   created.users.push(...users);
   const [customerA, customerB, manager, adminUser, emptyCustomer, unassignedManager] = users;
   await db('staff_assignments').insert({
@@ -382,6 +382,24 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   assertNoStore(emptyHistory);
   assert.deepEqual(emptyHistory.body.data, []);
   assert.equal(emptyHistory.body.pagination.total, 0);
+
+  // Same email is not an ownership credential, including when the history is unfiltered.
+  await db('bookings').where({ id: guestBooking.id }).update({ guest_email: customerA.email });
+  const sameEmail = await request(app).get('/api/v1/bookings/me')
+    .set('Authorization', 'Bearer ' + customerToken);
+  assertHttpResponse('/api/v1/bookings/me', 'get', 200, sameEmail);
+  assertNoStore(sameEmail);
+  assert.deepEqual(sameEmail.body.data.map(row => row.bookingId), [bookingA.id]);
+  assert.equal(sameEmail.body.pagination.total, 1);
+  const deniedGuest = await request(app).get('/api/v1/bookings/' + guestBooking.reference_code)
+    .set('Authorization', 'Bearer ' + customerToken);
+  assert.equal(deniedGuest.status, 404);
+  assertNoStore(deniedGuest);
+  const deniedOwner = await request(app).get('/api/v1/bookings/' + bookingA.reference_code)
+    .set('Authorization', 'Bearer ' + signTestToken({ userId: customerB.id, role: 'customer' }));
+  assert.equal(deniedOwner.status, 404);
+  assertNoStore(deniedOwner);
+  await db('bookings').where({ id: guestBooking.id }).update({ guest_email: guestBooking.guest_email });
 
   const batchCount=batches.length;
   const otherBooking = await request(app)

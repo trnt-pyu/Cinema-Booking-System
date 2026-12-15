@@ -16,6 +16,9 @@ export function DashboardLayout() {
   const assignedCinemaId = assignedCinemas.includes(selectedCinemaId) ? selectedCinemaId : assignedCinemas[0] || null;
   const { data: cinemas = [] } = useQuery({ queryKey: ['cinemas-all'], queryFn: allCinemas, enabled: currentRole === 'manager' });
   const location = useLocation();
+  const multiCinema = ['/admin/reports', '/admin/bookings'].includes(location.pathname);
+  const allSelected = multiCinema && selectedCinemaId === 'all';
+  const activeCinemaId = allSelected ? '' : assignedCinemaId;
 
   // Danh mục navigation phân nhóm theo module và vai trò
   const navGroups = [
@@ -26,7 +29,7 @@ export function DashboardLayout() {
       ],
     },
     {
-      title: 'Quản Lý Rạp & Phòng (Role A)',
+      title: 'Quản Lý Rạp & Phòng',
       items: [
         { to: '/admin/cinemas', label: 'Cụm Rạp', icon: '🏢', roles: ['admin'] },
         { to: '/admin/rooms', label: 'Phòng Chiếu & Sơ Đồ', icon: '💺', roles: ['admin'] },
@@ -34,7 +37,7 @@ export function DashboardLayout() {
       ],
     },
     {
-      title: 'Phim & Lịch Chiếu (Role B)',
+      title: 'Phim & Lịch Chiếu',
       items: [
         { to: '/admin/movies', label: 'Quản Lý Phim', icon: '🎬', roles: ['admin'] },
         { to: '/admin/showtimes', label: 'Lịch Chiếu Suất', icon: '🗓️', roles: ['admin', 'manager'] },
@@ -44,17 +47,15 @@ export function DashboardLayout() {
       ],
     },
     {
-      title: 'Đặt Chỗ & Giao Dịch (Role C)',
+      title: 'Đặt Chỗ & Giao Dịch',
       items: [
         { to: '/admin/bookings', label: 'Quản Lý Đơn Vé', icon: '🎟️', roles: ['admin', 'manager'] },
-        { to: '/admin/payments', label: 'Lịch Sử Giao Dịch', icon: '💳', roles: ['admin'] },
       ],
     },
     {
-      title: 'Vận Hành & Soát Vé (Role D)',
+      title: 'Vận Hành & Soát Vé',
       items: [
         { to: '/admin/checkin', label: 'Soát Vé Check-in', icon: '🔍', roles: ['manager', 'staff'] },
-        { to: '/admin/system', label: 'Giám Sát Hệ Thống', icon: '🛡️', roles: ['admin'] },
       ],
     },
   ];
@@ -74,7 +75,7 @@ export function DashboardLayout() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <span className="font-bold text-sm">Cinema Admin</span>
+          <span className="font-bold text-sm">CineNova</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="text-[10px] uppercase font-semibold px-2 py-0.5 rounded bg-blue-600/30 text-blue-400 border border-blue-500/30">
@@ -102,11 +103,9 @@ export function DashboardLayout() {
         {/* Brand Header */}
         <div className="p-5 border-b border-slate-800 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-bold text-sm shadow">
-              CB
-            </div>
+            <img src="/cinenova.svg" alt="" width="36" height="36" />
             <div>
-              <div className="font-bold text-white text-sm leading-none">Cinema Portal</div>
+              <div className="font-bold text-white text-sm leading-none">CineNova</div>
               <div className="text-[10px] text-slate-400 mt-1">Hệ thống Quản trị</div>
             </div>
           </Link>
@@ -167,7 +166,7 @@ export function DashboardLayout() {
               <p className="text-[10px] text-slate-400 capitalize">{currentRole}</p>
             </div>
           </div>
-          <button type="button" onClick={signOut} className="mt-2 text-xs text-white underline">Đăng xuất</button>
+          <button type="button" onClick={signOut} className="mt-3 w-full rounded-md border border-slate-600 px-3 py-2 text-sm font-semibold text-white hover:bg-slate-800">Đăng xuất</button>
           <div className="mt-3 pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
             <Link to="/" className="hover:text-white transition flex items-center gap-1">
               <span>← Về trang chủ</span>
@@ -187,13 +186,15 @@ export function DashboardLayout() {
               {location.pathname === '/admin' ? 'Tổng Quan Hệ Thống' : 'Quản Trị Phân Hệ'}
             </h1>
           </div>
-          <div className="flex items-center gap-3">
-            {currentRole === 'manager' && (
-              <div className="w-48">
-                <Select label="Rạp đang quản lý" value={assignedCinemaId || ''} onChange={(event) => setSelectedCinemaId(event.target.value)}>
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+            {currentRole === 'manager' && location.pathname !== '/admin/checkin' && (
+              <div className="w-full min-w-0 sm:w-72">
+                <Select label="Rạp đang quản lý" value={allSelected ? 'all' : assignedCinemaId || ''} title={cinemas.find(c => c.id === activeCinemaId)?.name} onChange={(event) => setSelectedCinemaId(event.target.value)}>
+                  {multiCinema && assignedCinemas.length > 0 && <option value="all">Tất cả rạp được phân công</option>}
                   {!assignedCinemaId && <option value="">Chưa được phân công</option>}
                   {assignedCinemas.map((id) => <option key={id} value={id}>{cinemas.find((cinema) => cinema.id === id)?.name || id}</option>)}
                 </Select>
+                {!multiCinema && assignedCinemas.length > 1 && <p className="mt-1 text-xs text-slate-500">Phân hệ này quản lý theo từng rạp.</p>}
               </div>
             )}
             <span className="text-xs bg-slate-100 text-slate-700 px-2.5 py-1 rounded-full font-medium border border-slate-200">
@@ -204,7 +205,7 @@ export function DashboardLayout() {
 
         {/* Dynamic Page Content */}
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet key={`${currentRole}:${assignedCinemaId || ''}`} context={{ currentRole, assignedCinemaId, assignedCinemaIds: assignedCinemas }} />
+          <Outlet key={`${authUser?.id || authUser?.userId || ''}:${currentRole}:${assignedCinemas.join(',')}:${multiCinema ? 'multi' : activeCinemaId || ''}`} context={{ currentRole, assignedCinemaId: activeCinemaId, assignedCinemaIds: assignedCinemas, selectCinema: setSelectedCinemaId }} />
         </main>
       </div>
     </div>

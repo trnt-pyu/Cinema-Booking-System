@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx';
 import { MoviePoster } from './MoviePoster.jsx';
-import { isDemoShowcaseVideo } from './movie-media.js';
+import { extractYouTubeEmbedUrl, isDemoShowcaseVideo } from './movie-media.js';
 
 export function MovieCard({ movie }) {
   if (!movie) return null;
@@ -10,7 +10,7 @@ export function MovieCard({ movie }) {
 
   return (
     <article
-      className="group flex flex-col bg-white rounded-xl border border-slate-200 shadow-xs hover:shadow-md hover:border-slate-300 transition duration-200 overflow-hidden"
+      className="group flex min-w-0 flex-col bg-white rounded-xl border border-slate-200 shadow-xs hover:shadow-md hover:border-slate-300 transition duration-200 overflow-hidden"
       data-testid={`movie-card-${movie.id}`}
     >
       {/* Poster Container */}
@@ -33,7 +33,7 @@ export function MovieCard({ movie }) {
         {/* Hover Quick Overlay */}
         <Link
           to={`/movies/${movie.id}`}
-          className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center justify-center z-20"
+          className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 flex items-center justify-center z-20"
           aria-label={`Xem chi tiết phim ${movie.title}`}
         >
           <span className="px-4 py-2 rounded-lg bg-blue-600 text-white text-xs font-semibold shadow-lg transform translate-y-2 group-hover:translate-y-0 transition duration-200">
@@ -43,9 +43,9 @@ export function MovieCard({ movie }) {
       </div>
 
       {/* Card Content */}
-      <div className="flex-1 p-4 flex flex-col justify-between">
+      <div className="flex-1 p-2.5 sm:p-4 flex flex-col justify-between">
         <div>
-          <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-2">
             <MovieStatusBadge status={movie.status} />
             {movie.durationMinutes && (
               <span className="text-xs font-medium text-slate-500">
@@ -54,7 +54,7 @@ export function MovieCard({ movie }) {
             )}
           </div>
 
-          <h3 className="font-bold text-base text-slate-900 line-clamp-1 group-hover:text-blue-600 transition" title={movie.title}>
+          <h3 className="font-bold text-sm sm:text-base text-slate-900 line-clamp-2 break-words group-hover:text-blue-600 transition" title={movie.title}>
             <Link to={`/movies/${movie.id}`}>
               {movie.title}
             </Link>
@@ -74,10 +74,10 @@ export function MovieCard({ movie }) {
         </div>
 
         {/* Action Button */}
-        <div className="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2">
+        <div className="mt-3 pt-3 border-t border-slate-100 grid gap-2 sm:grid-cols-2">
           <Link
             to={`/movies/${movie.id}`}
-            className="flex-1 text-center py-2 px-3 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"
+            className="flex-1 text-center py-2.5 px-1 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition"
           >
             Thông tin
           </Link>
@@ -85,16 +85,16 @@ export function MovieCard({ movie }) {
           {isNowShowing ? (
             <Link
               to={`/movies/${movie.id}#showtimes`}
-              className="flex-1 text-center py-2 px-3 rounded-lg bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 shadow-xs transition"
+              className="flex-1 text-center py-2.5 px-1 rounded-lg bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 shadow-xs transition"
             >
               Đặt Vé
             </Link>
-          ) : (
+          ) : extractYouTubeEmbedUrl(movie.trailerUrl) && !isDemoShowcaseVideo(movie.trailerUrl) && (
             <Link
-              to={`/movies/${movie.id}`}
-              className="flex-1 text-center py-2 px-3 rounded-lg bg-purple-50 text-purple-700 text-xs font-semibold border border-purple-200 hover:bg-purple-100 transition"
+              to={`/movies/${movie.id}#trailer`}
+              className="flex-1 text-center py-2.5 px-1 rounded-lg bg-purple-50 text-purple-700 text-xs font-semibold border border-purple-200 hover:bg-purple-100 transition"
             >
-              {isDemoShowcaseVideo(movie.trailerUrl) ? 'Video Minh Họa' : 'Xem Trailer'}
+              Xem Trailer
             </Link>
           )}
         </div>

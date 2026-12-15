@@ -124,6 +124,13 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
       const app = createApp({ database: trx });
       const response = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
       assert.equal(response.status, 200);
+      assert.deepEqual(Object.keys(response.body.screening).sort(), [
+        'cinemaName', 'id', 'posterUrl', 'roomName', 'startsAt', 'title',
+      ]);
+      assert.equal(response.body.screening.id, showtimeId);
+      assert.equal(response.body.screening.title, 'C03 Movie');
+      assert.equal(response.body.screening.roomName, 'C03 Room');
+      assert.ok(Number.isFinite(Date.parse(response.body.screening.startsAt)));
       assert.equal(response.headers['cache-control'], 'no-store');
       assert.deepEqual(response.body.data.map((seat) => seat.seatId), [
         activeHeldSeatId,
@@ -202,6 +209,12 @@ test('C-03: public seat-map API scopes seats and computes active, expired, and s
       assert.equal(empty.status, 200);
       assert.deepEqual(empty.body, { data: [] });
       assert.equal(empty.headers['cache-control'], 'no-store');
+
+      await trx('movies').where({ id: movieId }).update({ archived_at: trx.fn.now() });
+      const archived = await request(app).get(`/api/v1/showtimes/${showtimeId}/seats`);
+      assert.equal(archived.status, 404);
+      assert.equal(archived.headers['cache-control'], 'no-store');
+      await trx('movies').where({ id: movieId }).update({ archived_at: null });
 
       for (const status of SHOWTIME_STATUS_FLOW.filter((value) => value !== 'on_sale')) {
         await trx('showtimes').where({ id: showtimeId }).update({ status });

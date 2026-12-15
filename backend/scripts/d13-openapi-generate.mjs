@@ -32,6 +32,7 @@ const bodyBindings=[
   ['post','/api/v1/auth/login','AuthLogin',auth.loginSchema],
   ['post','/api/v1/auth/forgot-password','AuthForgot',auth.forgotPasswordSchema],
   ['post','/api/v1/auth/reset-password','AuthReset',auth.resetPasswordSchema],
+  ['patch','/api/v1/users/me','ProfilePatch',users.profileSchema],
   ['post','/api/v1/admin/users','StaffCreate',users.createStaffSchema],
   ['put','/api/v1/admin/users/{id}','UserUpdate',users.updateSchema],
   ['patch','/api/v1/admin/users/{id}','UserPatch',users.patchSchema],

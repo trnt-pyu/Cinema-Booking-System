@@ -96,9 +96,11 @@ describe('Notification templates & contracts (pure unit)', () => {
       expiresAt: '2026-12-12T10:00:00.000Z',
       purpose: 'registration',
     });
-    expect(reg.subject).toBe('Mã xác minh email – Cinema Booking');
+    expect(reg.subject).toBe('Mã xác minh email – CineNova');
     expect(reg.text).toContain('654321');
     expect(reg.html).toContain('<strong>654321</strong>');
+    expect(reg.html).toContain('CineNova');
+    expect(reg.html).toContain('<html lang="vi">');
     expect(reg.attachments).toEqual([]);
 
     const lookup = renderVerification({
@@ -107,7 +109,7 @@ describe('Notification templates & contracts (pure unit)', () => {
       expiresAt: '2026-12-12T10:00:00.000Z',
       purpose: 'ticket-lookup',
     });
-    expect(lookup.subject).toBe('Mã xác minh tra cứu vé – Cinema Booking');
+    expect(lookup.subject).toBe('Mã xác minh tra cứu vé – CineNova');
     expect(() => renderVerification({ email: 'guest@example.com', verificationCode: '12ab', expiresAt: '2026-12-12T10:00:00.000Z' })).toThrow();
     expect(() => renderVerification({ email: 'guest@example.com', verificationCode: '123456', expiresAt: '2026-12-12 10:00:00' })).toThrow();
   });
@@ -147,6 +149,8 @@ describe('Notification templates & contracts (pure unit)', () => {
     expect(rendered.html).toContain('BK-&lt;001&gt;');
     expect(rendered.html).toContain('Dune &lt;2&gt;');
     expect(rendered.html).toContain(VALID_MANUAL);
+    expect(rendered.html).toContain('CineNova');
+    expect(rendered.html).toContain('cid:ticket-1@cinema-booking.local');
     expect(rendered.text).toContain('Vé đã sử dụng. Không có QR mới.');
 
     await expect(

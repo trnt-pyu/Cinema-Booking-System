@@ -56,6 +56,24 @@ test('S-05 IDOR: identity binding, object-level writes and path-id scope', async
       assert.ok(!JSON.stringify(injected.body).includes('secret-hash-canary'), 'profile never exposes password_hash');
       assert.equal(injected.headers['cache-control'], 'no-store');
 
+      const patch = (body) => request(app).patch('/api/v1/users/me').query({ id: bob })
+        .set('Authorization', as(alice, 'customer')).send(body);
+      for (const invalid of [{}, { id: bob }, { role: 'admin' }, { cinemaIds: [foreign] },
+        { emailVerified: true }, { email: 'x@example.invalid' }, { password: 'x' }, { phone: 'abc' }]) {
+        assert.equal((await patch(invalid)).status, 400);
+      }
+      const saved = await patch({ fullName: '  Hà An  ', phone: '0900000000' });
+      assert.equal(saved.status, 200);
+      assert.equal(saved.headers['cache-control'], 'no-store');
+      assert.equal(saved.body.data.id, alice);
+      assert.equal(saved.body.data.fullName, 'Hà An');
+      assert.ok(saved.body.data.createdAt);
+      assert.equal(saved.body.data.password_hash, undefined);
+      assert.equal((await me(as(bob, 'customer'))).body.data.phone, null);
+      assert.equal((await me(as(alice, 'customer'))).body.data.phone, '0900000000');
+      assert.equal((await patch({ phone: null })).body.data.fullName, 'Hà An');
+      assert.equal((await me(as(alice, 'customer'))).body.data.phone, null);
+
       // 2. A token whose role differs from the database is rejected (auth.middleware.js compares on every request).
       assert.equal((await request(app).get('/api/v1/admin/users').set('Authorization', as(alice, 'admin'))).status, 401, 'forged admin claim');
       assert.equal((await request(app).get('/api/v1/admin/users').set('Authorization', as(alice, 'manager'))).status, 401, 'forged manager claim');

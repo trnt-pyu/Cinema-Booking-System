@@ -325,6 +325,7 @@ export function AdminShowtimesPage() {
                   <tr key={st.id} className="hover:bg-slate-50/70 transition">
                     <td className="py-3 px-4 max-w-xs">
                       <div className="font-bold text-slate-900 truncate">{st.movieTitle || 'Phim'}</div>
+                      {st.movieArchived && <span className="text-xs font-medium text-slate-600">Phim đã lưu trữ</span>}
                       <div className="text-[11px] text-slate-600">ID: {st.id}</div>
                     </td>
                     <td className="py-3 px-4">
@@ -348,7 +349,8 @@ export function AdminShowtimesPage() {
                       {renderStatusBadge(st.status)}
                     </td>
                     <td className="py-3 px-4 text-right whitespace-nowrap">
-                      {st.status === 'draft' && (
+                      {st.status === 'draft' && st.movieArchived && <span className="text-slate-600">Không mở bán</span>}
+                      {st.status === 'draft' && !st.movieArchived && (
                         <button
                           type="button"
                           onClick={() => statusMutation.mutate({ id: st.id, nextStatus: 'on_sale' })}

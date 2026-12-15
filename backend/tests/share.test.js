@@ -30,6 +30,20 @@ function setup(overrides = {}, { frontendOrigin = origin, ...options } = {}) {
 }
 
 describe('GET /share/movies/:id', () => {
+  it.each(['M01.jpg', 'C26-06.jpeg', 'C26-24.png'])('serves modern local OG art for %s', async file => {
+    const posterUrl = '/posters/s08-modern/' + file;
+    const { app } = setup({ posterUrl });
+    const { text } = await request(app).get(path).expect(200);
+    expect(text).toContain('property="og:image" content="' + origin + posterUrl + '"');
+    expect(text).toContain('content="summary_large_image"');
+  });
+
+  it.each(['../M01.jpg', 'M01.svg', 'M99.jpg', 'C26-06.jpg?host=other'])('rejects unlisted local art %s', async file => {
+    const { app } = setup({ posterUrl: '/posters/s08-modern/' + file });
+    const { text } = await request(app).get(path).expect(200);
+    expect(text).not.toContain('og:image');
+  });
+
   it('serves complete Vietnamese HTML with metadata, public facts and a SPA link', async () => {
     const { app, getMovieInfo } = setup();
     const response = await request(app).get(path).set('Origin', origin).expect(200)
@@ -44,7 +58,7 @@ describe('GET /share/movies/:id', () => {
       '<meta property="og:title" content="Mùa hè">',
       '<meta property="og:description" content="Một bộ phim Việt Nam.">',
       '<meta property="og:locale" content="vi_VN">',
-      '<meta property="og:site_name" content="Cinema Booking">',
+      '<meta property="og:site_name" content="CineNova">',
       `<meta property="og:url" content="${origin}${path}">`,
       `<link rel="canonical" href="${origin}${path}">`,
       '<meta name="twitter:card" content="summary_large_image">',
@@ -72,7 +86,8 @@ describe('GET /share/movies/:id', () => {
       id, title: movie.title, status: 'ended',
       release_date: new Date('2026-12-05T18:00:00Z'),
     });
-    const where = vi.fn().mockReturnValue({ first });
+    const whereNull = vi.fn().mockReturnValue({ first });
+    const where = vi.fn().mockReturnValue({ whereNull });
     const database = vi.fn().mockReturnValue({ where });
     const app = createApp({ database, proxyEnv: { FRONTEND_ORIGIN: origin } });
 
@@ -81,6 +96,7 @@ describe('GET /share/movies/:id', () => {
     expect(text).toContain('<dd>2026-12-06</dd>');
     expect(database).toHaveBeenCalledExactlyOnceWith('movies');
     expect(where).toHaveBeenCalledExactlyOnceWith({ id });
+    expect(whereNull).toHaveBeenCalledExactlyOnceWith('archived_at');
     expect(first).toHaveBeenCalledTimes(1);
   });
 

@@ -25,7 +25,7 @@ export function createVerificationCodeSender(env = process.env, createTransport 
   return async ({ email, code }) => {
     await send({
       to: email,
-      subject: 'Mã xác minh email – Cinema Booking',
+      subject: 'Mã xác minh email – CineNova',
       text: `Mã xác minh của bạn: ${code}\nMã có hiệu lực trong 15 phút. Không chia sẻ mã này.`,
     });
   };
@@ -49,7 +49,7 @@ export function createPasswordResetSender(env = process.env, createTransport = n
     const link = resetLink(env, token);
     await send({
       to: email,
-      subject: 'Đặt lại mật khẩu – Cinema Booking',
+      subject: 'Đặt lại mật khẩu – CineNova',
       text: `${link
         ? `Mở liên kết sau để đặt mật khẩu mới:\n${link}`
         : `Mã đặt lại mật khẩu của bạn:\n${token}`}\nLiên kết có hiệu lực trong 30 phút và chỉ dùng được một lần. Nếu bạn không yêu cầu, hãy bỏ qua email này; mật khẩu của bạn không thay đổi.`,
@@ -64,8 +64,8 @@ export function createAccountExistsNoticeSender(env = process.env, createTranspo
   return async ({ email }) => {
     await send({
       to: email,
-      subject: 'Email này đã có tài khoản – Cinema Booking',
-      text: 'Có người vừa đăng ký Cinema Booking bằng email này, nhưng email đã có tài khoản.\nNếu là bạn, hãy đăng nhập bằng mật khẩu hiện tại. Nếu không phải bạn, bạn có thể bỏ qua email này: tài khoản và mật khẩu của bạn không bị thay đổi.',
+      subject: 'Email này đã có tài khoản – CineNova',
+      text: 'Có người vừa đăng ký CineNova bằng email này, nhưng email đã có tài khoản.\nNếu là bạn, hãy đăng nhập bằng mật khẩu hiện tại. Nếu không phải bạn, bạn có thể bỏ qua email này: tài khoản và mật khẩu của bạn không bị thay đổi.',
     });
   };
 }

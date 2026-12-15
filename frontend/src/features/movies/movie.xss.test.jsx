@@ -50,10 +50,24 @@ describe('movie detail page treats catalogue fields as text', () => {
 
   it('does not leave a runnable javascript: or data: link for the trailer', async () => {
     for (const trailerUrl of ['javascript:window.__xss=3', 'JaVaScRiPt:window.__xss=4', 'data:text/html,<script>window.__xss=5</script>']) {
+      const { container } = renderMovie({ title: 'Trailer test', trailerUrl });
+      await screen.findAllByText('Trailer test');
+      expect(screen.queryByRole('button', { name: /Xem Trailer/i })).toBeNull();
+      expect(screen.queryByRole('link', { name: trailerUrl })).toBeNull();
+      expect(screen.queryByRole('link', { name: 'Mở trên YouTube' })).toBeNull();
+      expect(container.querySelector('iframe, a[href^="javascript:" i], a[href^="data:" i]')).toBeNull();
+      expect(window.__xss).toBeUndefined();
+      cleanup();
+    }
+  });
+
+  it('keeps noreferrer on the external link for a valid trailer', async () => {
       const user = userEvent.setup();
+      const trailerUrl = 'https://www.youtube.com/watch?v=Way9Dexny3w';
       renderMovie({ title: 'Trailer test', trailerUrl });
-      await user.click(await screen.findByRole('button', { name: /Xem Trailer Chính Thức/i }));
-      const link = await screen.findByRole('link', { name: trailerUrl });
+      await user.click(await screen.findByRole('button', { name: /Xem Trailer/i }));
+      const link = await screen.findByRole('link', { name: 'Mở trên YouTube' });
+      expect(link.getAttribute('href')).toBe(trailerUrl);
       const href = link.getAttribute('href') ?? '';
       // React 19 rewrites javascript: URLs into a throwing stub, so clicking can never run attacker code.
       expect(/^javascript:(?!throw new Error\('React has blocked a javascript: URL)/i.test(href)).toBe(false);
@@ -62,6 +76,5 @@ describe('movie detail page treats catalogue fields as text', () => {
       link.click();
       expect(window.__xss).toBeUndefined();
       cleanup();
-    }
   });
 });

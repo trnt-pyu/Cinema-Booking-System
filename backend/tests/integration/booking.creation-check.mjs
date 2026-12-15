@@ -185,6 +185,7 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
       name: `C05 combo ${tag}`,
       priceVnd: 49000,
       imageUrl: null,
+      description: null,
     },
   );
 

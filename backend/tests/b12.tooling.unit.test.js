@@ -425,6 +425,7 @@ describe('B-12 controlled schedule refresh', () => {
     const liveRooms = B12_ROOMS.map((r) => ({ id: r.id, cinema_id: r.cinema_id, name: r.name }));
     const liveRoomSeats = B12_ROOMS.map((r, idx) => ({ id: `live-seat-${idx}`, room_id: r.id }));
     let lockedRooms = false;
+    let lockedMovies = false;
 
     const makeChain = (table) => {
       const chain = {
@@ -432,6 +433,7 @@ describe('B-12 controlled schedule refresh', () => {
         whereNot() { return chain; },
         orderBy() { return chain; },
         forUpdate() { if (table === 'rooms') lockedRooms = true; return chain; },
+        forShare() { if (table === 'movies') lockedMovies = true; return chain; },
         select() {
           if (table === 'movies') return Promise.resolve(liveMovies);
           if (table === 'rooms') return Promise.resolve(liveRooms);
@@ -476,6 +478,7 @@ describe('B-12 controlled schedule refresh', () => {
       now: new Date('2026-12-14T13:00:00+07:00'),
     });
     expect(lockedRooms).toBe(true);
+    expect(lockedMovies).toBe(true);
     expect(report.skippedPast).toBeGreaterThan(0);
     expect(report.skippedInactiveOrMissingMovie).toBeGreaterThanOrEqual(1);
     expect(report.insertedShowtimes).toBeGreaterThan(0);

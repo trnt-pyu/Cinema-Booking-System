@@ -1,23 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { getHealth } from '../../lib/api.js';
 import { getMovies } from '../movies/movie.api.js';
+import { Film, CalendarDays, ArrowUpRight } from 'lucide-react';
+import { MoviePoster } from '../movies/MoviePoster.jsx';
 import { MovieCard } from '../movies/MovieCard.jsx';
 import { MovieSearchBar } from '../movies/MovieSearchBar.jsx';
 import { ErrorState } from '@/components/common/ErrorState';
+import { loadFeaturedMovie } from './home-featured.js';
 
 export function HomePage() {
   const [activeTab, setActiveTab] = useState('now_showing');
 
-  // Health check query
-  const { data: healthData, isPending: isHealthPending, isError: isHealthError } = useQuery({
-    queryKey: ['health'],
-    queryFn: getHealth,
-    retry: false,
-  });
-
-  // Movies query
   const {
     data: moviesResponse,
     isLoading: isMoviesLoading,
@@ -30,47 +24,60 @@ export function HomePage() {
   });
 
   const movies = moviesResponse?.data || [];
+  const featuredQuery = useQuery({
+    queryKey: ['home-featured'],
+    queryFn: loadFeaturedMovie,
+    refetchInterval: 30_000,
+  });
+  const featured = !featuredQuery.isError && featuredQuery.data?.lastStartsAt > Date.now()
+    ? featuredQuery.data.movie : null;
 
   return (
     <div className="space-y-10 pb-12" data-testid="home-page">
-      {/* Hero Banner Section */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white p-6 sm:p-12 shadow-xl">
-        <div className="relative z-10 max-w-2xl space-y-4">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 text-xs font-semibold uppercase tracking-wider">
-            🎬 HCMUS · Cinema Ticket Booking
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
-            Đặt Vé Xem Phim Nhanh Chóng & Dễ Dàng
-          </h1>
-          <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-            Trải nghiệm thế giới điện ảnh đỉnh cao với âm thanh sống động, màn hình sắc nét và ghế ngồi êm ái tại hệ thống rạp toàn quốc.
+      <section className="relative grid items-center gap-6 rounded-2xl bg-slate-950 px-5 py-7 text-white sm:px-8 md:grid-cols-[minmax(0,1fr)_40%] lg:px-12 lg:py-10">
+        <div className="relative z-20 min-w-0">
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-sky-300">
+            <Film aria-hidden="true" className="size-4" /> CineNova
           </p>
-
-          {/* Autocomplete Search Bar */}
-          <div className="pt-2 max-w-xl">
-            <MovieSearchBar placeholder="Tìm kiếm phim, rạp chiếu, diễn viên..." />
-          </div>
-
-          {/* Quick Stats or Highlights */}
-          <div className="flex items-center gap-6 pt-4 text-xs sm:text-sm text-slate-300">
-            <div className="flex items-center gap-2">
-              <span className="text-emerald-400 font-bold">✓</span>
-              <span>Chọn ghế trực quan</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-emerald-400 font-bold">✓</span>
-              <span>Vé điện tử QR code</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-emerald-400 font-bold">✓</span>
-              <span>Bảo mật chuẩn SOA</span>
-            </div>
+          <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">
+            Đặt Vé Xem Phim
+          </h1>
+          <p className="mt-3 max-w-md text-sm leading-6 text-slate-300 sm:text-base">
+            Chọn suất chiếu, chọn ghế và nhận vé điện tử. Thanh toán mô phỏng, không thu tiền thật.
+          </p>
+          <div className="mt-6 max-w-lg">
+            <MovieSearchBar placeholder="Tên phim, diễn viên, thể loại…" />
           </div>
         </div>
-
-        {/* Decorative Background Blob */}
-        <div className="absolute -right-20 -bottom-20 w-96 h-96 rounded-full bg-blue-600/10 blur-3xl pointer-events-none" />
-        <div className="absolute right-10 top-10 w-64 h-64 rounded-full bg-indigo-500/10 blur-2xl pointer-events-none" />
+        <div className="min-w-0 md:min-h-64">
+          {featured && (
+            <Link to={`/movies/${featured.id}#showtimes`}
+              aria-label={`Xem suất chiếu · ${featured.title}`}
+              className="group flex items-center gap-4 rounded-xl border border-white/15 bg-white/5 p-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300 md:min-h-64 md:flex-col md:justify-center lg:flex-row lg:p-5">
+              <div className="aspect-2/3 w-16 shrink-0 overflow-hidden rounded-lg md:w-24 lg:w-32 xl:w-40">
+                <MoviePoster src={featured.posterUrl} title={featured.title} priority />
+              </div>
+              <div className="min-w-0 space-y-2 md:text-center lg:text-left">
+                <p className="text-xs font-medium text-sky-300">Đang chiếu tại CineNova</p>
+                <h2 className="line-clamp-3 text-lg font-bold leading-tight wrap-anywhere xl:text-2xl">{featured.title}</h2>
+                <p className="text-xs text-slate-300">{[featured.format, featured.durationMinutes && featured.durationMinutes + ' phút'].filter(Boolean).join(' · ')}</p>
+                <span className="inline-flex items-center gap-1 text-sm font-bold group-hover:underline">
+                  Xem suất chiếu <ArrowUpRight aria-hidden="true" className="size-4" />
+                </span>
+              </div>
+            </Link>
+          )}
+          {!featured && (featuredQuery.isPending ? (
+            <p role="status" className="text-sm text-slate-300">Đang tải phim nổi bật…</p>
+          ) : featuredQuery.isError ? (
+            <div role="alert" className="space-y-2 text-sm text-slate-300">
+              <p>Không thể tải phim nổi bật.</p>
+              <button type="button" className="min-h-10 rounded-lg border border-white/40 px-3 focus-visible:outline-2 focus-visible:outline-sky-300" onClick={() => featuredQuery.refetch()}>Thử lại</button>
+            </div>
+          ) : (
+            <p className="text-sm text-slate-300">Chưa có phim nổi bật với suất chiếu đang mở bán.</p>
+          ))}
+        </div>
       </section>
 
       {/* Featured Movies Catalog Section */}
@@ -81,7 +88,7 @@ export function HomePage() {
               Phim Đang & Sắp Chiếu
             </h2>
             <p className="text-xs text-slate-500 mt-1">
-              Cập nhật lịch chiếu sớm nhất từ các phòng chiếu tiêu chuẩn, 3D và IMAX
+              Lịch chiếu mô phỏng tại CineNova · Giờ Việt Nam
             </p>
           </div>
 
@@ -92,31 +99,31 @@ export function HomePage() {
               role="tab"
               aria-selected={activeTab === 'now_showing'}
               onClick={() => setActiveTab('now_showing')}
-              className={`px-3 py-1.5 rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${activeTab === 'now_showing'
-                ? 'bg-white text-blue-600 shadow-xs'
+              className={`min-h-10 px-3 py-2 rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${activeTab === 'now_showing'
+                ? 'bg-white text-blue-800 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
-              🎬 Đang Chiếu
+              <Film aria-hidden="true" className="mr-1 inline size-4" /> Đang Chiếu
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === 'coming_soon'}
               onClick={() => setActiveTab('coming_soon')}
-              className={`px-3 py-1.5 rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${activeTab === 'coming_soon'
-                ? 'bg-white text-purple-600 shadow-xs'
+              className={`min-h-10 px-3 py-2 rounded-lg transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${activeTab === 'coming_soon'
+                ? 'bg-white text-blue-800 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
-              ✨ Sắp Chiếu
+              <CalendarDays aria-hidden="true" className="mr-1 inline size-4" /> Sắp Chiếu
             </button>
           </div>
         </div>
 
         {/* Movies Grid */}
         {isMoviesLoading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 min-[350px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
             {Array.from({ length: 4 }).map((_, idx) => (
               <div key={idx} className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 animate-pulse">
                 <div className="aspect-2/3 bg-slate-200 rounded-lg" />
@@ -132,7 +139,7 @@ export function HomePage() {
             onRetry={() => refetchMovies()}
           />
         ) : movies.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 min-[350px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
             {movies.map((movie) => (
               <MovieCard key={movie.id} movie={movie} />
             ))}
@@ -157,41 +164,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Backend Health Check & System Status */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-sm text-slate-800">Trạng thái kết nối Backend & Kiến trúc</h2>
-          <span className="text-xs font-mono text-slate-600">S-02 3-Service SOA</span>
-        </div>
-        {isHealthPending && <p className="text-xs text-slate-500">Đang kiểm tra kết nối API...</p>}
-        {isHealthError && (
-          <div className="flex items-center gap-2 text-xs text-amber-700 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
-            <span>⚠️</span>
-            <span>Chưa kết nối API Backend thật (`http://localhost:3000`). Giao diện đang tự động kích hoạt chế độ <strong>Fallback Mock Data</strong> an toàn.</span>
-          </div>
-        )}
-        {healthData && (
-          <div className="flex items-center gap-2 text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-lg border border-emerald-200">
-            <span>✅</span>
-            <span>Backend đang phản hồi trực tiếp: <strong>{healthData.status}</strong> · {healthData.phase || 'SOA Ready'}</span>
-          </div>
-        )}
-      </section>
-
-      {/* Team Roles Matrix */}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { role: 'Role A – Auth & Cinema', desc: 'Quản lý tài khoản, rạp chiếu, phòng và sơ đồ ghế', color: 'border-l-blue-500' },
-          { role: 'Role B – Movie & Showtime', desc: 'Quản lý danh mục phim, lịch chiếu, bảng giá và báo cáo', color: 'border-l-indigo-500' },
-          { role: 'Role C – Booking & Payment', desc: 'Chọn ghế thời gian thực, giữ chỗ và thanh toán VNPay/MoMo', color: 'border-l-emerald-500' },
-          { role: 'Role D – Ticket & Check-in', desc: 'Phát hành vé mã QR, soát vé khán giả và CI/CD', color: 'border-l-amber-500' },
-        ].map((item) => (
-          <div key={item.role} className={`rounded-xl border border-slate-200 border-l-4 ${item.color} bg-white p-4 shadow-xs`}>
-            <strong className="text-xs text-slate-900 block">{item.role}</strong>
-            <p className="mt-1 text-[11px] text-slate-500 leading-snug">{item.desc}</p>
-          </div>
-        ))}
-      </section>
     </div>
   );
 }

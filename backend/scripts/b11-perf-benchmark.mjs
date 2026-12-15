@@ -227,7 +227,7 @@ async function ensureBenchmarkFixtures(db) {
     movieIds: [],
   };
 
-  let movie = await db('movies').first('id');
+  let movie = await db('movies').whereNull('archived_at').first('id');
   if (!movie) {
     const id = randomUUID();
     await db('movies').insert({
@@ -267,6 +267,7 @@ async function ensureBenchmarkFixtures(db) {
   }
 
   let showtime = await db('showtimes')
+    .whereIn('movie_id', db('movies').select('id').whereNull('archived_at'))
     .where({ status: 'on_sale' })
     .where('starts_at', '>', db.raw('clock_timestamp()'))
     .first('id', 'movie_id', 'room_id');
@@ -477,7 +478,7 @@ async function main() {
       ],
       [
         'showtimes_on_sale',
-        'SELECT showtimes.*, movies.title AS movie_title, rooms.name AS room_name, cinemas.id AS cinema_id, cinemas.name AS cinema_name FROM showtimes JOIN movies ON movies.id = showtimes.movie_id JOIN rooms ON rooms.id = showtimes.room_id JOIN cinemas ON cinemas.id = rooms.cinema_id WHERE showtimes.status = ? ORDER BY showtimes.starts_at ASC, showtimes.id ASC LIMIT 20',
+        'SELECT showtimes.*, movies.title AS movie_title, rooms.name AS room_name, cinemas.id AS cinema_id, cinemas.name AS cinema_name FROM showtimes JOIN movies ON movies.id = showtimes.movie_id JOIN rooms ON rooms.id = showtimes.room_id JOIN cinemas ON cinemas.id = rooms.cinema_id WHERE movies.archived_at IS NULL AND showtimes.status = ? ORDER BY showtimes.starts_at ASC, showtimes.id ASC LIMIT 20',
         ['on_sale'],
       ],
       [
@@ -492,7 +493,7 @@ async function main() {
       ],
       [
         'seat_map_by_showtime',
-        "SELECT seats.id AS seat_id, seats.row_label, seats.seat_number, seats.seat_type, showtime_seats.id AS showtime_seat_id, prices.amount_vnd, CASE WHEN showtime_seats.status = 'sold' THEN 'sold' WHEN showtime_seats.status = 'held' AND showtime_seats.hold_expires_at > clock_timestamp() THEN 'held' ELSE 'available' END AS seat_status FROM showtimes JOIN rooms ON rooms.id = showtimes.room_id LEFT JOIN seats ON seats.room_id = showtimes.room_id LEFT JOIN showtime_seats ON showtime_seats.showtime_id = showtimes.id AND showtime_seats.seat_id = seats.id LEFT JOIN seats AS partner ON partner.id = seats.couple_pair_id AND partner.room_id = showtimes.room_id LEFT JOIN prices ON prices.showtime_id = showtimes.id AND prices.seat_type = seats.seat_type WHERE showtimes.id = ? AND showtimes.status = 'on_sale' AND showtimes.starts_at > clock_timestamp() ORDER BY seats.row_label, seats.seat_number",
+        "SELECT seats.id AS seat_id, seats.row_label, seats.seat_number, seats.seat_type, showtime_seats.id AS showtime_seat_id, prices.amount_vnd, CASE WHEN showtime_seats.status = 'sold' THEN 'sold' WHEN showtime_seats.status = 'held' AND showtime_seats.hold_expires_at > clock_timestamp() THEN 'held' ELSE 'available' END AS seat_status FROM showtimes JOIN movies ON movies.id = showtimes.movie_id JOIN rooms ON rooms.id = showtimes.room_id LEFT JOIN seats ON seats.room_id = showtimes.room_id LEFT JOIN showtime_seats ON showtime_seats.showtime_id = showtimes.id AND showtime_seats.seat_id = seats.id LEFT JOIN seats AS partner ON partner.id = seats.couple_pair_id AND partner.room_id = showtimes.room_id LEFT JOIN prices ON prices.showtime_id = showtimes.id AND prices.seat_type = seats.seat_type WHERE movies.archived_at IS NULL AND showtimes.id = ? AND showtimes.status = 'on_sale' AND showtimes.starts_at > clock_timestamp() ORDER BY seats.row_label, seats.seat_number",
         [fixtures.showtime.id],
       ],
       [

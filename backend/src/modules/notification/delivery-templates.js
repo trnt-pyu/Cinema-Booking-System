@@ -23,12 +23,17 @@ function money(value) {
   if (!Number.isSafeInteger(value) || value < 0) throw bad();
   return `${new Intl.NumberFormat('vi-VN').format(value)} VND`;
 }
+// Only pass HTML built by these renderers (all dynamic fields are escaped).
+function emailLayout(title, content) {
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head><body style="margin:0;background:#f1f5f9;color:#0f172a;font-family:Arial,sans-serif;line-height:1.6"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f1f5f9"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden"><tr><td style="background:#0f172a;color:#ffffff;padding:24px 28px"><div style="font-size:25px;font-weight:700;letter-spacing:0.5px">CineNova</div><div style="font-size:13px;color:#cbd5e1">Rạp chiếu phim · Vé điện tử</div></td></tr><tr><td style="padding:28px;overflow-wrap:anywhere"><h1 style="margin:0 0 20px;font-size:23px;line-height:1.3">${escapeHtml(title)}</h1>${content}</td></tr><tr><td style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:18px 28px;color:#475569;font-size:13px">Email tự động từ CineNova. Vui lòng giữ riêng thông tin xác thực và vé điện tử của bạn.</td></tr></table></td></tr></table></body></html>`;
+}
+
 export function renderVerification({ email, verificationCode, expiresAt, purpose = 'registration' }) {
   const to = singleEmail(email);
   if (typeof verificationCode !== 'string' || !/^\d{6}$/u.test(verificationCode) || !['registration', 'ticket-lookup'].includes(purpose)) throw bad();
   const expiry = time(expiresAt);
-  const subject = purpose === 'registration' ? 'Mã xác minh email – Cinema Booking' : 'Mã xác minh tra cứu vé – Cinema Booking';
-  return { to, subject, text: `Mã xác minh của bạn: ${verificationCode}\nHết hạn: ${expiry} (giờ Việt Nam). Không chia sẻ mã này.`, html: `<p>Mã xác minh của bạn: <strong>${escapeHtml(verificationCode)}</strong></p><p>Hết hạn: ${escapeHtml(expiry)} (giờ Việt Nam). Không chia sẻ mã này.</p>`, attachments: [] };
+  const subject = purpose === 'registration' ? 'Mã xác minh email – CineNova' : 'Mã xác minh tra cứu vé – CineNova';
+  return { to, subject, text: `Mã xác minh của bạn: ${verificationCode}\nHết hạn: ${expiry} (giờ Việt Nam). Không chia sẻ mã này.`, html: emailLayout(purpose === 'registration' ? 'Xác thực địa chỉ email' : 'Xác thực tra cứu vé', `<p>Sử dụng mã xác minh dưới đây để tiếp tục.</p><div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:20px;text-align:center"><div style="font-size:13px;color:#1e40af">Mã xác minh của bạn:</div><div style="font-size:30px;letter-spacing:5px;color:#1e3a8a"><strong>${escapeHtml(verificationCode)}</strong></div></div><p>Hết hạn: ${escapeHtml(expiry)} (giờ Việt Nam). Không chia sẻ mã này.</p>`), attachments: [] };
 }
 export async function renderTicket({ email, referenceCode, tickets }, { toPng } = {}) {
   const to = singleEmail(email), ref = label(referenceCode, 128);
@@ -50,7 +55,7 @@ export async function renderTicket({ email, referenceCode, tickets }, { toPng } 
   for (let i = 0; i < safe.length; i++) {
     const t = safe[i];
     const details = `${t.movie} – ${t.cinema} / ${t.room} – ${t.starts} (giờ Việt Nam) – Ghế ${t.seat}`;
-    let html = `<li>${escapeHtml(details)}`;
+    let html = `<li style="list-style:none;margin:0 0 16px;padding:16px;border:1px solid #cbd5e1;border-radius:8px">${escapeHtml(details)}`;
     let text = details;
     if (t.status === 'valid') {
       let content;
@@ -67,13 +72,13 @@ export async function renderTicket({ email, referenceCode, tickets }, { toPng } 
     }
     rows.push(`${html}</li>`); lines.push(text);
   }
-  return { to, subject: `Vé điện tử – ${ref}`, text: `Mã đặt chỗ: ${ref}\n${lines.join('\n\n')}`, html: `<h2>Vé điện tử</h2><p>Mã đặt chỗ: <strong>${escapeHtml(ref)}</strong></p><ul>${rows.join('')}</ul>`, attachments };
+  return { to, subject: `Vé điện tử – ${ref}`, text: `Mã đặt chỗ: ${ref}\n${lines.join('\n\n')}`, html: emailLayout('Vé điện tử', `<p>Mã đặt chỗ: <strong>${escapeHtml(ref)}</strong></p><p>Xuất trình vé hợp lệ tại rạp để soát vé.</p><ul style="padding:0">${rows.join('')}</ul>`), attachments };
 }
 // Caller must supply data only after business cancellation completes; template cannot verify DB state.
 export function renderCancellation({ email, referenceCode, movieTitle, refundAmountVnd, cancelledAt }) {
   const to = singleEmail(email), ref = label(referenceCode, 128), movie = label(movieTitle), amount = money(refundAmountVnd), date = time(cancelledAt);
   const lines = [`Mã đặt chỗ: ${ref}`, `Phim: ${movie}`, `Số tiền hoàn: ${amount}`, `Thời điểm hủy: ${date} (giờ Việt Nam)`];
-  return { to, subject: `Xác nhận hủy vé – ${ref}`, text: lines.join('\n'), html: `<h2>Xác nhận hủy vé</h2>${lines.map(x=>`<p>${escapeHtml(x)}</p>`).join('')}`, attachments: [] };
+  return { to, subject: `Xác nhận hủy vé – ${ref}`, text: lines.join('\n'), html: emailLayout('Xác nhận hủy vé', `<div style="padding:16px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px">${lines.map(x=>`<p style="margin:0 0 8px">${escapeHtml(x)}</p>`).join('')}</div>`), attachments: [] };
 }
 
 // Auth owns token generation and redemption; Notification only renders.
@@ -95,12 +100,12 @@ export function renderPasswordReset({email,resetToken,expiresAt},resetOrigin){
   if(!validResetToken(resetToken)||!resetOrigin||readResetOrigin(resetOrigin)!==resetOrigin)throw bad();
   const link=resetOrigin+'/reset-password#token='+resetToken;
   const caution='Liên kết chỉ dùng được một lần. Nếu không yêu cầu, hãy bỏ qua email này.';
-  return {to,subject:'Đặt lại mật khẩu – Cinema Booking',
+  return {to,subject:'Đặt lại mật khẩu – CineNova',
     text:'Mở liên kết sau để đặt mật khẩu mới:\n'+link+'\nHết hạn: '+expiry+' (giờ Việt Nam). '+caution,
-    html:'<p>Mở <a href="'+escapeHtml(link)+'">liên kết đặt lại mật khẩu</a>.</p><p>Hết hạn: '+escapeHtml(expiry)+' (giờ Việt Nam). '+escapeHtml(caution)+'</p>',attachments:[]};
+    html:emailLayout('Đặt lại mật khẩu','<p>Mở liên kết để tạo mật khẩu mới cho tài khoản của bạn.</p><p><a style="display:inline-block;background:#1d4ed8;color:#ffffff;border-radius:8px;padding:12px 20px;text-decoration:none;font-weight:bold" href="'+escapeHtml(link)+'">Đặt lại mật khẩu</a></p><p>Hết hạn: '+escapeHtml(expiry)+' (giờ Việt Nam). '+escapeHtml(caution)+'</p>'),attachments:[]};
 }
 export function renderAccountExists({email}){
   const to=singleEmail(email);
-  const text='Có người vừa đăng ký Cinema Booking bằng email này, nhưng email đã có tài khoản. Nếu là bạn, hãy đăng nhập bằng mật khẩu hiện tại. Nếu không phải bạn, hãy bỏ qua email này; tài khoản và mật khẩu không bị thay đổi.';
-  return {to,subject:'Email này đã có tài khoản – Cinema Booking',text,html:'<p>'+escapeHtml(text)+'</p>',attachments:[]};
+  const text='Có người vừa đăng ký CineNova bằng email này, nhưng email đã có tài khoản. Nếu là bạn, hãy đăng nhập bằng mật khẩu hiện tại. Nếu không phải bạn, hãy bỏ qua email này; tài khoản và mật khẩu không bị thay đổi.';
+  return {to,subject:'Email này đã có tài khoản – CineNova',text,html:emailLayout('Email đã được đăng ký','<p>'+escapeHtml(text)+'</p>'),attachments:[]};
 }

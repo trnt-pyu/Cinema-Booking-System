@@ -1,5 +1,7 @@
 # D13 — requirements traceability and acceptance register (#160)
 
+> **S08 · #177** Đối chiếu các yêu cầu về phân quyền, hồ sơ, catalog, đặt vé, báo cáo và dữ liệu mẫu sau D13 ở [sổ nghiệm thu #177](evidence/S-08/README.md). Kết quả D13 bên dưới chỉ áp dụng cho mốc đã ghi.
+
 Source: all six images in Project Requirements.zip, sections 1–4. Scope is D13 technical compliance, not overall course grade. Current integrated baseline: main `b63ed9a` (#161 merged). First integrated implementation `d37241d` passed actual default Compose and security regressions; contract lint/drift needed correction. `6f4b843` corrected null unions and verified 75 routes, 40 JSON body bindings, 43 runtime schemas, both Redocly lints and 1153 backend tests. The reviewed manifest is the exact generator output from CI job 151123530759. Final verification and reviewer disposition live on #169; the historical 65% table is retained below for comparison.
 
 ## Traceability by original requirement

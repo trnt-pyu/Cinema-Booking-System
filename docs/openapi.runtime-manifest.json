@@ -1,6 +1,6 @@
 {
-  "sourceSha256": "11023a46b8270c01434544b54af72740bdfc836486320c50da8779c6b2b838ac",
-  "generatedSha256": "3ef1012d16cf25c6bfe0d5d1da229cac0c5e98c5d8ea9bf0aafa65682ee37d15",
+  "sourceSha256": "55eb1a62358396d1515fc2d796e740bb22ae8927182487fe0bf8a5381241b4f5",
+  "generatedSha256": "1769438b013181737a530cc5f90921c8c97cad1b4bd9d72d00a778e1eac9e3d5",
   "runtimeSchemas": {
     "D13RuntimeNotificationVerificationRequest": {
       "type": "object",
@@ -309,6 +309,28 @@
         "token",
         "password"
       ]
+    },
+    "D13RuntimeProfilePatch": {
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[\\p{L}\\p{M}][\\p{L}\\p{M} .’'-]*$/u"
+        },
+        "phone": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^\\+?[0-9]{8,15}$"
+        }
+      },
+      "additionalProperties": false
     },
     "D13RuntimeStaffCreate": {
       "type": "object",
@@ -1481,6 +1503,11 @@
       "method": "post",
       "path": "/api/v1/auth/reset-password",
       "schema": "D13RuntimeAuthReset"
+    },
+    {
+      "method": "patch",
+      "path": "/api/v1/users/me",
+      "schema": "D13RuntimeProfilePatch"
     },
     {
       "method": "post",

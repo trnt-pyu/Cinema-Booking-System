@@ -1,5 +1,7 @@
 # Database – Kiến Trúc Dữ Liệu & Migration (S-02)
 
+> **S08 · #177** Hai migration 20261214000100 và 20261214000200 thêm users.full_name (100), users.phone (16), movies.archived_at (timestamptz), đều cho phép NULL. Không đổi khóa ngoại. Ảnh và trailer được nâng cấp riêng. Rollback schema bỏ các cột mới và mất giá trị đã điền, không tự hoàn tác dữ liệu seed. Xem [vận hành](evidence/S-08/operations.md).
+
 Tài liệu thiết kế toàn diện cơ sở dữ liệu **PostgreSQL 17** cho hệ thống Cinema Ticket Booking System, đáp ứng kiến trúc 3 dịch vụ Express (Core, Payment, Notification) và các quy chuẩn nghiệp vụ đã chốt tại mốc S-02.
 
 ---
@@ -40,6 +42,8 @@ erDiagram
     USERS ||--o{ TICKET_CHECKINS : "scanned_by"
 
     USERS {
+        string full_name
+        string phone
         uuid id PK
         string email UK
         string password_hash
@@ -101,6 +105,7 @@ erDiagram
     }
 
     MOVIES {
+        timestamptz archived_at
         uuid id PK
         string title
         int duration_minutes
