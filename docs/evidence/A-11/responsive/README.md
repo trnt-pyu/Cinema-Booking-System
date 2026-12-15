@@ -2,6 +2,8 @@
 
 Ngày chạy: 2026-12-13, lần cuối chạy `e2e-117-responsive.mjs` **nguyên bản** (không chỉnh sửa khi chạy) trên mã giao diện là `main` `b63ed9a` (đã gồm #161) cộng đúng sửa liên kết quay lại trong PR này. Từ `b63ed9a` đến `main` `7a00a8e`, `frontend/src/features/account/` không đổi (chỉ `movies/` và `admin/` đổi qua #173), nên History, Detail và dialog hủy được đo trên cùng mã; chưa chạy lại trên `7a00a8e`. Vite của worktree đó ở `localhost:5173`, Core `3010`, Payment `3011` và PostgreSQL thật; không xác nhận commit của các service. Fixture customer có sẵn; mỗi viewport dùng context mới, timezone trình duyệt UTC.
 
+**Cập nhật 2026-12-15 (rebase lên `main` `3ba43d4`):** PR #178 (S-08) đã đổi giao diện sau mốc đo. `BookingHistoryPage.jsx` có ảnh poster, tên phim và nút "Sao chép" mã đặt vé; `BookingSummary.jsx` và `normalizeBooking.js` cũng đổi. Các phép đo History ở bảng dưới được đo trước thay đổi này và **chưa chạy lại** trên `3ba43d4`; không coi bảng là kết quả của giao diện hiện tại. Sau khi rebase, `npx vitest run src/features/account` đạt 75/75 (gồm test liên kết quay lại), nhưng test đơn vị không thay thế phép đo viewport. Cần chạy lại `e2e-117-responsive.mjs` trên stack đầy đủ (Core, Payment, PostgreSQL, Vite) trước khi dùng bảng làm nghiệm thu #117.
+
 Ghi chú vận hành: bước kiểm tra trả focus sau Escape chờ tối đa 2 giây vì dialog trả focus sau hiệu ứng đóng (đọc ngay trong cùng tick thì sai ở 768 và 1280). Chạy lặp nhiều lần liên tiếp có thể gặp 429 ở đăng nhập do hạn mức đăng nhập của Core (15 phút); khi đó khởi động lại Core local rồi chạy lại.
 
 | Kiểm tra | 360×740 | 768×1024 | 1280×800 |
