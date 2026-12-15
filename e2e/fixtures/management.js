@@ -136,14 +136,8 @@ export async function changeStatus(page,id,button,status){
   // Observe the actual post-mutation list, not just the PATCH acknowledgement.
   await filter.selectOption(status);
   await expect(filter).toHaveValue(status);
-  await expect(row.getByText(new RegExp('\\('+status+'\\)
-export async function checkIn(page,code,expectedStatus){
-  await page.getByLabel('Mã vé hoặc nội dung QR').fill(code);
-  const response=await action(page,'POST','/api/v1/tickets/check-in','Xác nhận soát vé');
-  expect(response.status()).toBe(expectedStatus);
-  return response.json();
-}
-))).toBeVisible();
+  const labels={on_sale:'Đang Mở Bán (on_sale)',started:'Đang Chiếu (started)',completed:'Hoàn Tất (completed)'};
+  await expect(row.getByText(labels[status],{exact:true})).toBeVisible();
 }
 export async function checkIn(page,code,expectedStatus){
   await page.getByLabel('Mã vé hoặc nội dung QR').fill(code);
