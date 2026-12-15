@@ -11,7 +11,7 @@ permissions:
 
 # Ephemeral CI-only credentials. Never used by deployment workflows.
 env:
-  AUTH_JWT_SECRET: test-only-jwt-secret-for-role-b
+  AUTH_JWT_SECRET: ci-only-test-jwt-secret-for-role-b-minimum-32-bytes
   INTERNAL_API_KEY: ci-only-internal-api-key-not-for-production
   INTERNAL_HMAC_SECRET: ci-only-internal-hmac-secret-not-for-production
   BOOKING_ACCESS_TOKEN_SECRET: ci-only-booking-capability-secret-not-for-production
@@ -31,15 +31,18 @@ jobs:
         working-directory: backend
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.22.0'
           cache: npm
           cache-dependency-path: backend/package-lock.json
+      - name: Verify independent CODEOWNERS coverage
+        working-directory: .
+        run: node --test .github/scripts/codeowners.test.mjs
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Lint
@@ -54,11 +57,13 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm exec -- vitest run tests/refund-client.test.js 2>&1 | tee ci-logs/d12-refund-transport.log
-      - name: Unit and contract tests
+      - name: Unit, contract tests and >=60% coverage gate (B-11)
         run: |
           mkdir -p ci-logs
           set -o pipefail
-          npm run test:ci 2>&1 | tee ci-logs/backend-unit.log
+          npm run test:coverage 2>&1 | tee ci-logs/backend-unit-coverage.log
+          npm run test:d11 2>&1 | tee ci-logs/backend-d11.log
+          if [ -f coverage/coverage-summary.json ]; then cp coverage/coverage-summary.json ci-logs/coverage-summary.json; fi
       - name: D11 isolated real SMTP and mixed-case recipient smoke
         run: |
           set -euo pipefail
@@ -84,7 +89,7 @@ jobs:
           node scripts/d11-mailpit-smoke.mjs "${smtp##*:}" "${api##*:}" 2>&1 | tee ci-logs/d11-mailpit.log
       - name: Upload backend test logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: d04-backend-checks
           path: backend/ci-logs/
@@ -100,11 +105,11 @@ jobs:
         working-directory: frontend
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.22.0'
           cache: npm
@@ -121,14 +126,15 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm run test:ci 2>&1 | tee ci-logs/frontend-unit.log
-      - name: Production build
+      - name: Production build and initial JS bundle budget (<=250KB gzip, B-11)
         run: |
           mkdir -p ci-logs
           set -o pipefail
           npm run build 2>&1 | tee ci-logs/frontend-build.log
+          node scripts/check-bundle-budget.mjs --out ci-logs/bundle-budget.json 2>&1 | tee ci-logs/frontend-bundle-budget.log
       - name: Upload frontend test logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: d04-frontend-checks
           path: frontend/ci-logs/
@@ -161,11 +167,11 @@ jobs:
         working-directory: backend
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.22.0'
           cache: npm
@@ -195,9 +201,16 @@ jobs:
           mkdir -p ci-logs
           set -o pipefail
           npm run test:d11:integration 2>&1 | tee ci-logs/d11-delivery-integration.log
+      - name: B11 PostgreSQL latency and EXPLAIN ANALYZE benchmark
+        if: ${{ !cancelled() && steps.migrate.outcome == 'success' }}
+        run: |
+          mkdir -p ci-logs
+          set -o pipefail
+          npm run db:seed
+          node scripts/b11-perf-benchmark.mjs --out ci-logs/b11-perf-benchmark.json 2>&1 | tee ci-logs/b11-perf-benchmark.log
       - name: Upload PostgreSQL integration logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: d04-postgres-integration
           path: backend/ci-logs/
@@ -210,7 +223,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Validate Compose YAML and variable expansion
@@ -222,11 +235,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Setup Python
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - name: Install YAML parser
@@ -268,3 +281,58 @@ jobs:
           print('D12 OpenAPI internal authentication/error matrix: OK')
           print('OpenAPI YAML syntax and required operations: OK')
           PYCODE
+
+  b11-live-browser-qa:
+    name: B11 live-backend Lighthouse and browser QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cinema_ci
+          POSTGRES_PASSWORD: ci-ephemeral-only
+          POSTGRES_DB: cinema_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U cinema_ci -d cinema_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DATABASE_URL: postgres://cinema_ci:ci-ephemeral-only@127.0.0.1:5432/cinema_test
+      TEST_DATABASE_URL: postgres://cinema_ci:ci-ephemeral-only@127.0.0.1:5432/cinema_test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.0'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install backend and frontend dependencies
+        run: |
+          npm --prefix backend ci --no-audit --no-fund
+          npm --prefix frontend ci --no-audit --no-fund
+      - name: Build production SPA and run live-backend Lighthouse & Chrome QA
+        run: |
+          set -euo pipefail
+          mkdir -p backend/ci-logs/b11-browser-qa
+          VITE_API_BASE_URL=/api/v1 VITE_DEMO_FALLBACK=false npm --prefix frontend run build
+          npm --prefix backend run db:migrate
+          npm --prefix backend run db:seed
+          node backend/scripts/b11-live-browser-qa.mjs --out-dir backend/ci-logs/b11-browser-qa 2>&1 | tee backend/ci-logs/b11-browser-qa/b11-live-browser-qa.log
+      - name: Upload B11 live browser QA artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: b11-live-browser-qa
+          path: backend/ci-logs/b11-browser-qa/
+          if-no-files-found: ignore
+          retention-days: 7

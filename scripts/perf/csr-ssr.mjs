@@ -53,7 +53,7 @@ function parseArgs(args) {
 
 async function fetchDocument(url, read) {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await read(response);
   } catch (error) {
@@ -149,6 +149,7 @@ async function measure(browser, url, title, options) {
     try {
       const response = await page.goto(url, { waitUntil: 'commit', timeout: TIMEOUT_MS });
       if (!response?.ok()) throw new Error(`HTTP ${response?.status() ?? 'response missing'}`);
+      if (response.url() !== url) throw new Error('Unexpected navigation URL');
     } catch (error) {
       throw new Error(`Cannot open ${url}: ${error.message}`);
     }
@@ -161,14 +162,20 @@ async function measure(browser, url, title, options) {
       );
       await ready.dispose();
     } catch (error) {
-      if (error.name !== 'TimeoutError') throw error;
+      if (error.name === 'TimeoutError') {
+        throw new Error(`Movie title did not become visible within ${TIMEOUT_MS} ms at ${url}`);
+      }
+      throw error;
     }
     await delay(SETTLE_MS);
+    if (page.url() !== url) throw new Error('Unexpected navigation URL after title observation');
     const timings = await page.evaluate(() => window.__csrSsrPerf?.snapshot() ?? null);
-    return {
-      ...(timings ?? Object.fromEntries(TIMINGS.map(metric => [metric, null]))),
-      ...await readResponses(),
-    };
+    // Never publish a sample whose required observations were lost after the wait.
+    if (!Number.isFinite(timings?.titleVisibleMs) || timings.titleVisibleMs <= 0 ||
+        !Number.isFinite(timings?.ttfbMs) || timings.ttfbMs <= 0) {
+      throw new Error(`Missing or invalid required benchmark timings at ${url}`);
+    }
+    return { ...timings, ...await readResponses() };
   } finally {
     await context.close();
   }
@@ -208,6 +215,11 @@ async function benchmark(options) {
     target.htmlContainsTitle = html.includes(title) || html.includes(escapeHtml(title));
   }
 
+  // The standalone CLI must enforce the same representation gate as CI.
+  if (targets.CSR.htmlContainsTitle || !targets.SSR.htmlContainsTitle) {
+    throw new Error('Unexpected original HTML: require CSR without title and SSR with title');
+  }
+
   const modulePath = process.env.PLAYWRIGHT_CORE_PATH || process.env.PLAYWRIGHT_CORE;
   const { chromium } = await import(modulePath ? pathToFileURL(resolve(modulePath)).href : 'playwright-core')
     .catch(error => {
@@ -237,8 +249,8 @@ async function benchmark(options) {
   } finally {
     await browser.close();
   }
+  if (out) await writeFile(out, JSON.stringify({ environment, movie, title, targets }, null, 2) + '\n', { flag: 'wx' });
   printSummary(targets);
-  if (out) await writeFile(out, JSON.stringify({ environment, movie, title, targets }, null, 2) + '\n');
 }
 
 async function main(args) {

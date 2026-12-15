@@ -1,11 +1,14 @@
-import { useState, useMemo, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { useParams, Link, useNavigate, useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getMovieById, getShowtimes, getCinemas } from './movie.api.js';
 import { AgeRatingBadge, FormatBadge, MovieStatusBadge } from './MovieBadges.jsx';
 import { MoviePoster } from './MoviePoster.jsx';
 import { formatVnd, formatVietnamTime } from '../../lib/format.js';
 import { Dialog, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { extractYouTubeEmbedUrl, isDemoShowcaseVideo } from './movie-media.js';
+
+export { extractYouTubeEmbedUrl, isDemoShowcaseVideo };
 
 function getVietnamHour(iso) {
   const date = new Date(iso);
@@ -32,21 +35,23 @@ function matchesTimeSlot(startsAt, timeSlot) {
 export function MovieDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { hash, pathname, search } = useLocation();
 
   // 7 ngày tiếp theo tính từ hôm nay
   const dateOptions = useMemo(() => {
     const list = [];
-    const now = new Date();
+    // Both labels and request dates use the cinema's calendar, even across a client DST change.
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
     for (let i = 0; i < 7; i += 1) {
-      const d = new Date(now);
-      d.setDate(d.getDate() + i);
-      const iso = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
-      let label = `${d.getDate()}/${d.getMonth() + 1}`;
+      const d = new Date(today + 'T00:00:00Z');
+      d.setUTCDate(d.getUTCDate() + i);
+      const iso = d.toISOString().slice(0, 10);
+      let label = `${d.getUTCDate()}/${d.getUTCMonth() + 1}`;
       if (i === 0) label = `Hôm nay (${label})`;
       else if (i === 1) label = `Ngày mai (${label})`;
       else {
         const days = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-        label = `${days[d.getDay()]} (${label})`;
+        label = `${days[d.getUTCDay()]} (${label})`;
       }
       list.push({ date: iso, label });
     }
@@ -56,6 +61,7 @@ export function MovieDetailPage() {
   const [selectedDate, setSelectedDate] = useState(dateOptions[0].date);
   const [selectedCinemaId, setSelectedCinemaId] = useState('');
   const [selectedTimeSlot, setSelectedTimeSlot] = useState('');
+  const trailerButton = useRef(null);
   const [showTrailer, setShowTrailer] = useState(false);
   const [now, setNow] = useState(Date.now);
 
@@ -119,6 +125,17 @@ export function MovieDetailPage() {
     });
     return Object.values(groups);
   }, [showtimes]);
+
+  useEffect(() => {
+    if (movie && hash === '#showtimes') document.getElementById('showtimes')?.scrollIntoView?.();
+  }, [movie, hash]);
+
+  function closeTrailer() {
+    setShowTrailer(false);
+    if (hash === '#trailer') {
+      navigate({ pathname, search, hash: '' }, { replace: true });
+    }
+  }
 
   if (isMovieLoading) {
     return (
@@ -191,16 +208,17 @@ export function MovieDetailPage() {
             </div>
 
             {/* Quick Action under Poster */}
-            {movie.trailerUrl && (
+            {extractYouTubeEmbedUrl(movie.trailerUrl) && !isDemoShowcaseVideo(movie.trailerUrl) && (
               <button
                 type="button"
+                ref={trailerButton}
                 onClick={() => setShowTrailer(true)}
                 className="mt-4 w-full py-2.5 px-4 rounded-xl border border-rose-300 bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100 flex items-center justify-center gap-2 transition"
               >
                 <svg className="w-4 h-4 text-rose-600" fill="currentColor" viewBox="0 0 24 24">
                   <path d="M8 5v14l11-7z" />
                 </svg>
-                Xem Trailer Chính Thức
+                Xem trailer
               </button>
             )}
           </div>
@@ -272,7 +290,7 @@ export function MovieDetailPage() {
       </section>
 
       {/* Showtime Section */}
-      <section id="showtimes" className="space-y-6 pt-4" data-testid="movie-showtime-section">
+      <section id="showtimes" className="scroll-mt-20 space-y-6 pt-4" data-testid="movie-showtime-section">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
@@ -383,7 +401,12 @@ export function MovieDetailPage() {
                             setNow(currentTime);
                             return;
                           }
-                          navigate(`/booking/showtimes/${encodeURIComponent(showtime.id)}/seats`);
+                          navigate(`/booking/showtimes/${encodeURIComponent(showtime.id)}/seats`, {
+                            state: { screening: {
+                              id: showtime.id, title: movie.title, posterUrl: movie.posterUrl,
+                              cinemaName: showtime.cinemaName, roomName: showtime.roomName, startsAt: showtime.startsAt,
+                            } },
+                          });
                         }}
                         className="p-3 rounded-xl border border-slate-200 hover:border-blue-600 hover:bg-blue-50/50 transition text-left group disabled:cursor-not-allowed disabled:opacity-50"
                         data-testid={`showtime-slot-${showtime.id}`}
@@ -418,25 +441,56 @@ export function MovieDetailPage() {
         )}
       </section>
 
-      {/* Trailer Modal */}
-      <Dialog
-        open={showTrailer}
-        onClose={() => setShowTrailer(false)}
-        className="max-w-3xl bg-slate-900 border-slate-800 text-white p-4 pr-12"
-      >
-        <DialogHeader className="pb-3 border-b border-slate-800 mb-3">
-          <DialogTitle className="text-sm font-bold text-white break-words leading-snug">Trailer: {movie.title}</DialogTitle>
-          <DialogDescription className="text-xs text-slate-300">
-            Xem liên kết trailer chính thức của bộ phim.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="aspect-video w-full bg-black rounded-lg overflow-hidden flex items-center justify-center">
-          <p className="text-xs text-slate-400 text-center p-6">
-            🎬 Trình phát trailer mẫu cho <strong>{movie.title}</strong>.<br />
-            Đường dẫn liên kết: <a href={movie.trailerUrl} target="_blank" rel="noreferrer" className="text-blue-400 underline">{movie.trailerUrl}</a>
-          </p>
-        </div>
-      </Dialog>
+      {/* Trailer */}
+      {(() => {
+        const embedUrl = extractYouTubeEmbedUrl(movie.trailerUrl);
+        if (isDemoShowcaseVideo(movie.trailerUrl)) return null;
+        const modalTitle = `Trailer: ${movie.title}`;
+        return (
+          <Dialog
+            open={showTrailer || (hash === '#trailer' && Boolean(embedUrl))}
+            onClose={closeTrailer}
+            onCloseAutoFocus={(event) => {
+              if (trailerButton.current) {
+                event.preventDefault();
+                trailerButton.current.focus();
+              }
+            }}
+            className="max-w-3xl bg-slate-900 border-slate-800 text-white p-4 pr-12"
+          >
+            <DialogHeader className="pb-3 border-b border-slate-800 mb-3">
+              <DialogTitle className="text-sm font-bold text-white break-words leading-snug">{modalTitle}</DialogTitle>
+              <DialogDescription className="text-xs text-slate-300">
+                Trailer được phát qua YouTube.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="aspect-video w-full bg-black rounded-lg overflow-hidden flex items-center justify-center">
+              {embedUrl ? (
+                <iframe
+                  src={embedUrl}
+                  title={modalTitle}
+                  className="w-full h-full border-0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              ) : <p>Trailer hiện không khả dụng.</p>}
+            </div>
+            {embedUrl && (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <a href={movie.trailerUrl} target="_blank" rel="noreferrer"
+                  className="inline-flex min-h-11 items-center text-sky-300 underline underline-offset-4 focus-visible:outline-2">
+                  Mở trên YouTube
+                </a>
+                <button type="button" onClick={closeTrailer}
+                  className="min-h-11 rounded-lg bg-slate-700 px-4 font-semibold hover:bg-slate-600 focus-visible:outline-2">
+                  Đóng trailer
+                </button>
+              </div>
+            )}
+          </Dialog>
+        );
+      })()}
     </div>
   );
 }

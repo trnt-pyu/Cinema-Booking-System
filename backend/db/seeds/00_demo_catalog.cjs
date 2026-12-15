@@ -6,7 +6,7 @@ exports.seed = async function (knex) {
   const showtimeId = 'dddddddd-dddd-4ddd-dddd-dddddddddddd';
   await knex('cinemas').insert({ id: cinemaId, name: 'Rạp mẫu A', address: 'Dữ liệu mẫu' }).onConflict('id').ignore();
   await knex('rooms').insert({ id: roomId, cinema_id: cinemaId, name: 'Phòng 1' }).onConflict('id').ignore();
-  await knex('movies').insert({ id: movieId, title: 'Phim demo', duration_minutes: 100 }).onConflict('id').ignore();
+  await knex('movies').insert({ id: movieId, title: 'Phim demo', duration_minutes: 100, archived_at: knex.fn.now() }).onConflict('id').ignore();
   await knex('showtimes').insert({
     id: showtimeId, movie_id: movieId, room_id: roomId,
     starts_at: '2027-01-01T12:00:00+07:00',
@@ -22,11 +22,15 @@ exports.seed = async function (knex) {
       id: 'ffffffff-ffff-4fff-8fff-fffffffffff1',
       name: 'Combo bắp nước đơn',
       price_vnd: 79000,
+      description: '1 bắp rang và 1 nước ngọt.',
+      image_url: '/combos/8261565.jpg',
     },
     {
       id: 'ffffffff-ffff-4fff-8fff-fffffffffff2',
       name: 'Combo bắp nước đôi',
       price_vnd: 129000,
+      description: '1 bắp rang và 2 nước ngọt.',
+      image_url: '/combos/7234394.jpg',
     },
   ]).onConflict('id').ignore();
 };

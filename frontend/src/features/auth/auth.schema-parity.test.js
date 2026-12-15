@@ -36,10 +36,12 @@ it.each([
   ['register', 'embedded newline', { email, password: 'Abcd1\nefg' }, false],
   ['register', '128-character password', { email, password: password + 'a'.repeat(120) }, true],
   ['register', '129-character password', { email, password: password + 'a'.repeat(121) }, false],
-  ['verify', 'valid code', { email, code: '012345' }, true],
-  ['verify', 'short code', { email, code: '12345' }, false],
-  ['verify', 'non-numeric code', { email, code: '12345a' }, false],
-  ['verify', 'missing code', { email }, false],
+  ['verify', 'valid code', { email, password, code: '012345' }, true],
+  ['verify', 'short code', { email, password, code: '12345' }, false],
+  ['verify', 'non-numeric code', { email, password, code: '12345a' }, false],
+  ['verify', 'missing code', { email, password }, false],
+  ['verify', 'missing password', { email, code: '012345' }, false],
+  ['verify', 'weak password', { email, password: 'abcdefgh', code: '012345' }, false],
   ['createCinema', 'maximum lengths', { name: 'a'.repeat(255), address: 'b'.repeat(500) }, true],
   ['createCinema', 'overlong name', { name: 'a'.repeat(256), address }, false],
   ['createCinema', 'overlong address', { name: 'Rạp 1', address: 'b'.repeat(501) }, false],
@@ -59,8 +61,15 @@ it.each([
   ['updateRoom', 'unexpected field', { name: 'Phòng 1', extra: true }, true, false],
 ])('%s / %s', (form, _scenario, input, frontendExpected, backendExpected = frontendExpected) => {
   const [frontend, backend] = pairs[form];
-  expect(frontend.safeParse(input).success).toBe(frontendExpected);
-  expect(backend.safeParse(input).success).toBe(backendExpected);
+  const fe = frontend.safeParse(input);
+  const be = backend.safeParse(input);
+  expect(fe.success).toBe(frontendExpected);
+  expect(be.success).toBe(backendExpected);
+  // Frontend auth retains the user's email case; compare the equivalent normalized input.
+  if (fe.success && be.success) {
+    const normalized = fe.data.email ? { ...fe.data, email: fe.data.email.toLowerCase() } : fe.data;
+    expect(normalized).toEqual(be.data);
+  }
 });
 
 // IDs come from selected records, outside the editable frontend form schemas.

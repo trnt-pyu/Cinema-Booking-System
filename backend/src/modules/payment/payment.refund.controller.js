@@ -5,7 +5,7 @@ import {
 } from './payment.service.js';
 import { logModuleError } from '../../config/security-logger.js';
 
-const refundSchema = z.object({
+export const refundSchema = z.object({
   paymentId: z.uuid(),
   bookingId: z.uuid(),
   amountVnd: z.number().int().nonnegative(),

@@ -1,5 +1,7 @@
 # Architecture – Kiến Trúc Hệ Thống Cinema Booking (S-02)
 
+> **S08 · #177** Core quản lý hồ sơ cá nhân, danh mục, quyền đọc booking và số liệu báo cáo theo rạp. Portal truy vấn API theo phiên và phạm vi được cấp. Payment Simulator và Notification tiếp tục nhận yêu cầu theo hợp đồng dịch vụ hiện có. Lịch sử không liên kết khách vãng lai theo email.
+
 Hệ thống Cinema Ticket Booking System được thiết kế theo kiến trúc **Service-Oriented Architecture (SOA)** gồm **3 dịch vụ Express độc lập** kết hợp với **Single Page Application (React 19)** và cơ sở dữ liệu **PostgreSQL 17**.
 
 ---

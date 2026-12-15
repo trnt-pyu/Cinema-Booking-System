@@ -1,0 +1,42 @@
+[
+  {
+    "name": "117 history lists the real confirmed booking (no mock data)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 detail page shows movie, cinema and total from the API",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 Customer sees the cancel action on a cancellable confirmed booking",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 clicking it opens a confirmation dialog (no request yet)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 dismissing the dialog sends no cancellation request",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 a double click on confirm sends exactly one cancellation request",
+    "ok": true,
+    "detail": "[\"POST /api/v1/bookings/6ffed54e-e9de-426b-a703-4d4d79196164/cancel 503\"]"
+  },
+  {
+    "name": "117 the real 503 from Core (Payment service not running) is shown as \"Dịch vụ hủy vé tạm thời chưa sẵn sàng\" and the dialog stays open for retry",
+    "ok": true,
+    "detail": "[\"POST /api/v1/bookings/6ffed54e-e9de-426b-a703-4d4d79196164/cancel 503\"]"
+  },
+  {
+    "name": "117 no horizontal overflow at 360px",
+    "ok": true,
+    "detail": ""
+  }
+]

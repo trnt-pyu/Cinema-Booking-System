@@ -99,6 +99,7 @@ describe('C-05 booking creation', () => {
           name: 'Combo đơn',
           price_vnd: 79000,
           image_url: null,
+          description: 'Bắp và nước',
         }];
       },
     });
@@ -108,6 +109,7 @@ describe('C-05 booking creation', () => {
         name: 'Combo đơn',
         priceVnd: 79000,
         imageUrl: null,
+        description: 'Bắp và nước',
       }],
     });
   });

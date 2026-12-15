@@ -1,37 +1,45 @@
-# Automatic cross-review ownership rules (per docs/roles.md & docs/contributing.md)
-# Every rule lists >= 2 valid repo collaborators so every PR author automatically
-# receives at least 1 peer reviewer (GitHub excludes the PR author automatically).
+# First matching patterns may be overridden by a later, more specific rule.
+# GitHub uses the base branch. Draft PRs do not request code-owner review.
+# Review candidates are the two peers of each module lead. Shared files list all three.
 
-# Catch-all default rule — guarantees no PR is ever left without a reviewer
-*                                                   @trnt-pyu @ntnghia1612
+# Shared and integration
+*                                            @thandan1241 @ntnghia1612 @trnt-pyu
+/.github/                                    @thandan1241 @ntnghia1612 @trnt-pyu
+/docs/                                       @thandan1241 @ntnghia1612 @trnt-pyu
+/shared/                                     @thandan1241 @ntnghia1612 @trnt-pyu
+/backend/src/app.js                          @thandan1241 @ntnghia1612 @trnt-pyu
+/backend/db/migrations/                      @thandan1241 @ntnghia1612 @trnt-pyu
+/frontend/src/app/router.jsx                 @thandan1241 @ntnghia1612 @trnt-pyu
+/docker-compose.yml                          @thandan1241 @ntnghia1612 @trnt-pyu
 
-# Shared integration files — require cross-role review
-/backend/src/app.js                                 @trnt-pyu @thandan1241
-/frontend/src/app/router.jsx                        @ntnghia1612 @trnt-pyu
-/frontend/src/styles/globals.css                    @thandan1241 @ntnghia1612
-/backend/db/migrations/                             @trnt-pyu @ntnghia1612
-/docs/                                              @ntnghia1612 @trnt-pyu
-/docker-compose.yml                                 @trnt-pyu @ntnghia1612
+# A · Auth, cinema and shared UI
+/backend/src/modules/auth/                   @ntnghia1612 @trnt-pyu
+/backend/src/modules/user/                   @ntnghia1612 @trnt-pyu
+/backend/src/modules/cinema/                 @ntnghia1612 @trnt-pyu
+/frontend/src/components/                    @ntnghia1612 @trnt-pyu
+/frontend/src/styles/globals.css             @ntnghia1612 @trnt-pyu
+/frontend/src/features/auth/                 @ntnghia1612 @trnt-pyu
+/frontend/src/features/cinema/               @ntnghia1612 @trnt-pyu
 
-# Module-level cross-reviewers (assign peers from dependent roles)
-/backend/src/modules/auth/                          @ntnghia1612 @trnt-pyu
-/backend/src/modules/user/                          @ntnghia1612 @trnt-pyu
-/backend/src/modules/cinema/                        @ntnghia1612 @ciroz217
-/backend/src/modules/movie/                         @trnt-pyu @thandan1241
-/backend/src/modules/showtime/                      @trnt-pyu @ciroz217
-/backend/src/modules/report/                        @trnt-pyu @ciroz217
-/backend/src/modules/booking/                       @trnt-pyu @ntnghia1612
-/backend/src/modules/ticket/                        @ciroz217 @ntnghia1612
-/backend/src/modules/notification/                  @ntnghia1612 @thandan1241
+# B · Catalog, showtimes, pricing and reports
+/backend/src/modules/movie/                  @thandan1241 @trnt-pyu
+/backend/src/modules/showtime/               @thandan1241 @trnt-pyu
+/backend/src/modules/report/                 @thandan1241 @trnt-pyu
+/backend/src/modules/share/                  @thandan1241 @trnt-pyu
+/frontend/src/features/movies/               @thandan1241 @trnt-pyu
+/frontend/src/features/home/                 @thandan1241 @trnt-pyu
+/frontend/src/features/admin/                @thandan1241 @trnt-pyu
+/frontend/src/layouts/                       @thandan1241 @trnt-pyu
 
-/frontend/src/components/                           @ntnghia1612 @trnt-pyu
-/frontend/src/features/auth/                        @ntnghia1612 @trnt-pyu
-/frontend/src/features/cinema/                      @ntnghia1612 @ciroz217
-/frontend/src/features/movies/                      @trnt-pyu @ciroz217
-/frontend/src/features/admin/                       @trnt-pyu @thandan1241
-/frontend/src/features/booking/                     @ntnghia1612 @trnt-pyu
-/frontend/src/features/tickets/                     @ciroz217 @ntnghia1612
-/frontend/src/layouts/                              @thandan1241 @trnt-pyu
-
-# GitHub workflows & templates
-/.github/                                           @trnt-pyu @ntnghia1612
+# D · Booking, payment, ticket delivery, check-in and operations
+/backend/src/modules/booking/                @thandan1241 @ntnghia1612
+/backend/src/modules/payment/                @thandan1241 @ntnghia1612
+/backend/src/modules/product/                @thandan1241 @ntnghia1612
+/backend/src/modules/ticket/                 @thandan1241 @ntnghia1612
+/backend/src/modules/notification/           @thandan1241 @ntnghia1612
+/frontend/src/features/booking/              @thandan1241 @ntnghia1612
+/frontend/src/features/payment/              @thandan1241 @ntnghia1612
+/frontend/src/features/account/              @thandan1241 @ntnghia1612
+/frontend/src/features/tickets/              @thandan1241 @ntnghia1612
+/frontend/src/features/checkin/              @thandan1241 @ntnghia1612
+/deploy/                                     @thandan1241 @ntnghia1612

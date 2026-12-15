@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
+import { assertHttpResponse } from '../../scripts/d13-openapi-check.mjs';
 import { createApp } from '../../src/app.js';
 import { signTestToken, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
@@ -184,6 +185,7 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
       name: `C05 combo ${tag}`,
       priceVnd: 49000,
       imageUrl: null,
+      description: null,
     },
   );
 
@@ -221,7 +223,7 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
     ...guestPayload,
     showtimeId: randomUUID(),
   });
-  assert.equal(missingShowtime.status, 404);
+  assertHttpResponse('/api/v1/bookings','post',404,missingShowtime);
   assert.equal(missingShowtime.body.error.code, 'SHOWTIME_NOT_FOUND');
 
   const missingSeat = await attempt({
@@ -319,7 +321,7 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
         phone: '0901234567',
       },
     });
-  assert.equal(guest.status, 201);
+  assertHttpResponse('/api/v1/bookings','post',201,guest);
   assert.equal(guest.body.data.totalAmountVnd, 183000);
   assert.equal(guest.body.data.seatCount, 1);
   assert.equal(typeof guest.body.data.guestCheckoutToken, 'string');
@@ -363,7 +365,7 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
         phone: '0901234567',
       },
     });
-  assert.equal(replayConflict.status, 409);
+  assertHttpResponse('/api/v1/bookings','post',409,replayConflict);
   assert.equal(replayConflict.body.error.code, 'IDEMPOTENCY_CONFLICT');
   await db('showtimes').where({ id: showtime.id }).update({ status: 'on_sale' });
 
@@ -443,7 +445,7 @@ test('C-05: product catalog, guest/customer booking and server-calculated snapsh
       seatIds: [seats[1]],
       combos: [{ productId: product.id.toUpperCase(), quantity: 2 }],
     });
-  assert.equal(customerBookingResponse.status, 201);
+  assertHttpResponse('/api/v1/bookings','post',201,customerBookingResponse);
   assert.equal(customerBookingResponse.body.data.totalAmountVnd, 223000);
   assert.equal(customerBookingResponse.body.data.guestCheckoutToken, null);
   assert.notEqual(

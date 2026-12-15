@@ -1,5 +1,7 @@
 # Testing Strategy & Test Plan (S-02)
 
+> **S08 · #177** Xem [ma trận S08](evidence/S-08/README.md). Tách PostgreSQL cinema_test và Compose QA khỏi dữ liệu người dùng. B11 thực hiện CDP và Lighthouse. D10 sở hữu Playwright tích hợp, năm luồng nghiệp vụ và triển khai.
+
 Tài liệu quy chuẩn kế hoạch kiểm thử phần mềm cho hệ thống **Cinema Ticket Booking System** theo kiến trúc 3 dịch vụ Express và cơ sở dữ liệu PostgreSQL 17.
 
 ---
@@ -68,7 +70,98 @@ Kịch bản bao gồm thanh toán thành công/thất bại, hold hết hạn, 
   - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Nhận `200 OK`, Core Service gọi `payment-service` hoàn tiền 100%, ghế được giải phóng về `available`.
 - **Kịch bản 2 (Trước giờ chiếu $< 120$ phút):**
   - Tạo booking `confirmed` cho suất chiếu bắt đầu sau 60 phút (`starts_at - now = 60 phút`).
-  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Hệ thống từ chối với mã lỗi `422 Unprocessable` (`CANCELLATION_WINDOW_EXPIRED`), vé và ghế giữ nguyên.
+  - Gửi yêu cầu `POST /api/v1/bookings/:id/cancel` $\rightarrow$ Hệ thống từ chối với mã lỗi `422 Unprocessable` (`CANCELLATION_TOO_CLOSE`), vé và ghế giữ nguyên.
+
+### 2.4.1. C-10 — Cancellation/Refund Regression và Evidence
+
+Thiết lập `TEST_DATABASE_URL` trỏ đúng database cô lập `cinema_test`, migrate trước khi chạy:
+
+```powershell
+$env:TEST_DATABASE_URL = "<connection-to-isolated-cinema_test>"
+$env:DATABASE_URL = $env:TEST_DATABASE_URL
+cd backend
+npm run db:migrate
+npm run test:integration
+```
+
+Các case C-10 được đặt trong
+`backend/tests/integration/booking.cancellation-check.mjs`:
+
+- Customer đúng/chệch quyền sở hữu; Guest OTP sai, hợp lệ và durable consume.
+- Mốc hủy chính xác theo policy 120 phút; Ticket đã check-in bị từ chối.
+- Request lặp không gọi refund lần hai; ghế/ticket/booking nhất quán.
+- Lost response giữ `refund_pending`; definitive `REFUND_FAILED` giữ Booking/Ticket usable.
+- Concurrent cancellation/check-in chỉ cho một luồng thắng.
+- `payment.reconciliation-runner.test.js` xác nhận shutdown dừng timer, chờ reconciliation đang chạy và chỉ đóng database sau khi HTTP/reconciliation drain xong.
+
+Smoke public API qua Core, Payment, Notification và Mailpit dùng project Compose
+cô lập theo #146. Seed/cleanup fixture bằng owner của database thử nghiệm, không
+nới quyền runtime. Với Compose và Notification overlay đã khởi động, chạy:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.notification.yml exec -T -e C10_QA_ONLY=1 backend node scripts/c10-compose-smoke.mjs
+```
+
+Chạy riêng với `C10_PAYMENT_OWNERSHIP_ENABLED=true` cho cả Core và Payment,
+và với `false` nếu kiểm tra legacy. Owned giữ pending khi thiếu confirmation
+hoặc có refund chưa có terminal proof; không suy ra 422. Xóa project/volumes
+thử nghiệm sau khi kiểm tra; receipt Notification nằm ở database riêng.
+Smoke này không thay thế restricted-role hoặc joint shutdown/restart acceptance trên Compose.
+
+Joint graceful shutdown và restart acceptance cần một Compose project mới, dùng
+`C10_PAYMENT_OWNERSHIP_ENABLED=true`, D12 signing keys, Notification DB và Mailpit
+riêng. Project name bắt buộc theo dạng `c10-drain-<8 hex>`; env file chứa credentials
+phải nằm ngoài Git. Script khóa Payment advisory lock và Notification receipts,
+xác nhận refund recovery, cancellation notification và hai Ticket delivery request
+đang thực sự chờ, gửi SIGTERM cho Core, kiểm tra drain trước grace period 45 giây,
+sau đó restart và xác nhận intent durable được recover. Đây là smoke một lần trên
+project mới; script chỉ xóa Mailpit mailbox của project QA được chỉ định.
+
+Kết quả local/manual trước đó tại project cô lập `c10-drain-f03efb52` được chạy trên
+working tree `af718a8` với harness trong diff `d4236d5`; mốc này ghi pre-stop Core
+exit `0` trong `1191ms`, joint graceful shutdown exit `0` trong `695ms`, restart
+state trước recovery có outbox `processing`, và restart state sau recovery hoàn tất.
+
+Kết quả fresh rerun tại project cô lập `c10-drain-2956a495` được chạy đúng HEAD
+`bdf759e6c4fe9ac3252eb5a088851ed0fece4b8c` đã thêm snapshot ngay sau joint exit `0`
+và trước `startCore()`: intent `completed`, outbox `completed`, reservation `refunded`,
+notification `sent`, `3` notification receipts, `1` cancellation mail, và `1` Ticket
+mail cho guest cùng `1` cho customer. Joint stop `747ms`; pre-stop `427ms`; stopped
+restart `315ms`. Đây là bằng chứng tách rõ drain khỏi recovery sau restart.
+Đây là số đếm của lần chạy được báo cáo, không phải bảo đảm rằng harness yêu cầu
+cả hai Ticket mail phải hiện diện; assertions chỉ chặn mail trùng. Tổng receipt
+không phân biệt loại sự kiện.
+Hạ project và volume sau khi chạy.
+
+```bash
+docker compose --project-name "$C10_COMPOSE_PROJECT" --env-file "$C10_COMPOSE_ENV_FILE" \
+  -f docker-compose.yml -f docker-compose.notification.yml \
+  up -d --build backend payment-service notification-service notification-db mailpit
+C10_QA_ONLY=1 C10_COMPOSE_PROJECT="$C10_COMPOSE_PROJECT" \
+  C10_COMPOSE_ENV_FILE="$C10_COMPOSE_ENV_FILE" \
+  node backend/scripts/c10-compose-drain-check.mjs
+docker compose --project-name "$C10_COMPOSE_PROJECT" --env-file "$C10_COMPOSE_ENV_FILE" \
+  -f docker-compose.yml -f docker-compose.notification.yml down -v
+```
+
+Nghiệm thu này không loại bỏ restricted-role deployment blocker. `C10_PAYMENT_ROW_LOCK`
+vẫn được giữ ở chế độ fail-closed. Việc gỡ blocker thuộc cutover/role configuration
+được owner runtime phê duyệt; không cấp quyền truy cập Payment cho Core để bỏ negative SQL.
+
+Kiểm tra nhanh không cần database:
+
+```powershell
+cd backend
+npx vitest run tests/booking.cancellation.test.js tests/booking.cancellation.routes.test.js tests/openapi.contract.test.js tests/payment.reconciliation-runner.test.js
+
+cd ../frontend
+npx vitest run src/features/booking/booking.api.test.js src/features/tickets/ticket.api.test.js src/layouts/layouts.test.js
+```
+
+Kết quả lịch sử của phiên triển khai trước: backend full Vitest **459/459 PASS**,
+frontend full Vitest **294/294 PASS**, frontend production build **PASS**. PostgreSQL integration và Playwright/Mailpit
+chưa được chạy vì Docker daemon không khả dụng trong môi trường validation; không
+được suy ra PASS cho các hạng mục này từ unit test.
 
 ### 2.5. Kiểm Thử Xung Đột Lịch Chiếu Phòng (Showtime Overlap Conflict)
 
@@ -371,7 +464,7 @@ Kết quả chạy local trên candidate sau merge, liên kết CI lịch sử v
 | GET `/reports/*` | — | — | — | ✓* | ✓ |
 | Check-in, eligible showtimes, attendees | — | — | ✓* | ✓* | — |
 
-Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_ORIGIN`. GET `/showtimes/:id/seats` (C-03) là endpoint công khai như catalog. Booking (`/bookings`, C-04) chưa merge vào `main` nên không nằm trong ma trận.
+Login, refresh và logout còn yêu cầu `Origin` khớp chính xác `FRONTEND_ORIGIN`. GET `/showtimes/:id/seats` (C-03) là endpoint công khai như catalog. Booking (`/bookings`, C-04) chưa merge vào `main` nên không nằm trong ma trận.
 
 ### 8.2. Trường hợp IDOR và leo thang quyền
 
@@ -412,8 +505,9 @@ Login, refresh và logout còn yêu cầu `Origin`/`Referer` khớp `FRONTEND_OR
 ### 8.5. Rủi ro còn lại
 
 - Chưa có rate limit cho login/register/verify-email trên nhánh này; PR `#98` đang bổ sung rate limit login.
-- Mật khẩu trên 128 ký tự đã đăng ký trước khi thêm giới hạn sẽ không đăng nhập được; chưa có chức năng đặt lại mật khẩu.
-- Đăng ký email đã tồn tại trả `409`, cho phép dò email đã đăng ký.
+- Mật khẩu trên 128 ký tự đã đăng ký trước khi thêm giới hạn sẽ không đăng nhập được; người dùng đó dùng chức năng đặt lại mật khẩu (#109) để đặt mật khẩu mới.
+- Đặt lại mật khẩu (#109): email gửi nền không thử lại và không có hàng đợi; chưa gửi email xác nhận sau khi đổi; chưa chạy với SMTP thật.
+- Đăng ký không còn lộ email đã tồn tại (#110): luôn trả `202` cùng nội dung. Còn lại: thời gian phản hồi giữa email mới và email đã có chưa được đo; đăng ký lại email chưa xác thực thay mật khẩu và vô hiệu mã cũ (tối đa 3 mã mỗi 15 phút mỗi email), còn tài khoản `staff`, `manager`, `admin` chưa xác thực không bị đổi qua đăng ký công khai.
 - Access token chỉ bị thu hồi khi đổi role; logout không vô hiệu hóa access token đang còn hạn (tối đa 15 phút).
 - Kiểm tra stored XSS chỉ bao phủ tên/địa chỉ rạp; đây không phải penetration test.
 - Chưa kiểm chứng trên môi trường staging; Booking/Payment chưa được tích hợp.
@@ -451,6 +545,16 @@ The V4 local-verification gate above is complete on merge commit `595a63980beaf9
 
 Kết quả (local, trên `main` `4571037`, ngày 2026-12-05): frontend lint đạt; `npx vitest run` 170/170 (thêm 16 test, trước là 154); `npm run build` thành công. Kiểm tra độ nhạy: đổi tên tham số `cinemaId` của liên kết hoặc bỏ việc về trang 1 khi tìm kiếm thì test tương ứng fail, đã khôi phục. Chạy với backend và PostgreSQL 17 thật (14 rạp, 2 trang) bằng Chrome headless: 29/31 kiểm tra đạt ở lần chạy đầu. Một kiểm tra lỗi do script đếm trước khi danh sách tải xong (kiểm tra lại đúng cách: đạt, 9 thẻ). Một kiểm tra lỗi thật nằm ngoài A-10: ô lọc "Cụm rạp" ở `/movies` chỉ có 10 rạp đầu, nên rạp từ thứ 11 trở đi hiển thị "Tất cả rạp" (code của Role B, issue follow-up #115). Chi tiết, ảnh 360/768/1280 và giới hạn: [docs/evidence/A-10](evidence/A-10/README.md).
 
+## A-09 registration review (#110)
+
+Unverified re-register REPLACES password, older codes invalidated. The password change, invalidation, and new code are in one transaction. Verification takes the same user-row lock before reading codes. Verified accounts receive an account-exists notice and retain their credentials. An Admin creating Staff still receives a conflict for an existing account.
+
+The same password hashing (bcrypt since #158) runs before the public registration paths diverge. Database queries, lock contention, and SMTP delivery still vary by path. End-to-end timing was not measured. The recipient budget counts committed verification code issuances, including the initial registration, and allows up to three per email per rolling 15 minutes alongside D-09's per-IP limit. At the recipient limit the API returns its usual 202 without issuing a code or changing the password.
+
+Run `npm run lint && npx vitest run` from `backend`. Unit coverage exercises the recipient limit, password replacement, token invalidation, and HTTP 202 on SMTP failure with no committed state changes (503 remains only when SMTP is not configured, or for an Admin creating Staff). Against a migrated PostgreSQL `cinema_test`, run `node --test tests/integration/auth.db-check.mjs tests/integration/auth.rollback-check.mjs` with `TEST_DATABASE_URL` set. The integration check rejects the old code, verifies with the latest code, rejects the original password after verification, and confirms a verified account remains unchanged. `auth.rollback-check.mjs` also compares one SMTP outage across new, unverified, verified, quota-exhausted and Admin-created Staff accounts: all answer the same 202, the new account is rolled back and the others keep their password hash and token rows.
+
+Role isolation: public `register` only replaces credentials of an unverified `customer`. For an unverified `staff`, `manager` or `admin` account created by an Admin, it changes no password or code, sends no email and still answers 202. Unit tests cover all three roles; `auth.db-check.mjs` covers them on PostgreSQL, plus the three-codes-per-15-minutes limit against real SQL (both call the service directly, because five HTTP registers from one IP reach D-09's rate limit).
+
 ### A-12 — Trang chia sẻ phim (SSR)
 
 - Mở URL trực tiếp, tải lại, gửi HEAD và kiểm tra trang HTML tiếng Việt, thẻ Open Graph/Twitter, canonical, áp phích, thông tin công khai và liên kết đặt vé khi tắt JavaScript.
@@ -476,9 +580,9 @@ Kết quả (local, Role A tự chạy, ngày 2026-12-06, trên `main` `b0d033c`
 
 `backend/tests/openapi.contract.test.js` đọc mọi operation `/api/v1/*` trong `docs/openapi.yaml` (trừ `/api/v1/payments/*` của Payment Service và `/internal/v1/*`) rồi gọi vào ứng dụng thật bằng `supertest`. Operation nào rơi vào handler 404 "Không tìm thấy endpoint." (không có route hoặc sai method) thì test đỏ. Có một test đối chứng chứng minh cách dò phân biệt được route không tồn tại.
 
-Kết quả (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 test đạt; backend 314/314, lint sạch. Kiểm tra độ nhạy: đổi tên một đường dẫn trong OpenAPI thì test đỏ và nêu đúng `GET/POST /api/v1/cinemaz`. Khi viết test, nó phát hiện 3 operation có trong OpenAPI nhưng chưa có route. Sau khi C-08 (PR #129) merge, hai operation `GET /bookings/me` và `GET /bookings/{referenceCode}` đã có route và bị xóa khỏi `KNOWN_GAPS` (đúng cơ chế tự báo của test). Còn **1 operation chưa có route** (ghi trong `KNOWN_GAPS`, kèm lý do): `POST /bookings/{id}/cancel` (C-10, #120). Một mục trong danh sách mà bắt đầu hoạt động sẽ làm test đỏ để phải xóa khỏi danh sách.
+Kết quả lịch sử (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 test đạt; backend 314/314, lint sạch. Kiểm tra độ nhạy: đổi tên một đường dẫn trong OpenAPI thì test đỏ và nêu đúng `GET/POST /api/v1/cinemaz`. Sau khi C-08 và C-10 được triển khai, `KNOWN_GAPS` hiện rỗng; test yêu cầu route hủy booking hiện diện.
 
-**Không kiểm tra:** schema request/response, mã trạng thái, tham số, và chiều ngược lại (route có trong code nhưng thiếu trong OpenAPI). Chỉ kiểm tra Core Service; Payment Service và `/internal/v1` chưa được kiểm tra.
+Test C-10 cũng xác nhận hai endpoint Payment reservation/refund có trong OpenAPI và yêu cầu xác thực. Kiểm tra này không xác minh toàn bộ schema request/response, tham số hoặc mọi route thiếu trong OpenAPI; các bộ regression Payment riêng kiểm tra hành vi chi tiết.
 
 ### A-11 / #111 — Khôi phục phiên
 
@@ -491,6 +595,37 @@ Kết quả (local, Role A tự chạy, 2026-12-06, trên `main` `b0d033c`): 4 t
 - Trang được bảo vệ hiển thị trạng thái chờ khi khôi phục. Nếu phiên hợp lệ, URL vẫn giữ nguyên. Nếu trở về Guest, trang đăng nhập nhận đường dẫn ban đầu qua `state.from`.
 
 Kết quả (local, ngày 2026-12-06): trên `main` `b0d033c` cộng mã khôi phục phiên, frontend lint đạt; `npx vitest run` 181/181 (thêm 11 test, trước là 170); `npm run build` thành công. Chạy với backend và PostgreSQL 17 thật bằng Chrome headless (trên `main` `92900f6` cộng mã khôi phục phiên, chưa chạy lại sau khi cập nhật `main`): 20/20 kiểm tra đạt, gồm reload giữ phiên với đúng một lần refresh, cookie hết hạn về Guest không lặp request, hai tab reload cùng lúc không làm hỏng chuỗi xoay vòng, và không có token trong `sessionStorage`/`localStorage`. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/session-recovery](evidence/A-11/session-recovery/README.md).
+
+## Thông báo "tài khoản đã tồn tại" (#110, P2)
+
+Email thông báo cho tài khoản đã xác thực được gửi **sau khi** transaction nhả khoá dòng `users`, nên độ trễ SMTP không giữ khoá. Mỗi người nhận nhận tối đa 3 thông báo trong 15 phút (cùng mức với mã xác thực); các lần đăng ký sau vẫn nhận cùng phản hồi `accepted`. Bộ đếm nằm trong bộ nhớ của tiến trình, nên mất khi khởi động lại và không chia sẻ giữa nhiều instance. Email chứa mã OTP vẫn gửi trong transaction để lỗi SMTP rollback toàn bộ (Role D xác nhận). Test: `auth.service.test.js` (thứ tự nhả khoá và giới hạn theo người nhận; bỏ giới hạn thì 1 test đỏ).
+
+## Xác thực email sau khi đăng ký lại
+
+Trước đây, người khác có thể đăng ký lại email khách hàng chưa xác thực bằng mật khẩu của họ. Khi chủ email nhập mã mới, tài khoản được kích hoạt với mật khẩu của người đăng ký lại.
+
+Bài kiểm thử PostgreSQL trong `backend/tests/integration/auth.db-check.mjs` tái hiện hai lần đăng ký và kiểm tra `verify-email` yêu cầu cả mã và mật khẩu đang lưu. Mật khẩu không khớp trả cùng `400 INVALID_CODE` như mã sai và giữ mã chưa dùng. Chủ email có thể đăng ký lại bằng mật khẩu của mình, xác thực bằng mã mới và đăng nhập. Mật khẩu do người khác đặt bị từ chối sau khi khôi phục.
+
+## A-09 password reset review (#109)
+
+Forgot-password locks the user row by ID before reading the cooldown or issuing a token. Issuance inserts the new token, and successful SMTP delivery invalidates older links in a separate transaction. Redemption looks up the token's owner without a row lock, locks the user, then locks and revalidates the token. The same order applies when requests to issue and redeem overlap.
+
+Run `npm run lint && npx vitest run` from `backend`. The unit tests check the query and lock order. With `TEST_DATABASE_URL` set to a migrated PostgreSQL `cinema_test`, run `node --test tests/integration/auth.reset-check.mjs`. The test raises the forgot-password IP budget in its fixture so ten parallel HTTP requests reach the cooldown logic. All ten should receive the generic 202 response, with exactly one email and one valid unused token. Concurrent redemption still permits just one successful reset and verifies that existing sessions are revoked.
+
+**Hạn mức và gửi liên kết đặt lại mật khẩu.** Mỗi tài khoản có tối đa 3 lượt gửi trong 60 phút, cách nhau ít nhất 60 giây. Nếu gửi thất bại, hệ thống giữ dòng token và đánh dấu `used: true`. Lượt gửi đó vẫn tính vào cả hai giới hạn. SMTP chạy sau khi transaction kết thúc, với timeout kết nối, lời chào và socket. Liên kết trước vẫn dùng được khi lượt gửi mới đang chờ hoặc thất bại. Khi gửi thành công, các liên kết cũ hơn hết hiệu lực. Khi đổi mật khẩu, mọi liên kết hiện có đều hết hiệu lực, kể cả lượt gửi đang chờ. Unit test và `auth.reset-check.mjs` kiểm tra cả hai giới hạn sau các lượt gửi lỗi liên tiếp, đổi mật khẩu bằng liên kết trước, hai lượt gửi chồng nhau cùng thất bại, đổi mật khẩu khi đang gửi và không kích hoạt lại token đã dùng. Nếu tiến trình khởi động lại trước khi ghi nhận kết quả gửi, cả hai liên kết có thể còn hiệu lực đến khi hết hạn hoặc có một lần đổi mật khẩu. Hàng đợi bền vững thuộc D-11.
+
+### A-11 — Tài khoản và lịch sử đặt vé
+
+- Mở danh sách và chi tiết qua các tuyến tài khoản. Kiểm tra khách chưa đăng nhập được chuyển đến trang đăng nhập và giữ đường dẫn ban đầu, admin/staff bị từ chối, và chỉ khách hàng thấy liên kết trên điều hướng và hồ sơ.
+- Kiểm tra Bearer token, credentials, mã đặt vé được mã hóa trong đường dẫn, tham số lọc và phân trang. Kiểm tra dữ liệu đầy đủ, tối thiểu, lồng nhau và sai kiểu.
+- Lọc theo trạng thái, kiểm tra việc quay về trang đầu và phân trang đến hai đầu danh sách. Mở chi tiết rồi quay lại để kiểm tra bộ lọc và trang được giữ.
+- Kiểm tra trạng thái tải, lỗi và thử lại, danh sách trống có hoặc không có bộ lọc, và tham số trang không hợp lệ. Dùng Tab để đến bộ lọc, liên kết chi tiết và các nút phân trang. Kiểm tra chuỗi HTML hiển thị nguyên dạng và chuỗi dài xuống dòng tại 360 px.
+- Kiểm tra trạng thái xác nhận, chờ thanh toán, hoàn tiền và trạng thái lạ. Kiểm tra lỗi 401 có liên kết đăng nhập, lỗi 403/404 có cùng thông báo, và lỗi khác có thể thử lại. Mục vé điện tử hiển thị “Chưa khả dụng”, không có QR hay thông tin xác thực vé. Không có thao tác hủy.
+- Kiểm tra localStorage và sessionStorage sau khi tải danh sách, chi tiết và khi lỗi. Kiểm tra cache của hai khách hàng dùng chung QueryClient. Đổi tạm kiểu hiển thị của đơn chờ thanh toán thành kiểu thành công để kiểm tra độ nhạy, sau đó khôi phục.
+
+Kết quả (local, Role A tự chạy, 2026-12-08, trên `main` `52cf695`): frontend lint đạt; `npx vitest run` 340 test, build thành công. Khi máy tải nặng, 1 đến 2 ca lazy-route trong `router.integration.test.jsx` đôi khi hết thời gian chờ (có sẵn trên các nhánh khác, không riêng PR này); chạy riêng file đó đạt 15/15 hai lần liên tiếp, lần chạy đầy đủ sạch gần nhất của bộ test cũ (trước khi thêm test 401/400) là 338/338; `npm run build` thành công. Hợp đồng dữ liệu được kiểm tra bằng `BookingService.serializeBooking` thật của backend rồi đưa qua `normalizeBooking`: mọi trường hiển thị (mã đặt vé, trạng thái, tổng tiền, số ghế, phim, rạp, phòng, giờ chiếu, ghế, combo, thanh toán) đều đọc đúng. Lưu ý: API không trả `holdExpiresAt`, nên đơn chờ thanh toán không hiện hạn giữ chỗ.
+
+Kết quả trên Chrome thật (2026-12-06, chạy khi backend C-08 chưa có, **chưa chạy lại** với API thật): 17/17 kiểm tra đạt với đăng nhập, khôi phục phiên và route guard thật nhưng dữ liệu đặt vé giả ở tầng trình duyệt. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/account](evidence/A-11/account/README.md).
 ---
 
 ### B-10 — Quản trị Catalog Combo, Booking UI, Reports & TimeSlot (Issue #119)
@@ -498,6 +633,154 @@ Kết quả (local, ngày 2026-12-06): trên `main` `b0d033c` cộng mã khôi p
 - **Backend Combo CRUD & Snapshot (`tests/product.admin.test.js`):** kiểm tra phân quyền `admin`-only (`401`/`403`), validate input (`400`), `Cache-Control: no-store`, chặn xóa combo đã có trong `booking_items` (`409 RESOURCE_IN_USE`), và `GET /api/v1/products` chỉ trả combo đang `is_active = true` đúng 4 trường contract C-05.
 - **Movie `timeSlot` & FK Guard (`tests/movie.test.js`):** kiểm tra `timeSlot` (`morning`/`afternoon`/`evening` theo `Asia/Ho_Chi_Minh`) kết hợp `showtimes.status = 'on_sale'` và chặn xóa phim đang có suất chiếu với `409 RESOURCE_IN_USE`.
 - **Reports Edge Case (`tests/report.test.js`):** kiểm tra `fromDate <= toDate`, fallback `tickets_sold = 0` khi thiếu `booking_seats`, và phân quyền `manager` theo `cinemaIds`.
-- **PostgreSQL Integration (`tests/integration/b10.catalog-report-check.mjs`):** kiểm tra migration `20261206000200_b10_product_catalog_fields.cjs` (up/down), sửa giá combo không đổi `booking_items.unit_price_vnd`, ẩn combo tắt bán khỏi Checkout (`404 PRODUCT_NOT_FOUND`), lọc phim `timeSlot`, `DELETE /movies/:id` trả `409`, và báo cáo chỉ cộng đơn `confirmed` trong phạm vi rạp được phân công.
-- **Frontend (`AdminCombosPage.test.jsx`, `AdminBookingsPage.test.jsx`, `admin.test.jsx`, `movies.test.jsx`):** kiểm tra CRUD combo + xử lý `409`, `/admin/bookings` (summary, bộ lọc, validate ngày, modal Booking Detail chỉ đọc không lộ PII/credentials, phạm vi Manager), Recharts trên `AdminReportsPage`, và bộ lọc `timeSlot` ở `/movies` + `/movies/:id`.
-- **Chi tiết & bước kiểm chứng thủ công:** [docs/evidence/B-10](evidence/B-10/README.md).
+- **PostgreSQL Integration (`tests/integration/b10.catalog-report-check.mjs`):** kiểm tra migration `20261206000200_b10_product_catalog_fields.cjs` (up/down), RBAC `401`/`403`, lọc `q`/`isActive` và xóa combo chưa đặt (`DELETE 200`), sửa giá combo không đổi `booking_items.unit_price_vnd`, ẩn combo tắt bán khỏi Checkout (`404 PRODUCT_NOT_FOUND`), autocomplete `/movies/search`, lọc phim `cinemaId + date + timeSlot` loại trừ `draft`, `DELETE /movies/:id` trả `409`, báo cáo doanh thu & lấp đầy (`/reports/revenue`, `/reports/occupancy`) đúng phạm vi Manager, và `GET /api/v1/admin/bookings` (seed cả đơn `cinema2`, đơn Guest, `payments.idempotency_key` và bản ghi `tickets`; xác minh Manager loại trừ `cinema2`, mask `emailMasked`, và không lộ email/SĐT gốc, `qr_token_hash`, `manual_code_hash`, `provider_reference`, `idempotency_key`, `password_hash`).
+- **Frontend (`AdminCombosPage.test.jsx`, `AdminBookingsPage.test.jsx`, `admin.test.jsx`, `movies.test.jsx`):** kiểm tra CRUD combo + invalidate `['booking-products']` + xử lý `409`, `/admin/bookings` (summary, bộ lọc, sắp xếp `sortBy`/`sortOrder`, nút `Xóa bộ lọc`, validate ngày, modal Booking Detail chỉ đọc đối chiếu trực tiếp `BookingService.serializeBooking` với `confirmation_status: 'completed'` không lộ PII/credentials, phạm vi Manager), đóng modal xóa phim khi `409`, nút `Thử lại` khôi phục sau lỗi API trên `AdminMoviesPage`/`AdminShowtimesPage`/`AdminPricesPage`, chặn ô giá trống để không lưu nhầm `0 ₫` và giữ hiển thị/lưu giá `0 ₫` hợp lệ trên `AdminPricesPage`/`AdminShowtimesPage`, Recharts trên `AdminReportsPage`, và bộ lọc `timeSlot` ở `/movies` + `/movies/:id`.
+- **Kết quả xác minh follow-up (`feat/B-10-followup-acceptance`, candidate `71cbbd1`, Windows Node `v26.13.1`):** backend lint `0 errors`, Vitest `47/47` files (`478/478` tests), `test:d11` `26/26`, OpenAPI `js-yaml` `50` paths + `openapi.contract.test.js` `4/4`, `b10.catalog-report-check.mjs` `node --check` & ESLint `0 errors`; frontend lint `0 errors`, Vitest `36/36` files (`353/353` tests PASS với `NODE_OPTIONS='--no-experimental-webstorage'` trên Node 26), `npm run build` PASS, `npm audit --omit=dev` `0 vulnerabilities`. PostgreSQL integration và Compose/D-08 QA được ghi nhận `SKIP` local do máy không có Docker/PostgreSQL và xác minh trên GitHub Actions CI (`backend-db-integration`) của PR #164.
+- **Chi tiết, Catalog Audit Matrix & ghi chú Google Docs:** [docs/evidence/B-10](evidence/B-10/README.md).
+
+## Thời gian đăng nhập với email không tồn tại (#139)
+
+Chạy local 2026-12-11, Node 24, trên `main` `e363473` (đã gồm #162) cộng thay đổi này. Chưa chạy trên CI sau lần sửa này, chưa chạy với trình duyệt hay Compose.
+
+- `login` với email không tồn tại xác minh mật khẩu với một hash giả **cố định** (`MISSING_USER_PASSWORD_HASH`, cùng tham số scrypt với hash thật) rồi trả cùng `UNAUTHORIZED`. Không tạo hash lúc chạy nên không có công việc khởi tạo, không có hai lần `scrypt` ở request đầu sau khi khởi động và không có promise lỗi bị giữ lại. Plaintext của hash giả không thuộc tài khoản nào; email lạ không bao giờ có session, kể cả khi gửi đúng plaintext đó.
+- Test `tests/auth.login-timing.test.js` đếm số lần gọi `scrypt` thực, không warm-up: request đầu tiên với email lạ chạy đúng 1 lần (đỏ trên bản hash lười trước đó); email có thật sai mật khẩu 1 lần với cùng response; 6 request song song với email lạ chạy 6 lần; mật khẩu trùng plaintext của hash giả vẫn `UNAUTHORIZED`.
+- Đo trong tiến trình, không DB, 40 lần, trung vị, Node 24: trước — email có thật 64,6 ms, email lạ 0,0 ms (chênh 64,6 ms); sau — 65,3 ms và 65,0 ms (chênh 0,3 ms). Số đo không gồm truy vấn DB và mạng, không phải bằng chứng thời gian hằng định, và không thay thế đo trên môi trường thật.
+- Không đổi OpenAPI vì phản hồi giữ nguyên.
+
+### A-16 local JWT evidence
+
+On the starting tree, `cd backend && npm run lint && npm test -- --run` produced 0 lint errors, 1 warning and 507/507 Vitest tests; `cd frontend && npm test -- --run` produced 357/357. The new short-key verifier regression was run against the old implementation with `cd backend && npx vitest run tests/auth.security.test.js -t 'rejects missing and short UTF-8 secrets'`: 1 failed, 24 skipped, as expected. PostgreSQL integration, browser, real SMTP and CI were not run in this environment. Integration fixtures changed: `auth.db-check.mjs`, `auth.reset-check.mjs`, `auth.rollback-check.mjs` and the shared `helpers/auth-token.js` use longer synthetic JWT secrets; no PostgreSQL test cases were added.
+
+After the JWT change, `cd backend && npm run lint && npm test -- --run` produced 0 lint errors, 1 existing warning and 510/510 Vitest tests (47 files).
+
+### A-16 refresh cookie and origin evidence
+
+Starting tree: `cd backend && npm run lint && npm test -- --run` passed lint with 0 errors and 1 existing warning, and 510/510 Vitest tests (47 files). Before the fix, `cd backend && npx vitest run tests/auth.cookie.test.js -t 'missing Origin|fails closed for production HTTP'` failed all 4 targeted cases (6 skipped), as expected. The tests cover missing Origin despite a trusted Referer on login/refresh/logout, production HTTP with a spoofed forwarded protocol, and production HTTPS cookie flags. Existing CORS and frontend restore tests cover exact origins and recovery. No PostgreSQL test was added or changed for this work; PostgreSQL, browser, real SMTP and CI were not run.
+
+After the change, `cd backend && npm run lint && npm test -- --run` passed with 0 lint errors, 1 existing warning and 517/517 Vitest tests (47 files). A final `cd backend && npm run lint` after the added cookie preservation tests also passed with the same warning.
+
+### Schema dùng chung User (#158 mục 5a)
+
+Schema FE và BE được duy trì tương ứng và đối chiếu bằng parity test. Docker build dùng hai context riêng `./backend` và `./frontend`; một package dùng chung tại gốc cần root build context, thuộc quyết định của Role D và chưa thực hiện ở đây. PATCH kiểm tra payload từng phần trước, sau đó BE kiểm tra lại khi đã gộp với vai trò và rạp hiện tại.
+
+Kết quả cuối (local 2026-12-13, trên `main` `ee48d33` cộng thay đổi này; các số 381/383 và 382/384 với 2 lỗi `AdminUsersPage.test.jsx` do `cinema-1` không phải UUID ở các lượt chạy trước đã được sửa và không còn hiệu lực): `cd backend && npm run lint && npx vitest run` đạt lint (0 lỗi, 1 cảnh báo có sẵn) và 567/567 test; `cd frontend && npm run lint && npx vitest run && npm run build` đạt lint, 402/402 test (40 file) và build (3042 module). Test parity so sánh cả `parsed.data` của FE và BE (email viết hoa/khoảng trắng/dấu `+`, ký tự Kelvin, UUID viết hoa, 100 ID), và `AdminUsersPage` gửi đúng `parsed.data` (test kiểm payload thật; đỏ khi gửi lại state thô). Chưa có parity cho `userIdSchema` (chỉ có ở BE) và chưa có một module dùng chung FE/BE.
+
+## Giới hạn lần nhập sai mã xác thực email (#140)
+
+Chạy local 2026-12-13, Node 24, PostgreSQL 17 sạch, trên `main` `e2feb1f` (đã gồm #162, #133 và #143) cộng thay đổi này. Chưa chạy trên CI sau lần sửa này, chưa chạy với trình duyệt hay Compose.
+
+- `verifyEmail` khóa dòng `users`, **kiểm tra mật khẩu trước**; chỉ khi mật khẩu đúng, mỗi mã sai mới cộng 1 vào `failed_attempts` của mã còn hiệu lực mới nhất (cùng thứ tự khóa với `verifyEmail` cũ); đủ 5 thì `used = true`. Sai mật khẩu (kèm mã đúng hay sai) không tính, nên người chỉ biết email không thể vô hiệu mã của tài khoản chưa xác thực, kể cả Staff. Mọi nhánh sai vẫn trả `INVALID_CODE`.
+- Mỗi yêu cầu chạy đúng một lần `scrypt`: email lạ dùng `MISSING_USER_PASSWORD_HASH` (từ #139), email có thật kiểm tra mật khẩu thật; luôn trả `INVALID_CODE`, không ghi DB. Test `auth.verify-timing.test.js` đếm `scrypt` thật (email lạ, sai mật khẩu, đúng mật khẩu sai mã, 6 yêu cầu song song; đỏ khi bỏ nhánh email lạ). Không đo thời gian, không khẳng định constant time; vẫn dưới giới hạn IP 10 lần/15 phút.
+- Test đơn vị (`auth.flow02.test.js`: 5 lần sai khóa mã, sai mật khẩu không tính, đỏ trên thứ tự cũ) và PostgreSQL (`auth.verify-attempts-check.mjs`: 12 lần sai song song dừng ở 5; 12 lần sai mật khẩu vào tài khoản Staff chưa xác thực không làm đổi bộ đếm và Staff vẫn xác thực được; ràng buộc 0..5). `auth.db-check.mjs`: mã sai tăng `failed_attempts` thêm 1.
+- Migration `email_verification_tokens.failed_attempts` (mặc định 0, `CHECK` 0..5, ràng buộc cứng bằng giới hạn trong code); đã chạy `migrate:rollback` rồi `migrate:latest` lại thành công. Giới hạn theo từng mã, quota cấp lại mã không đổi.
+- **Chưa giải quyết:** nếu chính chủ (biết mật khẩu) nhập sai 5 lần, mã bị vô hiệu: Customer đăng ký lại để lấy mã mới; Staff/Manager/Admin chưa xác thực chưa có API cấp lại mã công khai, cần Admin/DB hoặc luồng cấp lại thống nhất với #161 (không làm trong PR này).
+- Backend lint 0 lỗi, vitest 543/543 (53 file), `npm run test:integration` 151/151 (33 migration, gồm `auth.verify-attempts-check.mjs` 3/3). Không đổi schema OpenAPI, chỉ thêm mô tả.
+
+### Băm mật khẩu bcrypt + HMAC-SHA384 + pepper (#158 mục 6, thiết kế của Role D, comment 7657247489)
+
+Chạy local 2026-12-13, Node 24, PostgreSQL 17 sạch, trên `main` `ee48d33` cộng thay đổi này. Chưa chạy trên CI; chưa có kết quả CodeQL mới.
+
+- Hash mới: `bcrypt-hmac-sha384$v1$` + bcrypt cost 12 trên `base64(HMAC-SHA384(mật khẩu, AUTH_PASSWORD_PEPPER))` (64 ký tự ASCII nên mật khẩu tới 128 ký tự không bị cắt ở 72 byte). Cột `users.password_hash` là varchar(255), hash dài 82 ký tự. Không còn SHA-256 không khóa trên mật khẩu (`grep` trong `src` và `tests` không có kết quả).
+- Cấu hình (Role D chốt, 7657373290/review `0e13a7e`): `AUTH_PASSWORD_HASH_READ=legacy|dual` (mặc định `legacy`: chỉ scrypt, dùng khi DB chưa có hàng bcrypt) và `AUTH_PASSWORD_HASH_WRITE=scrypt|bcrypt` (rỗng = scrypt; `bcrypt` bắt buộc `dual`). `dual` cần `AUTH_PASSWORD_PEPPER` ≥ 32 byte UTF-8, dù writer bật hay tắt; pepper chỉ ở Core, khác khóa JWT/OTP/ticket. Giá trị lạ/gõ sai không còn rơi về scrypt. Production không khởi động khi: tổ hợp sai, pepper ngắn, pepper là placeholder `replace-with…`, hoặc pepper trùng `AUTH_JWT_SECRET`/`AUTH_VERIFICATION_PEPPER`/`TICKET_LOOKUP_SECRET` (`auth.config-production`, có test chạy `server.js` thật). Chỉ tên biến và fixture tổng hợp trong `.env.example`, test và `docker-compose.yml`.
+- Fail-closed đồng nhất: cấu hình sai thì `login`, `verifyEmail`, `register`, `createStaff`, `resetPassword` trả `503 AUTH_NOT_CONFIGURED` **trước mọi truy vấn DB**, bất kể email lạ/scrypt/bcrypt (`auth.password-hash.test.js` không chạm DB, không gửi OTP; `auth.password-runtime-check.mjs` qua HTTP + PG: không ghi OTP/session/hash). Reader `legacy` không đọc hàng bcrypt (trả sai mật khẩu), nên chỉ dùng trước khi có hàng bcrypt đầu tiên.
+- Triển khai/rollback: (1) triển khai ảnh `dual` + pepper với writer `scrypt`; (2) khi mọi instance là `dual`, đặt writer `bcrypt`. Sau lần ghi bcrypt đầu tiên **không** tắt `dual` hay bỏ pepper, kể cả khi tắt writer; ảnh rollback phải là reader `dual` cùng pepper/phiên bản `v1`. Quản lý secret, preflight đếm hàng theo tiền tố, ảnh dự phòng và chính sách xoay khóa thuộc Role D (không có xoay khóa tự động).
+- `tests/auth.password-hash.test.js` (hasher + login): định dạng có phiên bản, độ dài ≤ 255, fail-closed, pepper khác không đăng nhập được, hash trần/không rõ scheme bị từ chối, mật khẩu 128 ký tự và nhiều byte >72 byte phân biệt từng byte, nâng cấp sau đăng nhập đúng, giữ scrypt khi sai mật khẩu hoặc chưa xác thực, không ghi đè mật khẩu vừa đổi, lỗi nâng cấp không làm hỏng đăng nhập, mặc định (cờ tắt) không ghi gì.
+- `tests/auth.password-work.test.js`: đếm `scrypt` và `bcrypt.compare` thật cho login và verify-email: có pepper thì email lạ, tài khoản scrypt, tài khoản bcrypt đều chạy đúng 1 scrypt + 1 bcrypt (công việc kép); không pepper (mặc định) đúng 1 scrypt. `auth.login-timing` và `auth.verify-timing` giữ nguyên bản `main` (đếm `scrypt`, cờ ghi tắt, không pepper).
+- `tests/integration/auth.password-upgrade-check.mjs` (PostgreSQL thật, 7 test): sai mật khẩu giữ hash cũ; đúng mật khẩu nâng lên bcrypt một lần; 6 login song song đều thành công và đúng 1 lần cập nhật đổi hàng (đếm rowCount của 6 CAS); mật khẩu đổi giữa chừng không bị ghi đè; **reset mật khẩu thật** thắng race nâng cấp (mật khẩu cũ bị từ chối, mới đăng nhập được, chỉ còn session sau reset); reader `dual` + writer tắt đọc hàng bcrypt và không ghi (ảnh rollback); verify-email của tài khoản chờ OTP (sai mật khẩu không tốn lượt, hash không đổi); tài khoản mới đúng 128 ký tự nhiều byte (`Aa1` + 125 `é`, 253 byte). `auth.password-runtime-check.mjs` (HTTP + PG, 2 test): register → OTP → login → reset → refresh/revoke với writer bcrypt và 128 ký tự; reader `dual` thiếu pepper trả 503 cho email lạ/scrypt/bcrypt ở login, verify-email, register, không ghi OTP/session/hash.
+- `verifyEmail` kiểm mật khẩu **trước** và ngoài transaction, nên băm không giữ khóa hàng `users` hay kết nối; trong transaction hash được so lại và đổi hash thì trả `INVALID_CODE`.
+- Đo (máy 4 lõi, không DB, mật khẩu sai, mô-đun băm): tuần tự 20 lần: email lạ trung vị 488 ms (p95 515), tài khoản scrypt 483 (516), bcrypt 481 (523), mặc định `legacy` 64 (74). Song song 4, 24 yêu cầu mỗi nhánh: email lạ 598 ms (p95 638, 6,5 req/s), scrypt 600 (664, 6,5), bcrypt 611 (735, 6,3), 0 lỗi; `legacy` mặc định 116 (143, 33,1 req/s). Chế độ `dual` đắt hơn rõ (một bcrypt cost 12 mỗi lần đăng nhập/xác thực); không giảm cost. Chưa đo qua DB/HTTP thật hay trên Render Free.
+- Backend lint 0 lỗi, vitest 600/600 (56 file), `npm run test:integration` 160/160 (33 migration), frontend lint sạch và vitest 406/406, D12 `history` PASS, không còn `createHash('sha256')` trên mật khẩu. Chưa chạy: D12 Phase 3, Compose/Mailpit, trình duyệt thật, CI/CodeQL trên commit mới, `bundle-check.mjs` thêm tên khóa (Role D).
+
+### A-16 sửa theo review #167 (local 2026-12-13, chưa push, chưa chạy CI)
+
+- CodeQL `Missing rate limiting` ở `auth.security.test.js`: bỏ hai route tạm `app.get('/core'|'/payment')`; test dùng `createApp` và `createPaymentApp` thật (có rate limiter của app) với khóa ngắn, vẫn khẳng định 503 `AUTH_NOT_CONFIGURED` và không dùng biến môi trường thay thế. Chưa có kết quả CodeQL mới (cần CI); chưa dismiss alert nào.
+- Origin: `docs/api-contract.md`, `docs/openapi.yaml` (login/refresh/logout) và `docs/a06-auth-cinema.md` ghi đúng "Origin chính xác, Referer một mình không đủ, production cấu hình sai trả 503". Thêm test 503 cho cả ba endpoint cookie với `FRONTEND_ORIGIN` thiếu, không hợp lệ hoặc HTTP.
+- Boot thật: `auth.config-production.test.js` chạy `node src/server.js` và `node src/payment-server.js` với `NODE_ENV=production`, khóa ngắn; thoát mã 1 và stderr có thông điệp (đỏ khi bỏ lời gọi ở `payment-server.js`). Thêm ca đếm byte UTF-8 (`'é'.repeat(15)` bị từ chối, `16` được).
+- Schema FE/BE: test parity so sánh `parsed.data` của hai phía; `AdminUsersPage` gửi `parsed.data` cho tạo Staff và đổi quyền (bản xác nhận giữ đúng giá trị đã parse); test payload đỏ khi gửi lại state thô.
+- Chưa làm: `cookie-parser`, module Zod dùng chung, parity cho `userIdSchema`, đổi `frontendOrigin()` sang `proxyEnv` hoặc so `value === url.origin` (có thể làm 503 cho cấu hình có dấu `/` cuối; cần Role D xác nhận), phân trang `GET /admin/users` qua Zod, xác nhận cấu hình `AUTH_JWT_SECRET`/`FRONTEND_ORIGIN` thật (Role D), kiểm tra trình duyệt login/refresh/logout/reload.
+- **CodeQL `js/insufficient-password-hash`** (5 alert trên `5c5fb8a`, #57–#61): SHA-256 không khóa trên mật khẩu đã được thay bằng HMAC-SHA384 với `AUTH_PASSWORD_PEPPER` và bốn bản sao `prehash` trong test đã bị xóa (test dùng hasher của dịch vụ hoặc hash scrypt cố định). Chưa có kết quả CodeQL cho commit mới; nếu quy tắc vẫn gắn cờ HMAC thì báo đúng HEAD/check/đường dẫn cho Role D, không tự dismiss.
+
+### A-16 Auth caller cho Notification REST (#158 / #161, stack trên nhánh #161)
+
+Mặc định không đổi: không đặt `D11_NOTIFICATION_URL`/`D11_INTERNAL_API_KEY`/`D11_INTERNAL_HMAC_SECRET` thì Core vẫn gửi bằng SMTP cũ. Khi đã cấu hình REST, ba thư Auth đi qua receiver có chữ ký và **không bao giờ** rơi về SMTP nếu REST lỗi.
+
+- **OTP đăng ký / Staff:** mã được lưu và commit **trước**, chỉ gửi sau commit; `X-Internal-Event-Id` = id dòng `email_verification_tokens` (UUIDv4), `expiresAt` = hạn thực của mã. Không giữ khóa dòng khi gửi.
+- **Kết quả gửi:** `NOTIFICATION_DELIVERY_UNCONFIRMED` và `IDEMPOTENCY_CONFLICT` (409: receiver đã có event này nên lần trước có thể đã gửi) là *chưa xác nhận*: giữ mã và tài khoản, không retry, không void, không khôi phục. Chỉ 400/401/403/413/415/429, dữ liệu cục bộ sai và lỗi SMTP cũ là *đã biết chưa gửi*, và bù trừ chạy **dưới khóa dòng user**: tài khoản mới chỉ bị xóa khi vẫn chưa xác thực, mật khẩu chưa bị thay, và mã của mình là mã duy nhất còn sống (nếu một đăng ký lại đồng thời đã tiếp quản thì chỉ void mã của mình); tài khoản chưa xác thực được đăng ký lại thì khôi phục đúng trạng thái cũ (mật khẩu bằng compare-and-set, mã cũ), chỉ khi mã mới vẫn là mã mới nhất. `createStaff` trả `503`, đăng ký công khai vẫn `202` (#110). Mã chưa từng gửi bị xóa thì không tính vào hạn mức, giống khi cả giao dịch từng bị rollback.
+- **Đặt lại mật khẩu:** event ID = id dòng `password_reset_tokens`, thêm `expiresAt`; vẫn gửi nền sau câu trả lời. Gửi thất bại đã biết giữ nguyên bù trừ #133 (liên kết mới bị vô hiệu, liên kết cũ còn dùng được); chưa xác nhận thì cả hai liên kết cùng còn hiệu lực đến khi hết hạn hoặc một liên kết được dùng (reset vô hiệu hóa tất cả).
+- **Bù trừ không phục hồi trạng thái cũ (Role D re-review `e08f6bd`):** mỗi lần phát hành mã lưu ảnh chụp danh tính tài khoản (`role`, `authorization_version`, `updated_at`); bù trừ dưới khóa dòng user chỉ chạy khi danh tính vẫn nguyên, nếu Admin cập nhật trong lúc gửi thì chỉ void mã của mình, không xóa hay khôi phục tài khoản. Mã đã biết chưa gửi được ghi vào `knownUnsent` (theo tiến trình, hết hạn cùng mã) nên **không bao giờ** được khôi phục: khi A bị B thay thế rồi cả hai đều thất bại (cả hai thứ tự), không còn OTP cũ nào sống lại và tài khoản chưa từng nhận thư bị xóa. Resend đặc quyền: thất bại đã biết thì void (không xóa) mã mới, nên lần thử vẫn tính vào quota 3 mã/15 phút, và mã cũ **còn hạn đã từng gửi** dùng lại được để Admin không mất mã đang dùng được; mã cũ đã hết hạn không sống lại; kết quả chưa xác nhận giữ mã mới, mã cũ vẫn bị vô hiệu. Hai lần đăng ký lại chồng nhau trên tài khoản chưa xác thực mà cả hai đều thất bại đã biết cho cùng kết quả ở mọi thứ tự (Role D re-review `997d95a`): khi A thất bại trước và thấy mình đã bị B thay thế thì A chỉ đánh dấu `knownUnsent` kèm dữ liệu khôi phục; khi B thất bại, bù trừ đi ngược qua các lần thay thế đã biết chưa gửi tới trạng thái gốc, trả lại mật khẩu và mã đã gửi ban đầu, và xóa mọi mã chưa từng gửi. Admin cập nhật xen giữa vẫn không bị ghi đè. Quota 3 mã/15 phút cho phép tối đa hai lần thay thế chồng nhau. Giới hạn: `knownUnsent` không chia sẻ giữa các instance.
+- **Account-exists:** chính sách: tối đa 3 thư mỗi email trong **mọi cửa sổ trượt 15 phút của một tiến trình** (log trong bộ nhớ, như trước); event ID mỗi slot là HMAC ổn định (email, cửa sổ cố định 15 phút, chỉ số slot trong cửa sổ đó), nên khởi động lại hoặc instance thứ hai chọn cùng slot sẽ gửi **cùng event** và receiver dedupe. Giới hạn còn lại: chỉ khi khởi động lại/chạy nhiều instance **và** rơi qua ranh giới cửa sổ cố định mới có thể gửi tới 2 × hạn mức (6); cần bảng dùng chung nếu Core chạy nhiều instance. Có test cho ranh giới cửa sổ, khởi động lại và 4 request đồng thời (đúng 3 thư).
+- **Request ID:** controller truyền Request ID do server sinh (`outboundRequestIdHeaders`) xuống service rồi tới adapter Notification, giữ tương quan giữa các service; chỉ truyền khi có.
+- **Staff resend:** `POST /api/v1/admin/users/:id/resend-verification` (Admin). Chỉ tài khoản Staff/Manager/Admin chưa xác thực (khách hàng, đã xác thực, không tồn tại: `404`); 3 mã mỗi 15 phút (`429`, `Retry-After: 900`); khóa dòng user, vô hiệu mã cũ, commit rồi mới gửi; `202` trả `expiresAt`, không trả mã.
+- **Shutdown:** `server.js` đăng ký `authService.drain()` vào `createCoreShutdown` (sau khi HTTP đóng, trước khi hủy DB). `drain()` chờ cả việc gửi lẫn bước bù trừ DB (OTP sau commit, thư đặt lại nền, account-exists).
+- **Chưa làm / không đổi:** không lưu bearer plaintext trong receipt/queue; không có hàng đợi bền cho thư đặt lại (khởi động lại giữa lúc gửi để lại hai liên kết cùng hợp lệ đến khi hết hạn, như #133); không retry mù, không fallback SMTP.
+- **Bằng chứng:** `tests/integration/auth.notification-caller-check.mjs` (PG thật + route Express thật + client Notification ký thật, receiver giả bằng `fetch` ghi lại): sau-commit và event ID, void/giữ, bù trừ reset, drain, slot account-exists qua khởi động lại, resend. Chưa chạy: receiver Notification thật + Mailpit trong Compose (Role D sở hữu job D11 ở #161), trình duyệt.
+
+## A-16 Zod dùng chung FE/BE
+
+Các factory trong `shared/validation/` nhận instance `z` từ từng ứng dụng, không import dependency. Auth, user (gồm user ID) và cinema dùng chung quy tắc; mỗi phía giữ xử lý đầu vào, thông báo và độ chặt riêng. Các cặp sau dùng cùng quy tắc cho payload; adapter giữ chuẩn hóa và kiểm tra riêng khi cần.
+
+| Cặp FE → BE | Trạng thái |
+| --- | --- |
+| Auth → auth | Dùng chung; xác nhận mật khẩu chỉ ở UI |
+| Người dùng → user | Dùng chung |
+| Rạp/phòng → cinema | Dùng chung; sơ đồ ghế dùng chung quy tắc hàng và số ghế, quy tắc ghép cặp giữ riêng |
+| Khách đặt vé → booking guestInfo | Dùng chung; điện thoại theo giới hạn 8–20 ký tự của server |
+| Phim → movie | Dùng chung |
+| Combo → product | Dùng chung |
+| Suất chiếu → showtime | Dùng chung; kiểm tra quyền và trùng lịch ở server |
+| Giá vé → showtime price | Dùng chung; thứ tự giá là quy tắc UI |
+| Tra cứu/hủy vé, soát vé, thanh toán | Chưa dùng chung: cách xử lý đầu vào của UI khác payload server |
+| Report, seat-map, query, params | Không dùng chung: kiểm tra riêng server, không có form payload tương đương |
+
+Docker build backend và frontend dùng context tại root, copy riêng mã ứng dụng và `shared`; môi trường dev mount `shared` chỉ đọc.
+
+## A-16 nghiệm thu trên PR #170 (2026-12-13)
+
+- **Một nguồn origin:** `auth.cookie.js` dùng `trustedOrigin` của `api-hardening.js`; `backend/tests/auth.origin-policy.test.js` kiểm khởi động, CORS và cookie Auth đồng nhất cho 10 cấu hình (dev mặc định/rõ ràng, sai định dạng, dấu `/` cuối, wildcard, production HTTPS/HTTP/thiếu, `STAGING_LOCAL`). Production không HTTPS: Auth 503 `AUTH_NOT_CONFIGURED`, không đặt cookie.
+- **Pepper OTP/reset:** `assertVerificationPepperForProduction` (Core, production và runtime restricted): thiếu, ngắn, placeholder hoặc trùng JWT/password/ticket thì không khởi động; `auth.config-production.test.js`.
+- **Admin gửi lại mã:** `AdminUsersPage.test.jsx` (chỉ tài khoản chưa xác thực không phải customer; 202/429/404/503; một request khi bấm đúp; hủy không gửi).
+- **Hai lần thay thế đồng thời, kết quả không phụ thuộc thứ tự:** `auth.compensation.test.js` và ca PG tương ứng trong `auth.notification-caller-check.mjs`.
+- **IDOR 403→404 (review Role D 12:54):** hủy booking, nhả hold và Payment process/read trên booking của người khác trả 404 `BOOKING_NOT_FOUND`, giống booking không tồn tại. Test: `booking.cancellation.routes.test.js`, `booking.cancellation-check.mjs`, `booking.hold-check.mjs` (ca mới "another Customer gets the same 404…"; đưa về 403 thì đỏ), `payment.process-check.mjs`; HTTP thật: `docs/evidence/A-16/browser/e2e-idor-404.mjs`. Guest thiếu/sai capability token trên booking Guest vẫn 403 `BOOKING_FORBIDDEN` (lỗi credential).
+- **Trạng thái hủy trong chi tiết booking (review Role D 13:26):** `GET /bookings/:referenceCode` của chủ sở hữu có thêm `cancellation: { status } | null` (cancellation intent mới nhất; không có trong danh sách). Test: `booking.history.test.js` (chỉ ở chi tiết), `booking.cancellation-check.mjs` (202 rồi `preparing`/`refund_pending`, sau recovery `completed`; Customer khác 404), `BookingPages.test.jsx` (`preparing`/`refund_pending`/`refunded` ẩn nút hủy và hiện ghi chú chờ; `failed`/`completed`/không có thì không; đưa guard về như cũ thì 3 ca đỏ), `booking.api.test.js`; trình duyệt: `e2e-117-pending.mjs`. Ca chéo quyền sở hữu: Guest/Customer hai chiều ở `booking.hold-check.mjs`, `payment.process-check.mjs`, `booking.cancellation-check.mjs` (OTP Guest hợp lệ trên booking Customer vẫn 404 và OTP không bị tiêu thụ).
+- **Route × vai trò:** `backend/tests/route-authorization-matrix.test.js` (315 ca, không cần database): mọi route Core được gọi với Guest, Customer, Staff, Manager, Admin trên middleware thật; ca quét mã nguồn đỏ nếu có route mới chưa có trong bảng; đột biến bỏ guard admin của `movie.routes.js` thì 9 ca đỏ. Các route Payment/nội bộ/chia sẻ nằm ngoài bảng và có suite riêng (ghi trong file test).
+- **XSS ở SPA:** `frontend/src/features/movies/movie.xss.test.jsx` (payload `<script>`/`onerror` ở tên, mô tả, thể loại hiện thành chữ; `javascript:`/`data:` ở `trailerUrl` không chạy được nhờ React 19; render mô tả bằng `dangerouslySetInnerHTML` thì đỏ).
+- **Trình duyệt thật (#111/#114/#117):** `docs/evidence/A-16/browser/` (script chạy lại, log, ảnh, giới hạn): 29/29 trên `ec6c149`, 30/30 trên `8e73174` và 20/20 lượt bổ sung 3 (`refund_pending` 202 qua proxy gây gián đoạn, tải lại vẫn chờ hoàn tiền và ẩn nút hủy, rồi tự khôi phục, 404 cho 4 API IDOR qua HTTP thật); các lượt sau có Payment Service thật (hủy thành công và hoàn tiền, 404 cho Customer khác), phiên bị thu hồi/hết hạn, hai tab đăng xuất, tìm theo địa chỉ, lọc phim và suất chiếu theo UUID rạp, bàn phím/focus. Ma trận 3 gate của #158 và ma trận route × vai trò: cuối `docs/security-report-auth.md`.
+
+## D13 tooling
+
+The D13 workflow performs strict YAML/reference/parameter checks, actual mounted Core/Payment/Notification route inventory, deterministic OpenAPI 3.1 generation and Redocly lint of both tracked and generated documents. Coverage uses locked Vitest V8 and publishes text, JSON summary and LCOV with SHA-scoped artifact names. Existing tests are retained; unit requirements are >=8 cases per module, each principal endpoint needs success/error evidence, RTL >=2 components, and Playwright Compose covers the five main flows. B11 owns the final services/api mapping and threshold; D10 owns full five-flow harness and release evidence. No threshold relaxation or skipped existing suites.
+
+### D13 final integration
+
+From `backend/`: `npm run openapi:update` intentionally refreshes the tracked manifest after reviewed schema changes; `npm run openapi:check-drift` fails on any uncommitted drift. `npm run openapi:inventory` compares all mounted Core/Payment/Notification REST paths. `npm run openapi:lint` and `npm run openapi:lint:generated` require a valid 3.1 spec. Run `npm test` for targeted Auth HTTP/Notification signed/Payment-history DTO regression alongside existing tests.
+
+D13 workflow `default-compose` starts a disposable actual default root Compose project, verifies all three restricted identities, real OTP Mailpit registration/verification/login, signed notification adapter replay, migration inventory, repeat bootstrap/seed and restart; no credentials are printed. See deployment.md for the local command. This does not replace D10 five-flow Playwright.
+
+Proposed B11 denominator: `npm run test:coverage:services-api` includes app.js/payment-app.js/notification-app.js, module service/controller/routes files and Notification module; all four metrics reported separately under coverage/services-api. `npm run test:coverage:services-api:threshold` applies 60% lines only when explicitly invoked; B11 confirms scope/metric before making it required. Existing broad coverage reporting and all mandatory tests stay intact. No coverage requirement is waived.
+
+D13 review follow-up: representative actual HTTP responses are validated against the tracked OpenAPI contract in the existing PostgreSQL Booking, Payment, Ticket, catalog and report tests and the cancellation route Vitest suite (synthetic service results). The test matrix is in [D13 technical compliance](d13-technical-compliance.md#role-c-review-follow-up-representative-http-parity). D13 CI runs the proposed services/API report without the threshold and publishes its separate coverage summary/LCOV; B11 still confirms the scope/metric and enables the final required threshold. The development backend image copies only the tracked OpenAPI YAML to /docs, matching the source-relative test path; rebuild before testing a changed contract in Docker.
+
+---
+
+### B-11 — Hệ thống kiểm thử toàn diện, Coverage Gate `>= 60%`, Hiệu năng & Trợ năng (Issue #159, PR #165)
+
+- **Bổ sung trực tiếp Vitest Unit & Supertest toàn hệ thống (Role B):**
+  - `backend/tests/notification.unit.test.js` (22 cases, gồm `send-password-reset` & `send-account-exists`) & `backend/tests/core-lifecycle.unit.test.js` (7 cases): phủ toàn bộ `notification-app.js`, 10 file `src/modules/notification/*`, `core-recovery-worker.js`, `core-shutdown.js`, `config/db.js` (`readStatementTimeout`) và parity Ed25519 `service-token.js`; bảo toàn nguyên vẹn các suite `node:test` (`test:d11` 26/26 PASS, `service-token.native.mjs` 53/53 PASS).
+  - `backend/tests/ticket.unit.test.js` (10 cases), `backend/tests/payment.unit.test.js` (9 cases, gồm `POST /internal/v1/payments/booking-history`), `backend/tests/booking.unit.test.js` (9 cases), `backend/tests/product.unit.test.js` (10 pure unit cases), `backend/tests/user.unit.test.js` (16 cases, gồm `U1`–`U8` pure schema unit tests), `backend/tests/share.unit.test.js` (`SH1`–`SH8`, 8 pure unit cases): bảo đảm toàn bộ `12/12` module backend đều đạt `>= 8` **pure unit** cases (không gộp HTTP/native/PG) và đủ `75/75` REST routes + `/share/movies/:id`.
+  - Frontend: tách và kiểm thử thuần `bookingFlowReducer` (`booking-flow.reducer.test.js`, 12 cases), mở rộng `format.test.js` (10 cases), thêm `form-errors.test.js` (8 cases), `ticket.ui.test.jsx` (3 cases), `usability-a11y.test.jsx` (3 cases), cùng các test phân trang `>100` suất chiếu ở `admin.test.jsx` & `movies.test.jsx` -> sau đồng bộ `upstream/main` (`7a00a8e`) tổng **`47` file / `518` frontend tests PASS** (`NODE_OPTIONS=--no-experimental-webstorage` trên Node 26 local; native trên Node 22.22.0 CI).
+- **Backend Coverage Gate (`backend/vitest.config.js` + `.github/workflows/ci.yml`):** Nâng coverage `backend/src/**/*.js` (chỉ trừ `src/server.js`, không loại business code) lên **`72.77%` Stmts / `67.04%` Branch / `77.21%` Funcs / `74.49%` Lines** trên CI `7a2710b` (test-merge `11f61a1`), bật ngưỡng CI `statements >= 60`, `lines >= 60`, và đạt **`75.40%` Stmts / `64.55%` Branch / `84.11%` Funcs / `76.46%` Lines** cho D-13 `services/api` (`85/85` files, `1310/1310` tests PASS, gồm `tests/b11.live-browser-qa.test.js` `7/7`).
+- **Tối ưu DB, phân trang & benchmark (§3.3):** Bổ sung migration forward-only `20261212000100_b11_perf_indexes.cjs` (5 composite indexes trên `movies`, `showtimes`, `bookings`, `tickets` — đã được Role D xác nhận migrator/rollback/reapply PASS), phân trang có giới hạn (`limit <= 100`, tie-breaker `starts_at, id`, consumer `admin.api.js` & `movie.api.js` báo lỗi `PAGINATION_LIMIT_EXCEEDED` khi vượt 20 trang / 2000 bản ghi) trên `GET /api/v1/showtimes`, và script benchmark PostgreSQL (`backend/scripts/b11-perf-benchmark.mjs`) với `data.length >= 1`, D-13 gzip boundary (`compressionVerification.pass: true`), actual repository `EXPLAIN (ANALYZE, BUFFERS)` + `pg_indexes` inventory, và guard `B11_BENCH_ISOLATED_QA_DB` thu hẹp (CI run `49272221676`: `6/6` endpoint PASS trên dataset `25` phim / `105` suất / `5,968` ghế, list max p95 `8.69 ms`, seats `3.12 ms`; kết quả QA restricted Payment REST trên `928e881` run `49138920231` giữ làm evidence lịch sử).
+- **Frontend Bundle, Live-Backend Lighthouse & WCAG AA (§3.3/§3.4):** Tự động hóa kiểm tra tổng initial JS gzip (`frontend/scripts/check-bundle-budget.mjs`, CI `frontend-checks`) đạt **`137.58 KB` gzip** (`140,878` bytes `<= 250 KB`, khớp 1-1 với `6` chunk thực tải cold-cache tại `/` trên Chrome); các bản sửa WCAG AA (`ErrorState.jsx`, `BookingFlowPage.jsx`, `PublicLayout.jsx`, `MovieDetailPage.jsx`, `TicketDetailPage.jsx`, `AdminCombosPage.jsx`, `MovieListPage.jsx` `text-rose-700`) đã có RTL + live DOM check; job CI `B11 live-backend Lighthouse and browser QA` (`backend/scripts/b11-live-browser-qa.mjs`, run `49281102019` với PG 17 + Core + Payment + production SPA) đạt **Performance `100/100`, Accessibility `100/100`, Best Practices `100/100`, SEO `92/100`, FCP `0.4 s`, LCP `0.5 s`, CLS `0`, `0` lỗi API** và **`60/60` browser checks PASS** (`39` screenshots `360`/`768`/`1280` trên Public, Booking Checkout/Payment Step, OTP Ticket Detail, Customer/Admin/Staff Check-in, 5-step keyboard `Tab` focus, và `2,328` DOM contrast checks `minContrastRatio: 4.53 >= 4.5`).
+- **Đồng bộ tài liệu:** Sửa `docs/requirements.md` §7.2 từ `2` sang `8` unit test cases/module đúng đề gốc; toàn bộ ma trận module, 80 dòng endpoint (`75` REST + `/share/movies/{}`), security §3.1, coverage và raw Lighthouse/screenshots lưu tại [docs/evidence/B-11/README.md](evidence/B-11/README.md).
+
+---
+
+## B-12 Demo Dataset & Catalog Seeding Verification (#168)
+
+- **Pure dataset & tooling unit suites:**
+  - `cd backend && npx vitest run tests/b12.dataset.unit.test.js tests/b12.tooling.unit.test.js tests/d13-bootstrap.test.js` (`44 / 44` PASS)
+  - `cd frontend && npx vitest run --maxWorkers=2 src/features/movies/b12-trailer-poster.test.jsx src/features/movies/movie.xss.test.jsx src/features/movies/movies.test.jsx src/features/admin/admin.test.jsx` (`66 / 66` PASS; distinguishes `Video Minh Họa` vs `Trailer Chính Thức`)
+- **Isolated PostgreSQL 17 seed, idempotency, upgrade, API, RBAC & interruption recovery suite:**
+  - `TEST_DATABASE_URL=postgres://.../cinema_test npm run test:b12:integration` (also wired into `npm run test:integration` for CI `d04-postgres-integration`).
+  - Runs `4 / 4` tests inside isolated scratch schemas on `cinema_test`: verifies fresh counts (`24` quality movies + `1` legacy, `4` CineNova cinemas + `1` legacy, `8` rooms + `1` legacy, `448` B-12 seats + `6` legacy, `104` B-12 showtimes + `1` legacy draft, `312` prices with strict `standard < vip < couple`, `5,968` `showtime_seats`, `8` combos), bidirectional `couple_pair_id` integrity, zero room overlap (`duration + 15m`), `2×` rerun SHA-256 snapshot invariance with Admin edits, couple-seat unpairing & Admin-emptied 0-seat rooms preserved, cancelled-occurrence rerun safety (`0` child inserts), shared `prepareScheduleCandidates` filtering past/ongoing `starts_at < now < ends_at`/mutated-DB/empty-room slots, `rooms` `FOR UPDATE` locking + CAS concurrency guards, PG DB identity verification + `--confirm` gate, exact `RETURNING` apply vs dry-run `planned` counts, transactional rollback safety, real Core HTTP API & Payment Simulator + in-process Mailpit API stand-in (`3/3` stand-in check-ins PASS, `409 TICKET_ALREADY_CHECKED_IN` persisted `'used'`, fail-closed customer retry on lost/corrupted checkpoint, fallback seat & mid-run interruption recovery, exact booking totals & zero duplicate payments), and A-16 `bcrypt-hmac-sha384$v1$` demo account login + scope guards + two-cinema Manager `403 FORBIDDEN_CINEMA_SCOPE` (standalone runner without Mailpit is recorded as `PARTIAL`, and actual B-12 runner with real Mailpit inside Docker Compose is recorded as `NOT VERIFIED` until Compose run log is attached).
+- **Full evidence dossier, media provenance, live `360`/`768`/`1280` screenshots, and Role D staging upgrade runbook:** [`docs/evidence/B-12/README.md`](evidence/B-12/README.md).

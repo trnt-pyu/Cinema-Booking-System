@@ -178,12 +178,12 @@ export function SeatMap({ seats, selectedSeatIds = [], onSelectionChange }) {
         ) : (
           <>
             <div className="min-w-0 overflow-x-auto" role="group" aria-label="Sơ đồ ghế theo hàng">
-              <div className="min-w-[42rem] space-y-4">
-                <div className="mx-auto w-full max-w-2xl rounded-t-[50%] border-t-4 border-blue-400 bg-slate-100 px-4 py-3 text-center text-xs font-semibold tracking-[0.2em] text-slate-600">
+              <div className="mx-auto w-max space-y-4 px-1 pb-2">
+                <div className="ml-10 rounded-t-[50%] border-t-4 border-blue-400 bg-slate-100 px-4 py-3 text-center text-xs font-semibold tracking-[0.2em] text-slate-600">
                   MÀN HÌNH
                 </div>
                 {rows.map((rowLabel) => (
-                  <div key={rowLabel} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-2">
+                  <div key={rowLabel} className="grid grid-cols-[2rem_max-content] items-center gap-2">
                     <span className="text-sm font-semibold text-slate-500" aria-hidden="true">{rowLabel}</span>
                     <div
                       className="grid w-max gap-2"

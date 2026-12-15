@@ -5,11 +5,8 @@ import { loadConfig } from './config.mjs';
 
 const require = createRequire(import.meta.url);
 const migrations = { directory: fileURLToPath(new URL('../db/migrations', import.meta.url)), loadExtensions: ['.cjs'] };
-// Only reviewed catalog seeds may run on staging. New seed files require review.
-const catalogSeeds = [
-  '../db/seeds/00_demo_catalog.cjs',
-  '../db/seeds/01_movie_catalog.cjs',
-];
+// Shared reviewed catalog registry; B12 owns dataset content, not this interface.
+const {seedCatalog: runCatalogSeeds}=require('../db/catalog-seeds.cjs');
 
 export async function migrateDatabase(db, mode) {
   if (mode === 'auto') {
@@ -27,9 +24,7 @@ export async function migrateDatabase(db, mode) {
 }
 
 export async function seedCatalog(db) {
-  await db.transaction(async trx => {
-    for (const file of catalogSeeds) await require(file).seed(trx);
-  });
+  await runCatalogSeeds(db);
 }
 
 // Explicit one-off migration command; never seeds or rolls back automatically.

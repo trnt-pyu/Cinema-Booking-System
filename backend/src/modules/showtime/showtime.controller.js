@@ -58,10 +58,10 @@ function handleError(res, error) {
     });
   }
 
-  if (error.code === 'ROOM_CHANGE_NOT_ALLOWED') {
+  if (['ROOM_CHANGE_NOT_ALLOWED', 'MOVIE_CHANGE_NOT_ALLOWED', 'SHOWTIME_CHANGED'].includes(error.code)) {
     return res.status(409).json({
       error: {
-        code: 'ROOM_CHANGE_NOT_ALLOWED',
+        code: error.code,
         message: error.message || 'Không thể đổi phòng chiếu khi suất chiếu đã mở bán hoặc có ghế giữ/đặt.',
         details: null,
       },
@@ -108,6 +108,16 @@ export async function listShowtimesHandler(req, res) {
     const service = getService(req);
     const result = await service.listShowtimes(parseResult.data);
     return res.status(200).json(result);
+  } catch (error) {
+    return handleError(res, error);
+  }
+}
+
+export async function listManagementShowtimesHandler(req, res) {
+  const parsed = listShowtimesQuerySchema.safeParse(req.query);
+  if (!parsed.success) return handleZodError(res, parsed.error);
+  try {
+    return res.status(200).json(await getService(req).listManagementShowtimes(parsed.data, req.user));
   } catch (error) {
     return handleError(res, error);
   }

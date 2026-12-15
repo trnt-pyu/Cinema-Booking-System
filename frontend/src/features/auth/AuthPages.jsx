@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -6,20 +6,23 @@ import { Input } from "@/components/ui/input.jsx";
 import { Button } from "@/components/ui/button.jsx";
 import { authRequest, request } from "./auth.api.js";
 import { useAuth } from "./AuthProvider.jsx";
-import { useQuery } from "@tanstack/react-query";
+import { profileSchema } from "../admin/user.schemas.js";
+import { formatVietnamDate } from "@/lib/format.js";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { LoadingState } from "@/components/common/LoadingState.jsx";
 import { ErrorState } from "@/components/common/ErrorState.jsx";
 
 import { applyServerFieldErrors } from "@/lib/form-errors.js";
-import { loginSchema, registerSchema, verifySchema } from "./auth.schemas.js";
+import { forgotSchema, loginSchema, registerSchema, resetSchema, verifySchema } from "./auth.schemas.js";
 
 const errorsText = {
   EMAIL_NOT_VERIFIED: "Email chưa được xác thực.",
   UNAUTHORIZED: "Email hoặc mật khẩu không đúng.",
-  CONFLICT: "Email đã được đăng ký.",
-  INVALID_CODE: "Mã xác thực không đúng hoặc đã hết hạn.",
+  INVALID_CODE: "Mã xác thực hoặc mật khẩu không đúng, hoặc mã đã hết hạn.",
+  INVALID_RESET_TOKEN:
+    "Liên kết đặt lại mật khẩu không đúng hoặc đã hết hạn. Hãy yêu cầu liên kết mới.",
   NOTIFICATION_UNAVAILABLE:
-    "Không thể gửi email xác thực. Vui lòng thử lại sau.",
+    "Không thể gửi email. Vui lòng thử lại sau.",
 };
 const authFieldMessages = {
   "Email must be at most 254 characters": "Email không được dài quá 254 ký tự.",
@@ -96,6 +99,7 @@ export function AuthForm({ mode }) {
         await authRequest("/auth/verify-email", {
           email: values.email,
           code: values.code,
+          password: values.password,
         });
         navigate("/login", { state: { email: values.email, verified: true } });
       }
@@ -119,7 +123,12 @@ export function AuthForm({ mode }) {
       )}
       {location.state?.registered && (
         <p role="status" className="mb-4 text-sm text-emerald-700">
-          Mã xác thực đã được gửi. Kiểm tra email của bạn.
+          Chúng tôi đã gửi email hướng dẫn tiếp theo. Để xác thực email, hãy nhập mã trong email và mật khẩu bạn vừa chọn. Nếu email đã có tài khoản, hãy <Link className="underline" to="/login">đăng nhập</Link>.
+        </p>
+      )}
+      {location.state?.passwordReset && (
+        <p role="status" className="mb-4 text-sm text-emerald-700">
+          Mật khẩu đã được đổi. Hãy đăng nhập bằng mật khẩu mới.
         </p>
       )}
       {location.state?.verified && (
@@ -137,7 +146,7 @@ export function AuthForm({ mode }) {
           error={errors.email?.message}
           {...register("email")}
         />
-        {mode === "verify" ? (
+        {mode === "verify" && (
           <Input
             id="auth-code"
             label="Mã xác thực"
@@ -146,22 +155,30 @@ export function AuthForm({ mode }) {
             error={errors.code?.message}
             {...register("code")}
           />
-        ) : (
-          <Input
-            id="auth-password"
-            type="password"
-            label="Mật khẩu"
-            autoComplete={
-              mode === "register" ? "new-password" : "current-password"
-            }
-            error={errors.password?.message}
-            {...register("password")}
-          />
         )}
+        <Input
+          id="auth-password"
+          type="password"
+          label="Mật khẩu"
+          autoComplete={
+            mode === "register" ? "new-password" : "current-password"
+          }
+          error={errors.password?.message}
+          {...register("password")}
+        />
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {isSubmitting ? "Đang xử lý…" : title}
         </Button>
       </form>
+      {mode === "verify" && (
+        <p className="mt-4 text-sm text-slate-600">
+          Không xác thực được? Khách hàng hãy{" "}
+          <Link className="text-blue-700 underline" to="/register">
+            đăng ký lại
+          </Link>{" "}
+          để nhận mã mới. Tài khoản Staff, Manager, Admin liên hệ Admin để được hỗ trợ.
+        </p>
+      )}
       <p className="mt-5 text-sm text-slate-600">
         {mode === "login" ? (
           <>
@@ -172,6 +189,10 @@ export function AuthForm({ mode }) {
             ·{" "}
             <Link className="text-blue-700 underline" to="/verify-email">
               Xác thực email
+            </Link>{" "}
+            ·{" "}
+            <Link className="text-blue-700 underline" to="/forgot-password">
+              Quên mật khẩu?
             </Link>
           </>
         ) : (
@@ -186,36 +207,194 @@ export function AuthForm({ mode }) {
     </Shell>
   );
 }
+export function ForgotPasswordPage() {
+  const [error, setError] = useState(null);
+  const [sent, setSent] = useState(false);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({ resolver: zodResolver(forgotSchema), defaultValues: { email: "" } });
+  const submit = handleSubmit(async (values) => {
+    setError(null);
+    try {
+      await authRequest("/auth/forgot-password", { email: values.email });
+      setSent(true);
+    } catch (e) {
+      setError(e);
+    }
+  });
+  return (
+    <Shell title="Quên mật khẩu">
+      {sent ? (
+        <p role="status" className="text-sm text-emerald-700">
+          Nếu email này dùng được, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu.
+          Liên kết có hiệu lực 30 phút và chỉ dùng một lần.
+        </p>
+      ) : (
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <Message error={error} />
+          <Input
+            id="forgot-email"
+            type="email"
+            label="Email"
+            autoComplete="email"
+            error={errors.email?.message}
+            {...register("email")}
+          />
+          <Button type="submit" disabled={isSubmitting} className="w-full">
+            {isSubmitting ? "Đang xử lý…" : "Gửi hướng dẫn"}
+          </Button>
+        </form>
+      )}
+      <p className="mt-5 text-sm text-slate-600">
+        <Link className="text-blue-700 underline" to="/login">
+          Quay lại đăng nhập
+        </Link>
+      </p>
+    </Shell>
+  );
+}
+// The token travels in the URL fragment so it never reaches a server log or a Referer header.
+function tokenFromHash(hash) {
+  const token = new URLSearchParams(hash.replace(/^#/, "")).get("token") || "";
+  return /^[A-Za-z0-9_-]{32,128}$/.test(token) ? token : "";
+}
+export function ResetPasswordPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { hash, key, pathname, search, state } = location;
+  const [capturedLink, setCapturedLink] = useState(null);
+  // Keep the token in memory for the history entry whose fragment we removed.
+  const savedToken = capturedLink && capturedLink.key === state?.resetLinkKey ? capturedLink.token : "";
+  const token = hash ? tokenFromHash(hash) : savedToken;
+  const [error, setError] = useState(null);
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({ resolver: zodResolver(resetSchema), defaultValues: { password: "", confirm: "" } });
+  useEffect(() => {
+    if (hash) {
+      setCapturedLink({ key, token: tokenFromHash(hash) });
+      setError(null);
+      navigate({ pathname, search, hash: "" }, { replace: true, state: { resetLinkKey: key } });
+    }
+  }, [hash, key, pathname, search, navigate]);
+  const submit = handleSubmit(async (values) => {
+    setError(null);
+    try {
+      await authRequest("/auth/reset-password", { token, password: values.password });
+      navigate("/login", { replace: true, state: { passwordReset: true } });
+    } catch (e) {
+      setError(e);
+    }
+  });
+  return (
+    <Shell title="Đặt lại mật khẩu">
+      {!token ? (
+        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          Liên kết đặt lại mật khẩu không hợp lệ.{" "}
+          <Link className="underline" to="/forgot-password">
+            Yêu cầu liên kết mới
+          </Link>
+        </p>
+      ) : (
+        <form onSubmit={submit} noValidate className="space-y-4">
+          <Message error={error} />
+          <Input
+            id="reset-password"
+            type="password"
+            label="Mật khẩu mới"
+            autoComplete="new-password"
+            error={errors.password?.message}
+            {...register("password")}
+          />
+          <Input
+            id="reset-confirm"
+            type="password"
+            label="Nhập lại mật khẩu mới"
+            autoComplete="new-password"
+            error={errors.confirm?.message}
+            {...register("confirm")}
+          />
+          <Button type="submit" disabled={isSubmitting} className="w-full">
+            {isSubmitting ? "Đang xử lý…" : "Đổi mật khẩu"}
+          </Button>
+        </form>
+      )}
+    </Shell>
+  );
+}
 export function ProfilePage() {
-  const { token, user } = useAuth();
+  const { token, user, updateContact } = useAuth();
+  const [editing, setEditing] = useState(false);
   const query = useQuery({
     queryKey: ["profile", user?.id],
     queryFn: () => request("/users/me", { token }),
     enabled: !!token,
   });
+  const save = useMutation({
+    mutationFn: body => request("/users/me", { method: "PATCH", token, body }),
+    onSuccess: profile => {
+      updateContact(profile);
+      setEditing(false);
+      query.refetch();
+    },
+  });
+  const form = useForm({ resolver: zodResolver(profileSchema) });
+  const profile = query.data;
+  const optional = { setValueAs: value => value?.trim() || null };
   return (
     <Shell title="Hồ sơ tài khoản">
+      {user?.role === "customer" && (
+        <Link to="/account/bookings" className="mb-4 inline-block text-sm font-medium text-blue-700 underline">
+          Lịch sử đặt vé
+        </Link>
+      )}
       {query.isError ? (
         <ErrorState message={query.error?.message} onRetry={query.refetch} />
       ) : !query.data ? (
         <LoadingState message="Đang tải hồ sơ…" />
       ) : (
-        <dl className="space-y-3 text-sm">
-          <div>
-            <dt className="text-slate-500">Email</dt>
-            <dd>{query.data.email}</dd>
+        <div className="space-y-5">
+          <div className="flex items-center gap-3 border-b border-slate-200 pb-5">
+            <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full bg-blue-100 text-xl font-bold text-blue-900">
+              {(profile.fullName || profile.email)?.slice(0, 1).toLocaleUpperCase("vi")}
+            </span>
+            <div className="min-w-0 wrap-anywhere">
+              <h2 className="font-bold">{profile.fullName || "Tài khoản CineNova"}</h2>
+              <p className="text-sm text-slate-700">{profile.email}</p>
+            </div>
           </div>
-          <div>
-            <dt className="text-slate-500">Vai trò</dt>
-            <dd>{query.data.role}</dd>
-          </div>
-          <div>
-            <dt className="text-slate-500">Xác thực email</dt>
-            <dd>
-              {query.data.emailVerified ? "Đã xác thực" : "Chưa xác thực"}
-            </dd>
-          </div>
-        </dl>
+          <dl className="grid grid-cols-2 gap-3 text-sm [&_dt]:text-slate-600 [&_dd]:font-semibold">
+            <div><dt>Xác thực email</dt><dd>{profile.emailVerified ? "Đã xác thực" : "Chưa xác thực"}</dd></div>
+            <div><dt>Vai trò</dt><dd>{{ customer: "Khách hàng", staff: "Nhân viên", manager: "Quản lý", admin: "Quản trị viên" }[profile.role]}</dd></div>
+            <div><dt>Số điện thoại</dt><dd>{profile.phone || "Chưa cập nhật"}</dd></div>
+            {profile.createdAt && <div><dt>Ngày tham gia</dt><dd>{formatVietnamDate(profile.createdAt)}</dd></div>}
+          </dl>
+          {editing ? (
+            <form className="space-y-4" noValidate onSubmit={form.handleSubmit(values => save.mutate(values))}>
+              <Input id="profile-name" label="Họ và tên" autoComplete="name" error={form.formState.errors.fullName?.message} {...form.register("fullName", optional)} />
+              <Input id="profile-phone" label="Số điện thoại" type="tel" autoComplete="tel" error={form.formState.errors.phone?.message} {...form.register("phone", optional)} />
+              <Message error={save.error} />
+              <div className="flex gap-3">
+                <Button type="submit" disabled={save.isPending}>{save.isPending ? "Đang lưu…" : "Lưu thay đổi"}</Button>
+                <Button type="button" variant="outline" disabled={save.isPending} onClick={() => setEditing(false)}>Hủy</Button>
+              </div>
+            </form>
+          ) : (
+            <div className="space-y-3">
+              {save.isSuccess && <p role="status" className="text-sm text-emerald-800">Đã cập nhật hồ sơ.</p>}
+              <Button type="button" onClick={() => {
+                save.reset();
+                form.reset({ fullName: profile.fullName || "", phone: profile.phone || "" });
+                setEditing(true);
+              }}>Chỉnh sửa hồ sơ</Button>
+            </div>
+          )}
+          <Link to="/forgot-password" className="block text-sm font-semibold text-blue-800 underline">Đổi mật khẩu qua email</Link>
+        </div>
       )}
     </Shell>
   );

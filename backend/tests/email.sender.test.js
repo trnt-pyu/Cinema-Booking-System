@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createVerificationCodeSender } from '../src/modules/notification/email.sender.js';
+import { createAccountExistsNoticeSender, createVerificationCodeSender } from '../src/modules/notification/email.sender.js';
 
 describe('verification code sender', () => {
   it('stays disabled without SMTP config', () => {
@@ -21,5 +21,26 @@ describe('verification code sender', () => {
       to: 'customer@example.com',
     });
     expect(sendMail.mock.calls[0][0].text).toContain('123456');
+  });
+});
+
+describe('account-exists notice sender (#110)', () => {
+  it('stays disabled without SMTP config', () => {
+    expect(createAccountExistsNoticeSender({})).toBeNull();
+  });
+
+  it('tells the owner an account exists and carries no code or password', async () => {
+    const sendMail = vi.fn();
+    const sender = createAccountExistsNoticeSender(
+      { SMTP_HOST: 'smtp.test', SMTP_FROM: 'no-reply@cinema.local' },
+      () => ({ sendMail }),
+    );
+
+    await sender({ email: 'customer@example.com', code: '123456', password: 'Password1' });
+
+    const message = sendMail.mock.calls[0][0];
+    expect(message).toMatchObject({ from: 'no-reply@cinema.local', to: 'customer@example.com' });
+    expect(message.text).toMatch(/đã có tài khoản/);
+    expect(message.text).not.toMatch(/123456|Password1/);
   });
 });

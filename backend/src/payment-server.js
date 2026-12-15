@@ -1,13 +1,24 @@
 import { loadServiceIdentity } from './security/service-token.js';
-import { clearInterval, setInterval } from 'node:timers';
 import { createPaymentApp } from './payment-app.js';
 import { createDatabase } from './config/db.js';
+import { readRestrictedRuntimeRole, preflightRestrictedRuntime } from './config/db-runtime-role.js';
 import { createCorePaymentClient } from './modules/payment/core-client.js';
-import { reconcilePendingPaymentConfirmations } from './modules/payment/payment.service.js';
-import { paymentLogger as logger, safeErrorMetadata } from './config/security-logger.js';
+import { paymentLogger as logger } from './config/security-logger.js';
+import { createPaymentReconciliationRunner } from './payment-reconciliation-runner.js';
+import { createPaymentShutdown } from './payment-shutdown.js';
 
+import { assertUserJwtSecretForProduction } from './config/auth.js';
+import {assertAuthRuntimeBoundary} from './config/d12-auth-runtime.js';
+
+assertUserJwtSecretForProduction();
+assertAuthRuntimeBoundary('payment-service');
 const serviceIdentity = loadServiceIdentity('payment-service');
-const db = createDatabase(logger);
+const runtimeRole=readRestrictedRuntimeRole(process.env,'payment-service');
+const db = createDatabase(logger,{runtimeRole});
+if(runtimeRole){
+  try{await preflightRestrictedRuntime(db,runtimeRole)}
+  catch{logger.error({event:'restricted_runtime_startup_blocked'});await db.destroy().catch(()=>{});throw new Error('Restricted Payment startup blocked')}
+}
 const coreClient = createCorePaymentClient({ logger, serviceIdentity });
 const app = createPaymentApp({
   database: db,
@@ -19,37 +30,18 @@ const port = Number(process.env.PORT) || 3001;
 const server = app.listen(port, '0.0.0.0', () => {
   logger.info({ event: 'payment_server_started', port });
 });
-let reconciliationRunning = false;
-const reconciliationTimer = setInterval(async () => {
-  if (reconciliationRunning) return;
-  reconciliationRunning = true;
-  try {
-    await reconcilePendingPaymentConfirmations(db, coreClient);
-  } catch (error) {
-    logger.error(
-      { event: 'payment_reconciliation_failure', ...safeErrorMetadata(error) },
-      'payment reconciliation failed',
-    );
-  } finally {
-    reconciliationRunning = false;
-  }
-}, 5000);
-reconciliationTimer.unref();
-void reconcilePendingPaymentConfirmations(db, coreClient).catch((error) => {
-  logger.error(
-    { event: 'payment_reconciliation_startup_failure', ...safeErrorMetadata(error) },
-    'payment reconciliation startup failed',
-  );
-});
+const reconciliation = createPaymentReconciliationRunner({ database: db, coreClient, logger });
+reconciliation.start();
 
-async function shutdown(signal) {
-  logger.info({ event: 'payment_server_shutdown', signal });
-  clearInterval(reconciliationTimer);
-  server.close(async () => {
-    await db.destroy();
+const shutdown = createPaymentShutdown({ server, reconciliation, database: db, logger });
+async function handleShutdown(signal) {
+  try {
+    await shutdown(signal);
     process.exit(0);
-  });
+  } catch {
+    process.exitCode = 1;
+  }
 }
 
-process.on('SIGINT', () => { void shutdown('SIGINT'); });
-process.on('SIGTERM', () => { void shutdown('SIGTERM'); });
+process.on('SIGINT', () => { void handleShutdown('SIGINT'); });
+process.on('SIGTERM', () => { void handleShutdown('SIGTERM'); });

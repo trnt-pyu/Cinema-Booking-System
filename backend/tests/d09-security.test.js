@@ -106,11 +106,15 @@ describe('D-09 Core HTTP hardening', () => {
     const big = await request(app).post('/api/v1/auth/login').send({ value: 'x'.repeat(103000) });
     expect(big.status).toBe(413);
   });
-  it('bounds limiter memory and recovers after expiry', () => {
+  it('bounds limiter memory and recovers after expiry', async () => {
     let now = 0;
-    const middleware = createRateLimiter({ limit: 1, windowMs: 1000, maxKeys: 1, now: () => now });
-    const call = ip => { let status = 200; const res = { set() {}, status(n) { status = n; return this; }, json() {} }; middleware({ ip, method: 'GET' }, res, () => {}); return status; };
-    expect(call('one')).toBe(200); expect(call('two')).toBe(503); expect(call('one')).toBe(429); now = 1000; expect(call('two')).toBe(200);
+    const app=express();app.set('trust proxy',['loopback']);
+    app.get('/fixture',createRateLimiter({limit:1,windowMs:1000,maxKeys:1,now:()=>now}),(_req,res)=>res.sendStatus(200));
+    const call=ip=>request(app).get('/fixture').set('X-Forwarded-For',ip);
+    expect((await call('192.0.2.1')).status).toBe(200);
+    expect((await call('192.0.2.2')).status).toBe(503);
+    expect((await call('192.0.2.1')).status).toBe(429);
+    now=1000;expect((await call('192.0.2.2')).status).toBe(200);
   });
   it('internal API-key guard fails closed and rejects wrong key (test-only route)', async () => {
     const app = express();
@@ -118,7 +122,41 @@ describe('D-09 Core HTTP hardening', () => {
     app.post('/missing', requireInternalApiKey(''), (_req, res) => res.sendStatus(204));
     expect((await request(app).post('/fixture')).status).toBe(401);
     expect((await request(app).post('/fixture').set('X-Internal-Api-Key', 'wrong')).status).toBe(401);
+    expect((await request(app).post('/fixture').set('X-Internal-Api-Key', `${secret.slice(0, -1)}x`)).status).toBe(401);
+    expect((await request(app).post('/fixture').set('X-Internal-Api-Key', `${secret}x`)).status).toBe(401);
     expect((await request(app).post('/fixture').set('X-Internal-Api-Key', secret)).status).toBe(204);
     expect((await request(app).post('/missing')).status).toBe(503);
+  });
+  it('internal API key comparison rejects wrong lengths, prefixes and same-length changes without changing the response', async () => {
+    const app = express();
+    app.post('/fixture', requireInternalApiKey(secret), (_req, res) => res.sendStatus(204));
+    const send = value => request(app).post('/fixture').set('X-Internal-Api-Key', value);
+    const rejected = [
+      secret.slice(0,-1), secret+'x', 'x'+secret, 'X'+secret.slice(1),
+      secret.slice(0,-1)+'X', secret+','+secret,
+    ];
+    for (const value of rejected) {
+      const res = await send(value);
+      expect(res.status).toBe(401);
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.body).toEqual({error:{code:'UNAUTHORIZED',message:'Invalid internal credentials',details:null}});
+    }
+    expect((await send(secret)).status).toBe(204);
+  });
+  it('internal API key comparison preserves UTF-8 byte semantics and fails closed on non-string input or invalid configuration', () => {
+    function call(configured, supplied) {
+      let status = 200, nextCalled = false;
+      const res = {set(){},status(n){status=n;return this;},json(){}};
+      requireInternalApiKey(configured)({get:()=>supplied},res,()=>{nextCalled=true;});
+      return {status,nextCalled};
+    }
+    const multibyte = 'é'.repeat(16);
+    expect(call(multibyte,multibyte)).toEqual({status:200,nextCalled:true});
+    expect(call(multibyte,'e'.repeat(32))).toEqual({status:401,nextCalled:false});
+    expect(call(multibyte,multibyte+'\u0000')).toEqual({status:401,nextCalled:false});
+    const padded = secret+'\u0000';
+    expect(call(padded,secret)).toEqual({status:401,nextCalled:false});
+    for (const value of [null,{},[secret]]) expect(call(secret,value)).toEqual({status:401,nextCalled:false});
+    for (const value of ['', 'short', secret+',', secret+'\r\n', null]) expect(call(value,secret)).toEqual({status:503,nextCalled:false});
   });
 });

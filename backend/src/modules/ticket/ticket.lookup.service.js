@@ -73,10 +73,87 @@ async function loadTicketRows(db, bookingId) {
     .orderBy('s.row_label').orderBy('s.seat_number');
 }
 
-function assertSecret(secret) {
+export function assertCancellationLookupSecret(secret) {
   if (typeof secret !== 'string' || Buffer.byteLength(secret) < 32) {
     throw new TicketLookupError('LOOKUP_UNAVAILABLE', 503);
   }
+}
+
+function assertSecret(secret) {
+  assertCancellationLookupSecret(secret);
+}
+
+export async function applyCancellationVerificationRateLimits(
+  db,
+  secret,
+  { lookupId },
+  ip = 'unknown',
+) {
+  assertSecret(secret);
+  await hitRateLimit(db, secret, `verify-ip:${ip}`, 25);
+  await hitRateLimit(db, secret, `verify-id:${lookupId}`, 7);
+}
+
+export async function verifyCancellationChallenge(
+  trx,
+  secret,
+  { bookingId, guestEmail, lookupId, code, intentId = null },
+) {
+  assertSecret(secret);
+  const challenge = await trx('ticket_lookup_challenges')
+    .where({ id: lookupId })
+    .forUpdate()
+    .first([
+      'id',
+      'booking_id',
+      'delivery_email',
+      'otp_hash',
+      'expires_at',
+      'used_at',
+      'attempts',
+      'cancellation_intent_id',
+    ]);
+  const expired = !challenge
+    || new Date(challenge.expires_at).getTime() <= Date.now()
+    || challenge.attempts >= 5;
+  const bookingMatches = challenge
+    && challenge.booking_id?.toLowerCase() === bookingId.toLowerCase()
+    && challenge.delivery_email?.toLowerCase() === guestEmail?.toLowerCase();
+  const replayMatches = challenge?.used_at
+    && intentId
+    && challenge.cancellation_intent_id?.toLowerCase() === intentId.toLowerCase();
+  const expected = hmac(secret, `${lookupId}:${code}`);
+  const codeMatches = challenge && safeEquals(expected, challenge.otp_hash);
+  if (
+    expired
+    || !bookingMatches
+    || !codeMatches
+    || (challenge.used_at && !replayMatches)
+  ) {
+    if (challenge && !challenge.used_at && !expired) {
+      await trx('ticket_lookup_challenges')
+        .where({ id: challenge.id })
+        .increment('attempts', 1);
+    }
+    return null;
+  }
+  return challenge;
+}
+
+export async function consumeCancellationChallenge(trx, challenge, intentId) {
+  if (challenge.cancellation_intent_id) {
+    if (challenge.cancellation_intent_id !== intentId) {
+      throw new TicketLookupError('INVALID_OR_EXPIRED_CODE');
+    }
+    return;
+  }
+  const consumed = await trx('ticket_lookup_challenges')
+    .where({ id: challenge.id, booking_id: challenge.booking_id, used_at: null })
+    .update({
+      used_at: trx.fn.now(),
+      cancellation_intent_id: intentId,
+    });
+  if (consumed !== 1) throw new TicketLookupError('INVALID_OR_EXPIRED_CODE');
 }
 
 function assertRequestConfig(secret, mailer) {
@@ -156,16 +233,17 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
         randomInt(0, 1_000_000),
       ).padStart(6, '0');
 
+      const expiresAt = new Date(Date.now() + CHALLENGE_TTL_MS);
       await db('ticket_lookup_challenges').insert({
         id: lookupId,
         booking_id: booking.id,
         delivery_email: email,
         otp_hash: hmac(secret, `${lookupId}:${code}`),
-        expires_at: new Date(Date.now() + CHALLENGE_TTL_MS),
+        expires_at: expiresAt,
       });
 
       try {
-        await mailer.sendOtp({ to: email, code });
+        await mailer.sendOtp({ to: email, code, expiresAt, lookupId });
       } catch {
         await db('ticket_lookup_challenges')
           .where({ id: lookupId })
@@ -216,7 +294,14 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
             roomName: row.roomName, startsAt: row.startsAt,
           });
         }
-        return { booking: { referenceCode: booking.reference_code }, deliveryEmail: challenge.delivery_email, tickets };
+        return {
+          booking: {
+            bookingId: booking.id,
+            referenceCode: booking.reference_code,
+          },
+          deliveryEmail: challenge.delivery_email,
+          tickets,
+        };
       });
       if (result.error) throw new TicketLookupError(result.error);
       const tickets = await Promise.all(result.tickets.map(async (t) => ({
@@ -226,7 +311,7 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
       if (typeof mailer?.sendConfirmation === 'function') {
         try {
           // SMTP is best-effort after the committed credential rotation.
-          await mailer.sendConfirmation({ to: result.deliveryEmail, booking: result.booking, tickets });
+          await mailer.sendConfirmation({ to: result.deliveryEmail, booking: result.booking, tickets, eventId: randomUUID() });
           emailSent = true;
         } catch {
           logger.warn('TICKET_CONFIRMATION_EMAIL_FAILED');
@@ -247,7 +332,12 @@ export function createTicketLookupService(db, { secret, mailer, logger = console
         roomName: ticket.roomName,
         startsAt: ticket.startsAt,
       }));
-      return { booking: result.booking, tickets: publicTickets, emailSent };
+      return {
+        booking: result.booking,
+        deliveryEmail: result.deliveryEmail,
+        tickets: publicTickets,
+        emailSent,
+      };
     },
   };
 }

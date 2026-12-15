@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
-import { BookingFlowPage } from './BookingFlowPage.jsx';
+import { BookingFlowPage, ComboPhoto } from './BookingFlowPage.jsx';
 import { createBooking, getProducts, getShowtimeSeats, processPayment } from './checkout.api.js';
 
 const { mockUseAuth } = vi.hoisted(() => ({ mockUseAuth: vi.fn() }));
@@ -44,8 +44,8 @@ function renderFlow(path = '/booking/checkout?showtimeId=showtime-1') {
 beforeEach(() => {
   window.sessionStorage.clear();
   mockUseAuth.mockReturnValue({ user: null, token: null, status: 'guest' });
-  getShowtimeSeats.mockResolvedValue(seats);
-  getProducts.mockResolvedValue([{ productId: 'combo-1', name: 'Combo bắp nước', priceVnd: 85000 }]);
+  getShowtimeSeats.mockResolvedValue({ seats });
+  getProducts.mockResolvedValue([{ productId: 'combo-1', name: 'Combo bắp nước', priceVnd: 85000, imageUrl: '/combos/7234394.jpg', description: '1 bắp và 2 nước' }]);
   createBooking.mockResolvedValue({
     bookingId: 'booking-1',
     referenceCode: 'BK-0001',
@@ -88,6 +88,13 @@ describe('Booking and payment UI', () => {
 
     await user.click(await screen.findByRole('button', { name: /Ghế đôi A1/ }));
     await user.click(screen.getByRole('button', { name: 'Chọn combo & thông tin' }));
+    const photo = await screen.findByRole('img', { name: 'Combo bắp nước' });
+    expect(photo.getAttribute('src')).toBe('/combos/7234394.jpg');
+    expect(screen.getByText('Hình minh họa')).toBeTruthy();
+    expect(screen.getByText('1 bắp và 2 nước')).toBeTruthy();
+    fireEvent.error(photo);
+    expect(screen.queryByRole('img', { name: 'Combo bắp nước' })).toBeNull();
+    expect(screen.queryByText('Hình minh họa')).toBeNull();
     await user.click(await screen.findByRole('button', { name: 'Tăng Combo bắp nước' }));
     await user.type(screen.getByLabelText('Họ và tên'), 'Nguyễn Khách');
     await user.type(screen.getByLabelText('Email'), 'guest@example.com');
@@ -411,7 +418,7 @@ describe('Booking and payment UI', () => {
     const updated = seats.map((seat) => seat.seatId === 'seat-a2'
       ? { ...seat, status: 'held' }
       : seat);
-    act(() => view.client.setQueryData(['showtime-seats', 'showtime-1'], updated));
+    act(() => view.client.setQueryData(['showtime-seats', 'showtime-1'], { seats: updated }));
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /Ghế đôi A1/ }).getAttribute('aria-pressed')).toBe('false');
@@ -723,4 +730,17 @@ describe('Booking and payment UI', () => {
     expect(await screen.findByRole('heading', { name: 'Giao dịch đã được hoàn tiền' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Booking đã được xác nhận' })).toBeNull();
   });
+});
+
+it('shows real components, isolates failed images and keeps the operator photo', () => {
+  const product = { productId: '64d2518a-6842-56cc-bb27-e6032007d533', imageUrl: '/combos/6176530.jpg', name: 'Trà đào' };
+  const { container, rerender } = render(<ComboPhoto product={product} />);
+  expect(screen.getByRole('img', { name: product.name }).getAttribute('src')).toBe('/combos/33573170.jpg');
+  const detail = container.querySelector('img[alt=""]');
+  expect(detail.getAttribute('src')).toBe('/combos/1230988.jpg');
+  fireEvent.error(detail);
+  expect(container.querySelectorAll('img')).toHaveLength(1);
+  rerender(<ComboPhoto product={{ ...product, imageUrl: '/operator.jpg' }} />);
+  expect(screen.getByRole('img').getAttribute('src')).toBe('/operator.jpg');
+  expect(container.querySelectorAll('img')).toHaveLength(1);
 });

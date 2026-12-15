@@ -12,6 +12,9 @@ export class SeatMapService {
       throw error;
     }
 
-    return { data: seatMap.seats };
+    return {
+      data: seatMap.seats,
+      ...(seatMap.seats.length && seatMap.screening ? { screening: seatMap.screening } : {}),
+    };
   }
 }

@@ -30,8 +30,11 @@ const PAYMENT_STATUS_LABELS = {
 const CONFIRMATION_STATUS_LABELS = {
   not_required: 'Không cần xác nhận',
   pending: 'Đang chờ xác nhận',
+  processing: 'Đang đồng bộ',
+  completed: 'Đã đồng bộ',
   confirmed: 'Đã đồng bộ',
   failed: 'Đồng bộ lỗi',
+  refund_pending: 'Đang chờ hoàn tiền',
   refunded: 'Đã hoàn tiền',
 };
 
@@ -59,30 +62,41 @@ export function AdminBookingsPage() {
   const identityScopeKey = `${userIdentityKey}|${currentRole}|${assignedCinemaScopeKey}`;
 
   const [status, setStatus] = useState('');
-  const [selectedCinemaId, setSelectedCinemaId] = useState('');
+  const [localCinema, setLocalCinema] = useState('');
+  const sharedScope = isManager && context.selectCinema;
+  const selectedCinemaId = sharedScope ? context.assignedCinemaId || '' : localCinema;
+  const setSelectedCinemaId = id => sharedScope ? context.selectCinema(id || 'all') : setLocalCinema(id);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [page, setPage] = useState(1);
+  const [sortOption, setSortOption] = useState('createdAt:desc');
+  const pageScope = `${identityScopeKey}|${selectedCinemaId}`;
+  const [paginationState, setPaginationState] = useState({ scope: pageScope, page: 1 });
+  const page = paginationState.scope === pageScope ? paginationState.page : 1;
+  const setPage = next => setPaginationState(previous => ({
+    scope: pageScope,
+    page: typeof next === 'function' ? next(previous.scope === pageScope ? previous.page : 1) : next,
+  }));
   const [selectedBookingState, setSelectedBookingState] = useState({
     scopeKey: '',
     booking: null,
   });
 
-  const selectedBooking = selectedBookingState.scopeKey === identityScopeKey
+  const selectedBooking = selectedBookingState.scopeKey === pageScope
     ? selectedBookingState.booking
     : null;
 
   const setSelectedBooking = (booking) => {
     setSelectedBookingState({
-      scopeKey: identityScopeKey,
+      scopeKey: pageScope,
       booking: booking || null,
     });
   };
 
   useEffect(() => {
-    setSelectedBookingState({ scopeKey: identityScopeKey, booking: null });
-  }, [identityScopeKey]);
+    setSelectedBookingState({ scopeKey: pageScope, booking: null });
+    setPaginationState({ scope: pageScope, page: 1 });
+  }, [pageScope]);
 
   const effectiveCinemaId = isManager && selectedCinemaId && !assignedCinemaIds.includes(selectedCinemaId)
     ? ''
@@ -105,6 +119,21 @@ export function AdminBookingsPage() {
     }));
   }, [isManager, cinemas, assignedCinemaIds]);
 
+  const [sortBy, sortOrder] = sortOption.split(':');
+  const hasActiveFilters = Boolean(
+    searchQuery || status || effectiveCinemaId || fromDate || toDate || sortOption !== 'createdAt:desc',
+  );
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setStatus('');
+    setSelectedCinemaId('');
+    setFromDate('');
+    setToDate('');
+    setSortOption('createdAt:desc');
+    setPage(1);
+  };
+
   const {
     data: response,
     isLoading,
@@ -122,6 +151,7 @@ export function AdminBookingsPage() {
       fromDate,
       toDate,
       searchQuery,
+      sortOption,
       page,
     ],
     enabled: datesValid && !managerMissingScope,
@@ -133,6 +163,7 @@ export function AdminBookingsPage() {
           fromDate: fromDate || undefined,
           toDate: toDate || undefined,
           query: searchQuery || undefined,
+          ...(sortOption !== 'createdAt:desc' ? { sortBy, sortOrder } : {}),
           page,
           limit: 20,
         },
@@ -151,11 +182,7 @@ export function AdminBookingsPage() {
 
   const bookings = response?.data || [];
   const pagination = response?.pagination || { page: 1, limit: 20, total: bookings.length, totalPages: 0 };
-  const summary = response?.summary || {
-    totalBookings: 0,
-    confirmedRevenueVnd: 0,
-    byStatus: { pending: 0, confirmed: 0, cancelled: 0, expired: 0 },
-  };
+  const summary = response?.summary;
 
   return (
     <div className="space-y-6" data-testid="admin-bookings-page">
@@ -184,7 +211,7 @@ export function AdminBookingsPage() {
         )}
       </div>
 
-      {/* Summary Cards */}
+      {datesValid && summary && !isError && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <div className="text-xs font-semibold text-slate-500 uppercase">Tổng đơn đặt vé</div>
@@ -210,100 +237,137 @@ export function AdminBookingsPage() {
         </div>
       </div>
 
+      )}
       {/* Filters */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-        <div>
-          <label htmlFor="booking-filter-query" className="block font-semibold text-slate-700 mb-1">
-            Mã đặt vé
-          </label>
-          <input
-            id="booking-filter-query"
-            type="text"
-            maxLength={80}
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            placeholder="BK-..."
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-          />
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <div>
+            <label htmlFor="booking-filter-query" className="block font-semibold text-slate-700 mb-1">
+              Mã đặt vé
+            </label>
+            <input
+              id="booking-filter-query"
+              type="text"
+              maxLength={80}
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder="BK-..."
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="booking-filter-status" className="block font-semibold text-slate-700 mb-1">
+              Trạng thái
+            </label>
+            <select
+              id="booking-filter-status"
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(1);
+              }}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            >
+              <option value="">Tất cả trạng thái</option>
+              <option value="pending">Chờ thanh toán</option>
+              <option value="confirmed">Đã xác nhận</option>
+              <option value="cancelled">Đã hủy</option>
+              <option value="expired">Hết hạn</option>
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="booking-filter-cinema" className="block font-semibold text-slate-700 mb-1">
+              Cụm rạp
+            </label>
+            <select
+              id="booking-filter-cinema"
+              value={effectiveCinemaId}
+              onChange={(e) => {
+                setSelectedCinemaId(e.target.value);
+                setPage(1);
+              }}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            >
+              <option value="">{isManager ? 'Tất cả rạp được phân công' : 'Toàn bộ cụm rạp'}</option>
+              {allowedCinemas.map((cinema) => (
+                <option key={cinema.id} value={cinema.id}>
+                  {cinema.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="booking-filter-from-date" className="block font-semibold text-slate-700 mb-1">
+              Từ ngày
+            </label>
+            <input
+              id="booking-filter-from-date"
+              type="date"
+              value={fromDate}
+              onChange={(e) => {
+                setFromDate(e.target.value);
+                setPage(1);
+              }}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="booking-filter-to-date" className="block font-semibold text-slate-700 mb-1">
+              Đến ngày
+            </label>
+            <input
+              id="booking-filter-to-date"
+              type="date"
+              value={toDate}
+              onChange={(e) => {
+                setToDate(e.target.value);
+                setPage(1);
+              }}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="booking-filter-sort" className="block font-semibold text-slate-700 mb-1">
+              Sắp xếp
+            </label>
+            <select
+              id="booking-filter-sort"
+              value={sortOption}
+              onChange={(e) => {
+                setSortOption(e.target.value);
+                setPage(1);
+              }}
+              className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            >
+              <option value="createdAt:desc">Mới tạo nhất</option>
+              <option value="createdAt:asc">Cũ nhất trước</option>
+              <option value="startsAt:asc">Suất chiếu gần nhất</option>
+              <option value="startsAt:desc">Suất chiếu xa nhất</option>
+              <option value="totalAmountVnd:desc">Tổng tiền cao → thấp</option>
+              <option value="totalAmountVnd:asc">Tổng tiền thấp → cao</option>
+            </select>
+          </div>
         </div>
 
-        <div>
-          <label htmlFor="booking-filter-status" className="block font-semibold text-slate-700 mb-1">
-            Trạng thái
-          </label>
-          <select
-            id="booking-filter-status"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="pending">Chờ thanh toán</option>
-            <option value="confirmed">Đã xác nhận</option>
-            <option value="cancelled">Đã hủy</option>
-            <option value="expired">Hết hạn</option>
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor="booking-filter-cinema" className="block font-semibold text-slate-700 mb-1">
-            Cụm rạp
-          </label>
-          <select
-            id="booking-filter-cinema"
-            value={effectiveCinemaId}
-            onChange={(e) => {
-              setSelectedCinemaId(e.target.value);
-              setPage(1);
-            }}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-          >
-            <option value="">{isManager ? 'Tất cả rạp được phân công' : 'Toàn bộ cụm rạp'}</option>
-            {allowedCinemas.map((cinema) => (
-              <option key={cinema.id} value={cinema.id}>
-                {cinema.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label htmlFor="booking-filter-from-date" className="block font-semibold text-slate-700 mb-1">
-            Từ ngày
-          </label>
-          <input
-            id="booking-filter-from-date"
-            type="date"
-            value={fromDate}
-            onChange={(e) => {
-              setFromDate(e.target.value);
-              setPage(1);
-            }}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="booking-filter-to-date" className="block font-semibold text-slate-700 mb-1">
-            Đến ngày
-          </label>
-          <input
-            id="booking-filter-to-date"
-            type="date"
-            value={toDate}
-            onChange={(e) => {
-              setToDate(e.target.value);
-              setPage(1);
-            }}
-            className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
-          />
-        </div>
+        {hasActiveFilters && (
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline"
+            >
+              Xóa bộ lọc
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Content */}

@@ -62,5 +62,50 @@ describe('D-06 – Ticket Lookup public API contract', () => {
     expect(serverError.body.error.code).toBe('INTERNAL_SERVER_ERROR');
     expect(serverError.body.error.details).toBeNull();
   });
+  it('bounds unauthenticated lookup traffic before service access across both POST routes', async () => {
+    const limitedApp = createApp({ securityOptions: { lookupIngress: { limit: 2 } } });
+    let accesses = 0;
+    limitedApp.set('ticketLookupService', {
+      request: async () => { accesses++; return { lookupId: '11111111-1111-4111-8111-111111111111' }; },
+      verify: async () => { accesses++; return { tickets: [] }; },
+    });
+    expect((await request(limitedApp).post('/api/v1/tickets/lookup/request').send({})).status).toBe(202);
+    expect((await request(limitedApp).post('/api/v1/tickets/lookup/verify').send({})).status).toBe(200);
+    for (const route of ['request', 'verify']) {
+      const response = await request(limitedApp).post('/api/v1/tickets/lookup/' + route).send({});
+      expect(response.status).toBe(429);
+      expect(response.body.error.code).toBe('RATE_LIMITED');
+      expect(response.headers['retry-after']).toBeTruthy();
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.headers['referrer-policy']).toBe('no-referrer');
+    }
+    expect(accesses).toBe(2);
+  });
+  it('uses a bounded lookup store without evicting blocked keys and releases expired capacity', async () => {
+    let now = 1_000_000;
+    const limitedApp = createApp({ securityOptions: { lookupIngress: { limit: 1, maxKeys: 1, windowMs: 1000, now: () => now } } });
+    // Synthetic trusted proxy for testing distinct client IPs only.
+    limitedApp.set('trust proxy', 1);
+    let accesses = 0;
+    limitedApp.set('ticketLookupService', {
+      request: async () => { accesses++; return { lookupId: '11111111-1111-4111-8111-111111111111' }; },
+      verify: async () => { accesses++; return { tickets: [] }; },
+    });
+    const call = (ip, route = 'request') => request(limitedApp).post('/api/v1/tickets/lookup/' + route).set('X-Forwarded-For', ip).send({});
+    expect((await call('203.0.113.1')).status).toBe(202);
+    const full = await call('203.0.113.2', 'verify');
+    expect(full.status).toBe(503);
+    expect(full.body.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(full.headers['retry-after']).toBe('1');
+    expect(full.headers['cache-control']).toBe('no-store');
+    expect(full.headers['referrer-policy']).toBe('no-referrer');
+    const blocked = await call('203.0.113.1', 'verify');
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBe('1');
+    expect(accesses).toBe(1);
+    now += 1001;
+    expect((await call('203.0.113.2', 'verify')).status).toBe(200);
+    expect(accesses).toBe(2);
+  });
   // D-07 check-in authorization is covered by ticket.checkin.test.js.
 });

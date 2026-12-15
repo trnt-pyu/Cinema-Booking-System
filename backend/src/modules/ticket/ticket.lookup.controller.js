@@ -1,12 +1,16 @@
-import { logger, logModuleError } from '../../config/security-logger.js';
+import { logger, logModuleError, outboundRequestIdHeaders } from '../../config/security-logger.js';
 import { createTicketLookupService, TicketLookupError } from './ticket.lookup.service.js';
 import { createTicketMailer } from '../notification/ticket.mailer.js';
 
-let mailer;
+// Keep the legacy SMTP transport lazy and shared when D11 is disabled.
+let legacyMailer;
 function serviceFor(req) {
   const injected = req.app.get('ticketLookupService');
   if (injected) return injected;
-  if (!mailer) mailer = createTicketMailer();
+  const notifications = req.app.locals.businessNotifications;
+  const mailer = notifications
+    ? notifications.ticketLookupMailer({ requestId: outboundRequestIdHeaders(req)['X-Request-Id'] })
+    : (legacyMailer ??= createTicketMailer());
   return createTicketLookupService(req.app.locals.db, {
     mailer,
     secret: process.env.TICKET_LOOKUP_SECRET,

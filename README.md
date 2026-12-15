@@ -2,43 +2,37 @@
 
 HCMUS · Web Application Development · React SPA + Express REST API + PostgreSQL.
 
-> **Trạng thái phát triển:** Backend Auth/JWT, Cinema, Movie/Showtime/Report và Ticket issuance/lookup đã có implementation. D-07 bổ sung Staff Check-in và danh sách khán giả trên branch này. Auth UI và HttpOnly refresh cookie đã được tích hợp từ #89. A-07 quản lý phân công Staff/Manager, A-08 Auth Security và C-03 Seat Availability đã merge vào main. Booking/Payment và end-to-end vẫn đang được tích hợp; chưa phải release production. Xem GitHub Issues/PRs để biết trạng thái nghiệm thu.
+ > **Trạng thái:** A16, D11, D12 đã merge vào main qua #161. D13 hoàn thiện technical compliance; B11/B12, C09, D10 và release vẫn theo issue riêng. Không phải production release.
 
 ## Yêu cầu môi trường
 
 - Node.js **22.22.0 trở lên** (để dùng React Router 8).
 - npm đi kèm Node.js, Git, Docker Desktop + Docker Compose V2.
-- Cổng trống: `5173` (Frontend), `3000` (Backend), `5433` (PostgreSQL trên máy host).
+- Cổng trống: `5173` (SPA), `3000` (Core), `3001` (Payment), `8025` (Mailpit); `5433` chỉ dành cho legacy/native mode.
 
 ## Chạy toàn bộ bằng Docker (khuyến nghị)
 
-Từ thư mục gốc repository, chuẩn bị `.env` (chỉ sao chép nếu chưa tồn tại; chỉnh các secret phát triển riêng). Tạo key D-12 một lần, sau đó dùng cả hai env file khi chạy Compose:
+Yêu cầu Docker Compose **2.24.4+**. Từ thư mục gốc:
 
 ```bash
-node backend/scripts/d12-generate-keys.mjs --local
-docker compose --env-file .env --env-file .env.d12.local up --build
+docker compose up --build -d --wait
 ```
 
-Trên PowerShell, nếu chưa có `.env`, chạy `Copy-Item .env.example .env`; trên Bash chạy `cp .env.example .env`. Không tạo lại key nếu file đã tồn tại. Không export các biến D12 khác vào shell vì biến shell có thể ưu tiên hơn env file. Hai service chỉ nhận đúng private key của mình và public key của peer qua Compose. Không in nội dung env file, không commit credentials.
+Cấu hình mặc định (`docker-compose.yml` + `docker-compose.override.yml`, project `cinema-demo`) khởi tạo khóa local ngẫu nhiên, hai PostgreSQL 17 databases, migrator riêng, seed catalog mẫu và ba runtime role restricted. Không cần tạo .env hoặc copy key thủ công. Core, Payment, Notification chạy độc lập; frontend không nhận DB credentials. Mailpit chỉ dùng local/demo, không gửi email thật.
 
-Đợi các service khởi động, sau đó truy cập:
-
-| Địa chỉ | Ý nghĩa |
+| Địa chỉ local | Ý nghĩa |
 |---|---|
-| http://localhost:5173 | React SPA (một số module vẫn đang phát triển) |
-| http://localhost:5173/ui-showcase | Demo theme và UI elements |
-| http://localhost:3000/api/v1/health | Kiểm tra Express đang chạy |
-| http://localhost:3000/api/v1/ready | Kiểm tra kết nối PostgreSQL |
-| http://localhost:3000/api/v1/movies | API danh sách phim |
+| http://localhost:5173 | React SPA |
+| http://localhost:3000/api/v1/health | Core liveness |
+| http://localhost:3000/api/v1/ready | Core readiness |
+| http://localhost:3001/api/v1/ready | Payment readiness |
+| http://localhost:8025 | Mailpit (email OTP/reset/QR mẫu) |
 
-Kiểm tra bằng PowerShell:
+Notification readiness nội bộ: `docker compose exec -T notification-service node -e "fetch('http://127.0.0.1:3002/api/v1/ready').then(r=>process.exit(r.ok?0:1))"`. Các database, Notification REST và SMTP không publish host port. Database và các khóa được giữ trong named volumes riêng; không in, sao chép sang frontend, hoặc commit nội dung volume. `docker compose down` giữ dữ liệu; `down -v` xóa toàn bộ dữ liệu/keys local demo, chỉ dùng khi chủ động reset demo.
 
-```powershell
-Invoke-RestMethod http://localhost:3000/api/v1/health
-Invoke-RestMethod http://localhost:3000/api/v1/ready
-```
+Cổng mặc định 5173/3000/3001/8025 có thể đổi bằng FRONTEND_PORT/BACKEND_PORT/PAYMENT_PORT/D11_MAILPIT_PORT. `D13_DEMO_SEED=0` bỏ seed mẫu khi khởi tạo; B12 #168 đăng ký dataset thông qua `backend/db/catalog-seeds.cjs`. Khi cập nhật seed/migration, dừng runtime trước và chạy lại bootstrap (local demo), hoặc rebuild theo runbook. Không dùng default demo cho production.
 
-Dừng: `docker compose --env-file .env --env-file .env.d12.local down`. Không dùng `docker compose down -v` nếu muốn giữ dữ liệu PostgreSQL.
+**Legacy/native QA:** các lệnh explicit `docker compose -f docker-compose.yml ...` chỉ chạy baseline development cũ; D11/D12 overlay tests tiếp tục dùng explicit file list và provision riêng. Không xem legacy shared login là bằng chứng cách ly. Xem [deployment guide](docs/deployment.md) và [D13 acceptance](docs/d13-requirements-traceability.md).
 
 ## Chạy ứng dụng bằng Node.js (nếu đã có PostgreSQL)
 
@@ -84,7 +78,7 @@ npm ci
 npm run dev
 ```
 
-Nếu chạy backend ngoài Docker, `DATABASE_URL` trong `backend/.env` phải trỏ đến `localhost:5433` (PostgreSQL khởi tạo bằng Compose với `docker compose up db -d`). Frontend Vite proxy mặc định gọi `http://localhost:3000`.
+Nếu chạy backend ngoài Docker, `DATABASE_URL` trong `backend/.env` phải trỏ đến `localhost:5433` (PostgreSQL khởi tạo bằng Compose với `docker compose -f docker-compose.yml up db -d`). Frontend Vite proxy mặc định gọi `http://localhost:3000`.
 Guest checkout còn yêu cầu `BOOKING_ACCESS_TOKEN_SECRET` là một chuỗi ngẫu nhiên dài riêng; không đưa secret này vào biến môi trường `VITE_*`.
 
 ## Chạy kiểm tra cục bộ
@@ -115,7 +109,7 @@ The initial preview used `a7990c4`. On 2026-11-29, Render redeployed the D-08 re
 - Database readiness: https://cinema-booking-staging.onrender.com/api/v1/ready
 - Swagger UI: https://cinema-booking-staging.onrender.com/docs/
 
-Development uses the existing `docker-compose.yml`. Production-image rehearsal uses `docker-compose.staging.yml` and `deploy/staging/Dockerfile` (same-origin React + Core API). From the repository root:
+Default local demo uses the root Compose and its automatic override; explicit base file remains for legacy QA. Production-image rehearsal uses `docker-compose.staging.yml` and `deploy/staging/Dockerfile` (same-origin React + Core API). From the repository root:
 
 ```powershell
 # Stage D-08 source before running the reproducible local QA.
@@ -131,14 +125,23 @@ Existing `.env.staging` is not used by the disposable QA runner; preserve it for
 
 ## Module ownership
 
+Nhóm hiện có 3 thành viên. Role A @thandan1241, Role B @ntnghia1612, Role D @trnt-pyu. Role C @ciroz217 đã rời nhóm. Role D nhận phần Booking/Payment còn lại và trực tiếp hoàn thiện S08. Giữ nguyên attribution của Role C trên các commit, PR và tài liệu lịch sử. Chưa có bằng chứng giảng viên chấp thuận ngoại lệ quy mô nhóm.
+
 | Role | Chịu trách nhiệm |
 |---|---|
 | A | `backend/src/modules/auth`, `cinema` và `frontend/src/features/auth`, `cinema`; Design System |
 | B | `backend/src/modules/movie`, `showtime` và `frontend/src/features/movies`; hai Layout |
-| C | `backend/src/modules/booking` và `frontend/src/features/booking`; SeatMap preview |
-| D | `backend/src/modules/ticket`, `docker-compose.yml`, Dockerfile, `.github/workflows`, môi trường |
+| D | Booking, SeatMap, Payment, Checkout và lịch sử đặt vé, tiếp nhận phần việc còn lại từ C; `backend/src/modules/ticket`, `docker-compose.yml`, Dockerfile, `.github/workflows`, môi trường |
 
-Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng định hoàn tất.
+[CODEOWNERS](.github/CODEOWNERS) phân công review chéo. A do B hoặc D review, B do A hoặc D review, D do A hoặc B review. Phần dùng chung có cả ba owner. Cần ít nhất một người khác vai trò tác giả duyệt trước merge. Riêng S08 cần A và B duyệt cùng SHA. Xem [vai trò](docs/roles.md) và [quy trình](docs/contributing.md).
+
+## Customer/Guest Booking Cancellation (C-10)
+
+- `POST /api/v1/bookings/:id/cancel` dùng JWT ownership cho Customer hoặc D-06 OTP riêng cho Guest, áp dụng policy tối thiểu 120 phút.
+- Refund dùng durable intent và key ổn định `refund:<paymentId>`; timeout/lost response giữ trạng thái chờ và chỉ hoàn tất sau khi Payment xác nhận.
+- `/account/bookings` là lịch sử Customer; Guest hủy từ `/tickets/detail` bằng OTP mới sau khi xem vé.
+- Customer cancellation và refund_pending/reload UI đã tích hợp qua #170/#161.
+- D11 cancellation notification chỉ được gửi sau commit hoàn tất. Xem [C-10 technical notes](docs/c10-booking-cancellation.md) và [testing plan](docs/testing.md).
 
 ## Tài liệu
 
@@ -147,7 +150,7 @@ Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng
 - [`docs/roles.md`](docs/roles.md): Phạm vi code từng người.
 - [`docs/requirements.md`](docs/requirements.md): Yêu cầu và phạm vi Foundation.
 - [`docs/decisions.md`](docs/decisions.md): Các quyết định còn cần chốt.
-- [`docs/openapi.yaml`](docs/openapi.yaml): OpenAPI phác thảo API đang có.
+- [`docs/openapi.yaml`](docs/openapi.yaml): OpenAPI 3.1; generated manifest, runtime inventory và Redocly qua D13.
 - [`docs/api-contract.md`](docs/api-contract.md): API contract bước đầu.
 - [`docs/database.md`](docs/database.md): Schema khởi tạo và cách mở rộng.
 - [`docs/design-system.md`](docs/design-system.md): Thống nhất theme/style.
@@ -155,6 +158,47 @@ Các module được tích hợp dần; kiểm tra issue/PR trước khi khẳng
 - [`docs/deployment.md`](docs/deployment.md): Docker và môi trường.
 - [`docs/testing.md`](docs/testing.md): Cách kiểm thử.
 - [`docs/booking-payment-ui.md`](docs/booking-payment-ui.md): Kiến trúc UI C-07, luồng checkout và ảnh bàn giao.
+- [`docs/evidence/B-12/README.md`](docs/evidence/B-12/README.md): Hồ sơ nghiệm thu bộ dữ liệu demo B-12 (`#168`), nguồn media và runbook nâng cấp staging.
+
+## Bộ dữ liệu demo & tài khoản theo vai trò (B-12 / #168)
+
+Khi chạy `docker compose up --build -d --wait` (hoặc `npm run db:seed:catalog` trên DB local đã migrate), allowlist `backend/db/catalog-seeds.cjs` tự động nạp bộ dữ liệu demo versioned (`2026.12-s08.2`) trên catalogue sạch, theo cách idempotent và không ghi đè dữ liệu nghiệp vụ hoặc xóa fixture gốc. B12/S08.1 đã có dữ liệu phải nâng cấp bằng quy trình riêng bên dưới:
+
+- **Catalog công khai:** `24` phim chất lượng (`14` đang chiếu, `7` sắp chiếu, `3` đã ngừng chiếu — không tính `Phim demo` legacy), 24 poster thật đã kiểm tra cục bộ (500 × 750 px), không cần token TMDB khi chạy, trailer nhúng qua YouTube, [nguồn, ghi công và giới hạn sử dụng](docs/evidence/S-08/media.json), `4` cụm rạp hư cấu (`CineNova Sài Gòn Center`, `Thủ Đức Plaza`, `Hoàn Kiếm`, `Sông Hàn`), `8` phòng chiếu (`448` vị trí ghế có ghế đôi `couple_pair_id` hai chiều), `104` suất chiếu (`96` `on_sale` phủ 10 ngày tới từ `ngày mai` theo `Asia/Ho_Chi_Minh` để ổn định theo mọi khung giờ, `4` `draft`, `4` `completed`), `312` dòng giá VND, đủ tồn kho `showtime_seats`, và `8` combo active. Khi xem `/movies/:id` chọn tab từ `Ngày mai`, và khi xem tỷ lệ lấp đầy ghế tại `/admin/reports` đặt `Đến ngày` tới `hôm nay + 10 ngày`.
+- **Nâng cấp từ B12 hoặc S08.1** · Xem [nghiệm thu S08.2](docs/evidence/S-08/acceptance.md) và [quy trình và giới hạn S08](docs/evidence/S-08/operations.md) trước khi thay đổi dữ liệu. Seed thông thường giữ nguyên bản ghi có sẵn.
+- **Bổ sung lịch chiếu tương lai có kiểm soát** (không dịch chuyển lịch/booking cũ, từ chối `--from` quá khứ và suất `<= now`, yêu cầu `--apply --confirm`, đặt `B12_ALLOW_CONTROLLED_UPGRADE=1` hoặc `B12_ALLOW_SCHEDULE_REFRESH=1` nếu chạy ở `NODE_ENV=production`):
+  ```bash
+  cd backend
+  node scripts/b12-refresh-schedule.mjs --from=2026-12-24 --days=14 --dry-run
+  node scripts/b12-refresh-schedule.mjs --from=2026-12-24 --days=14 --apply --confirm
+  ```
+- **Cấp tài khoản demo theo vai trò (tách khỏi public catalog seed, KHÔNG commit mật khẩu/hash vào Git):**
+  Chỉ chạy trong môi trường local/demo (`NODE_ENV !== 'production'`, `B12_DEMO_ACCOUNTS_ENABLE=1`), truyền mật khẩu mạnh (`>= 10` ký tự gồm chữ hoa, chữ thường, chữ số) từ biến môi trường hoặc file JSON ngoài Git (`B12_DEMO_ACCOUNT_PASSWORD_FILE`). Script tái sử dụng `createPasswordHasher` của A-16 (`bcrypt-hmac-sha384$v1$` + `scrypt`):
+  - `admin@cinenova-demo.example.invalid` (`admin`)
+  - `manager.sg@cinenova-demo.example.invalid` (`manager` — phạm vi `CineNova Sài Gòn Center` & `Thủ Đức Plaza`)
+  - `manager.hn@cinenova-demo.example.invalid` (`manager` — phạm vi `CineNova Hoàn Kiếm`)
+  - `staff.sg@cinenova-demo.example.invalid` (`staff` — phạm vi `CineNova Sài Gòn Center`)
+  - `staff.hn@cinenova-demo.example.invalid` (`staff` — phạm vi `CineNova Hoàn Kiếm`)
+  - `customer@cinenova-demo.example.invalid` (`customer`, đã xác thực email)
+  ```bash
+  # Trong Compose local demo (dùng runtime.env đã có AUTH_PASSWORD_PEPPER + dual/bcrypt):
+  docker compose exec -T \
+    -e B12_DEMO_ACCOUNTS_ENABLE=1 \
+    -e B12_DEMO_ADMIN_PASSWORD="<out-of-git-password>" \
+    -e B12_DEMO_MANAGER_SG_PASSWORD="<out-of-git-password>" \
+    -e B12_DEMO_MANAGER_HN_PASSWORD="<out-of-git-password>" \
+    -e B12_DEMO_STAFF_SG_PASSWORD="<out-of-git-password>" \
+    -e B12_DEMO_STAFF_HN_PASSWORD="<out-of-git-password>" \
+    -e B12_DEMO_CUSTOMER_PASSWORD="<out-of-git-password>" \
+    backend node --env-file=/run/d13/runtime.env scripts/b12-provision-demo-accounts.mjs
+  ```
+  *Bàn giao tài khoản chấm điểm (mục 4.1):* mật khẩu demo được cấp riêng ngoài Git và gửi cho giảng viên qua kênh nộp bài/báo cáo nội bộ, tuyệt đối không commit vào repository, log hoặc ảnh chụp công khai.
+- **Sinh dữ liệu giao dịch & báo cáo qua API thật** (môi trường demo cô lập, không ghi trực tiếp DB Payment/Notification; dùng `B12_DEMO_TX_RUN_TAG=<tag>` để gắn `Idempotency-Key` và định danh retry chính xác theo từng lần chạy):
+  ```bash
+  cd backend
+  B12_DEMO_TRANSACTIONS_ENABLE=1 B12_DEMO_TX_RUN_TAG=demo-01 MAILPIT_BASE_URL=http://127.0.0.1:8025 npm run db:seed:demo-transactions
+  ```
+- **Nâng cấp DB staging 6 phim có kiểm soát:** xem runbook bàn giao cho Role D tại [`docs/evidence/B-12/staging-upgrade-runbook.md`](docs/evidence/B-12/staging-upgrade-runbook.md) (`--dry-run` mặc định, yêu cầu `--apply --confirm` và backup trước khi chạy).
 
 ## Các hạng mục đang tích hợp
 
@@ -178,7 +222,9 @@ Booking/Payment, tích hợp A-07 trên cloud, E2E và triển khai production c
 
 Core logging, request limits, CORS/error handling and internal-auth primitives: [security design](docs/d09-security.md). Test with `npm run test:d09` in `backend/`; replay verification uses PostgreSQL `cinema_test` and `npm run test:d09:integration`. See [verification evidence](docs/evidence/D-09/README.md). Local QA (28/11/2026): 11/11 command groups PASS. Historical evidence only; V4 integrates the official C-06 Payment routes from main. Final V4 runtime and cloud verification remain pending.
 
-
 ### D-12 service authentication
 
 See [D-12 Phase 1](docs/d12-service-auth.md) for key provisioning, internal service scopes and verification.
+
+## D13 technical verification (draft, #169)
+From `backend/` after `npm ci`: `npm run openapi:check`, `npm run openapi:inventory`, `npm run openapi:generate`, `npm run openapi:lint`, `npm run openapi:lint:generated`, and `npm run test:coverage:report`. Coverage summary and LCOV are CI artifacts; the final 60% services/api mapping and threshold are not claimed by D13 alone. For an explicitly provisioned local demo database, `D13_DEMO_SEED=1` and an explicit `DATABASE_URL` enable `npm run db:seed:catalog` after migrations. This command refuses production, restricted runtime roles and non-local database hosts. Do not use it for production upgrades or QA fixtures. See [D13 technical compliance](docs/d13-technical-compliance.md). Full root three-service bootstrap remains dependent on #161; existing setup instructions are unchanged.

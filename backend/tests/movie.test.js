@@ -582,6 +582,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
         limit() { return Promise.resolve([]); },
       };
       const queryBuilder = {
+        whereNull(column) { expect(column).toBe('movies.archived_at'); return this; },
         whereExists(fn) {
           const sub = {
             select() { return this; },
@@ -619,6 +620,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
         limit() { return Promise.resolve([]); },
       };
       const queryBuilder = {
+        whereNull(column) { expect(column).toBe('movies.archived_at'); return this; },
         whereExists(fn) {
           const sub = {
             select() { return this; },
@@ -711,6 +713,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
       const makeMainBuilder = (initialRows = [...moviesTable]) => {
         let currentRows = [...initialRows];
         const builder = {
+          whereNull(column) { expect(column).toBe('movies.archived_at'); return this; },
           whereExists(fn) {
             const sub = makeSubBuilder();
             fn.call(sub);
@@ -755,6 +758,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
         limit() { return Promise.resolve([]); },
       };
       const queryBuilder = {
+        whereNull(column) { expect(column).toBe('movies.archived_at'); return this; },
         whereExists(fn) {
           const sub = {
             select() { return this; },
@@ -782,6 +786,7 @@ describe('Movie HTTP API (Integration via Supertest)', () => {
       const calls = [];
       const builder = {
         select() { return this; },
+        whereNull(column) { expect(column).toBe('movies.archived_at'); return this; },
         where(fn) {
           const group = {
             whereILike(col, pat) { calls.push(['whereILike', col, pat]); return this; },

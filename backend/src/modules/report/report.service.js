@@ -167,6 +167,8 @@ export class ReportService {
         cinemaName: r.cinema_name,
         roomName: r.room_name,
         startsAt: startsAtStr,
+        status: r.status,
+        movieArchived: Boolean(r.movie_archived_at),
         totalSeats: showtimeTotal,
         bookedSeats: showtimeBooked,
         occupancyRatePercent,

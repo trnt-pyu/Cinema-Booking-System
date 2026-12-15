@@ -102,6 +102,8 @@ it('opens the real seat snapshot for the showtime selected on the movie page', a
     expect.objectContaining({ cache: 'no-store' }),
   );
   expect(screen.getByText(/chưa giữ ghế hoặc tạo đơn đặt vé/)).toBeTruthy();
+  await user.click(screen.getByRole('link', { name: 'Tiếp tục đặt vé' }));
+  expect(await screen.findByRole('heading', { name: 'Đặt vé xem phim' }, { timeout: 5000 })).toBeTruthy();
 }, 20000);
 
 it('keeps /booking/demo as a local selectable preview without starting checkout', async () => {
@@ -186,6 +188,92 @@ it.each(['guest', 'customer'])('opens the public cinema list through the lazy ap
   expect(screen.queryByText(/Trang mẫu/)).toBeNull();
 });
 
+const historyPath = '/account/bookings';
+const bookingDetailPath = historyPath + '/ABC123';
+
+function setupAccount(path, role) {
+  const fetch = vi.fn(async (url) => {
+    const response = (payload) => ({ ok: true, json: async () => payload });
+    if (url === '/api/v1/auth/login') {
+      return response({ data: { accessToken: 'test-access', userId: role, expiresIn: 900 } });
+    }
+    if (url === '/api/v1/users/me') {
+      return response({ data: { id: role, email: 'test@example.test', role, emailVerified: true } });
+    }
+    if (url.startsWith('/api/v1/bookings/me?')) {
+      return response({ data: [{ referenceCode: 'ABC123', status: 'confirmed', totalAmountVnd: 100000 }] });
+    }
+    if (url === '/api/v1/bookings/ABC123') {
+      return response({ data: { referenceCode: 'ABC123', status: 'confirmed', totalAmountVnd: 100000 } });
+    }
+    throw new Error('Unexpected test request');
+  });
+  vi.stubGlobal('fetch', fetch);
+  const client = new QueryClient();
+  const router = createMemoryRouter(createAppRoutes(client), { initialEntries: [path] });
+  render(<AppProviders queryClient={client}><RouterProvider router={router} /></AppProviders>);
+  return { router, fetch, user: userEvent.setup() };
+}
+
+async function loginAccount(user) {
+  await user.type(await screen.findByLabelText('Email'), 'test@example.test');
+  await user.type(screen.getByLabelText('Mật khẩu'), 'Password1');
+  await user.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+}
+
+it.each([historyPath + '?page=2&status=confirmed', bookingDetailPath])('redirects a guest from %s and preserves the return path', async (path) => {
+  const { router, fetch } = setupAccount(path);
+  await screen.findByRole('heading', { name: 'Đăng nhập' });
+  expect(router.state.location.pathname).toBe('/login');
+  expect(router.state.location.state).toEqual({ from: path });
+  expect(screen.queryByRole('link', { name: 'Vé của tôi' })).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['admin', historyPath],
+  ['staff', bookingDetailPath],
+  ['manager', historyPath],
+])('forbids a signed-in %s from %s and hides customer links', async (role, path) => {
+  const { router, fetch, user } = setupAccount(path, role);
+  await loginAccount(user);
+  expect((await screen.findByRole('alert')).textContent).toContain('Bạn không có quyền truy cập trang này.');
+  expect(router.state.location.pathname).toBe(path);
+  expect(screen.queryByRole('link', { name: 'Vé của tôi' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'test@example.test' })).toBeNull();
+  await user.click(screen.getByLabelText('Tài khoản của tôi'));
+  await user.click(screen.getByRole('link', { name: 'Hồ sơ cá nhân' }));
+  await screen.findByRole('heading', { name: 'Hồ sơ tài khoản' });
+  expect(screen.queryByRole('link', { name: 'Lịch sử đặt vé' })).toBeNull();
+  expect(fetch.mock.calls.some(([url]) => url.startsWith('/api/v1/bookings/'))).toBe(false);
+});
+
+it('opens both lazy customer routes and shows the links in navigation and profile', async () => {
+  const { user, fetch } = setupAccount(historyPath, 'customer');
+  await loginAccount(user);
+  expect(await screen.findByRole('heading', { name: 'ABC123' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Vé của tôi' }).getAttribute('href')).toBe(historyPath);
+  await user.click(screen.getByRole('button', { name: 'Mở menu' }));
+  expect(screen.getAllByRole('link', { name: 'Vé của tôi' })).toHaveLength(2);
+  await user.click(screen.getByRole('link', { name: 'Hồ sơ' }));
+  const profileLink = await within(screen.getByRole('main')).findByRole('link', { name: 'Lịch sử đặt vé' });
+  expect(profileLink.getAttribute('href')).toBe(historyPath);
+  await user.click(profileLink);
+  await user.click(await screen.findByRole('link', { name: 'Xem chi tiết' }));
+  expect(await screen.findByRole('heading', { name: 'Chi tiết đặt vé' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'ABC123' })).toBeTruthy();
+  expect(fetch).toHaveBeenCalledWith('/api/v1/bookings/ABC123', expect.objectContaining({
+    headers: { Authorization: 'Bearer test-access' },
+  }));
+});
+
+it('opens the actual admin bookings page after authentication', async () => {
+  const { user } = setupAccount('/admin/bookings', 'admin');
+  await loginAccount(user);
+  expect(await screen.findByRole('heading', { name: 'Quản Lý Đơn Đặt Vé' }, { timeout: 5000 })).toBeTruthy();
+  expect(screen.queryByText(/Trang mẫu/)).toBeNull();
+});
+
 it.each([
   ['/cinemas?page=2&q=%20Hanoi%20', 2],
   ['/cinemas?page=2.5&q=%20Hanoi%20', 1],
@@ -194,6 +282,7 @@ it.each([
   const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data }) });
   vi.stubGlobal('fetch', fetch);
   const { client } = setup(path);
+  expect(createAppRoutes(client)[0].children.find((route) => route.path === '/cinemas').loader).toBeTypeOf('function');
   expect(await screen.findByRole('heading', { name: data[0].name })).toBeTruthy();
   expect(client.getQueryData(publicCinemaKeys.list({ page, limit: 10, q: 'Hanoi' }))).toEqual({ data });
   expect(fetch).toHaveBeenCalledExactlyOnceWith(

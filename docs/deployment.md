@@ -1,6 +1,18 @@
 # Deployment – Development & Cloud Staging (D-02 / D-08)
 
-## Scope and status
+## D13 local/demo entrypoint (current candidate)
+
+Use Docker Compose 2.24.4+ and `docker compose up --build -d --wait` from the repo root. The automatic override starts `demo-secrets` (network none), two DBs with generated per-DB password files, one-shot `bootstrap` using the reviewed D12 table inventory, non-owner Core/Payment/Notification runtime logins and the frontend. No runtime uses a bootstrap/migrator login. Runtime credentials are per-service read-only volumes and never supplied to frontend. Default project `cinema-demo` is distinct from the legacy `cinema-foundation` volumes; never point local bootstrap at existing cloud DBs.
+
+Host loopback: frontend 5173, Core 3000, Payment 3001, Mailpit UI 8025. Notification REST, SMTP and both DBs stay private. Sample catalog seed is on by default; set `D13_DEMO_SEED=0` to skip inserts (does not delete existing rows). B12 adds reviewed catalog seed files only through the explicit registry. Local catalog reruns are idempotent; run `docker compose stop frontend backend payment-service notification-service`, then `docker compose run --rm --no-deps bootstrap`, then `docker compose up -d --wait` for deliberate rerun of the current local image. Rebuild first for source changes. Never run migrations/seed in restricted runtime containers. `docker compose down` preserves named volumes; `down -v` destructively removes demo DBs and keys. Recover credential-volume loss by restoring the matching local data/key volumes, not by resetting live passwords automatically.
+
+The historical baseline below is selected explicitly with `docker compose -f docker-compose.yml`; D11/D12 acceptance retains the existing explicit notification/restricted overlays and reviewed provisioned credentials. Native mode uses legacy loopback DB, not the demo private DB. The D08 cloud preview remains read-only; final three-service cloud deployment, secrets and provider approval belong to D10. D13 does not enable public Auth/writes or waive cloud/release acceptance.
+
+### D13 rate-limit deployment boundary
+
+The bounded express-rate-limit store (`backend/src/middleware/bounded-rate-store.js`) is an in-memory, per-process Map; "shared" refers to middleware within a process, not shared state between services or replicas. Each protected runtime must remain single-instance (one process/worker per service) for the documented quotas. Restarts reset these in-memory counters; durable account throttling remains separate. Do not scale Core, Payment or Notification horizontally or run clustered workers under this policy. Before any multi-replica release, configure and review a shared atomic rate-limit store with equivalent keys, expiry, bounded capacity, fail-closed behavior and cross-replica/restart tests, and confirm trusted ingress and actual client IP. No distributed rate-limiting implementation or production rollout is claimed by D13. D10 owns release verification.
+
+## Historical D02/D08 scope and status
 
 The local Docker Compose stack runs the React SPA, Core Service, Payment Service and PostgreSQL 17 in a shared development environment. D-08 separately provides a same-origin staging image for the React SPA and Core Express API with PostgreSQL 17; that staging image does not yet deploy Payment or Notification. The repository's existing email integration remains SMTP inside Core, and the planned Notification split must not be reported as deployed. Booking/Payment, check-in and cross-role changes must pass integration as they merge. Render Free and PostgreSQL 17 were provisioned for the recorded preview; formal team sign-off on the provider/plan is not independently confirmed here.
 
@@ -21,7 +33,7 @@ flowchart LR
 
 Render terminates HTTPS, the Docker web service binds `0.0.0.0:$PORT`. The SPA uses `/api/v1` and no development proxy or cross-origin cookie setup is needed. `deploy/staging/Dockerfile` is multi-stage and reuses both package locks; development Dockerfiles and `docker-compose.yml` are unchanged. No new dependencies are added to Role A/B/C application lockfiles. Swagger UI and YAML parser have a dedicated package.json and package-lock.json under deploy/staging/swagger-deps; the Docker build uses npm ci. All three Node stages use node:22.22.0-alpine. Swagger's served JSON is generated from `docs/openapi.yaml` at build time with a relative server URL; the tracked OpenAPI is not modified.
 
-## 2. Development (S-02)
+## 2. Legacy development (S-02; explicit base file only)
 
 The existing Compose runs `frontend`, `backend`, `payment-service` and `db`. The S-02 `notification-service` remains a target architecture service; do not run placeholder service commands for it.
 
@@ -51,6 +63,20 @@ The actual development Compose project is **cinema-foundation**. These are the d
 The Compose services construct DATABASE_URL from the DB settings and host db:5432; FRONTEND_ORIGIN follows FRONTEND_PORT. The frontend uses `API_PROXY_TARGET=http://backend:3000`, `PAYMENT_API_PROXY_TARGET=http://payment-service:3001` and `VITE_API_BASE_URL=/api/v1` on the Compose default network. Payment uses `CORE_SERVICE_URL=http://backend:3000`. Internal `/internal/v1/*` calls use the API key and HMAC secrets with signed raw request bodies, bounded timestamps and replay receipts. For standalone backend use `backend/.env.example`, DATABASE_URL pointing to localhost:5433, exact FRONTEND_ORIGIN, separate AUTH_JWT_SECRET and AUTH_VERIFICATION_PEPPER, optional JWT issuer/audience, approved SMTP settings and all module-required runtime secrets. Never commit actual env files. Compose does not automatically forward arbitrary host secrets; review service environment before Auth testing.
 
 S-02 target architecture retains Core (3000), Payment (3001), Notification (3002), frontend (5173) and PostgreSQL (5432). Future independent services use private networking and reviewed service-discovery/internal authentication configuration; they are not running services in the current Compose file. Do not use fictional service names for current commands or hardcode internal API keys.
+
+### C-10 Notification overlay
+
+Cancellation gửi thông báo chỉ sau khi transaction hủy/refund đã commit. Khi dùng
+`docker-compose.notification.yml`, Core gọi endpoint D11 qua URL nội bộ và dùng cùng
+event ID ổn định của cancellation intent. Lỗi/timeout D11 chỉ chuyển outbox sang
+`unknown`; Booking/Payment/Ticket/Seat đã hoàn tất không bị rollback.
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.notification.yml up --build
+```
+
+Overlay yêu cầu các biến D11 và D12 có trong `.env` local theo
+`.env.example`; không commit private key hoặc secret. Mailpit UI chỉ bind loopback.
 
 From repository root (PowerShell, only in an approved development worktree):
 

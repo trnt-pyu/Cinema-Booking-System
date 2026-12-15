@@ -45,6 +45,7 @@ export class BookingService {
         name: product.name,
         priceVnd: Number(product.price_vnd),
         imageUrl: product.image_url ?? null,
+        description: product.description ?? null,
       })),
     };
   }
@@ -84,6 +85,8 @@ export class BookingService {
         showtimeId: row.showtime_id,
         startsAt: new Date(row.starts_at).toISOString(),
         movieTitle: row.movie_title,
+        movieId: row.movie_id,
+        posterUrl: row.poster_url,
         cinemaId: row.cinema_id,
         cinemaName: row.cinema_name,
         roomName: row.room_name,
@@ -101,6 +104,10 @@ export class BookingService {
         count: (row.tickets || []).length,
         byStatus: ticketByStatus,
       },
+      // Present only on the Customer detail, which loads the latest cancellation intent.
+      ...(Object.hasOwn(row, 'cancellation_status')
+        ? { cancellation: row.cancellation_status ? { status: row.cancellation_status } : null }
+        : {}),
       ...(includeContact ? {
         customer: {
           type: row.user_id ? 'registered' : 'guest',

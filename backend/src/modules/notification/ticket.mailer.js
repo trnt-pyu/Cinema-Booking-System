@@ -23,7 +23,7 @@ export function createTicketMailer(env = process.env) {
     async sendOtp({ to, code }) {
       await transport.sendMail({
         from: env.SMTP_FROM, to,
-        subject: 'Mã xác minh tra cứu vé – Cinema Booking',
+        subject: 'Mã xác minh tra cứu vé – CineNova',
         text: `Mã xác minh của bạn: ${code}\nMã có hiệu lực trong 10 phút. Không chia sẻ mã này.`,
         html: `<p>Mã xác minh tra cứu vé:</p><p style="font-size:24px;font-weight:bold">${code}</p><p>Có hiệu lực 10 phút. Không chia sẻ mã này.</p>`,
       });
@@ -50,6 +50,21 @@ export function createTicketMailer(env = process.env) {
         text: `Đơn đặt chỗ ${booking.referenceCode}. Chi tiết vé và QR đính kèm (nếu còn hiệu lực).\n${tickets.filter(t => t.manualCode).map(t => `Ghế ${t.seatLabel}: ${t.manualCode}`).join('\n')}`,
         html: `<h2>Vé điện tử</h2><p>Mã đặt chỗ: <strong>${escapeHtml(booking.referenceCode)}</strong></p><ul>${rows.join('')}</ul>`,
         attachments,
+      });
+    },
+    async sendCancellation({ to, booking, email, referenceCode, movieTitle, refundAmountVnd, cancelledAt }) {
+      const recipient = to || email;
+      const reference = referenceCode || booking?.referenceCode;
+      const amount = new Intl.NumberFormat('vi-VN').format(Number(refundAmountVnd || 0));
+      const cancelled = new Date(cancelledAt).toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+      });
+      await transport.sendMail({
+        from: env.SMTP_FROM,
+        to: recipient,
+        subject: `Xác nhận hủy vé – ${reference}`,
+        text: `Mã đặt chỗ: ${reference}\nPhim: ${movieTitle}\nSố tiền hoàn: ${amount} VND\nThời điểm hủy: ${cancelled}`,
+        html: `<h2>Xác nhận hủy vé</h2><p>Mã đặt chỗ: <strong>${escapeHtml(reference)}</strong></p><p>Phim: ${escapeHtml(movieTitle)}</p><p>Số tiền hoàn: ${escapeHtml(amount)} VND</p><p>Thời điểm hủy: ${escapeHtml(cancelled)}</p>`,
       });
     },
   };

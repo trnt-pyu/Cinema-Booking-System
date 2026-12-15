@@ -1,9 +1,11 @@
-# Opt-in receiver sandbox; combine with docker-compose.yml. No Core caller is switched.
+# Opt-in sandbox: combine with docker-compose.yml to enable D11 Ticket issuance and D06 callers in Core.
 services:
   backend:
+    stop_grace_period: 45s
     networks: [default, notification-requests]
     environment:
       D11_NOTIFICATION_URL: http://notification-service:3002
+      TICKET_LOOKUP_SECRET: ${TICKET_LOOKUP_SECRET:-}
       D11_INTERNAL_API_KEY: ${D11_INTERNAL_API_KEY:?Set dedicated API key}
       D11_INTERNAL_HMAC_SECRET: ${D11_INTERNAL_HMAC_SECRET:?Set dedicated HMAC secret}
   notification-db:
@@ -35,16 +37,19 @@ services:
   notification-service:
     networks: [notification-requests, notification-store]
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       NODE_ENV: development
       PORT: 3002
+      FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-5173}
       D11_INTERNAL_RATE_LIMIT_PER_MINUTE: ${D11_INTERNAL_RATE_LIMIT_PER_MINUTE:-600}
       NOTIFICATION_DATABASE_URL: ${D11_DATABASE_URL:?Set isolated notification DB URL}
       D12_CORE_PUBLIC_KEY: ${D12_CORE_PUBLIC_KEY:?Set Core public key}
       D11_INTERNAL_API_KEY: ${D11_INTERNAL_API_KEY:?Set dedicated API key}
       D11_INTERNAL_HMAC_SECRET: ${D11_INTERNAL_HMAC_SECRET:?Set dedicated HMAC secret}
       D11_RECEIPT_SECRET: ${D11_RECEIPT_SECRET:?Set dedicated receipt secret}
+      D11_PREVIOUS_RECEIPT_SECRET: ${D11_PREVIOUS_RECEIPT_SECRET:-}
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
       SMTP_FROM: sandbox@example.invalid

@@ -1,0 +1,249 @@
+{
+  "targetVersion": "2026.12-s08.2",
+  "state": "selection_only_not_approved_for_seed",
+  "note": "Simulated CineNova schedule. References are not asset licenses. See docs/evidence/S-08/modern-media.json for source checks and db/s08-modern-catalog.json for the separate course-demo manifest.",
+  "movies": [
+    {
+      "code": "M01",
+      "title": "Mai",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://cjhkentertainment.com/movies/mai/"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=EX6clvId19s"
+    },
+    {
+      "code": "M02",
+      "title": "Lật mặt 7: Một điều ước",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.bhdstar.vn/phim/lat-mat-7/"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=2ozP8jlZdCk"
+    },
+    {
+      "code": "M03",
+      "title": "Dune: Part Two",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.legendary.com/film/dune-part-two/"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=Way9Dexny3w"
+    },
+    {
+      "code": "M04",
+      "title": "Kung Fu Panda 4",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.dreamworks.com/movies/kung-fu-panda-4"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=_inKs4eeHiI"
+    },
+    {
+      "code": "M05",
+      "title": "Avatar: Fire and Ash",
+      "year": 2025,
+      "status": "now_showing",
+      "references": [
+        "https://movies.disney.com/avatar-fire-and-ash",
+        "https://press.disney.co.uk/press-kit/avatar-fire-and-ash-press-kit"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=nb_fFj_0rq8"
+    },
+    {
+      "code": "C26-06",
+      "title": "Spider-Man: Across the Spider-Verse",
+      "year": 2023,
+      "status": "now_showing",
+      "references": [
+        "https://www.sonypictures.com/movies/spidermanacrossthespiderverse"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=shW9i6k8cB0"
+    },
+    {
+      "code": "C26-07",
+      "title": "Gran Turismo",
+      "year": 2023,
+      "status": "now_showing",
+      "references": [
+        "https://www.sonypictures.com/movies/granturismo"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=GgKmhDaVo48"
+    },
+    {
+      "code": "C26-08",
+      "title": "Zootopia 2",
+      "year": 2025,
+      "status": "now_showing",
+      "references": [
+        "https://movies.disney.com/zootopia-2"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=5AwtptT8X8k"
+    },
+    {
+      "code": "C26-09",
+      "title": "Godzilla x Kong: The New Empire",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.legendary.com/film/godzilla-x-kong-the-new-empire/"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=lV1OOlGwExM"
+    },
+    {
+      "code": "C26-10",
+      "title": "The Wild Robot",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.dreamworks.com/movies/the-wild-robot"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=67vbA5ZJdKQ"
+    },
+    {
+      "code": "C26-11",
+      "title": "Spider-Man: No Way Home",
+      "year": 2021,
+      "status": "now_showing",
+      "references": [
+        "https://www.sonypictures.com/movies/spidermannowayhome",
+        "https://www.imax.com/movie/spider-man-no-way-home"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=JfVOs4VSpmA"
+    },
+    {
+      "code": "C26-12",
+      "title": "Lilo & Stitch (live-action)",
+      "year": 2025,
+      "status": "now_showing",
+      "references": [
+        "https://movies.disney.com/lilo-and-stitch-2025"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=VWqJifMMgZE"
+    },
+    {
+      "code": "C26-13",
+      "title": "A Quiet Place: Day One",
+      "year": 2024,
+      "status": "now_showing",
+      "references": [
+        "https://www.paramount.com/movies/a-quiet-place-day-one"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=YPY7J-flzE8"
+    },
+    {
+      "code": "C26-14",
+      "title": "Bố già (bản điện ảnh)",
+      "year": 2021,
+      "status": "now_showing",
+      "references": [
+        "https://sovhtt.hanoi.gov.vn/phim-bo-gia-chinh-thuc-ra-mat-khan-gia-vao-thang-3/"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=jluSu8Rw6YE"
+    },
+    {
+      "code": "C26-15",
+      "title": "Moana 2",
+      "year": 2024,
+      "status": "coming_soon",
+      "references": [
+        "https://movies.disney.com/moana-2"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=hDZ7y8RP5HE"
+    },
+    {
+      "code": "C26-16",
+      "title": "Inside Out 2",
+      "year": 2024,
+      "status": "coming_soon",
+      "references": [
+        "https://movies.disney.com/inside-out-2"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=LEjhY15eCx0"
+    },
+    {
+      "code": "C26-17",
+      "title": "Oppenheimer",
+      "year": 2023,
+      "status": "coming_soon",
+      "references": [
+        "https://www.universalpicturesathome.com/movies/oppenheimer"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=uYPbbksJxIg"
+    },
+    {
+      "code": "C26-18",
+      "title": "Jurassic World Rebirth",
+      "year": 2025,
+      "status": "coming_soon",
+      "references": [
+        "https://www.universalpicturesathome.com/movies/jurassic-world-rebirth"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=jan5CFWs9ic"
+    },
+    {
+      "code": "C26-19",
+      "title": "Wicked",
+      "year": 2024,
+      "status": "coming_soon",
+      "references": [
+        "https://preview.universalpicturesathome.com/movies/wicked"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=6COmYeLsz4c"
+    },
+    {
+      "code": "C26-20",
+      "title": "Mission: Impossible – The Final Reckoning",
+      "year": 2025,
+      "status": "coming_soon",
+      "references": [
+        "https://www.paramount.com/movies/mission-impossible-the-final-reckoning"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=fsQgc9pCyDU"
+    },
+    {
+      "code": "C26-21",
+      "title": "The Batman",
+      "year": 2022,
+      "status": "coming_soon",
+      "references": [
+        "https://www.dc.com/movies/the-batman-2022"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=mqqft2x_Aa4"
+    },
+    {
+      "code": "C26-22",
+      "title": "Coco",
+      "year": 2017,
+      "status": "ended",
+      "references": [
+        "https://movies.disney.com/coco"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=xlnPHQ3TLX8"
+    },
+    {
+      "code": "C26-23",
+      "title": "Encanto",
+      "year": 2021,
+      "status": "ended",
+      "references": [
+        "https://movies.disney.com/encanto"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=CaimKeDcudo"
+    },
+    {
+      "code": "C26-24",
+      "title": "The Garfield Movie",
+      "year": 2024,
+      "status": "ended",
+      "references": [
+        "https://www.sonypictures.com/movies/thegarfieldmovie"
+      ],
+      "trailerCandidate": "https://www.youtube.com/watch?v=S3XjsSvwSuU"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>CineNova</title>
+  <rect width="64" height="64" rx="16" fill="#142958"/>
+  <path d="M50 45a23 23 0 1 1-7-33l-5 8a14 14 0 1 0 4 20z" fill="#f8fafc"/>
+  <path d="M28 23v19l16-9.5z" fill="#77ceff"/>
+  <path d="m50 6 2.8 9.2L62 18l-9.2 2.8L50 30l-2.8-9.2L38 18l9.2-2.8z" fill="#ffca64"/>
+</svg>

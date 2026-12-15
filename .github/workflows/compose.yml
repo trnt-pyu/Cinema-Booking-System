@@ -22,12 +22,12 @@ jobs:
       PAYMENT_SIMULATOR_ENABLED: 'true'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Setup Node.js for D12
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22.22.0'
       - name: Install locked frontend dependencies for bundle review
@@ -36,14 +36,14 @@ jobs:
         run: node backend/scripts/d12-generate-keys.mjs --github-env
 
       - name: Validate Compose configuration
-        run: docker compose config --quiet
+        run: docker compose -f docker-compose.yml config --quiet
 
       - name: Build and start services
-        run: docker compose up --build -d
+        run: docker compose -f docker-compose.yml up --build -d
 
       - name: Check services and endpoints
         run: |
-          docker compose ps
+          docker compose -f docker-compose.yml ps
           curl -fsS --retry 20 --retry-delay 3 --retry-all-errors \
             http://localhost:3000/api/v1/health
           curl -fsS --retry 20 --retry-delay 3 --retry-all-errors \
@@ -63,22 +63,22 @@ jobs:
           for migration_file in backend/db/migrations/*.cjs
           do
             migration="$(basename "$migration_file")"
-            found="$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc "SELECT COUNT(*) FROM knex_migrations WHERE name = '$migration'")"
+            found="$(docker compose -f docker-compose.yml exec -T db psql -U cinema -d cinema_dev -tAc "SELECT COUNT(*) FROM knex_migrations WHERE name = '$migration'")"
             if [ "$found" != "1" ]; then
               echo "Required migration missing: $migration"
               exit 1
             fi
           done
 
-          cinemas_before="$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM cinemas')"
-          seats_before="$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM seats')"
+          cinemas_before="$(docker compose -f docker-compose.yml exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM cinemas')"
+          seats_before="$(docker compose -f docker-compose.yml exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM seats')"
           test "$cinemas_before" -ge 1
           test "$seats_before" -ge 6
 
-          docker compose exec -T backend npm run db:seed
+          docker compose -f docker-compose.yml exec -T backend npm run db:seed
 
-          cinemas_after="$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM cinemas')"
-          seats_after="$(docker compose exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM seats')"
+          cinemas_after="$(docker compose -f docker-compose.yml exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM cinemas')"
+          seats_after="$(docker compose -f docker-compose.yml exec -T db psql -U cinema -d cinema_dev -tAc 'SELECT COUNT(*) FROM seats')"
           test "$cinemas_after" = "$cinemas_before"
           test "$seats_after" = "$seats_before"
 
@@ -96,7 +96,7 @@ jobs:
         if: always()
         run: |
           mkdir -p evidence
-          docker compose ps -a > evidence/compose-ps.txt 2>&1 || true
+          docker compose -f docker-compose.yml ps -a > evidence/compose-ps.txt 2>&1 || true
           # The runtime gate saves the exact scanned log snapshot, not a later unscanned capture.
           if [ "${{ steps.d12-runtime-review.outcome }}" != "success" ] || [ ! -f evidence/compose-logs.txt ]; then
             printf '%s\n' 'Service logs withheld: runtime credential-exposure gate did not pass.' > evidence/compose-logs.txt
@@ -104,7 +104,7 @@ jobs:
 
       - name: Upload evidence
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: d04-compose-evidence
           path: evidence/
@@ -113,4 +113,4 @@ jobs:
 
       - name: Clean up runner
         if: always()
-        run: docker compose down -v
+        run: docker compose -f docker-compose.yml down -v

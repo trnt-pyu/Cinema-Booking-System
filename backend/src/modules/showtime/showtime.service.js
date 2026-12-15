@@ -65,8 +65,22 @@ export class ShowtimeService {
     }
   }
 
-  async listShowtimes(filters) {
-    const { rows, prices } = await this.repo.findMany(filters);
+  async listManagementShowtimes(filters, actor) {
+    if (!actor || !['admin', 'manager'].includes(actor.role)) throw forbiddenScope();
+    const cinemaIds = actor.role === 'manager'
+      ? (actor.cinemaIds ?? (actor.cinemaId ? [actor.cinemaId] : []))
+      : undefined;
+    if (cinemaIds && (!cinemaIds.length || (filters.cinemaId && !cinemaIds.includes(filters.cinemaId)))) {
+      throw forbiddenScope();
+    }
+    return this.listShowtimes({ ...filters, cinemaIds, includeArchived: true });
+  }
+
+  async listShowtimes(filters = {}) {
+    const page = filters.page ?? 1;
+    const limit = filters.limit ?? 100;
+    const { rows, prices, total } = await this.repo.findMany({ ...filters, page, limit });
+    const resolvedTotal = Number.isInteger(total) ? total : rows.length;
     const pricesByShowtime = {};
     for (const p of prices) {
       if (!pricesByShowtime[p.showtime_id]) {
@@ -76,13 +90,21 @@ export class ShowtimeService {
     }
 
     return {
-      data: rows.map((r) => toShowtimeDto(r, pricesByShowtime[r.id] || [])),
+      data: rows.map((r) => ({ ...toShowtimeDto(r, pricesByShowtime[r.id] || []),
+        ...(filters.includeArchived ? { movieArchived: Boolean(r.movie_archived_at) } : {}),
+      })),
+      pagination: {
+        page,
+        limit,
+        total: resolvedTotal,
+        totalPages: resolvedTotal === 0 ? 0 : Math.ceil(resolvedTotal / limit),
+      },
     };
   }
 
   async getShowtimeDetail(id) {
-    const result = await this.repo.findById(id);
-    if (!result || !result.row) {
+    const result = await this.repo.findById(id, { publicOnly: true });
+    if (!result || !result.row || result.row.movie_archived_at) {
       const error = new Error('Suất chiếu không tồn tại.');
       error.code = 'RESOURCE_NOT_FOUND';
       error.status = 404;
@@ -95,8 +117,8 @@ export class ShowtimeService {
   }
 
   async createShowtime(payload, actor) {
-    const movie = await this.repo.findMovieById(payload.movieId);
-    if (!movie) {
+    let movie = await this.repo.findMovieById(payload.movieId);
+    if (!movie || movie.archived_at) {
       const error = new Error('Phim không tồn tại.');
       error.code = 'RESOURCE_NOT_FOUND';
       error.status = 404;
@@ -116,7 +138,7 @@ export class ShowtimeService {
     const durationMinutes = Number(movie.duration_minutes);
     const endsAtDate = new Date(startsAtDate.getTime() + durationMinutes * 60 * 1000);
     const bufferMinutes = payload.cleaningBufferMinutes ?? 15;
-    const seats = await this.repo.findSeatsByRoomId(payload.roomId);
+    let seats;
 
     const showtimeData = {
       movie_id: payload.movieId,
@@ -128,10 +150,15 @@ export class ShowtimeService {
     };
 
     const { row, prices } = await this.runSerializedForRoom(payload.roomId, async (trx) => {
+      if (trx) {
+        movie = await this.repo.lockScreeningInputs(trx, payload.movieId);
+        showtimeData.ends_at = new Date(startsAtDate.getTime() + movie.duration_minutes * 60_000);
+      }
+      seats = await this.repo.findSeatsByRoomId(payload.roomId, trx);
       await this.assertNoOverlap({
         roomId: payload.roomId,
         startsAt: startsAtDate,
-        endsAt: endsAtDate,
+        endsAt: showtimeData.ends_at,
         bufferMinutes,
       }, trx);
 
@@ -184,8 +211,14 @@ export class ShowtimeService {
       error.status = 409;
       throw error;
     }
-    const movie = await this.repo.findMovieById(movieId);
-    if (!movie) {
+    if (existing.row.movie_archived_at && movieId !== existing.row.movie_id) {
+      const error = new Error('Không thể thay đổi phim của suất chiếu đã lưu trữ.');
+      error.code = 'INVALID_STATUS_TRANSITION';
+      error.status = 422;
+      throw error;
+    }
+    let movie = await this.repo.findMovieById(movieId);
+    if (!movie || movie.archived_at || existing.row.movie_archived_at) {
       const error = new Error('Phim không tồn tại.');
       error.code = 'RESOURCE_NOT_FOUND';
       error.status = 404;
@@ -203,9 +236,6 @@ export class ShowtimeService {
       }
       // Không cho Manager chuyển suất chiếu sang phòng của rạp khác.
       assertCinemaScope(actor, room.cinema_id);
-      if (roomChanged && typeof this.repo.findSeatsByRoomId === 'function') {
-        nextRoomSeats = await this.repo.findSeatsByRoomId(payload.roomId);
-      }
     }
 
     const durationMinutes = Number(movie.duration_minutes || 100);
@@ -223,6 +253,19 @@ export class ShowtimeService {
     };
 
     const updated = await this.runSerializedForRoom(roomId, async (trx) => {
+      if (trx) {
+        movie = await this.repo.lockScreeningInputs(trx, movieId, existing.row);
+        updateData.ends_at = new Date(startsAtDate.getTime() + movie.duration_minutes * 60_000);
+      }
+      if (movieId !== existing.row.movie_id && (existing.row.status !== 'draft' ||
+          await this.repo.hasActiveSeatsOrBookings(id, trx))) {
+        throw Object.assign(new Error('Chỉ đổi phim của suất nháp chưa có giao dịch.'), {
+          status: 409, code: 'MOVIE_CHANGE_NOT_ALLOWED',
+        });
+      }
+      if (roomChanged && typeof this.repo.findSeatsByRoomId === 'function') {
+        nextRoomSeats = await this.repo.findSeatsByRoomId(payload.roomId, trx);
+      }
       if (roomChanged && typeof this.repo.hasActiveSeatsOrBookings === 'function') {
         const hasProtectedSeats = await this.repo.hasActiveSeatsOrBookings(id, trx);
         if (hasProtectedSeats) {
@@ -238,7 +281,7 @@ export class ShowtimeService {
       await this.assertNoOverlap({
         roomId,
         startsAt: startsAtDate,
-        endsAt: endsAtDate,
+        endsAt: updateData.ends_at,
         bufferMinutes,
         excludeId: id,
       }, trx);
@@ -287,7 +330,14 @@ export class ShowtimeService {
       throw error;
     }
 
-    const updated = await this.repo.updateStatus(id, status, existing.row.status);
+    if (status === 'on_sale' && existing.row.movie_archived_at) {
+      const error = new Error('Không thể mở bán suất chiếu của phim đã lưu trữ.');
+      error.code = 'INVALID_STATUS_TRANSITION';
+      error.status = 422;
+      throw error;
+    }
+
+    const updated = await this.repo.updateStatus(id, status, existing.row.status, existing.row);
     if (!updated) {
       const error = new Error(
         `Trạng thái suất chiếu đã bị thay đổi bởi yêu cầu khác; không thể chuyển sang "${status}".`,

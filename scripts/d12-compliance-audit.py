@@ -18,6 +18,43 @@ PATTERNS = {
 }
 LIMIT = 8 * 1024 * 1024
 
+# Individually reviewed immutable historical test blobs. Each contains exactly
+# one deterministic synthetic manual code in a mocked browser session.
+# Do not allowlist paths, prefixes, patterns, or unreviewed new blobs.
+# A future exception requires a separate security review of the exact object,
+# all credential patterns, provenance and matching regression tests.
+REVIEWED_TEST_FIXTURE = {
+    "blob": "4270ef4fa20852e0e82a198c6498cffae524a4bd",
+    "pattern": "manual-ticket-code",
+    "path": "frontend/src/features/tickets/TicketDetailPage.test.jsx",
+    "sourceCommit": "a542696e69cb7d9f04b54cc3e3ca3e58a30fa299",
+    "reason": "deterministic synthetic manual code in mocked Guest cancellation UI test",
+}
+REVIEWED_B11_TEST_FIXTURE = {
+    "blob": "39fcc12a898fe2316c7e17c0df1c9ab3baccc2e4",
+    "pattern": "manual-ticket-code",
+    "path": "frontend/src/features/tickets/ticket.ui.test.jsx",
+    "sourceCommit": "be8ea57651685d649e970b3c6fe581b1a5a07c70",
+    "reason": "deterministic synthetic manual code in mocked Ticket lookup UI test",
+}
+REVIEWED_TEST_FIXTURES = (REVIEWED_TEST_FIXTURE, REVIEWED_B11_TEST_FIXTURE)
+
+
+def classify_blob(oid, content):
+    types = [name for name, pattern in PATTERNS.items() if re.search(pattern, content)]
+    if not types:
+        return None, None
+    # Match the immutable Git object, the sole pattern and the exact single
+    # synthetic value. Git cat-file supplies the bytes of that object.
+    # All other patterns and object IDs remain blocking, including copies.
+    for fixture in REVIEWED_TEST_FIXTURES:
+        if oid == fixture["blob"] and types == [fixture["pattern"]]:
+            hits = re.findall(PATTERNS[fixture["pattern"]], content)
+            synthetic = b"ctm_v1_" + b"0123456789abcdef" * 2
+            if hits == [synthetic]:
+                return None, {**fixture, "count": 1}
+    return {"blob": oid, "patterns": types}, None
+
 def git(*args, data=None):
     return subprocess.run(["git", *args], input=data, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, check=True, timeout=180).stdout
@@ -27,7 +64,7 @@ def scan_history():
     metadata = git("cat-file", "--batch-check", data=b"\n".join(ids)+b"\n").splitlines()
     if len(metadata) != len(ids):
         raise RuntimeError("Incomplete object metadata")
-    checked, omitted, matches = 0, [], []
+    checked, omitted, matches, reviewed_fixtures = 0, [], [], []
     for line in metadata:
         oid, kind, size = line.split()
         if kind != b"blob":
@@ -39,9 +76,11 @@ def scan_history():
         if len(content) != int(size):
             raise RuntimeError("Incomplete blob read")
         checked += 1
-        types = [name for name, pattern in PATTERNS.items() if re.search(pattern, content)]
-        if types:
-            matches.append({"blob": oid.decode(), "patterns": types})
+        finding, reviewed = classify_blob(oid.decode(), content)
+        if finding:
+            matches.append(finding)
+        if reviewed:
+            reviewed_fixtures.append(reviewed)
     paths = set(git("log", "--all", "HEAD", "--format=", "--name-only", "-z").split(b"\0"))
     env_paths = []
     for path in paths:
@@ -53,7 +92,8 @@ def scan_history():
     return {"scope":"reachable local refs plus HEAD; pattern scan, not exhaustive secret detection",
             "refs":len(git("for-each-ref", "--format=%(refname)").splitlines()),
             "blobsScanned":checked,"oversizeBlobIds":sorted(omitted),
-            "patternMatches":matches,"nonExampleEnvPathHashes":sorted(set(env_paths))}
+            "patternMatches":matches,"reviewedFixtureMatches":reviewed_fixtures,
+            "nonExampleEnvPathHashes":sorted(set(env_paths))}
 
 def audit_dependencies():
     paths = [Path(os.fsdecode(p)) for p in git("ls-files", "-z").split(b"\0")

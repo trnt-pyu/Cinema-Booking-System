@@ -13,17 +13,17 @@ import {
   requireInternalApiKey,
   verifySignedEvent,
 } from '../../security/internal-security.js';
-import { logModuleError, setVerifiedParentRequestId } from '../../config/security-logger.js';
+import { logModuleError, setVerifiedParentRequestId, outboundRequestIdHeaders } from '../../config/security-logger.js';
 import { verifyRequestCorrelation } from '../../security/request-correlation.js';
 
-const paymentResultSchema = z.object({
+export const paymentResultSchema = z.object({
   paymentId: z.uuid(),
   providerReference: z.string().min(1).max(255),
   status: z.enum(['succeeded', 'failed']),
   amountVnd: z.number().int().nonnegative(),
   paidAt: z.iso.datetime({ offset: true }).nullable(),
 });
-const paymentAccessSchema = z.object({
+export const paymentAccessSchema = z.object({
   bookingId: z.uuid(),
   operation: z.enum(['process', 'access']),
   simulateOutcome: z.enum(['succeeded', 'failed']).nullable().optional(),
@@ -149,6 +149,8 @@ export async function paymentResultHandler(req, res) {
         ...parsed.data,
       });
       return {
+        // Plaintext exists only for the original committed issuance, never a public response.
+        deliveryTickets: response.tickets,
         bookingId: response.bookingId,
         status: response.status,
         ticketsIssued: response.ticketsIssued,
@@ -164,7 +166,17 @@ export async function paymentResultHandler(req, res) {
       return res.status(200).json(duplicateResult);
     }
 
-    return res.status(200).json(result.result);
+    const { deliveryTickets, ...publicResult } = result.result;
+    // consumeSignedEvent has committed. Acknowledge Payment before best-effort email.
+    res.status(200).json(publicResult);
+    if (publicResult.status === 'confirmed' && deliveryTickets?.length) {
+      try {
+        req.app.locals.issuedTicketDelivery?.submit({ database, bookingId: bookingId.data,
+          tickets: deliveryTickets, eventId: parsed.data.paymentId.toLowerCase(),
+          requestId: outboundRequestIdHeaders(req)['X-Request-Id'] });
+      } catch { logModuleError(req, 'ticket_email_dispatch_failure'); }
+    }
+    return;
   } catch (error) {
     if (error instanceof InternalSecurityError) {
       const code = error.code === 'IDEMPOTENCY_CONFLICT'

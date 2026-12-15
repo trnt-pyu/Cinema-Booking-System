@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { AdminBookingsPage } from './AdminBookingsPage.jsx';
+import { BookingService } from '../../../../backend/src/modules/booking/booking.service.js';
 
 const authFixture = vi.hoisted(() => ({
   token: 'jwt-token',
@@ -518,5 +519,112 @@ describe('AdminBookingsPage', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(await screen.findByText(/chưa được phân công cụm rạp/i)).toBeTruthy();
+  });
+
+  it('sends sortBy/sortOrder params and resets all active filters via Xóa bộ lọc', async () => {
+    authFixture.user = { id: 'admin-1', role: 'admin', email: 'admin@example.test' };
+    authFixture.outletContext = { currentRole: 'admin', assignedCinemaId: '', assignedCinemaIds: [] };
+
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        data: [],
+        pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+        summary: { totalBookings: 0, confirmedRevenueVnd: 0, byStatus: { pending: 0, confirmed: 0, cancelled: 0, expired: 0 } },
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const user = userEvent.setup();
+    renderBookingsPage();
+    await screen.findByText(/Không có booking phù hợp/i);
+
+    await user.selectOptions(screen.getByLabelText('Trạng thái'), 'confirmed');
+    await user.selectOptions(screen.getByLabelText('Sắp xếp'), 'totalAmountVnd:desc');
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some(([u]) => {
+        const s = String(u);
+        return s.includes('status=confirmed') && s.includes('sortBy=totalAmountVnd') && s.includes('sortOrder=desc');
+      })).toBe(true);
+    });
+
+    const callsBeforeReset = fetchMock.mock.calls.length;
+    await user.click(screen.getByRole('button', { name: /Xóa bộ lọc/i }));
+    expect(screen.getByLabelText('Trạng thái').value).toBe('');
+    expect(screen.getByLabelText('Sắp xếp').value).toBe('createdAt:desc');
+    expect(screen.queryByRole('button', { name: /Xóa bộ lọc/i })).toBeNull();
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBeforeReset);
+      const lastUrl = String(fetchMock.mock.calls.at(-1)?.[0] || '');
+      expect(lastUrl).toContain('/admin/bookings');
+      expect(lastUrl).not.toContain('status=');
+      expect(lastUrl).not.toContain('sortBy=');
+      expect(lastUrl).not.toContain('sortOrder=');
+    });
+  });
+
+  it('renders real BookingService.serializeBooking output without exposing raw PII or payment/ticket secrets', async () => {
+    authFixture.user = { id: 'admin-1', role: 'admin', email: 'admin@example.test' };
+    authFixture.outletContext = { currentRole: 'admin', assignedCinemaId: '', assignedCinemaIds: [] };
+
+    const serializer = new BookingService(null);
+    const serialized = serializer.serializeBooking({
+      booking_id: 'bk-real-1',
+      reference_code: 'BK-REAL-0001',
+      status: 'confirmed',
+      total_amount_vnd: 259000,
+      created_at: '2026-12-06T03:00:00.000Z',
+      showtime_id: 'st-real-1',
+      starts_at: '2026-12-06T12:00:00.000Z',
+      movie_title: 'Mai',
+      cinema_id: 'c-1',
+      cinema_name: 'CGV Vincom',
+      room_name: 'Phòng 1',
+      user_id: null,
+      guest_full_name: 'Trần Văn Khách',
+      guest_email: 'secret.guest@example.com',
+      guest_phone: '0909123456',
+      seats: [{ row_label: 'A', seat_number: 1, seat_type: 'standard', unit_price_vnd: 180000 }],
+      items: [{ product_name: 'Combo đơn', quantity: 1, unit_price_vnd: 79000 }],
+      payment: {
+        payment_status: 'succeeded',
+        confirmation_status: 'completed',
+        provider_reference: 'SIM_SECRET_REF_999',
+        idempotency_key: 'idem-secret-key',
+      },
+      tickets: [{ status: 'valid', qr_token_hash: 'secret-qr-hash', manual_code_hash: 'secret-manual-hash' }],
+    }, { includeContact: true });
+
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        data: [serialized],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+        summary: { totalBookings: 1, confirmedRevenueVnd: 259000, byStatus: { pending: 0, confirmed: 1, cancelled: 0, expired: 0 } },
+      }),
+    })));
+
+    const user = userEvent.setup();
+    renderBookingsPage();
+
+    expect(await screen.findByText('BK-REAL-0001')).toBeTruthy();
+    expect(screen.getByText('se**********@example.com')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Chi tiết' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Trần Văn Khách/)).toBeTruthy();
+    expect(within(dialog).getByText(/Ghế A1/)).toBeTruthy();
+    expect(within(dialog).getByText(/Combo đơn/)).toBeTruthy();
+    expect(within(dialog).getByText('Thành công')).toBeTruthy();
+    expect(within(dialog).getByText('Đã đồng bộ')).toBeTruthy();
+    expect(within(dialog).getByText(/1 vé \(1 hợp lệ · 0 đã dùng · 0 đã hủy\)/)).toBeTruthy();
+
+    const fullText = document.body.textContent;
+    expect(fullText).not.toContain('secret.guest@example.com');
+    expect(fullText).not.toContain('0909123456');
+    expect(fullText).not.toContain('SIM_SECRET_REF_999');
+    expect(fullText).not.toContain('idem-secret-key');
+    expect(fullText).not.toContain('secret-qr-hash');
+    expect(fullText).not.toContain('secret-manual-hash');
   });
 });

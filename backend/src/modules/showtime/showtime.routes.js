@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   listShowtimesHandler,
+  listManagementShowtimesHandler,
   getShowtimeByIdHandler,
   createShowtimeHandler,
   updateShowtimeHandler,
@@ -20,6 +21,10 @@ showtimeRouter.get('/prices', listPricesHandler);
 
 // Management APIs (Admin / Manager) – Manager bị giới hạn theo cinemaId trong JWT
 const adminOrManager = [authenticate, requireRole('admin', 'manager')];
+showtimeRouter.get('/admin/showtimes', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+}, ...adminOrManager, listManagementShowtimesHandler);
 showtimeRouter.post('/showtimes', ...adminOrManager, createShowtimeHandler);
 showtimeRouter.patch('/showtimes/:id/status', ...adminOrManager, updateShowtimeStatusHandler);
 showtimeRouter.patch('/showtimes/:id', ...adminOrManager, updateShowtimeHandler);

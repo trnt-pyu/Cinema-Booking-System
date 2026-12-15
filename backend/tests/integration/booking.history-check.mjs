@@ -2,8 +2,18 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import knex from 'knex';
+import { openD12RuntimePool } from '../helpers/d12-role-pools.js';
 import request from 'supertest';
+import { assertHttpResponse } from '../../scripts/d13-openapi-check.mjs';
 import { createApp } from '../../src/app.js';
+import { createPaymentApp } from '../../src/payment-app.js';
+import { createPaymentHistoryClient } from '../../src/modules/booking/payment-history.client.js';
+import { testServiceIdentities } from '../helpers/service-identities.js';
+import { once } from 'node:events';
+import { SERVICE_SCOPES,SERVICE_TOKEN_HEADER } from '../../src/security/service-token.js';
+import { signInternalRequest } from '../../src/modules/payment/internal-signing.js';
+import { signRequestCorrelation } from '../../src/security/request-correlation.js';
+import { paymentHistoryPath } from '../../src/modules/payment/payment-history-contract.js';
 import { signTestToken, TEST_JWT_SECRET } from '../helpers/auth-token.js';
 
 const connection = process.env.TEST_DATABASE_URL;
@@ -13,10 +23,9 @@ if (decodeURIComponent(new URL(connection).pathname.slice(1)) !== 'cinema_test')
 }
 
 const db = knex({ client: 'pg', connection, pool: { min: 0, max: 6 } });
-const app = createApp({ database: db });
-app.locals.jwtSecret = TEST_JWT_SECRET;
 
 test('C-08: booking history ownership, manager scope and state read model', async (t) => {
+  let coreRestricted, paymentRestricted, paymentServer;
   const tag = randomUUID();
   const created = {
     cinemas: [],
@@ -33,38 +42,100 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   };
 
   t.after(async () => {
-    const bookingIds = created.bookings.map((row) => row.id);
-    const userIds = created.users.map((row) => row.id);
-    const showtimeIds = created.showtimes.map((row) => row.id);
-    const roomIds = created.rooms.map((row) => row.id);
-    const cinemaIds = created.cinemas.map((row) => row.id);
-    if (bookingIds.length) {
-      await db('tickets').whereIn('booking_id', bookingIds).del();
-      const paymentIds = db('payments').whereIn('booking_id', bookingIds).select('id');
-      await db('payment_confirmation_outbox').whereIn('payment_id', paymentIds).del();
-      await db('payments').whereIn('booking_id', bookingIds).del();
-      await db('booking_items').whereIn('booking_id', bookingIds).del();
-      await db('booking_seats').whereIn('booking_id', bookingIds).del();
-      await db('bookings').whereIn('id', bookingIds).del();
+    try {
+      const bookingIds = created.bookings.map((row) => row.id);
+      const userIds = created.users.map((row) => row.id);
+      const showtimeIds = created.showtimes.map((row) => row.id);
+      const roomIds = created.rooms.map((row) => row.id);
+      const cinemaIds = created.cinemas.map((row) => row.id);
+      if (bookingIds.length) {
+        await db('tickets').whereIn('booking_id', bookingIds).del();
+        const paymentIds = db('payments').whereIn('booking_id', bookingIds).select('id');
+        await db('payment_confirmation_outbox').whereIn('payment_id', paymentIds).del();
+        await db('payments').whereIn('booking_id', bookingIds).del();
+        await db('booking_items').whereIn('booking_id', bookingIds).del();
+        await db('booking_seats').whereIn('booking_id', bookingIds).del();
+        await db('bookings').whereIn('id', bookingIds).del();
+      }
+      if (showtimeIds.length) {
+        await db('showtime_seats').whereIn('showtime_id', showtimeIds).del();
+        await db('prices').whereIn('showtime_id', showtimeIds).del();
+        await db('showtimes').whereIn('id', showtimeIds).del();
+      }
+      if (roomIds.length) await db('seats').whereIn('room_id', roomIds).del();
+      if (userIds.length) await db('staff_assignments').whereIn('user_id', userIds).del();
+      if (userIds.length) await db('users').whereIn('id', userIds).del();
+      if (roomIds.length) await db('rooms').whereIn('id', roomIds).del();
+      if (created.movies.length) {
+        await db('movies').whereIn('id', created.movies.map((row) => row.id)).del();
+      }
+      if (created.products.length) {
+        await db('products').whereIn('id', created.products.map((row) => row.id)).del();
+      }
+      if (cinemaIds.length) await db('cinemas').whereIn('id', cinemaIds).del();
+    } finally {
+      if(paymentServer?.listening)await new Promise((resolve,reject)=>paymentServer.close(error=>error?reject(error):resolve()));
+      await Promise.all([db.destroy(), coreRestricted?.destroy(),paymentRestricted?.destroy()]);
     }
-    if (showtimeIds.length) {
-      await db('showtime_seats').whereIn('showtime_id', showtimeIds).del();
-      await db('prices').whereIn('showtime_id', showtimeIds).del();
-      await db('showtimes').whereIn('id', showtimeIds).del();
-    }
-    if (roomIds.length) await db('seats').whereIn('room_id', roomIds).del();
-    if (userIds.length) await db('staff_assignments').whereIn('user_id', userIds).del();
-    if (userIds.length) await db('users').whereIn('id', userIds).del();
-    if (roomIds.length) await db('rooms').whereIn('id', roomIds).del();
-    if (created.movies.length) {
-      await db('movies').whereIn('id', created.movies.map((row) => row.id)).del();
-    }
-    if (created.products.length) {
-      await db('products').whereIn('id', created.products.map((row) => row.id)).del();
-    }
-    if (cinemaIds.length) await db('cinemas').whereIn('id', cinemaIds).del();
-    await db.destroy();
   });
+
+  // Register cleanup before opening runtime connections or constructing the app.
+  coreRestricted = await openD12RuntimePool(connection, 'core');
+  const app = createApp({ database: coreRestricted ?? db });
+  app.locals.jwtSecret = TEST_JWT_SECRET;
+  // Real signed HTTP for both regular and restricted integration. No Core SQL fallback.
+  paymentRestricted=await openD12RuntimePool(connection,'payment');
+  const identities=testServiceIdentities(),apiKey='c08-test-api-key-at-least-32-bytes',hmacSecret='c08-test-hmac-secret-at-least-32-bytes';
+  const receiver=createPaymentApp({database:paymentRestricted??db,internalApiKey:apiKey,internalHmacSecret:hmacSecret});
+  receiver.locals.serviceIdentity=identities.payment;
+  paymentServer=receiver.listen(0,'127.0.0.1');
+  await once(paymentServer,'listening');
+  const client=createPaymentHistoryClient({baseUrl:'http://127.0.0.1:'+paymentServer.address().port,apiKey,hmacSecret,serviceIdentity:identities.core});
+  const batches=[];
+  // Exercise the actual new endpoint, not just the shared middleware tests.
+  const sampleId=randomUUID();
+  function envelope(body,timestamp=String(Math.floor(Date.now()/1000))){
+    const eventId=randomUUID(),requestId=randomUUID();
+    const signature=signInternalRequest({body,source:'core-service',eventId,timestamp,method:'POST',path:paymentHistoryPath},hmacSecret);
+    return {'Content-Type':'application/json','X-Internal-Api-Key':apiKey,[SERVICE_TOKEN_HEADER]:identities.core.issue(SERVICE_SCOPES.paymentHistory),
+      'X-Internal-Source':'core-service','X-Internal-Event-Id':eventId,'X-Internal-Timestamp':timestamp,'X-Internal-Signature':signature,
+      'X-Request-Id':requestId,'X-Internal-Request-Id-Proof':signRequestCorrelation(hmacSecret,signature,requestId)};
+  }
+  // Fetch sends the precise signed JSON bytes, without SuperAgent serialization.
+  const send=async(body,headers)=>{
+    const response=await fetch('http://127.0.0.1:'+paymentServer.address().port+paymentHistoryPath,
+      {method:'POST',headers,body,signal:AbortSignal.timeout(5000)});
+    return {status:response.status,headers:Object.fromEntries(response.headers),body:await response.json()};
+  };
+  const sample=JSON.stringify({bookingIds:[sampleId]});
+  const authCases=[
+    [sample,{...envelope(sample),'X-Internal-Api-Key':'wrong'},401],
+    [sample,{...envelope(sample),[SERVICE_TOKEN_HEADER]:identities.core.issue(SERVICE_SCOPES.refund)},401],
+    [sample,{...envelope(sample),'X-Internal-Signature':'0'.repeat(64)},401],
+    [JSON.stringify({bookingIds:[randomUUID()]}),envelope(sample),401],
+    [sample,envelope(sample,String(Math.floor(Date.now()/1000)-3600)),401],
+    [sample,{...envelope(sample),'X-Internal-Request-Id-Proof':'0'.repeat(64)},401],
+  ];
+  for(const [body,headers,status] of authCases){
+    const rejected=await send(body,headers);assert.equal(rejected.status,status);assert.equal(rejected.headers['cache-control'],'no-store');
+  }
+  for(const payload of [{bookingIds:[]},{bookingIds:[sampleId,sampleId]},{bookingIds:Array.from({length:101},()=>randomUUID())},{bookingIds:[sampleId],userId:sampleId}]){
+    const body=JSON.stringify(payload);const result=await send(body,envelope(body));
+    assert.equal(result.status,400,'signed invalid DTO: '+String(result.body?.error?.code));
+  }
+  const readOnlyHeaders=envelope(sample);
+  for(let i=0;i<2;i++){
+    const result=await send(sample,readOnlyHeaders);
+    assertHttpResponse('/internal/v1/payments/booking-history','post',200,result);assert.deepEqual(result.body,{data:[{bookingId:sampleId,payment:null}]});
+  }
+  const mismatch=createPaymentHistoryClient({baseUrl:'http://127.0.0.1:1',apiKey,hmacSecret,serviceIdentity:identities.core,
+    fetchImpl:async()=>new Response(JSON.stringify({data:[{bookingId:randomUUID(),payment:null}]}),{status:200})});
+  await assert.rejects(mismatch([sampleId]),error=>error.code==='PAYMENT_HISTORY_UNAVAILABLE');
+  app.locals.paymentHistory=(ids,requestId)=>{batches.push([...ids]);return client(ids,requestId)};
+  if(coreRestricted){
+    await assert.rejects(coreRestricted('payments').select('booking_id','status'),error=>error.code==='42501');
+    await assert.rejects(coreRestricted('payment_confirmation_outbox').select('payment_id','status'),error=>error.code==='42501');
+  }
 
   const createBookingFixture = async ({
     customer,
@@ -118,7 +189,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       total_amount_vnd: amountVnd,
       created_at: createdAt,
       updated_at: createdAt,
-    }).returning(['id', 'reference_code']);
+    }).returning(['id', 'reference_code', 'guest_email']);
     const [bookingSeat] = await db('booking_seats').insert({
       booking_id: booking.id,
       showtime_seat_id: showtimeSeat.id,
@@ -217,7 +288,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       role: 'manager',
       email_verified: true,
     },
-  ]).returning(['id', 'role']);
+  ]).returning(['id', 'role', 'email']);
   created.users.push(...users);
   const [customerA, customerB, manager, adminUser, emptyCustomer, unassignedManager] = users;
   await db('staff_assignments').insert({
@@ -278,7 +349,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   const customerHistory = await request(app)
     .get('/api/v1/bookings/me?status=pending&fromDate=2026-02-01&toDate=2026-02-01&page=1&limit=1')
     .set('Authorization', `Bearer ${customerToken}`);
-  assert.equal(customerHistory.status, 200);
+  assertHttpResponse('/api/v1/bookings/me','get',200,customerHistory);
   assertNoStore(customerHistory);
   assert.equal(customerHistory.body.data.length, 1);
   assert.equal(customerHistory.body.data[0].bookingId, bookingA.id);
@@ -297,7 +368,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   const ownerDetail = await request(app)
     .get(`/api/v1/bookings/${bookingA.reference_code}`)
     .set('Authorization', `Bearer ${customerToken}`);
-  assert.equal(ownerDetail.status, 200);
+  assertHttpResponse('/api/v1/bookings/{referenceCode}','get',200,ownerDetail);
   assertNoStore(ownerDetail);
   assert.equal(ownerDetail.body.data.bookingId, bookingA.id);
 
@@ -307,17 +378,37 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
       userId: emptyCustomer.id,
       role: 'customer',
     })}`);
-  assert.equal(emptyHistory.status, 200);
+  assertHttpResponse('/api/v1/bookings/me','get',200,emptyHistory);
   assertNoStore(emptyHistory);
   assert.deepEqual(emptyHistory.body.data, []);
   assert.equal(emptyHistory.body.pagination.total, 0);
 
+  // Same email is not an ownership credential, including when the history is unfiltered.
+  await db('bookings').where({ id: guestBooking.id }).update({ guest_email: customerA.email });
+  const sameEmail = await request(app).get('/api/v1/bookings/me')
+    .set('Authorization', 'Bearer ' + customerToken);
+  assertHttpResponse('/api/v1/bookings/me', 'get', 200, sameEmail);
+  assertNoStore(sameEmail);
+  assert.deepEqual(sameEmail.body.data.map(row => row.bookingId), [bookingA.id]);
+  assert.equal(sameEmail.body.pagination.total, 1);
+  const deniedGuest = await request(app).get('/api/v1/bookings/' + guestBooking.reference_code)
+    .set('Authorization', 'Bearer ' + customerToken);
+  assert.equal(deniedGuest.status, 404);
+  assertNoStore(deniedGuest);
+  const deniedOwner = await request(app).get('/api/v1/bookings/' + bookingA.reference_code)
+    .set('Authorization', 'Bearer ' + signTestToken({ userId: customerB.id, role: 'customer' }));
+  assert.equal(deniedOwner.status, 404);
+  assertNoStore(deniedOwner);
+  await db('bookings').where({ id: guestBooking.id }).update({ guest_email: guestBooking.guest_email });
+
+  const batchCount=batches.length;
   const otherBooking = await request(app)
     .get(`/api/v1/bookings/${bookingB.reference_code}`)
     .set('Authorization', `Bearer ${customerToken}`);
-  assert.equal(otherBooking.status, 404);
+  assertHttpResponse('/api/v1/bookings/{referenceCode}','get',404,otherBooking);
   assertNoStore(otherBooking);
   assert.equal(otherBooking.body.error.code, 'BOOKING_NOT_FOUND');
+  assert.equal(batches.length,batchCount,'IDOR denial must not call Payment');
 
   const guest = await request(app).get(`/api/v1/bookings/${bookingA.reference_code}`);
   assert.equal(guest.status, 401);
@@ -358,7 +449,7 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   const admin = await request(app)
     .get('/api/v1/admin/bookings?sortBy=totalAmountVnd&sortOrder=asc&limit=100')
     .set('Authorization', `Bearer ${adminToken}`);
-  assert.equal(admin.status, 200);
+  assertHttpResponse('/api/v1/admin/bookings','get',200,admin);
   assertNoStore(admin);
   assert.deepEqual(
     admin.body.data.map((booking) => booking.totalAmountVnd),
@@ -403,4 +494,30 @@ test('C-08: booking history ownership, manager scope and state read model', asyn
   assert.equal(invalidSort.status, 400);
   assertNoStore(invalidSort);
   assert.equal(invalidSort.body.error.code, 'VALIDATION_ERROR');
+
+  const injectedSearch = await request(app)
+    .get('/api/v1/admin/bookings')
+    .query({ query: "' OR 1=1 --" })
+    .set('Authorization', `Bearer ${managerToken}`);
+  assert.equal(injectedSearch.status, 200);
+  assertNoStore(injectedSearch);
+  assert.deepEqual(injectedSearch.body.data, []);
+  const injectedSort = await request(app)
+    .get('/api/v1/admin/bookings')
+    .query({ sortBy: 'createdAt; DROP TABLE bookings' })
+    .set('Authorization', `Bearer ${adminToken}`);
+  assert.equal(injectedSort.status, 400);
+  assert.equal(injectedSort.body.error.code, 'VALIDATION_ERROR');
+  assert.equal(Number((await db('bookings').whereIn('id', [bookingA.id, bookingB.id]).count('* as count'))[0].count), 2);
+  assert.ok(batches.length>0&&batches.every(ids=>ids.length<=100));
+  // Add a later attempt to prove deterministic latest Payment semantics remain unchanged.
+  const [later]=await db('payments').insert({booking_id:bookingA.id,amount_vnd:180000,status:'failed',created_at:new Date(Date.now()+60000)}).returning('id');
+  const latest=await client([bookingA.id,randomUUID()]);
+  assert.deepEqual(latest,[{booking_id:bookingA.id,payment_status:'failed',confirmation_status:null}]);
+  await db('payments').where({id:later.id}).del();
+  app.locals.paymentHistory=createPaymentHistoryClient({baseUrl:'http://127.0.0.1:'+paymentServer.address().port,apiKey,hmacSecret,serviceIdentity:identities.core,fetchImpl:async()=>{throw new Error('synthetic outage')}});
+  const outage=await request(app).get('/api/v1/bookings/me').set('Authorization',`Bearer ${customerToken}`);
+  assert.equal(outage.status,503);
+  assert.equal(outage.body.error.code,'PAYMENT_HISTORY_UNAVAILABLE');
+  assertNoStore(outage);
 });

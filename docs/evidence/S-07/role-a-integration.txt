@@ -1,0 +1,20 @@
+✔ A-07 + D-07: live assignments, role change and check-in (2991.715391ms)
+✔ A-07 assignments, forged scopes and revoked roles (2572.363936ms)
+✔ A-07 scopes reports, showtime updates and prices to live assignments (590.844097ms)
+▶ A-08 secret leakage, injection and stored XSS on PostgreSQL
+  ✔ auth and user responses expose no secrets and storage holds only hashes (578.30994ms)
+  ✔ injection payloads are treated as data (174.150711ms)
+  ✔ stored markup is returned as inert JSON (29.855557ms)
+✔ A-08 secret leakage, injection and stored XSS on PostgreSQL (894.374852ms)
+✔ A-03 register -> verify -> login -> refresh -> logout on PostgreSQL (1139.620645ms)
+✔ registration rolls back user and verification token when email delivery fails (281.18508ms)
+✔ A-04 JWT/RBAC/refresh-reuse over HTTP on PostgreSQL (1646.219429ms)
+✔ A-05 cinema/room/seat CRUD, auth and referenced deletes on PostgreSQL (580.373436ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8172.798711

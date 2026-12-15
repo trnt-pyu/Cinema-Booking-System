@@ -186,8 +186,14 @@ async function replayIdempotentHold(
 }
 
 async function lockOpenShowtime(trx, showtimeId) {
-  const showtime = await trx('showtimes').where({ id: showtimeId }).forUpdate().first();
-  if (!showtime) {
+  const showtime = await trx('showtimes')
+    .where({ id: showtimeId })
+    .forUpdate().first();
+  // An archive can commit while a hold waits on the screening. Recheck under a
+  // movie row lock and retain it until the complete booking transaction ends.
+  const movie = showtime && await trx('movies').where({ id: showtime.movie_id })
+    .whereNull('archived_at').forShare().first('id');
+  if (!movie) {
     throw new BookingError(404, 'SHOWTIME_NOT_FOUND', 'Không tìm thấy suất chiếu.');
   }
   const { now } = await trx.select(trx.raw('clock_timestamp() as now')).first();
@@ -379,10 +385,12 @@ async function persistSeatHold(
 export class BookingRepository {
   constructor(
     db,
-    { bookingAccessTokenSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET } = {},
+    { bookingAccessTokenSecret = process.env.BOOKING_ACCESS_TOKEN_SECRET, paymentHistory, requirePaymentHistory = process.env.D12_RUNTIME_ROLE !== undefined } = {},
   ) {
     this.db = db;
     this.bookingAccessTokenSecret = bookingAccessTokenSecret;
+    this.paymentHistory = paymentHistory;
+    this.requirePaymentHistory = requirePaymentHistory;
   }
 
   createGuestCheckoutToken(bookingId, expiresAt, now = Date.now()) {
@@ -495,6 +503,17 @@ export class BookingRepository {
     return query;
   }
 
+  async loadPaymentHistory(bookingIds) {
+    if (this.paymentHistory) return this.paymentHistory(bookingIds);
+    if (this.requirePaymentHistory) throw new BookingError(503, 'PAYMENT_HISTORY_UNAVAILABLE', 'Dịch vụ thanh toán tạm không khả dụng.');
+    // Compatibility only for the legacy shared-DB profile. Restricted Core
+    // never uses this query and has no corresponding SQL grants.
+    return this.db('payments as p')
+      .leftJoin('payment_confirmation_outbox as pco', 'pco.payment_id', 'p.id')
+      .whereIn('p.booking_id', bookingIds).orderBy('p.booking_id').orderBy('p.created_at', 'desc').orderBy('p.id', 'desc')
+      .select('p.booking_id','p.status as payment_status','pco.status as confirmation_status');
+  }
+
   async hydrateBookingRows(rows) {
     if (rows.length === 0) return rows;
     const bookingIds = rows.map((row) => row.booking_id);
@@ -524,17 +543,7 @@ export class BookingRepository {
           'bi.quantity',
           'bi.unit_price_vnd',
         ),
-      this.db('payments as p')
-        .leftJoin('payment_confirmation_outbox as pco', 'pco.payment_id', 'p.id')
-        .whereIn('p.booking_id', bookingIds)
-        .orderBy('p.booking_id')
-        .orderBy('p.created_at', 'desc')
-        .orderBy('p.id', 'desc')
-        .select(
-          'p.booking_id',
-          'p.status as payment_status',
-          'pco.status as confirmation_status',
-        ),
+      this.loadPaymentHistory(bookingIds),
       this.db('tickets as t')
         .whereIn('t.booking_id', bookingIds)
         .orderBy('t.booking_id')
@@ -605,6 +614,8 @@ export class BookingRepository {
         'st.id as showtime_id',
         'st.starts_at',
         'm.title as movie_title',
+        'm.id as movie_id',
+        'm.poster_url as poster_url',
         'r.name as room_name',
         'c.id as cinema_id',
         'c.name as cinema_name',
@@ -645,12 +656,21 @@ export class BookingRepository {
         'st.id as showtime_id',
         'st.starts_at',
         'm.title as movie_title',
+        'm.id as movie_id',
+        'm.poster_url as poster_url',
         'r.name as room_name',
         'c.id as cinema_id',
         'c.name as cinema_name',
       );
     const [booking] = await this.hydrateBookingRows(rows);
-    return booking || null;
+    if (!booking) return null;
+    // Detail only, after the ownership filter above: the latest cancellation intent lets the UI
+    // keep showing "refund pending" after a reload instead of offering the cancel action again.
+    const intent = await this.db('booking_cancellation_intents')
+      .where({ booking_id: booking.booking_id })
+      .orderBy('created_at', 'desc')
+      .first(['status']);
+    return { ...booking, cancellation_status: intent?.status ?? null };
   }
 
   async createSeatHold(payload, customer) {
@@ -715,17 +735,17 @@ export class BookingRepository {
       const { now: authorizationTime } = await trx.select(trx.raw('clock_timestamp() as now')).first();
       if (customer) {
         if (!booking.user_id || booking.user_id.toLowerCase() !== customer.userId.toLowerCase()) {
-          throw new BookingError(403, 'BOOKING_FORBIDDEN', 'Bạn không sở hữu lượt giữ ghế này.');
+          throw new BookingError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy booking.');
         }
-      } else if (
-        booking.user_id
-        || !this.verifyGuestCheckoutToken(
-          guestCheckoutToken,
-          booking.id,
-          authorizationTime,
-        )
-      ) {
-        throw new BookingError(403, 'BOOKING_FORBIDDEN', 'Không có quyền hủy lượt giữ ghế này.');
+      } else {
+        // A booking owned by an account is not reachable by a guest: same 404 as a missing one.
+        if (booking.user_id) {
+          throw new BookingError(404, 'BOOKING_NOT_FOUND', 'Không tìm thấy booking.');
+        }
+        // A missing or invalid guest capability is a credential failure, not an ownership claim.
+        if (!this.verifyGuestCheckoutToken(guestCheckoutToken, booking.id, authorizationTime)) {
+          throw new BookingError(403, 'BOOKING_FORBIDDEN', 'Không có quyền hủy lượt giữ ghế này.');
+        }
       }
       if (booking.status !== 'pending') {
         throw new BookingError(409, 'BOOKING_NOT_PENDING', 'Booking không còn trong trạng thái giữ ghế.');
@@ -754,6 +774,6 @@ export class BookingRepository {
     return this.db('products')
       .where({ is_active: true })
       .orderBy('name', 'asc')
-      .select(['id', 'name', 'price_vnd', 'image_url']);
+      .select(['id', 'name', 'price_vnd', 'image_url', 'description']);
   }
 }

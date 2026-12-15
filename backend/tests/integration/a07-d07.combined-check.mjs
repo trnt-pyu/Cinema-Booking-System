@@ -30,7 +30,7 @@ test('A-07 + D-07: live assignments, role change and check-in', async (t) => {
   const staffId = created.body.data.userId;
   fixture.users.push({ userId: staffId });
   assert.equal((await app.locals.authService.login({ email, password })).error, 'EMAIL_NOT_VERIFIED');
-  assert.equal((await app.locals.authService.verifyEmail({ email, code })).emailVerified, true);
+  assert.equal((await app.locals.authService.verifyEmail({ email, code, password })).emailVerified, true);
   const session = await app.locals.authService.login({ email, password });
   const token = `Bearer ${session.accessToken}`;
   const check = (ticketCode, auth = token, extra = {}) => request(app).post('/api/v1/tickets/check-in').set('Authorization', auth).send({ ticketCode, ...extra });

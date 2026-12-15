@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAuthController } from '../src/modules/auth/auth.controller.js';
+import { trustedOrigin } from '../src/middleware/api-hardening.js';
 
 function response() {
   const res = {};
@@ -62,7 +63,7 @@ describe('authentication controller', () => {
     const res = response();
 
     await createAuthController(service).logout(
-      { headers: { cookie: 'cinema_refresh=refresh' }, get: () => '11111111-1111-4111-8111-111111111111' },
+      { headers: { origin: trustedOrigin(), cookie: 'cinema_refresh=refresh' }, get: () => '11111111-1111-4111-8111-111111111111' },
       res,
     );
 
@@ -85,7 +86,7 @@ describe('authentication controller', () => {
     expect(res.json).toHaveBeenCalledWith({
       error: {
         code: 'NOTIFICATION_UNAVAILABLE',
-        message: 'Verification email could not be sent',
+        message: 'Email could not be sent. Please try again later.',
         details: null,
       },
     });
@@ -132,7 +133,7 @@ describe('authentication controller', () => {
 
     const refreshRes = response();
     await createAuthController(service).refresh(
-      { headers: { cookie: 'cinema_refresh=refresh' }, get: () => '11111111-1111-4111-8111-111111111111' },
+      { headers: { origin: trustedOrigin(), cookie: 'cinema_refresh=refresh' }, get: () => '11111111-1111-4111-8111-111111111111' },
       refreshRes,
     );
     expect(refreshRes.status).toHaveBeenCalledWith(503);

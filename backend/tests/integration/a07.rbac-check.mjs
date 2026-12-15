@@ -69,7 +69,7 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
   assert.equal((await app.locals.authService.login(staffInput)).error, 'EMAIL_NOT_VERIFIED');
   assert.deepEqual(new Set((await db('staff_assignments').where({ user_id: createdStaff.body.data.userId }).pluck('cinema_id'))), new Set([a, b]));
   assert.equal((await request(app).post(api).set('Authorization', adminToken).send(staffInput)).status, 409);
-  assert.equal((await app.locals.authService.verifyEmail({ email: staffEmail, code: verificationCode })).emailVerified, true);
+  assert.equal((await app.locals.authService.verifyEmail({ email: staffEmail, code: verificationCode, password: staffInput.password })).emailVerified, true);
   assert.ok((await app.locals.authService.login(staffInput)).refreshToken);
 
   assert.equal((await request(app).put(`${api}/${manager}`).set('Authorization', adminToken).send({ role: 'manager', cinemaIds: [a, b] })).status, 200);
@@ -135,6 +135,27 @@ test('A-07 assignments, forged scopes and revoked roles', async (t) => {
     request(app).put(`${api}/${secondAdmin}`).set('Authorization', adminToken).send({ role: 'customer', cinemaIds: [] }),
     request(app).put(`${api}/${admin}`).set('Authorization', secondAdminToken).send({ role: 'customer', cinemaIds: [] }),
   ]);
-  assert.deepEqual(concurrent.map((response) => response.status).sort(), [200, 403]);
-  assert.equal(Number((await db('users').whereIn('id', [admin, secondAdmin]).where({ role: 'admin' }).count('* as count').first()).count), 1);
+  // The losing request may reach authentication after the winning demotion commits
+  // (401 stale JWT), or reach the locked authorization check first (403).
+  // Require exactly one success, the correct denial code, and the same final state.
+  const winners = concurrent.map((response, index) => response.status === 200 ? index : -1).filter((index) => index !== -1);
+  assert.equal(winners.length, 1, 'Exactly one concurrent admin demotion may succeed');
+  const winner = winners[0];
+  const loser = 1 - winner;
+  const denied = concurrent[loser];
+  assert.ok([401, 403].includes(denied.status), 'The other admin must be denied');
+  assert.equal(denied.body.error.code, denied.status === 401 ? 'UNAUTHORIZED' : 'FORBIDDEN_ROLE');
+  const actors = [admin, secondAdmin];
+  const tokens = [adminToken, secondAdminToken];
+  const survivingAdmin = await db('users').where({ id: actors[winner] }).first('role', 'authorization_version');
+  const demotedAdmin = await db('users').where({ id: actors[loser] }).first('role', 'authorization_version');
+  assert.equal(survivingAdmin.role, 'admin');
+  assert.equal(survivingAdmin.authorization_version, 0);
+  assert.equal(demotedAdmin.role, 'customer');
+  assert.equal(demotedAdmin.authorization_version, 1);
+  assert.equal(Number((await db('users').whereIn('id', actors).where({ role: 'admin' }).count('* as count').first()).count), 1);
+  const stale = await request(app).get(api).set('Authorization', tokens[loser]);
+  assert.equal(stale.status, 401);
+  assert.equal(stale.body.error.code, 'UNAUTHORIZED');
+  assert.equal((await request(app).get(api).set('Authorization', tokens[winner])).status, 200);
 });

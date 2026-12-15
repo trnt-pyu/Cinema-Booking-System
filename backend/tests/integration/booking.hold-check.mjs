@@ -170,6 +170,53 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
     }
   });
 
+  await t.test('C09: multi-seat hold is bounded to ten minutes and replay does not renew expiry', async () => {
+    const data = await fixture(2);
+    try {
+      const key = randomUUID();
+      const { now: before } = await db.select(db.raw('clock_timestamp() as now')).first();
+      const first = await hold(data.showtime, data.seats, key);
+      const { now: after } = await db.select(db.raw('clock_timestamp() as now')).first();
+      assert.equal(first.status, 201);
+      const initial = first.body.data;
+      assert.equal(initial.status, 'pending');
+      assert.equal(initial.seatCount, 2);
+      assert.equal(initial.holdRemainingSeconds, 600);
+      const expiresAt = new Date(initial.holdExpiresAt).getTime();
+      assert.ok(Number.isFinite(expiresAt));
+      assert.ok(expiresAt >= new Date(before).getTime() + 600000);
+      assert.ok(expiresAt <= new Date(after).getTime() + 600000);
+
+      // Simulate elapsed time using the persisted expiry, not a sleep or client clock.
+      const shortenedExpiry = new Date(expiresAt - 30000);
+      await db('showtime_seats').where({ showtime_id: data.showtime.id })
+        .update({ hold_expires_at: shortenedExpiry });
+
+      const replay = await hold(data.showtime, [...data.seats].reverse(), key.toUpperCase());
+      assert.equal(replay.status, 201);
+      assert.equal(replay.body.data.bookingId, initial.bookingId);
+      assert.equal(replay.body.data.referenceCode, initial.referenceCode);
+      assert.equal(replay.body.data.holdExpiresAt, shortenedExpiry.toISOString());
+      assert.ok(replay.body.data.holdRemainingSeconds > 0);
+      assert.ok(replay.body.data.holdRemainingSeconds <= 570);
+      const seats = await db('showtime_seats')
+        .where({ showtime_id: data.showtime.id })
+        .select('status', 'held_by_booking_id', 'hold_expires_at');
+      assert.equal(seats.length, 2);
+      for (const seat of seats) {
+        assert.equal(seat.status, 'held');
+        assert.equal(seat.held_by_booking_id, initial.bookingId);
+        assert.equal(new Date(seat.hold_expires_at).getTime(), shortenedExpiry.getTime());
+      }
+      const bookingCount = await db('bookings').where({ showtime_id: data.showtime.id }).count('* as n').first();
+      const seatCount = await db('booking_seats').where({ booking_id: initial.bookingId }).count('* as n').first();
+      assert.equal(Number(bookingCount.n), 1);
+      assert.equal(Number(seatCount.n), 2);
+    } finally {
+      await cleanup(data);
+    }
+  });
+
   await t.test('multi-seat hold is all-or-nothing when one seat is sold', async () => {
     const data = await fixture(2);
     try {
@@ -866,11 +913,72 @@ test('C-04: atomic seat hold concurrency and lifecycle on PostgreSQL', async (t)
       const response = await request(app)
         .delete(`/api/v1/bookings/${created.body.data.bookingId}/hold`)
         .set('X-Guest-Checkout-Token', guestToken(created.body.data.bookingId, expiresAt));
-      assert.equal(response.status, 403);
+      assert.equal(response.status, 404);
+      assert.equal(response.body.error.code, 'BOOKING_NOT_FOUND');
       assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'held');
     } finally {
       await cleanup(data);
       await db('users').where({ id: userId }).del();
+    }
+  });
+
+  await t.test('a Customer cannot release a Guest booking hold: 404 and the hold stays', async () => {
+    const data = await fixture(1);
+    const userId = randomUUID();
+    try {
+      await db('users').insert({
+        id: userId,
+        email: `${userId}@example.invalid`,
+        password_hash: 'test-only',
+        role: 'customer',
+        email_verified: true,
+      });
+      const created = await hold(data.showtime, data.seats);
+      const response = await request(app)
+        .delete(`/api/v1/bookings/${created.body.data.bookingId}/hold`)
+        .set('Authorization', bearer({ userId, role: 'customer' }));
+      assert.equal(response.status, 404);
+      assert.equal(response.body.error.code, 'BOOKING_NOT_FOUND');
+      assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'held');
+    } finally {
+      await cleanup(data);
+      await db('users').where({ id: userId }).del();
+    }
+  });
+
+  await t.test('another Customer gets the same 404 as a missing booking and the hold stays', async () => {
+    const data = await fixture(1);
+    const ownerId = randomUUID();
+    const otherId = randomUUID();
+    try {
+      for (const id of [ownerId, otherId]) {
+        await db('users').insert({
+          id,
+          email: `${id}@example.invalid`,
+          password_hash: 'test-only',
+          role: 'customer',
+          email_verified: true,
+        });
+      }
+      const created = await request(app)
+        .post('/api/v1/bookings')
+        .set('Authorization', bearer({ userId: ownerId, role: 'customer' }))
+        .set('Idempotency-Key', randomUUID())
+        .send({ showtimeId: data.showtime.id, seatIds: data.seats });
+      assert.equal(created.status, 201);
+      const foreign = await request(app)
+        .delete(`/api/v1/bookings/${created.body.data.bookingId}/hold`)
+        .set('Authorization', bearer({ userId: otherId, role: 'customer' }));
+      const missing = await request(app)
+        .delete(`/api/v1/bookings/${randomUUID()}/hold`)
+        .set('Authorization', bearer({ userId: otherId, role: 'customer' }));
+      assert.equal(foreign.status, 404);
+      assert.equal(missing.status, 404);
+      assert.deepEqual(foreign.body.error.code, missing.body.error.code);
+      assert.equal((await db('showtime_seats').where({ seat_id: data.seats[0] }).first()).status, 'held');
+    } finally {
+      await cleanup(data);
+      await db('users').whereIn('id', [ownerId, otherId]).del();
     }
   });
 

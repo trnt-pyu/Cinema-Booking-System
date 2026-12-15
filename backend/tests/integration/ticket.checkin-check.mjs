@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import knex from 'knex';
 import request from 'supertest';
+import { assertHttpResponse } from '../../scripts/d13-openapi-check.mjs';
 import { randomUUID, createHmac } from 'node:crypto';
 import { createApp } from '../../src/app.js';
 import { bearer, TEST_JWT_SECRET } from '../helpers/auth-token.js';
@@ -101,10 +102,10 @@ test('D-07 PostgreSQL: RBAC, check-in, concurrency, QR rotation, audit and audie
     } finally { await db('showtimes').where({id:showtimeId}).update({status:'on_sale'}); }
   });
   await t.test('manual code succeeds, records exactly one audit, retry is 409', async () => {
-    const ok=await check(f.staffA,code(0)); assert.equal(ok.status,200); assert.equal(ok.body.data.status,'used');
+    const ok=await check(f.staffA,code(0)); assertHttpResponse('/api/v1/tickets/check-in','post',200,ok); assert.equal(ok.body.data.status,'used');
     assert.equal(ok.body.data.seatLabel,'A1'); assert.equal(ok.headers['cache-control'],'no-store');
     const logs=await audit(f.ticketsA[0].ticketId); assert.equal(logs.length,1); assert.equal(logs[0].staff_user_id,f.staffA.userId); assert.equal(logs[0].result,'success');
-    const retry=await check(f.staffA,code(0)); assert.equal(retry.status,409); assert.equal(retry.body.error.code,'TICKET_ALREADY_CHECKED_IN');
+    const retry=await check(f.staffA,code(0)); assertHttpResponse('/api/v1/tickets/check-in','post',409,retry); assert.equal(retry.body.error.code,'TICKET_ALREADY_CHECKED_IN');
     assert.equal((await audit(f.ticketsA[0].ticketId)).length,1);
   });
   await t.test('parallel QR/manual requests produce one success and one conflict', async () => {

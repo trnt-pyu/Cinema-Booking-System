@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { createCinemaSchemas } from '../../../../shared/validation/cinema.js';
 
 const uuid = z.string().uuid('ID phải là UUID hợp lệ');
 
@@ -13,29 +14,16 @@ export const cinemaIdPathParamSchema = z.object({ cinemaId: uuid });
 export const roomIdParamSchema = z.object({ id: uuid });
 export const roomIdPathParamSchema = z.object({ roomId: uuid });
 
-export const createCinemaSchema = z.object({
-  name: z.string().trim().min(1, 'Tên rạp không được để trống').max(255),
-  address: z.string().trim().min(1, 'Địa chỉ không được để trống').max(500),
-}).strict();
-
+const cinemaSchemas = createCinemaSchemas(z);
+export const createCinemaSchema = cinemaSchemas.createCinemaSchema.strict();
 export const updateCinemaSchema = createCinemaSchema.partial();
-
-export const createRoomSchema = z.object({
-  name: z.string().trim().min(1, 'Tên phòng không được để trống').max(80),
-}).strict();
-
+export const createRoomSchema = cinemaSchemas.createRoomSchema.strict();
 export const updateRoomSchema = createRoomSchema;
 
-const seatSchema = z.object({
-  id: uuid.optional(),
-  couplePairId: uuid.optional(),
-  rowLabel: z.string().trim().min(1, 'Hàng ghế không được để trống').max(8),
-  seatNumber: z.coerce.number().int().min(1, 'Số ghế phải lớn hơn 0').max(2147483647, 'Số ghế vượt giới hạn'),
-  seatType: z.enum(['standard', 'vip', 'couple']).default('standard'),
-}).strict();
+const seatSchema = cinemaSchemas.seatSchema.strict();
 
 export const replaceSeatsSchema = z.object({
-  seats: z.array(seatSchema).min(1, 'Cần ít nhất một ghế').max(500),
+  seats: cinemaSchemas.createSeatArraySchema(seatSchema),
 }).strict().superRefine((value, ctx) => {
   const seen = new Set();
   const ids = new Map();

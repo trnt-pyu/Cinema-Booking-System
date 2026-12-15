@@ -2,7 +2,7 @@
 import { FALLBACK_MOVIES, FALLBACK_CINEMAS, FALLBACK_SHOWTIMES } from '../movies/movie.api.js';
 
 const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-const USE_MOCK = import.meta.env.MODE === 'test' || import.meta.env.VITE_DEMO_FALLBACK === 'true';
+const USE_MOCK = import.meta.env.MODE === 'test' || (import.meta.env.DEV && import.meta.env.VITE_DEMO_FALLBACK === 'true');
 
 let inMemoryAccessToken = null;
 
@@ -74,6 +74,20 @@ export async function parseErrorResponse(res) {
   errorObj.status = res.status;
   errorObj.code = errCode;
   return errorObj;
+}
+
+export async function resendAdminUserVerification(id, token = null) {
+  const res = await fetch(`${baseURL}/admin/users/${encodeURIComponent(id)}/resend-verification`, {
+    method: 'POST',
+    headers: buildAuthHeaders({}, token),
+  });
+  if (!res.ok) {
+    const error = await parseErrorResponse(res);
+    error.retryAfter = res.headers?.get('Retry-After');
+    throw error;
+  }
+  const body = await res.json();
+  return body.data;
 }
 
 /**
@@ -170,28 +184,51 @@ export async function deleteMovie(id) {
   }
 }
 
+const SHOWTIME_PAGE_LIMIT = 100;
+const MAX_SHOWTIME_PAGES = 20;
+
 /**
- * Lấy danh sách suất chiếu quản trị
+ * Lấy danh sách suất chiếu quản trị (lặp hết các trang có giới hạn)
  */
 export async function getAdminShowtimes(filters = {}) {
   async function load(status) {
-    const query = new URLSearchParams();
-    if (filters.movieId) query.set('movieId', filters.movieId);
-    if (filters.cinemaId) query.set('cinemaId', filters.cinemaId);
-    if (filters.date) query.set('date', filters.date);
-    if (status) query.set('status', status);
-    const res = await fetch(`${baseURL}/showtimes?${query.toString()}`);
-    if (!res.ok) throw await parseErrorResponse(res);
-    const body = await res.json();
-    if (!Array.isArray(body?.data)) throw new Error('Invalid showtimes response');
-    return body.data;
+    const collected = new Map();
+    for (let page = 1; page <= MAX_SHOWTIME_PAGES; page += 1) {
+      const query = new URLSearchParams();
+      if (filters.movieId) query.set('movieId', filters.movieId);
+      if (filters.cinemaId) query.set('cinemaId', filters.cinemaId);
+      if (filters.date) query.set('date', filters.date);
+      if (status) query.set('status', status);
+      query.set('page', String(page));
+      query.set('limit', String(SHOWTIME_PAGE_LIMIT));
+      const res = await fetch(`${baseURL}/admin/showtimes?${query.toString()}`, { headers: buildAuthHeaders() });
+      if (!res.ok) throw await parseErrorResponse(res);
+      const body = await res.json();
+      if (!Array.isArray(body?.data)) throw new Error('Invalid showtimes response');
+      for (const item of body.data) {
+        const key = item?.id || `__idx_${collected.size}`;
+        if (!collected.has(key)) collected.set(key, item);
+      }
+      const totalPages = Number(body?.pagination?.totalPages);
+      if (body.data.length === 0 || !Number.isFinite(totalPages) || page >= totalPages) {
+        break;
+      }
+      if (page === MAX_SHOWTIME_PAGES && totalPages > MAX_SHOWTIME_PAGES) {
+        const limitErr = new Error(
+          `Showtimes exceeded maximum pagination limit (${MAX_SHOWTIME_PAGES} pages / ${MAX_SHOWTIME_PAGES * SHOWTIME_PAGE_LIMIT} records)`,
+        );
+        limitErr.code = 'PAGINATION_LIMIT_EXCEEDED';
+        throw limitErr;
+      }
+    }
+    return Array.from(collected.values());
   }
   try {
     if (filters.status) return await load(filters.status);
     const lists = await Promise.all(['draft', 'on_sale', 'started', 'completed'].map(load));
     return lists.flat();
   } catch (error) {
-    if (!USE_MOCK) throw error;
+    if (error?.code === 'PAGINATION_LIMIT_EXCEEDED' || !USE_MOCK || error.status === 401 || error.status === 403) throw error;
     let list = [...localShowtimes];
     if (filters.movieId) list = list.filter((s) => s.movieId === filters.movieId);
     if (filters.cinemaId) list = list.filter((s) => s.cinemaId === filters.cinemaId);
@@ -312,7 +349,7 @@ export async function updateShowtimePrices(id, prices = []) {
           body: JSON.stringify({
             showtimeId: id,
             seatType: p.seatType,
-            amountVnd: Number(p.amountVnd || p.amount_vnd),
+            amountVnd: Number(p.amountVnd ?? p.amount_vnd),
           }),
         });
         if (!res.ok) {
@@ -515,6 +552,7 @@ export async function getOccupancyReport(params = {}) {
       },
     ];
 
+    for (const item of showtimeItems) { item.status = 'on_sale'; item.movieArchived = false; }
     const mockOccupancy = {
       summary: {
         totalSeats: 320,
@@ -597,6 +635,8 @@ export async function getAdminBookings(params = {}, token = null) {
   if (params.query && String(params.query).trim()) query.set('query', String(params.query).trim());
   if (params.page) query.set('page', String(params.page));
   if (params.limit) query.set('limit', String(params.limit));
+  if (params.sortBy) query.set('sortBy', params.sortBy);
+  if (params.sortOrder) query.set('sortOrder', params.sortOrder);
 
   const qs = query.toString();
   const res = await fetch(`${baseURL}/admin/bookings${qs ? `?${qs}` : ''}`, {

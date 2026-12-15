@@ -1,7 +1,8 @@
-import { useEffect, useReducer, useRef } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
+import { ScreeningSummary } from './ScreeningSummary.jsx';
+import { guestSchema } from './booking.schemas.js';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ChevronLeft, Clock, Minus, Plus, ShoppingBasket } from 'lucide-react';
 import { Link, useLocation, useSearchParams } from 'react-router';
@@ -16,91 +17,13 @@ import { useAuth } from '../auth/AuthProvider.jsx';
 import { PaymentResultPage } from '../payment/PaymentResultPage.jsx';
 import { createBooking, getProducts, getShowtimeSeats, processPayment } from './checkout.api.js';
 import { reconcileSelectedSeatIds, SeatMap, SeatMapLegend, SelectedSeatsSummary } from './SeatMap.jsx';
+import {
+  bookingFlowReducer as reducer,
+  createIdempotencyKey,
+  initialBookingFlowState as initialState,
+} from './booking-flow.reducer.js';
 
 const STORAGE_PREFIX = 'cinema-booking-draft:';
-
-function createIdempotencyKey() {
-  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
-  const bytes = new Uint8Array(16);
-  if (typeof globalThis.crypto?.getRandomValues === 'function') globalThis.crypto.getRandomValues(bytes);
-  else for (let index = 0; index < bytes.length; index += 1) bytes[index] = Math.floor(Math.random() * 256);
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = [...bytes].map((value) => value.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-const guestSchema = z.object({
-  fullName: z.string().trim().min(2, 'Họ tên phải có ít nhất 2 ký tự.').max(255, 'Họ tên tối đa 255 ký tự.'),
-  email: z.string().trim().max(255, 'Email tối đa 255 ký tự.').email('Email không hợp lệ.'),
-  phone: z.string().trim().regex(/^0\d{8,10}$/, 'Số điện thoại không hợp lệ.'),
-});
-
-const initialState = {
-  step: 'seats',
-  selectedSeatIds: [],
-  combos: {},
-  draftOwnerUserId: null,
-  bookingIdempotencyKey: null,
-  booking: null,
-  payment: null,
-  message: '',
-  holdSeconds: 0,
-};
-
-function reducer(state, action) {
-  switch (action.type) {
-    case 'restore':
-      return { ...state, ...action.payload };
-    case 'clear-session':
-      return { ...initialState, message: 'Phiên Customer đã thay đổi. Vui lòng chọn ghế và bắt đầu lại.' };
-    case 'toggle-seat':
-      return { ...state, selectedSeatIds: action.selectedSeatIds, bookingIdempotencyKey: null, message: '' };
-    case 'set-combo':
-      return {
-        ...state,
-        combos: { ...state.combos, [action.productId]: action.quantity },
-        bookingIdempotencyKey: null,
-      };
-    case 'checkout':
-      return { ...state, step: 'checkout', message: '' };
-    case 'booked':
-      return { ...state, step: 'payment', draftOwnerUserId: null, bookingIdempotencyKey: null, booking: { ...action.booking, paymentIdempotencyKey: action.paymentIdempotencyKey }, holdSeconds: action.booking.holdRemainingSeconds || 600, message: '' };
-    case 'tick':
-      return { ...state, holdSeconds: Math.max(0, action.seconds) };
-    case 'expired':
-      if (state.booking?.paymentAttempted && !action.force) {
-        return {
-          ...state,
-          holdSeconds: 0,
-          message: 'Thời gian giữ ghế đã hết. Payment đã được gửi; hãy kiểm tra lại trạng thái bằng cùng khóa idempotency.',
-        };
-      }
-      return { ...state, step: 'seats', selectedSeatIds: [], combos: {}, draftOwnerUserId: null, bookingIdempotencyKey: null, booking: null, payment: null, holdSeconds: 0, message: 'Lượt giữ ghế đã hết hạn. Vui lòng chọn lại.' };
-    case 'payment-attempt':
-      return {
-        ...state,
-        booking: { ...state.booking, paymentAttempted: true, paymentOutcome: action.outcome },
-        message: '',
-      };
-    case 'payment':
-      return { ...state, step: 'result', payment: action.payment, message: '' };
-    case 'message':
-      return { ...state, message: action.message };
-    case 'back-to-seats':
-      return { ...state, step: 'seats', message: '' };
-    case 'conflict':
-      return { ...state, step: 'seats', selectedSeatIds: [], draftOwnerUserId: null, bookingIdempotencyKey: null, message: action.message };
-    case 'terminal-request-error':
-      return { ...initialState, message: action.message };
-    case 'reset-idempotency':
-      return { ...state, bookingIdempotencyKey: null };
-    case 'detach-stale-draft-owner':
-      return { ...state, draftOwnerUserId: null };
-    default:
-      return state;
-  }
-}
 
 function removeDraft(showtimeId) {
   try {
@@ -252,6 +175,44 @@ function SeatStep({ seats, selectedSeatIds, onSelectionChange, onContinue }) {
   );
 }
 
+// Only augment the original demo products. An operator-supplied photo takes precedence.
+const drinkPhoto = '/combos/7234380.jpg';
+const demoPhotos = new Map([
+  ['ffffffff-ffff-4fff-8fff-fffffffffff1', ['/combos/8261565.jpg', drinkPhoto]],
+  ['ffffffff-ffff-4fff-8fff-fffffffffff2', ['/combos/7234394.jpg', '/combos/8261565.jpg', drinkPhoto]],
+  ['e2e682ab-3531-5fa5-bfa2-e83d4b6f107b', ['/combos/1230988.jpg', '/combos/1230988.jpg', drinkPhoto]],
+  ['188d4920-f16e-5e2c-a77d-f5adec43a635', ['/combos/7676087.jpg', '/combos/7676087.jpg', drinkPhoto]],
+  ['64d2518a-6842-56cc-bb27-e6032007d533', ['/combos/6176530.jpg', '/combos/33573170.jpg', '/combos/1230988.jpg']],
+  ['b6ea362a-4db2-5c49-bd11-3f2d750c715e', ['/combos/13305000.jpg', '/combos/13305000.jpg', drinkPhoto]],
+]);
+
+export function ComboPhoto({ product }) {
+  const [failed, setFailed] = useState(null);
+  const [original, primary, detail] = demoPhotos.get(product.productId) ?? [];
+  const useComponents = original && original === product.imageUrl;
+  const src = useComponents ? primary : product.imageUrl;
+  const secondary = useComponents && failed !== detail ? detail : null;
+  const showPhoto = src && failed !== src;
+  return (
+    <figure className="min-w-0 self-start">
+      <div className="relative grid size-[66px] place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-slate-200 sm:size-20">
+        {showPhoto ? (
+          <>
+            <img src={src} alt={product.name} width="80" height="80" loading="lazy" decoding="async"
+              onError={() => setFailed(src)} className="absolute inset-0 size-full object-cover object-[50%_70%]" />
+            {secondary && (
+              <img src={secondary} alt="" width="36" height="44" loading="lazy" decoding="async"
+                onError={() => setFailed(secondary)}
+                className={`absolute bottom-0 right-0 h-[58%] w-[46%] rounded-tl-xl border-l-2 border-t-2 border-white object-cover ${secondary === drinkPhoto ? 'object-[92%_86%]' : 'object-center'}`} />
+            )}
+          </>
+        ) : <ShoppingBasket className="size-6 text-slate-500" aria-hidden="true" />}
+      </div>
+      {showPhoto && <figcaption className="mt-1 text-center text-[11px] leading-tight text-slate-600">Hình minh họa</figcaption>}
+    </figure>
+  );
+}
+
 function CheckoutStep({ products, selected, combos, customer, holdMutation, onBack, onSubmit, onQuantityChange, onGuestChange }) {
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(guestSchema),
@@ -267,21 +228,23 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
       onChange={(event) => {
         if (!customer && ['fullName', 'email', 'phone'].includes(event.target.name)) onGuestChange();
       }}
-      className="space-y-5"
+      className="grid min-w-0 content-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start"
       noValidate
     >
-      <Card>
+      <Card className="min-w-0">
         <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ShoppingBasket className="h-5 w-5 text-blue-600" />Bắp nước & combo</CardTitle></CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="divide-y divide-slate-200 px-4 sm:px-6">
           {products.length === 0 ? <p className="text-sm text-slate-500">Hiện không có sản phẩm kèm.</p> : products.map((product) => {
             const quantity = combos[product.productId] || 0;
             return (
-              <div key={product.productId} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-4">
-                <div>
-                  <p className="font-semibold text-slate-900">{product.name}</p>
-                  <p className="mt-1 text-sm text-blue-700">{formatVnd(product.priceVnd)}</p>
+              <div key={product.productId} className="grid grid-cols-[66px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 py-4 first:pt-0 last:pb-0 sm:grid-cols-[80px_minmax(0,1fr)_auto]">
+                <ComboPhoto product={product} />
+                <div className="min-w-0 space-y-1 wrap-anywhere">
+                  <p className="text-sm font-bold leading-5 text-slate-900">{product.name}</p>
+                  {product.description && <p className="text-xs leading-[1.125rem] text-slate-600">{product.description}</p>}
+                  <p className="text-sm font-semibold tabular-nums text-blue-700">{formatVnd(product.priceVnd)}{quantity > 0 && <strong> × {quantity} = {formatVnd(product.priceVnd * quantity)}</strong>}</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="col-start-2 flex items-center gap-2 sm:col-start-auto">
                   <Button type="button" variant="secondary" size="icon" aria-label={`Giảm ${product.name}`} disabled={quantity === 0} onClick={() => onQuantityChange(product.productId, Math.max(0, quantity - 1))}>
                     <Minus />
                   </Button>
@@ -295,6 +258,18 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
           })}
         </CardContent>
       </Card>
+      <div className="min-w-0 space-y-5">
+      {customer && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Thông tin nhận vé</CardTitle></CardHeader>
+          <CardContent className="space-y-1 text-sm wrap-anywhere">
+            <p className="font-semibold">{customer.fullName || 'Khách hàng CineNova'}</p>
+            <p>{customer.email}</p>
+            {customer.phone && <p>{customer.phone}</p>}
+            <Link to="/profile" className="text-blue-800 underline">Kiểm tra hồ sơ</Link>
+          </CardContent>
+        </Card>
+      )}
       {!customer && (
         <Card>
           <CardHeader><CardTitle className="text-base">Thông tin khách hàng</CardTitle></CardHeader>
@@ -314,6 +289,7 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
       <Card className="border-blue-200">
         <CardContent className="space-y-3 p-6">
           <div className="flex justify-between text-sm"><span>Vé ({selected.length})</span><span>{formatVnd(seatTotal)}</span></div>
+          <p className="text-sm text-slate-600">Ghế {selected.map((seat) => seat.rowLabel + seat.seatNumber).join(', ')}</p>
           <div className="flex justify-between text-sm"><span>Combo</span><span>{formatVnd(comboTotal)}</span></div>
           <div className="flex justify-between border-t border-slate-200 pt-3 text-lg font-bold"><span>Tổng cộng</span><span className="text-blue-700">{formatVnd(seatTotal + comboTotal)}</span></div>
           <p className="text-xs text-slate-500">Sau bước này, ghế được giữ trong 10 phút. Không cần đăng nhập cho khách.</p>
@@ -323,6 +299,7 @@ function CheckoutStep({ products, selected, combos, customer, holdMutation, onBa
           </div>
         </CardContent>
       </Card>
+      </div>
     </form>
   );
 }
@@ -333,7 +310,7 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken, ret
     && ['succeeded', 'failed'].includes(booking.paymentOutcome);
 
   return (
-    <Card className="max-w-2xl">
+    <Card className="mx-auto w-full max-w-2xl">
       <CardHeader>
         <CardTitle>Thanh toán giả lập</CardTitle>
       </CardHeader>
@@ -345,6 +322,7 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken, ret
         <div className="rounded-xl border border-slate-200 p-4">
           <p className="text-sm text-slate-500">Mã booking</p>
           <p className="break-all font-mono font-bold">{booking.referenceCode}</p>
+          {booking.selection && <p className="mt-3 text-sm">{booking.selection}</p>}
           <p className="mt-3 text-sm text-slate-500">Số tiền xác nhận</p>
           <p className="text-xl font-bold text-blue-700">{formatVnd(booking.totalAmountVnd)}</p>
         </div>
@@ -353,7 +331,7 @@ function PaymentStep({ holdSeconds, booking, mutation, onPay, customerToken, ret
             Phiên Customer không còn trong trình duyệt. <Link to="/login" state={{ from: returnPath }} className="font-semibold underline">Đăng nhập lại</Link> rồi mở lại suất chiếu này trước khi phiên giữ ghế kết thúc.
           </div>
         )}
-        <p className="text-sm text-slate-600">Trang này mô phỏng hai kết quả từ cổng thanh toán. Chỉ kết quả thành công được backend xác nhận mới hiển thị vé đã phát hành.</p>
+        <p className="text-sm text-slate-600">Đây là cổng thanh toán mô phỏng, không phát sinh giao dịch tiền thật. Vé chỉ được phát hành sau khi hệ thống xác nhận thanh toán.</p>
         {canCheckPendingPayment ? (
           <div className="space-y-2">
             <p className="text-sm text-amber-800">Payment đã được gửi. Kiểm tra lại bằng cùng Idempotency-Key; không chọn một kết quả mới hoặc tạo giao dịch khác.</p>
@@ -513,6 +491,12 @@ export function BookingFlowPage() {
       const paymentIdempotencyKey = createIdempotencyKey();
       const bookingWithPaymentKey = {
         ...booking,
+        screening: seatsQuery.data?.screening,
+        selection: [
+          selected.map((seat) => seat.rowLabel + seat.seatNumber).join(', '),
+          ...(productsQuery.data || []).filter((product) => state.combos[product.productId])
+            .map((product) => product.name + ' × ' + state.combos[product.productId]),
+        ].filter(Boolean).join(' · '),
         ...(customer ? { customerUserId: customer.id } : {}),
         paymentIdempotencyKey,
       };
@@ -600,7 +584,7 @@ export function BookingFlowPage() {
     },
   });
 
-  const seats = seatsQuery.data || [];
+  const seats = seatsQuery.data?.seats || [];
   const selected = seats.filter((seat) => state.selectedSeatIds.includes(seat.seatId));
   useEffect(() => {
     if (state.step !== 'seats' || state.selectedSeatIds.length === 0 || seats.length === 0) return;
@@ -645,17 +629,18 @@ export function BookingFlowPage() {
     <section className="mx-auto max-w-6xl space-y-6 px-1 sm:px-0">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">Booking & checkout</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">CineNova</p>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">Đặt vé xem phim</h1>
           <p className="mt-1 text-sm text-slate-500">Sơ đồ ghế tự cập nhật mỗi 30 giây khi tab đang mở.</p>
         </div>
         <ol className="flex items-center gap-2 text-xs font-semibold" aria-label="Tiến trình đặt vé">
-          {['Ghế', 'Checkout', 'Thanh toán'].map((label, index) => {
+          {['Ghế', 'Bắp nước', 'Thanh toán'].map((label, index) => {
             const active = ['seats', 'checkout', 'payment'].indexOf(state.step);
-            return <li key={label} className={`flex items-center gap-2 ${index <= active ? 'text-blue-700' : 'text-slate-400'}`}><span className={`grid h-6 w-6 place-items-center rounded-full ${index <= active ? 'bg-blue-100' : 'bg-slate-100'}`}>{index + 1}</span>{label}{index < 2 && <span className="text-slate-300">›</span>}</li>;
+            return <li key={label} className={`flex items-center gap-2 ${index <= active ? 'text-blue-700' : 'text-slate-600'}`}><span className={`grid h-6 w-6 place-items-center rounded-full ${index <= active ? 'bg-blue-100' : 'bg-slate-100 text-slate-700'}`}>{index + 1}</span>{label}{index < 2 && <span className="text-slate-500" aria-hidden="true">›</span>}</li>;
           })}
         </ol>
       </div>
+      <ScreeningSummary screening={seatsQuery.data?.screening ?? state.booking?.screening ?? location.state?.screening} showtimeId={showtimeId} />
       {state.message && <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{state.message}</div>}
       {state.step === 'seats' && (
         seatsQuery.isLoading ? <LoadingState message="Đang tải trạng thái ghế..." />
