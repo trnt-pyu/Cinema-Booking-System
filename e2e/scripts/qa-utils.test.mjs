@@ -45,3 +45,14 @@ test('mandatory browser report requires exact IDs and no skip, expected failure,
   assert.throws(()=>assertPlaywrightSummary({...summary,cases:cases.slice(1)}));
   assert.throws(()=>assertPlaywrightSummary({...summary,globalErrors:1}));
 });
+
+
+test('full integrated report requires all five distinct flows in addition to eleven Foundation cases',async()=>{
+  const {integratedCases,assertPlaywrightSummary}=await import('./report-contract.mjs');
+  const cases=Object.entries(integratedCases).flatMap(([id,n])=>Array.from({length:n},()=>({id,status:'passed',expected:'passed',attempts:1})));
+  const report={status:'passed',globalErrors:0,cases};
+  assert.equal(assertPlaywrightSummary(report,integratedCases),16);
+  for(const id of ['D10-E2E-01','D10-E2E-02','D10-E2E-03','D10-E2E-04','D10-E2E-05']){
+    assert.throws(()=>assertPlaywrightSummary({...report,cases:cases.filter(c=>c.id!==id)},integratedCases));
+  }
+});

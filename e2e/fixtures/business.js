@@ -31,7 +31,7 @@ export async function registerCustomer(page, request, { negativeOtp = false } = 
     await page.getByLabel('Họ và tên', { exact: true }).fill(contact.fullName);
     await page.getByLabel('Số điện thoại', { exact: true }).fill(contact.phone);
     expect((await action(page, 'PATCH', '/api/v1/users/me', 'Lưu thay đổi')).status()).toBe(200);
-    await expect(page.getByText(contact.fullName, { exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByText(contact.fullName, { exact: true })).toBeVisible();
     const data = await read(page.request, '/api/v1/users/me', session.accessToken);
     expect(data.fullName === contact.fullName && data.phone === contact.phone).toBe(true);
   }
@@ -103,7 +103,7 @@ export async function buy(page, request, { user, guest = false, mixed = false, s
     await page.getByLabel('Email', { exact: true }).fill(user.email);
     await page.getByLabel('Số điện thoại', { exact: true }).fill(contact.phone);
   } else if (modern) {
-    await expect(page.getByText(contact.fullName, { exact: true })).toBeVisible();
+    await expect(page.getByRole('main').getByText(contact.fullName, { exact: true })).toBeVisible();
     await expect(page.getByText(contact.phone, { exact: true })).toBeVisible();
   }
   const total = chosen.reduce((sum, s) => sum + s.amountVnd, product.priceVnd);
@@ -129,11 +129,6 @@ export async function buy(page, request, { user, guest = false, mixed = false, s
   expect(result.confirmationStatus).toBe('completed');
   await expect(page.getByRole('heading', { name: succeed ? 'Booking đã được xác nhận' : 'Thanh toán thất bại', exact: true })).toBeVisible();
   await checkSeats(request, showtime, chosen, succeed ? 'sold' : 'available');
-  if(succeed){
-    const email=await waitForMail(request,user.email,'Vé điện tử – '+booking.referenceCode);
-    expect(email.Text?.includes(booking.referenceCode)).toBe(true);
-    expect(email.Attachments?.filter(a=>a.ContentType==='image/png').length).toBe(chosen.length);
-  }
   return { booking, chosen, showtime, product, total };
 }
 export async function history(request, session) {
@@ -164,6 +159,14 @@ export async function verifyTickets(page, request, user, order) {
   const verified = await action(page, 'POST', '/api/v1/tickets/lookup/verify', 'Xác minh và xem vé');
   expect(verified.status()).toBe(200);
   const data = (await verified.json()).data;
+  expect(data.emailSent).toBe(true);
+  // D06 sends the ticket presentation after verified lookup, not at Payment HTTP success.
+  const email=await waitForMail(request,user.email,'Vé điện tử – '+order.booking.referenceCode);
+  expect(email.Text?.includes(order.booking.referenceCode)).toBe(true);
+  const images=[...(email.Attachments||[]),...(email.Inline||[])].filter(a=>a.ContentType==='image/png');
+  expect(images.length).toBe(order.chosen.length);
+  expect(images.map(a=>a.FileName).sort()).toEqual(Array.from({length:order.chosen.length},(_,i)=>'ticket-'+(i+1)+'.png').sort());
+  expect(images.every(a=>typeof a.PartID==='string')).toBe(true);
   expect(data.booking.bookingId === order.booking.bookingId).toBe(true);
   expect(data.tickets.length).toBe(order.chosen.length);
   expect(data.tickets.map(t => t.seatLabel).sort()).toEqual(order.chosen.map(seatName).sort());

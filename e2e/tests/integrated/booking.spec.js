@@ -15,6 +15,7 @@ test('D10-E2E-04 Guest UI purchase, verified tickets, payment failure and same-e
   test.setTimeout(240_000);
   const { user, session } = await registerCustomer(page, request);
   const guestContext = await browser.newContext({ baseURL: ORIGIN });
+  guestContext.setDefaultTimeout(15_000);guestContext.setDefaultNavigationTimeout(30_000);
   try {
     const guest = await guestContext.newPage();
     const order = await buy(guest, request, { user, guest: true });
