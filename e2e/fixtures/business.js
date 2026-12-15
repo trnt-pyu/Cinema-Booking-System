@@ -1,7 +1,6 @@
 import { expect } from '@playwright/test';
 import { customerFixture, login, submitAuth, verificationCode, waitForMailpit, waitForMail, recipientMailIds, ORIGIN } from './qa.js';
 
-const modern = process.env.D10_S08_CATALOGUE === '1';
 const auth = token => ({ Authorization: 'Bearer ' + token });
 export const contact = { fullName: 'Nguyễn Minh An', phone: '0901234567' };
 
@@ -26,15 +25,13 @@ export async function registerCustomer(page, request, { negativeOtp = false } = 
   await expect(page).toHaveURL(/\/login$/);
   const session = await login(page, user);
   await expect(page).toHaveURL(/\/profile$/);
-  if (modern) {
-    await page.getByRole('button', { name: 'Chỉnh sửa hồ sơ' }).click();
-    await page.getByLabel('Họ và tên', { exact: true }).fill(contact.fullName);
-    await page.getByLabel('Số điện thoại', { exact: true }).fill(contact.phone);
-    expect((await action(page, 'PATCH', '/api/v1/users/me', 'Lưu thay đổi')).status()).toBe(200);
-    await expect(page.getByRole('main').getByText(contact.fullName, { exact: true })).toBeVisible();
-    const data = await read(page.request, '/api/v1/users/me', session.accessToken);
-    expect(data.fullName === contact.fullName && data.phone === contact.phone).toBe(true);
-  }
+  await page.getByRole('button', { name: 'Chỉnh sửa hồ sơ' }).click();
+  await page.getByLabel('Họ và tên', { exact: true }).fill(contact.fullName);
+  await page.getByLabel('Số điện thoại', { exact: true }).fill(contact.phone);
+  expect((await action(page, 'PATCH', '/api/v1/users/me', 'Lưu thay đổi')).status()).toBe(200);
+  await expect(page.getByRole('main').getByText(contact.fullName, { exact: true })).toBeVisible();
+  const data = await read(page.request, '/api/v1/users/me', session.accessToken);
+  expect(data.fullName === contact.fullName && data.phone === contact.phone).toBe(true);
   return { user, session };
 }
 export async function read(request, url, token) {
@@ -102,7 +99,7 @@ export async function buy(page, request, { user, guest = false, mixed = false, s
     await page.getByLabel('Họ và tên', { exact: true }).fill(contact.fullName);
     await page.getByLabel('Email', { exact: true }).fill(user.email);
     await page.getByLabel('Số điện thoại', { exact: true }).fill(contact.phone);
-  } else if (modern) {
+  } else {
     await expect(page.getByRole('main').getByText(contact.fullName, { exact: true })).toBeVisible();
     await expect(page.getByText(contact.phone, { exact: true })).toBeVisible();
   }

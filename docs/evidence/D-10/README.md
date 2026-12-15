@@ -1,4 +1,10 @@
-# D-10 – E2E Foundation: local verification evidence (Issue #42)
+# D-10 – QA evidence index (Issue #42)
+
+## Integrated candidate — 15/12/2026
+
+Previous verified PR HEAD `709809ee9e80301d5a5e92c219e5196a23a4553f`, merge-test checkout `e98cf02e7c2ca59d3c5c73596feb78767a9c7ea4`: [21/21 checks](https://github.com/trnt-pyu/Cinema-Booking-System/commit/709809ee9e80301d5a5e92c219e5196a23a4553f/checks), [E2E 16/16, no skip/retry, restart and SIGTERM PASS](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49524199398), [sanitized artifact](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49524199398/artifacts/16871356004), [measured CI and gate evidence](https://github.com/trnt-pyu/Cinema-Booking-System/pull/99#issuecomment-7732664749). Artifact expires 22/12/2026 11:02 UTC; preserve authorized sanitized evidence before expiry. Review-follow-up candidate needs fresh checks. Cloud and final handover are not yet certified.
+
+## Historical Foundation local verification (29/11/2026)
 
 - Repository: `trnt-pyu/Cinema-Booking-System`
 - Branch: `feat/D-10-e2e-testing`

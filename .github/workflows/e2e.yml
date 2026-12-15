@@ -33,6 +33,10 @@ jobs:
           cache-dependency-path: e2e/package-lock.json
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Discover integrated Playwright tests before starting Compose
+        env:
+          D10_QA_TOPOLOGY: restricted
+        run: npm run test:list -- --reporter=list
       - name: Install Chromium and system dependencies
         run: npx playwright install --with-deps chromium
       - name: QA runner helper regression

@@ -31,12 +31,26 @@ export function sanitizeLogs(raw){
   }
   return result;
 }
+// Return fixed reason codes, never raw Git errors or dirty filenames.
+export async function inspectQaGit(readGit){
+  let reason='GIT_REVISION_UNAVAILABLE';
+  try{
+    const head=await readGit(['rev-parse','HEAD']),tree=await readGit(['rev-parse','HEAD^{tree}']);
+    if(!/^[a-f0-9]{40}$/.test(head)||!/^[a-f0-9]{40}$/.test(tree))return {reason:'GIT_REVISION_INVALID'};
+    reason='GIT_STATUS_UNAVAILABLE';
+    const clean=!(await readGit(['status','--porcelain','--untracked-files=normal']));
+    return {git:{head,tree,node:process.version,clean},reason:clean?null:'DIRTY_WORKTREE'};
+  }catch{return {reason}}
+}
 export function execute(command,args,{cwd,env,signal,timeout=300000,inherit=false}={}){
   return new Promise(resolve=>{
     if(signal?.aborted){resolve({status:1,stdout:'',stderr:'',aborted:true});return}
     const child=spawn(command,args,{cwd,env,detached:process.platform!=='win32',stdio:inherit?['ignore','inherit','inherit']:['ignore','pipe','pipe']});
     let stdout='',stderr='',terminated=false,settled=false,killTimer;
     const cap=2*1024*1024;
+    // Stream decoding preserves UTF-8 characters across Buffer chunks.
+    child.stdout?.setEncoding('utf8');
+    child.stderr?.setEncoding('utf8');
     child.stdout?.on('data',v=>{stdout=(stdout+v).slice(-cap)});
     child.stderr?.on('data',v=>{stderr=(stderr+v).slice(-cap)});
     const kill=sig=>{try{if(process.platform==='win32')child.kill(sig);else process.kill(-child.pid,sig)}catch{/* exited */}};

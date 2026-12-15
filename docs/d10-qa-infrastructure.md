@@ -1,26 +1,37 @@
-# D10 QA Infrastructure — Phase 1/2, #42 / #99
+# D10 QA Infrastructure — integrated acceptance (#42 / #99)
 
-Supersedes environment/runner instructions in the historical Foundation document, not its evidence. Main baseline `55cc4bc2c4ce84bb56bc785d7d111e24b46a91bf`. No application code or shared dev/staging Compose changed.
+Current operating instructions for the S08-integrated candidate; original Foundation evidence is historical. S08 #178 has merged into main `3ba43d4cfc82eae09ca13369a1bc056a3444aef7`. Previously verified D10 HEAD `709809ee9e80301d5a5e92c219e5196a23a4553f`, merge-test checkout `e98cf02e7c2ca59d3c5c73596feb78767a9c7ea4`: [21/21 checks](https://github.com/trnt-pyu/Cinema-Booking-System/commit/709809ee9e80301d5a5e92c219e5196a23a4553f/checks), [16/16 Playwright and lifecycle PASS](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49524199398). Review-follow-up changes require fresh CI.
 
-- Seven containers: frontend, Core, Payment, Notification, business PostgreSQL, separate Notification PostgreSQL, Mailpit. Core/Payment still share the business DB role per main; D12 Phase 3 remains pending.
-- Random project, distinct per-run credentials and Ed25519 pairs, separate volumes and internal receipt network. Payment/Notification/DB ports not published. Frontend/Core/Mailpit random loopback ports; three simultaneous reservations then release before Compose bind. Residual port race fails startup rather than falling back to another project. Verify actual project labels, mappings, network and credential separation, health before tests.
-- Core currently sends Auth SMTP directly; signed D11 transport probe from Core container exercises actual Notification, SMTP, replay and one sent receipt, not integrated Auth/Booking/Ticket/cancellation delivery. Payment readiness and frontend proxy denial do not establish checkout acceptance.
-- Empty explicit env file; no real .env. No raw Compose config, inspect or logs. Failure diagnostics project safe service states and fixed event/status counts from last 100 log lines per service. Unparsed lines counted, not retained. Playwright traces/screenshots/video stay off. Reports use synthetic data only.
-- On failure/SIGINT/SIGTERM terminate active child (POSIX process group), capture diagnostics before project-scoped down -v, assert zero labelled containers/volumes/networks. Windows child termination best effort; hard kill/daemon outage/runner eviction cannot guarantee cleanup.
-- Keep full PostgreSQL integration suite in its own existing CI DB; do not reset live browser QA DB or start competing processes. E2E all main PRs/pushes intentionally, including docs-only, to avoid skipped final acceptance. No retries or weakened assertions.
+## Current QA contract
+
+- Seven runtime containers: frontend, Core, Payment, Notification, business PostgreSQL, separate Notification PostgreSQL, Mailpit. D13 bootstrap generates per-run credentials and read-only runtime mounts; Core/Payment/Notification use separate restricted identities. Negative SQL 42501, readiness, role/session and credential/network separation are required.
+- Integrated runner uses root Compose + D13 override + `docker-compose.e2e-integrated.yml` and reviewed S08 catalogue. Partial D13 bootstrap fails closed; restricted topology without S08 fails preflight. Historical Foundation topology remains available only for the corresponding legacy tree and cannot certify the integrated release.
+- Unique project/volumes, no host binds or published DB/Payment/Notification ports. Frontend/Core/Mailpit use random loopback ports, re-reserved after build just before startup. Residual port race fails closed. No existing dev/staging resources are touched.
+- Real Core/Payment/Notification REST, sandbox email, signed D11 replay and durable receipts, five integrated flows plus 11 Foundation cases. E2E-03 and E2E-04 provision their own showtime and standard/VIP/couple seats via Admin UI in a separate context; no dependency on E2E-01. The D13/S08 seed must still provide active products; the runner provisions six QA role accounts. No mock success.
+- Mandatory report contract: 16 integrated cases, no skip, expected failure or retry. Restart compares business and receipt row digests, verifies restricted roles and readiness again. Existing PostgreSQL integration runs in its own CI database, not the browser DB.
+- No raw secrets, config, logs, screenshot/trace/video uploads. Safe reporter emits only fixed IDs/statuses/durations/attempts and bounded source locations; diagnostics project allowlisted service names/event/status counts. Native HTML remains local/private.
+- On failure/SIGINT/SIGTERM terminate child (POSIX process group), capture sanitized diagnostics, down only this project with volumes and verify zero labelled resources. Windows child termination best effort; SIGKILL/daemon outage/runner eviction may require manual recovery.
 
 ## Run (PowerShell)
+
+From repository root, commit or stash changes and verify a clean worktree before running. Runner records HEAD/tree and rejects tracked or nonignored untracked changes without printing filenames. Preflight failures expose fixed reason codes (e.g. DIRTY_WORKTREE, GIT_STATUS_UNAVAILABLE, S08_CATALOG_MISSING, PROJECT_ALREADY_EXISTS) in stderr and qa-summary.json, not raw errors.
+
 ```powershell
 cd e2e
 npm.cmd ci --no-audit --no-fund
 npx.cmd playwright install chromium
 node --test scripts/qa-utils.test.mjs
-npm.cmd run test:list
+$env:D10_QA_TOPOLOGY = 'restricted'
+npm.cmd run test:list -- --reporter=list
+Remove-Item Env:D10_QA_TOPOLOGY
 npm.cmd run test:qa
-# Replace <project> with exact printed project name:
+# Replace <project> with the exact printed project name:
 npm.cmd run report -- qa-runs/<project>/playwright-report
 ```
-Per-run reports in ignored qa-runs/<project>; CI uploads summary (including actual checkout/tree), safe diagnostics and HTML, seven-day retention. A separate Linux CI lifecycle probe starts a second real stack, sends SIGTERM after all seven services are healthy, requires runner exit 1 and FAIL/interrupted/cleanup=true, verifies sanitized diagnostics and zero project-labelled resources again. Its expected-interruption.json marks that intentional failure as a successful lifecycle regression; it is not a failed business test. No secret file is written by runner; Docker container config exists until cleanup.
+
+Optional visible browser: `npm.cmd run test:qa -- --headed`. Full runner deliberately does not accept spec filters. Raw Playwright spec runs are only for debugging with a separately prepared disposable restricted stack, matching loopback origins, per-run demo role credentials and active product seed. Never use a working or production database; partial runs cannot certify mandatory acceptance.
+
+Per-run reports in ignored qa-runs/<project>. CI uploads sanitized JSON/HTML summaries and diagnostics, not native HTML; seven-day retention. Separate Linux CI SIGTERM regression starts another real stack, interrupts after seven healthy services, requires exit 1, FAIL/interrupted/cleanup=true, sanitized diagnostics and zero labelled resources. expected-interruption.json records intentional interruption as lifecycle PASS.
 
 ## Forced-interruption recovery (exact abandoned QA project only)
 ```powershell
@@ -36,13 +47,8 @@ docker network ls -q --filter $label | ForEach-Object { docker network rm $_ }
 docker volume ls -q --filter $label | ForEach-Object { docker volume rm $_ }
 ```
 
-Keep #99 and #42 open. Five business flows, integrated D11 callers, D12, performance/coverage/accessibility and final cloud release remain pending.
+## Review follow-up and remaining acceptance
 
-### Review follow-up
-Keep E2E on docs-only changes for exact-candidate verification; a skipped mandatory check is not acceptance. Artifact upload warns if setup fails before any report exists; the original failure still fails the job. The runner verifies frontend credential separation and Mailpit network isolation symmetrically. Dynamic service-name projection includes one-shot setup services without retaining their raw logs. Random loopback reservation still has a bind race; never fall back to another project's endpoint.
-
-## Integrated restricted QA preparation (before S08 merge)
-The same runner now detects the complete D13 bootstrap in the checkout. On a current-main merge-test tree it selects root Compose + D13 override + `docker-compose.e2e-integrated.yml`, with an independent project and no host binds or Payment/DB ports. It reuses the actual migrator, catalogue allowlist, generated private volume credentials and three restricted runtime roles; checks one-shot exit codes, private read-only runtime mounts, role/session/database, ACL/timeout verifier and SQLSTATE 42501 for cross-owner operations. The historic branch without all three D13 files retains Foundation-only topology; partial bootstrap fails closed. Neither path claims five-flow acceptance. The runner checks clean tracked/nonignored worktree and records topology/tree, builds before final port reservation, and retains the same signal/cleanup path. Do not sync S08's unmerged branch; final local/release acceptance requires a reviewed main containing S08 and an integrated restricted run. Existing application, root Compose and production configuration are unchanged.
-
-### Current-main Foundation contract and sanitized reports
-The first restricted merge-test run (179253a, run 49487406398) passed seven helper cases, all actual restricted bootstrap/negative SQL, network/readiness and signed Notification probes, then passed 10/11 browser cases. F09 expected obsolete HTTP 201; A16 registration now deliberately returns 202 for both account states to prevent account enumeration. The updated test asserts exact 202 and response fields in integrated mode, still verifies actual OTP/login, verified role/profile, cookie rotation, authorization and logout; legacy topology retains exact 201. S08 profile/menu selectors are selected only when its tracked catalogue is present. CI publishes only fixed case IDs, outcomes, attempts and durations in JSON and sanitized HTML; no raw Playwright errors/steps, DOM snapshots or native HTML report are uploaded. Native HTML remains local-only; keep it private. Runner rejects skipped, expected-failure, missing, duplicate or retried mandatory cases even when Playwright exits zero. These changes require re-verification; no final five-flow PASS claimed.
+- Keep E2E on docs-only changes for mandatory exact-candidate checks; artifact upload uses warn when setup fails before reports. Keep existing workflow/job names until branch protection requirements are verified.
+- Safe preflight codes, UTF-8 decoding and early integrated test discovery have regression/CI checks. Integrated profile assertions are mandatory; historical F09 retains its original contract only on Foundation topology.
+- [Evidence index](evidence/D-10/README.md) and current PR checks identify verified candidate scope. HTTPS Secure cookies, cloud ingress, five cloud flows, deployment/rollback, full traceability and final handover remain release gates under #42. Background refresh timer, password reset/change and A07 details use shared suites where evidenced; browser coverage limitations are not blanket PASS.

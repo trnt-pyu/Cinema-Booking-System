@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { choosePorts,execute,sanitizeLogs } from './qa-utils.mjs';
+import { choosePorts,execute,sanitizeLogs,inspectQaGit } from './qa-utils.mjs';
 test('distinct loopback ports',async()=>{const p=await choosePorts(3);assert.equal(new Set(p).size,3);for(const n of p)assert.ok(n>0&&n<65536)});
 test('log projection excludes secret text',()=>{
   const raw='backend-1 | {"event":"http_request","statusCode":401,"password":"fixture-password-not-for-logs","msg":"OTP 123456"}\nnotification-service-1 | {"event":"notification_smtp_accepted","email":"private@example.test"}\ndb-1 | postgres://foo:bar@db/x\nbackend-1 | {"event":"secret-text"}';
@@ -55,4 +55,22 @@ test('full integrated report requires all five distinct flows in addition to ele
   for(const id of ['D10-E2E-01','D10-E2E-02','D10-E2E-03','D10-E2E-04','D10-E2E-05']){
     assert.throws(()=>assertPlaywrightSummary({...report,cases:cases.filter(c=>c.id!==id)},integratedCases));
   }
+});
+
+test('Git preflight reports fixed safe reasons and records only validated metadata',async()=>{
+  const sha='a'.repeat(40),tree='b'.repeat(40);
+  const reader=dirty=>async args=>args[0]==='status'?dirty:args[1]==='HEAD'?sha:tree;
+  const clean=await inspectQaGit(reader(''));
+  assert.deepEqual(clean,{git:{head:sha,tree,node:process.version,clean:true},reason:null});
+  const dirty=await inspectQaGit(reader('?? private-filename'));
+  assert.equal(dirty.reason,'DIRTY_WORKTREE');assert.equal(dirty.git.clean,false);
+  assert.ok(!JSON.stringify(dirty).includes('private-filename'));
+  assert.deepEqual(await inspectQaGit(async()=>{throw Error('private git error')}),{reason:'GIT_REVISION_UNAVAILABLE'});
+  assert.deepEqual(await inspectQaGit(async()=> 'private invalid revision'),{reason:'GIT_REVISION_INVALID'});
+  assert.deepEqual(await inspectQaGit(async args=>{if(args[0]==='status')throw Error('private status error');return sha}),{reason:'GIT_STATUS_UNAVAILABLE'});
+});
+test('execute decodes split UTF-8 output on stdout and stderr',async()=>{
+  const program="const b=Buffer.from('Việt 🎬'); process.stdout.write(b.subarray(0,3)); process.stderr.write(b.subarray(0,3)); setTimeout(()=>{process.stdout.write(b.subarray(3));process.stderr.write(b.subarray(3))},50)";
+  const r=await execute(process.execPath,['-e',program]);
+  assert.equal(r.status,0);assert.equal(r.stdout,'Việt 🎬');assert.equal(r.stderr,'Việt 🎬');
 });

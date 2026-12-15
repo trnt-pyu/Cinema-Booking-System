@@ -29,8 +29,7 @@ test('D10-F09 real registration, email OTP, login, refresh, RBAC and logout', as
   const session = await login(page, user);
   await expect(page).toHaveURL(/\/profile$/);
   await expect(page.getByRole('heading', { name: 'Hồ sơ tài khoản' })).toBeVisible();
-  const modern=process.env.D10_S08_CATALOGUE==='1';
-  if(modern){
+  if(integrated){
     await expect(page.locator('main').getByText(user.email,{exact:true})).toBeVisible();
     await expect(page.locator('dd').filter({hasText:/^Khách hàng$/})).toBeVisible();
   }else{
@@ -60,7 +59,7 @@ test('D10-F09 real registration, email OTP, login, refresh, RBAC and logout', as
   });
   expect(denied.status()).toBe(403);
   expect((await denied.json()).error?.code).toBe('FORBIDDEN_ROLE');
-  if(modern)await page.getByLabel('Tài khoản của tôi',{exact:true}).click();
+  if(integrated)await page.getByLabel('Tài khoản của tôi',{exact:true}).click();
   expect((await submitAuth(page, 'logout', 'Đăng xuất')).status()).toBe(200);
   await expect(page).toHaveURL(/\/login$/);
   expect((await cookies()).some(c => c.name === 'cinema_refresh')).toBe(false);

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { choosePorts, execute, sanitizeLogs, services, setupServices } from './qa-utils.mjs';
+import { choosePorts, execute, sanitizeLogs, services, setupServices, inspectQaGit } from './qa-utils.mjs';
 import { selectQaTopology, restrictedComposeFiles, verifyRestrictedQa } from './restricted-qa.mjs';
 import { assertPlaywrightSummary, integratedCases, foundationCases } from './report-contract.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)),e2e=path.join(root,'e2e');
@@ -85,11 +85,13 @@ async function diagnostics(){
 }
 console.log('Disposable QA project: '+project);
 try{
-  const gitHead=await checked('git',['rev-parse','HEAD']),gitTree=await checked('git',['rev-parse','HEAD^{tree}']);
-  assert.match(gitHead,/^[a-f0-9]{40}$/);assert.match(gitTree,/^[a-f0-9]{40}$/);
-  summary.git={head:gitHead,tree:gitTree,node:process.version};
-  summary.git.clean=!(await checked('git',['status','--porcelain','--untracked-files=normal']));
-  assert.equal(summary.git.clean,true,'Run from a clean worktree; do not certify a different tree');
+  const preflight=await inspectQaGit(args=>checked('git',args));
+  if(preflight.git)summary.git=preflight.git;
+  if(preflight.reason){summary.failedReason=preflight.reason;throw Error('Git preflight failed')}
+  // Restricted integrated acceptance requires the reviewed S08 catalogue.
+  if(restricted&&!existsSync(path.join(root,'backend/db/s08-modern-catalog.json'))){
+    summary.failedReason='S08_CATALOG_MISSING';throw Error('Required S08 catalogue missing');
+  }
   const legacyCredentials={};
   if(!restricted){
     const core=generateKeyPairSync('ed25519'),pay=generateKeyPairSync('ed25519');
@@ -103,8 +105,12 @@ try{
     env={...hostEnv,...legacyCredentials,...endpoints,D10_FRONTEND_PORT:String(ports[0]),D10_CORE_PORT:String(ports[1]),D10_MAILPIT_PORT:String(ports[2]),FRONTEND_PORT:String(ports[0]),BACKEND_PORT:String(ports[1]),D11_MAILPIT_PORT:String(ports[2]),D13_DEMO_SEED:'1'};
     summary.ports=ports;
   };
-  await reserve();
-  assert.equal(await resources(),0);await docker(['config','--quiet']);note('Compose configuration and unique project');
+  summary.failedReason='PORT_RESERVATION_FAILED';await reserve();
+  summary.failedReason='PROJECT_RESOURCE_CHECK_FAILED';
+  const existing=await resources();
+  summary.failedReason='PROJECT_ALREADY_EXISTS';assert.equal(existing,0);
+  summary.failedReason='COMPOSE_CONFIG_FAILED';await docker(['config','--quiet']);
+  delete summary.failedReason;note('Compose configuration and unique project');
   owned=true;stage='Compose build';
   await docker(['build'],{timeout:720000});
   // Build first, reserve again just before binding. A residual race still fails closed.
@@ -138,7 +144,7 @@ try{
     note('Six real demo role identities provisioned with per-run passwords outside Git and reports');
   }
   stage='Playwright';
-  const tests=await command(process.execPath,[cli,'test',...args],{cwd:e2e,customEnv:{...hostEnv,...endpoints,...qaAccounts,D10_REPORT_DIR:reportDir,D10_QA_TOPOLOGY:topology,D10_S08_CATALOGUE:existsSync(path.join(root,'backend/db/s08-modern-catalog.json'))?'1':'0'},inherit:true,timeout:900000});
+  const tests=await command(process.execPath,[cli,'test',...args],{cwd:e2e,customEnv:{...hostEnv,...endpoints,...qaAccounts,D10_REPORT_DIR:reportDir,D10_QA_TOPOLOGY:topology},inherit:true,timeout:900000});
   assert.equal(tests.status,0);
   summary.playwrightPassed=assertPlaywrightSummary(JSON.parse(readFileSync(path.join(reportDir,'playwright-summary.json'),'utf8')),restricted?integratedCases:foundationCases);
   note('Playwright '+topology+': '+summary.playwrightPassed+' passed, no skip/retry');
@@ -163,7 +169,9 @@ try{
   }
   status=0;
 }catch{
-  summary.failedStage=stage;console.error('D10 QA failed at '+stage+'; see sanitized evidence.');
+  summary.failedStage=stage;
+  if(interrupted)summary.failedReason='INTERRUPTED';
+  console.error('D10 QA failed at '+stage+(summary.failedReason?' ['+summary.failedReason+']':'')+'; see sanitized evidence.');
 }finally{
   if(owned){
     if(status!==0||interrupted)try{await diagnostics()}catch{console.error('Sanitized diagnostics unavailable')}

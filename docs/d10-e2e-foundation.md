@@ -1,5 +1,7 @@
 # D-10 – E2E Foundation (Issue #42)
 
+> Historical record (29/11/2026): this document preserves the original 11-case Foundation and four-container scope. The current S08-integrated runner has seven runtime containers and **16 mandatory Playwright cases (11 Foundation + five business flows)**. Use [current QA instructions](d10-qa-infrastructure.md) and [candidate evidence](evidence/D-10/README.md), not historical fixed ports or commands below. [Integrated CI on 709809e](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49524199398) passed 16/16 and lifecycle; subsequent changes require fresh CI.
+
 Baseline inspected: `d37a6c8a66da87f39424548f2e8bed68fce9d0f6` (`main`, 29/11/2026).
 
 This phase introduces real Chromium browser and HTTP tests on a disposable QA stack. It does not complete Issue #42. No Booking, Payment, Ticket issuance or Staff Check-in stub is counted as a successful business flow.
@@ -23,7 +25,7 @@ npm.cmd ci --no-audit --no-fund
 npx.cmd playwright install chromium
 npm.cmd run test:list
 npm.cmd run test:qa
-npm.cmd run report
+npm.cmd run report -- qa-runs/<project>/playwright-report
 Set-Location ..
 ```
 
