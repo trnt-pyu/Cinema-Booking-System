@@ -18,20 +18,27 @@ export async function waitForMailpit(request) {
     catch { return 0; }
   }, { timeout: 30_000, message: 'QA SMTP mailbox must be ready' }).toBe(200);
 }
-export async function verificationCode(request, email, subject) {
-  let id;
-  await expect.poll(async () => {
-    const response = await request.get(`${MAILPIT}/api/v1/messages`, { timeout: 5_000 });
-    if (!response.ok()) return false;
-    const body = await response.json();
-    id = body.messages?.find(m => m.To?.some(to => to.Address === email) && (!subject || subject.test(m.Subject || '')))?.ID;
-    return Boolean(id);
-  }, { timeout: 20_000, message: 'A real SMTP verification email must arrive for the unique test account' }).toBe(true);
-  const response = await request.get(`${MAILPIT}/api/v1/message/${encodeURIComponent(id)}`);
+export async function recipientMailIds(request, email, subject) {
+  const response=await request.get(MAILPIT+'/api/v1/messages?limit=100',{timeout:5_000});
   expect(response.status()).toBe(200);
-  const message = await response.json();
-  const match = message.Text?.match(/Mã xác minh của bạn:\s*(\d{6})/u);
-  if (!match) throw new Error('Expected six-digit verification code missing from sandbox email');
+  return ((await response.json()).messages || []).filter(m =>
+    m.To?.some(to=>to.Address===email) && (!subject || (typeof subject==='string' ? m.Subject===subject : subject.test(m.Subject || '')))
+  ).map(m=>m.ID);
+}
+export async function waitForMail(request,email,subject,excluded=[]) {
+  let id;
+  await expect.poll(async()=>{
+    id=(await recipientMailIds(request,email,subject)).find(id=>!excluded.includes(id));
+    return Boolean(id);
+  },{timeout:30_000,message:'A new real SMTP message must arrive for the matching recipient and subject'}).toBe(true);
+  const response=await request.get(MAILPIT+'/api/v1/message/'+encodeURIComponent(id),{timeout:5_000});
+  expect(response.status()).toBe(200);
+  return response.json();
+}
+export async function verificationCode(request,email,subject,excluded=[]) {
+  const message=await waitForMail(request,email,subject,excluded);
+  const match=message.Text?.match(/Mã xác minh của bạn:\s*(\d{6})/u);
+  if(!match)throw Error('Expected six-digit verification code missing from sandbox email');
   return match[1];
 }
 export async function submitAuth(page, endpoint, button) {

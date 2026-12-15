@@ -26,7 +26,7 @@ process.on('SIGINT',stop);process.on('SIGTERM',stop);
 const hostEnv=Object.fromEntries(Object.entries(process.env).filter(([k])=>! /^(COMPOSE_|D10_|PLAYWRIGHT_HTML_|B12_DEMO_|D13_|POSTGRES_|DB_PORT$|FRONTEND_PORT$|BACKEND_PORT$|PAYMENT_PORT$|D11_MAILPIT_PORT$|AUTH_|INTERNAL_|BOOKING_ACCESS_TOKEN_SECRET$|TICKET_LOOKUP_SECRET$|D12_|D11_|C10_|PAYMENT_SIMULATOR_ENABLED$|CINENOVA_)/i.test(k)));
 const compose=['compose','--env-file',envFile,...(restricted?restrictedComposeFiles:['docker-compose.e2e.yml']).flatMap(f=>['-f',f]),'-p',project],label='label=com.docker.compose.project='+project;
 let env=hostEnv,owned=false,status=1,stage='preflight';
-const summary={project,topology,acceptanceScope:restricted?'integrated purchase smoke (full five-flow acceptance still pending)':'historical foundation-only',startedAt:new Date().toISOString(),result:'FAIL',checks:[],cleanup:false};
+const summary={project,topology,acceptanceScope:restricted?'integrated customer and guest flows (admin, operations and full release acceptance pending)':'historical foundation-only',startedAt:new Date().toISOString(),result:'FAIL',checks:[],cleanup:false};
 function note(name){summary.checks.push(name);console.log('PASS '+name)}
 const secret=()=>randomBytes(32).toString('hex'),key=(k,type)=>k.export({format:'der',type}).toString('base64');
 async function command(exe,argv,{cleanup=false,inherit=false,cwd=root,customEnv=env,timeout=300000}={}){

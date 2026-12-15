@@ -1,11 +1,11 @@
 import { expect } from '@playwright/test';
-import { customerFixture, login, submitAuth, verificationCode, waitForMailpit, ORIGIN } from './qa.js';
+import { customerFixture, login, submitAuth, verificationCode, waitForMailpit, waitForMail, recipientMailIds, ORIGIN } from './qa.js';
 
 const modern = process.env.D10_S08_CATALOGUE === '1';
 const auth = token => ({ Authorization: 'Bearer ' + token });
 export const contact = { fullName: 'D10 QA Customer', phone: '0901234567' };
 
-export async function registerCustomer(page, request) {
+export async function registerCustomer(page, request, { negativeOtp = false } = {}) {
   const user = customerFixture();
   await waitForMailpit(request);
   await page.goto('/register');
@@ -13,8 +13,15 @@ export async function registerCustomer(page, request) {
   await page.getByLabel('Mật khẩu', { exact: true }).fill(user.password);
   expect((await submitAuth(page, 'register', 'Tạo tài khoản')).status()).toBe(202);
   await expect(page).toHaveURL(/\/verify-email$/);
-  await page.getByLabel('Mã xác thực', { exact: true }).fill(await verificationCode(request, user.email, /^Mã xác minh email/));
-  await page.getByLabel('Mật khẩu', { exact: true }).fill(user.password);
+  const code=await verificationCode(request,user.email,/^Mã xác minh email/);
+  await page.getByLabel('Mật khẩu',{exact:true}).fill(user.password);
+  if(negativeOtp){
+    await page.getByLabel('Mã xác thực',{exact:true}).fill(code==='000000'?'000001':'000000');
+    const rejected=await submitAuth(page,'verify-email','Xác thực email');
+    expect(rejected.status()).toBe(400);
+    await expect(page).toHaveURL(/\/verify-email$/);
+  }
+  await page.getByLabel('Mã xác thực',{exact:true}).fill(code);
   expect((await submitAuth(page, 'verify-email', 'Xác thực email')).status()).toBe(200);
   await expect(page).toHaveURL(/\/login$/);
   const session = await login(page, user);
@@ -30,27 +37,28 @@ export async function registerCustomer(page, request) {
   }
   return { user, session };
 }
-async function read(request, url, token) {
+export async function read(request, url, token) {
   const res = await request.get(url, token ? { headers: auth(token) } : {});
   expect(res.status(), 'real read API status').toBe(200);
   return (await res.json()).data;
 }
 export async function action(page, method, pathname, button) {
   const pending = page.waitForResponse(r => new URL(r.url()).origin === ORIGIN &&
-    new URL(r.url()).pathname === pathname && r.request().method() === method);
+    new URL(r.url()).pathname === pathname && r.request().method() === method,{timeout:20_000});
   await page.getByRole('button', { name: button, exact: true }).click();
   return pending;
 }
-function tomorrow() {
+export function vietnamDate(offset=0) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
   const value = type => Number(parts.find(p => p.type === type).value);
-  return new Date(Date.UTC(value('year'), value('month') - 1, value('day') + 1)).toISOString().slice(0, 10);
+  return new Date(Date.UTC(value('year'), value('month') - 1, value('day') + offset)).toISOString().slice(0, 10);
 }
 const available = s => s.status === 'available' && Number.isSafeInteger(s.amountVnd) && s.amountVnd >= 0;
 const seatName = s => s.rowLabel + s.seatNumber;
-async function findShowtime(request, mixed) {
-  const list = await read(request, '/api/v1/showtimes?status=on_sale&limit=100&date=' + tomorrow());
+async function findShowtime(request, mixed, targetShowtimeId) {
+  const list = await read(request, '/api/v1/showtimes?status=on_sale&limit=100&date=' + vietnamDate(1));
   for (const showtime of list) {
+    if(targetShowtimeId && showtime.id!==targetShowtimeId)continue;
     if (Date.parse(showtime.startsAt) <= Date.now() + 180 * 60_000) continue;
     const seats = (await read(request, '/api/v1/showtimes/' + showtime.id + '/seats')).filter(available);
     const standard = seats.find(s => s.seatType === 'standard');
@@ -65,18 +73,18 @@ async function findShowtime(request, mixed) {
 }
 const seatButton = (page, s) => page.getByRole('button', { name: new RegExp('^' +
   ({ standard: 'Ghế thường', vip: 'Ghế VIP', couple: 'Ghế đôi' })[s.seatType] + ' ' + seatName(s) + ',') });
-async function checkSeats(request, showtime, chosen, status) {
+export async function checkSeats(request, showtime, chosen, status) {
   await expect.poll(async () => {
     const current = await read(request, '/api/v1/showtimes/' + showtime.id + '/seats');
     return chosen.every(s => current.find(c => c.seatId === s.seatId)?.status === status);
   }, { message: 'Seat status must match committed transition', timeout: 20_000 }).toBe(true);
 }
-export async function buy(page, request, { user, guest = false, mixed = false, succeed = true }) {
-  const { showtime, chosen, clicks } = await findShowtime(request, mixed);
+export async function buy(page, request, { user, guest = false, mixed = false, succeed = true, targetShowtimeId }) {
+  const { showtime, chosen, clicks } = await findShowtime(request, mixed, targetShowtimeId);
   await page.goto('/movies?search=' + encodeURIComponent(showtime.movieTitle));
   await page.getByTestId('movie-card-' + showtime.movieId).getByRole('link', { name: showtime.movieTitle, exact: true }).click();
   await expect(page).toHaveURL(new RegExp('/movies/' + showtime.movieId + '$'));
-  await page.getByRole('button', { name: /^Ngày mai/ }).click();
+  await page.getByRole('tab', { name: /^Ngày mai/ }).click();
   await page.locator('#cinema-select').selectOption(showtime.cinemaId);
   await page.getByTestId('showtime-slot-' + showtime.id).click();
   await expect(page).toHaveURL(new RegExp('/booking/showtimes/' + showtime.id + '/seats$'));
@@ -121,6 +129,11 @@ export async function buy(page, request, { user, guest = false, mixed = false, s
   expect(result.confirmationStatus).toBe('completed');
   await expect(page.getByRole('heading', { name: succeed ? 'Booking đã được xác nhận' : 'Thanh toán thất bại', exact: true })).toBeVisible();
   await checkSeats(request, showtime, chosen, succeed ? 'sold' : 'available');
+  if(succeed){
+    const email=await waitForMail(request,user.email,'Vé điện tử – '+booking.referenceCode);
+    expect(email.Text?.includes(booking.referenceCode)).toBe(true);
+    expect(email.Attachments?.filter(a=>a.ContentType==='image/png').length).toBe(chosen.length);
+  }
   return { booking, chosen, showtime, product, total };
 }
 export async function history(request, session) {
@@ -141,7 +154,7 @@ export async function verifyCustomerOrder(page, session, order) {
   expect(detail.tickets.byStatus.valid).toBe(chosen.length);
 }
 export async function verifyTickets(page, request, user, order) {
-  await page.getByRole('link', { name: 'Tra cứu vé', exact: true }).last().click();
+  await page.getByRole('main').getByRole('link', { name: 'Tra cứu vé', exact: true }).click();
   await expect(page).toHaveURL(/\/tickets$/);
   await page.getByLabel('Mã đặt vé', { exact: true }).fill(order.booking.referenceCode);
   await page.getByLabel('Email nhận vé', { exact: true }).fill(user.email);
@@ -156,4 +169,37 @@ export async function verifyTickets(page, request, user, order) {
   expect(data.tickets.map(t => t.seatLabel).sort()).toEqual(order.chosen.map(seatName).sort());
   expect(data.tickets.every(t => t.status === 'valid' && t.qrDataUrl?.startsWith('data:image/png;base64,') && t.manualCode)).toBe(true);
   await expect(page).toHaveURL(/\/tickets\/detail$/);
+  for(const seat of order.chosen)await expect(page.getByRole('img',{name:'Mã QR cho ghế '+seatName(seat),exact:true})).toBeVisible();
+  return data;
+}
+export async function cancelCustomer(page,request,user,session,order){
+  await page.getByRole('button',{name:'Hủy đặt vé',exact:true}).click();
+  const response=await action(page,'POST','/api/v1/bookings/'+order.booking.bookingId+'/cancel','Xác nhận hủy');
+  expect(response.status()).toBe(200);
+  const result=(await response.json()).data;
+  expect(result.status).toBe('cancelled');expect(result.paymentStatus).toBe('refunded');
+  await expect(page.getByText('Đã hủy đặt vé và hoàn tiền.',{exact:true})).toBeVisible();
+  await checkSeats(request,order.showtime,order.chosen,'available');
+  const detail=await read(page.request,'/api/v1/bookings/'+order.booking.referenceCode,session.accessToken);
+  expect(detail.status).toBe('cancelled');expect(detail.payment.status).toBe('refunded');
+  expect(detail.tickets.byStatus.cancelled).toBe(order.chosen.length);
+  const email=await waitForMail(request,user.email,'Xác nhận hủy vé – '+order.booking.referenceCode);
+  expect(email.Text?.includes(order.booking.referenceCode)).toBe(true);
+}
+export async function cancelGuest(page,request,user,order){
+  const subject=/^Mã xác minh tra cứu vé/;
+  const previous=await recipientMailIds(request,user.email,subject);
+  const issued=await action(page,'POST','/api/v1/tickets/lookup/request','Gửi mã xác minh để hủy');
+  expect(issued.status()).toBe(202);
+  await page.getByLabel('Mã xác minh hủy vé').fill(await verificationCode(request,user.email,subject,previous));
+  page.once('dialog',dialog=>dialog.accept());
+  const response=await action(page,'POST','/api/v1/bookings/'+order.booking.bookingId+'/cancel','Xác nhận hủy và hoàn tiền');
+  expect(response.status()).toBe(200);
+  const result=(await response.json()).data;
+  expect(result.status).toBe('cancelled');expect(result.paymentStatus).toBe('refunded');
+  await expect(page.getByText('Đã hủy vé và xác nhận hoàn tiền thành công.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('img',{name:/^Mã QR cho ghế /})).toHaveCount(0);
+  await checkSeats(request,order.showtime,order.chosen,'available');
+  const email=await waitForMail(request,user.email,'Xác nhận hủy vé – '+order.booking.referenceCode);
+  expect(email.Text?.includes(order.booking.referenceCode)).toBe(true);
 }

@@ -18,6 +18,8 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     baseURL: origin,
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
     // Auth tests use real sandbox OTP and cookies; do not record credentials.
     trace: 'off',
     screenshot: 'off',

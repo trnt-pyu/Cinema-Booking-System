@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { customerFixture, ORIGIN } from '../../fixtures/qa.js';
-import { registerCustomer, buy, history, verifyCustomerOrder, verifyTickets } from '../../fixtures/business.js';
+import { registerCustomer, buy, history, verifyCustomerOrder, verifyTickets, cancelCustomer, cancelGuest } from '../../fixtures/business.js';
 
 test('D10-E2E-03 Customer UI purchase, committed payment, tickets and history', async ({ page, request }) => {
   test.setTimeout(180_000);
@@ -8,6 +8,7 @@ test('D10-E2E-03 Customer UI purchase, committed payment, tickets and history', 
   const order = await buy(page, request, { user, mixed: true });
   await verifyTickets(page, request, user, order);
   await verifyCustomerOrder(page, session, order);
+  await cancelCustomer(page,request,user,session,order);
 });
 
 test('D10-E2E-04 Guest UI purchase, verified tickets, payment failure and same-email isolation', async ({ browser, page, request }) => {
@@ -24,6 +25,7 @@ test('D10-E2E-04 Guest UI purchase, verified tickets, payment failure and same-e
     expect(denied.status()).toBe(404);
     const mine = await history(page.request, session);
     expect(mine.some(b => b.referenceCode === order.booking.referenceCode)).toBe(false);
+    await cancelGuest(guest,request,user,order);
     const failed = await buy(guest, request, { user: customerFixture(), guest: true, succeed: false });
     expect(failed.booking.bookingId === order.booking.bookingId).toBe(false);
   } finally { await guestContext.close(); }
