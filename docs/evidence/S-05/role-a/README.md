@@ -1,0 +1,19 @@
+# S-05 (#47): Role A evidence
+
+Local evidence for Auth, User and Cinema RBAC at `3ba43d4cfc82eae09ca13369a1bc056a3444aef7`, 2026-12-16. This is one local evidence run with the retries described below, not a claim that all of #47 is complete. The issue body was not retrieved; the mapping follows the acceptance areas supplied for this task.
+
+| Acceptance area | Evidence |
+| --- | --- |
+| Auth/User/Cinema security and authorization | [Security matrix](auth-security-matrix.md), [unit log](backend-security-unit.log), [middleware log](middleware-unit.log), [PostgreSQL integration log](backend-security-integration.log) |
+| Coverage | [Coverage and performance results](results.md), [broad coverage retry](coverage-report-retry.log), [initial failed run](coverage-report.log), [services/API log](coverage-services-api.log) |
+| Auth component tests | [Test names](frontend-components.md), [passing log](frontend-components.log) |
+| Cinema list latency | [Results](results.md), [measurement script](measure-latency.mjs), [latency log](latency.log) |
+| Database setup | [Migrations and seed log](database-setup.log), [additional B-12 upgrade attempt](b12-seed.log) |
+
+Linux x86-64 (kernel 7.0.0-48-generic), Node v24.22.3; CI uses Node 22.22.0. PostgreSQL 17 Alpine ran in a disposable local Docker container. CI's synthetic application secrets and database settings were reproduced locally, except for the host port, without setting `CI` or `GITHUB_ACTIONS`. Both dependency installs used `npm ci --ignore-scripts --no-audit --no-fund`. [Environment record](environment.txt).
+
+The initial migration and seed attempts ran during PostgreSQL initialization and failed with `Connection terminated unexpectedly`; retry succeeded with 37 migrations and 3 seed files. The normal seed includes `02_b12_demo_dataset.cjs`. The extra B-12 upgrade was rejected with `B-12 controlled upgrade rejected: Modern catalogue already present; use S08 modern upgrade or schedule refresh`.
+
+Measured: focused backend and frontend tests, PostgreSQL integration tests, coverage and a single sequential local HTTP latency sample run on synthetic data. No Lighthouse, cloud, real browser, production workload, concurrent load test, independent penetration test, or production latency was measured. RTL uses a simulated DOM. These results do not establish whole-system acceptance or a production service-level objective.
+
+Cleanup: the Core process, `cbs-s05-pg` container and `cbs-s05-pg-data` volume were removed by Codex. Codex's request to delete `backend/node_modules`, `frontend/node_modules` and `backend/coverage` was refused by automatic approval review; the reviewer deleted those untracked, git-ignored directories afterwards. No generated files remain in the worktree.
