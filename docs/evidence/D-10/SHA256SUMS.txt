@@ -1,0 +1,4 @@
+a3c54c1e725b46729ffd558861cfc572d12f88f5d64995ec43e7eed7b12772c4  screenshots/01-frontend-build-compose-preflight.png
+f04087e8ca80101e1353d4074b6ea072d403152e6349edde54eb13cea7acecce  screenshots/02-e2e-foundation-11-passed.png
+6ecd93c76de133eca917e68f03b25f738b68a0adbb0402bc28afc3a128ca3f9e  screenshots/03-docker-cleanup-post-run.png
+f9e77e20daf0a9b90a63e728d0566271ba48293cebd0a0926f8e781ab73ffa44  logs/01-initial-e2e-10-passed-1-failed.txt
