@@ -1,0 +1,158 @@
+# D-10 QA only. Always run with -f docker-compose.e2e.yml and a dedicated -p.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: cinema_e2e
+      POSTGRES_USER: cinema_e2e
+      POSTGRES_PASSWORD: ${D10_DB_PASSWORD:?Run npm run test:qa from e2e}
+    volumes:
+      - qa_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "cinema_e2e", "-d", "cinema_e2e"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    networks: [notification-requests, mailbox-ui]
+    ports:
+      - '127.0.0.1:${D10_MAILPIT_PORT:?Run test:qa}:8025'
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+  backend:
+    build: ./backend
+    networks: [default, notification-requests]
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgres://cinema_e2e:${D10_DB_PASSWORD:?Run npm run test:qa from e2e}@db:5432/cinema_e2e
+      FRONTEND_ORIGIN: ${D10_FRONTEND_ORIGIN:?Run test:qa}
+      AUTH_JWT_SECRET: ${D10_JWT_SECRET:?Run npm run test:qa from e2e}
+      AUTH_VERIFICATION_PEPPER: ${D10_VERIFICATION_PEPPER:?Run npm run test:qa from e2e}
+      D12_CORE_PRIVATE_KEY: ${D10_CORE_PRIVATE_KEY:?Run npm run test:qa from e2e}
+      D12_PAYMENT_PUBLIC_KEY: ${D10_PAYMENT_PUBLIC_KEY:?Run npm run test:qa from e2e}
+      INTERNAL_API_KEY: ${D10_INTERNAL_API_KEY:?Run test:qa}
+      INTERNAL_HMAC_SECRET: ${D10_INTERNAL_HMAC_SECRET:?Run test:qa}
+      BOOKING_ACCESS_TOKEN_SECRET: ${D10_BOOKING_SECRET:?Run test:qa}
+      TICKET_LOOKUP_SECRET: ${D10_TICKET_LOOKUP_SECRET:?Run test:qa}
+      D11_NOTIFICATION_URL: http://notification-service:3002
+      D11_INTERNAL_API_KEY: ${D10_NOTIFICATION_API_KEY:?Run test:qa}
+      D11_INTERNAL_HMAC_SECRET: ${D10_NOTIFICATION_HMAC_SECRET:?Run test:qa}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_SECURE: 'false'
+      SMTP_USER: ''
+      SMTP_PASS: ''
+      SMTP_FROM: no-reply@cinema.test
+    ports:
+      - '127.0.0.1:${D10_CORE_PORT:?Run test:qa}:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    command: sh -c 'npm run db:migrate && npm run db:seed && exec node src/server.js'
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+  frontend:
+    build: ./frontend
+    environment:
+      API_PROXY_TARGET: http://backend:3000
+      PAYMENT_API_PROXY_TARGET: http://payment-service:3001
+      VITE_API_BASE_URL: /api/v1
+    ports:
+      - '127.0.0.1:${D10_FRONTEND_PORT:?Run test:qa}:5173'
+    depends_on:
+      backend:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+    command: npm run dev -- --host 0.0.0.0
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/api/v1/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 36
+  payment-service:
+    build: ./backend
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      DATABASE_URL: postgres://cinema_e2e:${D10_DB_PASSWORD:?Run test:qa}@db:5432/cinema_e2e
+      FRONTEND_ORIGIN: ${D10_FRONTEND_ORIGIN:?Run test:qa}
+      AUTH_JWT_SECRET: ${D10_JWT_SECRET:?Run test:qa}
+      BOOKING_ACCESS_TOKEN_SECRET: ${D10_BOOKING_SECRET:?Run test:qa}
+      INTERNAL_API_KEY: ${D10_INTERNAL_API_KEY:?Run test:qa}
+      INTERNAL_HMAC_SECRET: ${D10_INTERNAL_HMAC_SECRET:?Run test:qa}
+      D12_PAYMENT_PRIVATE_KEY: ${D10_PAYMENT_PRIVATE_KEY:?Run test:qa}
+      D12_CORE_PUBLIC_KEY: ${D10_CORE_PUBLIC_KEY:?Run test:qa}
+      CORE_SERVICE_URL: http://backend:3000
+      PAYMENT_SIMULATOR_ENABLED: 'true'
+    command: ["node", "src/payment-server.js"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+  notification-db:
+    image: postgres:17-alpine
+    networks: [notification-store]
+    environment:
+      POSTGRES_DB: cinema_notification
+      POSTGRES_USER: notification
+      POSTGRES_PASSWORD: ${D10_NOTIFICATION_DB_PASSWORD:?Run test:qa}
+    volumes:
+      - notification_data:/var/lib/postgresql/data
+      - ./deploy/notification/init.sql:/docker-entrypoint-initdb.d/01-notification.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "notification", "-d", "cinema_notification"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  notification-service:
+    build: ./backend
+    networks: [notification-requests, notification-store]
+    environment:
+      NODE_ENV: development
+      PORT: 3002
+      NOTIFICATION_DATABASE_URL: postgres://notification:${D10_NOTIFICATION_DB_PASSWORD:?Run test:qa}@notification-db:5432/cinema_notification
+      D12_CORE_PUBLIC_KEY: ${D10_CORE_PUBLIC_KEY:?Run test:qa}
+      D11_INTERNAL_API_KEY: ${D10_NOTIFICATION_API_KEY:?Run test:qa}
+      D11_INTERNAL_HMAC_SECRET: ${D10_NOTIFICATION_HMAC_SECRET:?Run test:qa}
+      D11_RECEIPT_SECRET: ${D10_NOTIFICATION_RECEIPT_SECRET:?Run test:qa}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_SECURE: 'false'
+      SMTP_FROM: no-reply@cinema.test
+    command: ["node", "src/notification-server.js"]
+    stop_grace_period: 45s
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/api/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+volumes:
+  qa_data:
+  notification_data:
+networks:
+  notification-requests:
+    internal: true
+  notification-store:
+    internal: true
+  mailbox-ui:
