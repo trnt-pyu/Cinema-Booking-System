@@ -52,11 +52,49 @@ Tiêu đề trang đo được là "CineNova – Đặt vé xem phim" và h1 His
 
 Lần đạt 51/51 ngày 2026-12-13 chạy trước #178 (khi liên kết quay lại đo được 143,16 × 19 px, thấp hơn 24px, rồi đã sửa bằng `inline-flex min-h-6 items-center` kèm test `BookingPages.test.jsx`). Kết quả đó không còn được dùng làm nghiệm thu.
 
+## Contrast và accessibility (2026-12-17)
+
+Chạy `contrast-117.mjs` trên cùng cây mã, với PostgreSQL 17, Core `3020`, Payment `3021`, Vite `5174` và Chrome headless; dữ liệu và khóa tổng hợp, Playwright cài ngoài repo. Đăng nhập và mở booking `E2E-` như lượt responsive; không bấm «Xác nhận hủy», mọi `POST /cancel` đều bị chặn, số lần chặn là **0** ở mỗi viewport. Log chi tiết: [contrast-117-log.json](contrast-117-log.json). Cách chạy: `R117_PLAYWRIGHT_DIR=<thư mục chứa playwright> R117_BASE=http://localhost:5174 node docs/evidence/A-11/responsive/contrast-117.mjs` (có thể đặt `OUT`, `R117_EMAIL`, `R117_PASSWORD`).
+
+Bảng đếm node văn bản trong `main` hoặc dialog; cột focus đếm các phần tử đi tới bằng Tab trong phạm vi tương ứng. Ngưỡng AA là 4,5:1, hoặc 3:1 cho chữ lớn; outline so với nền kế bên dùng ngưỡng 3:1. Dấu — nghĩa là không có thất bại đo được (nếu có, log ghi selector, chữ và tỷ lệ).
+
+| Viewport | Trang | Văn bản đo được / tổng | Focus đo được / tổng | Thất bại (selector / chữ / tỷ lệ) | Không đo được (chữ / focus) |
+|---|---|---:|---:|---|---:|
+| 360×740 | History | 25/25 | 2/3 | — | 0 / 1 |
+| 360×740 | Detail | 26/26 | 1/2 | — | 0 / 1 |
+| 360×740 | Dialog | 4/4 | 3/3 | — | 0 / 0 |
+| 768×1024 | History | 25/25 | 2/3 | — | 0 / 1 |
+| 768×1024 | Detail | 26/26 | 1/2 | — | 0 / 1 |
+| 768×1024 | Dialog | 4/4 | 3/3 | — | 0 / 0 |
+| 1280×800 | History | 25/25 | 2/3 | — | 0 / 1 |
+| 1280×800 | Detail | 26/26 | 1/2 | — | 0 / 1 |
+| 1280×800 | Dialog | 4/4 | 3/3 | — | 0 / 0 |
+
+Outline `auto` do Chrome vẽ ở select History và liên kết quay lại Detail được ghi là không đo được; các outline còn lại đạt từ 4,771:1 đến 10,357:1. Nền được ghép qua các tổ tiên đến màu đục; ảnh/gradient, opacity nhóm, filter hoặc blend không được suy đoán. Màu CSS hiện đại được Chrome chuyển sang sRGB; phép đo focus dùng nền của phần tử cha, không lấy mẫu pixel xung quanh. Đây là phép đo tự động có giới hạn, không thay thế kiểm tra trực quan focus.
+
+Mỗi trạng thái có `html lang="vi"`, một `h1`, và một `img` có thuộc tính `alt`. Không có nút/liên kết **được đưa vào cây accessibility** nào thiếu tên. Các phần tử bị ẩn khỏi cây đó được ghi riêng là không xác định tên: 9 ở History/Detail tại 360 và 768, 4 tại 1280, và 20 khi dialog mở (bao gồm trang phía sau); không tính chúng là đạt. Chưa thử trình đọc màn hình hay Lighthouse, và kết quả này không chứng minh tuân thủ WCAG đầy đủ.
+
+## Đối chiếu tiêu chí #117 với bằng chứng khác (2026-12-17)
+
+Mục này trả lời review Role D trên `2c30544`. **Cây mã:** `git diff 97f3de1 2c30544 -- frontend backend` rỗng, nên lượt đo responsive và contrast áp dụng cho cùng mã nguồn ở `2c30544`; so với `main` `8d57521` (đã có #99), `frontend/` và `backend/` chỉ khác ở `BookingDetailPage.jsx` và `BookingPages.test.jsx` của chính PR này, còn #99 không đổi mã frontend hay backend.
+
+| Tiêu chí #117 | Bằng chứng | Chạy trên mã nào | Ghi chú |
+| --- | --- | --- | --- |
+| Lịch sử và chi tiết đúng chủ sở hữu, Customer khác nhận 404 | [A-16 browser](../../A-16/browser/README.md) lượt 3: IDOR 7 kiểm tra (HTTP thật), `117-other-customer-404-1280.png`; PostgreSQL `booking.history-check.mjs` | `ec6c149` và các commit A-16 trên trình duyệt; test PostgreSQL chạy lại trên `8d57521` | Đã merge qua #158/#170. Chưa chạy lại trình duyệt trên giao diện CineNova sau #178. |
+| Hủy thành công, 200 sau khi Payment hoàn tiền thật | A-16 lượt 2: `117-cancel-success-1280.png`, `117-detail-refunded-1280.png`; tải lại vẫn "Đã hủy" và "Đã hoàn tiền" | như trên | Trước #178. |
+| `refund_pending` (202), tải lại khi đang chờ | A-16 lượt 3: `117-refund-pending-202-1280.png`, `117-detail-during-pending-1280.png`, `117-detail-after-recovery-1280.png`; sau đó DTO có `cancellation.status` | như trên | Gián đoạn do proxy cắt trước khi tới Payment. Kiểu "Payment đã hoàn tiền nhưng response mất" chỉ có test PostgreSQL (`booking.cancellation-check.mjs`, Role C), chưa chạy trong trình duyệt. |
+| Lỗi 503 của Core, bấm đúp xác nhận chỉ gửi 1 request, hộp thoại giữ mở | A-16 lượt 1 ([e2e-117-log.json](../../A-16/browser/e2e-117-log.json)) | `ec6c149` | Trình duyệt thật, API thật. |
+| Phục hồi phiên sau khi tải lại, phiên bị thu hồi hoặc hết hạn | [A-11 session-recovery](../session-recovery/README.md), [A-16 lượt 2 (#111)](../../A-16/browser/README.md), `auth.restore.test.jsx` | như trên | Cờ `Secure` cần Role D xác nhận trên HTTPS staging. |
+| Responsive 360/768/1280, mục tiêu nhấn 24 px, bàn phím | mục đầu của README này: 60/60 | `97f3de1`, UI CineNova sau #178 | Không bấm "Xác nhận hủy". |
+| Contrast và accessibility | mục "Contrast và accessibility" ở trên | như trên | Chỉ Chrome headless, không phải audit WCAG đầy đủ. |
+
+**Chưa có và vì sao giữ #117 mở:** chưa chạy lại luồng hủy (200, 202, 503) trong trình duyệt trên giao diện sau #178; chưa kiểm tra `Secure` trên HTTPS; chưa có chấp nhận của chủ repo. Các tiêu chí này cần lượt chạy tích hợp cuối hoặc xác nhận của owner.
+
 ## Giới hạn
 
 - Chỉ Chrome headless giả lập viewport; không phải thiết bị thật, không có Firefox hay Safari.
 - HTTP localhost, không có HTTPS thật.
 - Một fixture duy nhất: script mở booking `E2E-` đầu tiên trong danh sách, không kiểm tra nhiều trạng thái booking khác nhau (ví dụ đã hủy, hoàn tiền chờ xử lý).
-- Chưa đo contrast, chưa thử trình đọc màn hình, chưa chạy Lighthouse; không thay thế audit accessibility đầy đủ.
+- Lượt responsive ngày 2026-12-16 chưa đo contrast; phép đo bổ sung và giới hạn được ghi ở mục trên. Chưa thử trình đọc màn hình, chưa chạy Lighthouse; không thay thế audit accessibility đầy đủ.
 - Kiểm tra mục tiêu chỉ gồm các phần tử đang hiển thị trong `main` hoặc dialog.
 - Nguồn đối chiếu thêm trên CI: job B11 live-backend đo Booking History và Booking Detail ở 360, 768 và 1280px nhưng không thay thế dialog hủy và các kiểm tra riêng của script này.
