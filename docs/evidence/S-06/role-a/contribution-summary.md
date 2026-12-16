@@ -1,0 +1,77 @@
+# Tổng hợp đóng góp Role A
+
+Nguồn: `git log HEAD --format='%h%x09%an%x09%ae%x09%s'` tại `3ba43d4cfc82eae09ca13369a1bc056a3444aef7`. Mọi commit trong bảng reachable từ HEAD. Lọc author `Than` hoặc `thandan1241` cùng email tác giả xuất hiện trong Git; hai tên dùng cùng email. Nhóm theo khóa A-xx (hoặc A01) xuất hiện trực tiếp trong subject, kể cả tên nhánh trong subject merge. Các commit không ghi khóa không được tự gán; danh sách này không chứng minh danh tính GitHub ngoài metadata Git hay bao quát mọi đóng góp không gắn khóa. Hash là dạng rút gọn của Git.
+
+| Issue | Commit | Subject |
+|---|---|---|
+| A-01 | `0fa78ca` | feat(auth): define A01 auth and cinema contract |
+| A-03 | `a376c1a` | fix(role-a): address A-03 review and merge main |
+| A-03 | `3bc6d19` | feat(role-a): complete A-03 auth email verification delivery |
+| A-04 | `ff034aa` | feat(role-a): A-04 harden JWT (jose iss/aud/exp) and refresh reuse detection |
+| A-05 | `56612b4` | fix(role-a): address A-05 review and merge main |
+| A-05 | `d796b42` | fix(role-a): address A-05 review findings (PATCH timestamps, room-lock race, seat number bound) |
+| A-05 | `f69d390` | feat(role-a): implement A-05 cinema/room/seat management APIs |
+| A-06 | `5d142d5` | docs(auth): sync API contract, OpenAPI and A-06 auth notes |
+| A-06 | `1a6df4f` | merge: integrate A-06 session provider with cookie auth |
+| A-06 | `d8f1359` | Merge pull request #80 from trnt-pyu/feat/A-06-auth-cinema-ui |
+| A-06 | `b33358f` | Merge remote-tracking branch 'origin/main' into feat/A-06-auth-cinema-ui |
+| A-06 | `0170d60` | docs(role-a): record A-06 integration verification |
+| A-07 | `627ed28` | Merge pull request #91 from trnt-pyu/feat/A-07-user-management-rbac |
+| A-07 | `15c9278` | merge: sync main into A-07 (resolve docs/decisions.md) |
+| A-07 | `48d7fac` | chore(a07): merge main and preserve integration suites |
+| A-07 | `949f6db` | fix(auth): address A-07 review follow-ups for UI, error codes and docs |
+| A-07 | `8265e60` | merge(auth): integrate main (S-01 #101) into A-07 |
+| A-07 | `0f3bf39` | fix(A-07): invalidate access tokens after role changes |
+| A-07 | `03040fa` | Merge remote-tracking branch 'origin/main' into feat/A-07-user-management-rbac |
+| A-07 | `3d71e0d` | feat(A-07): create staff and revoke sessions on role change |
+| A-07 | `f889594` | Merge remote-tracking branch 'origin/main' into feat/A-07-user-management-rbac |
+| A-07 | `83fe16f` | fix(A-07): scope reports to all assigned cinemas |
+| A-07 | `52a0ee4` | Merge remote-tracking branch 'origin/main' into feat/A-07-user-management-rbac |
+| A-07 | `a990191` | fix(A-07): address scoped authorization review |
+| A-07 | `da592bb` | merge(a07): integrate main and preserve admin routes |
+| A-07 | `2dd9bcc` | feat(A-07): add user management and cinema-scoped RBAC |
+| A-08 | `077d7b4` | Merge pull request #107 from trnt-pyu/test/A-08-auth-security-tests |
+| A-08 | `7361e7e` | merge: sync A-08 into A-09 |
+| A-08 | `9ec4069` | test(A-08): unit-test Cinema service/controller and Admin User routes |
+| A-08 | `8415573` | merge: sync A-08 into A-09 |
+| A-08 | `ca8c535` | merge: sync A-08 and main into A-09 |
+| A-08 | `ec91f1d` | merge: sync main into A-08 (resolve backend/package.json) |
+| A-09 | `250634c` | [A-09 follow-up] Reset a forgotten password with an emailed one-time token (#133) |
+| A-09 | `36f7d64` | [A-09 follow-up] Return the same response when registering an email that already exists (#132) |
+| A-09 | `1df6586` | Merge pull request #108 from trnt-pyu/docs/A-09-auth-cinema-docs |
+| A-09 | `1819e54` | docs(a09): add seat-map and verify-email evidence, update Role A PR status |
+| A-09 | `d9ca3f8` | Merge remote-tracking branch 'origin/main' into docs/A-09-auth-cinema-docs |
+| A-09 | `60f8d48` | docs(auth): add A-09 responsive evidence and Role A PR list |
+| A-10 | `b0d033c` | docs(A-10): cập nhật trạng thái merge trong evidence README |
+| A-10 | `3701725` | Merge pull request #116 from trnt-pyu/feat/A-10-public-cinema-listing |
+| A-10 | `20e8a9f` | Merge main into feat/A-10-public-cinema-listing |
+| A-10 | `da7865c` | docs(A-10): note Google Docs tabs updated |
+| A-10 | `3353f0e` | docs(A-10): add evidence for public cinema listing |
+| A-10 | `e4e70c3` | feat(A-10): public cinema listing with search, pagination and movie navigation |
+| A-11 | `2a1ae2a` | [A-11] Customer booking history and booking detail pages (#147) |
+| A-11 | `9811b22` | [A-11] Restore the session after a page reload (#124) |
+| A-12 | `a9ec6de` | [A-12] Frontend architecture audit and server-rendered movie share page (#125) |
+| A-13 | `b17f345` | [A-13] Cover Flow 02 error cases and check OpenAPI against routes in unit tests (#136) |
+| A-14 | `49005d1` | fix(ui): stop the global link rule from overriding Tailwind text colors (A-14) (#137) |
+| A-15 | `ea92040` | [A-15] Draft the Auth module security report (#138) |
+| A-16 | `fec15db` | fix(A-16): keep refund pending after reload, cross-ownership 404 tests |
+| A-16 | `a002bf5` | fix(A-16): 404 for bookings the caller does not own; refund_pending browser evidence |
+| A-16 | `68cd809` | Merge remote-tracking branch 'origin/feat/D-11-D-12-final-integration' into feat/A-16-auth-notification-caller |
+| A-16 | `7890acf` | Merge remote-tracking branch 'origin/feat/D-11-D-12-final-integration' into feat/A-16-auth-notification-caller |
+| A-16 | `bdbabe4` | docs(A-16): browser evidence with the real Payment Service, revoked/expired sessions, cinema filters and keyboard |
+| A-16 | `8e73174` | Merge remote-tracking branch 'origin/feat/D-11-D-12-final-integration' into feat/A-16-auth-notification-caller |
+| A-16 | `1e8bb40` | docs(A-16): current security matrix by route and role, mark old audits historical |
+| A-16 | `d447147` | test(A-16): route x role authorization matrix and movie XSS regression |
+| A-16 | `819eb8f` | [A-16] Acceptance matrix, browser evidence for #111/#114/#117 and refreshed Auth security report (#158) |
+| A-16 | `ec6c149` | [A-16] Admin resend button and fail-closed OTP pepper in production (#158) |
+| A-16 | `0845ffc` | Merge #161 head 5dbe4a2 into A-16 caller branch |
+| A-16 | `c506f09` | [A-16] Shared Zod for booking guest, movie, product, showtime, price and seat constraints (#158) |
+| A-16 | `ed67efa` | [A-16] One FRONTEND_ORIGIN policy: Auth cookie endpoints use trustedOrigin (#158) |
+| A-16 | `2821f36` | [A-16] Order-independent compensation for overlapping replacements of an unverified account (#170 re-review) |
+| A-16 | `997d95a` | [A-16] Auth compensation: stale OTP never restored, Admin updates respected, resend keeps a valid old code (#170 re-review) |
+| A-16 | `c1449d7` | [A-16] One shared Zod source for auth, user and cinema schemas (#158) |
+| A-16 | `286deb7` | [A-16] Per-account check-in quota and cookie-parser for the refresh cookie (#158) |
+| A-16 | `e08f6bd` | [A-16] Auth caller: lock-guarded compensation, 409 as unconfirmed, request ID, quota policy, flaky CAS test (#170 review) |
+| A-16 | `f4420a7` | [A-16] Auth caller for Notification REST: post-commit OTP, reset, account-exists, Staff resend, drain (#158) |
+| A-16 | `b517943` | [A-16] User security, shared validation and compliance audits (#158) (#167) |
+| A-16 | `ee48d33` | [A-16] Void the email verification code after 5 wrong attempts (#140) (#163) |

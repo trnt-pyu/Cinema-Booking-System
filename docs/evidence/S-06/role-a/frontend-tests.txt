@@ -1,0 +1,19 @@
+2026-12-16T20:51:38+07:00
+3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+Command: npm test -- src/features/auth src/features/account src/features/tickets
+
+
+> cinema-frontend@0.1.0 test
+> vitest run src/features/auth src/features/account src/features/tickets
+
+
+ RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s-a/frontend
+
+
+ Test Files  13 passed (13)
+      Tests  170 passed (170)
+   Start at  20:51:40
+   Duration  15.46s (transform 2.15s, setup 0ms, import 11.22s, tests 14.93s, environment 11.47s)
+
+
+Exit code: 0
