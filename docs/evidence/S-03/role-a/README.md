@@ -27,6 +27,21 @@ Giới hạn: chỉ chạy local, mỗi lệnh một lần trên database tổng
 
 Nhánh được gộp với `main` `b0d033c` (có thêm booking, payment và D-09). Role A (tác giả) tự chạy lại: backend lint sạch, `vitest` 302/302; frontend lint sạch, 170/170; `npm run test:integration` trên PostgreSQL 17 tạm với `TEST_DATABASE_URL` và các biến môi trường như CI: **100/100 đạt**, gồm `s03.core-flow-check.mjs` ([log](integration-rerun-b0d033c.txt)). Các mục 1 trở xuống là kết quả gốc trên `main` `4571037`, giữ nguyên làm lịch sử. Chưa có reviewer chạy lại độc lập.
 
+## 0c. Đối chiếu bằng chứng trình duyệt của #99 (D-10) với tiêu chí #45 (2026-12-17)
+
+Phản hồi review Role D yêu cầu liên kết kết quả thực tế cho Admin và Guest. #99 (D-10) đã merge vào `main` `8d57521`; bộ Playwright chạy trên Docker Compose với stack thật và đã đạt 16/16 trên CI (không skip, không retry) ở các commit `709809e` và `adef2f1` của PR đó: [run 49524199398](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49524199398), mô tả tại [docs/evidence/D-10/README.md](../../D-10/README.md). Artifact hết hạn 22/12/2026. Mình **không chạy lại** bộ này trên `8d57521`; bảng dưới là đối chiếu tên test với tiêu chí, không phải kết quả mới.
+
+| Tiêu chí #45 | Test D-10 (trong `e2e/tests/`) | Phạm vi và giới hạn |
+| --- | --- | --- |
+| Admin tạo Cinema/Room/Seat, Movie, Showtime/Price | `integrated/admin.spec.js`, `D10-E2E-01 Admin creates cinema, seats, movie, combo and priced showtime via real UI` | Qua giao diện thật và kiểm tra lại bằng API: suất chiếu có đủ 5 ghế `available` với giá lớn hơn 0 (dữ liệu truyền giữa Cinema và Showtime). |
+| Guest xem phim và suất chiếu | cùng test trên (tìm phim, lọc theo rạp, ngày, định dạng, khung giờ); `catalog.spec.js`, `D10-F05` và `D10-F06` | Guest xem được suất vừa tạo; catalog thật, tìm kiếm và trạng thái rỗng. |
+| Register/Login, JWT, refresh, phân quyền | `auth.spec.js`, `D10-F09` và `D10-F08` | Đăng ký trả 202, OTP qua email sandbox, đăng nhập, xoay vòng cookie refresh, 403 sai role, đăng xuất; Guest bị chuyển hướng khỏi route bảo vệ. |
+| Lỗi phân quyền theo phạm vi rạp | `integrated/operations.spec.js`, `D10-E2E-05` (Manager và Staff theo phạm vi) | Bằng chứng của D-10; Role A vẫn có `a07.rbac-check` và `a07.scope-check` trong mục 0b. |
+| Endpoint có OpenAPI | job CI `contract-coverage` (workflow `d13-technical.yml`) và job OpenAPI trong `ci.yml` | Là kiểm tra tĩnh và hợp đồng trong CI, mình chưa đối chiếu từng endpoint thủ công. |
+| FK/schema, migration và seed | mục 0b: 37 migration, 3 seed, integration 197/197 | Chạy local, cơ sở dữ liệu tổng hợp. |
+
+Chưa có bằng chứng trình duyệt cho **quên/đặt lại mật khẩu** (#133): bộ D-10 không có luồng này. Phần này vẫn cần chủ sở hữu (Role A) chạy hoặc chụp riêng; mình không đánh dấu là đã xác minh. Phản hồi ảnh responsive: các ảnh 360/768/1280 của Auth và Admin ở [A-09](../../A-09/README.md) được chụp trước #178 nên chưa phải bằng chứng cho giao diện hiện tại. Checklist trong #45 chưa được mình cập nhật (không đăng comment hay sửa issue); issue vẫn mở.
+
 ## 1. Kết quả chạy
 
 | Hạng mục | Lệnh | Kết quả | Log |
