@@ -4,7 +4,10 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const OUT = process.env.OUT || dirname(fileURLToPath(import.meta.url));
-const BASE = 'http://localhost:5173';
+const BASE = process.env.R117_BASE || 'http://localhost:5173';
+const EMAIL = process.env.R117_EMAIL || 'e2e.customer@example.test';
+const PASSWORD = process.env.R117_PASSWORD || 'E2eCustomer1';
+const EXPECTED_CHECKS_PER_VIEWPORT = 20;
 const results = [];
 function check(width, name, ok, details = {}) {
   results.push({ viewport: width, name, ok: Boolean(ok), details });
@@ -15,7 +18,8 @@ for (const [width, height] of [[360, 740], [768, 1024], [1280, 800]]) {
   const context = await browser.newContext({ viewport: { width, height }, timezoneId: 'UTC' });
   const page = await context.newPage();
   let cancelAttempts = 0;
-  let startsAt = null;
+  let startsAt = null, totalAmountVnd = null;
+  const firstCheck = results.length;
   await page.route('**/*', async route => {
     const request = route.request();
     if (request.method() === 'POST' && /\/cancel\/?$/.test(new URL(request.url()).pathname)) {
@@ -30,6 +34,7 @@ for (const [width, height] of [[360, 740], [768, 1024], [1280, 800]]) {
       const body = await response.json();
       const booking = body.data ?? body;
       startsAt = booking.startsAt ?? booking.showtime?.startsAt ?? null;
+      totalAmountVnd = booking.totalAmountVnd ?? null;
     } catch { /* reported by the showtime check */ }
   });
   const overflow = async stage => {
@@ -42,7 +47,7 @@ for (const [width, height] of [[360, 740], [768, 1024], [1280, 800]]) {
     check(width, `${stage}: title and h1`, Boolean(title.trim()) && headings.some(h => h.trim()), { title, headings });
   };
   const targets = async (stage, scope) => {
-    const items = await scope.locator('a, button, input').evaluateAll(elements => elements.filter(e => {
+    const items = await scope.locator('a, button, input, select, [role="button"], [role="combobox"]').evaluateAll(elements => elements.filter(e => {
       const s = getComputedStyle(e), r = e.getBoundingClientRect();
       return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
     }).map(e => {
@@ -56,8 +61,8 @@ for (const [width, height] of [[360, 740], [768, 1024], [1280, 800]]) {
   };
   try {
     await page.goto(`${BASE}/login`);
-    await page.getByLabel('Email').fill('e2e.customer@example.test');
-    await page.getByLabel('Mật khẩu').fill('E2eCustomer1');
+    await page.getByLabel('Email').fill(EMAIL);
+    await page.getByLabel('Mật khẩu').fill(PASSWORD);
     await page.getByRole('button', { name: 'Đăng nhập' }).click();
     await page.waitForURL(u => !u.pathname.startsWith('/login'));
     await page.goto(`${BASE}/account/bookings`);
@@ -70,25 +75,40 @@ for (const [width, height] of [[360, 740], [768, 1024], [1280, 800]]) {
     await overflow('detail'); await heading('detail'); await targets('detail', page.locator('main'));
     const textByLabel = async label => page.locator('dt').filter({ hasText: label }).first().locator('xpath=following-sibling::dd[1]').innerText().catch(() => '');
     const money = await textByLabel('Tổng tiền');
-    const expectedMoney = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(90000);
-    check(width, 'detail: Intl VND', money.replace(/\s/g, '') === expectedMoney.replace(/\s/g, '') && money.includes('90.000') && money.includes('₫'), { actual: money, expected: expectedMoney });
+    const expectedMoney = typeof totalAmountVnd === 'number' && Number.isFinite(totalAmountVnd) ? new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 }).format(totalAmountVnd) : null;
+    check(width, 'detail: Intl VND', expectedMoney !== null && money.replace(/\s/g, '') === expectedMoney.replace(/\s/g, '') && money.includes('₫'), { apiTotalAmountVnd: totalAmountVnd, actual: money, expected: expectedMoney });
     const showtime = await textByLabel('Suất chiếu');
     const date = new Date(startsAt);
     const expectedTime = startsAt && !Number.isNaN(date.getTime()) ? `${date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' })} · ${date.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}` : null;
     check(width, 'detail: Vietnam showtime', expectedTime !== null && showtime === expectedTime, { apiStartsAt: startsAt, actual: showtime, expected: expectedTime, browserTimezone: 'UTC' });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: join(OUT, `117-detail-${width}.png`), fullPage: true });
     await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
-    let reached = false, tabs = 0;
+    let reached = false, tabs = 0, previousFocus = null;
     for (; tabs < 100; tabs++) {
+      previousFocus = await page.evaluateHandle(() => document.activeElement);
       await page.keyboard.press('Tab');
       if (await page.getByRole('button', { name: 'Hủy đặt vé', exact: true }).evaluate(e => document.activeElement === e)) { reached = true; tabs++; break; }
     }
     check(width, 'keyboard: Tab reaches cancel', reached, { tabs });
     const focusStyle = await page.getByRole('button', { name: 'Hủy đặt vé', exact: true }).evaluate(e => { const s = getComputedStyle(e); return { focused: document.activeElement === e, outlineStyle: s.outlineStyle, outlineWidth: s.outlineWidth, outlineColor: s.outlineColor, boxShadow: s.boxShadow }; });
     check(width, 'keyboard: visible focus', focusStyle.focused && ((focusStyle.outlineStyle !== 'none' && focusStyle.outlineStyle !== 'hidden' && parseFloat(focusStyle.outlineWidth) > 0) || focusStyle.boxShadow !== 'none'), focusStyle);
-    await page.getByRole('button', { name: 'Hủy đặt vé', exact: true }).click();
+    const focusPosition = await page.evaluate(() => {
+      const rect = document.activeElement.getBoundingClientRect();
+      const headers = [...document.querySelectorAll('header')].filter(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return (s.position === 'sticky' || s.position === 'fixed') && r.width > 0 && r.height > 0 && r.top <= 0 && r.bottom > 0; });
+      return { top: rect.top, headerHeight: Math.max(0, ...headers.map(e => e.getBoundingClientRect().bottom)) };
+    });
+    check(width, 'keyboard: focus not obscured by header', focusPosition.top >= focusPosition.headerHeight, focusPosition);
+    await page.keyboard.press('Shift+Tab');
+    const returnedPrevious = await page.evaluate(previous => document.activeElement === previous, previousFocus);
+    check(width, 'keyboard: Shift+Tab returns to previous', reached && returnedPrevious, { returnedPrevious });
+    await page.keyboard.press('Tab');
+    const cancelFocused = await page.getByRole('button', { name: 'Hủy đặt vé', exact: true }).evaluate(e => document.activeElement === e);
+    await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog');
-    await dialog.waitFor();
+    const openedByEnter = await dialog.isVisible().catch(() => false) || await dialog.waitFor({ timeout: 2000 }).then(() => true).catch(() => false);
+    check(width, 'keyboard: Enter opens dialog', cancelFocused && openedByEnter, { cancelFocused, openedByEnter });
+    if (!openedByEnter) throw new Error('Enter did not open dialog');
     await overflow('dialog'); await targets('dialog', dialog);
     const dialogInfo = await dialog.evaluate(e => { const r = e.getBoundingClientRect(); const ids = e.getAttribute('aria-labelledby'); return { box: { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, height: r.height }, viewport: { width: innerWidth, height: innerHeight }, ariaLabel: e.getAttribute('aria-label'), ariaLabelledby: ids, labelledText: ids?.split(/\s+/).map(id => document.getElementById(id)?.textContent?.trim()).join(' ') || '' }; });
     const buttons = await dialog.locator('button').evaluateAll(es => es.map(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return { name: e.getAttribute('aria-label') || e.innerText.trim(), left: r.left, right: r.right, top: r.top, bottom: r.bottom, visible: s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }; }));
@@ -116,6 +136,10 @@ for (const [width, height] of [[360, 740], [768, 1024], [1280, 800]]) {
     check(width, 'execution', false, { error: String(error).split('\n')[0] });
   } finally {
     check(width, 'safety: no POST /cancel', cancelAttempts === 0, { blockedAttempts: cancelAttempts });
+    const count = results.length - firstCheck;
+    if (count !== EXPECTED_CHECKS_PER_VIEWPORT) {
+      check(width, 'execution: check count', false, { actual: count, expected: EXPECTED_CHECKS_PER_VIEWPORT });
+    }
     await context.close();
   }
 }
