@@ -176,6 +176,13 @@ it('shows loading, generic error and retry without changing browser storage on l
   }
 });
 
+it('gives the detail back link a minimum 24px target height', async () => {
+  setup(detailPath, vi.fn().mockResolvedValue(detail()));
+  const link = await screen.findByRole('link', { name: 'Quay lại lịch sử đặt vé' });
+  // jsdom has no layout, so check the classes that establish the target height.
+  for (const className of ['inline-flex', 'items-center', 'min-h-6']) expect(link.classList.contains(className)).toBe(true);
+});
+
 it('renders detail without ticket credentials or QR and offers cancellation when eligible', async () => {
   const { container } = setup(detailPath, vi.fn().mockResolvedValue(detail({
     ...booking, bookingId: 'booking-id', tickets: { byStatus: { used: 0, cancelled: 0 } }, movieTitle: 'Phim A', holdExpiresAt: date, seats: ['A1'], qrDataUrl: 'secret-qr', ticketToken: 'secret-token',
