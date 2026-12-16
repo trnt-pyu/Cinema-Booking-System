@@ -1,0 +1,8 @@
+2026-12-16T21:42:27+07:00
+3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+added 281 packages in 18s
+
+Exit status: 0

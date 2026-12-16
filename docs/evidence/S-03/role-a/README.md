@@ -5,6 +5,24 @@
 
 Tài liệu này bổ sung cho [báo cáo S-03 ở mốc #63](../README.md). Báo cáo đó chưa gồm Cinema/Room, RBAC và phạm vi rạp, nay đã có trên `main`.
 
+## 0b. Chạy lại trên main 3ba43d4 (2026-12-16)
+
+Chạy local tại `3ba43d4cfc82eae09ca13369a1bc056a3444aef7` trên Linux, Node.js 24.22.3 và npm 11.19.1 (CI dùng Node.js 22.22.0). PostgreSQL 17 chạy trong container tạm, dữ liệu và thông tin xác thực tổng hợp. Hai bộ phụ thuộc được cài bằng `npm ci --ignore-scripts --no-audit --no-fund`: [backend](backend-install-3ba43d4.txt), [frontend](frontend-install-3ba43d4.txt). Các lệnh PostgreSQL dùng `DATABASE_URL`, `TEST_DATABASE_URL` và các biến ứng dụng như CI, với cổng local 55433; migration và seed chạy trước integration.
+
+| Lệnh | Kết quả | Log |
+| --- | --- | --- |
+| Backend `npm run lint` | Đạt, exit 0 | [log](backend-lint-3ba43d4.txt) |
+| Backend `npx vitest run` | 87 file, 1.342/1.342 test đạt | [log](backend-tests-3ba43d4.txt) |
+| Backend `npm run db:migrate` | 37 migration trên database trống | [log](migrations-3ba43d4.txt) |
+| Backend `npm run db:seed` | 3 seed file chạy thành công | [log](seed-3ba43d4.txt) |
+| Backend `npm run test:integration` | 197/197 test đạt, không skip | [log](integration-3ba43d4.txt) |
+| Backend `npm run test:d06:integration` | 1/1 test đạt | [log](d06-3ba43d4.txt) |
+| Frontend `npm run lint` | Đạt, exit 0 | [log](frontend-lint-3ba43d4.txt) |
+| Frontend `npx vitest run` | 50 file, 538/538 test đạt | [log](frontend-tests-3ba43d4.txt) |
+| Frontend `npm run build` | Đạt; chunk chính `index` 351,71 kB, gzip 109,69 kB | [log](frontend-build-3ba43d4.txt) |
+
+Giới hạn: chỉ chạy local, mỗi lệnh một lần trên database tổng hợp; chưa chạy trình duyệt và chưa có reviewer chạy lại độc lập. Không chạy lại riêng test bcrypt vì bộ backend đã đạt.
+
 ## 0. Chạy lại sau khi gộp `main` (2026-12-06)
 
 Nhánh được gộp với `main` `b0d033c` (có thêm booking, payment và D-09). Role A (tác giả) tự chạy lại: backend lint sạch, `vitest` 302/302; frontend lint sạch, 170/170; `npm run test:integration` trên PostgreSQL 17 tạm với `TEST_DATABASE_URL` và các biến môi trường như CI: **100/100 đạt**, gồm `s03.core-flow-check.mjs` ([log](integration-rerun-b0d033c.txt)). Các mục 1 trở xuống là kết quả gốc trên `main` `4571037`, giữ nguyên làm lịch sử. Chưa có reviewer chạy lại độc lập.

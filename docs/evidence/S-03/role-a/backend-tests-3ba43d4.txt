@@ -1,0 +1,15 @@
+Date: 2026-12-16T21:43:24.901198+07:00
+HEAD: 3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+Command: npx vitest run
+
+
+ RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s03/backend
+
+
+ Test Files  87 passed (87)
+      Tests  1342 passed (1342)
+   Start at  21:43:27
+   Duration  73.48s (transform 4.52s, setup 0ms, import 100.05s, tests 83.86s, environment 30ms)
+
+
+Exit status: 0
