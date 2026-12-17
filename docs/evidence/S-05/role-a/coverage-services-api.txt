@@ -1,0 +1,92 @@
+2026-12-16T21:59:59+07:00
+3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+
+> cinema-backend@0.1.0 test:coverage:services-api
+> vitest run --coverage --coverage.provider=v8 --coverage.include="src/*app.js" --coverage.include="src/modules/**/*.{service,controller,routes}.js" --coverage.include="src/modules/notification/**/*.js" --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=lcov --coverage.reportsDirectory=coverage/services-api
+
+
+ RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s05/backend
+      Coverage enabled with v8
+
+
+ Test Files  87 passed (87)
+      Tests  1342 passed (1342)
+   Start at  22:00:01
+   Duration  98.86s (transform 5.28s, setup 0ms, import 110.44s, tests 126.77s, environment 37ms)
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |    75.4 |    64.58 |   84.33 |    76.5 |                   
+ src               |   87.28 |    72.26 |   87.87 |   87.93 |                   
+  app.js           |   96.38 |    88.88 |     100 |   96.15 | 91,130-131        
+  ...cation-app.js |   85.41 |    73.97 |   82.35 |    87.5 | 19-22,67,83-84,94 
+  payment-app.js   |   77.19 |     42.1 |   85.71 |   77.19 | 83-95,131-140     
+ src/modules/auth  |   89.85 |     85.4 |   85.04 |   93.09 |                   
+  auth.routes.js   |    97.5 |      100 |      95 |   96.55 | 35                
+  auth.service.js  |   87.37 |    82.84 |   80.51 |   91.69 | ...84,632-639,652 
+ ...odules/booking |   45.16 |    39.79 |   60.36 |   46.29 |                   
+  ...on.service.js |    0.86 |        0 |       0 |    0.94 | 37-822            
+  ...controller.js |   81.67 |       75 |   94.44 |    81.3 | ...68-269,278,307 
+  ...ing.routes.js |   95.23 |      100 |      80 |      95 | 57                
+  ...ng.service.js |    88.7 |    72.44 |   94.11 |   89.83 | ...,74-75,148,159 
+  ...controller.js |   55.17 |    43.54 |   81.81 |   55.29 | ...33-197,212-220 
+  ...on.service.js |   90.19 |     89.1 |     100 |      90 | ...27,245,252,281 
+  ...controller.js |     100 |       90 |     100 |     100 | 36                
+  ...ap.service.js |     100 |    83.33 |     100 |     100 | 17                
+ ...modules/cinema |   87.11 |    78.57 |     100 |   89.44 |                   
+  ...controller.js |   79.16 |    72.91 |     100 |   84.61 | ...17,125-127,153 
+  ...ma.service.js |   93.97 |    86.11 |     100 |   92.64 | 60,80,92,103,124  
+ src/modules/movie |   90.55 |    66.15 |     100 |   91.12 |                   
+  ...controller.js |   91.93 |    76.66 |     100 |    91.8 | 38,83,113,120,150 
+  movie.service.js |   87.71 |    57.14 |     100 |   89.09 | 118-124           
+ ...s/notification |   85.35 |    81.04 |    87.5 |    90.2 |                   
+  ...tification.js |   76.31 |    77.77 |   82.35 |      75 | ...40-43,53,58-61 
+  ...n.notifier.js |   85.71 |    84.61 |      75 |   91.66 | 28                
+  ...-templates.js |   90.81 |    86.95 |     100 |   98.46 | 95                
+  ...-transport.js |   89.36 |    87.75 |     100 |     100 | 17-26,37          
+  email.sender.js  |     100 |    89.28 |     100 |     100 | 14,37             
+  ...t-delivery.js |      84 |    78.57 |     100 |   94.59 | 40,64             
+  ...ion-client.js |   79.06 |    87.17 |    62.5 |    93.1 | 30,57             
+  ...n-contract.js |     100 |       85 |     100 |     100 | 11                
+  ...n-receipts.js |      90 |    79.31 |     100 |   95.65 | 9                 
+  ...on-runtime.js |    92.3 |     90.9 |   85.71 |     100 | 37                
+  ...ation-work.js |   98.03 |       96 |     100 |     100 | 33                
+  ticket.mailer.js |   15.38 |    14.81 |    12.5 |   13.63 | 5,13,24-62        
+ ...odules/payment |   57.75 |    46.93 |   72.58 |    60.2 |                   
+  ...ion.routes.js |   24.13 |    10.16 |      50 |   25.49 | 44-116            
+  ...controller.js |    75.6 |    74.07 |   83.33 |   79.48 | ...1,81,91,97,106 
+  ...ory.routes.js |   79.06 |    63.41 |      90 |   83.33 | 16,22,34,37,51    
+  ...controller.js |   86.66 |    58.33 |     100 |   86.66 | 55-56             
+  ...und.routes.js |   83.33 |       50 |     100 |      80 | 17                
+  ...nt.service.js |    55.6 |       50 |   67.74 |   58.47 | ...75,575,680-813 
+ ...odules/product |   95.69 |    91.66 |     100 |   95.34 |                   
+  ...controller.js |   91.11 |    80.95 |     100 |    90.9 | 17,48,66,100      
+  ...ct.service.js |     100 |    97.43 |     100 |     100 | 32                
+ ...modules/report |   98.21 |    80.88 |     100 |   99.07 |                   
+  ...controller.js |   96.96 |    76.92 |     100 |   96.87 | 54                
+  ...rt.service.js |   98.66 |    83.33 |     100 |     100 | ...30,162,184-191 
+ src/modules/share |     100 |    83.33 |     100 |     100 |                   
+  share.routes.js  |     100 |    72.22 |     100 |     100 | 8-12              
+ ...dules/showtime |    82.1 |    72.85 |     100 |   82.46 |                   
+  ...controller.js |   84.15 |    70.37 |     100 |   84.84 | ...09,232,239,252 
+  ...me.service.js |   79.89 |    73.65 |     100 |    80.1 | ...91-394,398-399 
+ ...modules/ticket |   81.68 |    67.42 |    91.3 |   83.89 |                   
+  ...controller.js |   92.59 |       75 |     100 |     100 | 17-24             
+  ...in.service.js |   85.71 |    78.18 |   84.21 |   94.52 | 45-48,87          
+  ...controller.js |     100 |    78.57 |     100 |     100 | 11-17,30          
+  ...up.service.js |   68.37 |    43.52 |   84.21 |   69.44 | ...52,270,317-320 
+  ticket.routes.js |   96.15 |    94.44 |     100 |     100 | 57                
+  ...et.service.js |    82.3 |    76.19 |     100 |   81.48 | ...42,275,361,368 
+ src/modules/user  |   93.44 |    87.73 |     100 |   95.87 |                   
+  ...ser.routes.js |   96.87 |     91.3 |     100 |     100 | ...7,89,94-98,107 
+  user.routes.js   |   80.76 |    64.28 |     100 |    82.6 | 60-67             
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 75.4% ( 2860/3793 )
+Branches     : 64.58% ( 1782/2759 )
+Functions    : 84.33% ( 549/651 )
+Lines        : 76.5% ( 2523/3298 )
+================================================================================

@@ -1,0 +1,32 @@
+2026-12-16T21:58:10+07:00
+3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+
+ RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s05/backend
+
+ ✓ tests/d09-review-v2.test.js > D-09 reviewer regressions V2 > logs a full mounted route and only enumerated error metadata 434ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > never logs raw unexpected errors, returns a generic 500 668ms
+ ✓ tests/d09-review-v2.test.js > D-09 reviewer regressions V2 > returns 415 for unsupported charset and encoding 246ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > does not log response cookies or access tokens on successful login 58ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > sanitizes a caught Movie module error and leaves internal endpoints unmounted 101ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > redacts explicitly forbidden structured fields 3ms
+ ✓ tests/d09-review-v2.test.js > D-09 reviewer regressions V2 > does not consume the exact login quota on an unmatched nested path 267ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > allows only the trusted origin and preserves CSRF checks and Helmet 165ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > fails closed for missing, wildcard or insecure production origin 4ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > returns 429 on login overflow despite forged X-Forwarded-For and resets after window 63ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > limits general API but exempts health/readiness and leaves D-06 lookup to its own limiter 71ms
+ ✓ tests/d09-review-v2.test.js > D-09 reviewer regressions V2 > dedicates a budget to register 136ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > sanitizes malformed JSON and oversized requests 45ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > bounds limiter memory and recovers after expiry 25ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > internal API-key guard fails closed and rejects wrong key (test-only route) 35ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > internal API key comparison rejects wrong lengths, prefixes and same-length changes without changing the response 33ms
+ ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > internal API key comparison preserves UTF-8 byte semantics and fails closed on non-string input or invalid configuration 3ms
+ ✓ tests/d09-review-v2.test.js > D-09 reviewer regressions V2 > dedicates a budget to verifyEmail 149ms
+ ✓ tests/d09-review-v2.test.js > D-09 reviewer regressions V2 > dedicates a budget to booking 89ms
+ ✓ tests/d09-review-v2.test.js > D-09 reviewer regressions V2 > keeps production login closed but passes logout to existing Origin checks 61ms
+ ✓ tests/d09-review-v2.test.js > keeps declared route templates for normal and failed parameterized requests without logging IDs 24ms
+
+ Test Files  2 passed (2)
+      Tests  21 passed (21)
+   Start at  21:58:19
+   Duration  13.16s (transform 9.01s, setup 0ms, import 20.70s, tests 2.73s, environment 1ms)
+

@@ -1,0 +1,12 @@
+2026-12-16T22:03:49+07:00
+3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+ cinemas | rooms | seats | movies | showtimes 
+---------+-------+-------+--------+-----------
+       5 |     9 |   454 |     25 |       105
+(1 row)
+
+date=2026-12-16T15:03:49.972Z warmups=5 samples=50 percentile=nearest-rank
+/api/v1/cinemas n=50 p50=5.26ms p95=9.59ms max=14.10ms
+/api/v1/cinemas?page=1&limit=10 n=50 p50=5.17ms p95=7.00ms max=7.50ms
+/api/v1/cinemas?page=1&limit=10&q=cinema n=50 p50=4.88ms p95=7.05ms max=7.37ms
+Separate post-run response check: default list returned 5 of 5; page=1&limit=10 returned 5 of 5; q=cinema returned 0 of 0. The search timing is an empty-result query.

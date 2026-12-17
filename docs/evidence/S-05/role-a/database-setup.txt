@@ -1,0 +1,60 @@
+2026-12-16T21:57:01+07:00
+3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+
+> cinema-backend@0.1.0 db:migrate
+> knex migrate:latest --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+Using environment: development
+Acquire connection error: Error: Connection terminated unexpectedly
+    at Connection.<anonymous> (/home/than/.cache/cbs-wt/w-s05/backend/node_modules/pg/lib/client.js:204:73)
+    at Connection.wrapper (node:events:639:12)
+    at Connection.emit (node:events:514:28)
+    at Socket.<anonymous> (/home/than/.cache/cbs-wt/w-s05/backend/node_modules/pg/lib/connection.js:64:12)
+    at Socket.emit (node:events:514:28)
+    at TCP.<anonymous> (node:net:362:12)
+Error: Connection terminated unexpectedly
+    at Connection.<anonymous> (/home/than/.cache/cbs-wt/w-s05/backend/node_modules/pg/lib/client.js:204:73)
+    at Connection.wrapper (node:events:639:12)
+    at Connection.emit (node:events:514:28)
+    at Socket.<anonymous> (/home/than/.cache/cbs-wt/w-s05/backend/node_modules/pg/lib/connection.js:64:12)
+    at Socket.emit (node:events:514:28)
+    at TCP.<anonymous> (node:net:362:12)
+
+> cinema-backend@0.1.0 db:seed
+> knex seed:run --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+Using environment: development
+Acquire connection error: Error: Connection terminated unexpectedly
+    at Connection.<anonymous> (/home/than/.cache/cbs-wt/w-s05/backend/node_modules/pg/lib/client.js:204:73)
+    at Connection.wrapper (node:events:639:12)
+    at Connection.emit (node:events:514:28)
+    at Socket.<anonymous> (/home/than/.cache/cbs-wt/w-s05/backend/node_modules/pg/lib/connection.js:64:12)
+    at Socket.emit (node:events:514:28)
+    at TCP.<anonymous> (node:net:362:12)
+Error: Error while executing "/home/than/.cache/cbs-wt/w-s05/backend/db/seeds/00_demo_catalog.cjs" seed: Connection terminated unexpectedly
+    at Seeder._waterfallBatch (/home/than/.cache/cbs-wt/w-s05/backend/node_modules/knex/lib/migrations/seed/Seeder.js:118:23)
+Error: Connection terminated unexpectedly
+    at Connection.<anonymous> (/home/than/.cache/cbs-wt/w-s05/backend/node_modules/pg/lib/client.js:204:73)
+    at Connection.wrapper (node:events:639:12)
+    at Connection.emit (node:events:514:28)
+    at Socket.<anonymous> (/home/than/.cache/cbs-wt/w-s05/backend/node_modules/pg/lib/connection.js:64:12)
+    at Socket.emit (node:events:514:28)
+    at TCP.<anonymous> (node:net:362:12)
+2026-12-16T21:57:44+07:00
+3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+
+> cinema-backend@0.1.0 db:migrate
+> knex migrate:latest --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+Using environment: development
+Batch 1 run: 37 migrations
+
+> cinema-backend@0.1.0 db:seed
+> knex seed:run --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+Using environment: development
+Ran 3 seed files

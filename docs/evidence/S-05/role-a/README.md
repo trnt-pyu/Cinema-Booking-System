@@ -4,11 +4,11 @@ Local evidence for Auth, User and Cinema RBAC at `3ba43d4cfc82eae09ca13369a1bc05
 
 | Acceptance area | Evidence |
 | --- | --- |
-| Auth/User/Cinema security and authorization | [Security matrix](auth-security-matrix.md), [unit log](backend-security-unit.log), [middleware log](middleware-unit.log), [PostgreSQL integration log](backend-security-integration.log) |
-| Coverage | [Coverage and performance results](results.md), [broad coverage retry](coverage-report-retry.log), [initial failed run](coverage-report.log), [services/API log](coverage-services-api.log) |
-| Auth component tests | [Test names](frontend-components.md), [passing log](frontend-components.log) |
-| Cinema list latency | [Results](results.md), [measurement script](measure-latency.mjs), [latency log](latency.log) |
-| Database setup | [Migrations and seed log](database-setup.log), [additional B-12 upgrade attempt](b12-seed.log) |
+| Auth/User/Cinema security and authorization | [Security matrix](auth-security-matrix.md), [unit log](backend-security-unit.txt), [middleware log](middleware-unit.txt), [PostgreSQL integration log](backend-security-integration.txt) |
+| Coverage | [Coverage and performance results](results.md), [broad coverage retry](coverage-report-retry.txt), [initial failed run](coverage-report.txt), [services/API log](coverage-services-api.txt) |
+| Auth component tests | [Test names](frontend-components.md), [passing log](frontend-components.txt) |
+| Cinema list latency | [Results](results.md), [measurement script](measure-latency.mjs), [latency log](latency.txt) |
+| Database setup | [Migrations and seed log](database-setup.txt), [additional B-12 upgrade attempt](b12-seed.txt) |
 
 Linux x86-64 (kernel 7.0.0-48-generic), Node v24.22.3; CI uses Node 22.22.0. PostgreSQL 17 Alpine ran in a disposable local Docker container. CI's synthetic application secrets and database settings were reproduced locally, except for the host port, without setting `CI` or `GITHUB_ACTIONS`. Both dependency installs used `npm ci --ignore-scripts --no-audit --no-fund`. [Environment record](environment.txt).
 

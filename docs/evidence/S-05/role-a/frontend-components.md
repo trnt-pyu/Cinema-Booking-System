@@ -1,6 +1,6 @@
 # Auth component tests
 
-React Testing Library component tests; all listed cases passed in [frontend-components.log](frontend-components.log). `auth.ui.test.jsx` exercises AuthPages and route protection via the app router. Parameterized cases are shown as run.
+React Testing Library component tests; all listed cases passed in [frontend-components.txt](frontend-components.txt). `auth.ui.test.jsx` exercises AuthPages and route protection via the app router. Parameterized cases are shown as run.
 
 - src/features/auth/ProfilePage.test.jsx > CineNova profile > validates contact data and sends no privileged attributes
 - src/features/auth/auth.ui.test.jsx > authentication UI > redirects unauthenticated users away from admin
