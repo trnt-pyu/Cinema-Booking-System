@@ -107,7 +107,14 @@ export function BookingDetailPage() {
         </Dialog>
         <section aria-labelledby="account-eticket" className="space-y-2">
           <h2 id="account-eticket" className="text-xl font-semibold">Vé điện tử</h2>
-          <p className="text-sm text-slate-600">Chưa khả dụng</p>
+          {data.status === 'confirmed' && data.cancelledTickets === 0 && !cancellationInProgress ? (
+            <p className="text-sm text-slate-600">
+              Vé và mã QR chỉ hiển thị sau khi xác minh bằng mã đặt vé, email và mã xác minh gửi tới email.{' '}
+              <Link to="/tickets" className="inline-flex min-h-6 items-center font-medium text-blue-700 underline">Tra cứu vé bảo mật</Link>
+            </p>
+          ) : (
+            <p className="text-sm text-slate-600">Chưa khả dụng</p>
+          )}
         </section>
       </>
     );
