@@ -4,12 +4,12 @@ Run on 2026-12-17, Asia/Ho_Chi_Minh, at HEAD `8d57521056da97f8f1201cf0fc49432285
 
 | Run | Measured result | Full log |
 | --- | --- | --- |
-| Both `npm ci --ignore-scripts --no-audit --no-fund` installs | Both exit 0 | [backend](install-backend.log), [frontend](install-frontend.log) |
-| Database readiness, migrations and seeds | 37 migrations, 3 seed files; both exit 0 | [database setup](database-setup.log) |
-| Five selected PostgreSQL integration files, `node --test --test-concurrency=1` | 25 passed, 0 failed, 0 skipped | [integration](integration.log) |
-| D-06 ticket lookup, `npm run test:d06:integration` | 1 passed, 0 failed, 0 skipped | [D-06](ticket-lookup-integration.log) |
-| Backend Vitest filename matches booking/cancel/ticket plus route authorization matrix | 17 files, 429 tests passed | [backend unit](backend-unit.log) |
-| Frontend Vitest account, tickets, booking and auth restore | 13 files, 173 tests passed | [frontend unit](frontend-unit.log) |
+| Both `npm ci --ignore-scripts --no-audit --no-fund` installs | Both exit 0 | [backend](install-backend.txt), [frontend](install-frontend.txt) |
+| Database readiness, migrations and seeds | 37 migrations, 3 seed files; both exit 0 | [database setup](database-setup.txt) |
+| Five selected PostgreSQL integration files, `node --test --test-concurrency=1` | 25 passed, 0 failed, 0 skipped | [integration](integration.txt) |
+| D-06 ticket lookup, `npm run test:d06:integration` | 1 passed, 0 failed, 0 skipped | [D-06](ticket-lookup-integration.txt) |
+| Backend Vitest filename matches booking/cancel/ticket plus route authorization matrix | 17 files, 429 tests passed | [backend unit](backend-unit.txt) |
+| Frontend Vitest account, tickets, booking and auth restore | 13 files, 173 tests passed | [frontend unit](frontend-unit.txt) |
 
 D-06's package script runs one test file with `node --test`; it does not include an explicit `--test-concurrency=1` flag. It ran separately after the five-file run. The initial shell exited after the first command group, so D-06 was launched separately; no test was retried. All logs include run date and HEAD. See [acceptance map](acceptance-map.md) for named tests, specific Role A boundaries, and earlier browser evidence.
 

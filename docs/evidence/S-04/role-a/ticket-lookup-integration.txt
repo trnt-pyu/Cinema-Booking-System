@@ -1,0 +1,17 @@
+2026-12-17T01:42:21+07:00
+8d57521056da97f8f1201cf0fc49432285f33e23
+COMMAND: npm run test:d06:integration
+
+> cinema-backend@0.1.0 test:d06:integration
+> node --test tests/integration/ticket.lookup-check.mjs
+
+✔ D-06: verified guest lookup, OTP attempts, no enumeration, QR rotation and email (573.140376ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1034.594364
+EXIT: 0

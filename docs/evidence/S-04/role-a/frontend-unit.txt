@@ -1,0 +1,186 @@
+2026-12-17T01:37:48+07:00
+8d57521056da97f8f1201cf0fc49432285f33e23
+COMMAND: npm exec -- vitest run --reporter=verbose src/features/account src/features/tickets src/features/booking src/features/auth/auth.restore.test.jsx
+
+ RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s04/frontend
+
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > renders the supplied availability contract and disables held and sold seats 420ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > disables seats with missing or malformed prices without rendering a NaN total 72ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > reports selected and deselected seats by ID 112ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > selects and deselects reciprocal couple seats atomically 51ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > keeps incomplete or non-reciprocal couple links unselectable 73ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > clears selected seats when updated availability makes them unavailable 44ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > clears both selected couple seats when either seat becomes held 22ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > clears both selected couple seats when either seat becomes sold 26ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > keeps seats in their actual rows and selects a reciprocal couple pair across rows 38ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > orders unordered seats and rows, and uses one shared horizontal scroll region 71ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > aligns sparse seat numbers across rows and types without allocating columns up to the largest number 70ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > disables a seat with no price, while allowing a configured zero price 45ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > disables and reconciles the whole couple pair when prices are missing for 00000000-0000-4000-8000-000000000004 59ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > disables and reconciles the whole couple pair when prices are missing for 00000000-0000-4000-8000-000000000005 53ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > disables and reconciles the whole couple pair when prices are missing for 00000000-0000-4000-8000-000000000004 51ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > removes a selected seat when its price becomes missing and retains other selections 22ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > loads server seat states and selects a couple pair together 540ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > supports Tab, Shift+Tab, Enter and Space for available seats but skips held/sold seats 177ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > shows an empty state when no seat data is supplied 15ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMapLegend and SelectedSeatsSummary > shows the legend and sums the price of each selected seat, including both couple seats 17ms
+ ✓ src/features/account/BookingPages.test.jsx > renders one card and one detail link per booking with only supplied optional values 600ms
+ ✓ src/features/account/BookingPages.test.jsx > uses API pagination, disables both ends and exposes enabled controls to Tab 231ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > completes guest checkout and only shows success after confirmation 1332ms
+ ✓ src/features/account/BookingPages.test.jsx > resets the page on filter changes and restores page and status from the detail back link 332ms
+ ✓ src/features/account/BookingPages.test.jsx > shows the appropriate empty state at  36ms
+ ✓ src/features/account/BookingPages.test.jsx > shows the appropriate empty state at ?status=cancelled 41ms
+ ✓ src/features/account/BookingPages.test.jsx > requests page 1 for invalid page 0 48ms
+ ✓ src/features/account/BookingPages.test.jsx > requests page 1 for invalid page -3 33ms
+ ✓ src/features/account/BookingPages.test.jsx > requests page 1 for invalid page 2.5 35ms
+ ✓ src/features/account/BookingPages.test.jsx > requests page 1 for invalid page 2e2 59ms
+ ✓ src/features/account/BookingPages.test.jsx > requests page 1 for invalid page oops 48ms
+ ✓ src/features/account/BookingPages.test.jsx > requests page 1 for invalid page 9007199254740992 63ms
+ ✓ src/features/account/BookingPages.test.jsx > keeps HTML strings inert and wraps long booking values 38ms
+ ✓ src/features/account/BookingPages.test.jsx > shows loading, generic error and retry without changing browser storage on list or detail 120ms
+ ✓ src/features/account/BookingPages.test.jsx > renders detail without ticket credentials or QR and offers cancellation when eligible 66ms
+ ✓ src/features/account/BookingPages.test.jsx > offers a login link that returns to /account/bookings/ABC123 after a 401 57ms
+ ✓ src/features/account/BookingPages.test.jsx > offers a login link that returns to /account/bookings?page=2&status=confirmed after a 401 52ms
+ ✓ src/features/account/BookingPages.test.jsx > treats a malformed booking code (HTTP 400) like a missing booking 23ms
+ ✓ src/features/account/BookingPages.test.jsx > shows identical generic content on HTTP 403 27ms
+ ✓ src/features/account/BookingPages.test.jsx > shows identical generic content on HTTP 404 22ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > keeps the original payment outcome and idempotency key while Core confirmation is pending 1045ms
+ ✓ src/features/account/BookingPages.test.jsx > can retry a detail request after a server error 64ms
+ ✓ src/features/account/BookingPages.test.jsx > styles booking status pending based on server confirmation 31ms
+ ✓ src/features/account/BookingPages.test.jsx > styles booking status confirmed based on server confirmation 41ms
+ ✓ src/features/account/BookingPages.test.jsx > styles booking status cancelled based on server confirmation 27ms
+ ✓ src/features/account/BookingPages.test.jsx > styles booking status constructor based on server confirmation 44ms
+ ✓ src/features/account/BookingPages.test.jsx > shows a refund note and neutral booking badge for refund_pending 39ms
+ ✓ src/features/account/BookingPages.test.jsx > shows a refund note and neutral booking badge for refunded 27ms
+ ✓ src/features/account/BookingPages.test.jsx > isolates cached booking data by user at /account/bookings 52ms
+ ✓ src/features/account/BookingPages.test.jsx > isolates cached booking data by user at /account/bookings/ABC123 82ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation eligibility for confirmed with unused tickets 38ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation eligibility for pending 35ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation eligibility for cancelled 33ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation eligibility for used ticket 42ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation eligibility for cancelled ticket 34ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation eligibility for missing ticket status 45ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation eligibility for missing booking id 27ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation eligibility for refund pending 24ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation eligibility for refunded 44ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation eligibility for other role 26ms
+ ✓ src/features/account/BookingPages.test.jsx > after a reload the server cancellation intent preparing decides the cancel action and the pending note 48ms
+ ✓ src/features/account/BookingPages.test.jsx > after a reload the server cancellation intent refund_pending decides the cancel action and the pending note 22ms
+ ✓ src/features/account/BookingPages.test.jsx > after a reload the server cancellation intent refunded decides the cancel action and the pending note 24ms
+ ✓ src/features/account/BookingPages.test.jsx > after a reload the server cancellation intent failed decides the cancel action and the pending note 33ms
+ ✓ src/features/account/BookingPages.test.jsx > after a reload the server cancellation intent completed decides the cancel action and the pending note 26ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > surfaces seat conflicts and refreshes availability 869ms
+ ✓ src/features/account/BookingPages.test.jsx > after a reload the server cancellation intent undefined decides the cancel action and the pending note 36ms
+ ✓ src/features/account/BookingPages.test.jsx > does not show the pending note once the booking itself is cancelled 26ms
+ ✓ src/features/account/BookingPages.test.jsx > confirms a 200 cancellation and refund with the customer token and refreshes booking 150ms
+ ✓ src/features/account/BookingPages.test.jsx > reports a 202 as pending and refreshes the server state without success wording 126ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation error 422 CANCELLATION_TOO_CLOSE without success 105ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation error 409 ALREADY_CANCELLED without success 106ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > preserves the request and idempotency key for non-seat 409 errors 670ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation error 409 TICKET_ALREADY_CHECKED_IN without success 104ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation error 409 CANCELLATION_IN_PROGRESS without success 117ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation error 422 REFUND_FAILED without success 120ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation error 401 UNAUTHORIZED without success 109ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation error 403 INVALID_BOOKING_ACCESS without success 119ms
+ ✓ src/features/account/BookingPages.test.jsx > shows cancellation error 404 BOOKING_NOT_FOUND without success 111ms
+ ✓ src/features/account/BookingPages.test.jsx > prevents duplicate submission while cancellation is in flight 143ms
+ ✓ src/features/account/BookingPages.test.jsx > sends one cancellation request for two confirm clicks before the pending state renders 92ms
+ ✓ src/features/account/BookingPages.test.jsx > does not claim success for an unexpected successful response 122ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > resets the booking idempotency key after a terminal idempotency conflict 1235ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > resets the Guest request key when contact fields change after a retryable 409 756ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > checks out a customer with the bearer token and without guest fields 178ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > replays a Customer booking request with its persisted key after a lost response 24ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > waits for delayed Customer auth restoration before reconciling a lost booking request 32ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > shows a recovery loading state instead of a zero-value checkout while seat data is unavailable 14ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > allows a Guest to continue a stale Customer seat-only draft without private booking metadata 38ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > reconciles an entire couple pair when either seat is no longer available 110ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > drops a partial couple selection restored from an invalid client draft 45ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > does not restore a legacy Guest payment capability from browser storage 13ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > restores Customer payment using the same key without persisting an access token 51ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > waits for the shared auth flow before resuming a restored Customer payment 16ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > keeps restored Customer metadata hidden while the shared auth lifecycle is restoring 7ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > clears restored Customer metadata when a different account is active 41ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > clears an unpayable booking after BOOKING_HOLD_EXPIRED 73ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > clears an unpayable booking after SEAT_HOLD_LOST 55ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > clears an unpayable booking after BOOKING_NOT_PENDING 64ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > returns to seat selection when the hold timer expires before payment 1072ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > validates Guest contact fields before creating a booking 162ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > rejects Guest contact fields longer than the backend contract 292ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > clears an expired restored booking and requires a fresh seat selection 12ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > never presents a failed backend payment as successful 46ms
+ ✓ src/features/booking/booking.ui.test.jsx > Booking and payment UI > renders a refunded payment as a terminal refunded state 44ms
+ ✓ src/features/booking/booking.ui.test.jsx > shows real components, isolates failed images and keeps the operator photo 13ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 1. toggle-seat updates selectedSeatIds, clears message, and resets bookingIdempotencyKey 5ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 2. set-combo updates product quantity and resets bookingIdempotencyKey 1ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 3. checkout advances step to checkout and clears message 1ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 4. booked transitions to payment with holdSeconds fallback (600) and attaches paymentIdempotencyKey 1ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 5. tick clamps holdSeconds at 0 and never produces negative countdown 1ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 6. expired resets flow to seats when payment has NOT been attempted 1ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 7. expired preserves booking state when paymentAttempted is true and force is falsy (Review Focus #4) 1ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 8. expired with force=true resets flow even when paymentAttempted is true 1ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 9. payment-attempt flags booking.paymentAttempted and stores paymentOutcome 1ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 10. payment transitions to result step with payment payload 1ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 11. conflict returns to seats, clears selectedSeatIds/idempotencyKey, and surfaces message 1ms
+ ✓ src/features/booking/booking-flow.reducer.test.js > bookingFlowReducer pure unit tests (>= 12 cases) > 12. clear-session, terminal-request-error, back-to-seats, reset-idempotency, detach-stale-draft-owner, restore, and default identity work cleanly 9ms
+ ✓ src/features/booking/ShowtimeSeatMapPage.test.jsx > ShowtimeSeatMapPage > shows screening details for a direct seat link without an extra request 584ms
+ ✓ src/features/booking/ShowtimeSeatMapPage.test.jsx > ShowtimeSeatMapPage > loads the selected showtime and reconciles a couple when a refresh changes availability 241ms
+ ✓ src/features/booking/ShowtimeSeatMapPage.test.jsx > ShowtimeSeatMapPage > shows errors rather than an old or malformed snapshot and allows retry 191ms
+ ✓ src/features/booking/ShowtimeSeatMapPage.test.jsx > ShowtimeSeatMapPage > only shows the empty state and clears an earlier selection when seats return 114ms
+ ✓ src/features/booking/ShowtimeSeatMapPage.test.jsx > ShowtimeSeatMapPage > disables seats without a price 36ms
+ ✓ src/features/booking/ShowtimeSeatMapPage.test.jsx > ShowtimeSeatMapPage > does not retry a 400 response for an invalid route UUID 19ms
+ ✓ src/features/booking/ShowtimeSeatMapPage.test.jsx > ShowtimeSeatMapPage > shows loading while retrying an initial failure 69ms
+ ✓ src/features/booking/ShowtimeSeatMapPage.test.jsx > ShowtimeSeatMapPage > preserves API error code and message and reports malformed error responses 5ms
+ ✓ src/features/booking/ShowtimeSeatMapPage.test.jsx > ShowtimeSeatMapPage > does not apply an old response or selection after changing showtime 83ms
+ ✓ src/features/booking/ShowtimeSeatMapPage.test.jsx > ShowtimeSeatMapPage > clears the selection when switching showtimes even if seat IDs overlap 89ms
+ ✓ src/features/booking/ShowtimeSeatMapPage.test.jsx > ShowtimeSeatMapPage > refreshes every 30 seconds only while focused and on return 32ms
+ ✓ src/features/account/booking.api.test.js > requests a raw authenticated list with undefined 11ms
+ ✓ src/features/account/booking.api.test.js > requests a raw authenticated list with {"page":2,"limit":5,"status":"confirmed"} 1ms
+ ✓ src/features/account/booking.api.test.js > requests a raw authenticated list with {"page":"2&other=1","limit":"5/6","status":"pending&limit=20"} 1ms
+ ✓ src/features/account/booking.api.test.js > requests a raw authenticated list with {"status":"constructor"} 1ms
+ ✓ src/features/account/booking.api.test.js > encodes the detail reference and unwraps data 2ms
+ ✓ src/features/account/booking.api.test.js > uses server pagination when present and rejects an unsupported list envelope 3ms
+ ✓ src/features/account/booking.api.test.js > normalizes all flat fields and strips unrelated data 1ms
+ ✓ src/features/account/booking.api.test.js > normalizes a minimal DTO without inventing optional data 1ms
+ ✓ src/features/account/booking.api.test.js > accepts nested names, showtime and payment and preserves an unfamiliar status for neutral display 1ms
+ ✓ src/features/account/booking.api.test.js > reads the booking-history API shape: showtime.* names, seats with labels and items as combos 1ms
+ ✓ src/features/account/booking.api.test.js > ignores malformed input undefined 1ms
+ ✓ src/features/account/booking.api.test.js > ignores malformed input null 0ms
+ ✓ src/features/account/booking.api.test.js > ignores malformed input 42 0ms
+ ✓ src/features/account/booking.api.test.js > ignores malformed input "invalid" 1ms
+ ✓ src/features/account/booking.api.test.js > ignores malformed input undefined 1ms
+ ✓ src/features/account/booking.api.test.js > ignores malformed input {"referenceCode":{},"status":[],"totalAmountVnd":"0","seatCount":-1,"holdExpiresAt":"invalid","movie":{"title":[]},"seats":{},"combos":[{"name":"Bắp","quantity":{}}],"payment":false} 0ms
+ ✓ src/features/auth/auth.restore.test.jsx > restores a stored session exactly once under StrictMode 62ms
+ ✓ src/features/auth/auth.restore.test.jsx > starts as guest without network calls when the stored ID is missing 11ms
+ ✓ src/features/auth/auth.restore.test.jsx > starts as guest without network calls when the stored ID is invalid 8ms
+ ✓ src/features/auth/auth.restore.test.jsx > clears the stored ID and becomes guest without retry if refresh fails 12ms
+ ✓ src/features/auth/auth.restore.test.jsx > clears the stored ID and becomes guest without retry if profile fails 13ms
+ ✓ src/features/auth/auth.restore.test.jsx > lets a newer login win over an in-flight restore and stores only its account ID 9ms
+ ✓ src/features/auth/auth.restore.test.jsx > cancels an in-flight restore on logout and clears the stored ID and query cache 11ms
+ ✓ src/features/auth/auth.restore.test.jsx > removes the stored ID and clears the query cache on authenticated logout 7ms
+ ✓ src/features/auth/auth.restore.test.jsx > removes the stored ID when a scheduled refresh drops the session 10ms
+ ✓ src/features/auth/auth.restore.test.jsx > waits on a protected URL before routing with a valid cookie 255ms
+ ✓ src/features/auth/auth.restore.test.jsx > waits on a protected URL before routing with a expired cookie 39ms
+ ✓ src/features/tickets/TicketDetailPage.test.jsx > Guest cancellation UI > shows policy and requests a fresh OTP before cancellation 437ms
+ ✓ src/features/tickets/TicketDetailPage.test.jsx > Guest cancellation UI > keeps the QR while refund is pending 310ms
+ ✓ src/features/booking/checkout.api.test.js > checkout API adapter > creates a Booking with UUID idempotency metadata 16ms
+ ✓ src/features/booking/checkout.api.test.js > checkout API adapter > sends the C-06 Payment request and Guest capability without URL exposure 4ms
+ ✓ src/features/booking/checkout.api.test.js > checkout API adapter > forwards TanStack Query cancellation to Seat Availability requests 3ms
+ ✓ src/features/booking/checkout.api.test.js > checkout API adapter > preserves structured business error codes for retry handling 5ms
+ ✓ src/features/tickets/ticket.ui.test.jsx > TicketLookupPage & TicketDetailPage RTL flows > completes request -> OTP verify -> detail display and allows clearing session back to lookup 1020ms
+ ✓ src/features/tickets/ticket.ui.test.jsx > TicketLookupPage & TicketDetailPage RTL flows > surfaces accessible server error alerts on failed lookup request and failed OTP verify, and allows resetting form 490ms
+ ✓ src/features/tickets/ticket.ui.test.jsx > TicketLookupPage & TicketDetailPage RTL flows > redirects /tickets/detail to /tickets when there is no verified in-memory session 18ms
+ ✓ src/features/tickets/ticket.api.test.js > D-06 Ticket Lookup API client > sends booking reference/email without leaking credentials in the URL 11ms
+ ✓ src/features/tickets/ticket.api.test.js > D-06 Ticket Lookup API client > sends one-time code via POST and shows mapped validation errors 6ms
+ ✓ src/features/tickets/ticket.api.test.js > D-06 Ticket Lookup API client > returns QR credentials only from an authorized API response 1ms
+ ✓ src/features/booking/booking.api.test.js > booking cancellation API > cancels a Customer with bearer authentication and an empty body 13ms
+ ✓ src/features/booking/booking.api.test.js > booking cancellation API > does not report success for a pending refund response 2ms
+ ✓ src/features/tickets/ticket.routes.test.jsx > D-06 Ticket routes: provider regression > renders ticket lookup with shared app providers 85ms
+ ✓ src/features/tickets/ticket.routes.test.jsx > D-06 Ticket routes: provider regression > redirects unverified ticket detail to ticket lookup 28ms
+ ✓ src/features/tickets/ticket.routes.test.jsx > D-06 Ticket routes: provider regression > preserves authentication context for protected routes 109ms
+
+ Test Files  13 passed (13)
+      Tests  173 passed (173)
+   Start at  01:38:19
+   Duration  83.68s (transform 108.89s, setup 0ms, import 151.86s, tests 19.30s, environment 38.07s)
+
+EXIT: 0
