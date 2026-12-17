@@ -88,7 +88,9 @@ Mục này trả lời review Role D trên `2c30544`. **Cây mã:** `git diff 97
 | Responsive 360/768/1280, mục tiêu nhấn 24 px, bàn phím | mục đầu của README này: 60/60 | `97f3de1`, UI CineNova sau #178 | Không bấm "Xác nhận hủy". |
 | Contrast và accessibility | mục "Contrast và accessibility" ở trên | như trên | Chỉ Chrome headless, không phải audit WCAG đầy đủ. |
 
-**Chưa có và vì sao giữ #117 mở:** chưa chạy lại luồng hủy (200, 202, 503) trong trình duyệt trên giao diện sau #178; chưa kiểm tra `Secure` trên HTTPS; chưa có chấp nhận của chủ repo. Các tiêu chí này cần lượt chạy tích hợp cuối hoặc xác nhận của owner.
+**Cập nhật 2026-12-17 (review Role D trên `0278afa`):** các luồng hủy 200, 202 `refund_pending` kèm tải lại, 503, double-click đúng một POST, IDOR 404 và khôi phục phiên đã được chạy lại trên giao diện hiện tại (sau #178, kèm liên kết "Tra cứu vé bảo mật") ở SHA `4549d2b`: xem [integration-rerun](../integration-rerun/README.md), gồm cả các lần lỗi và chạy lại. Các dòng "trước #178" ở bảng trên là bằng chứng lịch sử; ưu tiên bảng của integration-rerun.
+
+**Chưa có và vì sao giữ #117 mở:** chưa kiểm tra cờ `Secure` trên HTTPS thật (Role D xác nhận trên staging); kiểu "Payment đã hoàn tiền nhưng response mất" chỉ có test PostgreSQL, chưa chạy trong trình duyệt; chưa có chấp nhận của chủ repo.
 
 ## Giới hạn
 
