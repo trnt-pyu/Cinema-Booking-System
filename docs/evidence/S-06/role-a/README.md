@@ -11,3 +11,4 @@
 - [Test feature](frontend-tests.txt): `npm test -- src/features/auth src/features/account src/features/tickets`, 13 tệp và 170 test đạt, exit 0.
 
 Đã đọc router, client API liên quan, mã feature và Git log; so sánh tĩnh các phạm vi nêu trong bảng kiến trúc. Đã cài dependency frontend bằng `npm ci --ignore-scripts --no-audit --no-fund` và xóa thư mục dependency mới tạo sau khi chạy. Không chạy toàn bộ test frontend, backend, trình duyệt hoặc dịch vụ thật; không kiểm chứng mọi nhận định khác trong tài liệu kiến trúc. Git metadata không xác thực độc lập danh tính GitHub hoặc gán issue cho subject không có khóa.
+- [Danh sách đầu ra #48](final-deliverables-checklist.md): đối chiếu với owner và trạng thái, không phải nghiệm thu.
