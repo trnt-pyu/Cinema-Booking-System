@@ -1,7 +1,7 @@
 2026-12-16T21:57:01+07:00
 3ba43d4cfc82eae09ca13369a1bc056a3444aef7
 
- RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s05/frontend
+ RUN  v4.1.12 <worktree>
 
  ✓ src/features/auth/ProfilePage.test.jsx > CineNova profile > validates contact data and sends no privileged attributes 1466ms
  ✓ src/features/auth/auth.ui.test.jsx > authentication UI > redirects unauthenticated users away from admin 454ms

@@ -1,7 +1,7 @@
 2026-12-16T21:58:10+07:00
 3ba43d4cfc82eae09ca13369a1bc056a3444aef7
 
- RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s05/backend
+ RUN  v4.1.12 <worktree>
 
  ✓ tests/d09-review-v2.test.js > D-09 reviewer regressions V2 > logs a full mounted route and only enumerated error metadata 434ms
  ✓ tests/d09-security.test.js > D-09 Core HTTP hardening > never logs raw unexpected errors, returns a generic 500 668ms

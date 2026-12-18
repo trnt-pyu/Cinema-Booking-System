@@ -5,10 +5,10 @@ Local evidence for Auth, User and Cinema RBAC at `3ba43d4cfc82eae09ca13369a1bc05
 | Acceptance area | Evidence |
 | --- | --- |
 | Auth/User/Cinema security and authorization | [Security matrix](auth-security-matrix.md), [unit log](backend-security-unit.txt), [middleware log](middleware-unit.txt), [PostgreSQL integration log](backend-security-integration.txt) |
-| Coverage | [Coverage and performance results](results.md), [broad coverage retry](coverage-report-retry.txt), [initial failed run](coverage-report.txt), [services/API log](coverage-services-api.txt) |
+| Coverage | [Coverage and performance results](results.md), [default broad coverage](coverage-report-default.txt), [default services/API threshold](coverage-services-api-threshold.txt), [broad coverage retry](coverage-report-retry.txt), [initial failed run](coverage-report.txt), [services/API log](coverage-services-api.txt) |
 | Ma trận nghiệm thu #47 (liên kết) | [Acceptance matrix](acceptance-matrix.md) |
 | Auth component tests | [Test names](frontend-components.md), [passing log](frontend-components.txt) |
-| Cinema list latency | [Results](results.md), [measurement script](measure-latency.mjs), [latency log](latency.txt) |
+| Cinema list latency | [Results](results.md), [measurement script](measure-latency.mjs), [new latency log](latency-v2.txt), [first latency log](latency.txt) |
 | Database setup | [Migrations and seed log](database-setup.txt), [additional B-12 upgrade attempt](b12-seed.txt) |
 
 Linux x86-64 (kernel 7.0.0-48-generic), Node v24.22.3; CI uses Node 22.22.0. PostgreSQL 17 Alpine ran in a disposable local Docker container. CI's synthetic application secrets and database settings were reproduced locally, except for the host port, without setting `CI` or `GITHUB_ACTIONS`. Both dependency installs used `npm ci --ignore-scripts --no-audit --no-fund`. [Environment record](environment.txt).
@@ -17,4 +17,6 @@ The initial migration and seed attempts ran during PostgreSQL initialization and
 
 Measured: focused backend and frontend tests, PostgreSQL integration tests, coverage and a single sequential local HTTP latency sample run on synthetic data. No Lighthouse, cloud, real browser, production workload, concurrent load test, independent penetration test, or production latency was measured. RTL uses a simulated DOM. These results do not establish whole-system acceptance or a production service-level objective.
 
-Cleanup: the Core process, `cbs-s05-pg` container and `cbs-s05-pg-data` volume were removed by Codex. Codex's request to delete `backend/node_modules`, `frontend/node_modules` and `backend/coverage` was refused by automatic approval review; the reviewer deleted those untracked, git-ignored directories afterwards. No generated files remain in the worktree.
+Cleanup: temporary containers and directories from the first run were removed. For the new run, the temporary container and volume were removed; `backend/node_modules` and `backend/coverage` remain.
+
+Production dependency audits: [backend](npm-audit-backend.txt), [frontend](npm-audit-frontend.txt).

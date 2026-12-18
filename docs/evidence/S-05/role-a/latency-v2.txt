@@ -1,0 +1,6 @@
+2026-12-18T13:44:39+07:00
+f90f52cc316df288966683bc2345b721ee36ac94
+date=2026-12-18T06:44:39.588Z base=http://127.0.0.1:3040 warmups=5 samples=50 percentile=nearest-rank
+/api/v1/cinemas n=50 items=5 pagination={"page":1,"limit":10,"total":5,"totalPages":1} p50=6.71ms p95=11.52ms max=21.47ms
+/api/v1/cinemas?page=1&limit=10 n=50 items=5 pagination={"page":1,"limit":10,"total":5,"totalPages":1} p50=5.41ms p95=8.44ms max=9.49ms
+/api/v1/cinemas?page=1&limit=10&q=CineNova n=50 items=4 pagination={"page":1,"limit":10,"total":4,"totalPages":1} p50=4.26ms p95=5.49ms max=6.09ms

@@ -5,7 +5,7 @@
 > vitest run --coverage --coverage.provider=v8 --coverage.include="src/**/*.js" --coverage.exclude="src/server.js" --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=lcov --testTimeout=15000
 
 
- RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s05/backend
+ RUN  v4.1.12 <worktree>
       Coverage enabled with v8
 
 

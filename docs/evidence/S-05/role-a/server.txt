@@ -1,13 +1,13 @@
 2026-12-16T22:03:27+07:00
 3ba43d4cfc82eae09ca13369a1bc056a3444aef7
-file:///home/than/.cache/cbs-wt/w-s05/backend/src/security/service-token.js:55
+file://<worktree>:55
   } catch { throw new Error(`Invalid service key configuration: ${name}`); }
                   ^
 
 Error: Invalid service key configuration: D12_CORE_PRIVATE_KEY
-    at readKey (file:///home/than/.cache/cbs-wt/w-s05/backend/src/security/service-token.js:55:19)
-    at loadServiceIdentity (file:///home/than/.cache/cbs-wt/w-s05/backend/src/security/service-token.js:77:17)
-    at file:///home/than/.cache/cbs-wt/w-s05/backend/src/server.js:26:25
+    at readKey (file://<worktree>:55:19)
+    at loadServiceIdentity (file://<worktree>:77:17)
+    at file://<worktree>:26:25
     at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
     at async node:internal/modules/esm/loader:647:26
     at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)

@@ -1,7 +1,7 @@
 2026-12-16T21:57:01+07:00
 3ba43d4cfc82eae09ca13369a1bc056a3444aef7
 
- RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s05/backend
+ RUN  v4.1.12 <worktree>
 
  ✓ tests/auth.service.test.js > authentication service > rejects login after valid credentials when email is unverified 545ms
  ✓ tests/auth.service.test.js > authentication service > keeps a fresh account and token on IDEMPOTENCY_CONFLICT without retry 202ms
@@ -77,12 +77,12 @@
  ✓ tests/auth.password-reset.test.js > password reset routes (#109) > password reset rate limits (#133 review) > counts invalid bodies without reaching the handler 101ms
 stderr | tests/auth.password-reset.test.js > password reset routes (#109) > password reset rate limits (#133 review) > the route-level limiter blocks on its own and ignores a spoofed X-Forwarded-For
 ValidationError: The 'X-Forwarded-For' header is set but the Express 'trust proxy' setting is false (default). This could indicate a misconfiguration which would prevent express-rate-limit from accurately identifying users. See https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/ for more information.
-    at Object.xForwardedForHeader (file:///home/than/.cache/cbs-wt/w-s05/backend/node_modules/express-rate-limit/dist/index.mjs:360:13)
-    at wrappedValidations.<computed> [as xForwardedForHeader] (file:///home/than/.cache/cbs-wt/w-s05/backend/node_modules/express-rate-limit/dist/index.mjs:685:22)
-    at Object.keyGenerator (file:///home/than/.cache/cbs-wt/w-s05/backend/node_modules/express-rate-limit/dist/index.mjs:795:20)
-    at file:///home/than/.cache/cbs-wt/w-s05/backend/node_modules/express-rate-limit/dist/index.mjs:887:32
+    at Object.xForwardedForHeader (file://<worktree>:360:13)
+    at wrappedValidations.<computed> [as xForwardedForHeader] (file://<worktree>:685:22)
+    at Object.keyGenerator (file://<worktree>:795:20)
+    at file://<worktree>:887:32
     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
-    at async file:///home/than/.cache/cbs-wt/w-s05/backend/node_modules/express-rate-limit/dist/index.mjs:840:5 {
+    at async file://<worktree>:840:5 {
   code: 'ERR_ERL_UNEXPECTED_X_FORWARDED_FOR',
   help: 'https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/'
 }
