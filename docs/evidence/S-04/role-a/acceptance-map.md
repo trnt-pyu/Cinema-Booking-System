@@ -40,3 +40,5 @@ Bảng này liên kết, không tự nhận kết quả của owner khác. Cột
 | Ảnh và video minh chứng, tab 06/07/08, docs/testing | cả nhóm | Chưa có | Chưa làm, cần owner C và D |
 
 **Chưa xác minh bởi Role A:** email xác nhận và email hủy thực tế, hết hạn giữ ghế theo thời gian thật, cấu hình proxy trên môi trường triển khai, và việc cả nhóm xác nhận đóng #46.
+
+**Ranh giới Role A và Role D, và hiện trạng vé điện tử (2026-12-18):** Role A sở hữu Auth, User, Cinema và Booking History của Customer (A-11); tra cứu vé OTP và QR (`frontend/src/features/tickets/`, `backend/src/modules/ticket/`) là của Role D theo `docs/roles.md`. Các test tra cứu vé được liệt kê ở trên chỉ để kiểm tra ranh giới tích hợp từ phía Customer và Guest, không phải nghiệm thu D-06. Trên `main` `8d57521`, `BookingDetailPage.jsx` hiển thị "Chưa khả dụng" cho mục "Vé điện tử" của mọi booking; liên kết sang `/tickets` cho booking đã xác nhận nằm ở PR #179 (commit `4549d2b`), chưa merge. Các đầu ra #46 còn lại (`docs/testing.md`, tab 06 đến 08 trên Google Docs, tổng hợp với owner C và D) chưa làm.
