@@ -1,13 +1,46 @@
 # S-03 – Bằng chứng phần Role A (Auth, Cinema, RBAC)
 
-**Issue:** #45 | **Base:** `main` `4571037` | **Ngày chạy:** 2026-12-04
+**Issue:** #45 | **Base:** `main` `4571037` | **Ngày chạy:** 2026-12-04 (kết quả gốc); chạy lại trên `main` `3ba43d4` ngày 2026-12-16, xem mục 0b; đối chiếu bằng chứng D-10 ở mục 0c
 **Môi trường:** Linux, Node.js, PostgreSQL 17 (Docker, database `cinema_test` tạm thời), chạy local. Chưa chạy trên cloud.
 
 Tài liệu này bổ sung cho [báo cáo S-03 ở mốc #63](../README.md). Báo cáo đó chưa gồm Cinema/Room, RBAC và phạm vi rạp, nay đã có trên `main`.
 
+## 0b. Chạy lại trên main 3ba43d4 (2026-12-16)
+
+Chạy local tại `3ba43d4cfc82eae09ca13369a1bc056a3444aef7` trên Linux, Node.js 24.22.3 và npm 11.19.1 (CI dùng Node.js 22.22.0). PostgreSQL 17 chạy trong container tạm, dữ liệu và thông tin xác thực tổng hợp. Hai bộ phụ thuộc được cài bằng `npm ci --ignore-scripts --no-audit --no-fund`: [backend](backend-install-3ba43d4.txt), [frontend](frontend-install-3ba43d4.txt). Các lệnh PostgreSQL dùng `DATABASE_URL`, `TEST_DATABASE_URL` và các biến ứng dụng như CI, với cổng local 55433; migration và seed chạy trước integration.
+
+| Lệnh | Kết quả | Log |
+| --- | --- | --- |
+| Backend `npm run lint` | Đạt, exit 0 | [log](backend-lint-3ba43d4.txt) |
+| Backend `npx vitest run` | 87 file, 1.342/1.342 test đạt | [log](backend-tests-3ba43d4.txt) |
+| Backend `npm run db:migrate` | 37 migration trên database trống | [log](migrations-3ba43d4.txt) |
+| Backend `npm run db:seed` | 3 seed file chạy thành công | [log](seed-3ba43d4.txt) |
+| Backend `npm run test:integration` | 197/197 test đạt, không skip | [log](integration-3ba43d4.txt) |
+| Backend `npm run test:d06:integration` | 1/1 test đạt | [log](d06-3ba43d4.txt) |
+| Frontend `npm run lint` | Đạt, exit 0 | [log](frontend-lint-3ba43d4.txt) |
+| Frontend `npx vitest run` | 50 file, 538/538 test đạt | [log](frontend-tests-3ba43d4.txt) |
+| Frontend `npm run build` | Đạt; chunk chính `index` 351,71 kB, gzip 109,69 kB | [log](frontend-build-3ba43d4.txt) |
+
+Giới hạn: chỉ chạy local, mỗi lệnh một lần trên database tổng hợp; chưa chạy trình duyệt và chưa có reviewer chạy lại độc lập. Không chạy lại riêng test bcrypt vì bộ backend đã đạt.
+
 ## 0. Chạy lại sau khi gộp `main` (2026-12-06)
 
 Nhánh được gộp với `main` `b0d033c` (có thêm booking, payment và D-09). Role A (tác giả) tự chạy lại: backend lint sạch, `vitest` 302/302; frontend lint sạch, 170/170; `npm run test:integration` trên PostgreSQL 17 tạm với `TEST_DATABASE_URL` và các biến môi trường như CI: **100/100 đạt**, gồm `s03.core-flow-check.mjs` ([log](integration-rerun-b0d033c.txt)). Các mục 1 trở xuống là kết quả gốc trên `main` `4571037`, giữ nguyên làm lịch sử. Chưa có reviewer chạy lại độc lập.
+
+## 0c. Đối chiếu bằng chứng trình duyệt của #99 (D-10) với tiêu chí #45 (2026-12-17)
+
+Phản hồi review Role D yêu cầu liên kết kết quả thực tế cho Admin và Guest. #99 (D-10) đã merge vào `main` `8d57521`; bộ Playwright chạy trên Docker Compose với stack thật và đã đạt 16/16 trên CI (không skip, không retry) ở các commit `709809e` và `adef2f1` của PR đó: [run 49524199398](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49524199398), mô tả tại [docs/evidence/D-10/README.md](../../D-10/README.md). Artifact hết hạn 22/12/2026. Mình **không chạy lại** bộ này trên `8d57521`; bảng dưới là đối chiếu tên test với tiêu chí, không phải kết quả mới.
+
+| Tiêu chí #45 | Test D-10 (trong `e2e/tests/`) | Phạm vi và giới hạn |
+| --- | --- | --- |
+| Admin tạo Cinema/Room/Seat, Movie, Showtime/Price | `integrated/admin.spec.js`, `D10-E2E-01 Admin creates cinema, seats, movie, combo and priced showtime via real UI` | Qua giao diện thật và kiểm tra lại bằng API: suất chiếu có đủ 5 ghế `available` với giá lớn hơn 0 (dữ liệu truyền giữa Cinema và Showtime). |
+| Guest xem phim và suất chiếu | cùng test trên (tìm phim, lọc theo rạp, ngày, định dạng, khung giờ); `catalog.spec.js`, `D10-F05` và `D10-F06` | Guest xem được suất vừa tạo; catalog thật, tìm kiếm và trạng thái rỗng. |
+| Register/Login, JWT, refresh, phân quyền | `auth.spec.js`, `D10-F09` và `D10-F08` | Đăng ký trả 202, OTP qua email sandbox, đăng nhập, xoay vòng cookie refresh, 403 sai role, đăng xuất; Guest bị chuyển hướng khỏi route bảo vệ. |
+| Lỗi phân quyền theo phạm vi rạp | `integrated/operations.spec.js`, `D10-E2E-05` (Manager và Staff theo phạm vi) | Bằng chứng của D-10; Role A vẫn có `a07.rbac-check` và `a07.scope-check` trong mục 0b. |
+| Endpoint có OpenAPI | job CI `contract-coverage` (workflow `d13-technical.yml`) và job OpenAPI trong `ci.yml` | Là kiểm tra tĩnh và hợp đồng trong CI, mình chưa đối chiếu từng endpoint thủ công. |
+| FK/schema, migration và seed | mục 0b: 37 migration, 3 seed, integration 197/197 | Chạy local, cơ sở dữ liệu tổng hợp. |
+
+Chưa có bằng chứng trình duyệt cho **quên/đặt lại mật khẩu** (#133): bộ D-10 không có luồng này. Phần này vẫn cần chủ sở hữu (Role A) chạy hoặc chụp riêng; mình không đánh dấu là đã xác minh. Phản hồi ảnh responsive: các ảnh 360/768/1280 của Auth và Admin ở [A-09](../../A-09/README.md) được chụp trước #178 nên chưa phải bằng chứng cho giao diện hiện tại. Checklist trong #45 chưa được mình cập nhật (không đăng comment hay sửa issue); issue vẫn mở.
 
 ## 1. Kết quả chạy
 
@@ -36,9 +69,9 @@ Nhánh được gộp với `main` `b0d033c` (có thêm booking, payment và D-0
 | Dữ liệu truyền giữa các module | Bước 4 và 6: ghế của phòng (Cinema) sinh `showtime_seats` (Showtime); phim hiển thị theo rạp | Có |
 | Lỗi phân quyền | Bước 1 và bước 7: Manager của rạp khác bị 403, Manager được phân công tạo được suất chiếu | Có |
 | Ràng buộc FK/schema | Bước 8: Room/Cinema đang có suất chiếu không xóa được (409) | Có |
-| Migration và seed | Mục 1 | Có |
+| Migration và seed | Mục 1 (gốc, 11 migration, 2 seed) và mục 0b (`3ba43d4`: 37 migration, 3 seed) | Có |
 | Responsive/layout | Ảnh 360/768/1280 của các trang Auth và Admin tại [A-09](../../A-09/README.md) | Có (ảnh chụp từ trước, chưa chụp lại) |
-| OpenAPI | Endpoint Auth, Cinema, Room, Seat đã có trong `docs/openapi.yaml` (CI kiểm tra cú pháp) | Chưa đối chiếu từng endpoint với code trong đợt này |
+| OpenAPI | Endpoint Auth, Cinema, Room, Seat đã có trong `docs/openapi.yaml` (CI kiểm tra cú pháp) | Chưa đối chiếu từng endpoint với code trong đợt này; chưa có log `openapi:check`, `openapi:inventory` hay `openapi:lint` trong thư mục này. Nguồn đối chiếu hiện có là job `contract-coverage` của workflow `d13-technical.yml` (xem [run 49825949974](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949974) trên `8d57521`) |
 
 ## 3. Giới hạn
 
