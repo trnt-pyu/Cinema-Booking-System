@@ -7,7 +7,7 @@ Command: npm test -- src/features/auth src/features/account src/features/tickets
 > vitest run src/features/auth src/features/account src/features/tickets
 
 
- RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s-a/frontend
+ RUN  v4.1.12 <worktree>
 
 
  Test Files  13 passed (13)

@@ -75,3 +75,6 @@ Nguồn: `git log HEAD --format='%h%x09%an%x09%ae%x09%s'` tại `3ba43d4cfc82eae
 | A-16 | `f4420a7` | [A-16] Auth caller for Notification REST: post-commit OTP, reset, account-exists, Staff resend, drain (#158) |
 | A-16 | `b517943` | [A-16] User security, shared validation and compliance audits (#158) (#167) |
 | A-16 | `ee48d33` | [A-16] Void the email verification code after 5 wrong attempts (#140) (#163) |
+
+**Giới hạn của bộ lọc (kiểm tra 2026-12-18):** tới `3ba43d4`, `git log` có 107 commit của tác giả `Than` hoặc `thandan1241`; bảng trên có 71 dòng, nên **36 commit không có khóa A-xx trong subject không được liệt kê** (ví dụ thiết kế hệ thống chung, các commit S-03, S-05, S-07, `feat(auth)` và `fix(auth)` không mang khóa). Với tab 11 cần tổng hợp thêm theo PR đã merge trên GitHub, không chỉ theo commit. Bảng này không thay thế tổng hợp đó.
+

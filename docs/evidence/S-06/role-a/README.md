@@ -12,3 +12,6 @@
 
 Đã đọc router, client API liên quan, mã feature và Git log; so sánh tĩnh các phạm vi nêu trong bảng kiến trúc. Đã cài dependency frontend bằng `npm ci --ignore-scripts --no-audit --no-fund` và xóa thư mục dependency mới tạo sau khi chạy. Không chạy toàn bộ test frontend, backend, trình duyệt hoặc dịch vụ thật; không kiểm chứng mọi nhận định khác trong tài liệu kiến trúc. Git metadata không xác thực độc lập danh tính GitHub hoặc gán issue cho subject không có khóa.
 - [Danh sách đầu ra #48](final-deliverables-checklist.md): đối chiếu với owner và trạng thái, không phải nghiệm thu.
+
+**Phần Role A còn lại cho #48 (chưa làm):** viết `frontend/src/features/cinema/README.md` (module do Role A sở hữu theo `docs/roles.md`, hiện chưa có README) và cập nhật toàn bộ `docs/frontend-architecture.md` (mới chỉ thêm ghi chú đầu tài liệu); tổng hợp đóng góp theo PR cho tab 11 (xem giới hạn 36 commit trong [contribution-summary.md](contribution-summary.md)). `features/auth/README.md` chưa ghi hai import chéo sang `admin` (`profileSchema` ở `AuthPages.jsx:9`, `setAdminAccessToken` ở `AuthProvider.jsx:3`).
+
