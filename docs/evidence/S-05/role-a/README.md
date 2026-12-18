@@ -6,6 +6,7 @@ Local evidence for Auth, User and Cinema RBAC at `3ba43d4cfc82eae09ca13369a1bc05
 | --- | --- |
 | Auth/User/Cinema security and authorization | [Security matrix](auth-security-matrix.md), [unit log](backend-security-unit.txt), [middleware log](middleware-unit.txt), [PostgreSQL integration log](backend-security-integration.txt) |
 | Coverage | [Coverage and performance results](results.md), [broad coverage retry](coverage-report-retry.txt), [initial failed run](coverage-report.txt), [services/API log](coverage-services-api.txt) |
+| Ma trận nghiệm thu #47 (liên kết) | [Acceptance matrix](acceptance-matrix.md) |
 | Auth component tests | [Test names](frontend-components.md), [passing log](frontend-components.txt) |
 | Cinema list latency | [Results](results.md), [measurement script](measure-latency.mjs), [latency log](latency.txt) |
 | Database setup | [Migrations and seed log](database-setup.txt), [additional B-12 upgrade attempt](b12-seed.txt) |
