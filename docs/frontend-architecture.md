@@ -2,6 +2,15 @@
 
 Phạm vi là mã nguồn tại `92900f6` trên nhánh `feat/A-12-frontend-architecture`. Bảng và sơ đồ dưới đây dùng đường dẫn theo gốc repository. Các nhận định về trải nghiệm trình duyệt cần kiểm tra riêng được ghi là **chưa xác minh**.
 
+> **Cập nhật 2026-12-17 (S-06, Role A):** tài liệu này là ảnh chụp tại `92900f6` và các số dòng bên dưới đã cũ. Trên `main` `3ba43d4` có các khác biệt chính, đã đối chiếu có số dòng tại [frontend-architecture-check.md](evidence/S-06/role-a/frontend-architecture-check.md):
+> - Auth thêm `/forgot-password`, `/reset-password`; `AuthProvider` khôi phục phiên bằng user ID trong `sessionStorage` rồi refresh (mục "Không có bootstrap refresh khi mount" không còn đúng).
+> - Có `/account/bookings` và `/account/bookings/:referenceCode` (yêu cầu role customer) và `/booking/checkout`; booking có `BookingFlowPage` dùng `useReducer` và lưu một phần state vào `sessionStorage` (mục 4 "chưa có UI tạo booking/thanh toán/`useReducer`" không còn đúng).
+> - Admin: index dùng `DashboardPage`, bookings dùng `AdminBookingsPage`, payments và system chuyển hướng, thêm `/admin/combos`; `AdminPlaceholder` không còn phục vụ các trang đó.
+> - `/booking/demo` và showcase chuyển hướng ngoài chế độ test.
+> - Mục "Đề xuất / chưa triển khai" (Flux Booking) đã được triển khai một phần; bảng khoảng trống mục 7 chưa được cập nhật lại.
+>
+> Các mục khác chưa được rà lại; đối chiếu này là tĩnh, chỉ gồm route, state và module.
+
 ## 1. Entry, module và thành phần dùng chung
 
 `frontend/package.json` khai báo React/React DOM 19, ES Modules, Vite, React Router và TanStack Query. `frontend/vite.config.js:1` cấu hình React, Tailwind, alias `@` và proxy API khi dev. `frontend/index.html:2` khai báo `lang="vi"`, viewport, metadata tĩnh và script module. `frontend/src/main.jsx:9` tạo một `QueryClient` và mount JSX bằng `createRoot` trong `StrictMode`. `frontend/src/app/AppProviders.jsx:5` lồng Query → Auth → Ticket Session; `RouterProvider` là con của chuỗi này.
