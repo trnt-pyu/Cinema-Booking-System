@@ -1,3 +1,4 @@
+Command: npm ci --ignore-scripts --no-audit --no-fund (run in backend/)
 2026-12-16T21:42:27+07:00
 3ba43d4cfc82eae09ca13369a1bc056a3444aef7
 npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.

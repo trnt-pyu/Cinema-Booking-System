@@ -3,7 +3,7 @@ HEAD: 3ba43d4cfc82eae09ca13369a1bc056a3444aef7
 Command: npx vitest run
 
 
- RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s03/backend
+ RUN  v4.1.12 <worktree>
 
 
  Test Files  87 passed (87)

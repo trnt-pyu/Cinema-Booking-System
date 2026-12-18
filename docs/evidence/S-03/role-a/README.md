@@ -1,6 +1,6 @@
 # S-03 – Bằng chứng phần Role A (Auth, Cinema, RBAC)
 
-**Issue:** #45 | **Base:** `main` `4571037` | **Ngày chạy:** 2026-12-04
+**Issue:** #45 | **Base:** `main` `4571037` | **Ngày chạy:** 2026-12-04 (kết quả gốc); chạy lại trên `main` `3ba43d4` ngày 2026-12-16, xem mục 0b; đối chiếu bằng chứng D-10 ở mục 0c
 **Môi trường:** Linux, Node.js, PostgreSQL 17 (Docker, database `cinema_test` tạm thời), chạy local. Chưa chạy trên cloud.
 
 Tài liệu này bổ sung cho [báo cáo S-03 ở mốc #63](../README.md). Báo cáo đó chưa gồm Cinema/Room, RBAC và phạm vi rạp, nay đã có trên `main`.
@@ -69,9 +69,9 @@ Chưa có bằng chứng trình duyệt cho **quên/đặt lại mật khẩu** 
 | Dữ liệu truyền giữa các module | Bước 4 và 6: ghế của phòng (Cinema) sinh `showtime_seats` (Showtime); phim hiển thị theo rạp | Có |
 | Lỗi phân quyền | Bước 1 và bước 7: Manager của rạp khác bị 403, Manager được phân công tạo được suất chiếu | Có |
 | Ràng buộc FK/schema | Bước 8: Room/Cinema đang có suất chiếu không xóa được (409) | Có |
-| Migration và seed | Mục 1 | Có |
+| Migration và seed | Mục 1 (gốc, 11 migration, 2 seed) và mục 0b (`3ba43d4`: 37 migration, 3 seed) | Có |
 | Responsive/layout | Ảnh 360/768/1280 của các trang Auth và Admin tại [A-09](../../A-09/README.md) | Có (ảnh chụp từ trước, chưa chụp lại) |
-| OpenAPI | Endpoint Auth, Cinema, Room, Seat đã có trong `docs/openapi.yaml` (CI kiểm tra cú pháp) | Chưa đối chiếu từng endpoint với code trong đợt này |
+| OpenAPI | Endpoint Auth, Cinema, Room, Seat đã có trong `docs/openapi.yaml` (CI kiểm tra cú pháp) | Chưa đối chiếu từng endpoint với code trong đợt này; chưa có log `openapi:check`, `openapi:inventory` hay `openapi:lint` trong thư mục này. Nguồn đối chiếu hiện có là job `contract-coverage` của workflow `d13-technical.yml` (xem [run 49825949974](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949974) trên `8d57521`) |
 
 ## 3. Giới hạn
 
