@@ -117,4 +117,6 @@ Tên test lấy từ mã nguồn trên nhánh này; kết quả test component �
 - Một fixture duy nhất: script mở booking `E2E-` đầu tiên trong danh sách, không kiểm tra nhiều trạng thái booking khác nhau (ví dụ đã hủy, hoàn tiền chờ xử lý).
 - Lượt responsive ngày 2026-12-16 chưa đo contrast; phép đo bổ sung và giới hạn được ghi ở mục trên. Chưa thử trình đọc màn hình, chưa chạy Lighthouse; không thay thế audit accessibility đầy đủ.
 - Kiểm tra mục tiêu chỉ gồm các phần tử đang hiển thị trong `main` hoặc dialog.
+- `contrast-117.mjs` chỉ quét trong `main` và `[role="dialog"]` (không gồm `header`, `footer`) và chỉ lấy `button, a` cho phần focus, nên bỏ sót `select`, `input`, `[role="combobox"]`; `e2e-117-responsive.mjs` đọc `getComputedStyle` của outline ngay sau Tab nên có thể ghi màu trung gian của transition. Các giới hạn này chưa được sửa trong script.
+- Sau các lượt đo, hai liên kết ở trang chi tiết (quay lại và "Tra cứu vé bảo mật") được thêm lớp `focus-visible:outline-*` để có khung focus đo được thay cho outline `auto` của Chrome; thay đổi chỉ là lớp CSS, các lượt đo trình duyệt chưa chạy lại sau thay đổi này.
 - Nguồn đối chiếu thêm trên CI: job B11 live-backend đo Booking History và Booking Detail ở 360, 768 và 1280px nhưng không thay thế dialog hủy và các kiểm tra riêng của script này.
