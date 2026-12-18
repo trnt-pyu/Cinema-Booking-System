@@ -1,0 +1,13 @@
+# D10 QA-only overlay on root + reviewed D13 local bootstrap.
+# Use only through e2e/scripts/run-qa.mjs, with a unique project and empty env file.
+services:
+  payment-service:
+    ports: !reset []
+  backend:
+    environment:
+      CINENOVA_HIDE_FOUNDATION_FIXTURE: '1'
+  bootstrap:
+    environment:
+      D13_DEMO_SEED: '1'
+  mailpit:
+    image: axllent/mailpit:v1.34.0
