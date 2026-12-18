@@ -29,7 +29,7 @@ Bảng này liên kết, không tự nhận kết quả của owner khác. Cột
 | Guest mua vé, vé đã xác minh, thanh toán thất bại, cô lập cùng email | C / D | `booking.spec.js`, `D10-E2E-04` | Có test; Role A không chạy lại |
 | Tìm phim, rạp, ngày, suất; giá và sơ đồ ghế | A / B | `D10-E2E-01`, `D10-F05`, `D10-F06`; S-03 mục 0c | Có test |
 | Chọn và giữ ghế, hết hạn giữ ghế, nhả ghế, không bán trùng | C | `booking.hold-check.mjs`, `booking.seats-check.mjs`, `booking.constraints-check.mjs`, `showtime.concurrency-check.mjs` | Có trong `test:integration`; Role A chạy mục trên chỉ một phần (history, cancellation, IDOR) |
-| Combo, thông tin liên hệ, tự điền từ hồ sơ | C / A | `D10-E2E-03` (hồ sơ và checkout); `customer.spec.js` `D10-E2E-02` | Có test |
+| Combo, thông tin liên hệ, tự điền từ hồ sơ | C / A | Tự điền thông tin liên hệ: `buy()` trong `e2e/fixtures/business.js` kiểm tra tên và số điện thoại hiển thị với Customer, dùng ở `D10-E2E-03`; hồ sơ: `D10-E2E-02`; tạo combo: `D10-E2E-01` | Chọn combo ở bước checkout chưa được Role A xác minh trong test nào |
 | Payment success và failed, replay callback, mất phản hồi | C / D | `payment.process-check.mjs`, `payment.confirmation-check.mjs`, `d09-replay-check.mjs`; `D10-E2E-04` (failed) | Có test; owner C/D xác nhận |
 | Phát hành vé và QR, email vé | C / D | `ticket.issuance-check.mjs`, `ticket.db-check.mjs`; `D10-E2E-03/04` | Có test; email thực tế chưa được Role A xác minh |
 | Lịch sử Customer, tra cứu vé Guest | A / D | Mục trên của file này: `booking.history-check.mjs` 25 PG test, `ticket.lookup-check.mjs`, component tests | Role A đã chạy lại trên `8d57521` |
