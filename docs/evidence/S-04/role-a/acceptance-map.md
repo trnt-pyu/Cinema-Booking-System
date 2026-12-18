@@ -18,3 +18,25 @@ This maps the Role A work items and criteria described in the request, not a ver
 Earlier evidence, not rerun here: [A-16 browser](../../A-16/browser/README.md) includes real-API customer history, cancellation, session recovery and IDOR with its stated limitations; [A-11 account](../../A-11/account/README.md) used intercepted booking data; [A-11 session recovery](../../A-11/session-recovery/README.md) documents its prior browser run. The requested `docs/evidence/A-11/responsive` path does not exist in this checkout; the account evidence includes a 360px screenshot.
 
 **Not Role A:** checkout, holds, the payment simulator, ticket issuance, and email. Evidence and acceptance for these must come from their respective owners, even where the selected suites exercise related code.
+
+## Ma trận nghiệm thu toàn #46 (bổ sung 2026-12-18, theo review Role D)
+
+Bảng này liên kết, không tự nhận kết quả của owner khác. Cột "Role A" ghi bằng chứng mình đã chạy ở mục trên. Các run sau merge, SHA `8d57521`, đều `success`: [CI 49825949988](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949988), [D13 49825949974](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949974), [E2E Foundation 49825951125](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125). Tên test E2E lấy từ mã nguồn trong `e2e/tests/` (tiêu đề test); mình không đọc lại log từng ca của run đó. Các integration test PostgreSQL dưới đây nằm trong script `npm run test:integration`, chạy bởi job "PostgreSQL integration tests" của CI; kết quả từng ca không được chép lại ở đây.
+
+| Hạng mục của #46 | Owner | Bằng chứng có sẵn | Trạng thái xác minh |
+| --- | --- | --- | --- |
+| Customer mua vé qua UI, thanh toán, vé, lịch sử | C / D | `e2e/tests/integrated/booking.spec.js`, `D10-E2E-03` (E2E post-merge) | Có test; Role A không chạy lại |
+| Guest mua vé, vé đã xác minh, thanh toán thất bại, cô lập cùng email | C / D | `booking.spec.js`, `D10-E2E-04` | Có test; Role A không chạy lại |
+| Tìm phim, rạp, ngày, suất; giá và sơ đồ ghế | A / B | `D10-E2E-01`, `D10-F05`, `D10-F06`; S-03 mục 0c | Có test |
+| Chọn và giữ ghế, hết hạn giữ ghế, nhả ghế, không bán trùng | C | `booking.hold-check.mjs`, `booking.seats-check.mjs`, `booking.constraints-check.mjs`, `showtime.concurrency-check.mjs` | Có trong `test:integration`; Role A chạy mục trên chỉ một phần (history, cancellation, IDOR) |
+| Combo, thông tin liên hệ, tự điền từ hồ sơ | C / A | `D10-E2E-03` (hồ sơ và checkout); `customer.spec.js` `D10-E2E-02` | Có test |
+| Payment success và failed, replay callback, mất phản hồi | C / D | `payment.process-check.mjs`, `payment.confirmation-check.mjs`, `d09-replay-check.mjs`; `D10-E2E-04` (failed) | Có test; owner C/D xác nhận |
+| Phát hành vé và QR, email vé | C / D | `ticket.issuance-check.mjs`, `ticket.db-check.mjs`; `D10-E2E-03/04` | Có test; email thực tế chưa được Role A xác minh |
+| Lịch sử Customer, tra cứu vé Guest | A / D | Mục trên của file này: `booking.history-check.mjs` 25 PG test, `ticket.lookup-check.mjs`, component tests | Role A đã chạy lại trên `8d57521` |
+| Hủy Customer và Guest, hoàn tiền idempotent, email hủy | C / A | `booking.cancellation-check.mjs`, `cancellation.intent-check.mjs`; A-11 [integration-rerun](../../A-11/integration-rerun/README.md) (nằm trên nhánh #179, chưa merge) | Role A chạy trên UI hiện tại ở nhánh #179; email hủy chưa xác minh bởi Role A |
+| Tranh chấp hủy và check-in, đối soát hoàn tiền | C / D | `ticket.checkin-check.mjs`, `D10-E2E-05` (Manager và Staff, báo cáo sau hoàn tiền) | Có test; Role A không chạy lại |
+| IDOR, phạm vi rạp, xác thực dịch vụ | A / D | `s05.idor-check.mjs`, `a07.scope-check.mjs`; [S-05 evidence](../../S-05/role-a/README.md) | Role A đã chạy (S-05) |
+| Liên kết từ chi tiết booking sang vé | A | Commit `4549d2b` trên nhánh #179: link "Tra cứu vé bảo mật" tới `/tickets`, không đưa dữ liệu vào URL | Chờ merge #179 |
+| Ảnh và video minh chứng, tab 06/07/08, docs/testing | cả nhóm | Chưa có | Chưa làm, cần owner C và D |
+
+**Chưa xác minh bởi Role A:** email xác nhận và email hủy thực tế, hết hạn giữ ghế theo thời gian thật, cấu hình proxy trên môi trường triển khai, và việc cả nhóm xác nhận đóng #46.
