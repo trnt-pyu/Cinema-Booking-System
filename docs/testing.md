@@ -318,6 +318,23 @@ Các file log, ảnh chụp và kết quả test nằm trong `docs/evidence/S-03
 
 **Phần chưa hoàn thiện:** Booking/Payment integration và các chức năng Ticket/Check-in (thuộc S-04), nghiệm thu OpenAPI từng endpoint, kiểm thử trên cloud.
 
+**Cập nhật Role A (2026-12-18, `main` `8d57521`) — bảng công việc và tiêu chí của #45.** Đây là liên kết bằng chứng, không phải nghiệm thu; #45 vẫn mở. Run sau merge cùng SHA `8d57521`, đều `success`: [CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949988), [D13](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949974), [E2E](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125). Bằng chứng local của Role A ở mốc cũ `3ba43d4` (đã gộp `main` vào nhánh PR #182): [docs/evidence/S-03/role-a/README.md](evidence/S-03/role-a/README.md), mục 0b và 0c.
+
+| Công việc / tiêu chí #45 | Bằng chứng | Ghi chú |
+| --- | --- | --- |
+| Register/Login | `auth.db-check.mjs` (PG), E2E `D10-F09` | Đăng ký trả 202, OTP qua email sandbox |
+| JWT middleware, protected routes | `s03.core-flow-check.mjs` bước 1 (PG), `D10-F08` | 401 không token, 403 sai role |
+| Admin tạo Cinema/Room/Seat | `s03.core-flow-check.mjs`, `cinema.db-check.mjs`, E2E `D10-E2E-01` | |
+| Admin tạo Movie, Showtime/Price | `s03.core-flow-check.mjs` bước 3 đến 5, `D10-E2E-01` | Suất chiếu sinh đủ `showtime_seats` |
+| Guest xem phim và suất chiếu | `s03.core-flow-check.mjs` bước 6, `D10-F05`, `D10-F06`, `D10-E2E-01` | |
+| Dữ liệu giữa module, FK/schema | `s03.core-flow-check.mjs` bước 4 và 8 | Xóa Room/Cinema đang có suất trả 409 |
+| Lỗi phân quyền theo rạp | `a07.rbac-check.mjs`, `a07.scope-check.mjs`, `D10-E2E-05` | |
+| Migration và seed | local `3ba43d4`: 37 migration, 3 seed, trên DB trống; job CI "PostgreSQL integration tests" | Chưa chạy riêng trên `8d57521` |
+| OpenAPI từng endpoint | job `contract-coverage` (D13) và job OpenAPI trong CI | Kiểm tra tĩnh và hợp đồng; Role A chưa đối chiếu thủ công từng endpoint |
+| Responsive/layout | ảnh A-09 (trước #178), B-11 Lighthouse và QA trình duyệt trong CI | Role A chưa chụp lại Auth và Admin sau #178 |
+| Reset password qua email thực | `auth.reset-check.mjs` (PG, notification giả lập) | **Chưa** có bằng chứng trình duyệt hay email thực; D10 không có luồng này |
+| Ghi bug thành Issues, tab 00 và 08, xác nhận A/B/D | chưa làm | Cần chủ sở hữu từng phần |
+
 S-03 chỉ được đánh dấu Done khi toàn bộ Acceptance Criteria trong Issue #45 được nghiệm thu.
 
 ---
