@@ -107,7 +107,14 @@ export function BookingDetailPage() {
         </Dialog>
         <section aria-labelledby="account-eticket" className="space-y-2">
           <h2 id="account-eticket" className="text-xl font-semibold">Vé điện tử</h2>
-          <p className="text-sm text-slate-600">Chưa khả dụng</p>
+          {data.status === 'confirmed' && data.cancelledTickets === 0 && !cancellationInProgress ? (
+            <p className="text-sm text-slate-600">
+              Vé và mã QR chỉ hiển thị sau khi xác minh bằng mã đặt vé, email và mã xác minh gửi tới email.{' '}
+              <Link to="/tickets" className="inline-flex min-h-6 items-center font-medium text-blue-700 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Tra cứu vé bảo mật</Link>
+            </p>
+          ) : (
+            <p className="text-sm text-slate-600">Chưa khả dụng</p>
+          )}
         </section>
       </>
     );
@@ -116,7 +123,7 @@ export function BookingDetailPage() {
   return (
     <section className="min-w-0 space-y-6 py-8">
       <Link to={{ pathname: '/account/bookings', search: state?.listSearch }}
-        className="text-sm font-medium text-blue-700 underline">Quay lại lịch sử đặt vé</Link>
+        className="inline-flex min-h-6 items-center text-sm font-medium text-blue-700 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Quay lại lịch sử đặt vé</Link>
       <h1 className="text-3xl font-bold text-slate-900">Chi tiết đặt vé</h1>
       {renderDetail()}
     </section>

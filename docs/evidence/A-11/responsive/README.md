@@ -1,0 +1,122 @@
+# Evidence responsive issue #117
+
+**Chạy lại ngày 2026-12-16 trên mã hiện tại (đã gồm PR #178, S-08): 60/60 phép đo đạt, 20 phép đo mỗi viewport.** Log `e2e-117-responsive-log.json` và 9 ảnh PNG trong thư mục này đều là kết quả của lần chạy này; không còn số liệu hay ảnh nào lấy từ trước #178.
+
+**Môi trường:** cây mã là nhánh `fix/A-11-back-link-evidence-117` ở commit `97f3de1` (đã chứa `main` `3ba43d4` và sửa liên kết quay lại 24px). Stack tạm trên Linux: PostgreSQL 17 trong Docker (DB mới, đã chạy migration), Core Express `localhost:3010`, Payment Service `localhost:3011`, Vite dev server `localhost:5173` (proxy `/api` và `/api/v1/payments`), Chrome headless qua Playwright. Dữ liệu tổng hợp: một Customer `e2e.customer@example.test` và một booking mã `E2E-` được tạo bằng `docs/evidence/A-16/browser/seed-e2e.mjs` và `seed-booking.mjs`; khóa dịch vụ và secret sinh tạm, không lưu vào repo. Mỗi viewport dùng context mới, timezone trình duyệt UTC. Sau khi chạy, mọi tiến trình và container tạm đã được dừng và xóa. Không xác nhận commit của từng service riêng lẻ ngoài commit của cây mã nói trên.
+
+**Cách chạy lại:** seed như trên, khởi động Core, Payment và Vite, rồi `OUT=<thư mục> R117_BASE=http://localhost:5173 node e2e-117-responsive.mjs` (cần gói `playwright`; mặc định `R117_BASE`, `R117_EMAIL`, `R117_PASSWORD` là `http://localhost:5173`, `e2e.customer@example.test` và mật khẩu synthetic của fixture). Chạy lặp nhiều lần liên tiếp có thể gặp 429 ở đăng nhập do hạn mức của Core (15 phút); khi đó khởi động lại Core local rồi chạy lại.
+
+## Thay đổi của script so với lần trước
+
+Các giới hạn đã ghi ở lần trước nay đã được xử lý trong cùng lần chạy lại để log khớp với script:
+- Địa chỉ trang và tài khoản đọc từ biến môi trường (`R117_BASE`, `R117_EMAIL`, `R117_PASSWORD`), không còn gán cứng.
+- Phép đo `detail: Intl VND` so với `totalAmountVnd` lấy từ phản hồi API chi tiết booking, không còn giả định 90.000 VND.
+- Phép đo kích thước mục tiêu gồm cả `select`, `[role="button"]` và `[role="combobox"]` ngoài `a`, `button`, `input`. Lưu ý: số mục tiêu đo được là 3 (History), 2 (Detail), 3 (dialog) mỗi viewport; script không xác nhận rằng trang có `select`, chỉ bảo đảm nếu có thì được đo.
+- Script kiểm tra số phép đo mỗi viewport phải đúng bằng `EXPECTED_CHECKS_PER_VIEWPORT = 20`; thiếu hoặc thừa sẽ thêm một phép đo thất bại `execution: check count`.
+- Bàn phím: thêm Shift+Tab quay lại phần tử trước, kích hoạt nút "Hủy đặt vé" bằng Enter để mở dialog, và kiểm tra phần tử đang focus không nằm dưới header dính.
+- Trước khi chụp ảnh Detail, script cuộn về đầu trang nên header dính không còn che nội dung (xem `117-detail-360.png`).
+- Script vẫn không bấm "Xác nhận hủy" và chặn mọi `POST .../cancel`; phép đo `safety: no POST /cancel` đạt ở cả ba viewport.
+
+## Kết quả (360×740, 768×1024, 1280×800)
+
+| Kiểm tra | 360 | 768 | 1280 |
+|---|---|---|---|
+| History: không tràn ngang | PASS | PASS | PASS |
+| History: title và h1 | PASS | PASS | PASS |
+| History: target ≥ 24×24 px | PASS | PASS | PASS |
+| Detail: không tràn ngang | PASS | PASS | PASS |
+| Detail: title và h1 | PASS | PASS | PASS |
+| Detail: target ≥ 24×24 px | PASS | PASS | PASS |
+| Detail: Intl VND, so với số tiền API | PASS | PASS | PASS |
+| Detail: giờ theo API, Asia/Ho_Chi_Minh | PASS | PASS | PASS |
+| Tab tới nút Hủy đặt vé | PASS | PASS | PASS |
+| Focus nhìn thấy theo computed style | PASS | PASS | PASS |
+| Focus không bị header dính che | PASS | PASS | PASS |
+| Shift+Tab quay lại phần tử trước | PASS | PASS | PASS |
+| Enter mở dialog hủy | PASS | PASS | PASS |
+| Dialog: không tràn ngang | PASS | PASS | PASS |
+| Dialog: target ≥ 24×24 px | PASS | PASS | PASS |
+| Dialog nằm trong viewport, nút hiển thị | PASS | PASS | PASS |
+| Dialog có tên truy cập | PASS | PASS | PASS |
+| Focus trong dialog và Tab xoay vòng | PASS | PASS | PASS |
+| Escape đóng dialog và trả focus | PASS | PASS | PASS |
+| Không có POST /cancel | PASS | PASS | PASS |
+
+Tiêu đề trang đo được là "CineNova – Đặt vé xem phim" và h1 History là "Vé của tôi", khớp giao diện sau #178.
+
+## Ảnh full-page
+
+`117-history-{360,768,1280}.png`, `117-detail-{360,768,1280}.png`, `117-cancel-dialog-{360,768,1280}.png`. Ảnh được chụp lại trong lần chạy này; đã xem `117-detail-360.png`: hiện header và footer CineNova, không bị header che nội dung, số tiền "90.000 ₫" và giờ "20:45 · 19/12/2026".
+
+## Lịch sử
+
+Lần đạt 51/51 ngày 2026-12-13 chạy trước #178 (khi liên kết quay lại đo được 143,16 × 19 px, thấp hơn 24px, rồi đã sửa bằng `inline-flex min-h-6 items-center` kèm test `BookingPages.test.jsx`). Kết quả đó không còn được dùng làm nghiệm thu.
+
+## Contrast và accessibility (2026-12-17)
+
+Chạy `contrast-117.mjs` trên cùng cây mã, với PostgreSQL 17, Core `3020`, Payment `3021`, Vite `5174` và Chrome headless; dữ liệu và khóa tổng hợp, Playwright cài ngoài repo. Đăng nhập và mở booking `E2E-` như lượt responsive; không bấm «Xác nhận hủy», mọi `POST /cancel` đều bị chặn, số lần chặn là **0** ở mỗi viewport. Log chi tiết: [contrast-117-log.json](contrast-117-log.json). Cách chạy: `R117_PLAYWRIGHT_DIR=<thư mục chứa playwright> R117_BASE=http://localhost:5174 node docs/evidence/A-11/responsive/contrast-117.mjs` (có thể đặt `OUT`, `R117_EMAIL`, `R117_PASSWORD`).
+
+Bảng đếm node văn bản trong `main` hoặc dialog; cột focus đếm các phần tử đi tới bằng Tab trong phạm vi tương ứng. Ngưỡng AA là 4,5:1, hoặc 3:1 cho chữ lớn; outline so với nền kế bên dùng ngưỡng 3:1. Dấu — nghĩa là không có thất bại đo được (nếu có, log ghi selector, chữ và tỷ lệ).
+
+| Viewport | Trang | Văn bản đo được / tổng | Focus đo được / tổng | Thất bại (selector / chữ / tỷ lệ) | Không đo được (chữ / focus) |
+|---|---|---:|---:|---|---:|
+| 360×740 | History | 25/25 | 2/3 | — | 0 / 1 |
+| 360×740 | Detail | 26/26 | 1/2 | — | 0 / 1 |
+| 360×740 | Dialog | 4/4 | 3/3 | — | 0 / 0 |
+| 768×1024 | History | 25/25 | 2/3 | — | 0 / 1 |
+| 768×1024 | Detail | 26/26 | 1/2 | — | 0 / 1 |
+| 768×1024 | Dialog | 4/4 | 3/3 | — | 0 / 0 |
+| 1280×800 | History | 25/25 | 2/3 | — | 0 / 1 |
+| 1280×800 | Detail | 26/26 | 1/2 | — | 0 / 1 |
+| 1280×800 | Dialog | 4/4 | 3/3 | — | 0 / 0 |
+
+Outline `auto` do Chrome vẽ ở select History và liên kết quay lại Detail được ghi là không đo được; các outline còn lại đạt từ 4,771:1 đến 10,357:1. Nền được ghép qua các tổ tiên đến màu đục; ảnh/gradient, opacity nhóm, filter hoặc blend không được suy đoán. Màu CSS hiện đại được Chrome chuyển sang sRGB; phép đo focus dùng nền của phần tử cha, không lấy mẫu pixel xung quanh. Đây là phép đo tự động có giới hạn, không thay thế kiểm tra trực quan focus.
+
+Mỗi trạng thái có `html lang="vi"`, một `h1`, và một `img` có thuộc tính `alt`. Không có nút/liên kết **được đưa vào cây accessibility** nào thiếu tên. Các phần tử bị ẩn khỏi cây đó được ghi riêng là không xác định tên: 9 ở History/Detail tại 360 và 768, 4 tại 1280, và 20 khi dialog mở (bao gồm trang phía sau); không tính chúng là đạt. Chưa thử trình đọc màn hình hay Lighthouse, và kết quả này không chứng minh tuân thủ WCAG đầy đủ.
+
+## Đối chiếu tiêu chí #117 với bằng chứng khác (2026-12-17)
+
+Mục này trả lời review Role D trên `2c30544`. **Cây mã:** `git diff 97f3de1 2c30544 -- frontend backend` rỗng, nên lượt đo responsive và contrast áp dụng cho cùng mã nguồn ở `2c30544`; so với `main` `8d57521` (đã có #99), `frontend/` và `backend/` chỉ khác ở `BookingDetailPage.jsx` và `BookingPages.test.jsx` của chính PR này, còn #99 không đổi mã frontend hay backend.
+
+| Tiêu chí #117 | Bằng chứng | Chạy trên mã nào | Ghi chú |
+| --- | --- | --- | --- |
+| Lịch sử và chi tiết đúng chủ sở hữu, Customer khác nhận 404 | [A-16 browser](../../A-16/browser/README.md) lượt 3: IDOR 7 kiểm tra (HTTP thật), `117-other-customer-404-1280.png`; PostgreSQL `booking.history-check.mjs` | `ec6c149` và các commit A-16 trên trình duyệt; test PostgreSQL chạy lại trên `8d57521` | Đã merge qua #158/#170. Chưa chạy lại trình duyệt trên giao diện CineNova sau #178. |
+| Hủy thành công, 200 sau khi Payment hoàn tiền thật | A-16 lượt 2: `117-cancel-success-1280.png`, `117-detail-refunded-1280.png`; tải lại vẫn "Đã hủy" và "Đã hoàn tiền" | như trên | Trước #178. |
+| `refund_pending` (202), tải lại khi đang chờ | A-16 lượt 3: `117-refund-pending-202-1280.png`, `117-detail-during-pending-1280.png`, `117-detail-after-recovery-1280.png`; sau đó DTO có `cancellation.status` | như trên | Gián đoạn do proxy cắt trước khi tới Payment. Kiểu "Payment đã hoàn tiền nhưng response mất" chỉ có test PostgreSQL (`booking.cancellation-check.mjs`, Role C), chưa chạy trong trình duyệt. |
+| Lỗi 503 của Core, bấm đúp xác nhận chỉ gửi 1 request, hộp thoại giữ mở | A-16 lượt 1 ([e2e-117-log.json](../../A-16/browser/e2e-117-log.json)) | `ec6c149` | Trình duyệt thật, API thật. |
+| Phục hồi phiên sau khi tải lại, phiên bị thu hồi hoặc hết hạn | [A-11 session-recovery](../session-recovery/README.md), [A-16 lượt 2 (#111)](../../A-16/browser/README.md), `auth.restore.test.jsx` | như trên | Cờ `Secure` cần Role D xác nhận trên HTTPS staging. |
+| Responsive 360/768/1280, mục tiêu nhấn 24 px, bàn phím | mục đầu của README này: 60/60 | `97f3de1`, UI CineNova sau #178 | Không bấm "Xác nhận hủy". |
+| Contrast và accessibility | mục "Contrast và accessibility" ở trên | như trên | Chỉ Chrome headless, không phải audit WCAG đầy đủ. |
+
+**Cập nhật 2026-12-17 (review Role D trên `0278afa`):** các luồng hủy 200, 202 `refund_pending` kèm tải lại, 503, double-click đúng một POST, IDOR 404 và khôi phục phiên đã được chạy lại trên giao diện hiện tại (sau #178, kèm liên kết "Tra cứu vé bảo mật") ở SHA `4549d2b`: xem [integration-rerun](../integration-rerun/README.md), gồm cả các lần lỗi và chạy lại. Các dòng "trước #178" ở bảng trên là bằng chứng lịch sử; ưu tiên bảng của integration-rerun.
+
+**Chưa có và vì sao giữ #117 mở:** chưa kiểm tra cờ `Secure` trên HTTPS thật (Role D xác nhận trên staging); kiểu "Payment đã hoàn tiền nhưng response mất" chỉ có test PostgreSQL, chưa chạy trong trình duyệt; chưa có chấp nhận của chủ repo.
+
+## Bảng nghiệm thu #117 theo nhóm (2026-12-17, review Role D)
+
+Tên test lấy từ mã nguồn trên nhánh này; kết quả test component ở `4549d2b`: account và tickets 87/87 (6 file), lint sạch. Run sau merge `8d57521`: [E2E 49825951125](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125), nhưng mình không đọc lại log từng ca. Đây là đối chiếu, không phải nghiệm thu; #117 vẫn mở.
+
+| Nhóm | Bằng chứng | Trạng thái |
+| --- | --- | --- |
+| Profile, tự điền checkout | `ProfilePage.test.jsx` "validates contact data and sends no privileged attributes"; `D10-E2E-02` (profile) và `D10-E2E-03` (thông tin liên hệ hiển thị khi mua) | Có test; mình chưa chạy `D10` |
+| Refresh rotation, phục hồi phiên | `auth.restore.test.jsx` (5 test: khôi phục đúng một lần, đăng nhập mới thắng, hủy khi đăng xuất, xóa ID); `D10-F09` (xoay vòng cookie), `D10-E2E-02`; browser A-16 và [integration-rerun](../integration-rerun/README.md) (khôi phục phiên 3/3) | Có |
+| History: dữ liệu, phân trang, bộ lọc, loading, lỗi, thử lại, rỗng | `BookingPages.test.jsx` "renders one card and one detail link per booking…", "uses API pagination…", "resets the page on filter changes…", "shows loading, generic error and retry…", "keeps HTML strings inert…" | Có (component, API giả lập); History với dữ liệu thật qua A-16 và integration-rerun |
+| Detail: đúng chủ sở hữu, 400/403/404 | "treats a malformed booking code (HTTP 400) like a missing booking", "can retry a detail request after a server error"; IDOR 7/7 và 404 trên UI 2/2 trong integration-rerun; PostgreSQL `booking.history-check.mjs` | Có |
+| Vé và QR hợp lệ, không lộ credential | "renders detail without ticket credentials or QR…" (khẳng định không có `qrDataUrl` hay token trong DOM); liên kết "Tra cứu vé bảo mật" tới `/tickets` cho booking đã xác nhận, ẩn cho booking pending; luồng OTP/QR ở `ticket.ui.test.jsx` và `D10-E2E-04` | Có; chưa có test điều hướng từ Profile hoặc History sang vé |
+| Hủy 200, 202, 503, tải lại, trạng thái server | "confirms a 200 cancellation…", "reports a 202 as pending…", "prevents duplicate submission…", "sends one cancellation request for two confirm clicks…", "does not claim success for an unexpected successful response"; integration-rerun: 503 10/10, 200 9/9, 202 và phục hồi 14/14 | Có |
+| 401 | `BookingPages.test.jsx` "offers a login link that returns to %s after a 401" (cho Detail và danh sách trang 2); lỗi 401 khi hủy: "Vui lòng đăng nhập lại để hủy đặt vé." | Có (component) |
+| Responsive, focus, contrast, nhãn truy cập | mục đầu README (60/60) và mục "Contrast và accessibility" ở trên | Có, trong giới hạn Chrome headless; 6 outline `auto` của Chrome chưa đo được, cần xác minh bằng mắt hoặc công cụ khác |
+| Outline `auto` chưa đo được (Role D hỏi) | Cách xác minh trực quan: mở Booking History và Detail ở 360/768/1280, nhấn Tab tới select lọc và liên kết quay lại, kiểm tra có khung focus nhìn thấy. Mình chưa làm bước này ngoài script | Chưa làm bằng mắt |
+
+**Chưa có:** liên kết điều hướng từ Profile và History sang tra cứu vé (Role D đã yêu cầu regression điều hướng; mới có liên kết ở Detail); cập nhật `docs/testing.md` và các tab bàn giao #117 trên Google Docs (việc của cả nhóm); mô tả PR sẽ được cập nhật khi push.
+
+## Giới hạn
+
+- Chỉ Chrome headless giả lập viewport; không phải thiết bị thật, không có Firefox hay Safari.
+- HTTP localhost, không có HTTPS thật.
+- Một fixture duy nhất: script mở booking `E2E-` đầu tiên trong danh sách, không kiểm tra nhiều trạng thái booking khác nhau (ví dụ đã hủy, hoàn tiền chờ xử lý).
+- Lượt responsive ngày 2026-12-16 chưa đo contrast; phép đo bổ sung và giới hạn được ghi ở mục trên. Chưa thử trình đọc màn hình, chưa chạy Lighthouse; không thay thế audit accessibility đầy đủ.
+- Kiểm tra mục tiêu chỉ gồm các phần tử đang hiển thị trong `main` hoặc dialog.
+- `contrast-117.mjs` chỉ quét trong `main` và `[role="dialog"]` (không gồm `header`, `footer`) và chỉ lấy `button, a` cho phần focus, nên bỏ sót `select`, `input`, `[role="combobox"]`; `e2e-117-responsive.mjs` đọc `getComputedStyle` của outline ngay sau Tab nên có thể ghi màu trung gian của transition. Các giới hạn này chưa được sửa trong script.
+- Sau các lượt đo, hai liên kết ở trang chi tiết (quay lại và "Tra cứu vé bảo mật") được thêm lớp `focus-visible:outline-*` để có khung focus đo được thay cho outline `auto` của Chrome; thay đổi chỉ là lớp CSS, các lượt đo trình duyệt chưa chạy lại sau thay đổi này.
+- Nguồn đối chiếu thêm trên CI: job B11 live-backend đo Booking History và Booking Detail ở 360, 768 và 1280px nhưng không thay thế dialog hủy và các kiểm tra riêng của script này.

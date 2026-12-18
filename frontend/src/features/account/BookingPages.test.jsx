@@ -176,6 +176,21 @@ it('shows loading, generic error and retry without changing browser storage on l
   }
 });
 
+it('gives the detail back link a minimum 24px target height', async () => {
+  setup(detailPath, vi.fn().mockResolvedValue(detail()));
+  const link = await screen.findByRole('link', { name: 'Quay lại lịch sử đặt vé' });
+  // jsdom has no layout, so check the classes that establish the target height.
+  for (const className of ['inline-flex', 'items-center', 'min-h-6']) expect(link.classList.contains(className)).toBe(true);
+});
+
+it('keeps the e-ticket section unavailable and unlinked for a pending booking', async () => {
+  setup(detailPath, vi.fn().mockResolvedValue(detail({ ...booking, status: 'pending', bookingId: 'booking-id', holdExpiresAt: date })));
+  await screen.findByRole('heading', { name: 'ABC123' });
+  const ticket = screen.getByRole('region', { name: 'Vé điện tử' });
+  expect(within(ticket).getByText('Chưa khả dụng')).toBeTruthy();
+  expect(within(ticket).queryByRole('link')).toBeNull();
+});
+
 it('renders detail without ticket credentials or QR and offers cancellation when eligible', async () => {
   const { container } = setup(detailPath, vi.fn().mockResolvedValue(detail({
     ...booking, bookingId: 'booking-id', tickets: { byStatus: { used: 0, cancelled: 0 } }, movieTitle: 'Phim A', holdExpiresAt: date, seats: ['A1'], qrDataUrl: 'secret-qr', ticketToken: 'secret-token',
@@ -186,7 +201,9 @@ it('renders detail without ticket credentials or QR and offers cancellation when
   expect(screen.getByText(formatVnd(155000))).toBeTruthy();
   expect(screen.queryByText('Giữ chỗ đến')).toBeNull();
   const ticket = screen.getByRole('region', { name: 'Vé điện tử' });
-  expect(within(ticket).getByText('Chưa khả dụng')).toBeTruthy();
+  expect(within(ticket).queryByText('Chưa khả dụng')).toBeNull();
+  const lookup = within(ticket).getByRole('link', { name: 'Tra cứu vé bảo mật' });
+  expect(lookup.getAttribute('href')).toBe('/tickets');
   expect(container.querySelector('img, svg, canvas')).toBeNull();
   expect(container.textContent).not.toMatch(/secret-qr|secret-token/);
   expect(screen.getByRole('button', { name: 'Hủy đặt vé' })).toBeTruthy();

@@ -1,0 +1,5 @@
+{
+  "completed": false,
+  "error": "locator.waitFor: Timeout 30000ms exceeded waiting for Hủy đặt vé",
+  "log": "e2e-117-attempt-2.txt"
+}
