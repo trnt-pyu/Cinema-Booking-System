@@ -92,6 +92,24 @@ Mục này trả lời review Role D trên `2c30544`. **Cây mã:** `git diff 97
 
 **Chưa có và vì sao giữ #117 mở:** chưa kiểm tra cờ `Secure` trên HTTPS thật (Role D xác nhận trên staging); kiểu "Payment đã hoàn tiền nhưng response mất" chỉ có test PostgreSQL, chưa chạy trong trình duyệt; chưa có chấp nhận của chủ repo.
 
+## Bảng nghiệm thu #117 theo nhóm (2026-12-17, review Role D)
+
+Tên test lấy từ mã nguồn trên nhánh này; kết quả test component ở `4549d2b`: account và tickets 87/87 (6 file), lint sạch. Run sau merge `8d57521`: [E2E 49825951125](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125), nhưng mình không đọc lại log từng ca. Đây là đối chiếu, không phải nghiệm thu; #117 vẫn mở.
+
+| Nhóm | Bằng chứng | Trạng thái |
+| --- | --- | --- |
+| Profile, tự điền checkout | `ProfilePage.test.jsx` "validates contact data and sends no privileged attributes"; `D10-E2E-02` (profile) và `D10-E2E-03` (thông tin liên hệ hiển thị khi mua) | Có test; mình chưa chạy `D10` |
+| Refresh rotation, phục hồi phiên | `auth.restore.test.jsx` (5 test: khôi phục đúng một lần, đăng nhập mới thắng, hủy khi đăng xuất, xóa ID); `D10-F09` (xoay vòng cookie), `D10-E2E-02`; browser A-16 và [integration-rerun](../integration-rerun/README.md) (khôi phục phiên 3/3) | Có |
+| History: dữ liệu, phân trang, bộ lọc, loading, lỗi, thử lại, rỗng | `BookingPages.test.jsx` "renders one card and one detail link per booking…", "uses API pagination…", "resets the page on filter changes…", "shows loading, generic error and retry…", "keeps HTML strings inert…" | Có (component, API giả lập); History với dữ liệu thật qua A-16 và integration-rerun |
+| Detail: đúng chủ sở hữu, 400/403/404 | "treats a malformed booking code (HTTP 400) like a missing booking", "can retry a detail request after a server error"; IDOR 7/7 và 404 trên UI 2/2 trong integration-rerun; PostgreSQL `booking.history-check.mjs` | Có |
+| Vé và QR hợp lệ, không lộ credential | "renders detail without ticket credentials or QR…" (khẳng định không có `qrDataUrl` hay token trong DOM); liên kết "Tra cứu vé bảo mật" tới `/tickets` cho booking đã xác nhận, ẩn cho booking pending; luồng OTP/QR ở `ticket.ui.test.jsx` và `D10-E2E-04` | Có; chưa có test điều hướng từ Profile hoặc History sang vé |
+| Hủy 200, 202, 503, tải lại, trạng thái server | "confirms a 200 cancellation…", "reports a 202 as pending…", "prevents duplicate submission…", "sends one cancellation request for two confirm clicks…", "does not claim success for an unexpected successful response"; integration-rerun: 503 10/10, 200 9/9, 202 và phục hồi 14/14 | Có |
+| 401 | `BookingPages.test.jsx` "offers a login link that returns to %s after a 401" (cho Detail và danh sách trang 2); lỗi 401 khi hủy: "Vui lòng đăng nhập lại để hủy đặt vé." | Có (component) |
+| Responsive, focus, contrast, nhãn truy cập | mục đầu README (60/60) và mục "Contrast và accessibility" ở trên | Có, trong giới hạn Chrome headless; 6 outline `auto` của Chrome chưa đo được, cần xác minh bằng mắt hoặc công cụ khác |
+| Outline `auto` chưa đo được (Role D hỏi) | Cách xác minh trực quan: mở Booking History và Detail ở 360/768/1280, nhấn Tab tới select lọc và liên kết quay lại, kiểm tra có khung focus nhìn thấy. Mình chưa làm bước này ngoài script | Chưa làm bằng mắt |
+
+**Chưa có:** liên kết điều hướng từ Profile và History sang tra cứu vé (Role D đã yêu cầu regression điều hướng; mới có liên kết ở Detail); cập nhật `docs/testing.md` và các tab bàn giao #117 trên Google Docs (việc của cả nhóm); mô tả PR sẽ được cập nhật khi push.
+
 ## Giới hạn
 
 - Chỉ Chrome headless giả lập viewport; không phải thiết bị thật, không có Firefox hay Safari.
