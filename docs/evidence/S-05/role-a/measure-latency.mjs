@@ -1,7 +1,7 @@
 // Local, sequential read-only HTTP measurements; no credentials are needed.
 import { performance } from 'node:perf_hooks';
 
-const base = process.env.BASE_URL || 'http://127.0.0.1:3000';
+const base = (process.env.BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
 const paths = ['/api/v1/cinemas', '/api/v1/cinemas?page=1&limit=10', '/api/v1/cinemas?page=1&limit=10&q=CineNova'];
 console.log(`date=${new Date().toISOString()} base=${base} warmups=5 samples=50 percentile=nearest-rank`);
 for (const path of paths) {

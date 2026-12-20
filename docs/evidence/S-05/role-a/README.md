@@ -1,6 +1,6 @@
 # S-05 (#47): Role A evidence
 
-Local evidence for Auth, User and Cinema RBAC at `3ba43d4cfc82eae09ca13369a1bc056a3444aef7`, 2026-12-16. This is one local evidence run with the retries described below, not a claim that all of #47 is complete. The issue body was not retrieved; the mapping follows the acceptance areas supplied for this task.
+Local Auth, User and Cinema evidence: initial run at `3ba43d4cfc82eae09ca13369a1bc056a3444aef7` on 2026-12-16; later coverage, audit and latency measurements at `f90f52cc316df288966683bc2345b721ee36ac94` on 2026-12-18. `git diff --stat 3ba43d4..f90f52c -- backend/ frontend/` produced no output: those source directories did not change between the two commits. This does not establish equivalence to PR HEAD or final release. The [matrix](acceptance-matrix.md) follows issue #47; whole-system acceptance remains open.
 
 | Acceptance area | Evidence |
 | --- | --- |

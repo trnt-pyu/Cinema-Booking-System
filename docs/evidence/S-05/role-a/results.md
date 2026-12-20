@@ -1,6 +1,8 @@
 # Coverage and performance
 
-Tested commit for the new measurements: `f90f52cc316df288966683bc2345b721ee36ac94` (2026-12-18).
+Initial measurements used `3ba43d4cfc82eae09ca13369a1bc056a3444aef7` on 2026-12-16. New coverage, audits and latency used `f90f52cc316df288966683bc2345b721ee36ac94` (2026-12-18).
+
+`git diff --stat 3ba43d4..f90f52c -- backend/ frontend/` returned no output. This establishes unchanged files in those directories between those two commits only; it does not establish final release equivalence.
 
 ## Coverage
 
@@ -37,7 +39,7 @@ The [new run](latency-v2.txt) on the tested commit used the same local setup and
 
 ### First run: empty-result search
 
-Local, synthetic, single machine, one run; not a production number. Core and PostgreSQL 17 ran on the same host. The [script](measure-latency.mjs) makes only GET requests, sequentially, with 5 warmups and 50 measured requests per URL. Wall time includes receiving the complete response body; nearest-rank percentiles. Each response was HTTP 2xx. The 200 ms comparison below uses p95 and is a local observation, not a load or availability guarantee. See [raw log](latency.txt).
+Local, synthetic, single machine, one run; not a production number. Core and PostgreSQL 17 ran on the same host. The [script](measure-latency.mjs) has since been updated for `latency-v2.txt`; the original is available at [dbc2153](https://github.com/trnt-pyu/Cinema-Booking-System/blob/dbc2153/docs/evidence/S-05/role-a/measure-latency.mjs). The original script makes only GET requests, sequentially, with 5 warmups and 50 measured requests per URL. Wall time includes receiving the complete response body; nearest-rank percentiles. Each response was HTTP 2xx. The 200 ms comparison below uses p95 and is a local observation, not a load or availability guarantee. See [raw log](latency.txt).
 
 | GET path | p50 ms | p95 ms | max ms | p95 vs 200 ms |
 | --- | ---: | ---: | ---: | --- |

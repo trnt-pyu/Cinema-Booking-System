@@ -1,3 +1,4 @@
+Header added after collection; Date: 2026-12-18, start 13:49:53 local; SHA: f90f52cc316df288966683bc2345b721ee36ac94; command (backend): npm run test:coverage:report; --omit=dev: not applicable.
 
 > cinema-backend@0.1.0 test:coverage:report
 > vitest run --coverage --coverage.provider=v8 --coverage.include="src/**/*.js" --coverage.exclude="src/server.js" --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=lcov
