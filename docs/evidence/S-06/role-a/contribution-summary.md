@@ -2,10 +2,10 @@
 
 ## Snapshot PR Role A — 20/12/2026
 
-Tại main `75518ad` (đã chứa [#182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182)), có **29 PR** trong phạm vi thống kê Role A: 28 trước #182 (13 + 15), cộng #182. Đây là số PR, khác số commit bên dưới; không quy mọi thay đổi trong PR phối hợp cho Role A.
+Tại main `75518ad9cff2cd70026484aed9f77a7e290e3416` ngày 20/12/2026 (đã chứa [#182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182)), danh sách lịch sử Role A gồm **29 mục PR** trong phạm vi thống kê: 28 trước #182 (13 + 15), cộng #182. Đây là số PR, khác số commit bên dưới; không quy mọi thay đổi trong PR phối hợp cho Role A.
 
 - 13 PR: #59, #60, #70, #72, #74, #79, #80, #87, #89, #91, #107, #108, #116. [Danh sách A-09](../../A-09/README.md) ghi các PR đầu và trạng thái lịch sử; `git log 75518ad` ghi merge #108 `1df6586` và #116 `3701725`.
-- 15 PR: #112, #113, #124, #125, #128, #132, #133, #136, #137, #138, #147, #162, #163, #167, #170. `git log 75518ad` ghi subject PR; #170 là merge `239ce8d`.
+- 15 PR: #112, #113, #124, #125, #128, #132, #133, #136, #137, #138, #147, #162, #163, #167, #170. Git ghi subject gắn số tương ứng, trong đó #170 là merge `239ce8d`; subject một mình chưa chứng minh loại PR hay tác giả mọi thay đổi.
 - #182: `75518ad`, subject S-03 / #45; [evidence S-03 Role A](../../S-03/role-a/README.md). PR có phần phối hợp của D, không gán toàn bộ cho A.
 
 Những PR [#179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179), [#181](https://github.com/trnt-pyu/Cinema-Booking-System/pull/181), [#183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183), [#184](https://github.com/trnt-pyu/Cinema-Booking-System/pull/184) không tính vào snapshot đã merge này; trạng thái hiện tại từng PR ngoài #179/#181 chưa xác minh độc lập. Snapshot không đếm PR phối hợp #63 được liệt kê riêng trong A-09.

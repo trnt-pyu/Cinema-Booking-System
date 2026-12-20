@@ -148,7 +148,7 @@ flowchart LR
 
 ## CSR, SSR và định dạng UI
 
-SPA mount bằng `createRoot` (`frontend/src/main.jsx:18`–`:24`); trang share là HTML dựng phía Core, xem [share-page](share-page.md) và [evidence A-12](evidence/A-12/share-page/README.md). Theo hai JSON gốc [local](evidence/A-12/share-page/csr-ssr-local.json) và [throttled](evidence/A-12/share-page/csr-ssr-local-throttled.json), trung vị FCP CSR/SSR lần lượt **378/144 ms** (10 lần) và **1848/436 ms** (5 lần, CPU 4×, Fast 3G); LCP **802/224 ms** và **2620/532 ms**. Đây là phép đo lịch sử trên máy local, hai trang nội dung khác nhau; không suy ra hiệu năng cloud. Staging và release hiện tại chưa xác minh.
+SPA mount bằng `createRoot` (`frontend/src/main.jsx:20`–`:26`); trang share là HTML dựng phía Core, xem [share-page](share-page.md) và [evidence A-12](evidence/A-12/share-page/README.md). Theo hai JSON gốc [local](evidence/A-12/share-page/csr-ssr-local.json) và [throttled](evidence/A-12/share-page/csr-ssr-local-throttled.json), trung vị FCP CSR/SSR lần lượt **378/144 ms** (10 lần) và **1848/436 ms** (5 lần, CPU 4×, Fast 3G); LCP **802/224 ms** và **2620/532 ms**. Đây là phép đo lịch sử trên máy local, hai trang nội dung khác nhau; không suy ra hiệu năng cloud. Staging và release hiện tại chưa xác minh.
 
 `frontend/src/lib/format.js:1`–`:30` dùng `vi-VN`, VND và `Asia/Ho_Chi_Minh`; `:33`–`:80` xử lý datetime-local theo +07:00. Giá ghế dùng helper tại `frontend/src/features/booking/SeatMap.jsx:302`–`:303`, checkout tại `frontend/src/features/booking/BookingFlowPage.jsx:291`–`:294`. Tính nhất quán mọi màn hình, responsive và accessibility toàn diện chưa xác minh.
 

@@ -1,6 +1,6 @@
 # Đối chiếu acceptance criteria #48 (S-06)
 
-Đối chiếu artifact tại HEAD PR `75de4ea`, đã tích hợp main `75518ad`. Trạng thái dưới đây không phải nghiệm thu hoặc sign-off nhóm. Tiêu chí và owner tổng hợp từ [issue #48](https://github.com/trnt-pyu/Cinema-Booking-System/issues/48); việc chung cần xác nhận của cả nhóm.
+Đối chiếu artifact tại snapshot tài liệu `cbe270616289dfa5d49c0ccae51ac1c688ef02f2`, đã tích hợp main `75518ad`. Trạng thái dưới đây không phải nghiệm thu hoặc sign-off nhóm. Tiêu chí và owner tổng hợp từ [issue #48](https://github.com/trnt-pyu/Cinema-Booking-System/issues/48); việc chung cần xác nhận của cả nhóm.
 
 ## Sign-off bàn giao riêng Role A — 20/12/2026
 
@@ -21,7 +21,7 @@ Theo review vòng 7, phần đề xuất tab 11 mục 11.13 và tab 12 đang ở
 
 ## CI lịch sử và giới hạn
 
-Các số dưới đây đã được Role D xác minh log tại review #48/#182; theo báo cáo review tại #48, Role A chưa tự đọc job CI. Các run có SHA main `8d57521`, không phải HEAD PR `75de4ea`.
+Các số dưới đây theo review #182: Role D xác minh D10/D13, Role B báo cáo B11; Role A chưa tự đọc log CI. Các run có SHA main `8d57521`, không phải snapshot tài liệu `cbe270616289dfa5d49c0ccae51ac1c688ef02f2`.
 
 - D10 [run 49825951125](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125/job/153520811229): 16 PASS, 5 luồng, không skip/retry theo review Role D. Đây là evidence E2E, không thay video hoặc nghiệm thu cloud.
 - B11 [run 49825949988](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949988/job/153520808258): 93/93, Lighthouse performance 100. Không suy ra toàn bộ coverage/accessibility hoặc release đạt.
@@ -29,7 +29,7 @@ Các số dưới đây đã được Role D xác minh log tại review #48/#182
 
 ## QA #185 và kịch bản chuẩn bị demo
 
-[PR #185](https://github.com/trnt-pyu/Cinema-Booking-System/pull/185) báo cáo [job 50599698828](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/50599698828/job/156131585606) 16/16 trên candidate `1a89522`; log chi tiết chưa được tự đọc lần này. Candidate này dựa trên #179, khác HEAD PR `75de4ea` và main `8d57521`. Theo review vòng 5, hai kịch bản có thể dùng để chuẩn bị demo:
+[PR #185](https://github.com/trnt-pyu/Cinema-Booking-System/pull/185) báo cáo [job 50599698828](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/50599698828/job/156131585606) 16/16 trên candidate `1a89522`; log chi tiết chưa được tự đọc lần này. Candidate này dựa trên #179, khác snapshot tài liệu `cbe270616289dfa5d49c0ccae51ac1c688ef02f2` và main `8d57521`. Theo review vòng 5, hai kịch bản có thể dùng để chuẩn bị demo:
 
 1. S-03: quên mật khẩu → nhận email → đặt lại → kiểm tra đăng nhập cũ/mới và không dùng lại link.
 2. A-11: profile → lịch sử → chi tiết → CTA tra vé → OTP/QR/email → hủy, kiểm tra CTA sau reload; theo dõi trạng thái refund theo phản hồi thực tế.
@@ -73,3 +73,44 @@ Link [Google Doc](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61
 - Cloud HTTPS, Swagger live, Core/Payment/Notification, health, database, dataset và tài khoản demo các role: chưa xác minh bản triển khai cuối – owner D; dataset/tài khoản phối hợp B. [B-12](../../B-12/README.md) là evidence nguồn, không chứng minh cloud live. CI không thay nghiệm thu cloud.
 - [A-11 account](../../A-11/account/README.md), [session recovery](../../A-11/session-recovery/README.md) có evidence lịch sử; [#179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179) chưa merge, implementation `0aafd7f` được Role D approve theo thông tin review cung cấp, chưa xác minh độc lập. [#182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182) đã merge `75518ad` và có [artifact S-03](../../S-03/role-a/README.md); review/artifact [#184](https://github.com/trnt-pyu/Cinema-Booking-System/pull/184), [#183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183) chưa xác minh trực tiếp.
 - Đối chiếu toàn bộ issue, traceability, mandatory requirements, quyền repo giảng viên, ảnh và xác nhận ngoại lệ nhóm với giảng viên: chưa xác minh – owner cả nhóm. Không đánh dấu Done thay nhóm.
+
+## Ma trận task và Final Submission Compliance bổ sung
+
+Mốc kiểm file: commit `cbe270616289dfa5d49c0ccae51ac1c688ef02f2`, 20/12/2026; các bản nháp S-06 mới là thay đổi tài liệu sau mốc đó, chưa có SHA commit. Mỗi hàng có nguồn, kết quả và hành động; **chưa xác minh** không phải đạt. [Issue #48](https://github.com/trnt-pyu/Cinema-Booking-System/issues/48) là danh sách yêu cầu.
+
+| Task / nội dung bắt buộc | Nguồn và mốc | Kết quả; owner và hành động |
+| --- | --- | --- |
+| Repository, quyền giảng viên, không commit secret | [README](../../../../README.md) dòng 1–35, 81; snapshot `cbe2706` | Repo và hướng dẫn có; quyền giảng viên, kiểm toàn bộ lịch sử secret chưa xác minh – cả nhóm kiểm quyền và rà an toàn. |
+| README root, ENV, Compose | [README](../../../../README.md) dòng 7–35, 38–81; `cbe2706` | Có hướng dẫn; thực thi và tính đúng trên release chưa xác minh – D xác minh. |
+| README service/module | README [auth](../../../../frontend/src/features/auth/README.md), [account](../../../../frontend/src/features/account/README.md), [tickets](../../../../frontend/src/features/tickets/README.md), [cinema](../../../../frontend/src/features/cinema/README.md); `cbe2706` | Bốn feature có README; `frontend/README.md` và `backend/README.md` chưa có, kiểm đủ service/module chưa hoàn tất – A/B/D lập danh sách và bổ sung theo owner. |
+| Lịch sử PR/commit và giải thích cá nhân | [contribution](contribution-summary.md), snapshot main `75518ad` 20/12/2026 | Danh sách A 29 mục PR có phạm vi, B đã xác nhận phần mình theo nguồn; C/D và nhóm chưa xác minh – từng owner cung cấp, không gán thay. |
+| Demo account mọi role, dữ liệu, PostgreSQL | [B-12](../../B-12/README.md), [README](../../../../README.md) dòng 165, dataset `2026.12-s08.2` | Có tài liệu dataset; account Admin/Manager/Staff/Customer, on_sale và DB release chưa xác minh – B/D chuẩn bị, chuyển thông tin qua kênh an toàn. |
+| SPA public, Swagger, 3 services, health/readiness | [README](../../../../README.md) dòng 25–31, 107–110; [deployment](../../../deployment.md) dòng 5–19, 155; `cbe2706` | Có URL Preview lịch sử và lệnh local; live, HTTPS, isolation, full cloud 3 service chưa xác minh – D/B kiểm SHA/URL; ngoại lệ local cần giảng viên xác nhận. |
+| Docker Compose, DB sạch/rerun | [deployment](../../../deployment.md) dòng 5–9; `cbe2706` | Có lệnh và hướng dẫn volume; chưa chạy lần này, nghiệm thu release chưa có – D chạy và ghi SHA/evidence. |
+| Giới thiệu, use cases, user stories | [requirements](../../../requirements.md) dòng 8–108; `cbe2706` | Có yêu cầu và năm luồng; đầy đủ trong PDF/từng tab chưa xác minh – B tổng hợp, nhóm đối chiếu. |
+| SOA, service boundaries, ERD, bảng, constraints/index | [database](../../../database.md), [deployment](../../../deployment.md), [OpenAPI](../../../openapi.yaml); `cbe2706` | Có nguồn; sơ đồ/báo cáo và đối chiếu schema release chưa xác minh – B/D kiểm. |
+| API conventions, OpenAPI excerpts | [OpenAPI](../../../openapi.yaml), [testing](../../../testing.md) dòng 321, 331; CI `8d57521` | D13 77 operations theo review; log yêu cầu đăng nhập, chưa tự đọc; chưa kiểm từng endpoint hay report – B/D. |
+| Frontend routes, component, Flux, state, CSR/SSR | [architecture](../../../frontend-architecture.md) dòng 7–54, 61–151; `cbe2706` | Có nguồn và số đo lịch sử, đề xuất Flux phân biệt với code; tab/PDF và release chưa xác minh – A/B. |
+| Mô tả chức năng và ảnh desktop/mobile, responsive/accessibility | [S-03 responsive](../../S-03/role-a/responsive/README.md) dòng 3–9, 11–34; source `478e8cb`; [B-11](../../B-11/README.md) dòng 3–6 | Có ảnh, S-03 60/60 ô FAIL theo phép đo hộp; không suy ra 60 lỗi WCAG. Bộ ảnh cuối và sửa lỗi chưa xác minh – A/B. |
+| Security matrix §3.1, API key/HMAC/Ed25519 | [security report](../../../security-report-auth.md) dòng 3–25, 27–41; [testing](../../../testing.md) mục D13; `cbe2706` | Có báo cáo Auth và test lịch sử; so sánh ba cơ chế và security matrix toàn hệ thống trong PDF chưa xác minh – B/D. |
+| Test §3.2, coverage services/api | [S-03](../../S-03/role-a/README.md) dòng 12–28 `3ba43d4`; [B-11](../../B-11/README.md) dòng 11–24 `7a2710b`/merge `11f61a1` | Có log và bảng lịch sử; coverage release và tính đầy đủ chưa xác minh – B. |
+| Performance, EXPLAIN ANALYZE, Lighthouse | [B-11](../../B-11/README.md), [testing](../../../testing.md) dòng 786–795; `7a2710b`/`11f61a1` | Có số liệu lịch sử và phương pháp; phép đo release, kế hoạch truy vấn và giải thích cuối chờ B. |
+| Docker, CI/CD, cloud trong PDF | [deployment](../../../deployment.md); [testing](../../../testing.md) dòng 321; `cbe2706` | Có tài liệu và CI lịch sử; bản cuối và link artifact chưa xác minh – B/D. |
+| Khó khăn, giải pháp, bài học | [security report](../../../security-report-auth.md) dòng 27–41; `cbe2706` | Có các hạn chế kỹ thuật làm đầu vào, bài học cả nhóm và nội dung PDF chưa có/chưa xác minh – B và từng owner. |
+| Google Docs 00–12, tab 11/12 | [Doc nhóm](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing), [nháp repo](../google-docs-drafts/tab-04-security.md), [runbook](../demo-runbook.md); `cbe2706` + nháp chưa commit | Chưa đọc được Doc/quyền, chưa xác nhận 13 tab hay suggestion – B tổng hợp, cả nhóm đối chiếu. |
+| PDF, video ≤15 phút trên release | [runbook](../demo-runbook.md); `cbe2706` + nháp chưa commit | Chưa có/chưa xác minh PDF – B; video, độ dài và thực thi 5 luồng – D. Không dùng CI thay video. |
+| Payment simulator, email QR/tra cứu, hủy/refund | [requirements](../../../requirements.md) dòng 90–106; [runbook](../demo-runbook.md); `cbe2706` + nháp | Kịch bản có điểm kiểm; kết quả thực tế và trạng thái refund release chưa xác minh – D/nhóm. |
+| Project, issue, S-07, mandatory requirements, thiếu ảnh/link, sign-off | [traceability A](../../../traceability-role-a.md), [#182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182) `75518ad`, [#184](https://github.com/trnt-pyu/Cinema-Booking-System/pull/184), [#183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183) | Chưa xác minh Project, toàn bộ issue và traceability hệ thống/S-07, quyền và sign-off nhóm – A tổng hợp, từng owner xác nhận. #48 giữ OPEN theo review; ngoại lệ cần giảng viên xác nhận. |
+
+Nguồn đối chiếu thêm [#179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179) (chưa xác minh tích hợp): A rà lại kiến trúc/README và D xác minh kịch bản sau tích hợp, với SHA release thực tế. Không có thư mục S-04/S-05 trên nhánh tại mốc trên; không coi liên kết PR là artifact local. Các job CI trang công khai yêu cầu đăng nhập để xem log: các con số nêu tại mục CI là báo cáo review đã đọc, chưa xác minh log độc lập.
+
+### Đối chiếu bổ sung S-03–S-05 và A-11
+
+| Phạm vi | Nguồn / mốc | Kết quả và hành động |
+| --- | --- | --- |
+| S-03 #45: Auth, Admin, Guest, FK, OpenAPI, integration | [S-03](../../S-03/role-a/README.md) dòng 12–47; local `3ba43d4`, CI `8d57521` theo review; [#182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182) merge `75518ad` | Có evidence từng phần và ảnh; tổng nghiệm thu, bug/Project và tab 00/08 chưa xác minh – A/B/D. |
+| S-04 #46: Guest/Customer, hold, payment success/fail, QR/email, lookup, cancellation/refund, idempotency, race/recovery | [D10 tests](../../../../e2e/tests/integrated/booking.spec.js) dòng 17–46, [operations](../../../../e2e/tests/integrated/operations.spec.js) dòng 21–47; [#184](https://github.com/trnt-pyu/Cinema-Booking-System/pull/184); source `cbe2706` | Có mã kiểm một phần; coverage của từng AC và evidence tích hợp release, ảnh/video, lost-response, double booking/payment/ticket và race chưa xác minh – B/D, chờ owner nghiệp vụ xác nhận. |
+| S-05 #47: 5 roles, unit/API/RTL/E2E, security matrix, coverage, perf, a11y | [B-11](../../B-11/README.md) dòng 11–24, [testing](../../../testing.md) dòng 786–795; CI `7a2710b`/merge `11f61a1`; [#183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183) | Có báo cáo lịch sử; từng mandatory target, bugs và release chưa xác minh – B/D/A. |
+| A-11 #117: profile, history/detail, ownership, session, hủy/refund, responsive | [A-11 account](../../A-11/account/README.md), [testing](../../../testing.md) dòng 608–618, 638–649; `52cf695` và các mốc riêng trong nguồn; [#179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179) | Có evidence lịch sử; API thật, trạng thái hủy/refund, ownership và responsive trên source tích hợp cuối chưa xác minh – A/D và owner nghiệp vụ. |
+
+Các nháp để B đối chiếu trước khi dán: [04 security](../google-docs-drafts/tab-04-security.md), [05 frontend](../google-docs-drafts/tab-05-frontend.md), [08 testing](../google-docs-drafts/tab-08-testing.md), [09 performance](../google-docs-drafts/tab-09-performance.md), [11 contributions](../google-docs-drafts/tab-11-contributions.md). Đây không phải bằng chứng nội dung đã có trong Google Docs.
