@@ -63,7 +63,7 @@ try {
   logger.warn({ event: 'cancellation_runtime_unconfigured', ...safeErrorMetadata(error) });
 }
 const port = Number(process.env.PORT) || 3000;
-const server = app.listen(port, '0.0.0.0', () => {
+const server = app.listen(port, process.env.D10_CLOUD_BIND_LOOPBACK === '1' ? '127.0.0.1' : '0.0.0.0', () => {
   logger.info({ event: 'server_started', port });
 });
 
