@@ -64,6 +64,7 @@ describe('shared design system', () => {
 
     expect(markup).toContain('role="status"');
     expect(markup).toContain('Đang tải rạp...');
+    expect(markup).toContain('py-12 text-slate-600');
     expect(markup).toContain('animate-pulse');
     expect(markup).toContain('Chưa có rạp');
     expect(markup).toContain('role="alert"');

@@ -1,10 +1,11 @@
 # S-05 — bug triage từ evidence Role A
 
-Chưa phát hiện lỗi nghiêm trọng được xác nhận trong evidence đã đọc; đây không phải kết luận hệ thống không có lỗi. Không tạo issue hay ký thay owner. Mức độ dưới đây là đề xuất triage, không phải quyết định đã được nhóm duyệt.
+Đã ghi nhận một phép đo contrast dưới ngưỡng trong trạng thái tải; đây không phải kết luận hệ thống không có lỗi. Không tạo issue hay ký thay owner. Mức độ dưới đây là đề xuất triage, không phải quyết định đã được nhóm duyệt.
 
 | Phát hiện | Mức đề xuất / trạng thái | Issue / owner và bước tiếp |
 | --- | --- | --- |
 | Hộp target nhỏ ở footer, sidebar, dashboard và link phim | Chưa xác minh vi phạm; mức chưa xác định. [Phân loại từng nhóm](responsive-round8/target-size-classification.md), [JSON](responsive-round8/results.json) | #47 theo dõi QA; chưa xác minh issue riêng. Shared A/B đo focus/spacing/context và sửa nếu xác nhận, retest. Xem nháp bên dưới. |
+| Contrast chữ trạng thái tải `/admin/cinemas` 1280 | [4F](responsive-round8/round4f-measurements.json) source `532fc48`: 14 px, weight 400, foreground `oklch(0.554 0.046 257.417)` trên `rgb(241, 245, 249)`, 4,35:1 < 4,5:1. Selector khớp `QueryState` khi `isLoading` tại `frontend/src/features/cinema/AdminCinemaPages.jsx:27` và `LoadingState` tại `frontend/src/components/common/LoadingState.jsx:7`; nền `frontend/src/layouts/DashboardLayout.jsx:64`. | Đã sửa trong PR #183 (thay đổi chưa commit): `text-slate-500` → `text-slate-600`; [tính toán và kiểm thử](round10/run.txt). Chưa đo lại browser; owner A/B đo lại trạng thái tải trên candidate. Chưa xác minh issue riêng; nháp bên dưới. |
 | `X-Forwarded-For` trong fixture | Cảnh báo test, chưa xác nhận lỗi production; [log unit](backend-security-unit.txt) dòng 78–90 ghi warning và case pass. | Chưa xác minh issue riêng; B/D rà proxy thực, không coi warning fixture là bug runtime. |
 | Gửi email sau commit | Giới hạn/điểm cần quan sát, chưa xác nhận lỗi: [integration round 9](round9/backend-integration.txt) dòng 131,139 kiểm gửi sau commit và xử lý kết quả reset; `docs/testing.md:728,735` mô tả compensation/drain. | Chưa xác minh issue riêng; A/D kiểm delivery/compensation khi tiến trình gián đoạn nếu cần. Không suy ra mất email từ thứ tự commit. |
 | `/ui-showcase` chỉ có ở test mode | `frontend/src/app/router.jsx:67` chuyển về `/` ngoài test; `frontend/src/layouts/layouts.test.js:52` dùng route này trong test. Đây là giới hạn fixture, chưa có bằng chứng lỗi production. | Chưa xác minh issue riêng; B/A chọn route thực khi QA, không dùng showcase test làm evidence production. |
@@ -19,3 +20,9 @@ Chưa phát hiện lỗi nghiêm trọng được xác nhận trong evidence đ�
 **Kỳ vọng:** Target đáp ứng WCAG 2.5.8 hoặc có ngoại lệ áp dụng được xác minh; skip link có thể dùng khi focus.
 
 **Thực tế / bằng chứng:** [JSON](responsive-round8/results.json) ghi 38/42 lượt có ít nhất một box nhỏ hơn 24 px; ví dụ footer `Tra cứu vé` 68×19 và skip link 1×1 trước focus. Chưa đo spacing hay kích thước focus; không khẳng định vi phạm. Đề xuất owner A/B cùng phân loại, sửa nếu cần và lưu retest trên candidate. Chưa xác minh issue riêng; chưa tạo issue.
+
+## Nháp issue contrast (chưa tạo)
+
+**Tiêu đề:** Đo lại contrast trạng thái tải Admin cinemas.
+
+**Bước:** tại `/admin/cinemas` 1280, giữ API ở trạng thái đang tải; đo chữ trạng thái trên nền thực. **Kỳ vọng:** chữ thường đạt tối thiểu 4,5:1. **Quan sát lịch sử:** 4,35:1 tại source `532fc48`; token đã đổi trong worktree PR #183, browser retest chưa có. Owner A/B xác minh trên candidate và theo dõi nếu vẫn không đạt.
