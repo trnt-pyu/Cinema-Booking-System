@@ -1,0 +1,15 @@
+{
+  "source": "b603509c041ce73d9ac8b7ea025d18899e6dfc4b",
+  "date": "2026-12-20T12:09:56.327Z",
+  "records": [
+    "guest-showtime",
+    "guest-seat",
+    "guest-combo",
+    "guest-payment",
+    "guest-success",
+    {
+      "kind": "guest",
+      "error": "TimeoutError"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "source": "dcd6473bed043b3d67faa3ad50dc298b3a4c7148",
+  "date": "2026-12-20T10:29:46.801Z",
+  "records": [
+    "customer-showtime",
+    "customer-seat",
+    "customer-combo",
+    "customer-payment",
+    "customer-success",
+    "customer-history",
+    "customer-detail",
+    "guest-showtime",
+    "guest-seat",
+    "guest-combo",
+    "guest-payment",
+    "guest-failed"
+  ]
+}
