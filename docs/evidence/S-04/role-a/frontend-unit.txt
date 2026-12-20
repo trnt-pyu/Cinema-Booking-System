@@ -2,7 +2,7 @@
 8d57521056da97f8f1201cf0fc49432285f33e23
 COMMAND: npm exec -- vitest run --reporter=verbose src/features/account src/features/tickets src/features/booking src/features/auth/auth.restore.test.jsx
 
- RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s04/frontend
+ RUN  v4.1.12 <worktree>/frontend
 
  ✓ src/features/booking/SeatMap.test.jsx > SeatMap > renders the supplied availability contract and disables held and sold seats 420ms
  ✓ src/features/booking/SeatMap.test.jsx > SeatMap > disables seats with missing or malformed prices without rendering a NaN total 72ms

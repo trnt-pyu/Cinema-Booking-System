@@ -2,7 +2,7 @@
 8d57521056da97f8f1201cf0fc49432285f33e23
 COMMAND: npm exec -- vitest run --reporter=verbose tests/*booking*.test.js tests/*cancel*.test.js tests/*ticket*.test.js tests/route-authorization-matrix.test.js
 
- RUN  v4.1.12 /home/than/.cache/cbs-wt/w-s04/backend
+ RUN  v4.1.12 <worktree>/backend
 
  ✓ tests/ticket.unit.test.js > ticket.service pure unit tests > blocks check-in when an active cancellation intent exists and passes when none exists 16ms
  ✓ tests/ticket.unit.test.js > ticket.service pure unit tests > issues tickets idempotently for confirmed bookings and rejects invalid/mismatched bookings 10ms
@@ -396,11 +396,11 @@ COMMAND: npm exec -- vitest run --reporter=verbose tests/*booking*.test.js tests
  ✓ tests/ticket.contract.test.js > Ticket contract regressions #77 and #78 > rejects invalid targets and preserves terminal states 1ms
 stderr | tests/ticket.checkin-limit.test.js > check-in per-account quota > is per account: changing IP or spoofing X-Forwarded-For does not reset it, and another account on the same IP is unaffected
 ValidationError: The 'X-Forwarded-For' header is set but the Express 'trust proxy' setting is false (default). This could indicate a misconfiguration which would prevent express-rate-limit from accurately identifying users. See https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/ for more information.
-    at Object.xForwardedForHeader (file:///home/than/.cache/cbs-wt/w-s04/backend/node_modules/express-rate-limit/dist/index.mjs:360:13)
-    at wrappedValidations.<computed> [as xForwardedForHeader] (file:///home/than/.cache/cbs-wt/w-s04/backend/node_modules/express-rate-limit/dist/index.mjs:685:22)
-    at Object.keyGenerator (file:///home/than/.cache/cbs-wt/w-s04/backend/node_modules/express-rate-limit/dist/index.mjs:795:20)
-    at file:///home/than/.cache/cbs-wt/w-s04/backend/node_modules/express-rate-limit/dist/index.mjs:887:32
-    at async file:///home/than/.cache/cbs-wt/w-s04/backend/node_modules/express-rate-limit/dist/index.mjs:840:5 {
+    at Object.xForwardedForHeader (file://<worktree>/backend/node_modules/express-rate-limit/dist/index.mjs:360:13)
+    at wrappedValidations.<computed> [as xForwardedForHeader] (file://<worktree>/backend/node_modules/express-rate-limit/dist/index.mjs:685:22)
+    at Object.keyGenerator (file://<worktree>/backend/node_modules/express-rate-limit/dist/index.mjs:795:20)
+    at file://<worktree>/backend/node_modules/express-rate-limit/dist/index.mjs:887:32
+    at async file://<worktree>/backend/node_modules/express-rate-limit/dist/index.mjs:840:5 {
   code: 'ERR_ERL_UNEXPECTED_X_FORWARDED_FOR',
   help: 'https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/'
 }
