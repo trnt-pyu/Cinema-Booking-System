@@ -103,3 +103,5 @@ Khi ghép [#183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183) và
 ### Vòng 8 và 8b — provenance
 
 Lần thử đầu chuẩn bị stack từ [#179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179) chưa thành công vì image dependency sẵn có thiếu `compression`; không cài thêm dependency. Sau đó vòng 8b có kết quả browser trên source `dcd6473b` của #179; không phải source #183 `c850692b` hay HEAD hiện tại. [Bảng phạm vi và phần chưa xác minh](responsive-round8/README.md) giữ riêng kết quả S-03 lịch sử, giới hạn WCAG và owner. Review D vòng 8 thay thế approval phạm vi hẹp trước đó; các tiêu chí #47 và bàn giao còn thiếu không được đánh dấu hoàn tất.
+
+**Bổ sung AC responsive/contrast 4F:** [đo và giới hạn](responsive-round8/README.md#đợt-4f--đo-lại-một-phần-2026-12-20), [phân loại target](responsive-round8/target-size-classification.md#đo-lại-đợt-4f--source-532fc48). Source #179 `532fc48`, không phải HEAD #183. Footer và skip link có số đo thực; còn các target và trạng thái cần đo. Một text Admin cinemas 1280 đo 4,35:1; chưa nghiệm thu AA – owner A/B.

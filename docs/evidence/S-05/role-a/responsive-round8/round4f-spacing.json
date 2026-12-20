@@ -1,0 +1,1163 @@
+[
+  {
+    "width": 360,
+    "path": "/",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "MAIN",
+        "tag": "A",
+        "selector": "a",
+        "width": 106.47,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 360,
+    "path": "/movies",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 360,
+    "path": "/cinemas",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 360,
+    "path": "/login",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 360,
+    "path": "/register",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 360,
+    "path": "/tickets",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 768,
+    "path": "/",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "MAIN",
+        "tag": "A",
+        "selector": "a",
+        "width": 182.36,
+        "height": 22,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "MAIN",
+        "tag": "A",
+        "selector": "a",
+        "width": 160.59,
+        "height": 22,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "MAIN",
+        "tag": "A",
+        "selector": "a",
+        "width": 169.05,
+        "height": 22,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "MAIN",
+        "tag": "A",
+        "selector": "a",
+        "width": 121.67,
+        "height": 22,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 768,
+    "path": "/movies",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 768,
+    "path": "/cinemas",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 768,
+    "path": "/login",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 768,
+    "path": "/register",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 768,
+    "path": "/tickets",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 1280,
+    "path": "/",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "MAIN",
+        "tag": "A",
+        "selector": "a",
+        "width": 182.36,
+        "height": 22,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "MAIN",
+        "tag": "A",
+        "selector": "a",
+        "width": 160.59,
+        "height": 22,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "MAIN",
+        "tag": "A",
+        "selector": "a",
+        "width": 169.05,
+        "height": 22,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "MAIN",
+        "tag": "A",
+        "selector": "a",
+        "width": 121.67,
+        "height": 22,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 1280,
+    "path": "/movies",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 1280,
+    "path": "/cinemas",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 1280,
+    "path": "/login",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 1280,
+    "path": "/register",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  },
+  {
+    "width": 1280,
+    "path": "/tickets",
+    "measured": [
+      {
+        "scope": "other",
+        "tag": "A",
+        "selector": "a.sr-only.focus:not-sr-only",
+        "width": 1,
+        "height": 1,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 110.39,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 99.81,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 56.2,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.hover:text-white.hover:underline",
+        "width": 67.55,
+        "height": 19,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      },
+      {
+        "scope": "FOOTER",
+        "tag": "A",
+        "selector": "a.underline.hover:text-white",
+        "width": 116.05,
+        "height": 17,
+        "circleClear": true,
+        "neighborsInCircle": 0
+      }
+    ]
+  }
+]

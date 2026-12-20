@@ -3,3 +3,5 @@ Application source: dcd6473bed043b3d67faa3ad50dc298b3a4c7148
 Command: node e2e/audit.mjs (temporary isolated source copy, native services and Chrome)
 Exit: 0; 42 measured route/viewport rows. See results.json; measured does not mean WCAG pass.
 Cleanup: own Node services stopped, two cbs-a-r8b containers and named volume removed; temporary copy removal rejected by automatic approval review.
+
+Đợt 4F: source 532fc48, HEAD #179 b946f7b; không phải HEAD #183 4cfe105. Native Chrome/HTTP local; round4f-measurements.json, round4f-spacing.json và README.md ghi phép đo, lượt parse oklch sai và giới hạn. Container/volume cbs-a-r13 đã xóa, tiến trình native đã dừng; xóa /tmp/cbs-a-r13 bị automatic approval review từ chối. df còn 2,6 GB.

@@ -31,3 +31,7 @@ Skip link có `sr-only` và `focus:not-sr-only` tại `frontend/src/layouts/Publ
 Đối chiếu source hiện tại: footer `frontend/src/layouts/PublicLayout.jsx:135,138`, sidebar `frontend/src/layouts/DashboardLayout.jsx:84,171` và dashboard `frontend/src/features/admin/DashboardPage.jsx:84,101`. Source được đo là SHA khác; cần xác nhận selector và geometry trên release. [Script](audit-round8b.mjs) chỉ lấy box và focus đầu tiên trong main, không đo target khi focus của skip link.
 
 Các route/viewport không có nhóm nhỏ trong JSON không được coi là chứng nhận AA. Action: A/B đo lại trên candidate, đánh giá context inline, spacing và target tương đương, sau đó sửa và retest nếu xác nhận vi phạm.
+
+## Đo lại đợt 4F — source `532fc48`
+
+[JSON hình học](round4f-spacing.json), [JSON viewport/skip](round4f-measurements.json), [phương pháp và giới hạn](README.md#đợt-4f--đo-lại-một-phần-2026-12-20). Skip link public lúc focus **221,98 × 48 px** tại cả ba viewport: đạt kích thước trong trạng thái đo. Năm link footer nhỏ trên từng route public được đo có vòng 24 px không chạm target hoặc vòng 24 px của target nhỏ khác (18 lượt route/viewport): **đạt phép kiểm spacing hình học ở các lượt đó**, chưa xác nhận toàn bộ ngoại lệ WCAG hoặc các route khác. Trang Home có 1/4/4 link main nhỏ tương ứng 360/768/1280, đều có vòng trống theo phép kiểm; `/movies` chưa tải đủ danh sách trong lượt spacing nên không phân loại các link phim. Sidebar/Admin/dashboard và nhóm còn lại: **cần đo lại**, chưa có kết luận. Các con số này trên source #179, không phải HEAD #183.
