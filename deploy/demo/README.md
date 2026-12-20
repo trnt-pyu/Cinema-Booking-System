@@ -38,11 +38,13 @@ Stop preserves data and credentials. Never run `down -v` on another project. If 
 
 Use fake addresses only (e.g. a unique demo address with example.invalid). Do not show the password file, tokens, OTP or QR identifiers from actual users. Use separate browser profiles for customer and staff/admin; use separate tickets for check-in vs cancellation.
 
-1. Auth: register a new synthetic customer, retrieve OTP from local Mailpit, verify, login, profile, logout; forgot/reset if required. Confirm unauthenticated access denied.
-2. Catalog + admin: show movie/showtime filtering, responsive display; admin/manager CRUD allowed in scope and staff/manager cross-cinema denial. Choose tomorrow's on-sale showtime for book/cancel.
-3. Booking and payment: select cinema/movie/showtime, seats + combos, checkout with simulator success; confirm booking and ticket/QR in Mailpit; show payment failure on separate booking. No real payment.
-4. Ticket and staff: guest lookup OTP, show ticket, authorized staff check-in in matching cinema, duplicate check-in rejection and wrong-scope denial.
-5. Customer/Guest cancellation: separate unused ticket on a future showtime at least 120 minutes away, confirm cancellation and simulated refund, history and sandbox notification; show prohibited cancellation of a checked-in ticket.
+1. **E2E-01 Admin system setup:** log in as admin; create a uniquely named cinema, room, standard/VIP/couple seats, movie, prices, combo and on-sale showtime. Read back the catalog; demonstrate validation. B12 catalog alone is not proof of this flow.
+2. **E2E-02 Customer registration:** register a new synthetic customer, read the recipient-specific OTP from local Mailpit, verify, log in, update profile and reload; show logout and protected-route denial. Password reset is an additional regression.
+3. **E2E-03 Customer booking:** select movie/cinema/date/showtime, seats and combos; verify countdown, total, simulator success, confirmed ticket/QR in Mailpit and history after reload. Use a separate booking for payment failure.
+4. **E2E-04 Guest booking:** use a clean browser context, complete guest checkout and simulator payment; verify reference/QR, D06 lookup with recipient-specific OTP, invalid lookup rejection and no Customer session or automatic history attachment.
+5. **E2E-05 Showtime operation:** manager creates/opens a showtime in their assigned cinema; customer buys a ticket; staff views attendees and checks in, duplicate/wrong-scope denial; manager progresses showtime to started/completed when policy allows, checks revenue/ticket/occupancy from real persisted data. Use the existing D10 isolated QA fixtures if time-sensitive transitions cannot be shown live; do not change the system clock or fake a successful transition.
+
+Additional D10 regression: Customer/Guest cancellation on a separate unused ticket at least 120 minutes ahead; refund, ticket cancellation, seat release and local notification, with checked-in/foreign-owner rejection. Keep separate from check-in ticket.
 
 These are a recording checklist, not claimed PASS results. Run existing integrated D10 Playwright suite independently (it uses disposable QA project and must not target recording or Render data), and retain real evidence with SHA/run ID.
 
