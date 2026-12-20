@@ -810,3 +810,19 @@ D13 review follow-up: representative actual HTTP responses are validated against
   - `TEST_DATABASE_URL=postgres://.../cinema_test npm run test:b12:integration` (also wired into `npm run test:integration` for CI `d04-postgres-integration`).
   - Runs `4 / 4` tests inside isolated scratch schemas on `cinema_test`: verifies fresh counts (`24` quality movies + `1` legacy, `4` CineNova cinemas + `1` legacy, `8` rooms + `1` legacy, `448` B-12 seats + `6` legacy, `104` B-12 showtimes + `1` legacy draft, `312` prices with strict `standard < vip < couple`, `5,968` `showtime_seats`, `8` combos), bidirectional `couple_pair_id` integrity, zero room overlap (`duration + 15m`), `2×` rerun SHA-256 snapshot invariance with Admin edits, couple-seat unpairing & Admin-emptied 0-seat rooms preserved, cancelled-occurrence rerun safety (`0` child inserts), shared `prepareScheduleCandidates` filtering past/ongoing `starts_at < now < ends_at`/mutated-DB/empty-room slots, `rooms` `FOR UPDATE` locking + CAS concurrency guards, PG DB identity verification + `--confirm` gate, exact `RETURNING` apply vs dry-run `planned` counts, transactional rollback safety, real Core HTTP API & Payment Simulator + in-process Mailpit API stand-in (`3/3` stand-in check-ins PASS, `409 TICKET_ALREADY_CHECKED_IN` persisted `'used'`, fail-closed customer retry on lost/corrupted checkpoint, fallback seat & mid-run interruption recovery, exact booking totals & zero duplicate payments), and A-16 `bcrypt-hmac-sha384$v1$` demo account login + scope guards + two-cinema Manager `403 FORBIDDEN_CINEMA_SCOPE` (standalone runner without Mailpit is recorded as `PARTIAL`, and actual B-12 runner with real Mailpit inside Docker Compose is recorded as `NOT VERIFIED` until Compose run log is attached).
 - **Full evidence dossier, media provenance, live `360`/`768`/`1280` screenshots, and Role D staging upgrade runbook:** [`docs/evidence/B-12/README.md`](evidence/B-12/README.md).
+
+
+### A-11 / #117 — bổ sung vòng 10
+
+SHA `532fc48f025c7af32f260c53aad42ef3bba02634`; [ảnh, log và giới hạn](evidence/A-11/responsive/README.md#vòng-10--native-trên-532fc48).
+
+| AC / phạm vi vòng 10 | Kết quả thực tế |
+| --- | --- |
+| Profile | PASS tên quá dài, số điện thoại sai và liên kết ARIA; lưu còn sau reload. Trường rỗng, lỗi 4xx/5xx và autofill checkout chưa chạy. |
+| History | PASS giả 500/retry, lọc `expired` và empty; pagination/loading chưa chạy. Một ví dụ giờ và tiền đã đối chiếu. |
+| Detail / ownership | Chưa chạy CTA theo trạng thái, 401/403/404 trên vòng này. |
+| Session | PASS reload; kiểm tên khóa storage và thuộc tính cookie, chưa xác minh rotation/logout hay nội dung storage. |
+| Hủy | PASS HTTP 200 và thông báo hoàn tiền; 202/503 chưa chạy. |
+| Accessibility | PASS focus select qua Tab/Shift+Tab ở 360/768/1280; các control khác và Enter/Space/Esc chưa chạy, không kết luận WCAG toàn bộ. |
+
+CI tại main `8d57521` là SHA khác, không xác nhận HEAD này. Google Docs và sign-off chưa xác minh – owner A/D; public HTTPS chưa có/chưa xác minh – owner D.
