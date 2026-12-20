@@ -94,7 +94,7 @@ Mục này trả lời review Role D trên `2c30544`. **Cây mã:** `git diff 97
 
 ## Bảng nghiệm thu #117 theo nhóm — lịch sử 2026-12-17
 
-Bảng này phản ánh thời điểm review Role D ngày 2026-12-17; trạng thái hiện tại theo từng AC ở [bảng đối chiếu](../integration-rerun/README.md#bảng-đối-chiếu-117--chưa-nghiệm-thu-toàn-bộ) và các lượt `bf5fd6a` bên dưới. Hành trình Profile → History → Detail → form vé đã chạy 12/12; OTP/QR nối tiếp chưa chạy.
+Bảng này phản ánh thời điểm review Role D ngày 2026-12-17; trạng thái hiện tại theo từng AC ở [bảng đối chiếu](../integration-rerun/README.md#bảng-đối-chiếu-117--chưa-nghiệm-thu-toàn-bộ) và các lượt `bf5fd6a` bên dưới. Hành trình local `bf5fd6a` đến form đạt 12/12; QA #185 đã chạy nối tiếp OTP/QR, xem bảng AC hiện hành.
 
 Tên test lấy từ mã nguồn trên nhánh này; kết quả test component ở `4549d2b`: account và tickets 87/87 (6 file), lint sạch. Run sau merge `8d57521`: [E2E 49825951125](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125), nhưng mình không đọc lại log từng ca. Đây là đối chiếu, không phải nghiệm thu; #117 vẫn mở.
 
@@ -110,21 +110,13 @@ Tên test lấy từ mã nguồn trên nhánh này; kết quả test component �
 | Responsive, focus, contrast, nhãn truy cập | mục đầu README (60/60) và mục "Contrast và accessibility" ở trên | Có, trong giới hạn Chrome headless; 6 outline `auto` của Chrome chưa đo được, cần xác minh bằng mắt hoặc công cụ khác |
 | Outline `auto` chưa đo được (Role D hỏi) | Cách xác minh trực quan: mở Booking History và Detail ở 360/768/1280, nhấn Tab tới select lọc và liên kết quay lại, kiểm tra có khung focus nhìn thấy. Mình chưa làm bước này ngoài script | Lịch sử 2026-12-17: khi đó chưa làm bằng mắt; xem ảnh select `bf5fd6a` bên dưới |
 
-**Tại 2026-12-17:** chưa có regression điều hướng từ Profile và History sang tra cứu vé. Sau đó hành trình tới form đã đạt 12/12 ở `bf5fd6a` (xem [log](../integration-rerun/e2e-117-ticket-journey-log.txt)); OTP/QR nối tiếp chưa chạy. Các tab Google Docs 04/05/06/08/11: chưa có – owner nhóm; mô tả PR và yêu cầu review lại: chưa cập nhật – owner A, tác vụ này không dùng GitHub.
+**Tại 2026-12-17:** chưa có regression điều hướng từ Profile và History sang tra cứu vé. Sau đó hành trình tới form đã đạt 12/12 ở `bf5fd6a` (xem [log](../integration-rerun/e2e-117-ticket-journey-log.txt)); QA #185 sau đó đã chạy OTP/QR nối tiếp; xem bảng AC hiện hành. Các tab Google Docs 04/05/06/08/11: chưa có – owner nhóm; mô tả PR và yêu cầu review lại: chưa cập nhật – owner A, tác vụ này không dùng GitHub.
 
-## Tình trạng hiện tại theo AC #117
+## Trạng thái AC hiện hành
 
-| AC | Bằng chứng và giới hạn hiện tại |
-| --- | --- |
-| Customer xem lịch sử thực tế của mình | [Hành trình 12/12](../integration-rerun/e2e-117-ticket-journey-log.txt) trên `bf5fd6a`: Profile → History có booking fixture qua API. Không chứng minh toàn bộ dữ liệu và trạng thái. |
-| Xem chi tiết và vé hợp lệ | Cùng hành trình đối chiếu Detail và đến form `/tickets`; OTP/QR nối tiếp chưa chạy, xem [lý do](../integration-rerun/README.md#otpqr-nối-tiếp--chưa-chạy-2026-12-20). |
-| Không đọc booking người khác | [IDOR API](../integration-rerun/e2e-idor-404-log.txt) và [UI](../integration-rerun/other-customer-ui-log.txt) tại `4549d2b`; chưa chạy lại đầy đủ trên `bf5fd6a`. |
-| Reload giữ phiên hợp lệ | [Session](../integration-rerun/session-recovery-log.txt) tại `4549d2b`; Secure cookie trên HTTPS thật chưa có – owner D. |
-| UI phản ánh trạng thái server | [503](../integration-rerun/e2e-117-log.txt), [200](../integration-rerun/e2e-117-success-log.txt), [202](../integration-rerun/e2e-117-pending-log.txt) tại `4549d2b`; chưa chạy lại các API này trên `bf5fd6a`. |
-| Hủy vé sau C-10 | Cùng log 200/202/503 tại `4549d2b`; hành trình mới không thực hiện hủy. |
-| Responsive và accessibility | `bf5fd6a`: responsive 60/60 và đo contrast/focus giới hạn ở phần dưới; select `auto` chưa tính contrast, chưa audit WCAG đầy đủ. |
-| Component, integration và CI | [Unit](../integration-rerun/unit-tests-after-guard.txt) 96/96 trên `ceb789e` cộng guard chưa commit; integration theo SHA ở các dòng trên; CI HEAD PR chưa xác minh. |
-| Evidence trên integrated source | Các lượt browser ghi SHA và môi trường trong [integration-rerun](../integration-rerun/README.md); chưa đủ evidence cho OTP/QR nối tiếp và HTTPS. |
+Xem [bảng đối chiếu #117](../integration-rerun/README.md#bảng-đối-chiếu-117--chưa-nghiệm-thu-toàn-bộ). Theo review Role D, [QA #185 E2E Foundation](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/50599698828/job/156131585606), HEAD `1a89522`, 16/16 PASS không skip/retry, gồm E2E-03 mua → Profile/History/Detail → OTP Mailpit → QR/email → hủy, hoàn tiền và CTA ẩn sau reload. Hai commit test `101bf6c`, `3c16843` đã cherry-pick -x từ `f19278d`, `0eb0d84`; HEAD #179 `3c16843` khác SHA QA, **chờ CI mới**. Kết quả job theo review D; chưa tự đọc log trong lượt này.
+
+Profile link ở [#182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182) commit `f5be09a`: theo bàn giao, run4 đo 90×24 và 167×24 trên cây chưa commit; chờ tích hợp tuần tự và đo lại exact integrated source sau merge. Select History outline `auto` chưa định lượng contrast. [D12 TLS cô lập](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949876/job/153520806831) theo D PASS Secure/HttpOnly/SameSite/Path và rotation/logout, chưa tự đọc log; public staging HTTPS chưa có – owner D. Google Docs tab 04/05/06/08/11 chưa có – owner nhóm; sign-off chờ A/D.
 
 ## Giới hạn
 
