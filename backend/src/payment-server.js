@@ -27,7 +27,7 @@ const app = createPaymentApp({
 });
 app.locals.serviceIdentity = serviceIdentity;
 const port = Number(process.env.PORT) || 3001;
-const server = app.listen(port, process.env.D10_CLOUD_BIND_LOOPBACK === '1' ? '127.0.0.1' : '0.0.0.0', () => {
+const server = app.listen(port, '0.0.0.0', () => {
   logger.info({ event: 'payment_server_started', port });
 });
 const reconciliation = createPaymentReconciliationRunner({ database: db, coreClient, logger });
