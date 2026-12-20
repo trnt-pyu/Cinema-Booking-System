@@ -1,0 +1,737 @@
+[
+  {
+    "viewport": 360,
+    "name": "history: overflow",
+    "ok": true,
+    "details": {
+      "scrollWidth": 360,
+      "innerWidth": 360
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "history: title and h1",
+    "ok": true,
+    "details": {
+      "title": "CineNova – Đặt vé xem phim",
+      "headings": [
+        "Vé của tôi"
+      ]
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "history: targets >= 24x24",
+    "ok": true,
+    "details": {
+      "count": 3,
+      "offenders": []
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "detail: overflow",
+    "ok": true,
+    "details": {
+      "scrollWidth": 360,
+      "innerWidth": 360
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "detail: title and h1",
+    "ok": true,
+    "details": {
+      "title": "CineNova – Đặt vé xem phim",
+      "headings": [
+        "Chi tiết đặt vé"
+      ]
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "detail: targets >= 24x24",
+    "ok": true,
+    "details": {
+      "count": 2,
+      "offenders": []
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "detail: Intl VND",
+    "ok": true,
+    "details": {
+      "apiTotalAmountVnd": 90000,
+      "actual": "90.000 ₫",
+      "expected": "90.000 ₫"
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "detail: Vietnam showtime",
+    "ok": true,
+    "details": {
+      "apiStartsAt": "2026-12-19T13:45:20.657Z",
+      "actual": "20:45 · 19/12/2026",
+      "expected": "20:45 · 19/12/2026",
+      "browserTimezone": "UTC"
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "keyboard: Tab reaches cancel",
+    "ok": true,
+    "details": {
+      "tabs": 2
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "keyboard: visible focus",
+    "ok": true,
+    "details": {
+      "focused": true,
+      "outlineStyle": "solid",
+      "outlineWidth": "2px",
+      "outlineColor": "oklab(0.925781 0.0382256 0.019748)",
+      "boxShadow": "none"
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "keyboard: focus not obscured by header",
+    "ok": true,
+    "details": {
+      "top": 350,
+      "headerHeight": 65
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "keyboard: Shift+Tab returns to previous",
+    "ok": true,
+    "details": {
+      "returnedPrevious": true
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "keyboard: Enter opens dialog",
+    "ok": true,
+    "details": {
+      "cancelFocused": true,
+      "openedByEnter": true
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "dialog: overflow",
+    "ok": true,
+    "details": {
+      "scrollWidth": 360,
+      "innerWidth": 360
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "dialog: targets >= 24x24",
+    "ok": true,
+    "details": {
+      "count": 3,
+      "offenders": []
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "dialog: fits and buttons visible",
+    "ok": true,
+    "details": {
+      "box": {
+        "left": 16,
+        "right": 344,
+        "top": 257,
+        "bottom": 483,
+        "width": 328,
+        "height": 226
+      },
+      "viewport": {
+        "width": 360,
+        "height": 740
+      },
+      "buttons": [
+        {
+          "name": "Đóng",
+          "left": 303,
+          "right": 327,
+          "top": 274,
+          "bottom": 298,
+          "visible": true
+        },
+        {
+          "name": "Quay lại",
+          "left": 41,
+          "right": 295,
+          "top": 418,
+          "bottom": 458,
+          "visible": true
+        },
+        {
+          "name": "Xác nhận hủy",
+          "left": 41,
+          "right": 295,
+          "top": 370,
+          "bottom": 410,
+          "visible": true
+        }
+      ]
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "dialog: accessible name",
+    "ok": true,
+    "details": {
+      "ariaLabel": null,
+      "ariaLabelledby": "radix-_r_1_",
+      "labelledText": "Xác nhận hủy đặt vé"
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "keyboard: dialog focus and Tab cycle",
+    "ok": true,
+    "details": {
+      "initialInside": true,
+      "focusSequence": [
+        {
+          "inside": true,
+          "name": "Quay lại"
+        },
+        {
+          "inside": true,
+          "name": "Xác nhận hủy"
+        },
+        {
+          "inside": true,
+          "name": "Đóng"
+        },
+        {
+          "inside": true,
+          "name": "Quay lại"
+        },
+        {
+          "inside": true,
+          "name": "Xác nhận hủy"
+        }
+      ]
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "keyboard: Escape closes and restores focus",
+    "ok": true,
+    "details": {
+      "closed": true,
+      "restored": true
+    }
+  },
+  {
+    "viewport": 360,
+    "name": "safety: no POST /cancel",
+    "ok": true,
+    "details": {
+      "blockedAttempts": 0
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "history: overflow",
+    "ok": true,
+    "details": {
+      "scrollWidth": 768,
+      "innerWidth": 768
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "history: title and h1",
+    "ok": true,
+    "details": {
+      "title": "CineNova – Đặt vé xem phim",
+      "headings": [
+        "Vé của tôi"
+      ]
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "history: targets >= 24x24",
+    "ok": true,
+    "details": {
+      "count": 3,
+      "offenders": []
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "detail: overflow",
+    "ok": true,
+    "details": {
+      "scrollWidth": 768,
+      "innerWidth": 768
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "detail: title and h1",
+    "ok": true,
+    "details": {
+      "title": "CineNova – Đặt vé xem phim",
+      "headings": [
+        "Chi tiết đặt vé"
+      ]
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "detail: targets >= 24x24",
+    "ok": true,
+    "details": {
+      "count": 2,
+      "offenders": []
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "detail: Intl VND",
+    "ok": true,
+    "details": {
+      "apiTotalAmountVnd": 90000,
+      "actual": "90.000 ₫",
+      "expected": "90.000 ₫"
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "detail: Vietnam showtime",
+    "ok": true,
+    "details": {
+      "apiStartsAt": "2026-12-19T13:45:20.657Z",
+      "actual": "20:45 · 19/12/2026",
+      "expected": "20:45 · 19/12/2026",
+      "browserTimezone": "UTC"
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "keyboard: Tab reaches cancel",
+    "ok": true,
+    "details": {
+      "tabs": 2
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "keyboard: visible focus",
+    "ok": true,
+    "details": {
+      "focused": true,
+      "outlineStyle": "solid",
+      "outlineWidth": "2px",
+      "outlineColor": "oklab(0.999994 0.0000455678 0.0000200868)",
+      "boxShadow": "none"
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "keyboard: focus not obscured by header",
+    "ok": true,
+    "details": {
+      "top": 571,
+      "headerHeight": 65
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "keyboard: Shift+Tab returns to previous",
+    "ok": true,
+    "details": {
+      "returnedPrevious": true
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "keyboard: Enter opens dialog",
+    "ok": true,
+    "details": {
+      "cancelFocused": true,
+      "openedByEnter": true
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "dialog: overflow",
+    "ok": true,
+    "details": {
+      "scrollWidth": 768,
+      "innerWidth": 768
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "dialog: targets >= 24x24",
+    "ok": true,
+    "details": {
+      "count": 3,
+      "offenders": []
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "dialog: fits and buttons visible",
+    "ok": true,
+    "details": {
+      "box": {
+        "left": 128,
+        "right": 640,
+        "top": 433,
+        "bottom": 591,
+        "width": 512,
+        "height": 158
+      },
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "buttons": [
+        {
+          "name": "Đóng",
+          "left": 599,
+          "right": 623,
+          "top": 450,
+          "bottom": 474,
+          "visible": true
+        },
+        {
+          "name": "Quay lại",
+          "left": 375.375,
+          "right": 462.6875,
+          "top": 526,
+          "bottom": 566,
+          "visible": true
+        },
+        {
+          "name": "Xác nhận hủy",
+          "left": 470.6875,
+          "right": 591,
+          "top": 526,
+          "bottom": 566,
+          "visible": true
+        }
+      ]
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "dialog: accessible name",
+    "ok": true,
+    "details": {
+      "ariaLabel": null,
+      "ariaLabelledby": "radix-_r_1_",
+      "labelledText": "Xác nhận hủy đặt vé"
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "keyboard: dialog focus and Tab cycle",
+    "ok": true,
+    "details": {
+      "initialInside": true,
+      "focusSequence": [
+        {
+          "inside": true,
+          "name": "Quay lại"
+        },
+        {
+          "inside": true,
+          "name": "Xác nhận hủy"
+        },
+        {
+          "inside": true,
+          "name": "Đóng"
+        },
+        {
+          "inside": true,
+          "name": "Quay lại"
+        },
+        {
+          "inside": true,
+          "name": "Xác nhận hủy"
+        }
+      ]
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "keyboard: Escape closes and restores focus",
+    "ok": true,
+    "details": {
+      "closed": true,
+      "restored": true
+    }
+  },
+  {
+    "viewport": 768,
+    "name": "safety: no POST /cancel",
+    "ok": true,
+    "details": {
+      "blockedAttempts": 0
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "history: overflow",
+    "ok": true,
+    "details": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "history: title and h1",
+    "ok": true,
+    "details": {
+      "title": "CineNova – Đặt vé xem phim",
+      "headings": [
+        "Vé của tôi"
+      ]
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "history: targets >= 24x24",
+    "ok": true,
+    "details": {
+      "count": 3,
+      "offenders": []
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "detail: overflow",
+    "ok": true,
+    "details": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "detail: title and h1",
+    "ok": true,
+    "details": {
+      "title": "CineNova – Đặt vé xem phim",
+      "headings": [
+        "Chi tiết đặt vé"
+      ]
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "detail: targets >= 24x24",
+    "ok": true,
+    "details": {
+      "count": 2,
+      "offenders": []
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "detail: Intl VND",
+    "ok": true,
+    "details": {
+      "apiTotalAmountVnd": 90000,
+      "actual": "90.000 ₫",
+      "expected": "90.000 ₫"
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "detail: Vietnam showtime",
+    "ok": true,
+    "details": {
+      "apiStartsAt": "2026-12-19T13:45:20.657Z",
+      "actual": "20:45 · 19/12/2026",
+      "expected": "20:45 · 19/12/2026",
+      "browserTimezone": "UTC"
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "keyboard: Tab reaches cancel",
+    "ok": true,
+    "details": {
+      "tabs": 2
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "keyboard: visible focus",
+    "ok": true,
+    "details": {
+      "focused": true,
+      "outlineStyle": "solid",
+      "outlineWidth": "2px",
+      "outlineColor": "oklab(0.986238 0.00712273 0.00367691)",
+      "boxShadow": "none"
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "keyboard: focus not obscured by header",
+    "ok": true,
+    "details": {
+      "top": 571,
+      "headerHeight": 65
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "keyboard: Shift+Tab returns to previous",
+    "ok": true,
+    "details": {
+      "returnedPrevious": true
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "keyboard: Enter opens dialog",
+    "ok": true,
+    "details": {
+      "cancelFocused": true,
+      "openedByEnter": true
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "dialog: overflow",
+    "ok": true,
+    "details": {
+      "scrollWidth": 1280,
+      "innerWidth": 1280
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "dialog: targets >= 24x24",
+    "ok": true,
+    "details": {
+      "count": 3,
+      "offenders": []
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "dialog: fits and buttons visible",
+    "ok": true,
+    "details": {
+      "box": {
+        "left": 384,
+        "right": 896,
+        "top": 321,
+        "bottom": 479,
+        "width": 512,
+        "height": 158
+      },
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "buttons": [
+        {
+          "name": "Đóng",
+          "left": 855,
+          "right": 879,
+          "top": 338,
+          "bottom": 362,
+          "visible": true
+        },
+        {
+          "name": "Quay lại",
+          "left": 631.375,
+          "right": 718.6875,
+          "top": 414,
+          "bottom": 454,
+          "visible": true
+        },
+        {
+          "name": "Xác nhận hủy",
+          "left": 726.6875,
+          "right": 847,
+          "top": 414,
+          "bottom": 454,
+          "visible": true
+        }
+      ]
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "dialog: accessible name",
+    "ok": true,
+    "details": {
+      "ariaLabel": null,
+      "ariaLabelledby": "radix-_r_1_",
+      "labelledText": "Xác nhận hủy đặt vé"
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "keyboard: dialog focus and Tab cycle",
+    "ok": true,
+    "details": {
+      "initialInside": true,
+      "focusSequence": [
+        {
+          "inside": true,
+          "name": "Quay lại"
+        },
+        {
+          "inside": true,
+          "name": "Xác nhận hủy"
+        },
+        {
+          "inside": true,
+          "name": "Đóng"
+        },
+        {
+          "inside": true,
+          "name": "Quay lại"
+        },
+        {
+          "inside": true,
+          "name": "Xác nhận hủy"
+        }
+      ]
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "keyboard: Escape closes and restores focus",
+    "ok": true,
+    "details": {
+      "closed": true,
+      "restored": true
+    }
+  },
+  {
+    "viewport": 1280,
+    "name": "safety: no POST /cancel",
+    "ok": true,
+    "details": {
+      "blockedAttempts": 0
+    }
+  }
+]

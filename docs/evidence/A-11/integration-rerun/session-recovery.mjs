@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+import { writeFileSync } from 'node:fs';
+const OUT=process.env.OUT; const results=[];
+const check=(name,ok,detail='')=>{results.push({name,ok:!!ok,detail});console.log(`${ok?'PASS':'FAIL'} ${name} ${detail}`)};
+const browser=await chromium.launch({channel:'chrome',headless:true});
+const context=await browser.newContext({viewport:{width:1280,height:800}});const page=await context.newPage();const refresh=[];
+page.on('response',r=>{if(r.url().includes('/api/v1/auth/refresh'))refresh.push(r.status())});
+await page.goto('http://localhost:5175/login');await page.getByLabel('Email').fill('e2e.customer@example.test');await page.getByLabel('Mật khẩu').fill((process.env.FIXTURE_PASSWORD ?? (() => { throw new Error('FIXTURE_PASSWORD required'); })()));await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await page.waitForURL(u=>!u.pathname.startsWith('/login'));
+await page.goto('http://localhost:5175/profile');await page.waitForFunction(()=>document.body.innerText.includes('e2e.customer@example.test'));refresh.length=0;await page.reload();await page.waitForFunction(()=>document.body.innerText.includes('e2e.customer@example.test'));await page.waitForTimeout(1000);
+check('session restored after reload',new URL(page.url()).pathname==='/profile');check('exactly one refresh returns 200',refresh.length===1&&refresh[0]===200,JSON.stringify(refresh));
+const cookies=await context.cookies();const c=cookies.find(x=>x.name==='cinema_refresh');check('refresh cookie HttpOnly, SameSite Strict, auth path',!!c&&c.httpOnly&&c.sameSite==='Strict'&&c.path==='/api/v1/auth',c?`httpOnly=${c.httpOnly} sameSite=${c.sameSite} path=${c.path} secure=${c.secure}`:'missing');
+await page.screenshot({path:`${OUT}/session-reload-1280.png`});await page.setViewportSize({width:360,height:800});await page.screenshot({path:`${OUT}/session-reload-360.png`,fullPage:true});
+await browser.close();writeFileSync(`${OUT}/session-recovery-log.json`,JSON.stringify(results,null,2));console.log(`SUMMARY ${results.filter(x=>x.ok).length}/${results.length} passed`);process.exit(results.some(x=>!x.ok)?1:0);

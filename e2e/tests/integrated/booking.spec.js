@@ -15,13 +15,18 @@ async function bookingShowtime(browser, request) {
 }
 
 test('D10-E2E-03 Customer UI purchase, committed payment, tickets and history', async ({ browser, page, request }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   const show = await bookingShowtime(browser, request);
   const { user, session } = await registerCustomer(page, request);
   const order = await buy(page, request, { user, mixed: true, targetShowtimeId: show.id });
-  await verifyTickets(page, request, user, order);
+  await verifyCustomerOrder(page, session, order, { fromProfile: true });
+  await verifyTickets(page, request, user, order, { fromBookingDetail: true });
   await verifyCustomerOrder(page, session, order);
   await cancelCustomer(page,request,user,session,order);
+  await expect(page.getByRole('link', { name: 'Tra cứu vé bảo mật', exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Vé điện tử' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Tra cứu vé bảo mật', exact: true })).toHaveCount(0);
 });
 
 test('D10-E2E-04 Guest UI purchase, verified tickets, payment failure and same-email isolation', async ({ browser, page, request }) => {

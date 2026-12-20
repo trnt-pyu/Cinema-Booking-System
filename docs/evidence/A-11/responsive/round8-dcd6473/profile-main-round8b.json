@@ -1,0 +1,54 @@
+{
+  "source": "dcd6473bed043b3d67faa3ad50dc298b3a4c7148",
+  "date": "2026-12-20T10:32:06.637Z",
+  "measurements": [
+    {
+      "width": 360,
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "box": {
+        "width": 89.9375,
+        "height": 24
+      }
+    },
+    {
+      "width": 768,
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "box": {
+        "width": 89.9375,
+        "height": 24
+      }
+    },
+    {
+      "width": 1280,
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "box": {
+        "width": 89.9375,
+        "height": 24
+      }
+    }
+  ],
+  "outlineColorReference": {
+    "rgb": [
+      20,
+      71,
+      230
+    ],
+    "referenceBackground": "rgb(255, 255, 255)",
+    "ratioAgainstWhite": 6.832214471392099
+  }
+}

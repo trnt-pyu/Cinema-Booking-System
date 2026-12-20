@@ -131,11 +131,18 @@ export async function buy(page, request, { user, guest = false, mixed = false, s
 export async function history(request, session) {
   return read(request, '/api/v1/bookings/me?limit=100', session.accessToken);
 }
-export async function verifyCustomerOrder(page, session, order) {
+export async function verifyCustomerOrder(page, session, order, { fromProfile = false } = {}) {
   const { booking, total, chosen } = order;
-  await page.goto('/account/bookings');
+  if (fromProfile) {
+    await page.goto('/profile');
+    await page.getByRole('main').getByRole('link', { name: 'Lịch sử đặt vé', exact: true }).click();
+  } else {
+    await page.goto('/account/bookings');
+  }
+  await expect(page).toHaveURL(/\/account\/bookings$/);
   await expect(page.getByRole('heading', { name: 'Vé của tôi' })).toBeVisible();
   await page.locator('a[href="/account/bookings/' + booking.referenceCode + '"]').click();
+  await expect.poll(() => new URL(page.url()).pathname === '/account/bookings/' + booking.referenceCode).toBe(true);
   const detail = await read(page.request, '/api/v1/bookings/' + booking.referenceCode, session.accessToken);
   expect(detail.bookingId === booking.bookingId).toBe(true);
   expect(detail.status).toBe('confirmed');
@@ -145,14 +152,24 @@ export async function verifyCustomerOrder(page, session, order) {
   expect(detail.payment.confirmationStatus).toBe('completed');
   expect(detail.tickets.byStatus.valid).toBe(chosen.length);
 }
-export async function verifyTickets(page, request, user, order) {
-  await page.getByRole('main').getByRole('link', { name: 'Tra cứu vé', exact: true }).click();
+export async function verifyTickets(page, request, user, order, { fromBookingDetail = false } = {}) {
+  const link = page.getByRole('main').getByRole('link', {
+    name: fromBookingDetail ? 'Tra cứu vé bảo mật' : 'Tra cứu vé', exact: true,
+  });
+  if (fromBookingDetail) {
+    await expect(link).toHaveAttribute('href', '/tickets');
+    await expect(page.getByRole('region', { name: 'Vé điện tử' })
+      .locator('img,canvas,svg[data-qr],[data-qr-token],[data-otp]')).toHaveCount(0);
+  }
+  await link.click();
   await expect(page).toHaveURL(/\/tickets$/);
   await page.getByLabel('Mã đặt vé', { exact: true }).fill(order.booking.referenceCode);
   await page.getByLabel('Email nhận vé', { exact: true }).fill(user.email);
+  const subject = /^Mã xác minh tra cứu vé/;
+  const previous = await recipientMailIds(request, user.email, subject);
   const pending = await action(page, 'POST', '/api/v1/tickets/lookup/request', 'Gửi mã xác minh');
   expect(pending.status()).toBe(202);
-  await page.getByLabel('Mã xác minh gồm 6 chữ số').fill(await verificationCode(request, user.email, /^Mã xác minh tra cứu vé/));
+  await page.getByLabel('Mã xác minh gồm 6 chữ số').fill(await verificationCode(request, user.email, subject, previous));
   const verified = await action(page, 'POST', '/api/v1/tickets/lookup/verify', 'Xác minh và xem vé');
   expect(verified.status()).toBe(200);
   const data = (await verified.json()).data;

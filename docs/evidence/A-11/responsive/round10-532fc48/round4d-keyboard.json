@@ -1,0 +1,75 @@
+{
+  "sha": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "date": "2026-12-20T12:19:54.170Z",
+  "rows": [
+    {
+      "name": "login",
+      "status": "PASS"
+    },
+    {
+      "name": "profile-keyboard-measure-360",
+      "width": 137.796875,
+      "height": 40
+    },
+    {
+      "name": "profile-keyboard-360",
+      "status": "PASS"
+    },
+    {
+      "name": "profile-keyboard-measure-768",
+      "width": 137.796875,
+      "height": 40
+    },
+    {
+      "name": "profile-keyboard-768",
+      "status": "PASS"
+    },
+    {
+      "name": "profile-keyboard-measure-1280",
+      "width": 137.796875,
+      "height": 40
+    },
+    {
+      "name": "profile-keyboard-1280",
+      "status": "PASS"
+    },
+    {
+      "name": "history-select-value-360",
+      "selected": "pending"
+    },
+    {
+      "name": "history-select-keyboard-360",
+      "status": "PASS"
+    },
+    {
+      "name": "history-select-value-768",
+      "selected": ""
+    },
+    {
+      "name": "history-select-keyboard-768",
+      "status": "FAIL",
+      "detail": "Error"
+    },
+    {
+      "name": "history-select-value-1280",
+      "selected": "pending"
+    },
+    {
+      "name": "history-select-keyboard-1280",
+      "status": "PASS"
+    },
+    {
+      "name": "session-rotation-logout",
+      "status": "FAIL",
+      "detail": "TimeoutError"
+    },
+    {
+      "name": "ownership-unauthenticated-status",
+      "status": 401
+    },
+    {
+      "name": "ownership-unauthenticated-api",
+      "status": "PASS"
+    }
+  ]
+}

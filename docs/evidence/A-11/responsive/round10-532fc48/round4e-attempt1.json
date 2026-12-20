@@ -1,0 +1,122 @@
+{
+  "sha": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "head": "5dd454a",
+  "date": "2026-12-20T12:32:35.481Z",
+  "rows": [
+    {
+      "name": "login-owner",
+      "status": "PASS"
+    },
+    {
+      "name": "ownership-other-api-ui",
+      "status": "PASS",
+      "detail": {
+        "detail": 404,
+        "cancel": 404,
+        "payment": 404,
+        "noAuth": 401,
+        "ui": "not found"
+      }
+    },
+    {
+      "name": "history-pagination",
+      "status": "PASS",
+      "detail": {
+        "pageSize": 10,
+        "counts": [
+          10,
+          2
+        ],
+        "order": "created_at descending",
+        "firstDisabled": true,
+        "lastDisabled": true,
+        "filterRetained": true
+      }
+    },
+    {
+      "name": "keyboard-pagination-360",
+      "status": "PASS",
+      "detail": {
+        "size": [
+          58.203125,
+          40
+        ],
+        "enter": true
+      }
+    },
+    {
+      "name": "keyboard-pagination-768",
+      "status": "PASS",
+      "detail": {
+        "size": [
+          58.203125,
+          40
+        ],
+        "enter": true
+      }
+    },
+    {
+      "name": "keyboard-pagination-1280",
+      "status": "PASS",
+      "detail": {
+        "size": [
+          58.203125,
+          40
+        ],
+        "enter": true
+      }
+    },
+    {
+      "name": "keyboard-detail-360",
+      "status": "FAIL",
+      "detail": "focus not restored"
+    },
+    {
+      "name": "keyboard-detail-768",
+      "status": "FAIL",
+      "detail": "focus not restored"
+    },
+    {
+      "name": "keyboard-detail-1280",
+      "status": "FAIL",
+      "detail": "focus not restored"
+    },
+    {
+      "name": "cta-confirmed-pending-cancelled",
+      "status": "PASS",
+      "detail": {
+        "confirmed": {
+          "cancel": 1,
+          "ticket": 1
+        },
+        "pending": {
+          "cancel": 0,
+          "ticket": 0
+        },
+        "cancelled": {
+          "cancel": 0,
+          "ticket": 0
+        }
+      }
+    },
+    {
+      "name": "cancel-202-ui-contract",
+      "status": "PASS",
+      "detail": {
+        "method": "page.route synthetic 202 UI contract",
+        "pending": true,
+        "success": false
+      }
+    },
+    {
+      "name": "cancel-payment-down-503",
+      "status": "FAIL",
+      "detail": "{\"status\":202,\"alert\":0,\"success\":0,\"state\":\"confirmed\"}"
+    },
+    {
+      "name": "checkout-profile-guest",
+      "status": "FAIL",
+      "detail": "locator.waitFor: Timeout 5000ms exceeded."
+    }
+  ]
+}
