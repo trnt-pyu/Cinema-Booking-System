@@ -116,7 +116,7 @@ export function BookingDetailPage() {
   return (
     <section className="min-w-0 space-y-6 py-8">
       <Link to={{ pathname: '/account/bookings', search: state?.listSearch }}
-        className="inline-flex min-h-6 items-center text-sm font-medium text-blue-700 underline">Quay lại lịch sử đặt vé</Link>
+        className="text-sm font-medium text-blue-700 underline">Quay lại lịch sử đặt vé</Link>
       <h1 className="text-3xl font-bold text-slate-900">Chi tiết đặt vé</h1>
       {renderDetail()}
     </section>

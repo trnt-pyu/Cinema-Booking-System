@@ -56,7 +56,7 @@ describe('Role A traceability document', () => {
   });
   it('identifies the main baseline', () => {
     const baseline = lines.find((line) => line.includes('Mốc đối chiếu cây mã')) ?? '';
-    expect(baseline).toMatch(/main\s+`3ba43d4`/);
+    expect(baseline).toMatch(/main\s+`8d57521`/);
   });
   it('does not cite the local merge in section 4 measurements', () => {
     const section = DOC.split('## 4. Kiểm thử')[1]?.split('## 4b.')[0] ?? '';
