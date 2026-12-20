@@ -10,7 +10,7 @@ HEAD đọc tĩnh `0fec0c5cc734468820cd092b2f316e8968468f43`. Phiên bản có d
 | API toolchain | Zod-to-OpenAPI, Swagger, Redocly | `backend/package.json:60-64`, `:72` | Khớp khai báo | Chưa chạy tooling ở HEAD. |
 | Logging/email/QR | Pino, pino-http, Nodemailer, qrcode, Mailpit | `backend/package.json:56-60`; `docker-compose.override.yml:77-78` | Khớp khai báo | `latest` là tag không cố định; `docker-compose.e2e.yml:16-17` dùng phiên bản khác. Chưa đánh giá tương đương ảnh runtime. |
 | Testing | Vitest, Supertest, RTL, Playwright | `backend/package.json:70-71`; `frontend/package.json:36`, `:43`; `e2e/package.json:13` | Khớp khai báo | Không suy ra test đã chạy từ dependency. |
-| Route tree | Public và admin có guard | `frontend/src/app/router.jsx:38-67`, `:83-98` | Khớp một phần | `/ui-showcase` và `/booking/demo` chỉ hiện trong test mode; Công cụ test nội bộ; `docs/requirements.md:161-165,181-185` không yêu cầu route công khai, đề gốc chưa có để đối chiếu đầy đủ. |
+| Route tree | Public và admin có guard | `frontend/src/app/router.jsx:38-67`, `:83-98` | Khớp một phần | `/ui-showcase` và `/booking/demo` chỉ hiện trong test mode; Công cụ test nội bộ; `docs/requirements.md:161-165,181-185` không yêu cầu route công khai, chưa đối chiếu ảnh đề gốc đầy đủ. |
 | State/Flux | Context, reducer và server state | `frontend/src/features/auth/AuthProvider.jsx:1-6`; `frontend/src/features/booking/BookingFlowPage.jsx:394`; `frontend/src/app/router.jsx:44-49` | Một phần | Chưa chứng minh Booking có Context chung hoặc toàn bộ cache invalidation. |
 | CSR/SSR | Có số đo thực tế | `frontend/src/main.jsx:20`; `docs/evidence/A-12/share-page/README.md:18-35`: local `b0d033c`, 10 lượt, FCP trung vị CSR 378 ms, trang share SSR 144 ms | Khớp phép đo lịch sử có giới hạn | Hai trang khác nội dung, không suy ra performance staging/release. |
 | Responsive/a11y | 360/768/1280 và WCAG | `docs/traceability-role-a.md:135`; `docs/evidence/B-11/README.md:3` | Một phần | [PR #182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182) đã merge `75518ad`; xem audit responsive S-03. Target size còn triage; chưa chứng minh WCAG AA toàn diện. |
@@ -18,7 +18,7 @@ HEAD đọc tĩnh `0fec0c5cc734468820cd092b2f316e8968468f43`. Phiên bản có d
 
 ## Defect ứng viên
 
-Chưa đủ bằng chứng kết luận defect code. Route showcase render trong test mode; requirements trong repo yêu cầu component dùng chung và component test, không nêu route công khai. Đề gốc chưa có nên chưa xác minh đầy đủ; không kết luận defect.
+Chưa đủ bằng chứng kết luận defect code. Route showcase render trong test mode; requirements trong repo yêu cầu component dùng chung và component test, không nêu route công khai. Chưa đối chiếu ảnh đề gốc nên chưa xác minh đầy đủ; không kết luận defect.
 
 
 ## Đối chiếu frontend chi tiết
