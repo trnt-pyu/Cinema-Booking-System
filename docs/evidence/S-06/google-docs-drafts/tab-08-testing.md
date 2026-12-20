@@ -1,0 +1,5 @@
+# Tab 08 — Testing (bản nháp phần có evidence)
+
+[S-03 Role A](../../S-03/role-a/README.md) dòng 12–28: local `3ba43d4`, backend 1.342/1.342 unit, integration 197/197, frontend 538/538, có log riêng; không suy ra browser/cloud hay HEAD. [B-11](../../B-11/README.md) dòng 11–24 báo cáo `7a2710b`, merge `11f61a1`: services/api statements 75,40%, branches 64,55%, functions 84,11%, lines 76,46%; mẫu và denominator trong nguồn, không gán cho release.
+
+[Testing](../../../testing.md) dòng 321 và [S-03](../../S-03/role-a/README.md) dòng 30–40 ghi review: D10 16 PASS/5 luồng, B11 93/93, D13 77 operations tại `8d57521`. Các [job D10](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125/job/153520811229), [B11](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949988/job/153520808258), [D13](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949974/job/153520807934) yêu cầu đăng nhập để xem log, chưa tự đọc log. D13 chỉ là inventory/coverage OpenAPI, không chứng minh runtime toàn API. Coverage và test bản cuối **chờ B/D**; video/cloud chưa được thay bằng CI.
