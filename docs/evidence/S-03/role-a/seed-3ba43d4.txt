@@ -1,0 +1,13 @@
+Date: 2026-12-16T21:44:43.151262+07:00
+HEAD: 3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+Command: npm run db:seed
+
+
+> cinema-backend@0.1.0 db:seed
+> knex seed:run --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌘ enable debugging { debug: true }
+Using environment: development
+Ran 3 seed files
+
+Exit status: 0
