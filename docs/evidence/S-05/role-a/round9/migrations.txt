@@ -1,0 +1,13 @@
+Command: npm run db:migrate
+Date UTC: 2026-12-20T10:38:27.155733+00:00
+Source SHA: a40de59025c4fc94ca553887987c1321330a2e04
+Environment: Linux; Node v24.22.3; npm 11.19.1; archived source; isolated PostgreSQL 17 where relevant
+
+> cinema-backend@0.1.0 db:migrate
+> knex migrate:latest --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+Using environment: development
+Batch 1 run: 37 migrations
+
+Exit: 0
