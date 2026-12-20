@@ -184,7 +184,7 @@ export function AdminCinemasPage() {
                   <h2 className="font-semibold">{item.name}</h2>
                   <p className="text-sm text-slate-600">{item.address}</p>
                   <Link
-                    className="text-sm text-blue-700 underline"
+                    className="text-sm text-blue-700 underline inline-flex min-h-6 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
                     to={`/admin/rooms?cinemaId=${item.id}&page=${page}`}
                   >
                     Quản lý phòng
@@ -581,7 +581,7 @@ function AdminRoomsContent() {
                       <h2 className="font-semibold">{room.name}</h2>
                       <button
                         type="button"
-                        className="text-sm text-blue-700 underline"
+                        className="text-sm text-blue-700 underline inline-flex min-h-6 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
                         onClick={() => setRoomId(room.id)}
                       >
                         Cấu hình ghế
