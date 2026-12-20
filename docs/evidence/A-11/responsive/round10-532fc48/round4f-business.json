@@ -1,0 +1,574 @@
+{
+  "head": "b946f7b",
+  "source": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "rows": [
+    {
+      "name": "profile-save",
+      "status": "PASS",
+      "http": 200
+    },
+    {
+      "name": "guest-empty",
+      "status": "PASS",
+      "empty": {
+        "name": true,
+        "email": true,
+        "phone": true
+      }
+    },
+    {
+      "name": "customer-autofill",
+      "status": "PASS",
+      "nameShown": true,
+      "phoneShown": true,
+      "inputNameCount": 0
+    },
+    {
+      "name": "customer-submit",
+      "status": "PASS",
+      "http": 201,
+      "seatMatches": true,
+      "guestInfo": false
+    },
+    {
+      "name": "held-seat-conflict",
+      "status": "PASS",
+      "http": 409,
+      "code": "SEAT_ALREADY_HELD",
+      "expectedMessage": true,
+      "seatState": "held"
+    },
+    {
+      "name": "other-owner-booking",
+      "status": "PASS",
+      "http": 404,
+      "bodyContainsOwnerData": false,
+      "note": ""
+    },
+    {
+      "name": "other-owner-payment",
+      "status": "PASS",
+      "http": 404,
+      "bodyContainsOwnerData": false,
+      "note": ""
+    },
+    {
+      "name": "other-owner-ticket",
+      "status": "MEASURED",
+      "http": 404,
+      "bodyContainsOwnerData": false,
+      "note": "no booking-specific GET ticket route verified"
+    },
+    {
+      "name": "expired-cta",
+      "status": "MEASURED",
+      "cancel": 0,
+      "lookup": 0,
+      "note": "DB update row count and resulting status not checked; CTA counts only"
+    },
+    {
+      "name": "detail-tab-360",
+      "status": "MEASURED",
+      "seq": [
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "BUTTON",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": true,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "BODY",
+          "inMain": false,
+          "focusVisible": false,
+          "outline": "rgb(15, 23, 42) none 3px",
+          "shadow": "none"
+        }
+      ],
+      "reverse": [
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        }
+      ]
+    },
+    {
+      "name": "detail-tab-768",
+      "status": "MEASURED",
+      "seq": [
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "BUTTON",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": true,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "BODY",
+          "inMain": false,
+          "focusVisible": false,
+          "outline": "rgb(15, 23, 42) none 3px",
+          "shadow": "none"
+        }
+      ],
+      "reverse": [
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        }
+      ]
+    },
+    {
+      "name": "detail-tab-1280",
+      "status": "MEASURED",
+      "seq": [
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "INPUT",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "SUMMARY",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": true,
+          "focusVisible": true,
+          "outline": "oklch(0.488 0.243 264.376) solid 2px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true,
+          "outline": "rgb(16, 16, 16) auto 1px",
+          "shadow": "none"
+        },
+        {
+          "tag": "BODY",
+          "inMain": false,
+          "focusVisible": false,
+          "outline": "rgb(15, 23, 42) none 3px",
+          "shadow": "none"
+        }
+      ],
+      "reverse": [
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "SUMMARY",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "INPUT",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "inMain": false,
+          "focusVisible": true
+        }
+      ]
+    }
+  ]
+}

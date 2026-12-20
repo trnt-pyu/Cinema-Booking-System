@@ -1,0 +1,18 @@
+PASS  117 history lists the real confirmed booking (no mock data)
+PASS  117 detail page shows movie, cinema and total from the API
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Hủy đặt vé' }) to be visible[22m
+
+    at /tmp/cbs-r117c-work/run/e2e-117.mjs:26:56 {
+  log: [
+    "  - waiting for getByRole('button', { name: 'Hủy đặt vé' }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.22.3

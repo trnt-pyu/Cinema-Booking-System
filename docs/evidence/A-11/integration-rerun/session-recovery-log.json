@@ -1,0 +1,17 @@
+[
+  {
+    "name": "session restored after reload",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "exactly one refresh returns 200",
+    "ok": true,
+    "detail": "[200]"
+  },
+  {
+    "name": "refresh cookie HttpOnly, SameSite Strict, auth path",
+    "ok": true,
+    "detail": "httpOnly=true sameSite=Strict path=/api/v1/auth secure=false"
+  }
+]

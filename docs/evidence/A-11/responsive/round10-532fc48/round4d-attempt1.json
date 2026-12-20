@@ -1,0 +1,32 @@
+{
+  "sha": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "date": "2026-12-20T12:17:35.342Z",
+  "rows": [
+    {
+      "name": "login",
+      "status": "PASS"
+    },
+    {
+      "name": "profile-empty-observed",
+      "fields": []
+    },
+    {
+      "name": "profile-empty",
+      "status": "PASS"
+    },
+    {
+      "name": "profile-api-409",
+      "status": "FAIL",
+      "detail": "TimeoutError"
+    },
+    {
+      "name": "profile-api-500",
+      "status": "FAIL",
+      "detail": "TimeoutError"
+    },
+    {
+      "name": "history-loading",
+      "status": "PASS"
+    }
+  ]
+}

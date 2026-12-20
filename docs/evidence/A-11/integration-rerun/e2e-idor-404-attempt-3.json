@@ -1,0 +1,5 @@
+{
+  "completed": false,
+  "error": "fetch failed: connect ECONNREFUSED 127.0.0.1:3030",
+  "log": "e2e-idor-404-attempt-3.txt"
+}

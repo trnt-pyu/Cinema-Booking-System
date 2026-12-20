@@ -1,0 +1,76 @@
+{
+  "sha": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "date": "2026-12-20T12:06:45.851Z",
+  "rows": [
+    {
+      "name": "login",
+      "status": "PASS"
+    },
+    {
+      "name": "profile-labels-and-invalid",
+      "status": "PASS",
+      "fields": [
+        {
+          "invalid": "true",
+          "describedby": true,
+          "error": "Họ tên tối đa 100 ký tự."
+        },
+        {
+          "invalid": "true",
+          "describedby": true,
+          "error": "Nhập từ 8 đến 15 chữ số, có thể bắt đầu bằng +."
+        }
+      ]
+    },
+    {
+      "name": "profile-save",
+      "status": "PASS",
+      "persistedAfterReload": true
+    },
+    {
+      "name": "history-error-retry",
+      "status": "PASS",
+      "simulatedStatus": 500
+    },
+    {
+      "name": "history-select-focus-360",
+      "status": "FAIL",
+      "error": "TimeoutError",
+      "detail": "locator.waitFor: Timeout 5000ms exceeded."
+    },
+    {
+      "name": "history-select-focus-768",
+      "status": "FAIL",
+      "error": "TimeoutError",
+      "detail": "locator.waitFor: Timeout 5000ms exceeded."
+    },
+    {
+      "name": "history-select-focus-1280",
+      "status": "FAIL",
+      "error": "TimeoutError",
+      "detail": "locator.waitFor: Timeout 5000ms exceeded."
+    },
+    {
+      "name": "history-filter-empty",
+      "status": "FAIL",
+      "error": "TimeoutError",
+      "detail": "locator.selectOption: Timeout 5000ms exceeded."
+    },
+    {
+      "name": "session-reload-storage-keys",
+      "status": "PASS",
+      "local": [],
+      "session": [
+        "cinema.session-user-id"
+      ],
+      "cookies": [
+        {
+          "name": "cinema_refresh",
+          "httpOnly": true,
+          "secure": false,
+          "sameSite": "Strict"
+        }
+      ]
+    }
+  ]
+}

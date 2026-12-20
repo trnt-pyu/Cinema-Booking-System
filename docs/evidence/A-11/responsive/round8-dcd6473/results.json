@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-20",
+  "source_sha_attempted": "dcd6473bed043b3d67faa3ad50dc298b3a4c7148",
+  "compose_start_exit": 1,
+  "failure": "Core dependency compression absent from reused backend image",
+  "browser_audit": "not run",
+  "screenshots": 0,
+  "measurements": [],
+  "cleanup_compose_exit": 0,
+  "round8b": {
+    "source_sha": "dcd6473bed043b3d67faa3ad50dc298b3a4c7148",
+    "profile_main": "profile-main-round8b.json",
+    "history": "measurements-round8b.json",
+    "detail": "detail-round8b.json",
+    "previous_failure_retained": true
+  }
+}

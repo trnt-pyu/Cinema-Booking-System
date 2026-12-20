@@ -337,7 +337,7 @@ Reset HTTP qua Core/Notification/Mailpit: `backend/scripts/d11-public-auth-qa.mj
 
 Responsive: [run3/run4](evidence/S-03/role-a/responsive/README.md) đều 60/60 FAIL theo phép đo hộp, không tương đương 60 vi phạm WCAG. Frontend HEAD `b8f392d` giống `f5be09a` (`git diff f5be09a HEAD -- frontend` rỗng), nên run4 áp dụng cho source hiện tại; run4 chạy local trên cây khi đó chưa commit, không phải CI. Target A đo cao 24px; PublicLayout/DashboardLayout/DashboardPage cần phối hợp B. Sidebar khi mở, focus/keyboard, spacing/label và cuộn nội bộ bảng phim 360 chưa kiểm đầy đủ — owner A/B. [B11](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949988/job/153520808258) 93/93 và Lighthouse performance 100 theo review B tại `8d57521`, không chứng minh WCAG toàn trang.
 
-Bàn giao chưa hoàn tất: tab Google Docs 00/08 chưa có — owner A; GitHub Project, link bug/issue và PR body chưa cập nhật hoặc chưa xác minh — owner A/B; chưa tạo issue, chờ quyết định người dùng. Theo review D, B đã ký phần catalog/FK/RBAC; sign-off tổng thể A/B/D chưa có — owner A/B/D. Staging HTTPS chưa xác minh — owner D. Giữ #45 OPEN; không dùng `Closes #45` khi chưa đủ nghiệm thu.
+Bàn giao chưa hoàn tất: GitHub Project, link bug/issue và PR body chưa cập nhật hoặc chưa xác minh — owner A/B; chưa tạo issue, chờ quyết định người dùng. Theo review D, B đã ký phần catalog/FK/RBAC; sign-off tổng thể A/B/D chưa có — owner A/B/D. Staging HTTPS chưa xác minh — owner D. Giữ #45 OPEN; không dùng `Closes #45` khi chưa đủ nghiệm thu.
 
 S-03 chỉ được đánh dấu Done khi toàn bộ Acceptance Criteria trong Issue #45 được nghiệm thu.
 
@@ -641,12 +641,17 @@ Run `npm run lint && npx vitest run` from `backend`. The unit tests check the qu
 - Kiểm tra Bearer token, credentials, mã đặt vé được mã hóa trong đường dẫn, tham số lọc và phân trang. Kiểm tra dữ liệu đầy đủ, tối thiểu, lồng nhau và sai kiểu.
 - Lọc theo trạng thái, kiểm tra việc quay về trang đầu và phân trang đến hai đầu danh sách. Mở chi tiết rồi quay lại để kiểm tra bộ lọc và trang được giữ.
 - Kiểm tra trạng thái tải, lỗi và thử lại, danh sách trống có hoặc không có bộ lọc, và tham số trang không hợp lệ. Dùng Tab để đến bộ lọc, liên kết chi tiết và các nút phân trang. Kiểm tra chuỗi HTML hiển thị nguyên dạng và chuỗi dài xuống dòng tại 360 px.
-- Kiểm tra trạng thái xác nhận, chờ thanh toán, hoàn tiền và trạng thái lạ. Kiểm tra lỗi 401 có liên kết đăng nhập, lỗi 403/404 có cùng thông báo, và lỗi khác có thể thử lại. Mục vé điện tử hiển thị “Chưa khả dụng”, không có QR hay thông tin xác thực vé. Không có thao tác hủy.
+- Kiểm tra trạng thái xác nhận, chờ thanh toán, hoàn tiền và trạng thái lạ. Kiểm tra lỗi 401 có liên kết đăng nhập, lỗi 403/404 có cùng thông báo, và lỗi khác có thể thử lại. Mục vé điện tử hiển thị “Chưa khả dụng” cho booking chưa xác nhận, đã hủy hoặc đang hủy; booking đã xác nhận có liên kết “Tra cứu vé bảo mật” tới `/tickets` (không có QR, mã đặt vé, email hay token trong URL hoặc DOM). Thao tác hủy và trạng thái phản hồi được kiểm thử theo các bằng chứng tích hợp bên dưới.
 - Kiểm tra localStorage và sessionStorage sau khi tải danh sách, chi tiết và khi lỗi. Kiểm tra cache của hai khách hàng dùng chung QueryClient. Đổi tạm kiểu hiển thị của đơn chờ thanh toán thành kiểu thành công để kiểm tra độ nhạy, sau đó khôi phục.
 
 Kết quả (local, Role A tự chạy, 2026-12-08, trên `main` `52cf695`): frontend lint đạt; `npx vitest run` 340 test, build thành công. Khi máy tải nặng, 1 đến 2 ca lazy-route trong `router.integration.test.jsx` đôi khi hết thời gian chờ (có sẵn trên các nhánh khác, không riêng PR này); chạy riêng file đó đạt 15/15 hai lần liên tiếp, lần chạy đầy đủ sạch gần nhất của bộ test cũ (trước khi thêm test 401/400) là 338/338; `npm run build` thành công. Hợp đồng dữ liệu được kiểm tra bằng `BookingService.serializeBooking` thật của backend rồi đưa qua `normalizeBooking`: mọi trường hiển thị (mã đặt vé, trạng thái, tổng tiền, số ghế, phim, rạp, phòng, giờ chiếu, ghế, combo, thanh toán) đều đọc đúng. Lưu ý: API không trả `holdExpiresAt`, nên đơn chờ thanh toán không hiện hạn giữ chỗ.
 
 Kết quả trên Chrome thật (2026-12-06, chạy khi backend C-08 chưa có, **chưa chạy lại** với API thật): 17/17 kiểm tra đạt với đăng nhập, khôi phục phiên và route guard thật nhưng dữ liệu đặt vé giả ở tầng trình duyệt. Chi tiết, ảnh và giới hạn: [docs/evidence/A-11/account](evidence/A-11/account/README.md).
+
+**Cập nhật #117 (2026-12-17/18, PR #179).** Các lượt responsive và contrast tại `97f3de1` diễn ra trước delta `ceb789e` (link vé và focus); chúng chưa kiểm thử delta đó trên trình duyệt. Frontend account, tickets: 87 test đạt ở commit `4549d2b`, lint sạch. Bằng chứng trình duyệt trên giao diện sau #178 (CineNova): responsive 360/768/1280 60/60 ([docs/evidence/A-11/responsive/README.md](evidence/A-11/responsive/README.md)), contrast cho 9 trạng thái (cùng README), và chạy lại các luồng hủy 200, 202 và tải lại, 503, IDOR 404, khôi phục phiên trên stack thật tại SHA `4549d2b` ([docs/evidence/A-11/integration-rerun/README.md](evidence/A-11/integration-rerun/README.md), gồm các lần lỗi và chạy lại). Lượt A-16 ngày 2026-12-13 ([docs/evidence/A-16/browser/README.md](evidence/A-16/browser/README.md)) chạy trước #178 và được giữ làm lịch sử. Giới hạn: Chrome headless, HTTP local, dữ liệu tổng hợp; cờ `Secure` chưa kiểm trên HTTPS thật; contrast chỉ đo trong `main` và dialog, không gồm header và footer; không phải audit WCAG đầy đủ. #117 vẫn mở.
+
+**Cập nhật A-11 (2026-12-20):** Theo review Role D, [E2E job #179](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/50630122483/job/156226785895) có 16 PASS, E2E-03/04 PASS; theo review Role B, HEAD `53728f8` 21/21 CI SUCCESS. Lượt tài liệu này chưa tự đọc log CI. [Vòng 8](evidence/A-11/responsive/round8-dcd6473/profile-main-round8b.json) đo Profile link; [#182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182) đã merge `75518ad`. [Vòng 10 4D/4E/4F](evidence/A-11/responsive/round10-532fc48/README.md) có JSON chuỗi Tab ba viewport, ảnh History và giới hạn đo. Contrast Detail/focus phối hợp [#183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183); chưa xác minh WCAG AA đầy đủ. [Bảng AC](evidence/A-11/integration-rerun/README.md#bảng-đối-chiếu-117--chưa-nghiệm-thu-toàn-bộ) phân biệt source và job lịch sử; HTTPS staging chưa có – owner D; sign-off chưa xác minh – owner A/D. #117 giữ OPEN.
+
 ---
 
 ### B-10 — Quản trị Catalog Combo, Booking UI, Reports & TimeSlot (Issue #119)
@@ -805,6 +810,38 @@ D13 review follow-up: representative actual HTTP responses are validated against
   - `TEST_DATABASE_URL=postgres://.../cinema_test npm run test:b12:integration` (also wired into `npm run test:integration` for CI `d04-postgres-integration`).
   - Runs `4 / 4` tests inside isolated scratch schemas on `cinema_test`: verifies fresh counts (`24` quality movies + `1` legacy, `4` CineNova cinemas + `1` legacy, `8` rooms + `1` legacy, `448` B-12 seats + `6` legacy, `104` B-12 showtimes + `1` legacy draft, `312` prices with strict `standard < vip < couple`, `5,968` `showtime_seats`, `8` combos), bidirectional `couple_pair_id` integrity, zero room overlap (`duration + 15m`), `2×` rerun SHA-256 snapshot invariance with Admin edits, couple-seat unpairing & Admin-emptied 0-seat rooms preserved, cancelled-occurrence rerun safety (`0` child inserts), shared `prepareScheduleCandidates` filtering past/ongoing `starts_at < now < ends_at`/mutated-DB/empty-room slots, `rooms` `FOR UPDATE` locking + CAS concurrency guards, PG DB identity verification + `--confirm` gate, exact `RETURNING` apply vs dry-run `planned` counts, transactional rollback safety, real Core HTTP API & Payment Simulator + in-process Mailpit API stand-in (`3/3` stand-in check-ins PASS, `409 TICKET_ALREADY_CHECKED_IN` persisted `'used'`, fail-closed customer retry on lost/corrupted checkpoint, fallback seat & mid-run interruption recovery, exact booking totals & zero duplicate payments), and A-16 `bcrypt-hmac-sha384$v1$` demo account login + scope guards + two-cinema Manager `403 FORBIDDEN_CINEMA_SCOPE` (standalone runner without Mailpit is recorded as `PARTIAL`, and actual B-12 runner with real Mailpit inside Docker Compose is recorded as `NOT VERIFIED` until Compose run log is attached).
 - **Full evidence dossier, media provenance, live `360`/`768`/`1280` screenshots, and Role D staging upgrade runbook:** [`docs/evidence/B-12/README.md`](evidence/B-12/README.md).
+
+
+### A-11 / #117 — bổ sung vòng 10
+
+SHA `532fc48f025c7af32f260c53aad42ef3bba02634`; [ảnh, log và giới hạn](evidence/A-11/responsive/README.md#vòng-10--native-trên-532fc48).
+
+| AC / phạm vi vòng 10 | Kết quả thực tế |
+| --- | --- |
+| Profile | PASS tên quá dài, số điện thoại sai và liên kết ARIA; lưu còn sau reload. Trường rỗng, lỗi 4xx/5xx và autofill checkout chưa chạy. |
+| History | PASS giả 500/retry, lọc `expired` và empty; pagination/loading chưa chạy. Một ví dụ giờ và tiền đã đối chiếu. |
+| Detail / ownership | Chưa chạy CTA theo trạng thái, 401/403/404 trên vòng này. |
+| Session | PASS reload; kiểm tên khóa storage và thuộc tính cookie, chưa xác minh rotation/logout hay nội dung storage. |
+| Hủy | PASS HTTP 200 và thông báo hoàn tiền; 202/503 chưa chạy. |
+| Accessibility | PASS focus select qua Tab/Shift+Tab ở 360/768/1280; các control khác và Enter/Space/Esc chưa chạy, không kết luận WCAG toàn bộ. |
+
+CI tại main `8d57521` là SHA khác, không xác nhận HEAD này. Sign-off chưa xác minh – owner A/D; public HTTPS chưa có/chưa xác minh – owner D.
+
+
+### A-11 / #117 — đợt 4D và 4E native
+
+Chi tiết, các lượt thất bại và giới hạn: [README vòng 10](evidence/A-11/responsive/round10-532fc48/README.md). Source `532fc48`, HEAD 4D `758748c`, HEAD 4E `5dd454a`; khác CI main `8d57521`.
+
+| AC | Đợt 4D và 4E |
+| --- | --- |
+| Profile | 409/500 mô phỏng PASS, giữ dữ liệu; trường rỗng lưu được; quyết định giữ nguyên vì [schema cho phép null](../shared/validation/user.js#L2) và [form chuyển rỗng thành null](../frontend/src/features/auth/AuthPages.jsx#L347). Autofill checkout 4E chưa xác minh: timeout khi chuyển bước với fixture. |
+| History | Loading 4D PASS với phản hồi trì hoãn; 4E PASS 12 booking tổng hợp, 10/trang, hai đầu, giữ filter, kiểm phần đầu thứ tự mỗi trang. |
+| Detail / ownership | 4E PASS phần mã HTTP/UI: B GET detail 404, POST cancel 404, GET payment 404; không xác thực GET detail 401; body và GET ticket chưa kiểm. Confirmed có hai CTA; pending/cancelled không có; expired/check-in chưa xác minh. |
+| Phiên | Rotation cookie sau reload và xóa tên khóa storage/cookie khi logout PASS trên HTTP local; HTTPS chưa xác minh – owner D. |
+| Hủy | 4E PASS 202 giả lập hợp đồng UI; ngắt Payment thật trả 202, đối soát sau phục hồi thành cancelled/refunded. 202 là hành vi hợp lệ khi refund chưa xác nhận; 503 lịch sử khi Core thiếu URL Payment được ghi tại [log dòng 8–9](evidence/A-11/integration-rerun/e2e-117-log.txt#L8), khác ca test contract [503 cấu hình notifier](../backend/tests/booking.cancellation.routes.test.js#L137). |
+| Accessibility | 4E PASS Enter phân trang, Enter/Esc dialog và focus trả về sau 500 ms tại 360/768/1280; kiểm tức thời FAIL. Chưa đo contrast bổ sung hay toàn bộ hành trình Tab. |
+
+**Bổ sung 4F cho các dòng trên:** [Evidence vòng 10](evidence/A-11/responsive/round10-532fc48/README.md#đợt-4f--native-2026-12-20), HEAD `b946f7b`, source `532fc48`. Customer/guest checkout, 404 body booking/payment và CTA sau các lệnh cập nhật DB đã đo trong phạm vi ghi ở README; trạng thái expired/used chưa được xác nhận; sửa Customer qua Profile, checkout không có input. Test component kiểm [expired ẩn link](../frontend/src/features/account/BookingPages.test.jsx#L197), [used-ticket ẩn hủy](../frontend/src/features/account/BookingPages.test.jsx#L332). GET /tickets/:bookingId không tồn tại; ownership tra cứu dùng POST lookup/request và verify ([business.js:170](../e2e/fixtures/business.js#L170)) cùng isolation D06/E2E-04 ([booking.spec.js:32](../e2e/tests/integrated/booking.spec.js#L32)). Contrast, Tab/focus toàn diện và HTTPS vẫn chưa xác minh.
 
 ## S-05 / #47 — tổng hợp QA (Role A)
 

@@ -1,0 +1,4 @@
+PASS session restored after reload 
+PASS exactly one refresh returns 200 [200]
+PASS refresh cookie HttpOnly, SameSite Strict, auth path httpOnly=true sameSite=Strict path=/api/v1/auth secure=false
+SUMMARY 3/3 passed
