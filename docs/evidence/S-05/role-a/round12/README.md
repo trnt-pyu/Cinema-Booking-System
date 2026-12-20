@@ -13,3 +13,5 @@ Source ứng dụng `ea8e7f38df7ec366cfa9e36951b5402b1c397194`, Chrome headless 
 ## Giới hạn và review
 
 Review D11 yêu cầu riêng các phép trên, kết quả khôi phục focus còn FAIL. Contrast loading và geometry `/movies`/sidebar/dashboard đã đo ở [round 11](../round11/README.md); không chạy lại perf, coverage, security hay CI. Role D báo HEAD `ea8e7f3` 7/7 workflows SUCCESS, [frontend 551/551](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/50642934552/job/156267021002), [B11 Lighthouse performance/accessibility/best practices 100](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/50642934552/job/156267021053) và [E2E 16 PASS](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/50642934595/job/156267020686); Role A chưa tự đọc log CI, đây là attribution theo review, không phải lần chạy local. #47 giữ OPEN tới shared release acceptance. PDF/video, Google Docs chưa có/chưa xác minh – owner bàn giao; cloud/staging HTTPS chưa xác minh – owner D.
+
+**Retest:** Điểm FAIL khôi phục focus đã sửa; xem kết quả [round13](../round13/README.md) trên source `6c40dc5`.
