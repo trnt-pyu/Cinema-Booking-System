@@ -96,8 +96,8 @@ export function DashboardLayout() {
 
       {/* Sidebar Navigation */}
       <aside
-        className={`fixed md:sticky top-0 left-0 z-50 h-screen w-64 bg-slate-900 text-slate-300 flex flex-col transition-transform duration-200 ease-in-out ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        className={`fixed md:sticky top-0 left-0 z-50 h-screen w-64 bg-slate-900 text-slate-300 flex flex-col transition-[transform,visibility] duration-200 ease-in-out ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full invisible md:visible md:translate-x-0'
         }`}
       >
         {/* Brand Header */}

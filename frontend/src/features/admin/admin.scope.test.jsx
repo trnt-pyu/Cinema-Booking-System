@@ -159,3 +159,14 @@ it('preserves booking search, status, dates and sort on cinema change while rese
     cinemaId: undefined, query: 'BK-TEST', status: 'confirmed', page: 1,
   }), undefined));
 });
+
+it('keeps the closed mobile sidebar out of the tab order and restores it when opened', async () => {
+  fixture.user = { role: 'admin', cinemaIds: [] };
+  const user = userEvent.setup();
+  const { container } = renderPage('/admin');
+  const aside = container.querySelector('aside');
+  expect(aside.classList.contains('invisible')).toBe(true);
+  expect(aside.classList.contains('md:visible')).toBe(true);
+  await user.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
+  expect(aside.classList.contains('invisible')).toBe(false);
+});
