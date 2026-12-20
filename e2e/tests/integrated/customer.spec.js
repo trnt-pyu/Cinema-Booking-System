@@ -50,7 +50,8 @@ test('D10-E2E-02 Customer registration, profile and real session recovery',async
     console.log('D10-E2E-02 checkpoint: ' + stage + ' HTTP ' + expectedStatus);
     return response;
   }
-  const subject = 'Đặt lại mật khẩu';
+  // Notification delivery-templates.js uses this exact branded subject.
+  const subject = 'Đặt lại mật khẩu – CineNova';
   const previous = await recipientMailIds(request, user.email, subject);
   await page.getByRole('link', { name: 'Quên mật khẩu?', exact: true }).click();
   await expect(page.getByRole('heading', {name: 'Quên mật khẩu', exact: true})).toBeVisible();
