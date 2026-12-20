@@ -41,3 +41,22 @@ Các route/viewport không có nhóm nhỏ trong JSON không được coi là ch
 Trong [round4f-measurements.json](round4f-measurements.json), `nearestGap` là khoảng cách ngắn nhất giữa các cạnh hộp của target, không phải kiểm giao vòng tròn đầy đủ. Tại `/admin` 360, link về trang chủ ở thanh trên 56,03 × 16 px có gap 235,97 px; hai link dashboard Quản lý đơn vé 120,22 × 22 px và Báo cáo chi tiết 122,44 × 22 px có gap lần lượt **64,64 px** và **531,41 px**. Các gap trên 24 px đủ để vòng bán kính 12 px quanh tâm không giao hộp hoặc vòng 24 px của target nhỏ khác trong tập được quét: đạt phép kiểm hình học spacing tại lượt đó; áp dụng ngoại lệ WCAG đầy đủ và trạng thái khác chưa xác minh.
 
 Link sidebar Về trang chủ 86,27 × 16 px có gap **21 px** ở `/admin` cả 360/768/1280: chưa xác minh ngoại lệ, vì JSON không ghi kích thước target gần nhất và gap 21 px chưa loại trừ giao hai vòng 24 px. Không có link dashboard nhỏ trong dữ liệu `/admin` 1280; không suy ra đã đo đủ. `/movies` sau khi danh sách tải đủ: **chưa đo lại**. Tất cả là source `532fc48`, không phải phép đo browser sau thay đổi hiện tại; owner A/B đo lại candidate.
+
+Review D10 yêu cầu chốt `/movies` sau tải đủ và các nhóm sidebar/dashboard ở 360/768/1280 trên candidate. Các số 4F ở trên vẫn là lịch sử: `nearestGap` riêng lẻ không chứng minh ngoại lệ spacing cho mọi target. Đã bổ sung phép đo candidate ở đợt 11 bên dưới; đây là giới hạn ở các trạng thái đã đo.
+
+
+## Đợt 11 — candidate d2689fa
+
+[Raw hình học, hàng xóm và focus](../round11/measurements.json); [phương pháp và ảnh](../round11/README.md). `/movies` chờ 8 thẻ xuất hiện và network idle; `/admin` dữ liệu seed, menu mobile mở để đo sidebar và đóng để đo dashboard ([lượt đầu](../round11/initial-closed.json)). Mỗi ô dưới là khoảng min–max trong nhóm, kích thước CSS px.
+
+| Nhóm | 360 | 768 | 1280 | Phân loại trong trạng thái đã đo |
+| --- | --- | --- | --- | --- |
+| Poster 8 link | 156×234; gap 14 | 222×333; gap 26 | 284×426; gap 26 | Đạt kích thước 24×24. |
+| Tiêu đề 8 link | 33,45–127,31 × 19–39; gap 42,69–63,53 | 38,23–182,36 × 22–46; gap 51 | 38,23–200,42 × 22–46; gap 51 | 4/8, 7/8, 7/8 có chiều cao dưới 24. Các link nhỏ không có giao hình học vòng tròn 24px với target trong tập quét; áp dụng ngoại lệ spacing 2.5.8 theo hình học tại lượt đo, các link còn lại đạt kích thước. |
+| 16 link Thông tin/Đặt vé/Xem Trailer | 136×36–38; gap 8 | 91×38; gap 8 | 122×38; gap 8 | Đạt kích thước 24×24. |
+| Sidebar 10 link điều hướng | 232×36; gap 0–37 khi menu mở | 232×36; gap 2–37 | 232×36; gap 2–37 | Đạt kích thước; 360 có overlay và các phần tử dashboard phía dưới được quét nên gap 0 không khẳng định va chạm target tương tác trong menu. |
+| Sidebar Về trang chủ | 86,27×16; gap 21 | 86,27×16; gap 21 | 86,27×16; gap 21 | Ngoại lệ spacing theo phép kiểm hình học, không phát hiện giao vòng với target được quét. |
+| Dashboard Quản lý đơn vé | 120,22×22; gap 64,64 | 120,22×22; gap 63,51 | 120,22×22; gap 65 | Ngoại lệ spacing theo hình học. |
+| Dashboard Báo cáo chi tiết | 122,44×22; gap 531,41 | 122,44×22; gap 373,02 | 122,44×22; gap 533,16 | Ngoại lệ spacing theo hình học. |
+
+`nearestGap` là khoảng cách ngắn nhất giữa hai bounding box; với target nhỏ script còn kiểm vòng bán kính 12px quanh tâm có cắt box target khác hoặc vòng 12px của target nhỏ khác không. Danh sách quét là `a[href]`, `button`, input, select, textarea và `[role=button]` có box và style hiển thị; không kiểm hit-test, clipping, target giả lập bằng JS, phân mảnh dòng, hay mọi trạng thái. Do đó đây là kết luận theo geometry quan sát được, không chứng nhận toàn bộ tiêu chí WCAG. Kết quả focus/contrast sidebar và giới hạn [ở round 11](../round11/README.md).

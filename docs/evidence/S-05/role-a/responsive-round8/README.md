@@ -19,3 +19,7 @@ Chạy source #179 `532fc48`/HEAD `b946f7b`, không phải HEAD #183 trước s�
 Không chạy lại CI; không thay thế B11 hay nghiệm thu #47. Google Docs không còn là gate; đồng bộ tab chưa xác minh. HTTPS/cloud chưa có – owner D.
 
 Phát hiện 4F khớp trạng thái tải dùng `LoadingState`; xem [triage](../bug-triage.md) để biết sửa token và giới hạn retest.
+
+Review D10 yêu cầu browser retest trên candidate sau commit `6d835d3`, cùng phép đo target `/movies` sau tải đủ và sidebar/dashboard. Các kết quả 4F không thay thế các phép đo đó. Trạng thái và owner xem [triage](../bug-triage.md), [phân loại](target-size-classification.md) và [ma trận nghiệm thu](../acceptance-matrix.md).
+
+Đợt 11 đã retest candidate `d2689fa`: [phương pháp, số đo và ảnh](../round11/README.md); [phân loại target](target-size-classification.md#đợt-11--candidate-d2689fa).
