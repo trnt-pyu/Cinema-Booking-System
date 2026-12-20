@@ -20,6 +20,8 @@ Một quyết định chỉ được đánh dấu đã thống nhất khi các o
 
 ## 2. Các quyết định và quy ước kỹ thuật
 
+Các trạng thái review và rollout trong bảng ADR cùng mục rủi ro bên dưới giữ nguyên theo thời điểm ghi; không dùng chúng làm trạng thái PR hiện tại. Xem [register S-07](d13-requirements-traceability.md) và [audit ADR](evidence/S-07/audit-2026-12-20/adr-readme-release.md) cho giới hạn đối chiếu mới.
+
 | Mã | Nội dung | Trạng thái |
 |---|---|---|
 | ADR-001 | React 19 SPA, Vite, JavaScript/JSX; không sử dụng Next.js cho giao diện chính | Theo đề bài |

@@ -1,6 +1,6 @@
 # S-07: Requirements Traceability Matrix, phần Role A
 
-Phạm vi: các yêu cầu thuộc Role A (Auth, Cinema, RBAC, Shared UI, kiến trúc frontend) theo Issue #123 (S-07). Role B điều phối ma trận chung và gộp phần này vào đó.
+Phạm vi: các yêu cầu thuộc Role A (Auth, Cinema, RBAC, Shared UI, kiến trúc frontend) theo Issue #123 (S-07). Role A tiếp quản tổng hợp toàn #123; nguồn chính là register D13, tài liệu này giữ chi tiết các dòng RA.
 
 ## Nguồn và giới hạn
 - Nguồn yêu cầu: **đề bài = tab "01 - Requirement & Use case" mục 1 đến 4** trong [Google Docs Cinema_Booking_Project_Website](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing) (tổng quan, 5 vai trò, UC-01 đến UC-12, 5 luồng demo; nhóm xác nhận đây là đề bài). Các mục 5 đến 9 của tab đó, [requirements.md](requirements.md) và tab "PHÂN CHIA ROLE" của tài liệu `[WEB APP DEV] CINEMA TICKET BOOKING SYSTEM` là bản diễn giải và phân công của nhóm, dùng để chi tiết hóa (mục cột "Mục" trỏ tới `requirements.md`).
@@ -16,7 +16,7 @@ Phạm vi: các yêu cầu thuộc Role A (Auth, Cinema, RBAC, Shared UI, kiến
 
 ## Đối chiếu với D13 register
 
-Bảng này là chỉ mục nối từng RA với hàng trong [register D13](d13-requirements-traceability.md#traceability-by-original-requirement), không thay register hoặc lặp lại issue, mã nguồn, test và trạng thái: các thông tin đó cùng action chi tiết nằm ở dòng RA phía dưới. ID D13 trùng số nhưng khác mô tả được phân biệt bằng nhãn. Mapping là đối chiếu phạm vi, không chứng nhận toàn bộ hàng D13. Mandatory bao gồm hạng mục kỹ thuật hỗ trợ yêu cầu bắt buộc; không có tính năng tùy chọn §5. Owner ghi phần Role A và phối hợp, theo [roles.md](roles.md); B điều phối #123. SHA/runtime chưa xác minh tại HEAD không phủ nhận evidence lịch sử tại dòng RA.
+Bảng này là chỉ mục nối từng RA với hàng trong [register D13](d13-requirements-traceability.md#traceability-by-original-requirement), không thay register hoặc lặp lại issue, mã nguồn, test và trạng thái: các thông tin đó cùng action chi tiết nằm ở dòng RA phía dưới. ID D13 trùng số nhưng khác mô tả được phân biệt bằng nhãn. Mapping là đối chiếu phạm vi, không chứng nhận toàn bộ hàng D13. Mandatory bao gồm hạng mục kỹ thuật hỗ trợ yêu cầu bắt buộc; không có tính năng tùy chọn §5. Owner ghi phần Role A và phối hợp, theo [roles.md](roles.md); Role A tổng hợp #123. SHA/runtime chưa xác minh tại HEAD không phủ nhận evidence lịch sử tại dòng RA.
 
 | RA | Hàng D13 | Owner | Mức | SHA/runtime đã kiểm | Action |
 |---|---|---|---|---|---|
@@ -43,7 +43,7 @@ Bảng này là chỉ mục nối từng RA với hàng trong [register D13](d13
 | `RA-21` | 1, 2 (ownership) | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-21 |
 | `RA-22` | 3.4 | A; B/D phối hợp | Mandatory | QA `1a89522`, browser; theo bàn giao Role D | Xem việc còn lại ở dòng RA-22 |
 | `RA-23` | 3.4 | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-23 |
-| `RA-24` | không có hàng tương ứng riêng | A; D phối hợp | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-24 |
+| `RA-24` | RA-24 (Hợp nhất §1–4) | A; D phối hợp | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-24 |
 | `RA-25` | 3.2 | A; B/D phối hợp | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-25 |
 | `RA-26` | 3.2 | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-26 |
 | `RA-27` | 3.2 | A; B/D phối hợp | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-27 |
@@ -51,7 +51,7 @@ Bảng này là chỉ mục nối từng RA với hàng trong [register D13](d13
 | `RA-29` | 2.2.1–5; 3.2 | A; B/D phối hợp | Mandatory | D10 `8d57521`, Playwright; theo bàn giao | Xem việc còn lại ở dòng RA-29 |
 | `RA-30` | 1, 2 (ownership) | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-30 |
 | `RA-31` | 3.4 | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-31 |
-| `RA-32` | không có hàng tương ứng riêng | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-32 |
+| `RA-32` | RA-32 (Hợp nhất §1–4) | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-32 |
 | `RA-33` | 2.1; 2.3, 3.1 | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-33 |
 | `RA-34` | 2.3, 3.5 (OpenAPI) | A; B/D phối hợp | Mandatory | D13 `8d57521`, inventory; theo bàn giao | Xem việc còn lại ở dòng RA-34 |
 | `RA-35` | 2.3, 3.1 | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-35 |
@@ -66,7 +66,7 @@ Bảng này là chỉ mục nối từng RA với hàng trong [register D13](d13
 | `RA-44` | 2.3 (Nodemailer) | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-44 |
 | `RA-45` | 4.1 (seed/demo) | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-45 |
 
-Đối chiếu tài liệu hiện có: [kiến trúc](architecture.md), [ERD và dữ liệu](database.md), [hợp đồng API](api-contract.md), [OpenAPI](openapi.yaml), [ADR](decisions.md), [stack D13](d13-stack-inventory.md), [frontend](frontend-architecture.md) và [README](../README.md). Đây là các nguồn để B điều phối kiểm tra nhất quán toàn hệ thống; chưa xác minh xong toàn bộ liên kết, deployment/Swagger và sign-off. Google Docs 13 tab, PDF/video và xác nhận nhóm: chưa xác minh – owner B điều phối/cả nhóm #48; public HTTPS: chưa xác minh – owner D. Giữ #123 mở đến nghiệm thu toàn bộ mandatory; không dùng Closes #123 từ evidence Role A riêng.
+Đối chiếu tài liệu hiện có: [kiến trúc](architecture.md), [ERD và dữ liệu](database.md), [hợp đồng API](api-contract.md), [OpenAPI](openapi.yaml), [ADR](decisions.md), [stack D13](d13-stack-inventory.md), [frontend](frontend-architecture.md) và [README](../README.md). Đây là các nguồn để đối chiếu nhất quán toàn hệ thống; chưa xác minh xong toàn bộ liên kết, deployment/Swagger và sign-off. Google Docs 13 tab, PDF/video và xác nhận nhóm: chưa xác minh – owner cả nhóm #48; public HTTPS: chưa xác minh – owner D. Giữ #123 mở đến nghiệm thu toàn bộ mandatory; không dùng Closes #123 từ evidence Role A riêng.
 
 ## 0. Đối chiếu Use Case và Flow của đề bài (tab 01, mục 2 đến 4) với phần Role A
 
@@ -137,6 +137,8 @@ Bảng này là chỉ mục nối từng RA với hàng trong [register D13](d13
 | RA-24 | A; D (Booking/Ticket) | Mandatory | §6 | Context, useReducer và Flux cho luồng Booking | #118 (A-12), C-07 #105 | `frontend/src/features/booking/BookingFlowPage.jsx` dùng `useReducer`; `frontend/src/features/auth/AuthProvider.jsx` dùng Context; `frontend/src/features/booking/booking.ui.test.jsx`; `docs/frontend-architecture.md` | Một phần | Chưa có Context dùng chung cho luồng Booking hoặc test đối chiếu máy trạng thái đề xuất. |
 
 ## 4. Kiểm thử (§7.2) cho các module Role A
+
+- Vòng 8: [log test cấu trúc](evidence/S-07/role-a-traceability-test-round8.txt) và [inventory route](evidence/S-07/route-inventory-round8.txt) chạy trên bản sao của HEAD `0fec0c5` cùng thay đổi tài liệu chưa commit; không phải test runtime của dịch vụ. [Lượt đầu](evidence/S-07/role-a-traceability-test-round8-attempt-1.txt) thất bại do hai log mới chưa được chép vào bản sao; sau khi chép, chạy lại đạt.
 
 - Vòng 5 ngày 2026-12-20 trên `5d037ee` cùng thay đổi tài liệu chưa commit: `cd backend && npx vitest run tests/traceability-role-a.test.js`, kiểm tra cấu trúc tại bản sao ngoài repo, 16/16 test và kiểm tra bổ sung cột owner/mức; [kết quả](evidence/S-07/role-a-traceability-test-round5.txt). Không phải kiểm thử runtime.
 

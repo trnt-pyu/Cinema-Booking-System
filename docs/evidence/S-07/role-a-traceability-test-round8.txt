@@ -1,0 +1,17 @@
+Command: ./node_modules/.bin/vitest run tests/traceability-role-a.test.js (backend, bản sao tách biệt)
+Date: 2026-12-20T10:18:13.220Z
+Source: HEAD 0fec0c5cc734468820cd092b2f316e8968468f43; tài liệu có thay đổi chưa commit
+Exit: 0
+Paths: đường dẫn bản sao được ẩn
+
+
+ RUN  v4.1.12 <bản sao>/backend
+
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  17:18:12
+   Duration  478ms (transform 57ms, setup 0ms, import 85ms, tests 108ms, environment 0ms)
+
+
+Cleanup: bản sao tạm và node_modules của bản sao đã được xóa sau kiểm tra.
