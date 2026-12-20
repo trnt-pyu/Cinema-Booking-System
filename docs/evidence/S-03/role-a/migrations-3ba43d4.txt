@@ -1,0 +1,13 @@
+Date: 2026-12-16T21:44:41.391959+07:00
+HEAD: 3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+Command: npm run db:migrate
+
+
+> cinema-backend@0.1.0 db:migrate
+> knex migrate:latest --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+Using environment: development
+Batch 1 run: 37 migrations
+
+Exit status: 0
