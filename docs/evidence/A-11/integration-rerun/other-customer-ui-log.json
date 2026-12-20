@@ -1,0 +1,12 @@
+[
+  {
+    "name": "other customer and unknown booking return identical 404 JSON",
+    "ok": true,
+    "detail": "foreign=404 unknown=404 equal=true"
+  },
+  {
+    "name": "other customer and unknown booking render identical content without booking data",
+    "ok": true,
+    "detail": "equal=true"
+  }
+]

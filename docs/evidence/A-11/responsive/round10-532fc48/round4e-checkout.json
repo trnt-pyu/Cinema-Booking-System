@@ -1,0 +1,21 @@
+{
+  "sha": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "head": "5dd454a",
+  "date": "2026-12-20T12:35:52.352Z",
+  "rows": [
+    {
+      "name": "login-owner",
+      "status": "PASS"
+    },
+    {
+      "name": "checkout-customer-profile",
+      "status": "FAIL",
+      "detail": "locator.click: Timeout 5000ms exceeded."
+    },
+    {
+      "name": "checkout-guest-blank",
+      "status": "FAIL",
+      "detail": "locator.click: Timeout 30000ms exceeded."
+    }
+  ]
+}

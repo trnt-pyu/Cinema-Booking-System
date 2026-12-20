@@ -1,0 +1,20 @@
+A-11 #117 — select History, vòng 6
+Date: 2026-12-20, Asia/Ho_Chi_Minh (16:24)
+Source: HEAD 7d7b45b cộng hai thay đổi frontend chưa commit ở BookingHistoryPage.jsx:108 và BookingPages.test.jsx:77-83. Không phải kết quả CI cho commit mới.
+Môi trường: Node 24.22.3, npm 11.19.1; bản sao frontend và shared ngoài repo, không sao chép .env hoặc node_modules. Kiểm tra dung lượng /tmp trước: 3584 MiB trống; sau cài: 3323 MiB; ổ worktree khi chạy: 1219 MiB trống. Không xuống ngưỡng 450 MiB trong các lần kiểm tra.
+Command: npm ci --no-audit --no-fund (trong bản sao frontend)
+Exit: 0. Tóm tắt: added 281 packages.
+Command: npx vitest run src/features/account
+Exit: 0. Test Files 2 passed; Tests 85 passed; Duration 6.61s.
+Command: npm run lint
+Exit: 0. ESLint hoàn thành, không có lỗi/cảnh báo trong output.
+Test component dùng Tab tới select và kiểm class; không phải phép đo trình duyệt hay ảnh trực quan.
+
+Contrast tính toán — WCAG 1.4.11, ngưỡng 3:1 cho thành phần đồ họa liên quan; kết quả chỉ cho các cặp màu khai báo, không phải kết luận toàn bộ WCAG.
+Công thức sRGB: c = kênh/255; c_linear = c/12.92 nếu c <= 0.04045, ngược lại ((c+0.055)/1.055)^2.4; L = 0.2126R + 0.7152G + 0.0722B; contrast = (L_sáng+0.05)/(L_tối+0.05).
+Tính theo cặp hex được yêu cầu: #1d4ed8 L=0.10667857 so với #ffffff L=1: 6.702:1; so với #cbd5e1 L=0.65721252: 4.514:1; so với #f8fafc L=0.95355948: 6.405:1.
+Lưu ý source thực tế: class là outline-blue-700; frontend/package-lock.json:1205-1218 khóa Tailwind 4.3.5; theme.css của gói sau npm ci định nghĩa blue-700 oklch(48.8% 0.243 264.376), slate-300 oklch(86.9% 0.022 252.894), slate-50 oklch(98.4% 0.003 247.858). globals.css:35-56 không ghi đè các màu này; #1d4ed8 là brand-dark tại globals.css:37, không đồng nhất với blue-700 trong bảng màu hiện tại. BookingHistoryPage.jsx:108 dùng slate-300 và bg-white; PublicLayout.jsx:56 dùng slate-50.
+Chuyển OKLCH qua OKLab sang linear sRGB bằng ma trận OKLab, các kênh nằm trong gamut; tính L và contrast theo công thức trên: blue-700 L=0.10387166, white L=1, slate-300 L=0.65735153, slate-50 L=0.95307569. Kết quả tương ứng 6.824:1, 4.597:1, 6.519:1. Các tỷ lệ này dựa trên token, chưa đo pixel, computed style hoặc ảnh thực tế sau sửa; outline offset có thể nằm trên nền xung quanh.
+
+Ảnh keyboard 360/768/1280 sau sửa: chưa có. focus-117-bf5fd6a.mjs:4-18 cần server, đăng nhập và dữ liệu; yêu cầu cấm chạy server. Ảnh bf5fd6a là trước sửa. Không cài trình duyệt.
+Cleanup: lệnh xóa bản sao tạm bị hệ thống từ chối phê duyệt; bản sao và node_modules có thể còn. Không thử cách khác để vượt qua từ chối.

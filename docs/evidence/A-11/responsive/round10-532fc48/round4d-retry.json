@@ -1,0 +1,40 @@
+{
+  "sha": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "date": "2026-12-20T12:20:48.613Z",
+  "rows": [
+    {
+      "name": "login",
+      "status": "PASS"
+    },
+    {
+      "name": "history-select-768-retry-observed",
+      "selected": "pending"
+    },
+    {
+      "name": "history-select-keyboard-768-retry",
+      "status": "PASS"
+    },
+    {
+      "name": "session-observed",
+      "rotated": true,
+      "keysBefore": {
+        "local": [],
+        "session": [
+          "cinema.session-user-id"
+        ]
+      },
+      "keysAfter": {
+        "local": [],
+        "session": []
+      },
+      "cookiesBefore": [
+        "cinema_refresh"
+      ],
+      "cookiesAfter": []
+    },
+    {
+      "name": "session-rotation-logout",
+      "status": "PASS"
+    }
+  ]
+}

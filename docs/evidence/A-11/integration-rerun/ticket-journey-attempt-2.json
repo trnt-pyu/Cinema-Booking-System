@@ -1,0 +1,52 @@
+[
+  {
+    "name": "Profile to History contains the seeded booking",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "History to Detail matches the seeded reference",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Detail has no tested QR/token/OTP patterns",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Tab reaches ticket link with focus-visible outline",
+    "ok": true,
+    "detail": "{\"style\":\"solid\",\"width\":\"2px\",\"color\":\"oklch(0.488 0.243 264.376)\",\"offset\":\"2px\",\"visible\":true}"
+  },
+  {
+    "name": "Enter activates link: exact /tickets without query or fragment",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "Ticket lookup form visible",
+    "ok": false,
+    "detail": ""
+  },
+  {
+    "name": "pending: no ticket CTA",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "refund_pending: no ticket CTA",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "refunded: no ticket CTA",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "cancelled: no ticket CTA",
+    "ok": true,
+    "detail": ""
+  }
+]
