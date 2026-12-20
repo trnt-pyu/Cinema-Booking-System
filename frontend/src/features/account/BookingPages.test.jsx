@@ -80,6 +80,7 @@ it('uses API pagination, disables both ends and exposes enabled controls to Tab'
   expect(button('Trước').disabled).toBe(true);
   await user.tab();
   expect(document.activeElement).toBe(filter());
+  for (const className of ['focus-visible:outline-2', 'focus-visible:outline-blue-700']) expect(filter().classList.contains(className)).toBe(true);
   await user.tab();
   expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Xem chi tiết' }));
   await user.tab();
