@@ -207,7 +207,9 @@ Việc cập nhật trạng thái ghế theo API thông thường vẫn thuộc 
 
 Đóng góp cá nhân được xác minh qua commit, Pull Request và khả năng giải thích phần việc phụ trách.
 
-## 9. Trạng thái hiện tại (cập nhật theo hiện trạng `main` & các PR đang mở)
+## 9. Trạng thái lịch sử (đối chiếu ngày 2026-12-09)
+
+Các trạng thái PR bên dưới phản ánh mốc 2026-12-09, không phải trạng thái hiện tại. Xem [register S-07](d13-requirements-traceability.md#hợp-nhất-14--s-07-vòng-8) và evidence theo SHA để đối chiếu mới hơn.
 
 - **Đã hợp nhất trên `main`** (đối chiếu trạng thái PR trên GitHub ngày 2026-12-09, `main` `2a1ae2a`):
   - Tài liệu thiết kế S-02: [`docs/decisions.md`](decisions.md), [`docs/api-contract.md`](api-contract.md), [`docs/openapi.yaml`](openapi.yaml) và [`docs/database.md`](database.md).

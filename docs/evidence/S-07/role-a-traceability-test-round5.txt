@@ -1,0 +1,27 @@
+Date: 2026-12-20 UTC
+Baseline: 5d037ee plus uncommitted documentation changes
+Environment: isolated copy; Git metadata pointed to source checkout; no application runtime started.
+
+Command: npm ci --no-audit --no-fund --cache <temporary-cache> --loglevel error
+Exit: 0
+added 332 packages in 10s
+
+Command: npx vitest run tests/traceability-role-a.test.js --no-color
+First run before adding round-5 evidence line: exit 0; 1 file passed, 16 tests passed.
+
+Command: vitest run backend/tests/traceability-role-a.test.js --root backend --no-color
+Intermediate run after adding evidence line: exit 1; 15 passed, 1 failed.
+AssertionError: Missing command in the new measured-evidence line (also required a commit SHA).
+The line was corrected to include the command and baseline SHA.
+
+Command: npx vitest run tests/traceability-role-a.test.js --no-color
+Final run after correction: exit 0
+Test Files  1 passed (1)
+Tests  16 passed (16)
+Duration  449ms (transform 50ms, setup 0ms, import 80ms, tests 101ms, environment 0ms)
+
+Command: python3 structural check on docs/traceability-role-a.md (RA IDs, nonempty owner, Mandatory, D13 mapping, runtime and action)
+Exit: 0
+45/45 RA rows and 45/45 D13 mappings: owner, level, runtime and action present
+
+These checks cover document structure and links, not application behavior, browser QA, public HTTPS, or group acceptance.

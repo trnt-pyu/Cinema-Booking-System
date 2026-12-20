@@ -34,7 +34,6 @@ erDiagram
 
     BOOKINGS ||--o{ PAYMENTS : "settled_by"
     BOOKINGS ||--o| BOOKING_CANCELLATION_INTENTS : "cancels_with"
-    PAYMENTS ||--o{ BOOKING_CANCELLATION_INTENTS : "refunds_for"
     BOOKINGS ||--o{ TICKET_LOOKUP_CHALLENGES : "verified_by"
     BOOKINGS ||--o{ TICKETS : "issues"
     BOOKING_SEATS ||--|| TICKETS : "generates"
@@ -246,7 +245,7 @@ erDiagram
     BOOKING_CANCELLATION_INTENTS {
         uuid id PK
         uuid booking_id FK,UK
-        uuid payment_id FK
+        uuid payment_id "tham chiếu logic tới payments.id"
         string refund_idempotency_key UK
         string status "refund_pending | refunded | failed | completed"
         string refund_id
@@ -256,6 +255,16 @@ erDiagram
     }
 ```
 
+ERD không vẽ quan hệ FK từ cancellation intent sang Payment: `payment_id` là tham chiếu logic; migration [C10](../backend/db/migrations/20261210000500_c10_payment_logical_reference.cjs) bỏ FK trong `up`. FK lịch sử `payments.booking_id` vẫn được khai báo trong [migration booking](../backend/db/migrations/20261111000300_booking.cjs).
+
+### Bảng bổ sung theo migration và SQL
+
+| Bảng / owner | Cột, khóa và index | Nguồn |
+|---|---|---|
+| `catalog_installations` / Core, marker bảo trì dataset | `version varchar(64)` PK; không khai báo FK hoặc index riêng. | [migration](../backend/db/migrations/20261215000100_s08_catalog_installation.cjs) |
+| `password_reset_tokens` / Core Auth | `id uuid` PK; `user_id uuid` NOT NULL FK users(id) ON DELETE CASCADE; `token_hash varchar(255)` NOT NULL UNIQUE; `expires_at timestamptz` NOT NULL; `used boolean` NOT NULL default false; `created_at timestamptz` NOT NULL default now; index (`user_id`, `used`, `created_at`). | [migration](../backend/db/migrations/20261206000100_a09_password_reset_tokens.cjs) |
+| `notification_receipts` / Notification DB | `source varchar(64)` NOT NULL CHECK core-service; `event_id varchar(128)` NOT NULL; `fingerprint char(64)` NOT NULL CHECK hex; `status varchar(16)` NOT NULL CHECK processing/sent/unknown; `updated_at timestamptz` NOT NULL default now; PK (`source`, `event_id`); không khai báo FK hoặc index riêng. | [SQL](../deploy/notification/init.sql) |
+
 ---
 
 ## 2. Phân Vùng Sở Hữu Bảng Dữ Liệu (Database Ownership)
@@ -264,8 +273,8 @@ Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nh
 
 ### 2.1. Phân Vùng Thuộc `core-service` (Port 3000)
 
-- **Role A (Auth & Cinema):** `users`, `refresh_sessions`, `email_verification_tokens`, `staff_assignments`, `cinemas`, `rooms`, `seats`.
-- **Role B (Movie & Showtime):** `movies`, `showtimes`, `prices`.
+- **Role A (Auth & Cinema):** `users`, `refresh_sessions`, `email_verification_tokens`, `password_reset_tokens`, `staff_assignments`, `cinemas`, `rooms`, `seats`.
+- **Role B (Movie & Showtime):** `movies`, `showtimes`, `prices`; `catalog_installations` là marker bảo trì dataset.
 - **Role C (Booking & Catalog):** `showtime_seats`, `bookings`, `booking_seats`, `products`, `booking_items`, `booking_cancellation_intents`.
 - **Role D (Ticket & Check-in):** `tickets`, `ticket_checkins`, `ticket_lookup_challenges`, `ticket_lookup_rate_limits`.
 - _Quyền hạn:_ Đọc/Ghi trực tiếp các bảng trên qua connection pool của Knex.
@@ -291,6 +300,29 @@ Hệ thống sử dụng chung một cụm cơ sở dữ liệu PostgreSQL 17 nh
 - Final confirmation vẫn recheck hold, chuyển `held -> sold` và phát hành
   Ticket trong một transaction của Core. Payment không được sửa hoặc khóa trực
   tiếp các bảng Booking/Seat.
+
+### 2.3. Notification
+
+`notification_receipts` thuộc database Notification theo [SQL khởi tạo](../deploy/notification/init.sql); `internal_event_receipts` thuộc Core theo [migration](../backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs) và boundary ở trên. Cấu hình và quyền runtime chưa được kiểm trong lượt này.
+
+### Chỉ mục được đặt tên
+
+| Tên | Bảng / cột hoặc biểu thức | Migration |
+|---|---|---|
+| `movies_status_created_at_idx` | movies(status, created_at) | B11 |
+| `showtimes_movie_status_starts_at_idx` | showtimes(movie_id, status, starts_at) | B11 |
+| `showtimes_status_starts_at_idx` | showtimes(status, starts_at) | B11 |
+| `bookings_showtime_status_idx` | bookings(showtime_id, status) | B11 |
+| `tickets_booking_id_idx` | tickets(booking_id) | B11 |
+| `bookings_user_created_at_idx` | bookings(user_id, created_at) | C08 |
+| `bookings_status_created_at_idx` | bookings(status, created_at) | C08 |
+| `bookings_reference_code_lower_idx` | bookings(LOWER(reference_code)) | C08 |
+| `internal_event_receipts_received_at_idx` | internal_event_receipts(received_at) | D09 |
+| `ticket_lookup_challenges_cancellation_intent_id_index` | ticket_lookup_challenges(cancellation_intent_id) | C10 |
+
+Nguồn: [B11](../backend/db/migrations/20261212000100_b11_perf_indexes.cjs), [C08](../backend/db/migrations/20261206000100_c08_booking_history_indexes.cjs), [D09](../backend/db/migrations/20261205000100_d09_receipt_received_at_index.cjs), [C10](../backend/db/migrations/20261210000200_c10_guest_challenge_recovery.cjs). Tên migration không chứng minh index đã áp dụng trên runtime.
+
+Rà transaction: [cancellation service](../backend/src/modules/booking/booking.cancellation.service.js) khóa và kiểm lại dữ liệu trong transaction; boundary callback ở §2.2.1. Bằng chứng runtime khác SHA không chứng nhận HEAD: [D10](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125/job/153520811229) `8d57521` 16 PASS, 5 flows theo bàn giao; không suy ra đã kiểm mọi interleaving. Quyết định lịch sử và cập nhật ở [ADR](decisions.md); quyền DB và rollback runtime chưa xác minh.
 
 ---
 
@@ -643,7 +675,7 @@ Quy tắc chuyển trạng thái bắt buộc:
 - Payment dùng `idempotency_key` duy nhất; retry cùng key/payload trả kết quả cũ, retry khác payload trả `409 IDEMPOTENCY_CONFLICT`.
 - Hủy Booking chỉ hợp lệ với `confirmed`, chưa check-in và `starts_at - now >= 120 minutes`; sau refund thành công chuyển Booking `cancelled`, Payment `refunded`, Ticket `cancelled`, và Seat `available`.
 - Cancellation và D-07 Check-in phải khóa theo thứ tự Booking rồi Ticket (các Ticket theo `id` tăng dần), sau đó đọc lại trạng thái. Cancellation phải ghi cancellation intent/outbox bền vững trước khi gọi Payment Service; intent đang chờ chặn check-in và retry hủy trùng.
-- Refund dùng idempotency key `refund:<paymentId>`. Gọi Payment Service ngoài transaction DB; timeout được retry/reconcile cùng key. Chỉ khi provider xác nhận refund mới hoàn tất Payment/Booking/Ticket/Seat trong transaction mới; trong thời gian chờ không giải phóng ghế. Cần migration riêng cho intent/outbox trước khi triển khai luồng hủy.
+- Refund dùng idempotency key `refund:<paymentId>`. Gọi Payment Service ngoài transaction DB; timeout được retry/reconcile cùng key. Chỉ khi provider xác nhận refund mới hoàn tất Payment/Booking/Ticket/Seat trong transaction mới; trong thời gian chờ không giải phóng ghế. Intent/outbox đã được khai báo trong các migration C02, C06 và C10; trạng thái runtime cần xác minh riêng.
 - `refund_pending` bao gồm cả trạng thái đang xử lý và kết quả chưa xác định (timeout/lỗi mạng); không được đổi sang `failed` chỉ vì request lỗi hoặc hết thời gian chờ. Khi provider xác nhận refund, đổi intent sang `refunded`; D-07 tiếp tục chặn check-in cho đến khi transaction hoàn tất và intent thành `completed`.
 - Chỉ dùng `failed` khi provider xác nhận cuối cùng rằng không có khoản refund nào được thực hiện. Khi đó cancellation bị từ chối, Booking giữ `confirmed`, Payment giữ `succeeded`, Ticket giữ `valid`, và check-in được phép. Nếu cần can thiệp sau trạng thái này, xử lý qua quy trình support/compensation được kiểm toán; không giữ guard khóa vé vô thời hạn.
 
