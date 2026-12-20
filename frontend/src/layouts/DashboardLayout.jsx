@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { NavLink, Link, Outlet, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../features/auth/AuthProvider.jsx';
 import { useQuery } from '@tanstack/react-query';
@@ -10,6 +10,9 @@ export function DashboardLayout() {
   const navigate = useNavigate();
   const signOut = async () => { try { await logout(); navigate('/login'); } catch { navigate('/login', { state: { logoutError: true } }); } };
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const toggleRef = useRef(null);
+  // Closing hides the aside (invisible), so hand focus back to the visible toggle; no-op on md+ where the toggle is display:none.
+  const closeSidebar = () => { setSidebarOpen(false); toggleRef.current?.focus(); };
   const currentRole = authUser?.role;
   const [selectedCinemaId, setSelectedCinemaId] = useState('');
   const assignedCinemas = authUser?.cinemaIds || (authUser?.cinemaId ? [authUser.cinemaId] : []);
@@ -66,6 +69,7 @@ export function DashboardLayout() {
       <div className="md:hidden bg-slate-900 text-white flex items-center justify-between px-4 py-3 border-b border-slate-800">
         <div className="flex items-center gap-2">
           <button
+            ref={toggleRef}
             type="button"
             onClick={() => setSidebarOpen(!sidebarOpen)}
             className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
@@ -90,7 +94,7 @@ export function DashboardLayout() {
         <div
           role="presentation"
           className="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-sm md:hidden"
-          onClick={() => setSidebarOpen(false)}
+          onClick={closeSidebar}
         />
       )}
 
@@ -111,7 +115,7 @@ export function DashboardLayout() {
           </Link>
           <button
             type="button"
-            onClick={() => setSidebarOpen(false)}
+            onClick={closeSidebar}
             className="md:hidden p-1.5 rounded-lg text-slate-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
             aria-label="Đóng menu"
           >
@@ -136,7 +140,7 @@ export function DashboardLayout() {
                       key={item.to}
                       to={item.to}
                       end={item.end}
-                      onClick={() => setSidebarOpen(false)}
+                      onClick={closeSidebar}
                       className={({ isActive }) =>
                         `flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition ${
                           isActive

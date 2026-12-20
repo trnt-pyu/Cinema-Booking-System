@@ -170,3 +170,16 @@ it('keeps the closed mobile sidebar out of the tab order and restores it when op
   await user.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
   expect(aside.classList.contains('invisible')).toBe(false);
 });
+
+it('returns focus to the visible toggle when the mobile sidebar closes', async () => {
+  fixture.user = { role: 'admin', cinemaIds: [] };
+  const user = userEvent.setup();
+  renderPage('/admin');
+  const toggle = screen.getByRole('button', { name: 'Toggle sidebar' });
+  await user.click(toggle);
+  await user.click(screen.getByRole('button', { name: 'Đóng menu' }));
+  expect(document.activeElement).toBe(toggle);
+  await user.click(toggle);
+  await user.click(screen.getByRole('link', { name: /Báo Cáo Doanh Thu/ }));
+  expect(document.activeElement).toBe(toggle);
+});

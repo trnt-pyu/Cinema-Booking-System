@@ -1,0 +1,27 @@
+Date UTC: 2026-12-20, completed before 15:40:27 UTC
+Source SHA: ea8e7f38df7ec366cfa9e36951b5402b1c397194
+Environment: Linux; Node v24.22.3; npm 11.19.1; Google Chrome 158.0.8127.36 headless; local HTTP; PostgreSQL 17 and Mailpit pre-existing images; synthetic seed and admin; viewport 360/768/1280 x 900. Disk 2.6G before, 2.5G after run; 700 MiB guard.
+Command: git archive ea8e7f3 to isolated temporary copy; npm ci --no-audit --no-fund in backend, frontend and e2e. Exit: 0 each.
+Command: CBS_OUTPUT=<round12 evidence directory> node e2e/round12.mjs. Exit: 1: two focus restoration checks FAIL; no script errors.
+core ready
+payment ready
+notification ready
+frontend ready
+360 closed Tab and Shift+Tab PASS
+360 sidebar visible PASS
+360 Tab reaches aside PASS
+360 selected focus ring PASS
+360 unselected focus ring PASS
+360 Enter link navigation and visible focus FAIL
+360 close button visible focus FAIL
+768 sidebar visible PASS
+768 Tab reaches aside PASS
+768 selected focus ring PASS
+768 unselected focus ring PASS
+1280 sidebar visible PASS
+1280 Tab reaches aside PASS
+1280 selected focus ring PASS
+1280 unselected focus ring PASS
+cleanup processes and owned resources attempted
+Cleanup: script reports terminating its four native service processes and removing its two named containers and PostgreSQL volume. Final prefix checks returned no containers or volumes. Temporary copy removal outcome is recorded below.
+Temporary copy removal: attempted rm -rf on the isolated copy; automatic approval rejected the command with “approval request failed”, including escalated retry. The copy remains.

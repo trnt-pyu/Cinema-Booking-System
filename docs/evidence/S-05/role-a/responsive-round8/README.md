@@ -23,3 +23,5 @@ Phát hiện 4F khớp trạng thái tải dùng `LoadingState`; xem [triage](..
 Review D10 yêu cầu browser retest trên candidate sau commit `6d835d3`, cùng phép đo target `/movies` sau tải đủ và sidebar/dashboard. Các kết quả 4F không thay thế các phép đo đó. Trạng thái và owner xem [triage](../bug-triage.md), [phân loại](target-size-classification.md) và [ma trận nghiệm thu](../acceptance-matrix.md).
 
 Đợt 11 đã retest candidate `d2689fa`: [phương pháp, số đo và ảnh](../round11/README.md); [phân loại target](target-size-classification.md#đợt-11--candidate-d2689fa).
+
+Đợt 12 retest sidebar trên `ea8e7f3`: [kết quả và ảnh focus](../round12/README.md). Tab khi đóng PASS; focus sau đóng bằng nút hoặc link FAIL. Geometry đợt 11 vẫn là kết quả đo trên `d2689fa`.
