@@ -216,7 +216,7 @@ Booking/Payment, tích hợp A-07 trên cloud, E2E và triển khai production c
 
 ## Project Documentation
 
-- [Google Docs – Cinema Booking Project Website](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing)
+- Project documentation and acceptance evidence: [`docs/`](docs/) and [`docs/testing.md`](docs/testing.md).
 
 ## D-09 — Security hardening
 

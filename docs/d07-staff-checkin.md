@@ -54,7 +54,7 @@ No result is claimed by this document until executed in the actual repository. R
 
 Evidence suggested: test summary (no secret), check-in success + audience status, duplicate denial, wrong-cinema denial, camera scan after field cleared/QR hidden, mobile 360px. Use synthetic QA only. Integrated browser QA uses merged A-06/#89; the D-06 #85 hotfix regression passed. A-07 assignment management and full Cancellation/Payment endpoint E2E remain pending.
 
-Google Docs: [Project documentation](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing), tabs 04, 07, 08.
+Project documentation and acceptance evidence are maintained in the repository: [`testing.md`](testing.md) and this document.
 
 ## Local isolated QA (PowerShell from repository root)
 
