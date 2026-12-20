@@ -318,23 +318,39 @@ Các file log, ảnh chụp và kết quả test nằm trong `docs/evidence/S-03
 
 **Phần chưa hoàn thiện:** Booking/Payment integration và các chức năng Ticket/Check-in (thuộc S-04), nghiệm thu OpenAPI từng endpoint, kiểm thử trên cloud.
 
-**Truy vết #45 theo review #182.** Log local ở `3ba43d4`; các job sau merge ở `8d57521`; HEAD PR khi kiểm tra là `85ac6dc1b2660796ad8be107ad9063ee13c78a09` (chưa tính thay đổi chưa commit). Review #182 báo [D10 E2E 16 PASS, 5 flows](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125/job/153520811229), [B11 93/93, Lighthouse performance 100](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949988/job/153520808258), [D13 77 operations](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949974/job/153520807934). Trang job không hiển thị log trong lần đối chiếu này: số liệu theo review, chưa xác minh độc lập từ log, không gán cho HEAD PR. Bằng chứng local: [S-03 Role A](evidence/S-03/role-a/README.md).
+**Truy vết #45 theo review #182.** Log local ở `3ba43d4`; các job sau merge ở `8d57521`; HEAD PR là `478e8cb` (chưa tính thay đổi chưa commit). Review #182 ghi [D10 E2E 16 PASS không skip/retry, 5 flows](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125/job/153520811229), [B11 93/93, Lighthouse performance 100](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949988/job/153520808258), [D13 77 operations](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949974/job/153520807934). Role D xác minh D10, D13 và PG CI; B11 theo review Role B. Người cập nhật tài liệu chưa tự đọc log CI; không gán kết quả cho HEAD PR. Bằng chứng local: [S-03 Role A](evidence/S-03/role-a/README.md).
 
 | Task / AC #45 | Test/file và kết quả | Môi trường, giới hạn và owner |
 | --- | --- | --- |
-| Register/Login; AC Auth | `backend/tests/integration/auth.db-check.mjs`, `e2e/tests/auth.spec.js:10-71` F09; [integration log](evidence/S-03/role-a/integration-3ba43d4.txt) 197/197 | PG local `3ba43d4`; D10 CI theo review ở `8d57521`, Mailpit. F09 assert 202 ở topology `restricted` (foundation 201), OTP, login, refresh, logout. Owner A. |
-| JWT/protected routes, phân quyền | `backend/tests/integration/s03.core-flow-check.mjs:49-63,128-144`, `a07.rbac-check.mjs`, `a07.scope-check.mjs`, F08/F09 | PG local 197/197; D10 theo review kiểm chuyển hướng Guest và 403 Customer. Owner A. |
-| Admin Cinema/Room/Seat | `s03.core-flow-check.mjs:65-82`, `cinema.db-check.mjs`, `e2e/tests/integrated/admin.spec.js:4-13` E2E-01 | PG local 197/197; D10 theo review kiểm UI Admin và 5 ghế có giá qua API. Owner A/B. |
+| Register/Login; AC Auth | `backend/tests/integration/auth.db-check.mjs`, `e2e/tests/auth.spec.js:4-71` F09; [integration log](evidence/S-03/role-a/integration-3ba43d4.txt) 197/197 | PG local `3ba43d4`; D10 CI theo review ở `8d57521`, Mailpit. F09 assert 202 ở topology `restricted` (foundation 201), OTP, login, refresh, logout. Owner A. |
+| JWT/protected routes, phân quyền | `backend/tests/integration/s03.core-flow-check.mjs:49-63,128-142`, `a07.rbac-check.mjs`, `a07.scope-check.mjs`, F08/F09 | PG local 197/197; D10 theo review kiểm chuyển hướng Guest và 403 Customer. Owner A. |
+| Admin Cinema/Room/Seat | `s03.core-flow-check.mjs:65-82`, `cinema.db-check.mjs`, `e2e/tests/integrated/admin.spec.js:6-33` E2E-01 | PG local 197/197; D10 theo review kiểm UI Admin và 5 ghế có giá qua API. Owner A/B. |
 | Admin Movie, Showtime/Price; AC Admin | `s03.core-flow-check.mjs:83-105`, E2E-01 | PG local 197/197; D10 theo review. Chưa nghiệm thu toàn bộ quản lý Admin — owner A/B. |
-| Guest xem phim/suất chiếu; AC Guest | `s03.core-flow-check.mjs:107-126`, `e2e/tests/catalog.spec.js:4-37` F05/F06, `e2e/tests/integrated/booking.spec.js:6-15,27-46` E2E-04 | PG local 197/197 kiểm API không token. D10 theo review: F05/F06 kiểm danh sách, chi tiết, tìm kiếm, empty phim; E2E-04 dùng context Guest riêng mua vé từ suất Admin tạo. E2E-01 lọc trong phiên Admin; chưa có E2E UI Guest lọc suất mới — owner A/B. |
-| Dữ liệu giữa module; AC FK/schema | `s03.core-flow-check.mjs:89-126,144-146`, integration log 197/197 | PG local: ghế sang suất, Guest đọc, xóa room/cinema đang dùng trả 409; không chứng minh mọi schema — owner A/B. |
+| Guest xem phim/suất chiếu; AC Guest | `s03.core-flow-check.mjs:107-126`, `e2e/tests/catalog.spec.js:4-37` F05/F06, `e2e/tests/integrated/booking.spec.js:6-15,27-46` E2E-04 | PG local 197/197 kiểm API không token, lọc phim theo rạp/ngày (`s03.core-flow-check.mjs:107-119`). D10 theo review: F05/F06 kiểm danh sách, chi tiết, tìm kiếm, empty phim; E2E-04 dùng context Guest riêng mua vé từ suất Admin tạo. E2E-01 lọc trong phiên Admin; chưa có E2E UI Guest lọc suất mới — owner A/B. |
+| Dữ liệu giữa module; AC FK/schema | `s03.core-flow-check.mjs:89-126,144-146`, integration log 197/197 | PG local: ghế sang suất, Guest đọc, xóa room/cinema đang dùng trả 409; [PG CI](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949988/job/153520807280) được Role D xác minh log trong review #182 (2026-12-20) tại `8d57521`, không chứng minh mọi schema hay HEAD — owner A/B. |
 | Migration và seed | [migration](evidence/S-03/role-a/migrations-3ba43d4.txt), [seed](evidence/S-03/role-a/seed-3ba43d4.txt) | PG 17 local DB trống `3ba43d4`: 37 migration, 3 seed — owner A. |
-| AC endpoint OpenAPI | Job D13 ở trên, `docs/openapi.yaml` | Review báo 77 operations ở CI `8d57521`; log chưa đọc được, chưa đối chiếu thủ công từng endpoint — owner D/A. |
-| AC integration tests | Integration log 197/197; job D10 ở trên | PG local `3ba43d4`; D10 theo review, log chưa xác minh độc lập; chưa nghiệm thu toàn bộ #45 — owner A/B/D. |
-| Responsive/layout | [A-09](evidence/A-09/README.md), job B11 ở trên | Ảnh Auth/Admin trước #178; B11 theo review chỉ áp dụng phạm vi job. Ảnh Auth/Admin sau #178 chưa có — owner A/B. |
-| Reset qua email thực | `backend/tests/integration/auth.reset-check.mjs:21-32,39`, integration log; [#133](https://github.com/trnt-pyu/Cinema-Booking-System/pull/133), [#121](https://github.com/trnt-pyu/Cinema-Booking-System/issues/121) | PG local dùng sender giả; chưa có bằng chứng trình duyệt/email thật — owner A (Auth caller/test), D (Notification delivery). |
-| Ghi bug thành Issues | Chưa có danh sách đối chiếu bug → issue trong evidence này | Chưa xác minh — owner A/B/D. |
-| Tab 00/08, checklist #45, xác nhận A/B/D | Chưa có kết quả cập nhật/xác nhận trong lần này | Chưa có — owner A/B/D; Google Docs và GitHub ngoài phạm vi sửa worktree. |
+| AC endpoint OpenAPI | Job D13 ở trên, `docs/openapi.yaml` | Role D xác minh log review #182 (2026-12-20), 77 operations ở CI `8d57521`; chưa đối chiếu thủ công từng endpoint — owner D/A. |
+| AC integration tests | Integration log 197/197; job D10 ở trên | PG local `3ba43d4`; D10 16 PASS không skip/retry được Role D xác minh log review #182 (2026-12-20), `8d57521`; chưa nghiệm thu toàn bộ #45 — owner A/B/D. |
+| Responsive/layout | [Auth/Admin sau #178](evidence/S-03/role-a/responsive/README.md): 60 trạng thái/viewport, 60 FAIL theo kiểm tra tự động; [A-09](evidence/A-09/README.md) trước #178; job B11 ở trên | Chrome headless HTTP local, HEAD PR `478e8cb`, dữ liệu tổng hợp; lỗi mục tương tác dưới 24 px và giới hạn kiểm tra nêu trong báo cáo. B11 có cả 5 route Auth ở ba viewport và Admin theo [đối chiếu script](evidence/S-03/role-a/responsive/README.md); không đo target 24px. Chưa nghiệm thu — owner A/B. |
+| Reset qua email thực | `backend/tests/integration/auth.reset-check.mjs:28-33,39,111-120`, `backend/tests/integration/d11-notification-check.mjs:256-284`, integration log; [#133](https://github.com/trnt-pyu/Cinema-Booking-System/pull/133), [#121](https://github.com/trnt-pyu/Cinema-Booking-System/issues/121) | PG local dùng sender giả; test D11 kiểm adapter Notification gửi reset Mailpit với token tổng hợp, không chứng minh chuỗi Core. Cần Role D chạy Compose Core→Notification→Mailpit, request→mail→reset→login mới→credential cũ bị từ chối; owner A phối hợp. |
+| Ghi bug thành Issues | [Các target UI độc lập dưới 24px và ứng viên cuộn ngang](evidence/S-03/role-a/responsive/README.md) | Đã lập đề xuất issue trong worktree; chưa tạo/link issue — owner A/B. Cuộn ngang cần kiểm thêm. |
+| Tab 00/08, checklist #45, xác nhận A/B/D | Checklist worktree bên dưới; [comment Role B #45](https://github.com/trnt-pyu/Cinema-Booking-System/issues/45) sign-off phần B `8d57521` | Tab 00/08 và Issue/Project chưa cập nhật — owner A; sign-off chung A/D chưa có — owner A/D. Role D review yêu cầu thay đổi. |
+
+**Checklist #45 đối chiếu tại worktree (không phải cập nhật Issue):**
+
+- [x] Register/Login: F09 và PG Auth như trên; riêng reset qua Mailpit end-to-end còn thiếu.
+- [x] JWT/protected routes và phân quyền: S03 bước 1, 7 và F08/F09 như trên.
+- [x] Admin tạo Cinema/Room/Seat, Movie, Showtime/Price: E2E-01 và PG như trên.
+- [ ] Guest xem phim/suất: API Guest lọc rạp/ngày và E2E-04 mua vé đã có; UI Guest lọc suất mới chưa có evidence — owner A/B.
+- [x] Dữ liệu giữa module, FK/schema, migration/seed: phạm vi kiểm và mốc nêu trên; không khẳng định toàn bộ schema.
+- [ ] Responsive/layout: bộ đo Role A FAIL 60/60; có target độc lập nhỏ, cần dev sửa và kiểm lại — owner A/B.
+- [x] Integration tests: PG local và D10 theo review D, trong phạm vi đã nêu.
+- [ ] Bug → issue: đã ghi ứng viên và đề xuất, chưa tạo issue — owner A/B.
+- [ ] AC Auth, Admin, Guest, FK/schema, OpenAPI, integration: có evidence từng phần trong bảng; chưa có nghiệm thu chung A/D cho toàn bộ AC — owner A/D.
+- [x] Tài liệu `docs/testing.md` và link PR/test được cập nhật trong worktree; integration tests có sẵn tại `backend/tests/integration/s03.core-flow-check.mjs` và `e2e/tests/`.
+- [ ] PR sửa lỗi nếu cần, link Issues A/B và test logs/PR trên GitHub Project: chưa xác minh/chưa cập nhật — owner A/B; PR body chưa đồng bộ — owner A.
+- [ ] Google Docs tab `08 - Testing & Coverage` và `00 - Phan cong & Tien do`: chưa cập nhật — owner A; staging/HTTPS chưa xác minh — owner D.
+- [ ] Sign-off chung A/D và Project Done: chưa có — owner A/D. Role B đã xác nhận phần B trong comment #45; giữ #45 OPEN.
 
 S-03 chỉ được đánh dấu Done khi toàn bộ Acceptance Criteria trong Issue #45 được nghiệm thu.
 

@@ -1,0 +1,3206 @@
+{
+  "sha": "478e8cbf7cf623c6a8528f25fa7875e2120d255e",
+  "timestamp": "2026-12-20T06:28:24.406Z",
+  "results": [
+    {
+      "name": "login",
+      "width": 360,
+      "path": "/login",
+      "urlPath": "/login",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Đăng ký",
+            "width": 54,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quên mật khẩu?",
+            "width": 108,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Đăng nhập",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "email",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "login-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "register",
+      "width": 360,
+      "path": "/register",
+      "urlPath": "/register",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Đăng nhập",
+            "width": 73,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Tạo tài khoản",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "email",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "register-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "forgot",
+      "width": 360,
+      "path": "/forgot-password",
+      "urlPath": "/forgot-password",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Quay lại đăng nhập",
+            "width": 128,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quên mật khẩu",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "email",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "forgot-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "reset-form",
+      "width": 360,
+      "path": "/reset-password",
+      "urlPath": "/reset-password",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Đặt lại mật khẩu",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "password",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "reset-form-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "profile",
+      "width": 360,
+      "path": "/profile",
+      "urlPath": "/profile",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Lịch sử đặt vé",
+            "width": 90,
+            "height": 20
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Hồ sơ tài khoản",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "A",
+        "text": "Lịch sử đặt vé",
+        "outline": "auto",
+        "outlineWidth": "1px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "profile-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "dashboard",
+      "width": 360,
+      "path": "/admin",
+      "urlPath": "/admin",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "width": 120,
+            "height": 22
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "width": 122,
+            "height": 22
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Tổng Quan Hệ Thống",
+          "Hoạt động 7 ngày qua"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Làm mới",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "dashboard-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "movies",
+      "width": 360,
+      "path": "/admin/movies",
+      "urlPath": "/admin/movies",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Danh Mục Phim"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "+ Thêm Phim Mới",
+        "outline": "auto",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "movies-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "movies-create",
+      "width": 360,
+      "path": "/admin/movies",
+      "urlPath": "/admin/movies",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Danh Mục Phim",
+          "Thêm Phim Mới Vào Danh Mục"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "movies-create-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "movies-edit",
+      "width": 360,
+      "path": "/admin/movies",
+      "urlPath": "/admin/movies",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Danh Mục Phim",
+          "Chỉnh Sửa Thông Tin Phim"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "movies-edit-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "cinemas",
+      "width": 360,
+      "path": "/admin/cinemas",
+      "urlPath": "/admin/cinemas",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản lý cụm rạp",
+          "Thêm mới cụm rạp",
+          "CineNova Hoàn Kiếm",
+          "CineNova Sài Gòn Center",
+          "CineNova Sông Hàn",
+          "CineNova Thủ Đức Plaza",
+          "Rạp mẫu A"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "name",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "cinemas-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "cinemas-edit",
+      "width": 360,
+      "path": "/admin/cinemas",
+      "urlPath": "/admin/cinemas",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản lý cụm rạp",
+          "Chỉnh sửa cụm rạp",
+          "CineNova Hoàn Kiếm",
+          "CineNova Sài Gòn Center",
+          "CineNova Sông Hàn",
+          "CineNova Thủ Đức Plaza",
+          "Rạp mẫu A"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Xóa",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "cinemas-edit-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms",
+      "width": 360,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "SELECT",
+        "text": "Chọn cụm rạp\nCineNova Hoàn Kiếm\nCineNova Sài Gòn Center\nCineNova Sông ",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms-detail",
+      "width": 360,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế",
+          "Thêm mới phòng chiếu",
+          "Phòng 1 - 2D/3D",
+          "Phòng 2 - IMAX"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "SELECT",
+        "text": "Chọn cụm rạp\nCineNova Hoàn Kiếm\nCineNova Sài Gòn Center\nCineNova Sông ",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-detail-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms-detail-seats",
+      "width": 360,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế",
+          "Thêm mới phòng chiếu",
+          "Phòng 1 - 2D/3D",
+          "Phòng 2 - IMAX",
+          "Sơ đồ ghế"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Sửa",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-detail-seats-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms-detail-edit",
+      "width": 360,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế",
+          "Chỉnh sửa phòng chiếu",
+          "Phòng 1 - 2D/3D",
+          "Phòng 2 - IMAX"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Xóa",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-detail-edit-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "showtimes",
+      "width": 360,
+      "path": "/admin/showtimes",
+      "urlPath": "/admin/showtimes",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Lịch Chiếu Suất"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "+ Tạo Suất Chiếu Mới",
+        "outline": "auto",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "showtimes-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "showtimes-create",
+      "width": 360,
+      "path": "/admin/showtimes",
+      "urlPath": "/admin/showtimes",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Lịch Chiếu Suất",
+          "Tạo Lịch Chiếu Mới & Thiết Lập Bảng Giá"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "SELECT",
+        "text": "A Quiet Place: Day One (100 phút · 2D)\nAvatar: Fire and Ash (195 phút ",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "showtimes-create-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "combos",
+      "width": 360,
+      "path": "/admin/combos",
+      "urlPath": "/admin/combos",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Combo Bắp Nước"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "+ Thêm Combo Mới",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "combos-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "combos-create",
+      "width": 360,
+      "path": "/admin/combos",
+      "urlPath": "/admin/combos",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "INPUT",
+            "text": "",
+            "width": 13,
+            "height": 13
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Combo Bắp Nước",
+          "Thêm Combo Bắp Nước Mới"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "combos-create-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "combos-edit",
+      "width": 360,
+      "path": "/admin/combos",
+      "urlPath": "/admin/combos",
+      "details": {
+        "scrollWidth": 360,
+        "clientWidth": 360,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "INPUT",
+            "text": "",
+            "width": 13,
+            "height": 13
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Combo Bắp Nước",
+          "Cập Nhật Combo Bắp Nước"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "combos-edit-360.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "login",
+      "width": 768,
+      "path": "/login",
+      "urlPath": "/login",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Đăng ký",
+            "width": 54,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Xác thực email",
+            "width": 96,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Đăng nhập",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "email",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "login-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "register",
+      "width": 768,
+      "path": "/register",
+      "urlPath": "/register",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Đăng nhập",
+            "width": 73,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Tạo tài khoản",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "email",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "register-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "forgot",
+      "width": 768,
+      "path": "/forgot-password",
+      "urlPath": "/forgot-password",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Quay lại đăng nhập",
+            "width": 128,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quên mật khẩu",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "email",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "forgot-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "reset-form",
+      "width": 768,
+      "path": "/reset-password",
+      "urlPath": "/reset-password",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Đặt lại mật khẩu",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "password",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "reset-form-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "profile",
+      "width": 768,
+      "path": "/profile",
+      "urlPath": "/profile",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Lịch sử đặt vé",
+            "width": 90,
+            "height": 20
+          },
+          {
+            "tag": "A",
+            "text": "Đổi mật khẩu qua email",
+            "width": 382,
+            "height": 20
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Hồ sơ tài khoản",
+          "Tài khoản CineNova",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "A",
+        "text": "Lịch sử đặt vé",
+        "outline": "auto",
+        "outlineWidth": "1px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "profile-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "dashboard",
+      "width": 768,
+      "path": "/admin",
+      "urlPath": "/admin",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "width": 120,
+            "height": 22
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "width": 122,
+            "height": 22
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Tổng Quan Hệ Thống",
+          "Hoạt động 7 ngày qua"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Làm mới",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "dashboard-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "movies",
+      "width": 768,
+      "path": "/admin/movies",
+      "urlPath": "/admin/movies",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Danh Mục Phim"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "+ Thêm Phim Mới",
+        "outline": "auto",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "movies-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "movies-create",
+      "width": 768,
+      "path": "/admin/movies",
+      "urlPath": "/admin/movies",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Danh Mục Phim",
+          "Thêm Phim Mới Vào Danh Mục"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "movies-create-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "movies-edit",
+      "width": 768,
+      "path": "/admin/movies",
+      "urlPath": "/admin/movies",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Danh Mục Phim",
+          "Chỉnh Sửa Thông Tin Phim"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "movies-edit-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "cinemas",
+      "width": 768,
+      "path": "/admin/cinemas",
+      "urlPath": "/admin/cinemas",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản lý cụm rạp",
+          "Thêm mới cụm rạp",
+          "CineNova Hoàn Kiếm",
+          "CineNova Sài Gòn Center",
+          "CineNova Sông Hàn",
+          "CineNova Thủ Đức Plaza",
+          "Rạp mẫu A"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "name",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "cinemas-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "cinemas-edit",
+      "width": 768,
+      "path": "/admin/cinemas",
+      "urlPath": "/admin/cinemas",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản lý cụm rạp",
+          "Chỉnh sửa cụm rạp",
+          "CineNova Hoàn Kiếm",
+          "CineNova Sài Gòn Center",
+          "CineNova Sông Hàn",
+          "CineNova Thủ Đức Plaza",
+          "Rạp mẫu A"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Xóa",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "cinemas-edit-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms",
+      "width": 768,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "SELECT",
+        "text": "Chọn cụm rạp\nCineNova Hoàn Kiếm\nCineNova Sài Gòn Center\nCineNova Sông ",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms-detail",
+      "width": 768,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế",
+          "Thêm mới phòng chiếu",
+          "Phòng 1 - 2D/3D",
+          "Phòng 2 - IMAX"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "SELECT",
+        "text": "Chọn cụm rạp\nCineNova Hoàn Kiếm\nCineNova Sài Gòn Center\nCineNova Sông ",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-detail-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms-detail-seats",
+      "width": 768,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế",
+          "Thêm mới phòng chiếu",
+          "Phòng 1 - 2D/3D",
+          "Phòng 2 - IMAX",
+          "Sơ đồ ghế"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Sửa",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-detail-seats-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms-detail-edit",
+      "width": 768,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế",
+          "Chỉnh sửa phòng chiếu",
+          "Phòng 1 - 2D/3D",
+          "Phòng 2 - IMAX"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Xóa",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-detail-edit-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "showtimes",
+      "width": 768,
+      "path": "/admin/showtimes",
+      "urlPath": "/admin/showtimes",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Lịch Chiếu Suất"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "+ Tạo Suất Chiếu Mới",
+        "outline": "auto",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "showtimes-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "showtimes-create",
+      "width": 768,
+      "path": "/admin/showtimes",
+      "urlPath": "/admin/showtimes",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Lịch Chiếu Suất",
+          "Tạo Lịch Chiếu Mới & Thiết Lập Bảng Giá"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "SELECT",
+        "text": "A Quiet Place: Day One (100 phút · 2D)\nAvatar: Fire and Ash (195 phút ",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "showtimes-create-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "combos",
+      "width": 768,
+      "path": "/admin/combos",
+      "urlPath": "/admin/combos",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Combo Bắp Nước"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "+ Thêm Combo Mới",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "combos-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "combos-create",
+      "width": 768,
+      "path": "/admin/combos",
+      "urlPath": "/admin/combos",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "INPUT",
+            "text": "",
+            "width": 13,
+            "height": 13
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Combo Bắp Nước",
+          "Thêm Combo Bắp Nước Mới"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "combos-create-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "combos-edit",
+      "width": 768,
+      "path": "/admin/combos",
+      "urlPath": "/admin/combos",
+      "details": {
+        "scrollWidth": 768,
+        "clientWidth": 768,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "INPUT",
+            "text": "",
+            "width": 13,
+            "height": 13
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Combo Bắp Nước",
+          "Cập Nhật Combo Bắp Nước"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "combos-edit-768.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "login",
+      "width": 1280,
+      "path": "/login",
+      "urlPath": "/login",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Đăng ký",
+            "width": 54,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Xác thực email",
+            "width": 96,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Đăng nhập",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "email",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "login-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "register",
+      "width": 1280,
+      "path": "/register",
+      "urlPath": "/register",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Đăng nhập",
+            "width": 73,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Tạo tài khoản",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "email",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "register-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "forgot",
+      "width": 1280,
+      "path": "/forgot-password",
+      "urlPath": "/forgot-password",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Quay lại đăng nhập",
+            "width": 128,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quên mật khẩu",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "email",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "forgot-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "reset-form",
+      "width": 1280,
+      "path": "/reset-password",
+      "urlPath": "/reset-password",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Đặt lại mật khẩu",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "password",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "reset-form-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "profile",
+      "width": 1280,
+      "path": "/profile",
+      "urlPath": "/profile",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1
+          },
+          {
+            "tag": "A",
+            "text": "Lịch sử đặt vé",
+            "width": 90,
+            "height": 20
+          },
+          {
+            "tag": "A",
+            "text": "Đổi mật khẩu qua email",
+            "width": 382,
+            "height": 20
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Hồ sơ tài khoản",
+          "Tài khoản CineNova",
+          "Khám phá",
+          "Thông tin đặt vé"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "A",
+        "text": "Lịch sử đặt vé",
+        "outline": "auto",
+        "outlineWidth": "1px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "profile-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "dashboard",
+      "width": 1280,
+      "path": "/admin",
+      "urlPath": "/admin",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "width": 120,
+            "height": 22
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "width": 122,
+            "height": 22
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Tổng Quan Hệ Thống",
+          "Hoạt động 7 ngày qua"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Làm mới",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "dashboard-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "movies",
+      "width": 1280,
+      "path": "/admin/movies",
+      "urlPath": "/admin/movies",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Danh Mục Phim"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "+ Thêm Phim Mới",
+        "outline": "auto",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "movies-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "movies-create",
+      "width": 1280,
+      "path": "/admin/movies",
+      "urlPath": "/admin/movies",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Danh Mục Phim",
+          "Thêm Phim Mới Vào Danh Mục"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "movies-create-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "movies-edit",
+      "width": 1280,
+      "path": "/admin/movies",
+      "urlPath": "/admin/movies",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Danh Mục Phim",
+          "Chỉnh Sửa Thông Tin Phim"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "movies-edit-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "cinemas",
+      "width": 1280,
+      "path": "/admin/cinemas",
+      "urlPath": "/admin/cinemas",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản lý cụm rạp",
+          "Thêm mới cụm rạp",
+          "CineNova Hoàn Kiếm",
+          "CineNova Sài Gòn Center",
+          "CineNova Sông Hàn",
+          "CineNova Thủ Đức Plaza",
+          "Rạp mẫu A"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "name",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "cinemas-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "cinemas-edit",
+      "width": 1280,
+      "path": "/admin/cinemas",
+      "urlPath": "/admin/cinemas",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý phòng",
+            "width": 97,
+            "height": 19
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản lý cụm rạp",
+          "Chỉnh sửa cụm rạp",
+          "CineNova Hoàn Kiếm",
+          "CineNova Sài Gòn Center",
+          "CineNova Sông Hàn",
+          "CineNova Thủ Đức Plaza",
+          "Rạp mẫu A"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Xóa",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "cinemas-edit-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms",
+      "width": 1280,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "SELECT",
+        "text": "Chọn cụm rạp\nCineNova Hoàn Kiếm\nCineNova Sài Gòn Center\nCineNova Sông ",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms-detail",
+      "width": 1280,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế",
+          "Thêm mới phòng chiếu",
+          "Phòng 1 - 2D/3D",
+          "Phòng 2 - IMAX"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "SELECT",
+        "text": "Chọn cụm rạp\nCineNova Hoàn Kiếm\nCineNova Sài Gòn Center\nCineNova Sông ",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-detail-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms-detail-seats",
+      "width": 1280,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế",
+          "Thêm mới phòng chiếu",
+          "Phòng 1 - 2D/3D",
+          "Phòng 2 - IMAX",
+          "Sơ đồ ghế"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Sửa",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-detail-seats-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "rooms-detail-edit",
+      "width": 1280,
+      "path": "/admin/rooms",
+      "urlPath": "/admin/rooms",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Cấu hình ghế",
+            "width": 87,
+            "height": 20
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Phòng chiếu & sơ đồ ghế",
+          "Chỉnh sửa phòng chiếu",
+          "Phòng 1 - 2D/3D",
+          "Phòng 2 - IMAX"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "Xóa",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "rooms-detail-edit-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "showtimes",
+      "width": 1280,
+      "path": "/admin/showtimes",
+      "urlPath": "/admin/showtimes",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Lịch Chiếu Suất"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "+ Tạo Suất Chiếu Mới",
+        "outline": "auto",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "showtimes-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "showtimes-create",
+      "width": 1280,
+      "path": "/admin/showtimes",
+      "urlPath": "/admin/showtimes",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Lịch Chiếu Suất",
+          "Tạo Lịch Chiếu Mới & Thiết Lập Bảng Giá"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "SELECT",
+        "text": "A Quiet Place: Day One (100 phút · 2D)\nAvatar: Fire and Ash (195 phút ",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "showtimes-create-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "combos",
+      "width": 1280,
+      "path": "/admin/combos",
+      "urlPath": "/admin/combos",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Combo Bắp Nước"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "BUTTON",
+        "text": "+ Thêm Combo Mới",
+        "outline": "solid",
+        "outlineWidth": "2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "combos-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "combos-create",
+      "width": 1280,
+      "path": "/admin/combos",
+      "urlPath": "/admin/combos",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "INPUT",
+            "text": "",
+            "width": 13,
+            "height": 13
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Combo Bắp Nước",
+          "Thêm Combo Bắp Nước Mới"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "combos-create-1280.png",
+      "result": "FAIL"
+    },
+    {
+      "name": "combos-edit",
+      "width": 1280,
+      "path": "/admin/combos",
+      "urlPath": "/admin/combos",
+      "details": {
+        "scrollWidth": 1280,
+        "clientWidth": 1280,
+        "smallTargets": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16
+          },
+          {
+            "tag": "INPUT",
+            "text": "",
+            "width": 13,
+            "height": 13
+          }
+        ],
+        "unlabeled": [],
+        "headings": [
+          "Quản Trị Phân Hệ",
+          "Quản Lý Combo Bắp Nước",
+          "Cập Nhật Combo Bắp Nước"
+        ]
+      },
+      "focus": {
+        "main": true,
+        "tag": "INPUT",
+        "text": "",
+        "outline": "none",
+        "outlineWidth": "1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0.623 -0.0378409 -0.210628 / 0.4) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "errors": [],
+      "screenshot": "combos-edit-1280.png",
+      "result": "FAIL"
+    }
+  ]
+}

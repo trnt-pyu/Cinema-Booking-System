@@ -1,0 +1,1 @@
+Lần 1 bị dừng để sửa môi trường: 360 login FAIL, register FAIL, forgot FAIL, reset FAIL theo bộ kiểm; profile và dashboard chưa xác minh vì login timeout. POST login trả 403: FRONTEND_ORIGIN chưa khớp; tài khoản seed dùng sai định dạng hash. Không có results.json do tiến trình bị ngắt; các ảnh đã chụp giữ ở thư mục này. Các FAIL chưa có chi tiết đo, không coi là kết quả cuối.
