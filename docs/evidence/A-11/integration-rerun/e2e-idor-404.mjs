@@ -1,4 +1,4 @@
-// Real HTTP against the running Core (3010) and Payment Service (3011): another Customer touching a booking they do not own.
+// Real HTTP against the running Core (3030) and Payment Service (3031): another Customer touching a booking they do not own.
 import knex from 'knex';
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
@@ -10,8 +10,8 @@ const login = async (email, password) => {
   const r = await fetch('http://127.0.0.1:3030/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:5175' }, body: JSON.stringify({ email, password }) });
   return (await r.json()).data.accessToken;
 };
-const owner = await login('e2e.customer@example.test', 'E2eCustomer1');
-const other = await login('e2e.other@example.test', 'E2eOther1234');
+const owner = await login('e2e.customer@example.test', (process.env.FIXTURE_PASSWORD ?? 'E2eCustomer1'));
+const other = await login('e2e.other@example.test', (process.env.FIXTURE_OTHER_PASSWORD ?? 'E2eOther1234'));
 const ownerUser = await db('users').where({ email: 'e2e.customer@example.test' }).first('id');
 const booking = await db('bookings').where({ user_id: ownerUser.id, status: 'confirmed' }).first(['id']);
 const missing = randomUUID();

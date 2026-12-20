@@ -1,6 +1,6 @@
 # Evidence responsive issue #117
 
-**Chạy lại ngày 2026-12-16 trên mã hiện tại (đã gồm PR #178, S-08): 60/60 phép đo đạt, 20 phép đo mỗi viewport.** Log `e2e-117-responsive-log.json` và 9 ảnh PNG trong thư mục này đều là kết quả của lần chạy này; không còn số liệu hay ảnh nào lấy từ trước #178.
+**Lượt lịch sử ngày 2026-12-16 (đã gồm PR #178, S-08): 60/60 phép đo đạt, 20 phép đo mỗi viewport.** Log `e2e-117-responsive-log.json` và 9 ảnh PNG trong thư mục này đều là kết quả của lần chạy này; không còn số liệu hay ảnh nào lấy từ trước #178.
 
 **Môi trường:** cây mã là nhánh `fix/A-11-back-link-evidence-117` ở commit `97f3de1` (đã chứa `main` `3ba43d4` và sửa liên kết quay lại 24px). Stack tạm trên Linux: PostgreSQL 17 trong Docker (DB mới, đã chạy migration), Core Express `localhost:3010`, Payment Service `localhost:3011`, Vite dev server `localhost:5173` (proxy `/api` và `/api/v1/payments`), Chrome headless qua Playwright. Dữ liệu tổng hợp: một Customer `e2e.customer@example.test` và một booking mã `E2E-` được tạo bằng `docs/evidence/A-16/browser/seed-e2e.mjs` và `seed-booking.mjs`; khóa dịch vụ và secret sinh tạm, không lưu vào repo. Mỗi viewport dùng context mới, timezone trình duyệt UTC. Sau khi chạy, mọi tiến trình và container tạm đã được dừng và xóa. Không xác nhận commit của từng service riêng lẻ ngoài commit của cây mã nói trên.
 
@@ -108,7 +108,7 @@ Tên test lấy từ mã nguồn trên nhánh này; kết quả test component �
 | Responsive, focus, contrast, nhãn truy cập | mục đầu README (60/60) và mục "Contrast và accessibility" ở trên | Có, trong giới hạn Chrome headless; 6 outline `auto` của Chrome chưa đo được, cần xác minh bằng mắt hoặc công cụ khác |
 | Outline `auto` chưa đo được (Role D hỏi) | Cách xác minh trực quan: mở Booking History và Detail ở 360/768/1280, nhấn Tab tới select lọc và liên kết quay lại, kiểm tra có khung focus nhìn thấy. Mình chưa làm bước này ngoài script | Chưa làm bằng mắt |
 
-**Chưa có:** liên kết điều hướng từ Profile và History sang tra cứu vé (Role D đã yêu cầu regression điều hướng; mới có liên kết ở Detail); cập nhật `docs/testing.md` và các tab bàn giao #117 trên Google Docs (việc của cả nhóm); mô tả PR sẽ được cập nhật khi push.
+**Chưa có:** liên kết điều hướng từ Profile và History sang tra cứu vé (Role D đã yêu cầu regression điều hướng; mới có liên kết ở Detail); `docs/testing.md` đã cập nhật; các tab bàn giao #117 trên Google Docs chưa có – owner nhóm; mô tả PR chưa cập nhật vì lượt này không dùng GitHub.
 
 ## Giới hạn
 
@@ -120,3 +120,11 @@ Tên test lấy từ mã nguồn trên nhánh này; kết quả test component �
 - `contrast-117.mjs` chỉ quét trong `main` và `[role="dialog"]` (không gồm `header`, `footer`) và chỉ lấy `button, a` cho phần focus, nên bỏ sót `select`, `input`, `[role="combobox"]`; `e2e-117-responsive.mjs` đọc `getComputedStyle` của outline ngay sau Tab nên có thể ghi màu trung gian của transition. Các giới hạn này chưa được sửa trong script.
 - Sau các lượt đo, hai liên kết ở trang chi tiết (quay lại và "Tra cứu vé bảo mật") được thêm lớp `focus-visible:outline-*` để có khung focus đo được thay cho outline `auto` của Chrome; thay đổi chỉ là lớp CSS, các lượt đo trình duyệt chưa chạy lại sau thay đổi này.
 - Nguồn đối chiếu thêm trên CI: job B11 live-backend đo Booking History và Booking Detail ở 360, 768 và 1280px nhưng không thay thế dialog hủy và các kiểm tra riêng của script này.
+
+## Chạy lại HEAD `bf5fd6a` (2026-12-20)
+
+Cây ứng dụng sao chép từ commit `bf5fd6a01107cd9a33f858c3dce05c4e970b3726`, PostgreSQL 17 với 37 migration và fixture tổng hợp, Core 3040, Vite 5176, Chrome headless, HTTP local. Không chạy Payment. [Responsive txt](e2e-117-responsive-log-bf5fd6a.txt) / [JSON](e2e-117-responsive-log-bf5fd6a.json): **60/60**, 20 phép đo tại mỗi kích thước 360×740, 768×1024 và 1280×800, gồm target của link mới và không gửi POST hủy. Ảnh lưu theo hậu tố `-bf5fd6a`, ví dụ [detail 360](117-detail-360-bf5fd6a.png).
+
+[Contrast txt](contrast-117-log-bf5fd6a.txt) / [JSON](contrast-117-log-bf5fd6a.json): tại mỗi viewport, History 25/25 node chữ đo được đạt; Detail 27/27; dialog 4/4. Focus History 2 đạt, 1 không đo được; Detail 3 đạt; dialog 3 đạt. Không có lỗi script và không có POST hủy bị chặn. Phạm vi và các hạn chế quét ở trên vẫn áp dụng; con số không chứng minh WCAG toàn bộ. Trường `date` trong JSON là giá trị cứng cũ của script, không phải ngày chạy này.
+
+[Đo riêng computed style](focus-117-bf5fd6a.txt) / [JSON](focus-117-bf5fd6a.json), cả ba viewport: select History focus-visible, `outline: auto 1px`, không tính được tỷ lệ thực tế của nét Chrome vẽ; hai link Detail có `solid 2px`, offset 2px, cao 24px. [Ảnh select 360](focus-history-select-360-bf5fd6a.png), [link quay lại 768](focus-detail-back-768-bf5fd6a.png), [link vé 768](focus-detail-ticket-768-bf5fd6a.png); ảnh link vé đã xem thấy khung focus. Computed style và ảnh không đủ để tính contrast của `auto`; chưa xác minh bằng mắt trên thiết bị thật.

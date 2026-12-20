@@ -24,7 +24,7 @@ const calls = [];
 page.on('response', (r) => { if (r.request().method() === 'POST' && /\/cancel$/.test(r.url())) calls.push(r.status()); });
 await page.goto(`${BASE}/login`);
 await page.getByLabel('Email').fill('e2e.customer@example.test');
-await page.getByLabel('Mật khẩu').fill('E2eCustomer1');
+await page.getByLabel('Mật khẩu').fill((process.env.FIXTURE_PASSWORD ?? 'E2eCustomer1'));
 await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
 await page.waitForURL((u) => !u.pathname.startsWith('/login'));
 const open = async () => { await page.goto(`${BASE}/account/bookings/${ref}`); await page.waitForFunction(() => document.body.innerText.includes('Phim E2E tổng hợp'), null, { timeout: 10000 }); };

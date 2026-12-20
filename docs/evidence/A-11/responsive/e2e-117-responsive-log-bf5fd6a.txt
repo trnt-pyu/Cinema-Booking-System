@@ -1,0 +1,61 @@
+PASS 360 history: overflow {"scrollWidth":360,"innerWidth":360}
+PASS 360 history: title and h1 {"title":"CineNova – Đặt vé xem phim","headings":["Vé của tôi"]}
+PASS 360 history: targets >= 24x24 {"count":3,"offenders":[]}
+PASS 360 detail: overflow {"scrollWidth":360,"innerWidth":360}
+PASS 360 detail: title and h1 {"title":"CineNova – Đặt vé xem phim","headings":["Chi tiết đặt vé"]}
+PASS 360 detail: targets >= 24x24 {"count":3,"offenders":[]}
+PASS 360 detail: Intl VND {"apiTotalAmountVnd":90000,"actual":"90.000 ₫","expected":"90.000 ₫"}
+PASS 360 detail: Vietnam showtime {"apiStartsAt":"2026-12-23T05:29:14.545Z","actual":"12:29 · 23/12/2026","expected":"12:29 · 23/12/2026","browserTimezone":"UTC"}
+PASS 360 keyboard: Tab reaches cancel {"tabs":2}
+PASS 360 keyboard: visible focus {"focused":true,"outlineStyle":"solid","outlineWidth":"2px","outlineColor":"oklab(0.999994 0.0000455678 0.0000200868)","boxShadow":"none"}
+PASS 360 keyboard: focus not obscured by header {"top":350,"headerHeight":65}
+PASS 360 keyboard: Shift+Tab returns to previous {"returnedPrevious":true}
+PASS 360 keyboard: Enter opens dialog {"cancelFocused":true,"openedByEnter":true}
+PASS 360 dialog: overflow {"scrollWidth":360,"innerWidth":360}
+PASS 360 dialog: targets >= 24x24 {"count":3,"offenders":[]}
+PASS 360 dialog: fits and buttons visible {"box":{"left":16,"right":344,"top":257,"bottom":483,"width":328,"height":226},"viewport":{"width":360,"height":740},"buttons":[{"name":"Đóng","left":303,"right":327,"top":274,"bottom":298,"visible":true},{"name":"Quay lại","left":41,"right":295,"top":418,"bottom":458,"visible":true},{"name":"Xác nhận hủy","left":41,"right":295,"top":370,"bottom":410,"visible":true}]}
+PASS 360 dialog: accessible name {"ariaLabel":null,"ariaLabelledby":"radix-_r_1_","labelledText":"Xác nhận hủy đặt vé"}
+PASS 360 keyboard: dialog focus and Tab cycle {"initialInside":true,"focusSequence":[{"inside":true,"name":"Quay lại"},{"inside":true,"name":"Xác nhận hủy"},{"inside":true,"name":"Đóng"},{"inside":true,"name":"Quay lại"},{"inside":true,"name":"Xác nhận hủy"}]}
+PASS 360 keyboard: Escape closes and restores focus {"closed":true,"restored":true}
+PASS 360 safety: no POST /cancel {"blockedAttempts":0}
+PASS 768 history: overflow {"scrollWidth":768,"innerWidth":768}
+PASS 768 history: title and h1 {"title":"CineNova – Đặt vé xem phim","headings":["Vé của tôi"]}
+PASS 768 history: targets >= 24x24 {"count":3,"offenders":[]}
+PASS 768 detail: overflow {"scrollWidth":768,"innerWidth":768}
+PASS 768 detail: title and h1 {"title":"CineNova – Đặt vé xem phim","headings":["Chi tiết đặt vé"]}
+PASS 768 detail: targets >= 24x24 {"count":3,"offenders":[]}
+PASS 768 detail: Intl VND {"apiTotalAmountVnd":90000,"actual":"90.000 ₫","expected":"90.000 ₫"}
+PASS 768 detail: Vietnam showtime {"apiStartsAt":"2026-12-23T05:29:14.545Z","actual":"12:29 · 23/12/2026","expected":"12:29 · 23/12/2026","browserTimezone":"UTC"}
+PASS 768 keyboard: Tab reaches cancel {"tabs":2}
+PASS 768 keyboard: visible focus {"focused":true,"outlineStyle":"solid","outlineWidth":"2px","outlineColor":"oklab(0.999994 0.0000455678 0.0000200868)","boxShadow":"none"}
+PASS 768 keyboard: focus not obscured by header {"top":571,"headerHeight":65}
+PASS 768 keyboard: Shift+Tab returns to previous {"returnedPrevious":true}
+PASS 768 keyboard: Enter opens dialog {"cancelFocused":true,"openedByEnter":true}
+PASS 768 dialog: overflow {"scrollWidth":768,"innerWidth":768}
+PASS 768 dialog: targets >= 24x24 {"count":3,"offenders":[]}
+PASS 768 dialog: fits and buttons visible {"box":{"left":128,"right":640,"top":433,"bottom":591,"width":512,"height":158},"viewport":{"width":768,"height":1024},"buttons":[{"name":"Đóng","left":599,"right":623,"top":450,"bottom":474,"visible":true},{"name":"Quay lại","left":375.375,"right":462.6875,"top":526,"bottom":566,"visible":true},{"name":"Xác nhận hủy","left":470.6875,"right":591,"top":526,"bottom":566,"visible":true}]}
+PASS 768 dialog: accessible name {"ariaLabel":null,"ariaLabelledby":"radix-_r_1_","labelledText":"Xác nhận hủy đặt vé"}
+PASS 768 keyboard: dialog focus and Tab cycle {"initialInside":true,"focusSequence":[{"inside":true,"name":"Quay lại"},{"inside":true,"name":"Xác nhận hủy"},{"inside":true,"name":"Đóng"},{"inside":true,"name":"Quay lại"},{"inside":true,"name":"Xác nhận hủy"}]}
+PASS 768 keyboard: Escape closes and restores focus {"closed":true,"restored":true}
+PASS 768 safety: no POST /cancel {"blockedAttempts":0}
+PASS 1280 history: overflow {"scrollWidth":1280,"innerWidth":1280}
+PASS 1280 history: title and h1 {"title":"CineNova – Đặt vé xem phim","headings":["Vé của tôi"]}
+PASS 1280 history: targets >= 24x24 {"count":3,"offenders":[]}
+PASS 1280 detail: overflow {"scrollWidth":1280,"innerWidth":1280}
+PASS 1280 detail: title and h1 {"title":"CineNova – Đặt vé xem phim","headings":["Chi tiết đặt vé"]}
+PASS 1280 detail: targets >= 24x24 {"count":3,"offenders":[]}
+PASS 1280 detail: Intl VND {"apiTotalAmountVnd":90000,"actual":"90.000 ₫","expected":"90.000 ₫"}
+PASS 1280 detail: Vietnam showtime {"apiStartsAt":"2026-12-23T05:29:14.545Z","actual":"12:29 · 23/12/2026","expected":"12:29 · 23/12/2026","browserTimezone":"UTC"}
+PASS 1280 keyboard: Tab reaches cancel {"tabs":2}
+PASS 1280 keyboard: visible focus {"focused":true,"outlineStyle":"solid","outlineWidth":"2px","outlineColor":"oklab(0.986056 0.00721603 0.00372512)","boxShadow":"none"}
+PASS 1280 keyboard: focus not obscured by header {"top":571,"headerHeight":65}
+PASS 1280 keyboard: Shift+Tab returns to previous {"returnedPrevious":true}
+PASS 1280 keyboard: Enter opens dialog {"cancelFocused":true,"openedByEnter":true}
+PASS 1280 dialog: overflow {"scrollWidth":1280,"innerWidth":1280}
+PASS 1280 dialog: targets >= 24x24 {"count":3,"offenders":[]}
+PASS 1280 dialog: fits and buttons visible {"box":{"left":384,"right":896,"top":321,"bottom":479,"width":512,"height":158},"viewport":{"width":1280,"height":800},"buttons":[{"name":"Đóng","left":855,"right":879,"top":338,"bottom":362,"visible":true},{"name":"Quay lại","left":631.375,"right":718.6875,"top":414,"bottom":454,"visible":true},{"name":"Xác nhận hủy","left":726.6875,"right":847,"top":414,"bottom":454,"visible":true}]}
+PASS 1280 dialog: accessible name {"ariaLabel":null,"ariaLabelledby":"radix-_r_1_","labelledText":"Xác nhận hủy đặt vé"}
+PASS 1280 keyboard: dialog focus and Tab cycle {"initialInside":true,"focusSequence":[{"inside":true,"name":"Quay lại"},{"inside":true,"name":"Xác nhận hủy"},{"inside":true,"name":"Đóng"},{"inside":true,"name":"Quay lại"},{"inside":true,"name":"Xác nhận hủy"}]}
+PASS 1280 keyboard: Escape closes and restores focus {"closed":true,"restored":true}
+PASS 1280 safety: no POST /cancel {"blockedAttempts":0}
+SUMMARY 60/60 passed

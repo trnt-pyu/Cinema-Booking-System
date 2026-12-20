@@ -1,5 +1,5 @@
 // Local fault injector for #117 browser evidence, never a production proxy.
-// Core -> :3012 -> Payment :3011; drop refund before Payment receives it.
+// Core -> :3032 -> Payment :3031; drop refund before Payment receives it.
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';

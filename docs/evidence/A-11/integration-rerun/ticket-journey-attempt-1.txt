@@ -1,0 +1,3 @@
+PASS Profile to History contains the seeded booking
+FAIL execution completed TimeoutError: locator.click: Timeout 30000ms exceeded.
+SUMMARY 1/2 passed
