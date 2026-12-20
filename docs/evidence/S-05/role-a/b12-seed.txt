@@ -1,0 +1,7 @@
+2026-12-16T21:59:06+07:00
+3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+
+> cinema-backend@0.1.0 db:seed:upgrade
+> node scripts/b12-upgrade-catalog.mjs --apply --confirm
+
+B-12 controlled upgrade rejected: Modern catalogue already present; use S08 modern upgrade or schedule refresh

@@ -1,0 +1,24 @@
+Date UTC: 2026-12-20; browser measurements started 15:57:58 UTC
+Source SHA: 6c40dc5cdb6e36b007f26a30814b833a7e1d52ff (git archive HEAD)
+Environment: Linux, Node v24.22.3, npm 11.19.1, Google Chrome 158.0.8127.36 headless; local HTTP; existing PostgreSQL 17 and Mailpit images, synthetic seed and account; viewport 360/768/1280 x 900. Minimum free disk guard: 700 MiB on / and /tmp.
+Command: git archive HEAD into isolated /tmp/cbs-a-r17; npm ci --no-audit --no-fund in backend, frontend and e2e. Exit: 0 each.
+Command: CBS_OUTPUT=<round13 evidence directory> node /tmp/cbs-a-r17/e2e/round13.mjs (copy of audit.mjs). Exit: 0.
+core ready
+payment ready
+notification ready
+frontend ready
+360 closed Tab and Shift+Tab PASS
+360 sidebar visible PASS
+360 Tab reaches aside PASS
+360 Enter link navigation and visible focus PASS
+360 close button visible focus PASS
+768 sidebar visible PASS
+768 Tab reaches aside PASS
+768 click link navigation and focus PASS
+1280 sidebar visible PASS
+1280 Tab reaches aside PASS
+1280 click link navigation and focus PASS
+cleanup processes and owned resources attempted
+Exit: 0
+Cleanup verification: no listeners on ports 56421-56426; no cbs-a-r17 containers or volumes remain. Script attempted to terminate its four node processes.
+Temporary copy removal: rm -rf /tmp/cbs-a-r17 was rejected by automatic approval (approval request failed), including an escalated retry; copy remains.

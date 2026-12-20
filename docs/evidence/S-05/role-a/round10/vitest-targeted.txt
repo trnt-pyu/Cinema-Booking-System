@@ -1,0 +1,14 @@
+Command: npx vitest run src/features/cinema src/features/admin/DashboardPage.test.jsx src/components/design-system.test.jsx
+Date: 2026-12-20T20:59:11+07:00
+Source SHA: 9786015a2296c7185b7cd20a95331f138535a9cb + thay đổi LoadingState và assertion chưa commit
+Exit: 0
+
+
+ RUN  v4.1.12 [frontend-copy]
+
+
+ Test Files  6 passed (6)
+      Tests  34 passed (34)
+   Start at  20:58:29
+   Duration  6.83s (transform 1.17s, setup 0ms, import 4.82s, tests 6.38s, environment 3.36s)
+

@@ -1,0 +1,16 @@
+Command: docker ps -a --filter name=cbs-a-r9; docker volume ls --filter name=cbs-a-r9; check task Node processes; df -h /
+Date UTC: 2026-12-20T10:47:22.339188+00:00
+Source SHA: a40de59025c4fc94ca553887987c1321330a2e04
+Environment: Linux; after task container and volume removal
+$ docker ps -a --filter name=cbs-a-r9 --format {{.Names}}
+(no matches)
+Exit: 0
+$ docker volume ls --filter name=cbs-a-r9 --format {{.Name}}
+(no matches)
+Exit: 0
+Task Node processes: 0
+Temporary source/dependencies removed.
+$ df -h /
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda8        76G   69G  2.4G  97% /
+Exit: 0

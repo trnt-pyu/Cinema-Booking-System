@@ -1,0 +1,7 @@
+Command: npm audit --omit=dev
+Date UTC: 2026-12-20T10:46:38.235248+00:00
+Source SHA: a40de59025c4fc94ca553887987c1321330a2e04
+Environment: Linux; Node v24.22.3; npm 11.19.1; archived source; isolated PostgreSQL 17 where relevant
+found 0 vulnerabilities
+
+Exit: 0

@@ -1,0 +1,1897 @@
+{
+  "sha": "ea8e7f38df7ec366cfa9e36951b5402b1c397194",
+  "date": "2026-12-20T15:39:45.281Z",
+  "cases": [
+    {
+      "name": "360 closed Tab and Shift+Tab",
+      "status": "PASS",
+      "detail": {
+        "forward": [
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          }
+        ],
+        "reverse": [
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "aria": null,
+            "href": "/admin/bookings",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Làm mới",
+            "aria": null,
+            "href": null,
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "aria": null,
+            "href": "/",
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BUTTON",
+            "text": "Toggle sidebar",
+            "aria": "Toggle sidebar",
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": true
+          },
+          {
+            "tag": "BODY",
+            "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nTổng Quan ",
+            "aria": null,
+            "href": null,
+            "scope": "OTHER",
+            "visible": true,
+            "focusVisible": false
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "aria": null,
+            "href": "/admin/reports",
+            "scope": "MAIN",
+            "visible": true,
+            "focusVisible": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "360 sidebar visible",
+      "status": "PASS",
+      "detail": {
+        "visibility": "visible",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 256,
+          "height": 900
+        },
+        "viewport": {
+          "width": 360,
+          "height": 900
+        }
+      }
+    },
+    {
+      "name": "360 Tab reaches aside",
+      "status": "PASS",
+      "detail": [
+        {
+          "tag": "A",
+          "text": "Trang chủ",
+          "aria": null,
+          "href": "/",
+          "scope": "OTHER",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "CineNova\nHệ thống Quản trị",
+          "aria": null,
+          "href": "/",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "text": "✕",
+          "aria": "Đóng menu",
+          "href": null,
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "📊\nBảng Điều Khiển",
+          "aria": null,
+          "href": "/admin",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏢\nCụm Rạp",
+          "aria": null,
+          "href": "/admin/cinemas",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "💺\nPhòng Chiếu & Sơ Đồ",
+          "aria": null,
+          "href": "/admin/rooms",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "👥\nTài Khoản & RBAC",
+          "aria": null,
+          "href": "/admin/users",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🎬\nQuản Lý Phim",
+          "aria": null,
+          "href": "/admin/movies",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🗓️\nLịch Chiếu Suất",
+          "aria": null,
+          "href": "/admin/showtimes",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏷️\nBảng Giá Vé",
+          "aria": null,
+          "href": "/admin/prices",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🍿\nCombo Bắp Nước",
+          "aria": null,
+          "href": "/admin/combos",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "📈\nBáo Cáo Doanh Thu",
+          "aria": null,
+          "href": "/admin/reports",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🎟️\nQuản Lý Đơn Vé",
+          "aria": null,
+          "href": "/admin/bookings",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Đăng xuất",
+          "aria": null,
+          "href": null,
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "← Về trang chủ",
+          "aria": null,
+          "href": "/",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Làm mới",
+          "aria": null,
+          "href": null,
+          "scope": "MAIN",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "Quản lý đơn vé",
+          "aria": null,
+          "href": "/admin/bookings",
+          "scope": "MAIN",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "Báo cáo chi tiết",
+          "aria": null,
+          "href": "/admin/reports",
+          "scope": "MAIN",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BODY",
+          "text": "CineNova\nADMIN\nTrang chủ\nCineNova\nHệ thống Quản trị\n✕\nTỔNG Q",
+          "aria": null,
+          "href": null,
+          "scope": "OTHER",
+          "visible": true,
+          "focusVisible": false
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Toggle sidebar",
+          "aria": "Toggle sidebar",
+          "href": null,
+          "scope": "OTHER",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "Trang chủ",
+          "aria": null,
+          "href": "/",
+          "scope": "OTHER",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "CineNova\nHệ thống Quản trị",
+          "aria": null,
+          "href": "/",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "text": "✕",
+          "aria": "Đóng menu",
+          "href": null,
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "📊\nBảng Điều Khiển",
+          "aria": null,
+          "href": "/admin",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏢\nCụm Rạp",
+          "aria": null,
+          "href": "/admin/cinemas",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "💺\nPhòng Chiếu & Sơ Đồ",
+          "aria": null,
+          "href": "/admin/rooms",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "👥\nTài Khoản & RBAC",
+          "aria": null,
+          "href": "/admin/users",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🎬\nQuản Lý Phim",
+          "aria": null,
+          "href": "/admin/movies",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🗓️\nLịch Chiếu Suất",
+          "aria": null,
+          "href": "/admin/showtimes",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏷️\nBảng Giá Vé",
+          "aria": null,
+          "href": "/admin/prices",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        }
+      ]
+    },
+    {
+      "name": "360 selected focus ring",
+      "status": "PASS",
+      "detail": {
+        "text": "📊\nBảng Điều Khiển",
+        "focusVisible": true,
+        "outline": "rgb(255, 255, 255) auto 1px",
+        "outlineStyle": "auto",
+        "outlineColor": "rgb(255, 255, 255)",
+        "outlineWidth": "1px",
+        "outlineOffset": "1px",
+        "outlineSrgb": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "sidebarColor": "oklch(0.208 0.042 265.755)",
+        "sidebarSrgb": [
+          15,
+          23,
+          43,
+          255
+        ],
+        "ratio": 17.831
+      }
+    },
+    {
+      "name": "360 unselected focus ring",
+      "status": "PASS",
+      "detail": {
+        "text": "🏢\nCụm Rạp",
+        "focusVisible": true,
+        "outline": "rgb(144, 161, 185) auto 1px",
+        "outlineStyle": "auto",
+        "outlineColor": "rgb(144, 161, 185)",
+        "outlineWidth": "1px",
+        "outlineOffset": "1px",
+        "outlineSrgb": [
+          144,
+          161,
+          185,
+          255
+        ],
+        "sidebarColor": "oklch(0.208 0.042 265.755)",
+        "sidebarSrgb": [
+          15,
+          23,
+          43,
+          255
+        ],
+        "ratio": 6.779
+      }
+    },
+    {
+      "name": "360 Enter link navigation and visible focus",
+      "status": "FAIL",
+      "detail": {
+        "path": "/admin/cinemas",
+        "active": {
+          "tag": "BODY",
+          "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nQuản Trị P",
+          "aria": null,
+          "href": null,
+          "scope": "OTHER",
+          "visible": true,
+          "focusVisible": false
+        }
+      }
+    },
+    {
+      "name": "360 close button visible focus",
+      "status": "FAIL",
+      "detail": {
+        "tag": "BODY",
+        "text": "CineNova\nADMIN\nTrang chủ\nBảng Điều Khiển Quản Trị\nQuản Trị P",
+        "aria": null,
+        "href": null,
+        "scope": "OTHER",
+        "visible": true,
+        "focusVisible": false
+      }
+    },
+    {
+      "name": "768 sidebar visible",
+      "status": "PASS",
+      "detail": {
+        "visibility": "visible",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 256,
+          "height": 900
+        },
+        "viewport": {
+          "width": 768,
+          "height": 900
+        }
+      }
+    },
+    {
+      "name": "768 Tab reaches aside",
+      "status": "PASS",
+      "detail": [
+        {
+          "tag": "A",
+          "text": "CineNova\nHệ thống Quản trị",
+          "aria": null,
+          "href": "/",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "📊\nBảng Điều Khiển",
+          "aria": null,
+          "href": "/admin",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏢\nCụm Rạp",
+          "aria": null,
+          "href": "/admin/cinemas",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "💺\nPhòng Chiếu & Sơ Đồ",
+          "aria": null,
+          "href": "/admin/rooms",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "👥\nTài Khoản & RBAC",
+          "aria": null,
+          "href": "/admin/users",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🎬\nQuản Lý Phim",
+          "aria": null,
+          "href": "/admin/movies",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🗓️\nLịch Chiếu Suất",
+          "aria": null,
+          "href": "/admin/showtimes",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏷️\nBảng Giá Vé",
+          "aria": null,
+          "href": "/admin/prices",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🍿\nCombo Bắp Nước",
+          "aria": null,
+          "href": "/admin/combos",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "📈\nBáo Cáo Doanh Thu",
+          "aria": null,
+          "href": "/admin/reports",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🎟️\nQuản Lý Đơn Vé",
+          "aria": null,
+          "href": "/admin/bookings",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Đăng xuất",
+          "aria": null,
+          "href": null,
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "← Về trang chủ",
+          "aria": null,
+          "href": "/",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Làm mới",
+          "aria": null,
+          "href": null,
+          "scope": "MAIN",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "Quản lý đơn vé",
+          "aria": null,
+          "href": "/admin/bookings",
+          "scope": "MAIN",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "Báo cáo chi tiết",
+          "aria": null,
+          "href": "/admin/reports",
+          "scope": "MAIN",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BODY",
+          "text": "CineNova\nHệ thống Quản trị\nTỔNG QUAN\n📊\nBảng Điều Khiển\nQUẢN",
+          "aria": null,
+          "href": null,
+          "scope": "OTHER",
+          "visible": true,
+          "focusVisible": false
+        },
+        {
+          "tag": "A",
+          "text": "CineNova\nHệ thống Quản trị",
+          "aria": null,
+          "href": "/",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "📊\nBảng Điều Khiển",
+          "aria": null,
+          "href": "/admin",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏢\nCụm Rạp",
+          "aria": null,
+          "href": "/admin/cinemas",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "💺\nPhòng Chiếu & Sơ Đồ",
+          "aria": null,
+          "href": "/admin/rooms",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "👥\nTài Khoản & RBAC",
+          "aria": null,
+          "href": "/admin/users",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🎬\nQuản Lý Phim",
+          "aria": null,
+          "href": "/admin/movies",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🗓️\nLịch Chiếu Suất",
+          "aria": null,
+          "href": "/admin/showtimes",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏷️\nBảng Giá Vé",
+          "aria": null,
+          "href": "/admin/prices",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🍿\nCombo Bắp Nước",
+          "aria": null,
+          "href": "/admin/combos",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "📈\nBáo Cáo Doanh Thu",
+          "aria": null,
+          "href": "/admin/reports",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🎟️\nQuản Lý Đơn Vé",
+          "aria": null,
+          "href": "/admin/bookings",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Đăng xuất",
+          "aria": null,
+          "href": null,
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "← Về trang chủ",
+          "aria": null,
+          "href": "/",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        }
+      ]
+    },
+    {
+      "name": "768 selected focus ring",
+      "status": "PASS",
+      "detail": {
+        "text": "📊\nBảng Điều Khiển",
+        "focusVisible": true,
+        "outline": "rgb(255, 255, 255) auto 1px",
+        "outlineStyle": "auto",
+        "outlineColor": "rgb(255, 255, 255)",
+        "outlineWidth": "1px",
+        "outlineOffset": "1px",
+        "outlineSrgb": [
+          255,
+          255,
+          255,
+          255
+        ],
+        "sidebarColor": "oklch(0.208 0.042 265.755)",
+        "sidebarSrgb": [
+          15,
+          23,
+          43,
+          255
+        ],
+        "ratio": 17.831
+      }
+    },
+    {
+      "name": "768 unselected focus ring",
+      "status": "PASS",
+      "detail": {
+        "text": "🏢\nCụm Rạp",
+        "focusVisible": true,
+        "outline": "rgb(144, 161, 185) auto 1px",
+        "outlineStyle": "auto",
+        "outlineColor": "rgb(144, 161, 185)",
+        "outlineWidth": "1px",
+        "outlineOffset": "1px",
+        "outlineSrgb": [
+          144,
+          161,
+          185,
+          255
+        ],
+        "sidebarColor": "oklch(0.208 0.042 265.755)",
+        "sidebarSrgb": [
+          15,
+          23,
+          43,
+          255
+        ],
+        "ratio": 6.779
+      }
+    },
+    {
+      "name": "1280 sidebar visible",
+      "status": "PASS",
+      "detail": {
+        "visibility": "visible",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 256,
+          "height": 900
+        },
+        "viewport": {
+          "width": 1280,
+          "height": 900
+        }
+      }
+    },
+    {
+      "name": "1280 Tab reaches aside",
+      "status": "PASS",
+      "detail": [
+        {
+          "tag": "A",
+          "text": "CineNova\nHệ thống Quản trị",
+          "aria": null,
+          "href": "/",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "📊\nBảng Điều Khiển",
+          "aria": null,
+          "href": "/admin",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏢\nCụm Rạp",
+          "aria": null,
+          "href": "/admin/cinemas",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "💺\nPhòng Chiếu & Sơ Đồ",
+          "aria": null,
+          "href": "/admin/rooms",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "👥\nTài Khoản & RBAC",
+          "aria": null,
+          "href": "/admin/users",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🎬\nQuản Lý Phim",
+          "aria": null,
+          "href": "/admin/movies",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🗓️\nLịch Chiếu Suất",
+          "aria": null,
+          "href": "/admin/showtimes",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏷️\nBảng Giá Vé",
+          "aria": null,
+          "href": "/admin/prices",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🍿\nCombo Bắp Nước",
+          "aria": null,
+          "href": "/admin/combos",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "📈\nBáo Cáo Doanh Thu",
+          "aria": null,
+          "href": "/admin/reports",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🎟️\nQuản Lý Đơn Vé",
+          "aria": null,
+          "href": "/admin/bookings",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Đăng xuất",
+          "aria": null,
+          "href": null,
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "← Về trang chủ",
+          "aria": null,
+          "href": "/",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Làm mới",
+          "aria": null,
+          "href": null,
+          "scope": "MAIN",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "Quản lý đơn vé",
+          "aria": null,
+          "href": "/admin/bookings",
+          "scope": "MAIN",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "Báo cáo chi tiết",
+          "aria": null,
+          "href": "/admin/reports",
+          "scope": "MAIN",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BODY",
+          "text": "CineNova\nHệ thống Quản trị\nTỔNG QUAN\n📊\nBảng Điều Khiển\nQUẢN",
+          "aria": null,
+          "href": null,
+          "scope": "OTHER",
+          "visible": true,
+          "focusVisible": false
+        },
+        {
+          "tag": "A",
+          "text": "CineNova\nHệ thống Quản trị",
+          "aria": null,
+          "href": "/",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "📊\nBảng Điều Khiển",
+          "aria": null,
+          "href": "/admin",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏢\nCụm Rạp",
+          "aria": null,
+          "href": "/admin/cinemas",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "💺\nPhòng Chiếu & Sơ Đồ",
+          "aria": null,
+          "href": "/admin/rooms",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "👥\nTài Khoản & RBAC",
+          "aria": null,
+          "href": "/admin/users",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🎬\nQuản Lý Phim",
+          "aria": null,
+          "href": "/admin/movies",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🗓️\nLịch Chiếu Suất",
+          "aria": null,
+          "href": "/admin/showtimes",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🏷️\nBảng Giá Vé",
+          "aria": null,
+          "href": "/admin/prices",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🍿\nCombo Bắp Nước",
+          "aria": null,
+          "href": "/admin/combos",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "📈\nBáo Cáo Doanh Thu",
+          "aria": null,
+          "href": "/admin/reports",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "🎟️\nQuản Lý Đơn Vé",
+          "aria": null,
+          "href": "/admin/bookings",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "BUTTON",
+          "text": "Đăng xuất",
+          "aria": null,
+          "href": null,
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        },
+        {
+          "tag": "A",
+          "text": "← Về trang chủ",
+          "aria": null,
+          "href": "/",
+          "scope": "ASIDE",
+          "visible": true,
+          "focusVisible": true
+        }
+      ]
+    },
+    {
+      "name": "1280 selected focus ring",
+      "status": "PASS",
+      "detail": {
+        "text": "📊\nBảng Điều Khiển",
+        "focusVisible": true,
+        "outline": "rgb(146, 146, 146) auto 1px",
+        "outlineStyle": "auto",
+        "outlineColor": "rgb(146, 146, 146)",
+        "outlineWidth": "1px",
+        "outlineOffset": "1px",
+        "outlineSrgb": [
+          146,
+          146,
+          146,
+          255
+        ],
+        "sidebarColor": "oklch(0.208 0.042 265.755)",
+        "sidebarSrgb": [
+          15,
+          23,
+          43,
+          255
+        ],
+        "ratio": 5.73
+      }
+    },
+    {
+      "name": "1280 unselected focus ring",
+      "status": "PASS",
+      "detail": {
+        "text": "🏢\nCụm Rạp",
+        "focusVisible": true,
+        "outline": "rgb(140, 156, 179) auto 1px",
+        "outlineStyle": "auto",
+        "outlineColor": "rgb(140, 156, 179)",
+        "outlineWidth": "1px",
+        "outlineOffset": "1px",
+        "outlineSrgb": [
+          140,
+          156,
+          179,
+          255
+        ],
+        "sidebarColor": "oklch(0.208 0.042 265.755)",
+        "sidebarSrgb": [
+          15,
+          23,
+          43,
+          255
+        ],
+        "ratio": 6.386
+      }
+    }
+  ],
+  "errors": []
+}

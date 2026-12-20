@@ -8,7 +8,7 @@ export function LoadingState({ className, message = 'Đang tải dữ liệu...'
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-3 py-12 text-slate-500',
+        'flex flex-col items-center justify-center gap-3 py-12 text-slate-600',
         className
       )}
       role="status"

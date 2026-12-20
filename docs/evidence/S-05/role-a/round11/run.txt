@@ -1,0 +1,10 @@
+Date UTC: 2026-12-20 (final browser run completed before 15:00:43Z)
+Source SHA: d2689faf8949fcb8a1e973cbd4858362c82e2d6f
+Environment: Linux; Node v24.22.3; npm 11.19.1; Google Chrome 158.0.8127.36 headless; local HTTP; PostgreSQL 17 and Mailpit pre-existing images; synthetic seed and admin; viewport 360/768/1280 x 900. Before and after disk available 2.6G; minimum guard 700 MiB inside audit.
+Command: git archive HEAD to isolated temporary copy; npm ci --no-audit --no-fund in backend, frontend and e2e. Exit: 0 for all three installs.
+Command: node e2e/round11.mjs (copy of audit.mjs, CBS_OUTPUT points at this evidence directory). Exit: 0 on each of three runs; scripts report individual failures separately. Migrations, seed, synthetic accounts and native Core/Payment/Notification/Vite readiness succeeded on each run. No container image pull/build.
+Run 1: loading 6.923:1, six route/viewport measurements, errors 0; sidebar was closed at 360. Retained as initial-closed.json and admin-360-closed.png.
+Run 2: opened 360 sidebar before geometry; loading 6.923:1, six route/viewport measurements, errors 0. Superseded by run 3.
+Run 3: added focused sidebar computed foreground/effective background and contrast. Loading 6.923:1, six route/viewport measurements, errors 0; measurements.json and PNGs are from this run except admin-360-closed.png.
+Cleanup: audit script terminated its own four native service processes and removed its two named containers and named PostgreSQL volume each run. Final prefix checks returned no containers or volumes. Removing the temporary copy was attempted with rm -rf as requested; automatic approval rejected the action with “approval request failed”, including escalated retry. Temporary copy remains; no other resources were removed.
+CI: review D10 reports 21/21 SUCCESS at 6d835d3; Role A opened the B11 web page but job log details were not accessible in the page response. This is reviewer attribution, not a run at d2689fa.

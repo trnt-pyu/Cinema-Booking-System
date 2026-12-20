@@ -1,0 +1,13 @@
+Command: npm run db:seed
+Date UTC: 2026-12-20T10:46:32.826046+00:00
+Source SHA: a40de59025c4fc94ca553887987c1321330a2e04
+Environment: Linux; Node v24.22.3; npm 11.19.1; archived source; isolated PostgreSQL 17 where relevant
+
+> cinema-backend@0.1.0 db:seed
+> knex seed:run --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+Using environment: development
+Ran 3 seed files
+
+Exit: 0

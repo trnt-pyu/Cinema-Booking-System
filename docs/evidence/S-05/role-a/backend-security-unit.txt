@@ -1,0 +1,657 @@
+2026-12-16T21:57:01+07:00
+3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+
+ RUN  v4.1.12 <worktree>
+
+ ✓ tests/auth.service.test.js > authentication service > rejects login after valid credentials when email is unverified 545ms
+ ✓ tests/auth.service.test.js > authentication service > keeps a fresh account and token on IDEMPOTENCY_CONFLICT without retry 202ms
+ ✓ tests/auth.service.test.js > authentication service > keeps a fresh account and token on NOTIFICATION_DELIVERY_UNCONFIRMED without retry 141ms
+ ✓ tests/auth.service.test.js > authentication service > voids only our code on NOTIFICATION_RATE_LIMITED when the account has been replaced 197ms
+ ✓ tests/auth.service.test.js > authentication service > voids only our code on NOTIFICATION_VALIDATION_ERROR when the account has been replaced 259ms
+ ✓ tests/auth.service.test.js > authentication service > keeps an account with another token and voids only the failed token 279ms
+ ✓ tests/auth.service.test.js > authentication service > drain waits for slow verification compensation 219ms
+ ✓ tests/auth.service.test.js > authentication service > delivers the verification code but stores only its hash 330ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > sends a notice, not a code, to a verified owner and reports the same result as a new account 259ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > sends the notice only after the user row lock is released 146ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > caps notices per recipient while every attempt still gets the same answer 1001ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > uses stable distinct window slots and enforces the sliding limit across a boundary 817ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > sends exactly three notices for four concurrent registrations 305ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > replaces the unverified password and invalidates older codes when sending a fresh code 404ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > leaves an unverified staff account untouched and answers the same 108ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > leaves an unverified manager account untouched and answers the same 202ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > leaves an unverified admin account untouched and answers the same 190ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > returns the same result at the recipient limit without sending or changing state 121ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > answers an SMTP outage with the public 202 outcome and logs it (verified=true) 124ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > answers an SMTP outage with the public 202 outcome and logs it (verified=false) 115ms
+ ✓ tests/auth.service.test.js > authentication service > registering an email that already has an account (#110) > still lets an admin see the conflict when creating a staff account 222ms
+ ✓ tests/auth.service.test.js > authentication service > fails registration instead of silently skipping verification delivery 9ms
+ ✓ tests/auth.service.test.js > authentication service > keeps 503 on an SMTP outage when an Admin creates Staff, since that caller is already authorised 196ms
+ ✓ tests/auth.service.test.js > authentication service > compensates a new registration on SMTP failure but still answers 202 111ms
+ ✓ tests/auth.service.test.js > authentication service > keeps a fresh user and live code when delivery is unconfirmed 153ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > stores only the hash of a fresh token and emails the token for a verified account 49ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > answers the same and sends nothing for an unknown email 3ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > answers the same and sends nothing for an unverified account 3ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > uses REST for password reset without SMTP fallback on success 236ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > uses REST for password reset without SMTP fallback on failure 38ms
+ ✓ tests/user.unit.test.js > User & Admin User Routes unit + branch coverage (>= 8 cases) > 1. GET /api/v1/users/me returns cinemaId/cinemaIds for assigned manager/staff and strips secrets 338ms
+ ✓ tests/user.unit.test.js > User & Admin User Routes unit + branch coverage (>= 8 cases) > 2. returns 503 AUTH_DATABASE_UNAVAILABLE on /api/v1/admin/users when DB is not configured 104ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > locks the user row before checking the cooldown 4ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > does not let a failing mailer change the answer 3ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > sends nothing and changes nothing once the recipient has used the hourly quota 2ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > preserves both reset links on an unconfirmed delivery 3ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > drains only after a background delivery and settlement finish 4ms
+ ✓ tests/user.unit.test.js > User & Admin User Routes unit + branch coverage (>= 8 cases) > 3. returns 503 ADMIN_USER_DATABASE_UNAVAILABLE when DB fails after authentication 50ms
+ ✓ tests/user.unit.test.js > User & Admin User Routes unit + branch coverage (>= 8 cases) > 4. lists users with cinemaIds mapped per user and clamped pagination bounds 54ms
+ ✓ tests/user.unit.test.js > User & Admin User Routes unit + branch coverage (>= 8 cases) > 5. rejects POST /api/v1/admin/users with duplicate cinemaIds (400) and maps service CONFLICT/INVALID_CINEMA/SMTP errors 137ms
+ ✓ tests/user.unit.test.js > User & Admin User Routes unit + branch coverage (>= 8 cases) > 6. prevents self-modification (403) and rejects invalid UUID / empty PATCH body (400) 77ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > marks both failed links used and keeps the previous delivered link usable 525ms
+ ✓ tests/auth.service.test.js > authentication service > uses stable, distinct notice event IDs per window and slot across restarts 922ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > reports a failed reset delivery to onPasswordResetDeliveryFailure and still voids the link 3ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > survives a throwing logger while it reports a failed reset delivery to onPasswordResetDeliveryFailure and still voids the link 2ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > enforces the cooldown after each consecutive SMTP failure 132ms
+ ✓ tests/user.unit.test.js > User & Admin User Routes unit + branch coverage (>= 8 cases) > 7. rejects demoting last remaining admin (400), stale admin authVersion (403), missing user (404), and nonexistent cinema (400) 177ms
+ ✓ tests/user.unit.test.js > User & Admin User Routes unit + branch coverage (>= 8 cases) > 8. PATCH preserves existing cinema assignments when changing role between staff and manager and clears them for customer 35ms
+ ✓ tests/user.unit.test.js > user.schema pure unit tests (no HTTP) > U1: updateSchema accepts valid staff/manager role with unique cinemaIds 1ms
+ ✓ tests/user.unit.test.js > user.schema pure unit tests (no HTTP) > U2: updateSchema rejects case-insensitive duplicate cinemaIds and non-empty cinemaIds for customer/admin 2ms
+ ✓ tests/user.unit.test.js > user.schema pure unit tests (no HTTP) > U3: updateSchema enforces strict keys and valid role enum 1ms
+ ✓ tests/user.unit.test.js > user.schema pure unit tests (no HTTP) > U4: createStaffSchema validates registration constraints and rejects duplicate cinemaIds 1ms
+ ✓ tests/user.unit.test.js > user.schema pure unit tests (no HTTP) > U5: createStaffSchema rejects weak passwords and unexpected extra properties 3ms
+ ✓ tests/user.unit.test.js > user.schema pure unit tests (no HTTP) > U6: patchSchema accepts partial role or cinemaIds and rejects empty or unknown-key payloads 1ms
+ ✓ tests/user.unit.test.js > user.schema pure unit tests (no HTTP) > U7: userIdSchema validates strict UUID format 1ms
+ ✓ tests/user.unit.test.js > user.schema pure unit tests (no HTTP) > U8: listQuerySchema defaults page to 1 and clamps out-of-range page numbers to 1..100000 2ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > counts consecutive SMTP failures toward the hourly quota after the cooldown 224ms
+ ✓ tests/auth.service.test.js > authentication service > verifies email with the correct code hash and password 327ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > can reset with the delivered link while a replacement is pending 313ms
+ ✓ tests/auth.service.test.js > authentication service > rejects correct code and different password without using the token 400ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > does not revive a used token when its pending delivery fails 420ms
+ ✓ tests/auth.service.test.js > authentication service > rejects wrong code and correct password without using the token 380ms
+ ✓ tests/auth.service.test.js > authentication service > returns AUTH_NOT_CONFIGURED without inserting a refresh session when AUTH_JWT_SECRET is missing 206ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > does not reactivate a superseded link after a pending delivery fails when a newer link was delivered 229ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > does not reactivate a superseded link after a pending delivery fails when the newer link was redeemed 290ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > fails closed the same way for every email when no pepper or JWT secret is configured 3ms
+ ✓ tests/auth.password-reset.test.js > requestPasswordReset (#109) > reports a missing mailer the same way for every email 2ms
+ ✓ tests/auth.password-reset.test.js > resetPassword (#109) > rejects an unknown, used or expired token without changing anything 108ms
+ ✓ tests/auth.password-reset.test.js > resetPassword (#109) > changes the password, bumps the authorization version and revokes every session 130ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > password reset rate limits (#133 review) > lets 5 valid forgot-password requests reach the handler and blocks the 6th 114ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > password reset rate limits (#133 review) > lets 10 valid reset-password requests reach the handler and blocks the 11th 152ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > password reset rate limits (#133 review) > counts invalid bodies without reaching the handler 101ms
+stderr | tests/auth.password-reset.test.js > password reset routes (#109) > password reset rate limits (#133 review) > the route-level limiter blocks on its own and ignores a spoofed X-Forwarded-For
+ValidationError: The 'X-Forwarded-For' header is set but the Express 'trust proxy' setting is false (default). This could indicate a misconfiguration which would prevent express-rate-limit from accurately identifying users. See https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/ for more information.
+    at Object.xForwardedForHeader (file://<worktree>:360:13)
+    at wrappedValidations.<computed> [as xForwardedForHeader] (file://<worktree>:685:22)
+    at Object.keyGenerator (file://<worktree>:795:20)
+    at file://<worktree>:887:32
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file://<worktree>:840:5 {
+  code: 'ERR_ERL_UNEXPECTED_X_FORWARDED_FOR',
+  help: 'https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/'
+}
+
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > password reset rate limits (#133 review) > the route-level limiter blocks on its own and ignores a spoofed X-Forwarded-For 28ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > password reset rate limits (#133 review) > starts a new window after windowMs 509ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > password reset rate limits (#133 review) > keeps counters per app instance 132ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > forgot-password answers 202 with one body for any email 72ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > forgot-password validates input and reports a missing mailer as 503 158ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > reset-password rejects invalid input {"token":"short","password":"NewPassw0rd"} before calling the service 102ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > reset-password rejects invalid input {"token":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","password":"weak"} before calling the service 94ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > reset-password rejects invalid input {"token":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA","password":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"} before calling the service 23ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > reset-password rejects invalid input {"token":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"} before calling the service 21ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > reset-password rejects invalid input {"token":["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"],"password":"NewPassw0rd"} before calling the service 20ms
+ ✓ tests/auth.password-reset.test.js > password reset routes (#109) > reset-password maps results to 200 and 400 without echoing the token 98ms
+ ✓ tests/auth.password-reset.test.js > password reset sender (#109) > stays disabled without SMTP config 1ms
+ ✓ tests/auth.password-reset.test.js > password reset sender (#109) > puts the token in the URL fragment of the trusted frontend origin 5ms
+ ✓ tests/auth.password-reset.test.js > password reset sender (#109) > falls back to the bare token when FRONTEND_ORIGIN is "" 1ms
+ ✓ tests/auth.password-reset.test.js > password reset sender (#109) > falls back to the bare token when FRONTEND_ORIGIN is "javascript:alert(1)" 1ms
+ ✓ tests/auth.password-reset.test.js > password reset sender (#109) > falls back to the bare token when FRONTEND_ORIGIN is "not a url" 1ms
+ ✓ tests/auth.routes.test.js > authentication API contract > exposes POST /api/v1/auth/register 186ms
+ ✓ tests/auth.routes.test.js > authentication API contract > exposes POST /api/v1/auth/login 31ms
+ ✓ tests/auth.routes.test.js > authentication API contract > exposes POST /api/v1/auth/verify-email 31ms
+ ✓ tests/auth.routes.test.js > authentication API contract > exposes POST /api/v1/auth/refresh 47ms
+ ✓ tests/auth.routes.test.js > authentication API contract > exposes POST /api/v1/auth/logout 38ms
+ ✓ tests/auth.routes.test.js > authentication API contract > fails uniformly with 503 before DB or delivery work when the verification secret is missing 129ms
+ ✓ tests/auth.routes.test.js > authentication API contract > registers through the default route using the configured SMTP sender 131ms
+ ✓ tests/auth.routes.test.js > authentication API contract > answers a repeated registration exactly like the first one, without exposing account data 436ms
+ ✓ tests/auth.routes.test.js > authentication API contract > compensates registration when SMTP is missing (503 only when unconfigured) 25ms
+ ✓ tests/auth.security.test.js > verifyAccessToken (jose: signature, alg, iss, aud, exp) > rejects missing and short UTF-8 secrets but accepts 32-byte multibyte secrets 26ms
+ ✓ tests/auth.security.test.js > verifyAccessToken (jose: signature, alg, iss, aud, exp) > accepts a well-formed token and returns the user 6ms
+ ✓ tests/auth.security.test.js > verifyAccessToken (jose: signature, alg, iss, aud, exp) > rejects an expired token 3ms
+ ✓ tests/auth.security.test.js > verifyAccessToken (jose: signature, alg, iss, aud, exp) > rejects a signed token without an expiration 3ms
+ ✓ tests/auth.security.test.js > verifyAccessToken (jose: signature, alg, iss, aud, exp) > rejects a token signed with the wrong secret 3ms
+ ✓ tests/auth.security.test.js > verifyAccessToken (jose: signature, alg, iss, aud, exp) > rejects a wrong issuer 2ms
+ ✓ tests/auth.security.test.js > verifyAccessToken (jose: signature, alg, iss, aud, exp) > rejects a wrong audience 2ms
+ ✓ tests/auth.security.test.js > verifyAccessToken (jose: signature, alg, iss, aud, exp) > rejects alg=none 1ms
+ ✓ tests/auth.security.test.js > verifyAccessToken (jose: signature, alg, iss, aud, exp) > rejects invalid user IDs, roles and authorization versions 5ms
+ ✓ tests/auth.security.test.js > verifyAccessToken (jose: signature, alg, iss, aud, exp) > rejects a token without a role 2ms
+ ✓ tests/auth.security.test.js > user JWT configuration > fails closed before login or refresh touches the database 4ms
+ ✓ tests/auth.routes.test.js > authentication API contract > compensates registration when SMTP is failure (503 only when unconfigured) 121ms
+ ✓ tests/auth.security.test.js > user JWT configuration > returns 503 for short configured keys in the real Core and Payment apps, even with an environment fallback 152ms
+ ✓ tests/auth.security.test.js > authenticate + requireRole (RBAC at the backend) > rejects a request with no token 8ms
+ ✓ tests/auth.security.test.js > authenticate + requireRole (RBAC at the backend) > ignores a spoofed x-user-role header without a token 6ms
+ ✓ tests/auth.security.test.js > authenticate + requireRole (RBAC at the backend) > forbids a customer from an admin endpoint 9ms
+ ✓ tests/auth.security.test.js > authenticate + requireRole (RBAC at the backend) > allows a valid admin token 18ms
+ ✓ tests/auth.security.test.js > authenticate + requireRole (RBAC at the backend) > rejects an expired token at the endpoint 10ms
+ ✓ tests/auth.security.test.js > authenticate + requireRole (RBAC at the backend) > rejects a valid token when the database is not configured 39ms
+ ✓ tests/auth.security.test.js > authenticate + requireRole (RBAC at the backend) > rejects a valid token for an unverified account 20ms
+ ✓ tests/auth.security.test.js > authenticate + requireRole (RBAC at the backend) > returns 503 if the account lookup fails 11ms
+ ✓ tests/auth.security.test.js > authenticate + requireRole (RBAC at the backend) > returns 503 if assignment lookup fails 8ms
+ ✓ tests/auth.routes.test.js > authentication API contract > answers 202 on SMTP failure and preserves registration state (verified=true) 115ms
+ ✓ tests/auth.security.test.js > optionalAuthenticate > allows absent credentials but rejects invalid credentials instead of downgrading to guest 25ms
+ ✓ tests/auth.security.test.js > optionalAuthenticate > rejects malformed Bearer headers even when the token itself is valid 36ms
+ ✓ tests/auth.security.test.js > optionalAuthenticate (Guest fallback rules) > allows Guest only when Authorization is absent 6ms
+ ✓ tests/auth.security.test.js > optionalAuthenticate (Guest fallback rules) > rejects an empty Authorization header instead of downgrading to Guest 6ms
+ ✓ tests/auth.security.test.js > optionalAuthenticate (Guest fallback rules) > rejects malformed and invalid Bearer credentials instead of downgrading to Guest 22ms
+ ✓ tests/auth.security.test.js > strict Bearer header parsing > rejects extra parts, lowercase schemes and extra whitespace 26ms
+ ✓ tests/auth.routes.test.js > authentication API contract > answers 202 on SMTP failure and preserves registration state (verified=false) 195ms
+ ✓ tests/auth.password-hash.test.js > password hasher > writes the versioned bcrypt scheme only when bcrypt writes are on, scrypt by default 1120ms
+ ✓ tests/auth.password-hash.test.js > password hasher > fails closed on any invalid mode, pepper or combination 17ms
+ ✓ tests/auth.routes.test.js > authentication API contract > uses REST for verification and account notices without SMTP fallback on success 520ms
+ ✓ tests/auth.routes.test.js > authentication API contract > uses REST for verification and account notices without SMTP fallback on failure 278ms
+ ✓ tests/auth.routes.test.js > authentication API contract > propagates a server-generated UUIDv4 from the route to the REST request 149ms
+ ✓ tests/auth.routes.test.js > authentication API contract > returns 503 AUTH_NOT_CONFIGURED over HTTP on login and refresh without mutating refresh_sessions when AUTH_JWT_SECRET is missing 204ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > sets an HttpOnly strict cookie, rotates it and clears it on logout 231ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > rejects untrusted or absent origin for /login 53ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > rejects untrusted or absent origin for /refresh 52ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > rejects untrusted or absent origin for /logout 46ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > rejects a missing Origin even with a trusted Referer for /login 27ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > rejects a missing Origin even with a trusted Referer for /refresh 21ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > rejects a missing Origin even with a trusted Referer for /logout 47ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > fails closed for production HTTP even when local staging and forwarded HTTPS headers are supplied 34ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > returns 503 without calling the service for a missing production FRONTEND_ORIGIN on all three cookie endpoints 56ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > returns 503 without calling the service for a invalid production FRONTEND_ORIGIN on all three cookie endpoints 54ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > returns 503 without calling the service for a HTTP production FRONTEND_ORIGIN on all three cookie endpoints 69ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > sets a Secure cookie in production with a configured HTTPS origin 41ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > clears an invalid session cookie but does not clear another account cookie 68ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > rejects duplicate or malformed cookies 35ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > rejects duplicate or malformed cookies 43ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > does not trust a cookie-parser JSON cookie (j:) as a refresh token 36ms
+ ✓ tests/auth.password-hash.test.js > password hasher > verifies the right password only with the pepper it was written with 3227ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > reads the refresh cookie through cookie-parser next to unrelated cookies and decodes percent-escapes 44ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > a lookalike cookie name is not the refresh cookie 26ms
+ ✓ tests/auth.cookie.test.js > refresh cookie and CSRF protection > sets Secure for an HTTPS frontend and rejects body-only refresh tokens 50ms
+ ✓ tests/auth.cookie.test.js > cookie parsing scope > does not read cookie credentials from a direct call without the trusted Origin, even when already parsed 3ms
+ ✓ tests/admin-user.routes.test.js > Admin User API IDOR > customer cannot list or change another user 369ms
+ ✓ tests/admin-user.routes.test.js > Admin User API IDOR > staff cannot list or change another user 62ms
+ ✓ tests/admin-user.routes.test.js > Admin User API IDOR > manager cannot list or change another user 80ms
+ ✓ tests/admin-user.routes.test.js > Admin User API database failures > sets no-store even when JSON parsing rejects a private request 52ms
+ ✓ tests/admin-user.routes.test.js > Admin User API database failures > returns 503 when authorization query fails 29ms
+ ✓ tests/admin-user.routes.test.js > Admin User API database failures > returns 503 when list query fails 40ms
+ ✓ tests/admin-user.routes.test.js > Admin User API database failures > returns 503 when assignments query fails 26ms
+ ✓ tests/admin-user.routes.test.js > Admin User API database failures > returns 503 when the update transaction fails 28ms
+ ✓ tests/admin-user.routes.test.js > Admin User API validation and updates > returns 400 for invalid ID 38ms
+ ✓ tests/admin-user.routes.test.js > Admin User API validation and updates > returns 400 for unknown role 27ms
+ ✓ tests/admin-user.routes.test.js > Admin User API validation and updates > returns 400 for invalid cinema ID 36ms
+ ✓ tests/admin-user.routes.test.js > Admin User API validation and updates > forbids an admin from changing their own role through a differently cased UUID 34ms
+ ✓ tests/admin-user.routes.test.js > Admin User API validation and updates > lists public user fields and each user’s cinema assignments 40ms
+ ✓ tests/admin-user.routes.test.js > Admin User API validation and updates > updates the role and assignments, increments the authorization version, and revokes active sessions 29ms
+ ✓ tests/admin-user.routes.test.js > GET /admin/users page query (Zod listQuerySchema) > page=undefined reads as 1 1ms
+ ✓ tests/admin-user.routes.test.js > GET /admin/users page query (Zod listQuerySchema) > page=3 reads as 3 1ms
+ ✓ tests/admin-user.routes.test.js > GET /admin/users page query (Zod listQuerySchema) > page=0 reads as 1 1ms
+ ✓ tests/admin-user.routes.test.js > GET /admin/users page query (Zod listQuerySchema) > page=-4 reads as 1 1ms
+ ✓ tests/admin-user.routes.test.js > GET /admin/users page query (Zod listQuerySchema) > page=abc reads as 1 1ms
+ ✓ tests/admin-user.routes.test.js > GET /admin/users page query (Zod listQuerySchema) > page=2.9 reads as 2 1ms
+ ✓ tests/admin-user.routes.test.js > GET /admin/users page query (Zod listQuerySchema) > page=999999999 reads as 100000 1ms
+ ✓ tests/auth.password-hash.test.js > password hasher > does not treat a bare bcrypt or unknown-scheme value as a valid hash 2283ms
+ ✓ tests/auth.flow02.test.js > Flow 02: verify email > rejects a wrong code and keeps the account unverified and the right code usable 430ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /health: Guest 81ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /ready: Guest 13ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/register: Guest 19ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/login: Guest 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/verify-email: Guest 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/refresh: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/logout: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/forgot-password: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/reset-password: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /users/me: Guest 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /users/me: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/users: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/resend-verification: Guest 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas: Guest 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas: Guest 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats: Guest 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies: Guest 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/search: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /movies: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes: Guest 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /prices: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/showtimes: Guest 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /showtimes: Guest 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /prices: Guest 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /prices/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats: Guest 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /products: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel: Guest 11ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/me: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/REF123: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/bookings: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/products: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/products: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/revenue: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/occupancy: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/request: Guest 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/verify: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /tickets/lookup: Guest 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/check-in: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/attendees: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /check-in/showtimes: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /health as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /health as public 5ms
+ ✓ tests/auth.flow02.test.js > Flow 02: verify email > voids the live code after 5 wrong attempts, even for the right code, and counts only wrong codes (#140) 1070ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /health as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /health as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /ready as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /ready as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /ready as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /ready as public 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/register as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/register as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/register as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/register as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/login as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/login as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/login as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/login as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/verify-email as public 11ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/verify-email as public 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/verify-email as public 11ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/verify-email as public 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/refresh as public 18ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/refresh as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/refresh as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/refresh as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/logout as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/logout as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/logout as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/logout as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/forgot-password as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/forgot-password as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/forgot-password as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/forgot-password as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/reset-password as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/reset-password as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/reset-password as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/reset-password as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /users/me as any 25ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /users/me as any 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /users/me as any 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /users/me as any 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /users/me as any 13ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /users/me as any 11ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /users/me as any 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /users/me as any 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/users as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/users as admin 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/users as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/users as admin 23ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/resend-verification as admin 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/resend-verification as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/resend-verification as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/resend-verification as admin 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas as public 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas as public 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 4ms
+ ✓ tests/auth.password-hash.test.js > password hasher > keeps every byte of a 128 ASCII characters significant (no 72-byte truncation) 1705ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas as admin 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas as admin 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies as public 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/search as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/search as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/search as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/search as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /movies as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /movies as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /movies as admin 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /movies as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /prices as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /prices as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /prices as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /prices as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/showtimes as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/showtimes as admin,manager 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/showtimes as admin,manager 26ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/showtimes as admin,manager 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /showtimes as admin,manager 4ms
+ ✓ tests/auth.flow02.test.js > Flow 02: verify email > does not spend attempts when the password is wrong, so an outsider cannot void a pending code (#140 review) 1046ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /showtimes as admin,manager 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /showtimes as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /showtimes as admin,manager 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status as admin,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status as admin,manager 11ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 14ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /prices as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /prices as admin,manager 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /prices as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /prices as admin,manager 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /prices/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /prices/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /prices/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /prices/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /products as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /products as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /products as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /products as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings as guest-or-customer 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings as guest-or-customer 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings as guest-or-customer 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings as guest-or-customer 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold as guest-or-customer 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold as guest-or-customer 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold as guest-or-customer 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold as guest-or-customer 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel as guest-or-customer 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel as guest-or-customer 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel as guest-or-customer 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel as guest-or-customer 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/me as customer 13ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/me as customer 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/me as customer 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/me as customer 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/REF123 as customer 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/REF123 as customer 9ms
+ ✓ tests/auth.flow02.test.js > Flow 02: verify email > rejects an expired code 294ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/REF123 as customer 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/REF123 as customer 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/bookings as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/bookings as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/bookings as admin,manager 15ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/bookings as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/products as admin 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/products as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/products as admin 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/products as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/products as admin 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/products as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/products as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/products as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/revenue as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/revenue as admin,manager 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/revenue as admin,manager 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/revenue as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/occupancy as admin,manager 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/occupancy as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/occupancy as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/occupancy as admin,manager 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/request as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/request as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/request as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/request as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/verify as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/verify as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/verify as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/verify as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /tickets/lookup as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /tickets/lookup as public 3ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /tickets/lookup as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /tickets/lookup as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/check-in as staff,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/check-in as staff,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/check-in as staff,manager 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/check-in as staff,manager 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/attendees as staff,manager 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/attendees as staff,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/attendees as staff,manager 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/attendees as staff,manager 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /check-in/showtimes as staff,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /check-in/showtimes as staff,manager 6ms
+ ✓ tests/auth.flow02.test.js > Flow 02: verify email > rejects a code that was already used 309ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /check-in/showtimes as staff,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /check-in/showtimes as staff,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings: a bad token never downgrades to Guest 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold: a bad token never downgrades to Guest 11ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel: a bad token never downgrades to Guest 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > rejects a token whose role no longer matches the database (live role, not the claim) 37ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > lists every Core route declared in source, so the table cannot drift 9ms
+ ✓ tests/auth.flow02.test.js > Flow 02: verify email > answers an unknown email exactly like a wrong code 223ms
+ ✓ tests/auth.password-hash.test.js > password hasher > keeps every byte of a 128-character multibyte password (253 bytes) significant (no 72-byte truncation) 1733ms
+ ✓ tests/auth.flow02.test.js > Flow 02: verify email > does not let a code issued to one account verify another 400ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > removes an unsent fresh account after superseded deliveries fail: A then B 330ms
+ ✓ tests/auth.flow02.test.js > Flow 02: log in > refuses a correct password until the email is verified, then issues a session 445ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > removes an unsent fresh account after superseded deliveries fail: B then A 314ms
+ ✓ tests/auth.flow02.test.js > Flow 02: log in > answers a wrong password and an unknown email the same way, before any email-verified hint 479ms
+ ✓ tests/auth.flow02.test.js > Flow 02: log in > does not reveal that an unverified account exists when the password is wrong 189ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > keeps a pre-existing account when replacements fail: A then B 364ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > keeps a pre-existing account when replacements fail: B then A 307ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > keeps the fresh account if another live code remains after both failures 260ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > preserves a fresh account after an admin changes role 125ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > preserves a fresh account after an admin changes authorization_version 115ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > preserves a fresh account after an admin changes updated_at 114ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > does not restore a replacement after an admin changes role 105ms
+ ✓ tests/auth.password-hash.test.js > login with the bcrypt scheme (#158) > upgrades a legacy scrypt hash after a correct login, and the new hash logs in 2351ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > does not restore a replacement after an admin changes authorization_version 103ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > does not restore a replacement after an admin changes updated_at 100ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > restores a valid old staff code only if still valid 3ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > restores a expired old staff code only if still valid 1ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > keeps the new staff code live when delivery is unconfirmed 3ms
+ ✓ tests/auth.compensation.test.js > verification delivery compensation > counts failed staff resends toward the three per 15 minute quota 4ms
+ ✓ tests/auth.password-hash.test.js > login with the bcrypt scheme (#158) > keeps writing nothing new while bcrypt writes are off (rollback-safe default) 745ms
+ ✓ tests/auth.config-production.test.js > assertUserJwtSecretForProduction > rejects a missing or short secret in production 8ms
+ ✓ tests/auth.config-production.test.js > assertUserJwtSecretForProduction > counts UTF-8 bytes, not characters 1ms
+ ✓ tests/auth.config-production.test.js > assertUserJwtSecretForProduction > accepts 32 bytes in production and anything outside production 1ms
+ ✓ tests/auth.config-production.test.js > server.js in production > exits 1 before serving when AUTH_JWT_SECRET is shorter than 32 bytes 1992ms
+ ✓ tests/auth.refresh.test.js > refresh rotation and reuse detection > rotates a valid refresh token and revokes the old session 64ms
+ ✓ tests/auth.refresh.test.js > refresh rotation and reuse detection > detects reuse and revokes only that token's rotation family, not other logins 23ms
+ ✓ tests/auth.refresh.test.js > refresh rotation and reuse detection > revokes the active descendant even after more than 1000 rotations 464ms
+ ✓ tests/auth.refresh.test.js > refresh rotation and reuse detection > rejects an expired refresh token 1ms
+ ✓ tests/auth.refresh.test.js > refresh rotation and reuse detection > rejects an unknown refresh token 1ms
+ ✓ tests/auth.refresh.test.js > refresh rotation and reuse detection > returns AUTH_NOT_CONFIGURED without revoking or inserting refresh sessions when AUTH_JWT_SECRET is missing 7ms
+ ✓ tests/auth.password-hash.test.js > login with the bcrypt scheme (#158) > keeps the scrypt hash on a wrong password and on an unverified account 1551ms
+ ✓ tests/auth.config-production.test.js > payment-server.js in production > exits 1 before serving when AUTH_JWT_SECRET is shorter than 32 bytes 1177ms
+ ✓ tests/auth.controller.test.js > authentication controller > validates registration before calling the service 20ms
+ ✓ tests/auth.controller.test.js > authentication controller > returns tokens from login 8ms
+ ✓ tests/auth.controller.test.js > authentication controller > validates refresh payloads 5ms
+ ✓ tests/auth.controller.test.js > authentication controller > validates logout payloads 3ms
+ ✓ tests/auth.controller.test.js > authentication controller > returns a successful logout response 5ms
+ ✓ tests/auth.controller.test.js > authentication controller > returns 503 when verification delivery is unavailable 3ms
+ ✓ tests/auth.controller.test.js > authentication controller > includes null details in service error responses 1ms
+ ✓ tests/auth.controller.test.js > authentication controller > returns 503 AUTH_NOT_CONFIGURED on login and refresh when JWT config is missing 4ms
+ ✓ tests/auth.password-hash.test.js > login with the bcrypt scheme (#158) > never overwrites a password that changed while the login ran 1404ms
+ ✓ tests/auth.password-hash.test.js > login with the bcrypt scheme (#158) > does not fail a login whose hash upgrade failed, and reports the failure 1385ms
+ ✓ tests/auth.password-hash.test.js > login with the bcrypt scheme (#158) > answers 503 AUTH_NOT_CONFIGURED identically for unknown, legacy and bcrypt emails when dual has no pepper, before any database work 3ms
+ ✓ tests/auth.password-hash.test.js > login with the bcrypt scheme (#158) > keeps the legacy default valid and rejects a write flag typo instead of picking scrypt 241ms
+ ✓ tests/auth.origin-policy.test.js > one exact FRONTEND_ORIGIN policy for startup, CORS and Auth cookies > development default 298ms
+ ✓ tests/auth.origin-policy.test.js > one exact FRONTEND_ORIGIN policy for startup, CORS and Auth cookies > development explicit origin 80ms
+ ✓ tests/auth.origin-policy.test.js > one exact FRONTEND_ORIGIN policy for startup, CORS and Auth cookies > development malformed 58ms
+ ✓ tests/auth.origin-policy.test.js > one exact FRONTEND_ORIGIN policy for startup, CORS and Auth cookies > development trailing slash 49ms
+ ✓ tests/auth.origin-policy.test.js > one exact FRONTEND_ORIGIN policy for startup, CORS and Auth cookies > development wildcard 38ms
+ ✓ tests/auth.origin-policy.test.js > one exact FRONTEND_ORIGIN policy for startup, CORS and Auth cookies > production HTTPS 69ms
+ ✓ tests/auth.origin-policy.test.js > one exact FRONTEND_ORIGIN policy for startup, CORS and Auth cookies > production HTTPS trailing slash 24ms
+ ✓ tests/auth.origin-policy.test.js > one exact FRONTEND_ORIGIN policy for startup, CORS and Auth cookies > production HTTP 29ms
+ ✓ tests/auth.origin-policy.test.js > one exact FRONTEND_ORIGIN policy for startup, CORS and Auth cookies > production missing 30ms
+ ✓ tests/auth.origin-policy.test.js > one exact FRONTEND_ORIGIN policy for startup, CORS and Auth cookies > production isolated loopback staging 48ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > accepts the legacy default, dual with a pepper, and dual plus the bcrypt writer 10ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > refuses to boot with dual without a pepper 1ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > refuses to boot with dual with a short pepper 7ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > refuses to boot with bcrypt writer on the legacy reader 4ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > refuses to boot with bcrypt writer with no pepper 2ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > refuses to boot with write flag typo 1ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > refuses to boot with read flag typo 0ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > refuses to boot with short pepper on the legacy reader 4ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > refuses to boot with example placeholder 0ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > refuses to boot with pepper equal to the JWT secret 0ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > refuses to boot with pepper equal to the OTP pepper 0ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > refuses to boot with pepper equal to the ticket secret 0ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > counts the pepper in UTF-8 bytes and does not enforce outside production 17ms
+ ✓ tests/auth.config-production.test.js > password config (#158, Role D modes) > the real server.js exits 1 in production with a dual reader and no pepper, and starts the guard with a valid config 3787ms
+ ✓ tests/auth.config-production.test.js > OTP/reset pepper is separate and fail-closed in production (#158) > accepts a distinct 32-byte pepper and ignores non-production 3ms
+ ✓ tests/auth.config-production.test.js > OTP/reset pepper is separate and fail-closed in production (#158) > refuses to boot with a missing value 1ms
+ ✓ tests/auth.config-production.test.js > OTP/reset pepper is separate and fail-closed in production (#158) > refuses to boot with a empty value 5ms
+ ✓ tests/auth.config-production.test.js > OTP/reset pepper is separate and fail-closed in production (#158) > refuses to boot with a short value 3ms
+ ✓ tests/auth.config-production.test.js > OTP/reset pepper is separate and fail-closed in production (#158) > refuses to boot with a placeholder value 0ms
+ ✓ tests/auth.config-production.test.js > OTP/reset pepper is separate and fail-closed in production (#158) > refuses to boot with a same as the JWT secret value 0ms
+ ✓ tests/auth.config-production.test.js > OTP/reset pepper is separate and fail-closed in production (#158) > refuses to boot with a same as the password pepper value 1ms
+ ✓ tests/auth.config-production.test.js > OTP/reset pepper is separate and fail-closed in production (#158) > refuses to boot with a same as the ticket secret value 0ms
+ ✓ tests/auth.password-hash.test.js > login with the bcrypt scheme (#158) > reads a bcrypt hash with the writer off (rollback-compatible) and does not rewrite or downgrade it 2239ms
+ ✓ tests/auth.verify-timing.test.js > verify-email work per request (#140 review) > runs one scrypt for an unknown email, answers INVALID_CODE and writes nothing 156ms
+ ✓ tests/auth.resend.test.js > staff verification resend > rejects an ineligible account 32ms
+ ✓ tests/auth.resend.test.js > staff verification resend > rejects an ineligible account 1ms
+ ✓ tests/auth.resend.test.js > staff verification resend > rejects an ineligible account 1ms
+ ✓ tests/auth.resend.test.js > staff verification resend > retires old codes, sends committed codes, and enforces the limit 17ms
+ ✓ tests/auth.verify-timing.test.js > verify-email work per request (#140 review) > runs one scrypt for a known email with a wrong password, same answer, no write 159ms
+ ✓ tests/auth.resend.test.js > staff verification resend > enforces admin access, validates IDs, and maps service results 278ms
+ ✓ tests/auth.verify-timing.test.js > verify-email work per request (#140 review) > runs one scrypt for a known email with the right password and a wrong code 138ms
+ ✓ tests/auth.verify-timing.test.js > verify-email work per request (#140 review) > does one scrypt per concurrent unknown-email request 360ms
+ ✓ tests/user.profile.test.js > current user profile > requires authentication and returns only the signed-in user profile 241ms
+ ✓ tests/user.profile.test.js > current user profile > bounds authenticated profile writes by owner without blocking reads or another owner 348ms
+ ✓ tests/auth.validation.test.js > auth input validation > normalises the email 12ms
+ ✓ tests/auth.validation.test.js > auth input validation > accepts an email of 254 characters and rejects 255 5ms
+ ✓ tests/auth.validation.test.js > auth input validation > register password of 8 characters: true 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > register password of 128 characters: true 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > register password of 7 characters: false 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > register password of 129 characters: false 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > login password of 128 characters: true 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > login password of 129 characters: false 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > login password of 0 characters: false 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > rejects weak password password1 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > rejects weak password PASSWORD1 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > rejects weak password Password 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > rejects a non-email value "' OR 1=1 --" 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > rejects a non-email value {"$ne":null} 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > rejects a non-email value "user@example.com" 0ms
+ ✓ tests/auth.validation.test.js > auth input validation > rejects a non-email value null 0ms
+ ✓ tests/auth.validation.test.js > auth input validation > rejects an invalid verification password undefined 2ms
+ ✓ tests/auth.validation.test.js > auth input validation > rejects an invalid verification password password1 1ms
+ ✓ tests/auth.validation.test.js > auth input validation > rejects an invalid verification password Aa1xxxx 0ms
+ ✓ tests/auth.validation.test.js > auth input validation > rejects an invalid verification password Aa1xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 0ms
+ ✓ tests/auth.validation.test.js > auth input validation > requires a six-digit code and a UUID session user 2ms
+ ✓ tests/user.profile.test.js > current user profile > limits unauthenticated PATCH traffic separately before looking up a user 1124ms
+ ✓ tests/user.profile.test.js > current user profile > returns 503 when the database is not configured 134ms
+ ✓ tests/auth.login-timing.test.js > login timing (#139) > runs exactly one scrypt for an unknown email on the very first request (cold start) 442ms
+ ✓ tests/auth.login-timing.test.js > login timing (#139) > runs one scrypt for a known email with a wrong password and gives the same answer 475ms
+ ✓ tests/auth.login-timing.test.js > login timing (#139) > does one scrypt per concurrent unknown-email request 381ms
+ ✓ tests/auth.login-timing.test.js > login timing (#139) > never creates a session for an unknown email, even with the placeholder password 174ms
+ ✓ tests/auth.password-work.test.js > login work per request > in dual mode: unknown email, legacy account and bcrypt account each do one scrypt and one bcrypt compare 3149ms
+ ✓ tests/auth.password-work.test.js > login work per request > in legacy mode (default): every request does exactly one scrypt and no bcrypt 251ms
+ ✓ tests/auth.cors.test.js > CORS > allows credentialed requests and preflight from the configured frontend 256ms
+ ✓ tests/auth.cors.test.js > CORS > never grants https://attacker.example access 201ms
+ ✓ tests/auth.cors.test.js > CORS > never grants https://cinema.example.attacker.example access 104ms
+ ✓ tests/auth.cors.test.js > CORS > never grants http://cinema.example access 40ms
+ ✓ tests/auth.cors.test.js > CORS > never grants null access 31ms
+ ✓ tests/auth.password-work.test.js > verify-email work per request > in dual mode: unknown email, legacy account and bcrypt account each do one scrypt and one bcrypt compare 2863ms
+ ✓ tests/auth.password-work.test.js > verify-email work per request > in legacy mode (default): every request does exactly one scrypt and no bcrypt 452ms
+
+ Test Files  22 passed (22)
+      Tests  634 passed (634)
+   Start at  21:57:04
+   Duration  44.78s (transform 8.10s, setup 0ms, import 44.43s, tests 69.13s, environment 12ms)
+

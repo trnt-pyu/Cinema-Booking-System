@@ -1,0 +1,34 @@
+2026-12-16T21:57:44+07:00
+3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+
+> cinema-backend@0.1.0 test:coverage:report
+> vitest run --coverage --coverage.provider=v8 --coverage.include="src/**/*.js" --coverage.exclude="src/server.js" --coverage.reporter=text --coverage.reporter=json-summary --coverage.reporter=lcov
+
+
+ RUN  v4.1.12 <worktree>
+      Coverage enabled with v8
+
+ ❯ tests/auth.password-hash.test.js (14 tests | 1 failed) 28384ms
+     × verifies the right password only with the pepper it was written with 5044ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/auth.password-hash.test.js > password hasher > verifies the right password only with the pepper it was written with
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ tests/auth.password-hash.test.js:64:3
+     62|   });
+     63|
+     64|   it('verifies the right password only with the pepper it was written …
+       |   ^
+     65|     const stored = await bcryptHasher().hash('Password1');
+     66|     expect(await bcryptHasher().verify('Password1', stored)).toBe(true…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 86 passed (87)
+      Tests  1 failed | 1341 passed (1342)
+   Start at  21:57:48
+   Duration  130.82s (transform 10.59s, setup 0ms, import 156.83s, tests 155.21s, environment 55ms)
+
