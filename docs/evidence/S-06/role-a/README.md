@@ -12,13 +12,13 @@ CI D10/B11/D13 có SHA `8d57521`, khác HEAD PR; các số 16 PASS, 93/93 và 77
 
 [QA #185](https://github.com/trnt-pyu/Cinema-Booking-System/pull/185) ghi [job E2E](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/50599698828/job/156131585606) 16/16 tại candidate `1a89522`, gồm password reset và hành trình CTA vé/OTP/QR/hủy; xem kịch bản và giới hạn trong checklist. Đây là báo cáo QA trên candidate, không thay video hay CI trên HEAD PR này; trang log chi tiết không truy cập được trong lần rà soát.
 
-[Google Doc báo cáo](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing): nội dung Suggesting tab 11/12 chưa được xác minh độc lập và chưa được chấp nhận theo review vòng 7; chưa xác minh 13 tab hoặc quyền giảng viên. So sánh source từ `c656775` tới `75de4ea` cho thấy thay đổi Auth/Cinema chỉ sửa class, không đổi số dòng; các README có line ref đã được rà cùng kiến trúc. Sau khi [#179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179) tích hợp, A cần rà lại README, line ref, sơ đồ và kịch bản theo SHA tích hợp.
+So sánh source từ `c656775` tới `75de4ea` cho thấy thay đổi Auth/Cinema chỉ sửa class, không đổi số dòng; các README có line ref đã được rà cùng kiến trúc. Sau khi [#179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179) tích hợp, A cần rà lại README, line ref, sơ đồ và kịch bản theo SHA tích hợp.
 
 ## Việc còn lại không thuộc Role A
 
-- PDF, Google Docs cuối và sơ đồ báo cáo: chưa có/chưa xác minh – owner B tổng hợp, cả nhóm đối chiếu.
+- PDF và sơ đồ báo cáo: chưa có/chưa xác minh – owner B tổng hợp, cả nhóm đối chiếu.
 - Video demo Docker/Mailpit không quá 15 phút, đủ 5 luồng: chưa có/chưa xác minh – owner D phối hợp cả nhóm.
 - Cloud public/Swagger, health và xác minh deployment cuối: chưa xác minh – owner D; dữ liệu/tài khoản demo phối hợp B.
-- Tab Google Docs 00–12, quyền truy cập, đóng góp và xác nhận nhóm: chưa xác minh – owner cả nhóm. Role A đã chuẩn bị nguồn đóng góp trong repo; từng thành viên cần xác nhận phần của mình.
+- Đóng góp và xác nhận nhóm: chưa xác minh – owner cả nhóm. Role A đã chuẩn bị nguồn đóng góp trong repo; từng thành viên cần xác nhận phần của mình.
 
-Bản nháp [runbook năm luồng](../demo-runbook.md) và các tab [04](../google-docs-drafts/tab-04-security.md), [05](../google-docs-drafts/tab-05-frontend.md), [08](../google-docs-drafts/tab-08-testing.md), [09](../google-docs-drafts/tab-09-performance.md), [11](../google-docs-drafts/tab-11-contributions.md) là tài liệu repo, chưa xác minh đã đưa vào Google Docs.
+Bản nháp [runbook năm luồng](../demo-runbook.md) và các tab [04](../google-docs-drafts/tab-04-security.md), [05](../google-docs-drafts/tab-05-frontend.md), [08](../google-docs-drafts/tab-08-testing.md), [09](../google-docs-drafts/tab-09-performance.md), [11](../google-docs-drafts/tab-11-contributions.md) là tài liệu repo để tham khảo.
