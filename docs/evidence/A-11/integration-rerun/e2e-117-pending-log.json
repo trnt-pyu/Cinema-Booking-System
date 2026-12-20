@@ -1,0 +1,72 @@
+[
+  {
+    "name": "117 start: confirmed booking, succeeded payment, valid ticket",
+    "ok": true,
+    "detail": "booking=confirmed payment=succeeded intent=none tickets=valid"
+  },
+  {
+    "name": "117 the interrupted refund makes Core answer 202 (one cancel request)",
+    "ok": true,
+    "detail": "[202]"
+  },
+  {
+    "name": "117 UI shows \"Đã gửi yêu cầu hủy, đang chờ hoàn tiền.\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 UI does NOT claim a successful refund before the server confirms it",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "refund_pending: secure ticket link is absent",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 database while pending: booking still confirmed, payment still succeeded, intent refund_pending, ticket still valid",
+    "ok": true,
+    "detail": "booking=confirmed payment=succeeded intent=refund_pending tickets=valid"
+  },
+  {
+    "name": "117 reload during the outage still shows no refund (booking not cancelled)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 reload during the outage shows the server pending state \"Đã gửi yêu cầu hủy, đang chờ hoàn tiền.\"",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 reload during the outage hides the cancel action (no repeat cancel)",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 the detail API reports cancellation.status refund_pending",
+    "ok": true,
+    "detail": "{\"status\":\"refund_pending\"}"
+  },
+  {
+    "name": "117 after recovery the database reaches cancelled / refunded / completed / tickets cancelled",
+    "ok": true,
+    "detail": "booking=cancelled payment=refunded intent=completed tickets=cancelled after 14s"
+  },
+  {
+    "name": "117 after recovery the detail shows \"Đã hủy\" and \"Đã hoàn tiền\" from the API",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 after recovery no cancel action and no pending note",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "117 proof of the interruption: Payment saw no refund while the link was cut, then exactly one after recovery (no duplicate refund)",
+    "ok": true,
+    "detail": "[\"dropped\",\"forwarded\"]"
+  }
+]

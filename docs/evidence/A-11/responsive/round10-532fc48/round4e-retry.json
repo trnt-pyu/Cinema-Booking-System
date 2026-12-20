@@ -1,0 +1,76 @@
+{
+  "sha": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "head": "5dd454a",
+  "date": "2026-12-20T12:34:18.876Z",
+  "rows": [
+    {
+      "name": "login-owner",
+      "status": "PASS"
+    },
+    {
+      "name": "payment-down-and-reconcile",
+      "status": "PASS",
+      "detail": {
+        "status": 202,
+        "pending": true,
+        "successDuringOutage": false,
+        "finalBooking": "cancelled",
+        "finalPayment": "refunded",
+        "recovery": "background reconciliation"
+      }
+    },
+    {
+      "name": "checkout-profile-guest-retry",
+      "status": "FAIL",
+      "detail": "locator.click: Timeout 5000ms exceeded."
+    },
+    {
+      "name": "keyboard-detail-delayed-360",
+      "status": "PASS",
+      "detail": {
+        "size": [
+          102,
+          40
+        ],
+        "confirmSize": [
+          254,
+          40
+        ],
+        "escape": true,
+        "focusRestored": true
+      }
+    },
+    {
+      "name": "keyboard-detail-delayed-768",
+      "status": "PASS",
+      "detail": {
+        "size": [
+          102,
+          40
+        ],
+        "confirmSize": [
+          120.3125,
+          40
+        ],
+        "escape": true,
+        "focusRestored": true
+      }
+    },
+    {
+      "name": "keyboard-detail-delayed-1280",
+      "status": "PASS",
+      "detail": {
+        "size": [
+          102,
+          40
+        ],
+        "confirmSize": [
+          120.3125,
+          40
+        ],
+        "escape": true,
+        "focusRestored": true
+      }
+    }
+  ]
+}

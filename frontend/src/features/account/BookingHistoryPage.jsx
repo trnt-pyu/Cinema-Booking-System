@@ -105,7 +105,7 @@ export function BookingHistoryPage() {
       <h1 className="text-3xl font-bold text-slate-900">Vé của tôi</h1>
       <label className="block w-fit space-y-1 text-sm font-medium">
         <span className="block">Trạng thái</span>
-        <select className="max-w-full rounded-md border border-slate-300 bg-white px-3 py-2"
+        <select className="max-w-full rounded-md border border-slate-300 bg-white px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
           value={status} onChange={(event) => setParams(listParams(event.target.value))}>
           <option value="">Tất cả</option>
           {Object.entries(bookingStatusLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}

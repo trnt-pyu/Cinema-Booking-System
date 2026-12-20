@@ -1,0 +1,89 @@
+{
+  "sha": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "date": "2026-12-20T12:07:11.099Z",
+  "rows": [
+    {
+      "name": "login",
+      "status": "PASS"
+    },
+    {
+      "name": "profile-labels-and-invalid",
+      "status": "PASS",
+      "fields": [
+        {
+          "invalid": "true",
+          "describedby": true,
+          "error": "Họ tên tối đa 100 ký tự."
+        },
+        {
+          "invalid": "true",
+          "describedby": true,
+          "error": "Nhập từ 8 đến 15 chữ số, có thể bắt đầu bằng +."
+        }
+      ]
+    },
+    {
+      "name": "profile-save",
+      "status": "PASS",
+      "persistedAfterReload": true
+    },
+    {
+      "name": "history-error-retry",
+      "status": "PASS",
+      "simulatedStatus": 500
+    },
+    {
+      "name": "history-select-focus-360",
+      "status": "PASS",
+      "focusVisible": true,
+      "width": 186,
+      "height": 39,
+      "outline": "solid 2px oklch(0.488 0.243 264.376)"
+    },
+    {
+      "name": "history-select-focus-768",
+      "status": "PASS",
+      "focusVisible": true,
+      "width": 186,
+      "height": 39,
+      "outline": "solid 2px oklch(0.488 0.243 264.376)"
+    },
+    {
+      "name": "history-select-focus-1280",
+      "status": "PASS",
+      "focusVisible": true,
+      "width": 186,
+      "height": 39,
+      "outline": "solid 2px oklch(0.488 0.243 264.376)"
+    },
+    {
+      "name": "history-filter-empty",
+      "status": "PASS",
+      "filter": "expired"
+    },
+    {
+      "name": "session-reload-storage-keys",
+      "status": "PASS",
+      "local": [],
+      "session": [
+        "cinema.session-user-id"
+      ],
+      "cookies": [
+        {
+          "name": "cinema_refresh",
+          "httpOnly": true,
+          "secure": false,
+          "sameSite": "Strict"
+        }
+      ]
+    }
+  ],
+  "not_run": {
+    "profile_empty_4xx_5xx_checkout_autofill": "Không chạy trong vòng 10",
+    "history_pagination_loading": "Không chạy trong vòng 10",
+    "detail_cta_ownership_401_403_404": "Không chạy trong vòng 10",
+    "session_rotation_logout_token_values": "Chỉ kiểm tên khóa và reload, chưa xác minh rotation/logout hoặc giá trị",
+    "cancellation_202_503": "Không chạy trong vòng 10",
+    "keyboard_all_controls": "Chỉ Tab/Shift+Tab tại select History; Enter/Space/Esc và các control khác chưa chạy"
+  }
+}
