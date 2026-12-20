@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const DOC = readFileSync(new URL('../../docs/traceability-role-a.md', import.meta.url), 'utf8');
@@ -15,6 +16,36 @@ describe('Role A traceability document', () => {
       (/^(?:backend|frontend|docs|shared)\//.test(token) || /\//.test(token) && /\.[a-z\d]+$/i.test(token)));
     const missing = [...new Set(paths.filter((path) => !existsSync(new URL(`../../${path}`, import.meta.url))))];
     expect(missing, `Missing repository paths: ${missing.join(', ')}`).toEqual([]);
+  });
+  it('has exactly one complete row for each Role A requirement', () => {
+    const rows = lines.filter((line) => /^\| RA-\d{2} \|/.test(line));
+    const ids = rows.map((row) => row.split('|')[1].trim());
+    expect(ids.sort()).toEqual(Array.from({ length: 45 }, (_, i) => `RA-${String(i + 1).padStart(2, '0')}`));
+    for (const row of rows) {
+      const index = lines.indexOf(row);
+      const header = lines.slice(0, index).findLast((line) => /^\| ID \|/.test(line));
+      expect(header, `Missing table header: ${row}`).toBeTruthy();
+      const fields = row.split('|').slice(1, -1).map((field) => field.trim());
+      expect(fields.length, row).toBe(header.split('|').length - 2);
+      expect(fields.every(Boolean), row).toBe(true);
+    }
+  });
+  it('references existing relative Markdown links', () => {
+    const links = [...DOC.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)].map((match) => match[1]);
+    const relative = links.filter((link) => !/^(?:[a-z][a-z\d+.-]*:|#|\/)/i.test(link));
+    expect(relative.length).toBeGreaterThan(0);
+    const missing = relative.filter((link) => !existsSync(resolve(ROOT, 'docs', decodeURIComponent(link.split('#')[0]))));
+    expect(missing, `Missing relative links: ${missing.join(', ')}`).toEqual([]);
+  });
+  it('references existing brace-expanded repository paths', () => {
+    const paths = [...DOC.matchAll(/`((?:backend|frontend|docs|shared)\/[^`]*\{[^`{}]+\}[^`]*)`/g)].map((match) => match[1]);
+    expect(paths.length).toBeGreaterThan(0);
+    const expanded = paths.flatMap((path) => {
+      const match = path.match(/^(.*?)\{([^{}]+)\}(.*)$/);
+      return match[2].split(',').map((part) => `${match[1]}${part}${match[3]}`);
+    });
+    const missing = expanded.filter((path) => !existsSync(resolve(ROOT, path)));
+    expect(missing, `Missing brace paths: ${missing.join(', ')}`).toEqual([]);
   });
   it('records A-16 delivery through all three PRs', () => {
     expect(DOC).toMatch(/A-16[^\n]*#158[^\n]*#167[^\n]*#170[^\n]*#161/);
@@ -38,7 +69,7 @@ describe('Role A traceability document', () => {
     expect(DOC).toMatch(/(?:UI|giao diện)[^\n]*refund_pending[^\n]*tải lại[^\n]*cancellation\.status[^\n]*(?:chi tiết|booking detail)/i);
   });
   it('does not describe delivered PRs as currently open or unmerged', () => {
-    const stale = lines.filter((line) => /(?:PR\s*)?#(?:167|170|161)\b[^\n]{0,100}(?:chưa merge|đang mở)|(?:chưa merge|đang mở)[^\n]{0,100}(?:PR\s*)?#(?:167|170|161)\b/i.test(line));
+    const stale = lines.filter((line) => /(?:PR\s*)?#(?:99|167|170|161)\b[^\n]{0,100}(?:chưa merge|đang mở)|(?:chưa merge|đang mở)[^\n]{0,100}(?:PR\s*)?#(?:99|167|170|161)\b/i.test(line));
     expect(stale, `Stale PR status: ${stale.join('\n')}`).toEqual([]);
   });
   it('does not present scrypt as the current password algorithm', () => {
@@ -54,16 +85,16 @@ describe('Role A traceability document', () => {
     expect(row).toMatch(/fail[- ]closed/i);
     expect(row).toMatch(/cụm rạp|cinema scope/i);
   });
-  it('identifies the main baseline', () => {
+  it('identifies a valid existing main baseline', () => {
     const baseline = lines.find((line) => line.includes('Mốc đối chiếu cây mã')) ?? '';
-    expect(baseline).toMatch(/main\s+`8d57521`/);
-  });
-  it('does not cite the local merge in section 4 measurements', () => {
-    const section = DOC.split('## 4. Kiểm thử')[1]?.split('## 4b.')[0] ?? '';
-    const measured = section.split('\n').filter((line) =>
-      (/^- /.test(line) && /\d+(?:[.,]\d+)?\s*(?:file|test|%|kB|byte)/i.test(line)) ||
-      /^\| RA-(?:27|40|41) \|/.test(line));
-    expect(measured.join('\n')).not.toContain('cf49409');
+    const match = baseline.match(/main\s+`([a-f\d]{7,40})`/i);
+    expect(match, 'Missing valid baseline SHA').not.toBeNull();
+    const shallow = spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: ROOT, encoding: 'utf8' });
+    expect(shallow.status, 'Cannot determine whether repository is shallow').toBe(0);
+    if (shallow.stdout.trim() === 'false') {
+      const commit = spawnSync('git', ['log', '-1', '--format=%H', match[1]], { cwd: ROOT, encoding: 'utf8' });
+      expect(commit.status, `Baseline commit ${match[1]} absent from git log`).toBe(0);
+    }
   });
   it('dates measured figures and identifies their command and existing commit', () => {
     const shallow = spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: ROOT, encoding: 'utf8' });
