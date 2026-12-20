@@ -14,3 +14,11 @@
 ## Defect ứng viên
 
 Chưa xác nhận defect code. Các kết quả đọc tài liệu không chứng minh deployment thực tế hoặc sự đầy đủ của từng README.
+
+
+## Bổ sung kiểm tra example và runbook
+
+- Đã đọc **chỉ example**: `.env.example:2-28`, `backend/.env.example:1-43`, `frontend/.env.example:1-3`. Root có tên DB, port, Auth, internal key/HMAC và D12 key; backend bổ sung SMTP, service URL và Auth; frontend chỉ có `VITE_API_BASE_URL`, `API_PROXY_TARGET`. Tên biến không chứng minh giá trị thực hay cấu hình release. Không công bố credential.
+- Đã bổ sung [backend README](../../../../backend/README.md) và [frontend README](../../../../frontend/README.md); service docs đã có tại [docs/services](../../../services/). Không có thư mục `services/` ở gốc. Không kiểm đủ tất cả README module.
+- [README](../../../../README.md) dòng 25–33 nêu Core health/readiness, Payment readiness, Notification readiness nội bộ; [deployment](../../../deployment.md) dòng 159–161 nêu redeploy và rollback, bảo toàn DB; chưa chạy hoặc diễn tập – owner D.
+- [Preview](https://cinema-booking-staging.onrender.com/) và [Swagger](https://cinema-booking-staging.onrender.com/docs/) có trong `README.md:107-110`; `docs/deployment.md:19,155` giới hạn Preview và ghi mốc lịch sử. Live HTTPS, full cloud, các URL release và rollback thực tế: chưa có/chưa xác minh – owner D.

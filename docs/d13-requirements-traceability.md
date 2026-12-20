@@ -106,3 +106,8 @@ Provisional **17.5/20 (87.5%)** until final checks, owner handoff and review. On
 ### Review follow-up
 
 See [the representative HTTP parity matrix](d13-technical-compliance.md#role-c-review-follow-up-representative-http-parity) and the PR for exact-HEAD CI. Single-instance per-process rate-limit deployment is explicit in [deployment.md](deployment.md#d13-rate-limit-deployment-boundary). The proposed separate services/API report is exercised without activating the opt-in coverage threshold; B11 still owns denominator/metric approval and final coverage gate. Historical scores above are not a completion claim for a newer HEAD.
+
+
+## S-07 cập nhật tài liệu 4C
+
+Các hàng S07-04, RA-24, S07-07, S07-15 và S07-16 ở bảng chính vẫn **Một phần**: xem [audit frontend](evidence/S-07/audit-2026-12-20/stack-frontend.md) và [audit README/release](evidence/S-07/audit-2026-12-20/adr-readme-release.md). Đã bổ sung README backend/frontend, kiểm tên biến example, dẫn nguồn số đo lịch sử và Preview/Swagger; không có kiểm thử runtime hoặc xác nhận release. Security/performance S-05 đang ở [PR #183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183), không coi là file đã merge. PDF – owner B; video/cloud/HTTPS – owner D; sign-off – cả nhóm: chưa có/chưa xác minh. Issue #123 gốc không có trong tập issue cục bộ được cung cấp; chưa thể đối chiếu độc lập toàn bộ đề gốc. Ma trận này vẫn là nguồn chính, không tạo register thứ hai.
