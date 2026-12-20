@@ -114,3 +114,34 @@ Nguồn đối chiếu thêm [#179](https://github.com/trnt-pyu/Cinema-Booking-S
 | A-11 #117: profile, history/detail, ownership, session, hủy/refund, responsive | [A-11 account](../../A-11/account/README.md), [testing](../../../testing.md) dòng 608–618, 638–649; `52cf695` và các mốc riêng trong nguồn; [#179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179) | Có evidence lịch sử; API thật, trạng thái hủy/refund, ownership và responsive trên source tích hợp cuối chưa xác minh – A/D và owner nghiệp vụ. |
 
 Các nháp để B đối chiếu trước khi dán: [04 security](../google-docs-drafts/tab-04-security.md), [05 frontend](../google-docs-drafts/tab-05-frontend.md), [08 testing](../google-docs-drafts/tab-08-testing.md), [09 performance](../google-docs-drafts/tab-09-performance.md), [11 contributions](../google-docs-drafts/tab-11-contributions.md). Đây không phải bằng chứng nội dung đã có trong Google Docs.
+
+
+## Trạng thái nguồn 13 tab — cập nhật 4C
+
+Phân loại dưới đây là trạng thái bàn giao nguồn, không phải nghiệm thu Google Docs. Suggesting chỉ theo review vòng 7, chưa xác minh độc lập và chưa được chấp nhận.
+
+| Tab | Nguồn / trạng thái |
+| --- | --- |
+| 00 | [Bản nháp trong repo](../google-docs-drafts/tab-00-progress.md) |
+| 01 | Chưa có bản nháp trong repo – owner B/cả nhóm |
+| 02 | Chưa có bản nháp trong repo – owner B/cả nhóm |
+| 03 | Chưa có bản nháp trong repo – owner B/cả nhóm |
+| 04 | [Bản nháp trong repo](../google-docs-drafts/tab-04-security.md) |
+| 05 | [Bản nháp trong repo](../google-docs-drafts/tab-05-frontend.md) |
+| 06 | [Bản nháp trong repo](../google-docs-drafts/tab-06-booking-payment.md) |
+| 07 | [Bản nháp trong repo](../google-docs-drafts/tab-07-ticketing-checkin.md) |
+| 08 | [Bản nháp trong repo](../google-docs-drafts/tab-08-testing.md) |
+| 09 | [Bản nháp trong repo](../google-docs-drafts/tab-09-performance.md) |
+| 10 | [Bản nháp trong repo](../google-docs-drafts/tab-10-deployment.md) |
+| 11 | Đã gửi Suggesting theo review; [bản nháp trong repo](../google-docs-drafts/tab-11-contributions.md) |
+| 12 | Đã gửi Suggesting phần A theo review; [bản nháp trong repo](../google-docs-drafts/tab-12-demo-final-report.md) |
+
+## Kiểm chứng release cần bàn giao
+
+| Hạng mục | Nguồn / SHA | Kết quả và action |
+| --- | --- | --- |
+| Compose, PostgreSQL, seed/demo account | [README](../../../../README.md) dòng 7–35, 163–195; [B-12](../../B-12/README.md) | Hướng dẫn có; clean/rerun, dataset và account release chưa xác minh – D/B. |
+| Core/Payment/Notification và health | [README](../../../../README.md) dòng 25–33 | Endpoint và readiness nội bộ được tài liệu hóa; runtime release chưa xác minh – D. |
+| Preview / Swagger | [deployment](../../../deployment.md) dòng 19, 155; [Preview](https://cinema-booking-staging.onrender.com/), [Swagger](https://cinema-booking-staging.onrender.com/docs/) | URL lịch sử, Preview bị giới hạn; live/HTTPS/full cloud và SHA release chưa xác minh – D. |
+| Năm flow | [D10 job](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125/job/153520811229), `8d57521` | Theo review D 16 PASS/5 flows, log chưa tự đọc; không xác nhận bản release. |
+| Video ≤15 phút | [Runbook](../demo-runbook.md) | Kịch bản 14:30 dự kiến; video, thời lượng và link thật chưa có – D. |
