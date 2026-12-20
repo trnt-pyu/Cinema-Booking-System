@@ -1,0 +1,8 @@
+Date: 2026-12-20 (Asia/Ho_Chi_Minh, 16:58)
+Source: HEAD of docs/A-S07-traceability-role-a after merging origin/main 75518ad, plus the uncommitted edit of docs/traceability-role-a.md copied into a temporary detached git worktree (outside this repo). Test file is the committed one.
+Command: cd backend && npm ci --no-audit --no-fund
+Exit: 0
+Command: cd backend && npx vitest run tests/traceability-role-a.test.js
+Exit: 0
+Result: Test Files 1 passed (1); Tests 16 passed (16).
+Scope: the test checks the structure of the traceability document (45 RA rows, columns, relative links, repository paths, commit hashes via git). It does not run PostgreSQL or a browser and is not a runtime test.
