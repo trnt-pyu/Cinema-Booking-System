@@ -788,10 +788,11 @@ D13 review follow-up: representative actual HTTP responses are validated against
 
 ## S-04 / #46 — Booking, Payment, Ticket và Guest checkout
 
-[Ma trận nghiệm thu S-04](evidence/S-04/role-a/acceptance-map.md) đối chiếu từng AC và các trường hợp tích hợp bổ sung với test, log, owner và giới hạn. [Evidence Role A](evidence/S-04/role-a/README.md) ghi lần chạy cục bộ trên `8d57521`: 25/25 test của năm file PostgreSQL integration, D-06 1/1, backend 429 test và frontend 173 test. Đây không phải lần chạy trên HEAD PR `8387d20`; unit/component có thể dùng mock.
+[Ma trận nghiệm thu S-04](evidence/S-04/role-a/acceptance-map.md) đối chiếu từng AC và các trường hợp tích hợp bổ sung với test, log, owner và giới hạn. [Evidence Role A](evidence/S-04/role-a/README.md) ghi lần chạy cục bộ trên `8d57521`: 25/25 test của năm file PostgreSQL integration, D-06 1/1, backend 429 test và frontend 173 test. `8387d20` là mốc rà lịch sử, không phải HEAD PR hiện tại hay SHA của lần chạy; unit/component có thể dùng mock.
 
 [D10 E2E run 49825951125](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125/job/153520811229) chạy trên `8d57521`. Review Role D báo 16 PASS cho năm business flows; trang job yêu cầu đăng nhập để xem log, nên chưa tự xác minh chi tiết log. `e2e/tests/integrated/booking.spec.js:17-45` và `e2e/fixtures/business.js:79-204` mô tả hai luồng mua Customer/Guest, chọn combo và kiểm tổng tiền, lookup vé và email PNG qua Mailpit, hủy và email hủy. Không suy rộng kết quả Mailpit sang cloud hoặc HTTPS triển khai.
 
 - Tab Google Docs `06 - Booking & Payment Flow`, `07 - Ticketing & Check-in`, `08 - Testing & Coverage`: **chưa có/chưa xác minh – owner D**, phối hợp A/B.
 - Ảnh/video minh chứng đầy đủ #46: **chưa có/chưa xác minh – owner cả nhóm**; ảnh A-11 riêng được dẫn trong ma trận.
-- Proxy/HTTPS môi trường triển khai và sign-off liên vai trò: **chưa xác minh – owner D/cả nhóm**. Cảnh báo `X-Forwarded-For` trong fixture được phân tích tại [README S-04](evidence/S-04/role-a/README.md), không phải bằng chứng cấu hình deployment.
+- Role B đã xác nhận catalog/combo và Admin/Reports trên `8d57521` tại [issue #46](https://github.com/trnt-pyu/Cinema-Booking-System/issues/46); nghiệm thu chung A/D **chưa có/chưa xác minh – owner A/D**. [PR #179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179) chưa merge; cập nhật evidence A-11 sau khi tích hợp.
+- Proxy/HTTPS môi trường triển khai: **chưa xác minh – owner D**. Cảnh báo `X-Forwarded-For` trong fixture được phân tích tại [README S-04](evidence/S-04/role-a/README.md), không phải bằng chứng cấu hình deployment. Checklist và GitHub Project #46: **chưa xác minh – owner cả nhóm**.
