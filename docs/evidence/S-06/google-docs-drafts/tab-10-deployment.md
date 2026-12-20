@@ -5,4 +5,4 @@
 [D13 job](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949974/job/153520807934) được bàn giao 77 operations ở `8d57521`; chưa tự đọc log. Inventory không chứng minh parity của mọi schema hoặc deployment.
 
 
-Bản nháp trong repo; chưa xác minh nội dung Doc cuối hoặc quyền giảng viên. PDF chưa có/chưa xác minh – owner B; video và cloud/HTTPS release chưa có/chưa xác minh – owner D; xác nhận toàn nhóm chưa có.
+Tài liệu tham khảo trong repo, không còn là gate. Quyền giảng viên chưa xác minh. PDF chưa có/chưa xác minh – owner B; video và cloud/HTTPS release chưa có/chưa xác minh – owner D; xác nhận toàn nhóm chưa có.
