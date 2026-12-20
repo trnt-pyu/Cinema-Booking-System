@@ -828,15 +828,15 @@ SHA `532fc48f025c7af32f260c53aad42ef3bba02634`; [ảnh, log và giới hạn](ev
 CI tại main `8d57521` là SHA khác, không xác nhận HEAD này. Google Docs và sign-off chưa xác minh – owner A/D; public HTTPS chưa có/chưa xác minh – owner D.
 
 
-### A-11 / #117 — đợt 4D native
+### A-11 / #117 — đợt 4D và 4E native
 
-Chi tiết, các lượt thất bại và giới hạn: [README vòng 10](evidence/A-11/responsive/round10-532fc48/README.md). Source `532fc48`, HEAD `758748c`; không đồng nhất với CI main `8d57521`.
+Chi tiết, các lượt thất bại và giới hạn: [README vòng 10](evidence/A-11/responsive/round10-532fc48/README.md). Source `532fc48`, HEAD 4D `758748c`, HEAD 4E `5dd454a`; khác CI main `8d57521`.
 
-| AC | Đợt 4D |
+| AC | Đợt 4D và 4E |
 | --- | --- |
-| Profile | 409/500 mô phỏng PASS, giữ dữ liệu; trường rỗng FAIL theo ca bắt buộc, schema hiện cho phép null. Autofill checkout chưa xác minh. |
-| History | Loading PASS với phản hồi trì hoãn; phân trang chưa xác minh. |
-| Detail / ownership | API không gửi Authorization trả 401; khác chủ UI/API và CTA theo trạng thái chưa xác minh. |
+| Profile | 409/500 mô phỏng PASS, giữ dữ liệu; trường rỗng FAIL theo ca bắt buộc, schema hiện cho phép null. Autofill checkout 4E chưa xác minh: timeout khi chuyển bước với fixture. |
+| History | Loading 4D PASS với phản hồi trì hoãn; 4E PASS 12 booking tổng hợp, 10/trang, hai đầu, giữ filter, kiểm phần đầu thứ tự mỗi trang. |
+| Detail / ownership | 4E PASS phần mã HTTP/UI: B GET detail 404, POST cancel 404, GET payment 404; không xác thực GET detail 401; body và GET ticket chưa kiểm. Confirmed có hai CTA; pending/cancelled không có; expired/check-in chưa xác minh. |
 | Phiên | Rotation cookie sau reload và xóa tên khóa storage/cookie khi logout PASS trên HTTP local; HTTPS chưa xác minh – owner D. |
-| Hủy | 202/503 và reconciliation chưa xác minh trong đợt này. |
-| Accessibility | Profile Enter/Space và History ArrowDown/Enter tại 360/768/1280 PASS trong phạm vi script; Detail/dialog, pagination, contrast bổ sung chưa xác minh. |
+| Hủy | 4E PASS 202 giả lập hợp đồng UI; ngắt Payment thật trả 202, đối soát sau phục hồi thành cancelled/refunded. FAIL kỳ vọng 503; chưa tái hiện 503 thật. |
+| Accessibility | 4E PASS Enter phân trang, Enter/Esc dialog và focus trả về sau 500 ms tại 360/768/1280; kiểm tức thời FAIL. Chưa đo contrast bổ sung hay toàn bộ hành trình Tab. |
