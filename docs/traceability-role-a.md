@@ -3,7 +3,7 @@
 Phạm vi: các yêu cầu thuộc Role A (Auth, Cinema, RBAC, Shared UI, kiến trúc frontend) theo Issue #123 (S-07). Role A tiếp quản tổng hợp toàn #123; nguồn chính là register D13, tài liệu này giữ chi tiết các dòng RA.
 
 ## Nguồn và giới hạn
-- Nguồn yêu cầu: **đề bài = tab "01 - Requirement & Use case" mục 1 đến 4** trong [Google Docs Cinema_Booking_Project_Website](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing) (tổng quan, 5 vai trò, UC-01 đến UC-12, 5 luồng demo; nhóm xác nhận đây là đề bài). Các mục 5 đến 9 của tab đó, [requirements.md](requirements.md) và tab "PHÂN CHIA ROLE" của tài liệu `[WEB APP DEV] CINEMA TICKET BOOKING SYSTEM` là bản diễn giải và phân công của nhóm, dùng để chi tiết hóa (mục cột "Mục" trỏ tới `requirements.md`).
+- Nguồn đối chiếu trong repo: [requirements.md](requirements.md) mục 1–4 mô tả phạm vi, năm vai trò, yêu cầu chức năng và năm luồng demo; tài liệu này là bản diễn giải của nhóm, chưa xác minh tương đương nguyên văn đề bài hoặc danh sách UC-01 đến UC-12. Phân công xem [roles.md](roles.md); cột "Mục" trỏ tới `requirements.md`.
 - ID dùng `RA-xx` (Role A). Cột "Mục" trỏ tới `requirements.md`.
 - Mức Mandatory trong các bảng chỉ yêu cầu gốc hoặc hạng mục triển khai/hỗ trợ yêu cầu bắt buộc, không khẳng định từng thiết kế phụ là nguyên văn đề bài. Xem [requirements.md](requirements.md) mục 3–8; các mở rộng tùy chọn ở mục 5 không nằm trong RA. Owner theo [roles.md](roles.md), Role D tiếp quản phần Booking/Payment còn lại của C.
 - QA #185 chạy trên `1a89522`, không phải HEAD PR hiện tại. Các kết quả job dưới đây theo bàn giao/review của Role D; trang job công khai yêu cầu đăng nhập để xem log, chưa tự đọc raw log.
@@ -66,7 +66,7 @@ Bảng này là chỉ mục nối từng RA với hàng trong [register D13](d13
 | `RA-44` | 2.3 (Nodemailer) | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-44 |
 | `RA-45` | 4.1 (seed/demo) | A | Mandatory | Xem evidence dòng RA; SHA/runtime HEAD chưa xác minh | Xem việc còn lại ở dòng RA-45 |
 
-Đối chiếu tài liệu hiện có: [kiến trúc](architecture.md), [ERD và dữ liệu](database.md), [hợp đồng API](api-contract.md), [OpenAPI](openapi.yaml), [ADR](decisions.md), [stack D13](d13-stack-inventory.md), [frontend](frontend-architecture.md) và [README](../README.md). Đây là các nguồn để đối chiếu nhất quán toàn hệ thống; chưa xác minh xong toàn bộ liên kết, deployment/Swagger và sign-off. Google Docs 13 tab, PDF/video và xác nhận nhóm: chưa xác minh – owner cả nhóm #48; public HTTPS: chưa xác minh – owner D. Giữ #123 mở đến nghiệm thu toàn bộ mandatory; không dùng Closes #123 từ evidence Role A riêng.
+Đối chiếu tài liệu hiện có: [kiến trúc](architecture.md), [ERD và dữ liệu](database.md), [hợp đồng API](api-contract.md), [OpenAPI](openapi.yaml), [ADR](decisions.md), [stack D13](d13-stack-inventory.md), [frontend](frontend-architecture.md) và [README](../README.md). Đây là các nguồn để đối chiếu nhất quán toàn hệ thống; chưa xác minh xong toàn bộ liên kết, deployment/Swagger và sign-off. PDF/video và xác nhận nhóm: chưa xác minh – owner cả nhóm #48; public HTTPS: chưa xác minh – owner D. Giữ #123 mở đến nghiệm thu toàn bộ mandatory; không dùng Closes #123 từ evidence Role A riêng.
 
 ## 0. Đối chiếu Use Case và Flow của đề bài (tab 01, mục 2 đến 4) với phần Role A
 
@@ -187,4 +187,4 @@ Bảng này là chỉ mục nối từng RA với hàng trong [register D13](d13
 
 - [S-03 PR #182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182) đã merge tại `75518ad`; [evidence Role A](evidence/S-03/role-a/README.md) đã có trên nhánh. Trạng thái merge không thay thế nghiệm thu các giới hạn còn lại ở RA-22.
 - Phần Role A cho [S-04 PR #184](https://github.com/trnt-pyu/Cinema-Booking-System/pull/184), [S-05 PR #183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183) và [S-06 PR #181](https://github.com/trnt-pyu/Cinema-Booking-System/pull/181): chưa merge theo bàn giao; không coi là evidence đã có trên nhánh.
-- PDF, video và xác nhận cả nhóm: chưa có/chưa xác minh – owner cả nhóm (S-06 #48). Các tab Google Docs: chưa xác minh – owner tương ứng. Cloud HTTPS và Secure cookie: chưa xác minh – owner Role D.
+- PDF, video và xác nhận cả nhóm: chưa có/chưa xác minh – owner cả nhóm (S-06 #48). Cloud HTTPS và Secure cookie: chưa xác minh – owner Role D.
