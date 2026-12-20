@@ -26,3 +26,8 @@ Mặc định prefix `/api/v1` (cấu hình qua `VITE_API_BASE_URL`). `AuthPages
 Test trong feature: `auth.api.test.js`, `auth.ui.test.jsx`, `auth.session.test.jsx`, `auth.cookie-session.test.jsx`, `auth.restore.test.jsx`, `auth.schema-parity.test.js`, `ProfilePage.test.jsx`. `frontend/src/app/router.integration.test.jsx` kiểm tra router tích hợp.
 
 Khôi phục phụ thuộc user ID hợp lệ trong sessionStorage và refresh phía máy chủ. Guard ở client không thay thế kiểm tra quyền phía server. Kết quả test của lần rà này nằm trong `docs/evidence/S-06/role-a/frontend-tests.txt`.
+
+## Phụ thuộc chéo với admin
+
+- `frontend/src/features/auth/AuthPages.jsx:9` import `profileSchema` từ `../admin/user.schemas.js` cho form profile (`:345`).
+- `frontend/src/features/auth/AuthProvider.jsx:3` import `setAdminAccessToken` từ `../admin/admin.api.js` để đồng bộ token cho client admin (`:54`, `:61`).

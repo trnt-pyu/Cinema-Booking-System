@@ -76,5 +76,59 @@ Nguồn: `git log HEAD --format='%h%x09%an%x09%ae%x09%s'` tại `3ba43d4cfc82eae
 | A-16 | `b517943` | [A-16] User security, shared validation and compliance audits (#158) (#167) |
 | A-16 | `ee48d33` | [A-16] Void the email verification code after 5 wrong attempts (#140) (#163) |
 
-**Giới hạn của bộ lọc (kiểm tra 2026-12-18):** tới `3ba43d4`, `git log` có 107 commit của tác giả `Than` hoặc `thandan1241`; bảng trên có 71 dòng, nên **36 commit không có khóa A-xx trong subject không được liệt kê** (ví dụ thiết kế hệ thống chung, các commit S-03, S-05, S-07, `feat(auth)` và `fix(auth)` không mang khóa). Với tab 11 cần tổng hợp thêm theo PR đã merge trên GitHub, không chỉ theo commit. Bảng này không thay thế tổng hợp đó.
+## 36 commit còn lại tới `3ba43d4`
 
+Đối chiếu cùng bộ lọc tác giả và tập commit như bảng trên. Phân loại chỉ theo subject trong Git; số `#` được giữ nguyên, không tự kết luận đó là issue hay PR khi subject không nói rõ. Merge commit được liệt kê như commit, không quy toàn bộ thay đổi được merge cho tác giả merge.
+
+| Commit | Tác giả Git | Subject |
+| --- | --- | --- |
+| `dd2d610` | Than | test(account): prove the cancel in-flight guard sends one request (#117) |
+| `4caccdd` | Than | feat(account): Customer cancellation action on booking detail (#117) |
+| `e363473` | thandan1241 | fix(auth): run scrypt for unknown emails on login (#139) (#162) |
+| `b59fffb` | thandan1241 | [S-07] Role A requirements traceability matrix and coverage evidence (#128) |
+| `134c8a7` | thandan1241 | test(S-05): Role A object-level authorization (IDOR) integration test (#113) |
+| `caad5d1` | thandan1241 | test(S-03): Role A core-module integration flow and evidence (#112) |
+| `f174514` | Than | fix(auth): require strict Bearer header and add Admin User IDOR tests |
+| `dcf05ac` | Than | test(auth): add CORS, secret leakage, injection and XSS security tests |
+| `4a3088c` | Than | fix(ui): wrap dashboard header so the cinema selector fits at 360px |
+| `571969e` | Than | fix(auth): bound email and password length on auth input |
+| `ba1fcf8` | Than | fix(auth): fail closed when authorization data is unavailable |
+| `99cd1f1` | Than | fix(dialog): address shared dialog review feedback |
+| `d071af8` | Than | merge(role-a): integrate main and isolate rollback test |
+| `a94f15d` | Than | merge(frontend): integrate B-08 routes and shared dialog |
+| `f9d35ad` | thandan1241 | Merge pull request #89 from trnt-pyu/fix/issue-73-refresh-cookie |
+| `a6b9478` | Than | test(auth): simplify rollback assertions |
+| `a84cf34` | Than | fix(role-a): address dialog and registration review |
+| `aed6057` | Than | test(D-07): send trusted origin for staff login |
+| `3f58172` | Than | feat: secure refresh sessions with httponly cookies |
+| `06c4d6a` | Than | test: cover dialog focus with hidden controls |
+| `43a184b` | Than | Merge remote-tracking branch 'origin/main' into fix/auth-dialog-75-76 |
+| `426437b` | Than | fix: address SMTP and dialog review feedback |
+| `55b5fe2` | Than | fix: clean up expired auth sessions and mount ticket provider |
+| `9a3f341` | Than | fix: address auth and cinema review feedback |
+| `bcf1223` | Than | test(auth): keep logout compatible with replay detection |
+| `809a950` | Than | feat(role-a): add auth and cinema administration UI |
+| `96caab9` | Than | fix(ui): manage dialog focus and accessible name |
+| `9969e5a` | Than | fix(auth): connect verification email sender |
+| `c3c36a7` | Than | fix(auth): require expiry and serialize refresh reuse |
+| `5ff8799` | Than | docs(ui): add responsive showcase evidence |
+| `8e1425b` | Than | feat(ui): add shared design system components and showcase |
+| `46efd18` | Than | fix(auth): harden verification delivery and code storage |
+| `eb12636` | Than | fix(auth): resolve review contract gaps |
+| `5bb35d2` | Than | fix(auth): reject unknown logout sessions |
+| `9fa4fcc` | Than | feat(auth): implement authentication session APIs |
+| `17e17f3` | Than | fix(auth): align migration and API contract |
+
+## Commit cùng bộ lọc sau `3ba43d4` tới HEAD `11a60bd`
+
+`git log 3ba43d4..HEAD` có 5 commit của cùng bộ lọc; tổng reachable tới HEAD là 112 commit theo bộ lọc này. Đây là phạm vi commit, không phải số PR.
+
+| Commit | Tác giả Git | Subject |
+| --- | --- | --- |
+| `11a60bd` | Than | docs(S-06): correct line citations, note remaining Role A items and the A-xx filter limit (Role B review) |
+| `f538d3d` | Than | docs(S-06): final deliverables checklist for #48 with owners and honest status (Role D review) |
+| `b94cbed` | Than | Merge remote-tracking branch 'origin/main' into docs/S-06-role-a-docs |
+| `6a4db7a` | Than | docs(S-06): sync frontend architecture doc with the audited differences on 3ba43d4 |
+| `eb7e37f` | Than | docs(S-06): Role A feature READMEs, architecture check, contribution summary |
+
+Metadata tác giả và subject không chứng minh danh tính GitHub hay toàn bộ đóng góp cá nhân. Chưa xác minh danh sách PR đầy đủ, phần đóng góp các thành viên khác và xác nhận nhóm cho tab 11; owner từng thành viên/cả nhóm cần đối chiếu. Các thay đổi chưa commit trong worktree không nằm trong thống kê.

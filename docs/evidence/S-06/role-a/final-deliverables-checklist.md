@@ -1,23 +1,21 @@
-# Danh sách đầu ra #48 (S-06): phần Role A và liên kết (2026-12-18)
+# Đối chiếu đầu ra #48 (S-06)
 
-Bổ sung theo review Role D. Đây là danh sách đối chiếu, **không phải nghiệm thu**: #48 vẫn mở, và nhiều đầu ra (PDF, video, URL cloud) thuộc cả nhóm. Mình không tự công nhận mục chưa có. Cột trạng thái chỉ ghi những gì mình đã kiểm tra trong cây mã này (`main` `8d57521` cộng nhánh này).
+Phạm vi: kiểm tra tĩnh worktree tại HEAD `11a60bd`, cộng các thay đổi tài liệu chưa commit. Trạng thái mô tả artifact và phạm vi chứng cứ, không phải nhóm nghiệm thu #48. Owner liên vai trò dựa trên issue #48 và #117; các nhiệm vụ chung cần cả nhóm xác nhận.
 
-| Đầu ra / việc của #48 | Owner | Trạng thái (Role A) | Bằng chứng hoặc ghi chú |
+| Đầu việc | Owner | Artifact / bằng chứng | Trạng thái |
 | --- | --- | --- | --- |
-| README feature frontend (Auth, Account, Tickets) | A | Có | `frontend/src/features/{auth,account,tickets}/README.md` |
-| README các module backend, service | nhóm | Có file; Role A chưa rà nội dung từng file | `backend/src/modules/*/README.md`, `docs/services/*/README.md` |
-| README gốc: cài đặt, ENV, `docker compose up`, tài khoản demo | nhóm | Chưa rà | cần kiểm tra bởi owner D13/B12; tài khoản demo phải qua kênh an toàn, không commit |
-| Tài liệu kiến trúc frontend (route, provider, state) | A | Đã thêm ghi chú cập nhật, chưa viết lại toàn bộ | `docs/frontend-architecture.md` (ghi chú đầu tài liệu) và [frontend-architecture-check.md](frontend-architecture-check.md); các mục khác (số dòng, mục 7) vẫn là ảnh chụp cũ |
-| Tóm tắt đóng góp Role A | A | Một phần | [contribution-summary.md](contribution-summary.md): chỉ gồm commit có khóa A-xx trong subject, **chưa đủ** lịch sử PR; tab 11 cần tổng hợp theo PR trên GitHub |
-| Bảo mật, coverage, hiệu năng (phần Role A) | A | Có, chờ review | PR #183 (S-05), PR #182 (S-03), PR #184 (S-04) |
-| Báo cáo PDF từ Google Docs (tab 00 đến 12) | cả nhóm | Chưa có | |
-| Video demo ≤ 15 phút, 5 luồng | cả nhóm | Chưa có | D10 có E2E 5 luồng trên Compose (post-merge run 49825951125), nhưng không phải video |
-| URL public SPA, Swagger UI, 3 service, health | D | Chưa xác minh | CI hậu merge không chứng minh bản triển khai cloud |
-| Docker Compose và database được nghiệm thu | D | Liên kết | job compose và restricted-compose trong CI và D13 |
-| Hình giao diện desktop và mobile | cả nhóm | Một phần | ảnh responsive A-09, A-11 (nhánh #179), B-11 |
-| Quyền repository cho giảng viên, lịch sử PR của mọi thành viên | D (chủ repo) | Chưa xác minh | |
-| Không commit secrets | cả nhóm | Role A quét log mình thêm vào, không thấy; chưa quét toàn repo | |
-| Bài học kinh nghiệm, tab 11 và 12, kịch bản video | cả nhóm | Chưa có | |
-| Xác nhận hoàn thành của cả nhóm | cả nhóm | Chưa | |
-
-**Việc tiếp theo, ngoài khả năng Role A:** các mục "Chưa có" và "Chưa xác minh" cần đúng owner; mình sẽ không tạo thay hay đánh dấu hoàn thành.
+| Kiến trúc frontend: route, provider, state, luồng | A | [Kiến trúc](../../../frontend-architecture.md), [đối chiếu](frontend-architecture-check.md) | Đã cập nhật theo code; chưa nghiệm thu runtime. |
+| README auth, account, tickets, cinema | A | [auth](../../../../frontend/src/features/auth/README.md), [account](../../../../frontend/src/features/account/README.md), [tickets](../../../../frontend/src/features/tickets/README.md), [cinema](../../../../frontend/src/features/cinema/README.md) | Có trong worktree; test cinema chưa chạy lần này. |
+| Contribution của Role A | A | [Danh sách commit](contribution-summary.md) | Liệt kê 107 commit tới `3ba43d4` và 5 commit tiếp theo tới `11a60bd`; mapping toàn bộ PR, xác nhận cá nhân và các thành viên khác chưa xác minh – owner từng thành viên/cả nhóm. |
+| Account và session recovery A-11 | A; API ownership C; E2E D | [account](../../A-11/account/README.md), [session recovery](../../A-11/session-recovery/README.md) có trên main `8d57521`; phần cancellation và evidence của [PR #179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179) | Repo có evidence account/session lịch sử; nội dung và trạng thái PR #179 chưa xác minh trực tiếp, không suy ra final acceptance. |
+| Tổng hợp S-03/S-04/S-05 của A | A, phối hợp B/C/D | [PR #182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182), [PR #184](https://github.com/trnt-pyu/Cinema-Booking-System/pull/184), [PR #183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183) | Link PR được cung cấp; artifact và trạng thái review chưa xác minh trực tiếp. |
+| 5 luồng E2E D10 | D | [Run 49825951125](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125/job/153520811229), thông tin do người giao việc cung cấp: SHA main `8d57521`, 16 test, 5 luồng | Chưa đọc job trực tiếp; không phải bằng chứng video hoặc cloud, không phải HEAD PR `11a60bd`. |
+| QA B11 và Lighthouse desktop | B | [B-11 trong repo](../../B-11/README.md), [run 49825949988](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949988/job/153520808258) | Repo có báo cáo lịch sử; thông tin run do người giao việc cung cấp: 93/93, Lighthouse performance 100 trên `8d57521`; job chưa xác minh trực tiếp. Không suy ra toàn bộ accessibility/coverage đạt. |
+| OpenAPI / tooling D13 | D | [run 49825949974](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825949974/job/153520807934) | `docs/evidence/D-13/` chưa có trong nhánh; thông tin người giao việc cung cấp: 77 operations trên `8d57521`; job chưa xác minh trực tiếp, không suy ra mọi yêu cầu API đã nghiệm thu. |
+| Responsive, security, coverage và performance final | A/B/C/D theo phạm vi | [B-11 screenshots](../../B-11/screenshots/), [A-11 account](../../A-11/account/README.md), [PR #183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183) | Có một phần evidence lịch sử; mức đáp ứng toàn bộ tiêu chí trên release chưa xác minh – owner A/B/C/D. |
+| README gốc, Docker Compose và database | D/cả nhóm | [README gốc](../../../../README.md) | File có; hướng dẫn và nghiệm thu runtime cuối chưa xác minh – owner D. |
+| PDF báo cáo, sơ đồ, ERD, ảnh, khó khăn | Cả nhóm | #48 yêu cầu PDF và tab 00–12 | Chưa có/chưa xác minh – owner cả nhóm. |
+| Tab 00–12 Google Docs, đặc biệt tab 11 và 12 | Cả nhóm | [Contribution Role A](contribution-summary.md) là nguồn đầu vào | Chưa xác minh tab và quyền truy cập – owner cả nhóm. |
+| Kịch bản/video ≤15 phút, đủ 5 luồng | Cả nhóm / D phối hợp | [D10 CI được cung cấp](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125/job/153520811229) | Chưa có/chưa xác minh kịch bản, video và thời lượng – owner cả nhóm; CI không thay thế video. |
+| Cloud SPA, Swagger, 3 services, health, dữ liệu và tài khoản demo | D; dataset B | [B-12 evidence](../../B-12/README.md) | Chưa xác minh triển khai cuối, URL, quyền truy cập và tài khoản – owner D/B; credentials dùng kênh an toàn. |
+| Quyền repo giảng viên, lịch sử PR, secret, sign-off | D/cả nhóm | [README gốc](../../../../README.md), [contribution Role A](contribution-summary.md) | Chưa xác minh quyền, lịch sử mọi thành viên, toàn repo hay nhóm phê duyệt – owner D/cả nhóm. |
