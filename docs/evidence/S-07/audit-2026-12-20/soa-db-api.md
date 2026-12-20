@@ -33,12 +33,12 @@ Chưa xác nhận defect code từ kiểm tra tĩnh có giới hạn này. Nhữ
 | booking_items | `backend/db/migrations/20261111000300_booking.cjs`:40 | dòng 32, 33, 189, 269, 322, 374, 507 | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
 | booking_seats | `backend/db/migrations/20261111000300_booking.cjs`:20 | dòng 30, 31, 40, 171, 269, 286, 320, 507… | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
 | bookings | `backend/db/migrations/20261111000300_booking.cjs`:10 | dòng 27, 28, 29, 30, 33, 35, 36, 38… | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
-| catalog_installations | `backend/db/migrations/20261215000100_s08_catalog_installation.cjs`:5 | không thấy tên | Thiếu tên trong database.md; bổ sung hoặc giải thích — A/D #123 |
+| catalog_installations | `backend/db/migrations/20261215000100_s08_catalog_installation.cjs`:5 | `docs/database.md:264-265` | Đã sửa trong PR này; chi tiết theo migration, chưa kiểm runtime |
 | cinemas | `backend/db/migrations/20261111000100_auth_cinema.cjs`:10 | dòng 16, 17, 86, 267, 303, 418 | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
 | email_verification_tokens | `backend/db/migrations/20261117000100_auth_sessions_verification_assignments.cjs`:2 | dòng 14, 68, 267, 308 | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
 | internal_event_receipts | `backend/db/migrations/20261128000100_d09_internal_event_receipts.cjs`:2 | dòng 287 | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
 | movies | `backend/db/migrations/20261111000200_movie_showtime.cjs`:2 | dòng 3, 21, 107, 268, 313 | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
-| password_reset_tokens | `backend/db/migrations/20261206000100_a09_password_reset_tokens.cjs`:2 | không thấy tên | Thiếu tên trong database.md; bổ sung hoặc giải thích — A/D #123 |
+| password_reset_tokens | `backend/db/migrations/20261206000100_a09_password_reset_tokens.cjs`:2 | `docs/database.md:264-265` | Đã sửa trong PR này; chi tiết theo migration, chưa kiểm runtime |
 | payment_cancellation_reservations | `backend/db/migrations/20261210000300_c10_payment_reservation_foundation.cjs`:44 | dòng 281 | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
 | payment_confirmation_outbox | `backend/db/migrations/20261130000100_c06_payment_recovery.cjs`:2 | dòng 281 | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
 | payment_internal_event_receipts | `backend/db/migrations/20261210000400_c10_payment_event_receipts.cjs`:2 | dòng 281, 358 | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
@@ -57,9 +57,9 @@ Chưa xác nhận defect code từ kiểm tra tĩnh có giới hạn này. Nhữ
 | ticket_lookup_rate_limits | `backend/db/migrations/20261120000100_ticket_lookup_challenges.cjs`:15 | dòng 240, 270, 331 | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
 | tickets | `backend/db/migrations/20261111000400_ticket.cjs`:3 | dòng 39, 40, 41, 210, 270, 326, 362, 454… | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
 | users | `backend/db/migrations/20261111000100_auth_cinema.cjs`:2 | dòng 3, 13, 14, 15, 27, 42, 44, 267… | Có tên; chưa chứng nhận đầy đủ cột/FK/index |
-| notification_receipts | `deploy/notification/init.sql`:2 | Không thấy tên | Đối chiếu schema Notification và mô tả ownership — D #123. |
+| notification_receipts | `deploy/notification/init.sql`:2 | `docs/database.md:266,306` | Đã sửa trong PR này theo SQL; chưa kiểm runtime. |
 
-ERD `docs/database.md:38-39,195-198,244-247` vẫn vẽ Payment → cancellation intent như FK, trong khi `backend/db/migrations/20261210000500_c10_payment_logical_reference.cjs:1-5` bỏ FK và `docs/database.md:279-292` mô tả logical reference: **Deviation tài liệu**, A/D sửa ERD và mô tả, không đổi migration. FK `payments.booking_id` được tạo tại `backend/db/migrations/20261111000300_booking.cjs:27-29`; ownership cross-service và trạng thái DB release cần kiểm riêng.
+ERD đã sửa trong PR này: `docs/database.md:246-249,258` ghi `payment_id` là tham chiếu logic; migration `backend/db/migrations/20261210000500_c10_payment_logical_reference.cjs:1-5` bỏ FK. FK `payments.booking_id` khai báo tại `backend/db/migrations/20261111000300_booking.cjs:27-29`; trạng thái DB runtime chưa xác minh.
 
 ### Chỉ mục chứng cứ FK/index từ tất cả migration
 
@@ -92,4 +92,4 @@ Các dòng được liệt kê theo đúng source `exports.up`; `references` nhi
 
 Chưa xác minh cụ thể: parity toàn bộ cột/kiểu/default, constraint và index sau mọi `up`, đặc biệt SQL động; trạng thái DB thật, rollback/seed và EXPLAIN trên release. Dẫn [PR #183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183) SHA `6d835d3` theo review, artifact chưa tự đọc; owner B/D.
 
-**Deviation danh sách index:** mười tên `movies_status_created_at_idx`, `showtimes_movie_status_starts_at_idx`, `showtimes_status_starts_at_idx`, `bookings_showtime_status_idx`, `tickets_booking_id_idx` (migration B11 dòng 6–17), `bookings_user_created_at_idx`, `bookings_status_created_at_idx`, `bookings_reference_code_lower_idx` (migration C08 dòng 2–8), `internal_event_receipts_received_at_idx` (migration D09 dòng 1–3) và `ticket_lookup_challenges_cancellation_intent_id_index` (migration C10 guest challenge dòng 3) không xuất hiện theo tên trong `docs/database.md`; cần bổ sung danh mục hoặc nêu ánh xạ biểu thức — A/B #123. Không suy ra index thiếu trong DB runtime. Các đường dẫn migration và dòng chính xác nằm trong chỉ mục phía trên.
+**Đã sửa trong PR này:** `docs/database.md:308-324` ánh xạ mười index sau: mười tên `movies_status_created_at_idx`, `showtimes_movie_status_starts_at_idx`, `showtimes_status_starts_at_idx`, `bookings_showtime_status_idx`, `tickets_booking_id_idx` (migration B11 dòng 6–17), `bookings_user_created_at_idx`, `bookings_status_created_at_idx`, `bookings_reference_code_lower_idx` (migration C08 dòng 2–8), `internal_event_receipts_received_at_idx` (migration D09 dòng 1–3) và `ticket_lookup_challenges_cancellation_intent_id_index` (migration C10 guest challenge dòng 3) đã có tên và ánh xạ trong database.md. Không suy ra index thiếu trong DB runtime. Các đường dẫn migration và dòng chính xác nằm trong chỉ mục phía trên.

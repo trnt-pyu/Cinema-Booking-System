@@ -40,17 +40,17 @@ Phần này giữ kết quả lượt trước; xem kiểm kê mở rộng bên 
 |---|---:|---:|---:|---|---|
 | auth | 7 | 4 | 26 | auth/auth.routes.js:42-46,74-75 | Khớp 7 route liệt kê; đối chiếu đầy đủ contract và test trên release — #123. |
 | booking | 10 | 4 | 14 | booking/booking.routes.js:30-75; payment-confirmation.routes.js:15-25 | 10 khai báo, xem 2 callback nội bộ; products thuộc booking router; đối chiếu đầy đủ contract và test trên release — #123. |
-| cinema | 13 | 3 | 3 | cinema/cinema.routes.js:20-33 | README nhóm method, không liệt kê đầy đủ từng path admin; đối chiếu đầy đủ contract và test trên release — #123. |
+| cinema | 13 | 3 | 3 | cinema/cinema.routes.js:20-33 | Đã sửa trong PR này tại `backend/src/modules/cinema/README.md:5`; đối chiếu đầy đủ contract và test trên release — #123. |
 | movie | 6 | 1 | 2 | movie/movie.routes.js:15-23 | Khớp 6 method/path; đối chiếu đầy đủ contract và test trên release — #123. |
-| showtime | 9 | 2 | 2 | showtime/showtime.routes.js:18-33 | Thiếu GET /admin/showtimes trong README; đối chiếu đầy đủ contract và test trên release — #123. |
+| showtime | 9 | 2 | 2 | showtime/showtime.routes.js:18-33 | Đã sửa trong PR này tại `backend/src/modules/showtime/README.md:5-7`; đối chiếu đầy đủ contract và test trên release — #123. |
 | ticket | 6 | 4 | 11 | ticket/ticket.routes.js:46-55 | Khớp 6 route; đối chiếu đầy đủ contract và test trên release — #123. |
 | payment | 6 | 3 | 10 | payment/payment.routes.js:20-26; payment.cancellation.routes.js:34-38; payment.history.routes.js:17; payment.refund.routes.js:9 | 6 operation: loop cancellation có 2; README nhóm state receipts; đối chiếu đầy đủ contract và test trên release — #123. |
 | notification | 5 | 1 | 1 | notification/notification-contract.js; backend/src/notification-app.js:57-58 | 5 contract POST; health/readiness ngoài module; đối chiếu đầy đủ contract và test trên release — #123. |
-| user | 7 | 3 | 2 | user/user.routes.js:25,54; admin-user.routes.js:27-70 | Thiếu PATCH /users/me trong README; đối chiếu đầy đủ contract và test trên release — #123. |
+| user | 7 | 3 | 2 | user/user.routes.js:25,54; admin-user.routes.js:27-70 | Đã sửa trong PR này tại `backend/src/modules/user/README.md:5-7`; đối chiếu đầy đủ contract và test trên release — #123. |
 | product | 4 | 1 | 2 | product/product.routes.js:14-17 | 4 admin route; GET /products thuộc booking; đối chiếu đầy đủ contract và test trên release — #123. |
 | report | 2 | 7 | 1 | report/report.routes.js:12-13 | 2 route; bảng đọc liên module; đối chiếu đầy đủ contract và test trên release — #123. |
 | share | 1 | 0 | 2 | share/share.routes.js:22 | 1 HTML SSR, không phải REST JSON; đối chiếu đầy đủ contract và test trên release — #123. |
 
-Các số test này có phạm vi tên file hẹp: notification còn D09/D11 và integration, user còn admin-user; report/share đọc dữ liệu module khác. Các test tồn tại không chứng minh đã chạy. Service README Core/Payment/Notification: `docs/services/core/README.md:1-9`, `docs/services/payment/README.md:1-9`, `docs/services/notification/README.md:1-9`; health, readiness và quyền DB thực tế chưa kiểm. README user/showtime cần bổ sung hai endpoint thiếu — A/B #123. Với booking/cinema/payment, mở rộng path và boundary còn thiếu sau đối chiếu contract — A/C-nhiệm vụ do A tiếp quản #123.
+Các số test này có phạm vi tên file hẹp: notification còn D09/D11 và integration, user còn admin-user; report/share đọc dữ liệu module khác. Các test tồn tại không chứng minh đã chạy. Service README Core/Payment/Notification: `docs/services/core/README.md:1-9`, `docs/services/payment/README.md:1-9`, `docs/services/notification/README.md:1-9`; health, readiness và quyền DB thực tế chưa kiểm. Đã sửa trong PR này: user/showtime/cinema như bảng; `backend/src/modules/booking/README.md:5` làm rõ prefix callback, `backend/src/modules/payment/README.md:5-7` dẫn OpenAPI và boundary. Router và test file được liệt kê trong bảng; không chứng nhận kết quả chạy hay parity toàn bộ DTO/status.
 
 ADR-001–015 tại `docs/decisions.md:27-41` là quyết định nền; ADR-016/017 ở dòng 42–43 và phần lịch sử dòng 47–191 cần đọc cùng cập nhật dòng 309–319. Chưa xác minh độc lập từng ADR-001–015 trên runtime, các giới hạn còn lại: role/service DB grants, Origin, rollout Payment và hành vi deployment — D #123/#161. Không chuyển trạng thái lịch sử thành sign-off mới.
