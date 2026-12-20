@@ -1,0 +1,5 @@
+Date: 2026-12-20 (Asia/Ho_Chi_Minh)
+Application source: dcd6473bed043b3d67faa3ad50dc298b3a4c7148
+Commands: node e2e/capture.mjs; node e2e/buy.mjs; node e2e/guest-success.mjs; node e2e/cancel.mjs (temporary source copy).
+Exit: each process 0. Cancellation script caught a TimeoutError while waiting for the refund success message; process exit 0 does not mean cancellation passed. See cancel-results.json.
+Cleanup: own Node services stopped, two cbs-a-r8b containers and named volume removed; temporary copy removal rejected by automatic approval review.
