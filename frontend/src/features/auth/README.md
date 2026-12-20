@@ -30,4 +30,4 @@ Khôi phục phụ thuộc user ID hợp lệ trong sessionStorage và refresh p
 ## Phụ thuộc chéo với admin
 
 - `frontend/src/features/auth/AuthPages.jsx:9` import `profileSchema` từ `../admin/user.schemas.js` cho form profile (`:345`).
-- `frontend/src/features/auth/AuthProvider.jsx:3` import `setAdminAccessToken` từ `../admin/admin.api.js` để đồng bộ token cho client admin (`:54`, `:61`).
+- `frontend/src/features/auth/AuthProvider.jsx:3` import `setAdminAccessToken` từ `../admin/admin.api.js` để đồng bộ token cho client admin (`:54`, `:61`, `:80`, `:97`, `:117`, `:123`).

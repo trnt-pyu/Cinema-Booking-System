@@ -9,7 +9,7 @@
 
 ## Query, API và phụ thuộc
 
-`cinema-list.query.js:7` phân tích `q`/`page`, `:15` tạo query, `:23` tạo loader; stale time 30 giây (`:5`). Trang dùng `useQuery` (`CinemaListPage.jsx:16`), trang quản trị dùng `useQuery`, `useMutation`, `useQueryClient`, `useForm` (`AdminCinemaPages.jsx:1`–`:5`). `cinema.keys.js:2`–`:23` tách key public/admin và invalidation; `cinema.schemas.js:1` dùng schema chia sẻ trong `shared/validation/cinema.js`.
+`cinema-list.query.js:7` phân tích `q`/`page`, `:15` tạo query, `:23` tạo loader; stale time 30 giây (`:5`). Trang dùng `useQuery` (`CinemaListPage.jsx:16`), trang quản trị dùng `useQuery`, `useMutation`, `useQueryClient`, `useForm` (`AdminCinemaPages.jsx:1`–`:5`). `cinema.keys.js:2`–`:23` tách key public/admin và invalidation; `cinema.schemas.js:2` dùng schema chia sẻ trong `shared/validation/cinema.js`.
 
 `cinema.api.js:1` dùng `request` của auth; `:7`–`:19` khai báo danh sách/tạo/sửa/xóa rạp, danh sách/tạo/sửa/xóa phòng và đọc/cập nhật ghế. Các mutation quản trị dùng token. Trang còn dùng AuthProvider và shared UI (`AdminCinemaPages.jsx:6`–`:18`).
 
