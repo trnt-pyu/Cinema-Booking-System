@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ vi.mock('./AuthProvider.jsx', () => ({
 vi.mock('./auth.api.js', () => ({ request: vi.fn(), authRequest: vi.fn() }));
 
 describe('CineNova profile', () => {
+  afterEach(cleanup);
   it('validates contact data and sends no privileged attributes', async () => {
     const user = userEvent.setup();
     let profile = { id: 'a', role: 'customer', email: 'qa@example.invalid', emailVerified: true };
@@ -35,5 +36,14 @@ describe('CineNova profile', () => {
     await waitFor(() => expect(updateContact).toHaveBeenCalledWith(expect.objectContaining({ fullName: 'Hà An' })));
     expect(request).toHaveBeenCalledWith('/users/me', { method: 'PATCH', token: 'session', body: { fullName: 'Hà An', phone: '0900000000' } });
     expect(await screen.findByText('Đã cập nhật hồ sơ.')).toBeTruthy();
+  });
+  it('keeps the profile links at least 24px high (WCAG 2.5.8 target size)', async () => {
+    request.mockResolvedValue({ id: 'a', role: 'customer', email: 'qa@example.invalid', emailVerified: true });
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><ProfilePage /></MemoryRouter></QueryClientProvider>);
+    // jsdom has no layout, so check the classes that set the target height.
+    for (const name of ['Lịch sử đặt vé', 'Đổi mật khẩu qua email']) {
+      const link = await screen.findByRole('link', { name });
+      for (const className of ['inline-flex', 'items-center', 'min-h-6']) expect(link.classList.contains(className)).toBe(true);
+    }
   });
 });
