@@ -173,7 +173,7 @@ export function AuthForm({ mode }) {
       {mode === "verify" && (
         <p className="mt-4 text-sm text-slate-600">
           Không xác thực được? Khách hàng hãy{" "}
-          <Link className="text-blue-700 underline" to="/register">
+          <Link className="text-blue-700 underline inline-flex min-h-6 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700" to="/register">
             đăng ký lại
           </Link>{" "}
           để nhận mã mới. Tài khoản Staff, Manager, Admin liên hệ Admin để được hỗ trợ.
@@ -183,22 +183,22 @@ export function AuthForm({ mode }) {
         {mode === "login" ? (
           <>
             Chưa có tài khoản?{" "}
-            <Link className="text-blue-700 underline" to="/register">
+            <Link className="text-blue-700 underline inline-flex min-h-6 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700" to="/register">
               Đăng ký
             </Link>{" "}
             ·{" "}
-            <Link className="text-blue-700 underline" to="/verify-email">
+            <Link className="text-blue-700 underline inline-flex min-h-6 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700" to="/verify-email">
               Xác thực email
             </Link>{" "}
             ·{" "}
-            <Link className="text-blue-700 underline" to="/forgot-password">
+            <Link className="text-blue-700 underline inline-flex min-h-6 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700" to="/forgot-password">
               Quên mật khẩu?
             </Link>
           </>
         ) : (
           <>
             Đã có tài khoản?{" "}
-            <Link className="text-blue-700 underline" to="/login">
+            <Link className="text-blue-700 underline inline-flex min-h-6 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700" to="/login">
               Đăng nhập
             </Link>
           </>
@@ -248,7 +248,7 @@ export function ForgotPasswordPage() {
         </form>
       )}
       <p className="mt-5 text-sm text-slate-600">
-        <Link className="text-blue-700 underline" to="/login">
+        <Link className="text-blue-700 underline inline-flex min-h-6 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700" to="/login">
           Quay lại đăng nhập
         </Link>
       </p>
@@ -348,7 +348,7 @@ export function ProfilePage() {
   return (
     <Shell title="Hồ sơ tài khoản">
       {user?.role === "customer" && (
-        <Link to="/account/bookings" className="mb-4 inline-block text-sm font-medium text-blue-700 underline">
+        <Link to="/account/bookings" className="mb-4 text-sm font-medium text-blue-700 underline inline-flex min-h-6 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
           Lịch sử đặt vé
         </Link>
       )}
@@ -393,7 +393,7 @@ export function ProfilePage() {
               }}>Chỉnh sửa hồ sơ</Button>
             </div>
           )}
-          <Link to="/forgot-password" className="block text-sm font-semibold text-blue-800 underline">Đổi mật khẩu qua email</Link>
+          <Link to="/forgot-password" className="text-sm font-semibold text-blue-800 underline inline-flex min-h-6 items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Đổi mật khẩu qua email</Link>
         </div>
       )}
     </Shell>
