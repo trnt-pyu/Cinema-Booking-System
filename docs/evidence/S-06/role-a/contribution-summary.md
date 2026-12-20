@@ -1,5 +1,15 @@
 # Tổng hợp đóng góp Role A
 
+## Snapshot PR Role A — 20/12/2026
+
+Tại main `75518ad` (đã chứa [#182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182)), có **29 PR** trong phạm vi thống kê Role A: 28 trước #182 (13 + 15), cộng #182. Đây là số PR, khác số commit bên dưới; không quy mọi thay đổi trong PR phối hợp cho Role A.
+
+- 13 PR: #59, #60, #70, #72, #74, #79, #80, #87, #89, #91, #107, #108, #116. [Danh sách A-09](../../A-09/README.md) ghi các PR đầu và trạng thái lịch sử; `git log 75518ad` ghi merge #108 `1df6586` và #116 `3701725`.
+- 15 PR: #112, #113, #124, #125, #128, #132, #133, #136, #137, #138, #147, #162, #163, #167, #170. `git log 75518ad` ghi subject PR; #170 là merge `239ce8d`.
+- #182: `75518ad`, subject S-03 / #45; [evidence S-03 Role A](../../S-03/role-a/README.md). PR có phần phối hợp của D, không gán toàn bộ cho A.
+
+Những PR [#179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179), [#181](https://github.com/trnt-pyu/Cinema-Booking-System/pull/181), [#183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183), [#184](https://github.com/trnt-pyu/Cinema-Booking-System/pull/184) không tính vào snapshot đã merge này; trạng thái hiện tại từng PR ngoài #179/#181 chưa xác minh độc lập. Snapshot không đếm PR phối hợp #63 được liệt kê riêng trong A-09.
+
 Nguồn: `git log HEAD --format='%h%x09%an%x09%ae%x09%s'` tại `3ba43d4cfc82eae09ca13369a1bc056a3444aef7`. Mọi commit trong bảng reachable từ HEAD. Lọc author `Than` hoặc `thandan1241` cùng email tác giả xuất hiện trong Git; hai tên dùng cùng email. Nhóm theo khóa A-xx (hoặc A01) xuất hiện trực tiếp trong subject, kể cả tên nhánh trong subject merge. Các commit không ghi khóa không được tự gán; danh sách này không chứng minh danh tính GitHub ngoài metadata Git hay bao quát mọi đóng góp không gắn khóa. Hash là dạng rút gọn của Git.
 
 | Issue | Commit | Subject |
@@ -119,9 +129,9 @@ Nguồn: `git log HEAD --format='%h%x09%an%x09%ae%x09%s'` tại `3ba43d4cfc82eae
 | `9fa4fcc` | Than | feat(auth): implement authentication session APIs |
 | `17e17f3` | Than | fix(auth): align migration and API contract |
 
-## Commit cùng bộ lọc sau `3ba43d4` tới HEAD `c656775`
+## Commit cùng bộ lọc sau `3ba43d4` tới snapshot `c656775`
 
-`git log 3ba43d4..HEAD` có 6 commit của cùng bộ lọc; tổng reachable tới HEAD là 113 commit theo bộ lọc này. Đây là phạm vi commit, không phải số PR.
+`git log 3ba43d4..c656775` có 6 commit của cùng bộ lọc; tổng reachable tới `c656775` là 113 commit theo bộ lọc này. Đây là phạm vi commit lịch sử, không phải số PR hoặc số commit tại HEAD hiện tại.
 
 | Commit | Tác giả Git | Subject |
 | --- | --- | --- |
@@ -137,7 +147,7 @@ Metadata tác giả và subject không chứng minh danh tính GitHub hay toàn 
 
 ## Mapping commit, PR và issue có chứng cứ
 
-Các merge commit ghi rõ PR/nhánh được đối chiếu bằng `git log` tại `c656775`. Các commit Role A dưới đây nằm trong parent thứ hai, không nằm trong parent thứ nhất của merge tương ứng (`git merge-base --is-ancestor`); đây là quan hệ lịch sử, không gán đóng góp khác cho Role A. Với merge commit, quan hệ chỉ là commit merge của PR, không quy toàn bộ đóng góp cho tác giả merge; một số merge commit do thành viên khác tạo và được nêu làm chứng cứ, không tính là commit Role A. Không gán các commit không có bằng chứng liên hệ tới PR.
+Các merge commit ghi rõ PR/nhánh được đối chiếu bằng `git log` tại `c656775`. Các commit nguồn trong ba hàng đầu nằm trong parent thứ hai, không nằm trong parent thứ nhất của merge tương ứng (`git merge-base --is-ancestor`); đây là quan hệ lịch sử, không gán đóng góp khác cho Role A. Với merge commit, quan hệ chỉ là commit merge của PR, không quy toàn bộ đóng góp cho tác giả merge; một số merge commit do thành viên khác tạo và được nêu làm chứng cứ, không tính là commit Role A. Hàng #182 dùng subject commit gộp, không phải quan hệ parent thứ hai. Không gán các commit không có bằng chứng liên hệ tới PR.
 
 | Commit / phạm vi | PR | Issue / hạng mục | Căn cứ |
 | --- | --- | --- | --- |
@@ -147,6 +157,7 @@ Các merge commit ghi rõ PR/nhánh được đối chiếu bằng `git log` t�
 | `1c878df`, `e9ec9a8` | [#74](https://github.com/trnt-pyu/Cinema-Booking-System/pull/74), [#72](https://github.com/trnt-pyu/Cinema-Booking-System/pull/72) | A-04, A-05 | Subject hai merge commit nêu PR và nhánh tương ứng. |
 | `d8f1359`, `627ed28`, `077d7b4`, `1df6586`, `3701725` | [#80](https://github.com/trnt-pyu/Cinema-Booking-System/pull/80), [#91](https://github.com/trnt-pyu/Cinema-Booking-System/pull/91), [#107](https://github.com/trnt-pyu/Cinema-Booking-System/pull/107), [#108](https://github.com/trnt-pyu/Cinema-Booking-System/pull/108), [#116](https://github.com/trnt-pyu/Cinema-Booking-System/pull/116) | A-06 đến A-10 tương ứng | Subject từng merge commit nêu PR và nhánh. |
 | `eb7e37f`, `6a4db7a`, `b94cbed`, `f538d3d`, `11a60bd`, `c656775` | [#181](https://github.com/trnt-pyu/Cinema-Booking-System/pull/181) | S-06 / [#48](https://github.com/trnt-pyu/Cinema-Booking-System/issues/48) | Git log nhánh `docs/S-06-role-a-docs`; review #181 chỉ rõ HEAD `c656775`. |
+| `75518ad` | [#182](https://github.com/trnt-pyu/Cinema-Booking-System/pull/182) | S-03 / [#45](https://github.com/trnt-pyu/Cinema-Booking-System/issues/45) | Subject commit gộp nêu #182; [evidence Role A](../../S-03/role-a/README.md) nêu phạm vi và SHA các lượt kiểm tra. |
 
 Các subject `(#số)` không tự chứng minh số đó là PR hay issue. Các số trong subject A-11–A-15 cần xác minh loại và mapping qua review/PR trước khi dùng làm thống kê chính thức; các commit chưa gắn PR để trống/chờ xác minh. Role A không ký thay người khác.
 
