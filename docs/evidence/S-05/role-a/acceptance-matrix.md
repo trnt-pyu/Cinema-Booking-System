@@ -91,3 +91,7 @@ Các dòng dưới đây tổng hợp [D12 phase 2](../../../d12-phase2.md), [ph
 | Checklist release / final source | CI trên `8d57521`, local A và S-03 khác SHA; [D12 integration register](../../../d11-d12-final-integration.md) là nguồn đối chiếu security. | Final source pending; đối chiếu source và evidence, audit/bug, cloud HTTPS, tab và sign-off – A/B/C/D. #47 vẫn mở. |
 
 Khi ghép [#183](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183) và [#184](https://github.com/trnt-pyu/Cinema-Booking-System/pull/184), cả hai chèn cuối `docs/testing.md` sau B-12 tại baseline: merge từng PR, cập nhật nhánh còn lại sau merge, giữ cả hai section, kiểm diff/link và chạy lại CI. Chưa thực hiện tích hợp – owner người merge; không dùng ours/theirs làm mất nội dung.
+
+### Vòng 8 — không có audit browser mới
+
+Thử chuẩn bị stack từ [#179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179) chưa thành công vì image dependency sẵn có thiếu `compression`; không cài thêm dependency. Không có lượt chạy #183 hay kết quả mới cho HEAD `c850692bf845e283e5cb2c09dcaa4b4231118fec`. [Bảng phạm vi và phần chưa xác minh](responsive-round8/README.md) giữ riêng kết quả S-03 lịch sử, giới hạn WCAG và owner. Review D vòng 8 thay thế approval phạm vi hẹp trước đó; các tiêu chí #47 và bàn giao còn thiếu không được đánh dấu hoàn tất.

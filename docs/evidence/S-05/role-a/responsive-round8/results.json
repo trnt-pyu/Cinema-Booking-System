@@ -1,0 +1,2298 @@
+{
+  "source": "dcd6473bed043b3d67faa3ad50dc298b3a4c7148",
+  "date": "2026-12-20T10:31:24.096Z",
+  "results": [
+    {
+      "width": 360,
+      "role": "public",
+      "path": "/",
+      "actualPath": "/",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Dune: Part Two",
+            "width": 106,
+            "height": 19,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 6,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) none 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0 0 0 / 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "public",
+      "path": "/movies",
+      "actualPath": "/movies",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Coco",
+            "width": 33,
+            "height": 19,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Dune: Part Two",
+            "width": 106,
+            "height": 19,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Encanto",
+            "width": 57,
+            "height": 19,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Gran Turismo",
+            "width": 94,
+            "height": 19,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 9,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) none 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0 0 0 / 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "public",
+      "path": "/cinemas",
+      "actualPath": "/cinemas",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 25, 49) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "public",
+      "path": "/login",
+      "actualPath": "/login",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "public",
+      "path": "/register",
+      "actualPath": "/register",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 25, 49) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "public",
+      "path": "/tickets",
+      "actualPath": "/tickets",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(16, 16, 16) auto 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.623 0.214 259.815) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "customer",
+      "path": "/profile",
+      "actualPath": "/profile",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "A",
+        "outline": "oklch(0.488 0.243 264.376) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "customer",
+      "path": "/account/bookings",
+      "actualPath": "/account/bookings",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 2,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "SELECT",
+        "outline": "oklch(0.488 0.243 264.376) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "admin",
+      "path": "/admin",
+      "actualPath": "/admin",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "width": 120,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "width": 122,
+            "height": 22,
+            "scope": "MAIN"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "BUTTON",
+        "outline": "rgb(37, 99, 235) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "admin",
+      "path": "/admin/movies",
+      "actualPath": "/admin/movies",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 25,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "BUTTON",
+        "outline": "rgb(255, 255, 255) auto 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "admin",
+      "path": "/admin/cinemas",
+      "actualPath": "/admin/cinemas",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "admin",
+      "path": "/admin/rooms",
+      "actualPath": "/admin/rooms",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "SELECT",
+        "outline": "rgb(15, 23, 43) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "admin",
+      "path": "/admin/showtimes",
+      "actualPath": "/admin/showtimes",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [],
+        "unlabeled": [],
+        "images": 0,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "BUTTON",
+        "outline": "rgb(213, 213, 213) auto 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 360,
+      "role": "admin",
+      "path": "/admin/combos",
+      "actualPath": "/admin/combos",
+      "stats": {
+        "clientWidth": 360,
+        "scrollWidth": 360,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Trang chủ",
+            "width": 56,
+            "height": 16,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "BUTTON",
+        "outline": "rgb(255, 255, 255) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "public",
+      "path": "/",
+      "actualPath": "/",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "A Quiet Place: Day One",
+            "width": 182,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Avatar: Fire and Ash",
+            "width": 161,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Bố già (bản điện ảnh)",
+            "width": 169,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Dune: Part Two",
+            "width": 122,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 6,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) none 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0 0 0 / 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "public",
+      "path": "/movies",
+      "actualPath": "/movies",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "A Quiet Place: Day One",
+            "width": 182,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Avatar: Fire and Ash",
+            "width": 161,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Bố già (bản điện ảnh)",
+            "width": 169,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Coco",
+            "width": 38,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Dune: Part Two",
+            "width": 122,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Encanto",
+            "width": 65,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Gran Turismo",
+            "width": 108,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 9,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) none 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0 0 0 / 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "public",
+      "path": "/cinemas",
+      "actualPath": "/cinemas",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "public",
+      "path": "/login",
+      "actualPath": "/login",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "public",
+      "path": "/register",
+      "actualPath": "/register",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "public",
+      "path": "/tickets",
+      "actualPath": "/tickets",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(16, 16, 16) auto 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.623 0.214 259.815) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "customer",
+      "path": "/profile",
+      "actualPath": "/profile",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "A",
+        "outline": "oklch(0.488 0.243 264.376) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "customer",
+      "path": "/account/bookings",
+      "actualPath": "/account/bookings",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "admin",
+      "path": "/admin",
+      "actualPath": "/admin",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "admin",
+      "path": "/admin/movies",
+      "actualPath": "/admin/movies",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 25,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "BUTTON",
+        "outline": "rgb(247, 247, 247) auto 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "admin",
+      "path": "/admin/cinemas",
+      "actualPath": "/admin/cinemas",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [],
+        "unlabeled": [],
+        "images": 0,
+        "missingAlt": 0
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "admin",
+      "path": "/admin/rooms",
+      "actualPath": "/admin/rooms",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [],
+        "unlabeled": [],
+        "images": 0,
+        "missingAlt": 0
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "admin",
+      "path": "/admin/showtimes",
+      "actualPath": "/admin/showtimes",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [],
+        "unlabeled": [],
+        "images": 0,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "BUTTON",
+        "outline": "rgb(255, 255, 255) auto 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 768,
+      "role": "admin",
+      "path": "/admin/combos",
+      "actualPath": "/admin/combos",
+      "stats": {
+        "clientWidth": 768,
+        "scrollWidth": 768,
+        "small": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "BUTTON",
+        "outline": "rgb(255, 255, 255) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "public",
+      "path": "/",
+      "actualPath": "/",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "A Quiet Place: Day One",
+            "width": 182,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Avatar: Fire and Ash",
+            "width": 161,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Bố già (bản điện ảnh)",
+            "width": 169,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Dune: Part Two",
+            "width": 122,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 6,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) none 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0 0 0 / 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "public",
+      "path": "/movies",
+      "actualPath": "/movies",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "A Quiet Place: Day One",
+            "width": 182,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Avatar: Fire and Ash",
+            "width": 161,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Bố già (bản điện ảnh)",
+            "width": 169,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Coco",
+            "width": 38,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Dune: Part Two",
+            "width": 122,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Encanto",
+            "width": 65,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Gran Turismo",
+            "width": 108,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 9,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) none 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklab(0 0 0 / 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "public",
+      "path": "/cinemas",
+      "actualPath": "/cinemas",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "public",
+      "path": "/login",
+      "actualPath": "/login",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "public",
+      "path": "/register",
+      "actualPath": "/register",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "public",
+      "path": "/tickets",
+      "actualPath": "/tickets",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(16, 16, 16) auto 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, oklch(0.623 0.214 259.815) 0px 0px 0px 2px, rgba(0, 0, 0, 0) 0px 0px 0px 0px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "customer",
+      "path": "/profile",
+      "actualPath": "/profile",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "A",
+        "outline": "oklch(0.488 0.243 264.376) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "customer",
+      "path": "/account/bookings",
+      "actualPath": "/account/bookings",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "Chuyển tới nội dung chính",
+            "width": 1,
+            "height": 1,
+            "scope": "other"
+          },
+          {
+            "tag": "A",
+            "text": "Phim đang chiếu",
+            "width": 110,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Phim sắp chiếu",
+            "width": 100,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Cụm rạp",
+            "width": 56,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Tra cứu vé",
+            "width": 68,
+            "height": 19,
+            "scope": "FOOTER"
+          },
+          {
+            "tag": "A",
+            "text": "Nguồn ảnh và trailer",
+            "width": 116,
+            "height": 17,
+            "scope": "FOOTER"
+          }
+        ],
+        "unlabeled": [],
+        "images": 2,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "SELECT",
+        "outline": "oklch(0.488 0.243 264.376) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "admin",
+      "path": "/admin",
+      "actualPath": "/admin",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          },
+          {
+            "tag": "A",
+            "text": "Quản lý đơn vé",
+            "width": 120,
+            "height": 22,
+            "scope": "MAIN"
+          },
+          {
+            "tag": "A",
+            "text": "Báo cáo chi tiết",
+            "width": 122,
+            "height": 22,
+            "scope": "MAIN"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "BUTTON",
+        "outline": "rgb(37, 99, 235) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "admin",
+      "path": "/admin/movies",
+      "actualPath": "/admin/movies",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 25,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "BUTTON",
+        "outline": "rgb(255, 255, 255) auto 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "admin",
+      "path": "/admin/cinemas",
+      "actualPath": "/admin/cinemas",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "INPUT",
+        "outline": "rgb(15, 23, 43) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "admin",
+      "path": "/admin/rooms",
+      "actualPath": "/admin/rooms",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "SELECT",
+        "outline": "rgb(15, 23, 43) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "admin",
+      "path": "/admin/showtimes",
+      "actualPath": "/admin/showtimes",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 1,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "BUTTON",
+        "outline": "rgb(255, 255, 255) auto 1px",
+        "boxShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0.1) 0px 1px 3px 0px, rgba(0, 0, 0, 0.1) 0px 1px 2px -1px",
+        "visible": true
+      },
+      "result": "measured"
+    },
+    {
+      "width": 1280,
+      "role": "admin",
+      "path": "/admin/combos",
+      "actualPath": "/admin/combos",
+      "stats": {
+        "clientWidth": 1280,
+        "scrollWidth": 1280,
+        "small": [
+          {
+            "tag": "A",
+            "text": "← Về trang chủ",
+            "width": 86,
+            "height": 16,
+            "scope": "ASIDE"
+          }
+        ],
+        "unlabeled": [],
+        "images": 9,
+        "missingAlt": 0
+      },
+      "firstMainFocus": {
+        "main": true,
+        "tag": "BUTTON",
+        "outline": "rgb(255, 255, 255) solid 2px",
+        "boxShadow": "none",
+        "visible": true
+      },
+      "result": "measured"
+    }
+  ]
+}

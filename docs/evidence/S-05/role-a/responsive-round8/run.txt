@@ -1,0 +1,5 @@
+Date: 2026-12-20 (Asia/Ho_Chi_Minh)
+Application source: dcd6473bed043b3d67faa3ad50dc298b3a4c7148
+Command: node e2e/audit.mjs (temporary isolated source copy, native services and Chrome)
+Exit: 0; 42 measured route/viewport rows. See results.json; measured does not mean WCAG pass.
+Cleanup: own Node services stopped, two cbs-a-r8b containers and named volume removed; temporary copy removal rejected by automatic approval review.
