@@ -191,6 +191,37 @@ it('keeps the e-ticket section unavailable and unlinked for a pending booking', 
   expect(within(ticket).queryByRole('link')).toBeNull();
 });
 
+const eligible = { ...booking, bookingId: 'booking-id', tickets: { byStatus: { used: 0, cancelled: 0 } } };
+
+it.each([
+  ['cancelled', { status: 'cancelled' }],
+  ['expired', { status: 'expired' }],
+  ['refund pending (confirmationStatus)', { confirmationStatus: 'refund_pending' }],
+  ['refunded (confirmationStatus)', { confirmationStatus: 'refunded' }],
+  ['payment refunded', { payment: { status: 'refunded' } }],
+  ['cancellation in progress', { cancellation: { status: 'refund_pending' } }],
+  ['cancelled tickets', { tickets: { byStatus: { used: 0, cancelled: 1 } } }],
+  ['unknown ticket counts', { tickets: undefined }],
+])('hides the ticket lookup link when the booking is %s', async (_name, patch) => {
+  setup(detailPath, vi.fn().mockResolvedValue(detail({ ...eligible, ...patch })));
+  await screen.findByRole('heading', { name: 'ABC123' });
+  const ticket = screen.getByRole('region', { name: 'Vé điện tử' });
+  expect(within(ticket).queryByRole('link')).toBeNull();
+  expect(within(ticket).getByText('Chưa khả dụng')).toBeTruthy();
+});
+
+it('hides the ticket lookup link right after a cancellation response, before the refetch finishes', async () => {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(detail(eligible))
+    .mockResolvedValueOnce({ ok: true, status: 202, json: async () => ({ data: { cancellationStatus: 'refund_pending' } }) })
+    .mockResolvedValue(new Promise(() => {}));
+  const { user } = setup(detailPath, fetch);
+  await user.click(await screen.findByRole('button', { name: 'Hủy đặt vé' }));
+  await user.click(button('Xác nhận hủy'));
+  await screen.findByText('Đã gửi yêu cầu hủy, đang chờ hoàn tiền.');
+  expect(within(screen.getByRole('region', { name: 'Vé điện tử' })).queryByRole('link')).toBeNull();
+});
+
 it('renders detail without ticket credentials or QR and offers cancellation when eligible', async () => {
   const { container } = setup(detailPath, vi.fn().mockResolvedValue(detail({
     ...booking, bookingId: 'booking-id', tickets: { byStatus: { used: 0, cancelled: 0 } }, movieTitle: 'Phim A', holdExpiresAt: date, seats: ['A1'], qrDataUrl: 'secret-qr', ticketToken: 'secret-token',
@@ -204,6 +235,7 @@ it('renders detail without ticket credentials or QR and offers cancellation when
   expect(within(ticket).queryByText('Chưa khả dụng')).toBeNull();
   const lookup = within(ticket).getByRole('link', { name: 'Tra cứu vé bảo mật' });
   expect(lookup.getAttribute('href')).toBe('/tickets');
+  for (const className of ['min-h-6', 'focus-visible:outline-2', 'focus-visible:outline-blue-700']) expect(lookup.classList.contains(className)).toBe(true);
   expect(container.querySelector('img, svg, canvas')).toBeNull();
   expect(container.textContent).not.toMatch(/secret-qr|secret-token/);
   expect(screen.getByRole('button', { name: 'Hủy đặt vé' })).toBeTruthy();

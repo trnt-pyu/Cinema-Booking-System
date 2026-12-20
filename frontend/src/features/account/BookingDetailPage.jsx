@@ -80,6 +80,9 @@ export function BookingDetailPage() {
     const canCancel = user?.role === 'customer' && token && data.bookingId && data.status === 'confirmed'
       && data.usedTickets === 0 && data.cancelledTickets === 0
       && data.paymentStatus !== 'refunded' && !refundNote && !message && !cancellationInProgress;
+    // Same blockers as canCancel: no link while a refund or a just-sent cancel is in flight.
+    const canLookupTickets = data.status === 'confirmed' && data.cancelledTickets === 0
+      && data.paymentStatus !== 'refunded' && !refundNote && !message && !cancellationInProgress;
     return (
       <>
         <Card className="min-w-0 space-y-4 p-5 wrap-anywhere">
@@ -107,7 +110,7 @@ export function BookingDetailPage() {
         </Dialog>
         <section aria-labelledby="account-eticket" className="space-y-2">
           <h2 id="account-eticket" className="text-xl font-semibold">Vé điện tử</h2>
-          {data.status === 'confirmed' && data.cancelledTickets === 0 && !cancellationInProgress ? (
+          {canLookupTickets ? (
             <p className="text-sm text-slate-600">
               Vé và mã QR chỉ hiển thị sau khi xác minh bằng mã đặt vé, email và mã xác minh gửi tới email.{' '}
               <Link to="/tickets" className="inline-flex min-h-6 items-center font-medium text-blue-700 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">Tra cứu vé bảo mật</Link>
