@@ -140,3 +140,24 @@ Cây ứng dụng sao chép từ commit `bf5fd6a01107cd9a33f858c3dce05c4e970b372
 ## Vòng 6 — select History
 
 Trên `7d7b45b` cộng thay đổi frontend chưa commit, select dùng `focus-visible:outline-2`, `outline-offset-2`, `outline-blue-700` ([source](../../../../frontend/src/features/account/BookingHistoryPage.jsx#L108)); [test](../../../../frontend/src/features/account/BookingPages.test.jsx#L77) Tab tới select và kiểm hai class. [Log](history-select-focus-round6.txt) ghi 85/85 test account, lint, công thức và giới hạn contrast. Ảnh Tab 360/768/1280 sau sửa chưa có: script cũ cần server/đăng nhập và lượt này không được chạy server. Các ảnh `bf5fd6a` ở trên không chứng minh giao diện sau sửa.
+
+## Vòng 8 — lần thử khởi động đầu (lịch sử)
+
+Ngày 20/12/2026, thử mã `dcd6473bed043b3d67faa3ad50dc298b3a4c7148` trong Compose `cbs-a-r8`, source gắn chỉ đọc và dùng dependency có sẵn, không cài `node_modules`. Core chạy 37 migration rồi dừng do image thiếu package `compression` mà [`public-compression.js`](../../../../backend/src/middleware/public-compression.js#L1) import; xem [lệnh, lỗi và cleanup](round8-dcd6473/run.txt), [kết quả máy đọc](round8-dcd6473/results.json). Frontend chưa sẵn sàng, không chạy browser; chưa có ảnh mới hoặc computed style, contrast, kích thước và kiểm keyboard tại ba viewport. Không suy kết quả từ các lượt lịch sử sang SHA này.
+
+Đối chiếu source tĩnh: [select History](../../../../frontend/src/features/account/BookingHistoryPage.jsx#L106) có label và class focus-visible; [Detail](../../../../frontend/src/features/account/BookingDetailPage.jsx#L111) có điều kiện hiển thị và link vé. Các class là bằng chứng source, chưa xác minh focus thực tế hay contrast. Profile, validation/error, VND và múi giờ ở vòng này cũng **chưa xác minh**. Không có lỗi UI mới được xác nhận. Sau đó đã được phép cài dependency và chạy lại như mục bên dưới; các tab 04/05/06/08/11 và nghiệm thu chung vẫn chưa xác minh theo bảng hiện hành ở trên.
+
+
+## Vòng 8b — native trên `dcd6473`
+
+Ngày 20/12/2026, Chrome headless, PostgreSQL 17 và Mailpit container, Core/Payment/Notification và Vite native; source `dcd6473bed043b3d67faa3ad50dc298b3a4c7148`, HTTP local. Giữ nguyên [lần thất bại trước và lệnh](round8-dcd6473/run.txt). [Results](round8-dcd6473/results.json) liên kết số đo mới; không dùng kết quả này làm CI hoặc nghiệm thu toàn bộ #117.
+
+| Phép đo sau Tab/Shift+Tab | 360, 768, 1280 |
+| --- | --- |
+| Profile link trong main | 89,94 × 24 px, focus-visible; [JSON](round8-dcd6473/profile-main-round8b.json), [ảnh 360](round8-dcd6473/profile-main-link-360.png) |
+| Select Trạng thái History | 186 × 39 px, focus-visible; [JSON](round8-dcd6473/measurements-round8b.json), [ảnh 360](round8-dcd6473/history-select-360.png) |
+| Detail: quay lại / Tra cứu vé bảo mật | 143,16 × 24 / 125,75 × 24 px, focus-visible; [JSON](round8-dcd6473/detail-round8b.json), [ảnh link vé 360](round8-dcd6473/detail-ticket-360.png) |
+
+Các phần tử trên có outline `solid 2px`, offset 2px và computed `oklch(0.488 0.243 264.376)` tại cả ba viewport. Chuyển màu qua canvas sRGB cho RGB (20, 71, 230), tương phản **6,83:1 so với nền trắng tham chiếu**, xem JSON Profile. Đây chưa phải phép đo toàn bộ pixel liền kề từng outline; không tuyên bố toàn bộ WCAG AA. Mỗi phép đo dùng focus() rồi Tab/Shift+Tab, chưa kiểm toàn bộ thứ tự bàn phím. Script quét đầu tiên chọn link header ẩn trên 360/768 (0×0), số đó không đại diện Profile; số trong bảng là chọn lại đúng link trong main.
+
+Ảnh Detail cho thấy ví dụ tổng hợp `224.000 ₫`, giờ `09:30 · 21/12/2026` ([ảnh](round8-dcd6473/detail-ticket-360.png)); chưa kiểm đối chiếu múi giờ đầu vào/đầu ra hay toàn bộ VND. Label History và các route được quét theo [JSON S-05](https://github.com/trnt-pyu/Cinema-Booking-System/pull/183); validation/error các trạng thái, IDOR, reload và 200/202/503 không chạy lại trong lượt này, xem bảng AC lịch sử tại [integration-rerun](../integration-rerun/README.md). Không phát hiện lỗi sản phẩm mới từ các phép đo trên. Tabs 04/05/06/08/11 chưa xác minh – owner A; public HTTPS/cloud chưa có/chưa xác minh – owner D; sign-off chung chưa xác minh.
