@@ -1,0 +1,1856 @@
+{
+  "head179": "b946f7b",
+  "source": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "rows": [
+    {
+      "name": "audit-360-/",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 19.7
+        },
+        {
+          "selector": "div.flex-1.flex:nth-child(2) > div:nth-child(1) > h3.font-bold.text-sm:nth-child(2) > a:nth-child(1)",
+          "scope": "MAIN",
+          "w": 106.47,
+          "h": 19,
+          "nearestGap": 57.33
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 239.27
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-360-/movies",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/movies",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 19.7
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 239.27
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-360-/cinemas",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/cinemas",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 19.7
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 239.27
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-360-/login",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/login",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 19.7
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 239.27
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-360-/register",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/register",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 19.7
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 239.27
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-360-/tickets",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/tickets",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 19.7
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 239.27
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "login-customer-360",
+      "status": "MEASURED",
+      "ok": true
+    },
+    {
+      "name": "audit-360-/profile",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/profile",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 19.7
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 239.27
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-360-/account/bookings",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/account/bookings",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 19.7
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 239.27
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "login-admin-360",
+      "status": "MEASURED",
+      "ok": true
+    },
+    {
+      "name": "audit-360-/admin",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/admin",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div.min-h-screen.bg-slate-100:nth-child(1) > div.bg-slate-900.text-white:nth-child(1) > div.flex.items-center:nth-child(2) > a.text-xs.text-slate-400:nth-child(2)",
+          "scope": "other",
+          "w": 56.03,
+          "h": 16,
+          "nearestGap": 235.97
+        },
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        },
+        {
+          "selector": "section.space-y-5:nth-child(1) > div.grid.gap-4:nth-child(3) > section.min-w-0.rounded-2xl:nth-child(1) > a.font-semibold.text-blue-800:nth-child(4)",
+          "scope": "MAIN",
+          "w": 120.22,
+          "h": 22,
+          "nearestGap": 64.64
+        },
+        {
+          "selector": "section.space-y-5:nth-child(1) > div.grid.gap-4:nth-child(3) > section.min-w-0.rounded-2xl:nth-child(2) > a.font-semibold.text-blue-800:nth-child(3)",
+          "scope": "MAIN",
+          "w": 122.44,
+          "h": 22,
+          "nearestGap": 531.41
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 56.03,
+        "h": 16,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-360-/admin/movies",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/admin/movies",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div.min-h-screen.bg-slate-100:nth-child(1) > div.bg-slate-900.text-white:nth-child(1) > div.flex.items-center:nth-child(2) > a.text-xs.text-slate-400:nth-child(2)",
+          "scope": "other",
+          "w": 56.03,
+          "h": 16,
+          "nearestGap": 229
+        },
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 56.03,
+        "h": 16,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-360-/admin/cinemas",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/admin/cinemas",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div.min-h-screen.bg-slate-100:nth-child(1) > div.bg-slate-900.text-white:nth-child(1) > div.flex.items-center:nth-child(2) > a.text-xs.text-slate-400:nth-child(2)",
+          "scope": "other",
+          "w": 56.03,
+          "h": 16,
+          "nearestGap": 235.97
+        },
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 56.03,
+        "h": 16,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-360-/admin/rooms",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/admin/rooms",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div.min-h-screen.bg-slate-100:nth-child(1) > div.bg-slate-900.text-white:nth-child(1) > div.flex.items-center:nth-child(2) > a.text-xs.text-slate-400:nth-child(2)",
+          "scope": "other",
+          "w": 56.03,
+          "h": 16,
+          "nearestGap": 214
+        },
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 56.03,
+        "h": 16,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-360-/admin/showtimes",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/admin/showtimes",
+      "textBelowThreshold": [],
+      "small": [],
+      "firstLinkFocused": {
+        "w": 56.03,
+        "h": 16,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-360-/admin/combos",
+      "status": "MEASURED",
+      "width": 360,
+      "path": "/admin/combos",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div.min-h-screen.bg-slate-100:nth-child(1) > div.bg-slate-900.text-white:nth-child(1) > div.flex.items-center:nth-child(2) > a.text-xs.text-slate-400:nth-child(2)",
+          "scope": "other",
+          "w": 56.03,
+          "h": 16,
+          "nearestGap": 235.97
+        },
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 56.03,
+        "h": 16,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-768-/",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div.flex-1.flex:nth-child(2) > div:nth-child(1) > h3.font-bold.text-sm:nth-child(2) > a:nth-child(1)",
+          "scope": "MAIN",
+          "w": 182.36,
+          "h": 22,
+          "nearestGap": 51
+        },
+        {
+          "selector": "div.flex-1.flex:nth-child(2) > div:nth-child(1) > h3.font-bold.text-sm:nth-child(2) > a:nth-child(1)",
+          "scope": "MAIN",
+          "w": 160.59,
+          "h": 22,
+          "nearestGap": 51
+        },
+        {
+          "selector": "div.flex-1.flex:nth-child(2) > div:nth-child(1) > h3.font-bold.text-sm:nth-child(2) > a:nth-child(1)",
+          "scope": "MAIN",
+          "w": 169.05,
+          "h": 22,
+          "nearestGap": 51
+        },
+        {
+          "selector": "div.flex-1.flex:nth-child(2) > div:nth-child(1) > h3.font-bold.text-sm:nth-child(2) > a:nth-child(1)",
+          "scope": "MAIN",
+          "w": 121.67,
+          "h": 22,
+          "nearestGap": 51
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 262.45
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-768-/movies",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/movies",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 262.45
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-768-/cinemas",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/cinemas",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 262.45
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-768-/login",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/login",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 262.45
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-768-/register",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/register",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 262.45
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-768-/tickets",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/tickets",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 262.45
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "login-customer-768",
+      "status": "MEASURED",
+      "ok": true
+    },
+    {
+      "name": "audit-768-/profile",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/profile",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 262.45
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-768-/account/bookings",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/account/bookings",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 262.45
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "login-admin-768",
+      "status": "MEASURED",
+      "ok": true
+    },
+    {
+      "name": "audit-768-/admin",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/admin",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    },
+    {
+      "name": "audit-768-/admin/movies",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/admin/movies",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    },
+    {
+      "name": "audit-768-/admin/cinemas",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/admin/cinemas",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    },
+    {
+      "name": "audit-768-/admin/rooms",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/admin/rooms",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    },
+    {
+      "name": "audit-768-/admin/showtimes",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/admin/showtimes",
+      "textBelowThreshold": [],
+      "small": [],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    },
+    {
+      "name": "audit-768-/admin/combos",
+      "status": "MEASURED",
+      "width": 768,
+      "path": "/admin/combos",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    },
+    {
+      "name": "audit-1280-/",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div.flex-1.flex:nth-child(2) > div:nth-child(1) > h3.font-bold.text-sm:nth-child(2) > a:nth-child(1)",
+          "scope": "MAIN",
+          "w": 182.36,
+          "h": 22,
+          "nearestGap": 51
+        },
+        {
+          "selector": "div.flex-1.flex:nth-child(2) > div:nth-child(1) > h3.font-bold.text-sm:nth-child(2) > a:nth-child(1)",
+          "scope": "MAIN",
+          "w": 160.59,
+          "h": 22,
+          "nearestGap": 51
+        },
+        {
+          "selector": "div.flex-1.flex:nth-child(2) > div:nth-child(1) > h3.font-bold.text-sm:nth-child(2) > a:nth-child(1)",
+          "scope": "MAIN",
+          "w": 169.05,
+          "h": 22,
+          "nearestGap": 51
+        },
+        {
+          "selector": "div.flex-1.flex:nth-child(2) > div:nth-child(1) > h3.font-bold.text-sm:nth-child(2) > a:nth-child(1)",
+          "scope": "MAIN",
+          "w": 121.67,
+          "h": 22,
+          "nearestGap": 51
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 161.41
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-1280-/movies",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/movies",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 161.41
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-1280-/cinemas",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/cinemas",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 161.41
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-1280-/login",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/login",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 161.41
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-1280-/register",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/register",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 161.41
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-1280-/tickets",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/tickets",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 161.41
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "login-customer-1280",
+      "status": "MEASURED",
+      "ok": true
+    },
+    {
+      "name": "audit-1280-/profile",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/profile",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 161.41
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "audit-1280-/account/bookings",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/account/bookings",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "div#root > div.flex.min-h-screen:nth-child(1) > a.sr-only:nth-child(1)",
+          "scope": "other",
+          "w": 1,
+          "h": 1,
+          "nearestGap": 26.61
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 110.39,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(2) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 99.81,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(3) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 56.2,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "div:nth-child(2) > ul.space-y-2.text-sm:nth-child(2) > li:nth-child(4) > a:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 67.55,
+          "h": 19,
+          "nearestGap": 9
+        },
+        {
+          "selector": "footer.mt-auto.border-t:nth-child(4) > div.mx-auto.max-w-7xl:nth-child(1) > p.mt-8.border-t:nth-child(2) > a.underline:nth-child(1)",
+          "scope": "FOOTER",
+          "w": 116.05,
+          "h": 17,
+          "nearestGap": 161.41
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 221.98,
+        "h": 48,
+        "focus": true
+      }
+    },
+    {
+      "name": "login-admin-1280",
+      "status": "MEASURED",
+      "ok": true
+    },
+    {
+      "name": "audit-1280-/admin",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/admin",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    },
+    {
+      "name": "audit-1280-/admin/movies",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/admin/movies",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    },
+    {
+      "name": "audit-1280-/admin/cinemas",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/admin/cinemas",
+      "textBelowThreshold": [
+        {
+          "selector": "main.flex-1.p-4:nth-child(2) > div.space-y-5:nth-child(1) > div.flex.flex-col:nth-child(3) > p.text-sm:nth-child(2)",
+          "ratio": 4.35,
+          "fg": "oklch(0.554 0.046 257.417)",
+          "bg": "rgb(241, 245, 249)",
+          "size": 14,
+          "weight": 400,
+          "threshold": 4.5
+        }
+      ],
+      "small": [
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    },
+    {
+      "name": "audit-1280-/admin/rooms",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/admin/rooms",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    },
+    {
+      "name": "audit-1280-/admin/showtimes",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/admin/showtimes",
+      "textBelowThreshold": [],
+      "small": [
+        {
+          "selector": "aside.fixed.top-0:nth-child(2) > div.p-4.border-t:nth-child(3) > div.mt-3.pt-2:nth-child(3) > a.transition.flex:nth-child(1)",
+          "scope": "ASIDE",
+          "w": 86.27,
+          "h": 16,
+          "nearestGap": 21
+        }
+      ],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    },
+    {
+      "name": "audit-1280-/admin/combos",
+      "status": "MEASURED",
+      "width": 1280,
+      "path": "/admin/combos",
+      "textBelowThreshold": [],
+      "small": [],
+      "firstLinkFocused": {
+        "w": 0,
+        "h": 0,
+        "focus": false
+      }
+    }
+  ]
+}

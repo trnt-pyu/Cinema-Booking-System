@@ -1,0 +1,37 @@
+[
+  {
+    "name": "IDOR POST /bookings/:id/cancel: another Customer gets 404 BOOKING_NOT_FOUND, identical to a booking that does not exist",
+    "ok": true,
+    "detail": "foreign=[404 BOOKING_NOT_FOUND] missing=[404 BOOKING_NOT_FOUND]"
+  },
+  {
+    "name": "IDOR DELETE /bookings/:id/hold: another Customer gets 404 BOOKING_NOT_FOUND, identical to a booking that does not exist",
+    "ok": true,
+    "detail": "foreign=[404 BOOKING_NOT_FOUND] missing=[404 BOOKING_NOT_FOUND]"
+  },
+  {
+    "name": "IDOR POST /payments/process: another Customer gets 404 BOOKING_NOT_FOUND, identical to a booking that does not exist",
+    "ok": true,
+    "detail": "foreign=[404 BOOKING_NOT_FOUND] missing=[404 BOOKING_NOT_FOUND]"
+  },
+  {
+    "name": "IDOR GET /payments/:bookingId: another Customer gets 404 BOOKING_NOT_FOUND, identical to a booking that does not exist",
+    "ok": true,
+    "detail": "foreign=[404 BOOKING_NOT_FOUND] missing=[404 BOOKING_NOT_FOUND]"
+  },
+  {
+    "name": "control: the owner still reads their own payment (200)",
+    "ok": true,
+    "detail": "200 ok"
+  },
+  {
+    "name": "control: an invalid token is still 401, not 404",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "name": "the foreign attempts changed nothing (booking still confirmed)",
+    "ok": true,
+    "detail": "confirmed"
+  }
+]

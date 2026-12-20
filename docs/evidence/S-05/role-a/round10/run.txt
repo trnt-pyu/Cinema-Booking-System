@@ -1,0 +1,9 @@
+Date: 2026-12-20 (Asia/Ho_Chi_Minh)
+Source SHA: 9786015a2296c7185b7cd20a95331f138535a9cb + thay đổi LoadingState và assertion chưa commit.
+Bản sao source cô lập: frontend và shared; npm ci chỉ trong frontend, không khởi chạy server.
+Vitest: xem vitest-targeted.txt, 6 file / 34 test, exit 0. Lint: lint.txt, exit 0.
+Hai lượt rộng hơn: vitest-initial.txt exit 1 do thiếu shared; vitest-retry.txt exit 1 do thiếu backend. Không coi các lượt đó là pass.
+
+Contrast: round4f-measurements.json ghi chữ 14px, weight 400, foreground oklch(0.554 0.046 257.417), background rgb(241,245,249). QueryState gọi LoadingState khi isLoading (frontend/src/features/cinema/AdminCinemaPages.jsx:27-28); phần tử và màu kế thừa từ frontend/src/components/common/LoadingState.jsx:7-18, nền admin từ frontend/src/layouts/DashboardLayout.jsx:64. Selector và thứ tự phần tử phù hợp trạng thái tải. Hai file không đổi giữa 532fc48 và 9786015 theo git diff.
+Tailwind v4 theme.css từ dependency theo lockfile: slate-500 oklch(55.4% 0.046 257.417), slate-600 oklch(44.6% 0.043 257.281), slate-100 oklch(96.8% 0.007 247.896). Chuyển OKLCH sang linear sRGB, L = 0.2126R + 0.7152G + 0.0722B, tỷ lệ = (L sáng + 0.05)/(L tối + 0.05): cũ xấp xỉ rgb(98,116,142) trên rgb(241,245,249) = 4.348:1; mới xấp xỉ rgb(69,85,108) = 6.899:1. Phép tính lý thuyết không thay retest browser; class assertion không đo màu thực tế.
+Cleanup: bản sao r14 đã dọn ngày 2026-12-20 sau khi lưu logs.

@@ -1,0 +1,45 @@
+Lần 2 bị ngắt sau khi gặp 429; JSON là checkpoint cuối.
+360 login: FAIL
+360 register: FAIL
+360 forgot: FAIL
+360 reset: FAIL
+360 profile: FAIL
+360 dashboard: FAIL
+360 movies: FAIL
+360 movies-create: FAIL
+360 movies-edit: FAIL
+360 cinemas: FAIL
+360 cinemas-edit: FAIL
+360 rooms: FAIL
+360 showtimes: FAIL
+360 showtimes-create: FAIL
+360 combos: FAIL
+360 combos-create: FAIL
+360 combos-edit: FAIL
+768 login: FAIL
+768 register: FAIL
+768 forgot: FAIL
+768 reset: FAIL
+768 profile: FAIL
+768 dashboard: FAIL
+768 movies: FAIL
+768 movies-create: FAIL
+768 movies-edit: FAIL
+768 cinemas: FAIL
+768 cinemas-edit: FAIL
+768 rooms: FAIL
+768 showtimes: FAIL
+768 showtimes-create: FAIL
+768 combos: FAIL
+768 combos-create: FAIL
+768 combos-edit: FAIL
+1280 login: FAIL
+1280 register: FAIL
+1280 forgot: FAIL
+1280 reset: FAIL
+1280 profile: FAIL
+1280 dashboard: FAIL
+1280 movies: FAIL
+1280 movies-create: FAIL
+1280 movies-edit: CHƯA XÁC MINH — page.waitForURL: Timeout 15000ms exceeded.
+1280 cinemas: CHƯA XÁC MINH — page.waitForURL: Target page, context or browser has been closed

@@ -1,0 +1,5 @@
+{
+  "completed": false,
+  "error": "ERR_MODULE_NOT_FOUND: /tmp/cbs-r117c-work/shared/validation/auth.js",
+  "log": "setup-attempt-1.txt"
+}

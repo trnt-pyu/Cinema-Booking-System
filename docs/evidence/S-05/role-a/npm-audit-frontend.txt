@@ -1,0 +1,2 @@
+Header added after collection; Date: 2026-12-18 (time not recorded); SHA: f90f52cc316df288966683bc2345b721ee36ac94; command (frontend): npm audit --omit=dev.
+found 0 vulnerabilities

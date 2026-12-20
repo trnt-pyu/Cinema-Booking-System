@@ -1,0 +1,1879 @@
+Command: node scripts/b11-perf-benchmark.mjs
+Date UTC: 2026-12-20T10:46:35.208705+00:00
+Source SHA: a40de59025c4fc94ca553887987c1321330a2e04
+Environment: Linux; Node v24.22.3; npm 11.19.1; archived source; isolated PostgreSQL 17 where relevant
+Provenance: source exported from git archive HEAD; JSON sha is unknown because archive has no .git. Header SHA identifies the exported commit. In the temporary copy only, added fullPlan: plan to output the full existing EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) result; workload, queries and measurement logic unchanged.
+{"level":30,"time":1797763596381,"service":"cinema-core","reqId":"825512b8-2214-4c63-9eb1-d6bf93b6e192","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":43,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596425,"service":"cinema-core","reqId":"bc4f9816-3d7e-4c16-adbb-3797ab5d122e","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":14,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596443,"service":"cinema-core","reqId":"2bfbfd1d-dd69-4f0f-b9fc-aeaa813cdbe4","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596457,"service":"cinema-core","reqId":"26f014ae-ca9e-444f-a453-bf8aab6c080d","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596482,"service":"cinema-core","reqId":"eefb69cf-8ef1-4301-b32c-ff56d5a34508","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596497,"service":"cinema-core","reqId":"b47ab849-1397-43b7-9117-06cbb1ff6126","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596508,"service":"cinema-core","reqId":"8c6d241b-658a-403d-a32b-b6318316dd93","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596520,"service":"cinema-core","reqId":"25575f00-cb03-4e2f-84fe-59cc0cac84a7","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596531,"service":"cinema-core","reqId":"5ff6d0eb-dcc7-483f-846a-ae40a01e8568","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596542,"service":"cinema-core","reqId":"4cec766c-3087-4776-99ca-53f6840dfa35","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596553,"service":"cinema-core","reqId":"711d42ad-a03f-4962-9f2e-c375d47f4bd2","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596562,"service":"cinema-core","reqId":"e8822bc9-dbe0-4981-9125-753065e9e914","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596571,"service":"cinema-core","reqId":"d64061d6-0ea8-4852-97a2-c61af4362b8e","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":6,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596581,"service":"cinema-core","reqId":"a931b1d8-b400-4319-9a48-78a02275e726","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596590,"service":"cinema-core","reqId":"040de3c6-2418-4a18-a00d-b8dd491e1e9d","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":6,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596598,"service":"cinema-core","reqId":"2414da2f-a1d3-4382-b8ea-ecf51afc3524","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":6,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596608,"service":"cinema-core","reqId":"7f9de414-ac60-4ef9-b8d1-372e57eaf8af","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596618,"service":"cinema-core","reqId":"8c7d6a2d-5732-497c-a855-0b49433efebb","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596627,"service":"cinema-core","reqId":"542064e6-1e08-448e-a15a-d2b284be3d08","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":6,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596637,"service":"cinema-core","reqId":"0bc55af8-e683-4fbe-a95d-2dba3b881feb","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":8,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596646,"service":"cinema-core","reqId":"07872ea5-5665-4c20-82d9-eadd52bcd84d","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596656,"service":"cinema-core","reqId":"0151e320-e1b5-4745-b15b-a3e048c71b30","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":6,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596665,"service":"cinema-core","reqId":"0abfa911-d8a7-4cbd-afdf-ed77ee11b210","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596696,"service":"cinema-core","reqId":"015718d1-b6a3-4937-b2e5-50daba9c0f45","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":27,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596711,"service":"cinema-core","reqId":"551c2d60-b16b-4a25-a28f-bc7f5215df0e","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596725,"service":"cinema-core","reqId":"f1e74d3f-8415-4043-b188-3e730bcfbf19","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596745,"service":"cinema-core","reqId":"e6f40c53-6f97-4a62-9eb2-156edfa4d800","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":17,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596757,"service":"cinema-core","reqId":"9f150846-32eb-487c-91ac-dbc2cc2029ea","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596769,"service":"cinema-core","reqId":"7ffda1ef-2469-4622-91c2-ba47a0b2e636","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596779,"service":"cinema-core","reqId":"4ef5ecdb-aab0-4ea9-b86f-244f59a25776","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":8,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596791,"service":"cinema-core","reqId":"b885b7b9-3fc3-4e7e-8a59-51a80c7188bf","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596806,"service":"cinema-core","reqId":"1596ca0c-ce8e-406d-a9ac-82e2230d6824","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596820,"service":"cinema-core","reqId":"005c3ee5-adda-4545-ae60-bbdd27ac3e9d","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596832,"service":"cinema-core","reqId":"6788f613-0cf5-4240-9397-f8b080a50e08","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596844,"service":"cinema-core","reqId":"1d0291ab-1bf4-4c47-85ac-0cf36d4f94ab","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596854,"service":"cinema-core","reqId":"f2f26083-4ba8-4b9c-a606-92f0f0aef5ef","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":8,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596866,"service":"cinema-core","reqId":"65c5432c-18b4-4059-9008-5dcb16e96c07","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596878,"service":"cinema-core","reqId":"ce9ce5b7-2edc-4da5-9326-46cbd2945226","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596891,"service":"cinema-core","reqId":"f044f4fe-b668-4789-9af0-abf6be517026","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596903,"service":"cinema-core","reqId":"bde43efc-3f0b-4924-a577-d693a4e7b0da","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596915,"service":"cinema-core","reqId":"11847f20-45e4-41b1-90c3-52457e155395","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596926,"service":"cinema-core","reqId":"fa9724ca-2f7f-4817-82c9-fde0e231d5b4","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596938,"service":"cinema-core","reqId":"0e3b2272-7b59-4166-b46a-3d5483dadc30","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596952,"service":"cinema-core","reqId":"2678d47e-cbc2-49d8-8516-ec9fcb0571fd","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596964,"service":"cinema-core","reqId":"864bd03e-5e69-4f7d-be8e-0772f279f6bd","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596975,"service":"cinema-core","reqId":"65e8ba6d-7257-4bc8-a7f1-b624dfbc5ba5","event":"http_request","method":"GET","route":"/api/v1/showtimes","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596982,"service":"cinema-core","reqId":"cb430c2c-833e-48bc-883d-d9d1745c3509","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":5,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596989,"service":"cinema-core","reqId":"cc975cbe-ba0a-491e-9f0b-a7cfd01b2018","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596993,"service":"cinema-core","reqId":"51200a94-cfd9-47b3-b47a-317e26471382","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763596999,"service":"cinema-core","reqId":"c6480b3a-fe40-4aea-8efc-548c981b87d8","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":4,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597003,"service":"cinema-core","reqId":"1df36a26-ab35-4187-b57f-97b8bffecdb1","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597008,"service":"cinema-core","reqId":"8a483cbd-1a01-4100-984f-e820e7785b70","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597012,"service":"cinema-core","reqId":"39367f68-143a-4be5-97e9-201b6de9a40a","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597016,"service":"cinema-core","reqId":"01adede7-c880-47dd-b476-f6c57ac6179b","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597020,"service":"cinema-core","reqId":"84074959-6758-4534-aece-a68cc250e474","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597025,"service":"cinema-core","reqId":"ceb47b85-5dbe-443b-b3b2-949e2d76361f","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597029,"service":"cinema-core","reqId":"2fe84297-21fe-48dd-84e7-d15de7f581a6","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597034,"service":"cinema-core","reqId":"d6e1c514-adc2-4257-9543-7077151ed366","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597038,"service":"cinema-core","reqId":"93a2963d-38bc-4865-acb7-b3363e359522","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597042,"service":"cinema-core","reqId":"81a37c4d-fa4e-4263-a3a5-a826448811e5","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597046,"service":"cinema-core","reqId":"010c2370-adc2-4ef0-b257-0cc1ad39a206","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597051,"service":"cinema-core","reqId":"90c4f02c-c7dc-4229-80d1-cc834eb79c06","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597055,"service":"cinema-core","reqId":"a228564d-8159-49db-8188-3393e49626f8","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597059,"service":"cinema-core","reqId":"ddc2612b-a53d-4fbb-a6f0-ee29b007c164","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597064,"service":"cinema-core","reqId":"fc5170c3-c5fb-4323-8342-28ca0cba79fd","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597068,"service":"cinema-core","reqId":"71f9ba3f-c1d9-4b6f-b969-eb28d2dd8ccf","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597072,"service":"cinema-core","reqId":"d6f34e9d-2fd6-4305-8799-25298c63a6a9","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597076,"service":"cinema-core","reqId":"cf6a31a5-8850-454d-988f-12d586c4920e","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597080,"service":"cinema-core","reqId":"706801a5-2217-4f9e-a1eb-91c11497bf7c","event":"http_request","method":"GET","route":"/api/v1/cinemas","statusCode":200,"durationMs":3,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597114,"service":"cinema-core","reqId":"e6b8528f-ae32-4e87-90f4-aa29c28b566c","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":32,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597135,"service":"cinema-core","reqId":"68e53591-1549-4fdc-911a-895d00f0cfff","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":20,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597153,"service":"cinema-core","reqId":"6074de4e-a803-4691-b71f-d355229c31cf","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":17,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597168,"service":"cinema-core","reqId":"ce45e439-83c4-43a4-a9a0-7743841c5dc8","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":13,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597181,"service":"cinema-core","reqId":"a477c0ed-b27b-4fd5-9f67-d3e90d74f52e","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597200,"service":"cinema-core","reqId":"8ae9e96a-e449-4c3e-9974-fd4fc9958405","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":16,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597212,"service":"cinema-core","reqId":"cdd1260f-ee9d-42f1-a5e0-e6f8ebe66727","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597224,"service":"cinema-core","reqId":"fa4be7aa-74dd-4842-bae9-3e0c883d36be","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597243,"service":"cinema-core","reqId":"4345cebf-4359-49e3-b128-a0428e5c8f55","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":17,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597256,"service":"cinema-core","reqId":"24c37282-b9dc-4248-834c-4f14a8d48a27","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597271,"service":"cinema-core","reqId":"be831b60-3184-41aa-a582-44f8fff4667f","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":14,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597284,"service":"cinema-core","reqId":"a7e21ca7-a2e3-4b70-97a4-bcc0958f92d4","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597295,"service":"cinema-core","reqId":"a41f350f-155a-4f3c-9d50-88cab175acd4","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597307,"service":"cinema-core","reqId":"5b344148-ce70-45d1-b30b-cf167dbd89cf","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597319,"service":"cinema-core","reqId":"8e101352-227e-4b5c-b902-2ac2284d3da1","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597330,"service":"cinema-core","reqId":"d4558046-8d9e-4654-964e-1b9bf9af6ff7","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597342,"service":"cinema-core","reqId":"f9d1c715-11e6-4134-b44f-08791c9da62f","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597353,"service":"cinema-core","reqId":"e999c633-e981-4d98-90de-d989beb5534a","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597365,"service":"cinema-core","reqId":"b25c6c3d-e90b-46ea-84ee-1dd49938b947","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597376,"service":"cinema-core","reqId":"2b0863d0-0d5c-4ce8-85ee-ddef6989406d","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597388,"service":"cinema-core","reqId":"7818ca8e-1ead-4036-b9ff-55fb5200bc8d","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597401,"service":"cinema-core","reqId":"3b359ac4-d0ec-4d06-a053-fd2104284c09","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597412,"service":"cinema-core","reqId":"cf525fd6-8982-47a2-be86-8417ea372a6f","event":"http_request","method":"GET","route":"/api/v1/admin/bookings","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597424,"service":"cinema-core","reqId":"95e0c26e-33c9-4970-b71d-bd9f11bb3f1d","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597436,"service":"cinema-core","reqId":"8e81176f-16ea-4588-aa23-6fb28b0da403","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597446,"service":"cinema-core","reqId":"c42f7eea-6c54-4cc8-8400-8ef8e2d0425c","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597459,"service":"cinema-core","reqId":"a74f7c6c-83b7-4062-b8b5-88040acb592d","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597470,"service":"cinema-core","reqId":"cc5b4c76-f4ed-4326-a344-73a7bbd55231","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597480,"service":"cinema-core","reqId":"cf4125a5-e9d6-46ad-b216-fc73799507ef","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597494,"service":"cinema-core","reqId":"bebc078c-6c5e-4083-8504-e2a9560e0def","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597505,"service":"cinema-core","reqId":"ea63f4d6-9cb0-4627-b623-18e93c089831","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597516,"service":"cinema-core","reqId":"5ed18e46-f1c2-46ff-a49b-54a6cc936cdb","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597527,"service":"cinema-core","reqId":"8a8553a3-543a-413e-a9ff-3eef52cfecf0","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597539,"service":"cinema-core","reqId":"4416b7ca-87b5-4f08-8247-6f1ed117b857","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597552,"service":"cinema-core","reqId":"d7181410-ae0b-4d79-bcc0-02a32108af57","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597564,"service":"cinema-core","reqId":"96181c77-79d2-4e0a-9c38-a88e97b8a89e","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597574,"service":"cinema-core","reqId":"bd6ae0ca-3492-4cbf-8d2b-a6fde36172b9","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597586,"service":"cinema-core","reqId":"93ccc7e7-0a47-4e11-8e31-12921e6ac2a4","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597598,"service":"cinema-core","reqId":"a85e7242-989e-4e25-9d0b-f5f4a6f7fc1b","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597609,"service":"cinema-core","reqId":"e71ad091-3bdc-409e-bb2f-c5dde39555e1","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597619,"service":"cinema-core","reqId":"1d3e6fbc-06b5-4e90-bdba-2bf74e299063","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":9,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597631,"service":"cinema-core","reqId":"0d478c5c-79ad-4c59-b8e3-f80db856b313","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597644,"service":"cinema-core","reqId":"e58b9310-e111-433f-97e7-c9a9d4f9c213","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":10,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597656,"service":"cinema-core","reqId":"9d616b5b-12c7-46b6-9410-775f6effa98d","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597670,"service":"cinema-core","reqId":"07236bfd-7183-4ec8-b8ed-5e788944d806","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":13,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597685,"service":"cinema-core","reqId":"caf5d38c-a90a-4cc8-91ee-5c5c950f761e","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":13,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597705,"service":"cinema-core","reqId":"b755df3f-e658-41d1-b561-5409031e29da","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":19,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597720,"service":"cinema-core","reqId":"a1f09699-41d9-452d-8c27-a0ea84377cd1","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":14,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597735,"service":"cinema-core","reqId":"39b60a8b-86b1-44e1-b45a-9943d0edaee6","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597750,"service":"cinema-core","reqId":"90e63c56-8239-4c72-a4cb-fd4d2d009154","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":14,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597764,"service":"cinema-core","reqId":"ff69bb65-f418-4b49-9271-6698cc05d721","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597778,"service":"cinema-core","reqId":"8aeeebf9-7033-4f03-ac09-f9df455f1ceb","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597794,"service":"cinema-core","reqId":"b9368fba-dacf-4739-82c1-2f910b0317a3","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":13,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597807,"service":"cinema-core","reqId":"c8e6363b-059f-4580-9954-6726c6131ec4","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597823,"service":"cinema-core","reqId":"f8ec2c03-ea11-4080-ad9e-681cce5ead13","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":14,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597838,"service":"cinema-core","reqId":"fde744b6-5576-49c4-aae2-706ff2c5e358","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":14,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597852,"service":"cinema-core","reqId":"7c7aed8e-8171-40c4-969f-2ba0a95d9d32","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597867,"service":"cinema-core","reqId":"f717bcdf-3cd8-4028-8022-d207bc436410","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":13,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597884,"service":"cinema-core","reqId":"f907bf9f-b52f-460a-a4d5-841feb2e31c2","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":14,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597901,"service":"cinema-core","reqId":"7a5fef04-5c0f-4b2f-875c-be7dded3234a","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":15,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597917,"service":"cinema-core","reqId":"a45f746f-bc8b-4ccb-acd1-194bb511566e","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":15,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597931,"service":"cinema-core","reqId":"845b1fde-31d7-4df1-a6b4-3561f39895bf","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597945,"service":"cinema-core","reqId":"263e9f02-eaeb-4950-973c-3a2587819f86","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597961,"service":"cinema-core","reqId":"ccf41eab-5524-4e3c-9376-3c1436962ee3","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597975,"service":"cinema-core","reqId":"8217afb7-bb17-410f-ab33-f5c3f1123591","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":11,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763597989,"service":"cinema-core","reqId":"c5724357-8450-4246-9355-17749b09b3f3","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763598003,"service":"cinema-core","reqId":"8592fae6-b855-4062-8834-8beef15ba1f5","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763598017,"service":"cinema-core","reqId":"9e459158-6389-4bc7-bf85-a3159b79c880","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":13,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763598032,"service":"cinema-core","reqId":"c4ceca99-89e0-48cb-b0fe-4b8cda96f6e9","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":13,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763598041,"service":"cinema-core","reqId":"f8a911bb-9b36-4638-b511-c75e3ca3cf6a","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":7,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763598050,"service":"cinema-core","reqId":"aa290b5e-248a-4356-8a84-ea552801e5aa","event":"http_request","method":"GET","route":"/api/v1/movies","statusCode":200,"durationMs":6,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763598063,"service":"cinema-core","reqId":"06eee841-c733-4e39-9cea-f09263c084ad","event":"http_request","method":"GET","route":"/api/v1/bookings/me","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+{"level":30,"time":1797763598077,"service":"cinema-core","reqId":"0bbf212e-bdfa-44d3-9fad-002983b907cb","event":"http_request","method":"GET","route":"/api/v1/showtimes/:id/seats","statusCode":200,"durationMs":12,"aborted":false,"msg":"request completed"}
+fatal: not a git repository (or any parent up to mount point /)
+Stopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).
+{
+  "sha": "unknown",
+  "measuredAt": "2026-12-20T10:46:38.135Z",
+  "environment": "linux / Node v24.22.3 / PostgreSQL (loopback single-client isolated baseline, 3 warmups, 20 sequential samples)",
+  "paymentHistoryMode": "in-process-isolated-db",
+  "dbConfig": {
+    "statementTimeout": "10s",
+    "pool": {
+      "min": 0,
+      "max": 5
+    }
+  },
+  "dataset": {
+    "movies": 25,
+    "cinemas": 5,
+    "rooms": 9,
+    "seats": 454,
+    "showtimes": 105,
+    "showtimeSeats": 5968,
+    "bookings": 1
+  },
+  "endpoints": [
+    {
+      "endpoint": "/api/v1/movies?page=1&limit=10",
+      "status": 200,
+      "contentEncoding": "gzip",
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 8.3,
+      "medianMs": 9.86,
+      "p95Ms": 14.03,
+      "maxMs": 25.65,
+      "targetMs": 200,
+      "pass": true,
+      "rawMs": [
+        14.03,
+        25.65,
+        12.99,
+        11.14,
+        11.75,
+        11.44,
+        11.14,
+        9.78,
+        9.38,
+        9.17,
+        9.42,
+        8.91,
+        8.3,
+        9.91,
+        9.58,
+        8.34,
+        9.86,
+        9.92,
+        8.72,
+        10.08
+      ]
+    },
+    {
+      "endpoint": "/api/v1/showtimes?status=on_sale&page=1&limit=20",
+      "status": 200,
+      "contentEncoding": "gzip",
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 10.23,
+      "medianMs": 11.73,
+      "p95Ms": 14.15,
+      "maxMs": 19.56,
+      "targetMs": 200,
+      "pass": true,
+      "rawMs": [
+        19.56,
+        11.78,
+        10.74,
+        10.97,
+        11.79,
+        13.73,
+        13.82,
+        12.07,
+        11.73,
+        10.23,
+        11.39,
+        11.22,
+        14.15,
+        11.23,
+        11.75,
+        10.54,
+        12.31,
+        14.15,
+        10.7,
+        10.85
+      ]
+    },
+    {
+      "endpoint": "/api/v1/cinemas?page=1&limit=10",
+      "status": 200,
+      "contentEncoding": null,
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 3.79,
+      "medianMs": 4.19,
+      "p95Ms": 5.21,
+      "maxMs": 5.34,
+      "targetMs": 200,
+      "pass": true,
+      "rawMs": [
+        5.34,
+        4.18,
+        4.32,
+        3.94,
+        4.4,
+        4.26,
+        4.19,
+        5.21,
+        4.13,
+        3.79,
+        4.14,
+        4,
+        4.51,
+        4.28,
+        3.91,
+        4.67,
+        4.28,
+        3.94,
+        3.79,
+        4.26
+      ]
+    },
+    {
+      "endpoint": "/api/v1/admin/bookings?page=1&limit=20",
+      "status": 200,
+      "contentEncoding": null,
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 10.4,
+      "medianMs": 12.19,
+      "p95Ms": 17.87,
+      "maxMs": 18.42,
+      "targetMs": 200,
+      "pass": true,
+      "rawMs": [
+        14.34,
+        13.65,
+        17.87,
+        12.19,
+        12.59,
+        18.42,
+        13.05,
+        15.44,
+        12.55,
+        11,
+        11.7,
+        12.41,
+        10.89,
+        11.28,
+        11.55,
+        12.08,
+        10.4,
+        11.93,
+        12.92,
+        11.34
+      ]
+    },
+    {
+      "endpoint": "/api/v1/bookings/me?page=1&limit=10",
+      "status": 200,
+      "contentEncoding": null,
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 9.99,
+      "medianMs": 11.47,
+      "p95Ms": 14.2,
+      "maxMs": 14.57,
+      "targetMs": 200,
+      "pass": true,
+      "rawMs": [
+        12.35,
+        11.19,
+        10.49,
+        13.32,
+        10.85,
+        11.19,
+        10.58,
+        12.25,
+        13.44,
+        11.47,
+        9.99,
+        12.23,
+        11.17,
+        11.12,
+        10.26,
+        12.6,
+        11.84,
+        12.32,
+        14.2,
+        14.57
+      ]
+    },
+    {
+      "endpoint": "/api/v1/showtimes/b39fa796-81f2-5f10-a373-449d1fc86813/seats",
+      "status": 200,
+      "contentEncoding": null,
+      "allRequestsOk": true,
+      "statusFailures": [],
+      "samples": 20,
+      "minMs": 12.62,
+      "medianMs": 14.47,
+      "p95Ms": 16.29,
+      "maxMs": 16.63,
+      "targetMs": 100,
+      "pass": true,
+      "rawMs": [
+        15.97,
+        13.27,
+        14.22,
+        15.63,
+        12.62,
+        15.64,
+        15.51,
+        13.68,
+        15.41,
+        16.29,
+        16.63,
+        16.17,
+        14.09,
+        13.39,
+        16.11,
+        13.48,
+        13.67,
+        13.83,
+        14.47,
+        14.61
+      ]
+    }
+  ],
+  "compressionVerification": {
+    "pass": true,
+    "checks": [
+      {
+        "endpoint": "/api/v1/movies?page=1&limit=10",
+        "expectCompressed": true,
+        "status": 200,
+        "rawBytes": 7336,
+        "contentEncoding": "gzip",
+        "vary": "Origin, Accept-Encoding",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "endpoint": "/api/v1/movies?page=1&limit=10",
+        "expectCompressed": false,
+        "status": 200,
+        "rawBytes": 7336,
+        "contentEncoding": null,
+        "vary": "Origin",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "endpoint": "/api/v1/bookings/me?page=1&limit=10",
+        "expectCompressed": false,
+        "status": 200,
+        "rawBytes": 711,
+        "contentEncoding": null,
+        "vary": "Origin",
+        "pass": true,
+        "reason": null
+      },
+      {
+        "endpoint": "/api/v1/showtimes/b39fa796-81f2-5f10-a373-449d1fc86813/seats",
+        "expectCompressed": false,
+        "status": 200,
+        "rawBytes": 10753,
+        "contentEncoding": null,
+        "vary": "Origin",
+        "pass": true,
+        "reason": null
+      }
+    ]
+  },
+  "explainPlans": {
+    "movies_list": {
+      "fullPlan": {
+        "Plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 3.05,
+          "Total Cost": 3.05,
+          "Plan Rows": 1,
+          "Plan Width": 2069,
+          "Actual Startup Time": 0.069,
+          "Actual Total Time": 0.072,
+          "Actual Rows": 10,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 3,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Sort",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 3.05,
+              "Total Cost": 3.05,
+              "Plan Rows": 1,
+              "Plan Width": 2069,
+              "Actual Startup Time": 0.068,
+              "Actual Total Time": 0.069,
+              "Actual Rows": 10,
+              "Actual Loops": 1,
+              "Sort Key": [
+                "created_at DESC"
+              ],
+              "Sort Method": "quicksort",
+              "Sort Space Used": 33,
+              "Sort Space Type": "Memory",
+              "Shared Hit Blocks": 3,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Relation Name": "movies",
+                  "Alias": "movies",
+                  "Startup Cost": 0,
+                  "Total Cost": 3.04,
+                  "Plan Rows": 1,
+                  "Plan Width": 2069,
+                  "Actual Startup Time": 0.013,
+                  "Actual Total Time": 0.025,
+                  "Actual Rows": 15,
+                  "Actual Loops": 1,
+                  "Filter": "((status)::text = 'now_showing'::text)",
+                  "Rows Removed by Filter": 10,
+                  "Shared Hit Blocks": 3,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0
+                }
+              ]
+            }
+          ]
+        },
+        "Planning": {
+          "Shared Hit Blocks": 36,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        },
+        "Planning Time": 0.538,
+        "Triggers": [],
+        "Execution Time": 0.105
+      },
+      "planningTimeMs": 0.538,
+      "executionTimeMs": 0.105,
+      "rootNodeType": "Limit",
+      "nodeTypes": [
+        "Limit",
+        "Sort",
+        "Seq Scan"
+      ],
+      "indexNames": []
+    },
+    "showtimes_on_sale": {
+      "fullPlan": {
+        "Plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 8.16,
+          "Total Cost": 8.16,
+          "Plan Rows": 1,
+          "Plan Width": 242,
+          "Actual Startup Time": 1.603,
+          "Actual Total Time": 1.611,
+          "Actual Rows": 20,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 452,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Sort",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 8.16,
+              "Total Cost": 8.16,
+              "Plan Rows": 1,
+              "Plan Width": 242,
+              "Actual Startup Time": 1.602,
+              "Actual Total Time": 1.606,
+              "Actual Rows": 20,
+              "Actual Loops": 1,
+              "Sort Key": [
+                "showtimes.starts_at",
+                "showtimes.id"
+              ],
+              "Sort Method": "top-N heapsort",
+              "Sort Space Used": 30,
+              "Sort Space Type": "Memory",
+              "Shared Hit Blocks": 452,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Nested Loop",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Join Type": "Inner",
+                  "Startup Cost": 0,
+                  "Total Cost": 8.15,
+                  "Plan Rows": 1,
+                  "Plan Width": 242,
+                  "Actual Startup Time": 0.048,
+                  "Actual Total Time": 1.507,
+                  "Actual Rows": 96,
+                  "Actual Loops": 1,
+                  "Inner Unique": true,
+                  "Join Filter": "(rooms.cinema_id = cinemas.id)",
+                  "Rows Removed by Join Filter": 232,
+                  "Shared Hit Blocks": 452,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0,
+                  "Plans": [
+                    {
+                      "Node Type": "Nested Loop",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Join Type": "Inner",
+                      "Startup Cost": 0,
+                      "Total Cost": 7.13,
+                      "Plan Rows": 1,
+                      "Plan Width": 201,
+                      "Actual Startup Time": 0.038,
+                      "Actual Total Time": 1.105,
+                      "Actual Rows": 96,
+                      "Actual Loops": 1,
+                      "Inner Unique": true,
+                      "Join Filter": "(showtimes.room_id = rooms.id)",
+                      "Rows Removed by Join Filter": 424,
+                      "Shared Hit Blocks": 356,
+                      "Shared Read Blocks": 0,
+                      "Shared Dirtied Blocks": 0,
+                      "Shared Written Blocks": 0,
+                      "Local Hit Blocks": 0,
+                      "Local Read Blocks": 0,
+                      "Local Dirtied Blocks": 0,
+                      "Local Written Blocks": 0,
+                      "Temp Read Blocks": 0,
+                      "Temp Written Blocks": 0,
+                      "Plans": [
+                        {
+                          "Node Type": "Nested Loop",
+                          "Parent Relationship": "Outer",
+                          "Parallel Aware": false,
+                          "Async Capable": false,
+                          "Join Type": "Inner",
+                          "Startup Cost": 0,
+                          "Total Cost": 6.1,
+                          "Plan Rows": 1,
+                          "Plan Width": 139,
+                          "Actual Startup Time": 0.029,
+                          "Actual Total Time": 0.66,
+                          "Actual Rows": 96,
+                          "Actual Loops": 1,
+                          "Inner Unique": true,
+                          "Join Filter": "(showtimes.movie_id = movies.id)",
+                          "Rows Removed by Join Filter": 626,
+                          "Shared Hit Blocks": 260,
+                          "Shared Read Blocks": 0,
+                          "Shared Dirtied Blocks": 0,
+                          "Shared Written Blocks": 0,
+                          "Local Hit Blocks": 0,
+                          "Local Read Blocks": 0,
+                          "Local Dirtied Blocks": 0,
+                          "Local Written Blocks": 0,
+                          "Temp Read Blocks": 0,
+                          "Temp Written Blocks": 0,
+                          "Plans": [
+                            {
+                              "Node Type": "Seq Scan",
+                              "Parent Relationship": "Outer",
+                              "Parallel Aware": false,
+                              "Async Capable": false,
+                              "Relation Name": "showtimes",
+                              "Alias": "showtimes",
+                              "Startup Cost": 0,
+                              "Total Cost": 3.04,
+                              "Plan Rows": 1,
+                              "Plan Width": 92,
+                              "Actual Startup Time": 0.018,
+                              "Actual Total Time": 0.057,
+                              "Actual Rows": 96,
+                              "Actual Loops": 1,
+                              "Filter": "((status)::text = 'on_sale'::text)",
+                              "Rows Removed by Filter": 9,
+                              "Shared Hit Blocks": 3,
+                              "Shared Read Blocks": 0,
+                              "Shared Dirtied Blocks": 0,
+                              "Shared Written Blocks": 0,
+                              "Local Hit Blocks": 0,
+                              "Local Read Blocks": 0,
+                              "Local Dirtied Blocks": 0,
+                              "Local Written Blocks": 0,
+                              "Temp Read Blocks": 0,
+                              "Temp Written Blocks": 0
+                            },
+                            {
+                              "Node Type": "Seq Scan",
+                              "Parent Relationship": "Inner",
+                              "Parallel Aware": false,
+                              "Async Capable": false,
+                              "Relation Name": "movies",
+                              "Alias": "movies",
+                              "Startup Cost": 0,
+                              "Total Cost": 3.03,
+                              "Plan Rows": 3,
+                              "Plan Width": 63,
+                              "Actual Startup Time": 0.002,
+                              "Actual Total Time": 0.004,
+                              "Actual Rows": 8,
+                              "Actual Loops": 96,
+                              "Filter": "(archived_at IS NULL)",
+                              "Rows Removed by Filter": 1,
+                              "Shared Hit Blocks": 257,
+                              "Shared Read Blocks": 0,
+                              "Shared Dirtied Blocks": 0,
+                              "Shared Written Blocks": 0,
+                              "Local Hit Blocks": 0,
+                              "Local Read Blocks": 0,
+                              "Local Dirtied Blocks": 0,
+                              "Local Written Blocks": 0,
+                              "Temp Read Blocks": 0,
+                              "Temp Written Blocks": 0
+                            }
+                          ]
+                        },
+                        {
+                          "Node Type": "Seq Scan",
+                          "Parent Relationship": "Inner",
+                          "Parallel Aware": false,
+                          "Async Capable": false,
+                          "Relation Name": "rooms",
+                          "Alias": "rooms",
+                          "Startup Cost": 0,
+                          "Total Cost": 1.01,
+                          "Plan Rows": 1,
+                          "Plan Width": 78,
+                          "Actual Startup Time": 0.002,
+                          "Actual Total Time": 0.002,
+                          "Actual Rows": 5,
+                          "Actual Loops": 96,
+                          "Shared Hit Blocks": 96,
+                          "Shared Read Blocks": 0,
+                          "Shared Dirtied Blocks": 0,
+                          "Shared Written Blocks": 0,
+                          "Local Hit Blocks": 0,
+                          "Local Read Blocks": 0,
+                          "Local Dirtied Blocks": 0,
+                          "Local Written Blocks": 0,
+                          "Temp Read Blocks": 0,
+                          "Temp Written Blocks": 0
+                        }
+                      ]
+                    },
+                    {
+                      "Node Type": "Seq Scan",
+                      "Parent Relationship": "Inner",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Relation Name": "cinemas",
+                      "Alias": "cinemas",
+                      "Startup Cost": 0,
+                      "Total Cost": 1.01,
+                      "Plan Rows": 1,
+                      "Plan Width": 57,
+                      "Actual Startup Time": 0.002,
+                      "Actual Total Time": 0.002,
+                      "Actual Rows": 3,
+                      "Actual Loops": 96,
+                      "Shared Hit Blocks": 96,
+                      "Shared Read Blocks": 0,
+                      "Shared Dirtied Blocks": 0,
+                      "Shared Written Blocks": 0,
+                      "Local Hit Blocks": 0,
+                      "Local Read Blocks": 0,
+                      "Local Dirtied Blocks": 0,
+                      "Local Written Blocks": 0,
+                      "Temp Read Blocks": 0,
+                      "Temp Written Blocks": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "Planning": {
+          "Shared Hit Blocks": 17,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        },
+        "Planning Time": 0.835,
+        "Triggers": [],
+        "Execution Time": 1.737
+      },
+      "planningTimeMs": 0.835,
+      "executionTimeMs": 1.737,
+      "rootNodeType": "Limit",
+      "nodeTypes": [
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Seq Scan"
+      ],
+      "indexNames": []
+    },
+    "bookings_admin_list": {
+      "fullPlan": {
+        "Plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 9.2,
+          "Total Cost": 9.2,
+          "Plan Rows": 1,
+          "Plan Width": 218,
+          "Actual Startup Time": 0.068,
+          "Actual Total Time": 0.071,
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 7,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Sort",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 9.2,
+              "Total Cost": 9.2,
+              "Plan Rows": 1,
+              "Plan Width": 218,
+              "Actual Startup Time": 0.067,
+              "Actual Total Time": 0.069,
+              "Actual Rows": 1,
+              "Actual Loops": 1,
+              "Sort Key": [
+                "b.created_at DESC",
+                "b.id DESC"
+              ],
+              "Sort Method": "quicksort",
+              "Sort Space Used": 25,
+              "Sort Space Type": "Memory",
+              "Shared Hit Blocks": 7,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Nested Loop",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Join Type": "Inner",
+                  "Startup Cost": 0,
+                  "Total Cost": 9.19,
+                  "Plan Rows": 1,
+                  "Plan Width": 218,
+                  "Actual Startup Time": 0.046,
+                  "Actual Total Time": 0.05,
+                  "Actual Rows": 1,
+                  "Actual Loops": 1,
+                  "Inner Unique": true,
+                  "Join Filter": "(r.cinema_id = c.id)",
+                  "Rows Removed by Join Filter": 1,
+                  "Shared Hit Blocks": 7,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0,
+                  "Plans": [
+                    {
+                      "Node Type": "Nested Loop",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Join Type": "Inner",
+                      "Startup Cost": 0,
+                      "Total Cost": 8.17,
+                      "Plan Rows": 1,
+                      "Plan Width": 193,
+                      "Actual Startup Time": 0.04,
+                      "Actual Total Time": 0.043,
+                      "Actual Rows": 1,
+                      "Actual Loops": 1,
+                      "Inner Unique": true,
+                      "Join Filter": "(st.room_id = r.id)",
+                      "Rows Removed by Join Filter": 2,
+                      "Shared Hit Blocks": 6,
+                      "Shared Read Blocks": 0,
+                      "Shared Dirtied Blocks": 0,
+                      "Shared Written Blocks": 0,
+                      "Local Hit Blocks": 0,
+                      "Local Read Blocks": 0,
+                      "Local Dirtied Blocks": 0,
+                      "Local Written Blocks": 0,
+                      "Temp Read Blocks": 0,
+                      "Temp Written Blocks": 0,
+                      "Plans": [
+                        {
+                          "Node Type": "Nested Loop",
+                          "Parent Relationship": "Outer",
+                          "Parallel Aware": false,
+                          "Async Capable": false,
+                          "Join Type": "Inner",
+                          "Startup Cost": 0,
+                          "Total Cost": 7.14,
+                          "Plan Rows": 1,
+                          "Plan Width": 147,
+                          "Actual Startup Time": 0.033,
+                          "Actual Total Time": 0.036,
+                          "Actual Rows": 1,
+                          "Actual Loops": 1,
+                          "Inner Unique": true,
+                          "Join Filter": "(st.movie_id = m.id)",
+                          "Rows Removed by Join Filter": 3,
+                          "Shared Hit Blocks": 5,
+                          "Shared Read Blocks": 0,
+                          "Shared Dirtied Blocks": 0,
+                          "Shared Written Blocks": 0,
+                          "Local Hit Blocks": 0,
+                          "Local Read Blocks": 0,
+                          "Local Dirtied Blocks": 0,
+                          "Local Written Blocks": 0,
+                          "Temp Read Blocks": 0,
+                          "Temp Written Blocks": 0,
+                          "Plans": [
+                            {
+                              "Node Type": "Nested Loop",
+                              "Parent Relationship": "Outer",
+                              "Parallel Aware": false,
+                              "Async Capable": false,
+                              "Join Type": "Inner",
+                              "Startup Cost": 0,
+                              "Total Cost": 4.08,
+                              "Plan Rows": 1,
+                              "Plan Width": 116,
+                              "Actual Startup Time": 0.023,
+                              "Actual Total Time": 0.024,
+                              "Actual Rows": 1,
+                              "Actual Loops": 1,
+                              "Inner Unique": true,
+                              "Join Filter": "(b.showtime_id = st.id)",
+                              "Rows Removed by Join Filter": 1,
+                              "Shared Hit Blocks": 3,
+                              "Shared Read Blocks": 0,
+                              "Shared Dirtied Blocks": 0,
+                              "Shared Written Blocks": 0,
+                              "Local Hit Blocks": 0,
+                              "Local Read Blocks": 0,
+                              "Local Dirtied Blocks": 0,
+                              "Local Written Blocks": 0,
+                              "Temp Read Blocks": 0,
+                              "Temp Written Blocks": 0,
+                              "Plans": [
+                                {
+                                  "Node Type": "Seq Scan",
+                                  "Parent Relationship": "Outer",
+                                  "Parallel Aware": false,
+                                  "Async Capable": false,
+                                  "Relation Name": "bookings",
+                                  "Alias": "b",
+                                  "Startup Cost": 0,
+                                  "Total Cost": 1.01,
+                                  "Plan Rows": 1,
+                                  "Plan Width": 92,
+                                  "Actual Startup Time": 0.011,
+                                  "Actual Total Time": 0.012,
+                                  "Actual Rows": 1,
+                                  "Actual Loops": 1,
+                                  "Shared Hit Blocks": 1,
+                                  "Shared Read Blocks": 0,
+                                  "Shared Dirtied Blocks": 0,
+                                  "Shared Written Blocks": 0,
+                                  "Local Hit Blocks": 0,
+                                  "Local Read Blocks": 0,
+                                  "Local Dirtied Blocks": 0,
+                                  "Local Written Blocks": 0,
+                                  "Temp Read Blocks": 0,
+                                  "Temp Written Blocks": 0
+                                },
+                                {
+                                  "Node Type": "Seq Scan",
+                                  "Parent Relationship": "Inner",
+                                  "Parallel Aware": false,
+                                  "Async Capable": false,
+                                  "Relation Name": "showtimes",
+                                  "Alias": "st",
+                                  "Startup Cost": 0,
+                                  "Total Cost": 3.03,
+                                  "Plan Rows": 3,
+                                  "Plan Width": 56,
+                                  "Actual Startup Time": 0.005,
+                                  "Actual Total Time": 0.005,
+                                  "Actual Rows": 2,
+                                  "Actual Loops": 1,
+                                  "Shared Hit Blocks": 2,
+                                  "Shared Read Blocks": 0,
+                                  "Shared Dirtied Blocks": 0,
+                                  "Shared Written Blocks": 0,
+                                  "Local Hit Blocks": 0,
+                                  "Local Read Blocks": 0,
+                                  "Local Dirtied Blocks": 0,
+                                  "Local Written Blocks": 0,
+                                  "Temp Read Blocks": 0,
+                                  "Temp Written Blocks": 0
+                                }
+                              ]
+                            },
+                            {
+                              "Node Type": "Seq Scan",
+                              "Parent Relationship": "Inner",
+                              "Parallel Aware": false,
+                              "Async Capable": false,
+                              "Relation Name": "movies",
+                              "Alias": "m",
+                              "Startup Cost": 0,
+                              "Total Cost": 3.03,
+                              "Plan Rows": 3,
+                              "Plan Width": 63,
+                              "Actual Startup Time": 0.008,
+                              "Actual Total Time": 0.008,
+                              "Actual Rows": 4,
+                              "Actual Loops": 1,
+                              "Shared Hit Blocks": 2,
+                              "Shared Read Blocks": 0,
+                              "Shared Dirtied Blocks": 0,
+                              "Shared Written Blocks": 0,
+                              "Local Hit Blocks": 0,
+                              "Local Read Blocks": 0,
+                              "Local Dirtied Blocks": 0,
+                              "Local Written Blocks": 0,
+                              "Temp Read Blocks": 0,
+                              "Temp Written Blocks": 0
+                            }
+                          ]
+                        },
+                        {
+                          "Node Type": "Seq Scan",
+                          "Parent Relationship": "Inner",
+                          "Parallel Aware": false,
+                          "Async Capable": false,
+                          "Relation Name": "rooms",
+                          "Alias": "r",
+                          "Startup Cost": 0,
+                          "Total Cost": 1.01,
+                          "Plan Rows": 1,
+                          "Plan Width": 78,
+                          "Actual Startup Time": 0.005,
+                          "Actual Total Time": 0.005,
+                          "Actual Rows": 3,
+                          "Actual Loops": 1,
+                          "Shared Hit Blocks": 1,
+                          "Shared Read Blocks": 0,
+                          "Shared Dirtied Blocks": 0,
+                          "Shared Written Blocks": 0,
+                          "Local Hit Blocks": 0,
+                          "Local Read Blocks": 0,
+                          "Local Dirtied Blocks": 0,
+                          "Local Written Blocks": 0,
+                          "Temp Read Blocks": 0,
+                          "Temp Written Blocks": 0
+                        }
+                      ]
+                    },
+                    {
+                      "Node Type": "Seq Scan",
+                      "Parent Relationship": "Inner",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Relation Name": "cinemas",
+                      "Alias": "c",
+                      "Startup Cost": 0,
+                      "Total Cost": 1.01,
+                      "Plan Rows": 1,
+                      "Plan Width": 57,
+                      "Actual Startup Time": 0.004,
+                      "Actual Total Time": 0.004,
+                      "Actual Rows": 2,
+                      "Actual Loops": 1,
+                      "Shared Hit Blocks": 1,
+                      "Shared Read Blocks": 0,
+                      "Shared Dirtied Blocks": 0,
+                      "Shared Written Blocks": 0,
+                      "Local Hit Blocks": 0,
+                      "Local Read Blocks": 0,
+                      "Local Dirtied Blocks": 0,
+                      "Local Written Blocks": 0,
+                      "Temp Read Blocks": 0,
+                      "Temp Written Blocks": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "Planning": {
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        },
+        "Planning Time": 0.697,
+        "Triggers": [],
+        "Execution Time": 0.186
+      },
+      "planningTimeMs": 0.697,
+      "executionTimeMs": 0.186,
+      "rootNodeType": "Limit",
+      "nodeTypes": [
+        "Limit",
+        "Sort",
+        "Nested Loop",
+        "Seq Scan"
+      ],
+      "indexNames": []
+    },
+    "bookings_by_showtime": {
+      "fullPlan": {
+        "Plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0,
+          "Total Cost": 1.01,
+          "Plan Rows": 1,
+          "Plan Width": 24,
+          "Actual Startup Time": 0.018,
+          "Actual Total Time": 0.02,
+          "Actual Rows": 1,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 1,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "bookings",
+              "Alias": "bookings",
+              "Startup Cost": 0,
+              "Total Cost": 1.01,
+              "Plan Rows": 1,
+              "Plan Width": 24,
+              "Actual Startup Time": 0.017,
+              "Actual Total Time": 0.018,
+              "Actual Rows": 1,
+              "Actual Loops": 1,
+              "Filter": "(showtime_id = 'b39fa796-81f2-5f10-a373-449d1fc86813'::uuid)",
+              "Rows Removed by Filter": 0,
+              "Shared Hit Blocks": 1,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            }
+          ]
+        },
+        "Planning": {
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        },
+        "Planning Time": 0.184,
+        "Triggers": [],
+        "Execution Time": 0.042
+      },
+      "planningTimeMs": 0.184,
+      "executionTimeMs": 0.042,
+      "rootNodeType": "Limit",
+      "nodeTypes": [
+        "Limit",
+        "Seq Scan"
+      ],
+      "indexNames": []
+    },
+    "seat_map_by_showtime": {
+      "fullPlan": {
+        "Plan": {
+          "Node Type": "Result",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 29.77,
+          "Total Cost": 29.8,
+          "Plan Rows": 1,
+          "Plan Width": 164,
+          "Actual Startup Time": 1.55,
+          "Actual Total Time": 1.58,
+          "Actual Rows": 64,
+          "Actual Loops": 1,
+          "Shared Hit Blocks": 418,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Sort",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 29.77,
+              "Total Cost": 29.78,
+              "Plan Rows": 1,
+              "Plan Width": 145,
+              "Actual Startup Time": 1.545,
+              "Actual Total Time": 1.553,
+              "Actual Rows": 64,
+              "Actual Loops": 1,
+              "Sort Key": [
+                "seats.row_label",
+                "seats.seat_number"
+              ],
+              "Sort Method": "quicksort",
+              "Sort Space Used": 30,
+              "Sort Space Type": "Memory",
+              "Shared Hit Blocks": 418,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Nested Loop",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Join Type": "Left",
+                  "Startup Cost": 0.54,
+                  "Total Cost": 29.76,
+                  "Plan Rows": 1,
+                  "Plan Width": 145,
+                  "Actual Startup Time": 0.137,
+                  "Actual Total Time": 1.462,
+                  "Actual Rows": 64,
+                  "Actual Loops": 1,
+                  "Inner Unique": true,
+                  "Shared Hit Blocks": 418,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0,
+                  "Plans": [
+                    {
+                      "Node Type": "Nested Loop",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Join Type": "Left",
+                      "Startup Cost": 0.26,
+                      "Total Cost": 21.45,
+                      "Plan Rows": 1,
+                      "Plan Width": 157,
+                      "Actual Startup Time": 0.104,
+                      "Actual Total Time": 1.216,
+                      "Actual Rows": 64,
+                      "Actual Loops": 1,
+                      "Inner Unique": true,
+                      "Join Filter": "(showtime_seats.seat_id = seats.id)",
+                      "Rows Removed by Join Filter": 2016,
+                      "Shared Hit Blocks": 226,
+                      "Shared Read Blocks": 0,
+                      "Shared Dirtied Blocks": 0,
+                      "Shared Written Blocks": 0,
+                      "Local Hit Blocks": 0,
+                      "Local Read Blocks": 0,
+                      "Local Dirtied Blocks": 0,
+                      "Local Written Blocks": 0,
+                      "Temp Read Blocks": 0,
+                      "Temp Written Blocks": 0,
+                      "Plans": [
+                        {
+                          "Node Type": "Nested Loop",
+                          "Parent Relationship": "Outer",
+                          "Parallel Aware": false,
+                          "Async Capable": false,
+                          "Join Type": "Left",
+                          "Startup Cost": 0,
+                          "Total Cost": 13.16,
+                          "Plan Rows": 1,
+                          "Plan Width": 128,
+                          "Actual Startup Time": 0.067,
+                          "Actual Total Time": 0.209,
+                          "Actual Rows": 64,
+                          "Actual Loops": 1,
+                          "Inner Unique": false,
+                          "Join Filter": "(seats.room_id = showtimes.room_id)",
+                          "Rows Removed by Join Filter": 390,
+                          "Shared Hit Blocks": 12,
+                          "Shared Read Blocks": 0,
+                          "Shared Dirtied Blocks": 0,
+                          "Shared Written Blocks": 0,
+                          "Local Hit Blocks": 0,
+                          "Local Read Blocks": 0,
+                          "Local Dirtied Blocks": 0,
+                          "Local Written Blocks": 0,
+                          "Temp Read Blocks": 0,
+                          "Temp Written Blocks": 0,
+                          "Plans": [
+                            {
+                              "Node Type": "Nested Loop",
+                              "Parent Relationship": "Outer",
+                              "Parallel Aware": false,
+                              "Async Capable": false,
+                              "Join Type": "Inner",
+                              "Startup Cost": 0,
+                              "Total Cost": 7.15,
+                              "Plan Rows": 1,
+                              "Plan Width": 32,
+                              "Actual Startup Time": 0.042,
+                              "Actual Total Time": 0.06,
+                              "Actual Rows": 1,
+                              "Actual Loops": 1,
+                              "Inner Unique": true,
+                              "Join Filter": "(showtimes.room_id = rooms.id)",
+                              "Rows Removed by Join Filter": 2,
+                              "Shared Hit Blocks": 6,
+                              "Shared Read Blocks": 0,
+                              "Shared Dirtied Blocks": 0,
+                              "Shared Written Blocks": 0,
+                              "Local Hit Blocks": 0,
+                              "Local Read Blocks": 0,
+                              "Local Dirtied Blocks": 0,
+                              "Local Written Blocks": 0,
+                              "Temp Read Blocks": 0,
+                              "Temp Written Blocks": 0,
+                              "Plans": [
+                                {
+                                  "Node Type": "Nested Loop",
+                                  "Parent Relationship": "Outer",
+                                  "Parallel Aware": false,
+                                  "Async Capable": false,
+                                  "Join Type": "Inner",
+                                  "Startup Cost": 0,
+                                  "Total Cost": 6.13,
+                                  "Plan Rows": 1,
+                                  "Plan Width": 32,
+                                  "Actual Startup Time": 0.034,
+                                  "Actual Total Time": 0.051,
+                                  "Actual Rows": 1,
+                                  "Actual Loops": 1,
+                                  "Inner Unique": true,
+                                  "Join Filter": "(showtimes.movie_id = movies.id)",
+                                  "Rows Removed by Join Filter": 2,
+                                  "Shared Hit Blocks": 5,
+                                  "Shared Read Blocks": 0,
+                                  "Shared Dirtied Blocks": 0,
+                                  "Shared Written Blocks": 0,
+                                  "Local Hit Blocks": 0,
+                                  "Local Read Blocks": 0,
+                                  "Local Dirtied Blocks": 0,
+                                  "Local Written Blocks": 0,
+                                  "Temp Read Blocks": 0,
+                                  "Temp Written Blocks": 0,
+                                  "Plans": [
+                                    {
+                                      "Node Type": "Seq Scan",
+                                      "Parent Relationship": "Outer",
+                                      "Parallel Aware": false,
+                                      "Async Capable": false,
+                                      "Relation Name": "showtimes",
+                                      "Alias": "showtimes",
+                                      "Startup Cost": 0,
+                                      "Total Cost": 3.06,
+                                      "Plan Rows": 1,
+                                      "Plan Width": 48,
+                                      "Actual Startup Time": 0.022,
+                                      "Actual Total Time": 0.039,
+                                      "Actual Rows": 1,
+                                      "Actual Loops": 1,
+                                      "Filter": "((id = 'b39fa796-81f2-5f10-a373-449d1fc86813'::uuid) AND ((status)::text = 'on_sale'::text) AND (starts_at > clock_timestamp()))",
+                                      "Rows Removed by Filter": 104,
+                                      "Shared Hit Blocks": 3,
+                                      "Shared Read Blocks": 0,
+                                      "Shared Dirtied Blocks": 0,
+                                      "Shared Written Blocks": 0,
+                                      "Local Hit Blocks": 0,
+                                      "Local Read Blocks": 0,
+                                      "Local Dirtied Blocks": 0,
+                                      "Local Written Blocks": 0,
+                                      "Temp Read Blocks": 0,
+                                      "Temp Written Blocks": 0
+                                    },
+                                    {
+                                      "Node Type": "Seq Scan",
+                                      "Parent Relationship": "Inner",
+                                      "Parallel Aware": false,
+                                      "Async Capable": false,
+                                      "Relation Name": "movies",
+                                      "Alias": "movies",
+                                      "Startup Cost": 0,
+                                      "Total Cost": 3.03,
+                                      "Plan Rows": 3,
+                                      "Plan Width": 16,
+                                      "Actual Startup Time": 0.007,
+                                      "Actual Total Time": 0.008,
+                                      "Actual Rows": 3,
+                                      "Actual Loops": 1,
+                                      "Filter": "(archived_at IS NULL)",
+                                      "Rows Removed by Filter": 1,
+                                      "Shared Hit Blocks": 2,
+                                      "Shared Read Blocks": 0,
+                                      "Shared Dirtied Blocks": 0,
+                                      "Shared Written Blocks": 0,
+                                      "Local Hit Blocks": 0,
+                                      "Local Read Blocks": 0,
+                                      "Local Dirtied Blocks": 0,
+                                      "Local Written Blocks": 0,
+                                      "Temp Read Blocks": 0,
+                                      "Temp Written Blocks": 0
+                                    }
+                                  ]
+                                },
+                                {
+                                  "Node Type": "Seq Scan",
+                                  "Parent Relationship": "Inner",
+                                  "Parallel Aware": false,
+                                  "Async Capable": false,
+                                  "Relation Name": "rooms",
+                                  "Alias": "rooms",
+                                  "Startup Cost": 0,
+                                  "Total Cost": 1.01,
+                                  "Plan Rows": 1,
+                                  "Plan Width": 16,
+                                  "Actual Startup Time": 0.006,
+                                  "Actual Total Time": 0.006,
+                                  "Actual Rows": 3,
+                                  "Actual Loops": 1,
+                                  "Shared Hit Blocks": 1,
+                                  "Shared Read Blocks": 0,
+                                  "Shared Dirtied Blocks": 0,
+                                  "Shared Written Blocks": 0,
+                                  "Local Hit Blocks": 0,
+                                  "Local Read Blocks": 0,
+                                  "Local Dirtied Blocks": 0,
+                                  "Local Written Blocks": 0,
+                                  "Temp Read Blocks": 0,
+                                  "Temp Written Blocks": 0
+                                }
+                              ]
+                            },
+                            {
+                              "Node Type": "Seq Scan",
+                              "Parent Relationship": "Inner",
+                              "Parallel Aware": false,
+                              "Async Capable": false,
+                              "Relation Name": "seats",
+                              "Alias": "seats",
+                              "Startup Cost": 0,
+                              "Total Cost": 6,
+                              "Plan Rows": 1,
+                              "Plan Width": 128,
+                              "Actual Startup Time": 0.008,
+                              "Actual Total Time": 0.072,
+                              "Actual Rows": 454,
+                              "Actual Loops": 1,
+                              "Shared Hit Blocks": 6,
+                              "Shared Read Blocks": 0,
+                              "Shared Dirtied Blocks": 0,
+                              "Shared Written Blocks": 0,
+                              "Local Hit Blocks": 0,
+                              "Local Read Blocks": 0,
+                              "Local Dirtied Blocks": 0,
+                              "Local Written Blocks": 0,
+                              "Temp Read Blocks": 0,
+                              "Temp Written Blocks": 0
+                            }
+                          ]
+                        },
+                        {
+                          "Node Type": "Index Scan",
+                          "Parent Relationship": "Inner",
+                          "Parallel Aware": false,
+                          "Async Capable": false,
+                          "Scan Direction": "Forward",
+                          "Index Name": "showtime_seats_showtime_id_status_hold_expires_at_index",
+                          "Relation Name": "showtime_seats",
+                          "Alias": "showtime_seats",
+                          "Startup Cost": 0.26,
+                          "Total Cost": 8.28,
+                          "Plan Rows": 1,
+                          "Plan Width": 61,
+                          "Actual Startup Time": 0.003,
+                          "Actual Total Time": 0.01,
+                          "Actual Rows": 32,
+                          "Actual Loops": 64,
+                          "Index Cond": "(showtime_id = 'b39fa796-81f2-5f10-a373-449d1fc86813'::uuid)",
+                          "Rows Removed by Index Recheck": 0,
+                          "Shared Hit Blocks": 214,
+                          "Shared Read Blocks": 0,
+                          "Shared Dirtied Blocks": 0,
+                          "Shared Written Blocks": 0,
+                          "Local Hit Blocks": 0,
+                          "Local Read Blocks": 0,
+                          "Local Dirtied Blocks": 0,
+                          "Local Written Blocks": 0,
+                          "Temp Read Blocks": 0,
+                          "Temp Written Blocks": 0
+                        }
+                      ]
+                    },
+                    {
+                      "Node Type": "Index Scan",
+                      "Parent Relationship": "Inner",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Scan Direction": "Forward",
+                      "Index Name": "prices_showtime_id_seat_type_unique",
+                      "Relation Name": "prices",
+                      "Alias": "prices",
+                      "Startup Cost": 0.28,
+                      "Total Cost": 8.29,
+                      "Plan Rows": 1,
+                      "Plan Width": 78,
+                      "Actual Startup Time": 0.003,
+                      "Actual Total Time": 0.003,
+                      "Actual Rows": 1,
+                      "Actual Loops": 64,
+                      "Index Cond": "((showtime_id = 'b39fa796-81f2-5f10-a373-449d1fc86813'::uuid) AND ((seat_type)::text = (seats.seat_type)::text))",
+                      "Rows Removed by Index Recheck": 0,
+                      "Shared Hit Blocks": 192,
+                      "Shared Read Blocks": 0,
+                      "Shared Dirtied Blocks": 0,
+                      "Shared Written Blocks": 0,
+                      "Local Hit Blocks": 0,
+                      "Local Read Blocks": 0,
+                      "Local Dirtied Blocks": 0,
+                      "Local Written Blocks": 0,
+                      "Temp Read Blocks": 0,
+                      "Temp Written Blocks": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "Planning": {
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        },
+        "Planning Time": 1.42,
+        "Triggers": [],
+        "Execution Time": 1.783
+      },
+      "planningTimeMs": 1.42,
+      "executionTimeMs": 1.783,
+      "rootNodeType": "Result",
+      "nodeTypes": [
+        "Result",
+        "Sort",
+        "Nested Loop",
+        "Seq Scan",
+        "Index Scan"
+      ],
+      "indexNames": [
+        "showtime_seats_showtime_id_status_hold_expires_at_index",
+        "prices_showtime_id_seat_type_unique"
+      ]
+    },
+    "tickets_by_booking": {
+      "fullPlan": {
+        "Plan": {
+          "Node Type": "Sort",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 2.36,
+          "Total Cost": 2.36,
+          "Plan Rows": 1,
+          "Plan Width": 74,
+          "Actual Startup Time": 0.105,
+          "Actual Total Time": 0.106,
+          "Actual Rows": 0,
+          "Actual Loops": 1,
+          "Sort Key": [
+            "status"
+          ],
+          "Sort Method": "quicksort",
+          "Sort Space Used": 25,
+          "Sort Space Type": "Memory",
+          "Shared Hit Blocks": 2,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0,
+          "Plans": [
+            {
+              "Node Type": "Seq Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Relation Name": "tickets",
+              "Alias": "t",
+              "Startup Cost": 0,
+              "Total Cost": 2.35,
+              "Plan Rows": 1,
+              "Plan Width": 74,
+              "Actual Startup Time": 0.031,
+              "Actual Total Time": 0.032,
+              "Actual Rows": 0,
+              "Actual Loops": 1,
+              "Filter": "(booking_id = '778b2108-a03d-40f0-8363-20c7edc76f5f'::uuid)",
+              "Rows Removed by Filter": 0,
+              "Shared Hit Blocks": 2,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            }
+          ]
+        },
+        "Planning": {
+          "Shared Hit Blocks": 0,
+          "Shared Read Blocks": 0,
+          "Shared Dirtied Blocks": 0,
+          "Shared Written Blocks": 0,
+          "Local Hit Blocks": 0,
+          "Local Read Blocks": 0,
+          "Local Dirtied Blocks": 0,
+          "Local Written Blocks": 0,
+          "Temp Read Blocks": 0,
+          "Temp Written Blocks": 0
+        },
+        "Planning Time": 0.152,
+        "Triggers": [],
+        "Execution Time": 0.156
+      },
+      "planningTimeMs": 0.152,
+      "executionTimeMs": 0.156,
+      "rootNodeType": "Sort",
+      "nodeTypes": [
+        "Sort",
+        "Seq Scan"
+      ],
+      "indexNames": []
+    }
+  },
+  "indexInventory": [
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_hold_idempotency_key_unique",
+      "indexdef": "CREATE UNIQUE INDEX bookings_hold_idempotency_key_unique ON public.bookings USING btree (hold_idempotency_key)"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_pkey",
+      "indexdef": "CREATE UNIQUE INDEX bookings_pkey ON public.bookings USING btree (id)"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_reference_code_lower_idx",
+      "indexdef": "CREATE INDEX bookings_reference_code_lower_idx ON public.bookings USING btree (lower((reference_code)::text))"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_reference_code_unique",
+      "indexdef": "CREATE UNIQUE INDEX bookings_reference_code_unique ON public.bookings USING btree (reference_code)"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_showtime_status_idx",
+      "indexdef": "CREATE INDEX bookings_showtime_status_idx ON public.bookings USING btree (showtime_id, status)"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_status_created_at_idx",
+      "indexdef": "CREATE INDEX bookings_status_created_at_idx ON public.bookings USING btree (status, created_at)"
+    },
+    {
+      "tablename": "bookings",
+      "indexname": "bookings_user_created_at_idx",
+      "indexdef": "CREATE INDEX bookings_user_created_at_idx ON public.bookings USING btree (user_id, created_at)"
+    },
+    {
+      "tablename": "movies",
+      "indexname": "movies_pkey",
+      "indexdef": "CREATE UNIQUE INDEX movies_pkey ON public.movies USING btree (id)"
+    },
+    {
+      "tablename": "movies",
+      "indexname": "movies_status_created_at_idx",
+      "indexdef": "CREATE INDEX movies_status_created_at_idx ON public.movies USING btree (status, created_at)"
+    },
+    {
+      "tablename": "prices",
+      "indexname": "prices_pkey",
+      "indexdef": "CREATE UNIQUE INDEX prices_pkey ON public.prices USING btree (id)"
+    },
+    {
+      "tablename": "prices",
+      "indexname": "prices_showtime_id_seat_type_unique",
+      "indexdef": "CREATE UNIQUE INDEX prices_showtime_id_seat_type_unique ON public.prices USING btree (showtime_id, seat_type)"
+    },
+    {
+      "tablename": "seats",
+      "indexname": "seats_pkey",
+      "indexdef": "CREATE UNIQUE INDEX seats_pkey ON public.seats USING btree (id)"
+    },
+    {
+      "tablename": "seats",
+      "indexname": "seats_room_id_row_label_seat_number_unique",
+      "indexdef": "CREATE UNIQUE INDEX seats_room_id_row_label_seat_number_unique ON public.seats USING btree (room_id, row_label, seat_number)"
+    },
+    {
+      "tablename": "showtime_seats",
+      "indexname": "showtime_seats_held_by_booking_id_index",
+      "indexdef": "CREATE INDEX showtime_seats_held_by_booking_id_index ON public.showtime_seats USING btree (held_by_booking_id)"
+    },
+    {
+      "tablename": "showtime_seats",
+      "indexname": "showtime_seats_pkey",
+      "indexdef": "CREATE UNIQUE INDEX showtime_seats_pkey ON public.showtime_seats USING btree (id)"
+    },
+    {
+      "tablename": "showtime_seats",
+      "indexname": "showtime_seats_showtime_id_seat_id_unique",
+      "indexdef": "CREATE UNIQUE INDEX showtime_seats_showtime_id_seat_id_unique ON public.showtime_seats USING btree (showtime_id, seat_id)"
+    },
+    {
+      "tablename": "showtime_seats",
+      "indexname": "showtime_seats_showtime_id_status_hold_expires_at_index",
+      "indexdef": "CREATE INDEX showtime_seats_showtime_id_status_hold_expires_at_index ON public.showtime_seats USING btree (showtime_id, status, hold_expires_at)"
+    },
+    {
+      "tablename": "showtimes",
+      "indexname": "showtimes_movie_status_starts_at_idx",
+      "indexdef": "CREATE INDEX showtimes_movie_status_starts_at_idx ON public.showtimes USING btree (movie_id, status, starts_at)"
+    },
+    {
+      "tablename": "showtimes",
+      "indexname": "showtimes_pkey",
+      "indexdef": "CREATE UNIQUE INDEX showtimes_pkey ON public.showtimes USING btree (id)"
+    },
+    {
+      "tablename": "showtimes",
+      "indexname": "showtimes_room_id_starts_at_index",
+      "indexdef": "CREATE INDEX showtimes_room_id_starts_at_index ON public.showtimes USING btree (room_id, starts_at)"
+    },
+    {
+      "tablename": "showtimes",
+      "indexname": "showtimes_status_starts_at_idx",
+      "indexdef": "CREATE INDEX showtimes_status_starts_at_idx ON public.showtimes USING btree (status, starts_at)"
+    },
+    {
+      "tablename": "tickets",
+      "indexname": "tickets_booking_id_idx",
+      "indexdef": "CREATE INDEX tickets_booking_id_idx ON public.tickets USING btree (booking_id)"
+    },
+    {
+      "tablename": "tickets",
+      "indexname": "tickets_booking_seat_id_unique",
+      "indexdef": "CREATE UNIQUE INDEX tickets_booking_seat_id_unique ON public.tickets USING btree (booking_seat_id)"
+    },
+    {
+      "tablename": "tickets",
+      "indexname": "tickets_manual_code_hash_unique",
+      "indexdef": "CREATE UNIQUE INDEX tickets_manual_code_hash_unique ON public.tickets USING btree (manual_code_hash)"
+    },
+    {
+      "tablename": "tickets",
+      "indexname": "tickets_pkey",
+      "indexdef": "CREATE UNIQUE INDEX tickets_pkey ON public.tickets USING btree (id)"
+    },
+    {
+      "tablename": "tickets",
+      "indexname": "tickets_qr_token_hash_unique",
+      "indexdef": "CREATE UNIQUE INDEX tickets_qr_token_hash_unique ON public.tickets USING btree (qr_token_hash)"
+    }
+  ],
+  "allPassed": true
+}
+
+Exit: 0

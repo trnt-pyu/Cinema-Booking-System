@@ -1,0 +1,39 @@
+2026-12-17T01:38:36+07:00
+8d57521056da97f8f1201cf0fc49432285f33e23
+Waiting for PostgreSQL readiness (up to 5 minutes)
+/var/run/postgresql:5432 - no response
+/var/run/postgresql:5432 - no response
+/var/run/postgresql:5432 - no response
+/var/run/postgresql:5432 - no response
+/var/run/postgresql:5432 - no response
+/var/run/postgresql:5432 - no response
+/var/run/postgresql:5432 - no response
+/var/run/postgresql:5432 - no response
+/var/run/postgresql:5432 - no response
+/var/run/postgresql:5432 - no response
+/var/run/postgresql:5432 - rejecting connections
+/var/run/postgresql:5432 - rejecting connections
+/var/run/postgresql:5432 - rejecting connections
+/var/run/postgresql:5432 - rejecting connections
+/var/run/postgresql:5432 - rejecting connections
+/var/run/postgresql:5432 - rejecting connections
+/var/run/postgresql:5432 - no response
+/var/run/postgresql:5432 - accepting connections
+COMMAND: npm run db:migrate
+
+> cinema-backend@0.1.0 db:migrate
+> knex migrate:latest --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+Using environment: development
+Batch 1 run: 37 migrations
+MIGRATE EXIT: 0
+COMMAND: npm run db:seed
+
+> cinema-backend@0.1.0 db:seed
+> knex seed:run --knexfile knexfile.cjs
+
+◇ injected env (0) from .env // tip: ⌘ override existing { override: true }
+Using environment: development
+Ran 3 seed files
+SEED EXIT: 0

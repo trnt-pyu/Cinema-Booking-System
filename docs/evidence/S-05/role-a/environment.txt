@@ -1,0 +1,6 @@
+2026-12-16T21:56:27+07:00
+3ba43d4cfc82eae09ca13369a1bc056a3444aef7
+v24.22.3
+Linux <host> 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:12:37 UTC 2026 x86_64 GNU/Linux
+
+Note: hostname replaced with <host> after collection.

@@ -1,0 +1,20 @@
+Command: npm run build; parse dist/index.html module script/modulepreload/stylesheet and recursively static JS imports; gzip -9 -n -c each file
+Date UTC: 2026-12-20T10:39:03.865300+00:00
+Source SHA: a40de59025c4fc94ca553887987c1321330a2e04
+Environment: Linux; Node v24.22.3; npm 11.19.1; GNU gzip; production Vite build
+
+assets/QueryClientProvider-Cbuvb-QH.js raw=424 gzip=295 bytes source=modulepreload
+assets/hooks-CfN0NJNf.js raw=74325 gzip=24119 bytes source=modulepreload
+assets/index-OoEfuGAc.js raw=351716 gzip=108121 bytes source=module script
+assets/index-s1OnD8bM.css raw=63237 gzip=11465 bytes source=stylesheet
+assets/jsx-runtime-C3cWAN_r.js raw=8243 gzip=3130 bytes source=modulepreload
+assets/movie.api-C0K25vCr.js raw=12611 gzip=4302 bytes source=modulepreload
+assets/rolldown-runtime-XKyaHtl9.js raw=726 gzip=431 bytes source=modulepreload
+
+JS gzip bytes: 140398
+CSS gzip bytes: 11465
+JS+CSS gzip bytes: 151863
+Budget bytes (250 KiB): 256000
+Within budget: True
+Scope: HTML-linked JS/CSS and recursive static JS imports; dynamic runtime requests, images, fonts and HTML excluded; no browser network capture.
+Exit: 0

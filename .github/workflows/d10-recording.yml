@@ -5,6 +5,11 @@ name: D10 local recording smoke
     paths:
       - 'deploy/demo/**'
       - '.github/workflows/d10-recording.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/demo/**'
+      - '.github/workflows/d10-recording.yml'
   workflow_dispatch:
 permissions:
   contents: read

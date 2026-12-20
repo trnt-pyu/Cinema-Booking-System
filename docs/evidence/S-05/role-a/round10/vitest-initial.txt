@@ -1,0 +1,154 @@
+Command: npx vitest run src/features/cinema src/features/admin src/components/design-system.test.jsx
+Date: 2026-12-20T20:59:11+07:00
+Source SHA: 9786015a2296c7185b7cd20a95331f138535a9cb + thay đổi LoadingState và assertion chưa commit
+Exit: 1
+
+
+ RUN  v4.1.12 [frontend-copy]
+
+ ❯ src/features/admin/AdminBookingsPage.test.jsx (0 test)
+ ❯ src/features/admin/AdminCombosPage.test.jsx (0 test)
+ ❯ src/features/admin/admin.test.jsx (0 test)
+ ❯ src/features/admin/AdminUsersPage.test.jsx (0 test)
+ ❯ src/features/cinema/cinema.ui.test.jsx (0 test)
+ ❯ src/features/admin/admin.scope.test.jsx (0 test)
+ ❯ src/features/admin/forms.schema-parity.test.js (0 test)
+ ❯ src/features/admin/usability-a11y.test.jsx (0 test)
+ ❯ src/features/admin/user.schema-parity.test.js (0 test)
+ ❯ src/features/admin/user.schema-validation.test.jsx (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 10 ⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/features/admin/AdminBookingsPage.test.jsx [ src/features/admin/AdminBookingsPage.test.jsx ]
+Error: Failed to resolve import "../../../../backend/src/modules/booking/booking.service.js" from "src/features/admin/AdminBookingsPage.test.jsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: [frontend-copy]/src/features/admin/AdminBookingsPage.test.jsx:8:0
+  35 |  const __vi_import_3__ = await import("react-router");
+  36 |  const __vi_import_4__ = await import("./AdminBookingsPage.jsx");
+  37 |  const __vi_import_5__ = await import("../../../../backend/src/modules/booking/booking.service.js");
+     |                                       ^
+  38 |  const __vi_import_6__ = await import("react/jsx-dev-runtime");
+  39 |  // @vitest-environment jsdom
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  src/features/admin/AdminCombosPage.test.jsx [ src/features/admin/AdminCombosPage.test.jsx ]
+Error: Failed to resolve import "../../../../shared/validation/price.js" from "src/features/admin/admin.schemas.js". Does the file exist?
+  Plugin: vite:import-analysis
+  File: [frontend-copy]/src/features/admin/admin.schemas.js:4:35
+  2  |  import { createMovieSchemas } from "../../../../shared/validation/movie.js";
+  3  |  import { createProductSchemas } from "../../../../shared/validation/product.js";
+  4  |  import { createPriceSchemas } from "../../../../shared/validation/price.js";
+     |                                      ^
+  5  |  import { createShowtimeSchemas } from "../../../../shared/validation/showtime.js";
+  6  |  export const { createMovieSchema, updateMovieSchema } = createMovieSchemas(z);
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  src/features/admin/AdminUsersPage.test.jsx [ src/features/admin/AdminUsersPage.test.jsx ]
+Error: Failed to resolve import "../../../../shared/validation/user.js" from "src/features/admin/user.schemas.js". Does the file exist?
+  Plugin: vite:import-analysis
+  File: [frontend-copy]/src/features/admin/user.schemas.js:3:34
+  1  |  import { z } from "zod";
+  2  |  import { registerSchema } from "../auth/auth.schemas.js";
+  3  |  import { createUserSchemas } from "../../../../shared/validation/user.js";
+     |                                     ^
+  4  |  export const { profileSchema, createStaffSchema, updateSchema, patchSchema, userIdSchema } = createUserSchemas(z, reg...
+  5  |  
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  src/features/admin/admin.scope.test.jsx [ src/features/admin/admin.scope.test.jsx ]
+ FAIL  src/features/admin/admin.test.jsx [ src/features/admin/admin.test.jsx ]
+ FAIL  src/features/admin/usability-a11y.test.jsx [ src/features/admin/usability-a11y.test.jsx ]
+Error: Failed to resolve import "../../../../shared/validation/movie.js" from "src/features/admin/admin.schemas.js". Does the file exist?
+  Plugin: vite:import-analysis
+  File: [frontend-copy]/src/features/admin/admin.schemas.js:2:35
+  1  |  import { z } from "zod";
+  2  |  import { createMovieSchemas } from "../../../../shared/validation/movie.js";
+     |                                      ^
+  3  |  import { createProductSchemas } from "../../../../shared/validation/product.js";
+  4  |  import { createPriceSchemas } from "../../../../shared/validation/price.js";
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+ ❯ fetchModule node_modules/vite/dist/node/chunks/node.js:36229:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  src/features/admin/forms.schema-parity.test.js [ src/features/admin/forms.schema-parity.test.js ]
+Error: Cannot find module '../../../../shared/validation/movie.js' imported from [frontend-copy]/src/features/admin/admin.schemas.js
+ ❯ src/features/admin/admin.schemas.js:2:1
+      1| import { z } from 'zod';
+      2| import { createMovieSchemas } from '../../../../shared/validation/movi…
+       | ^
+      3| import { createProductSchemas } from '../../../../shared/validation/pr…
+      4| import { createPriceSchemas } from '../../../../shared/validation/pric…
+ ❯ src/features/admin/forms.schema-parity.test.js:2:1
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  src/features/admin/user.schema-parity.test.js [ src/features/admin/user.schema-parity.test.js ]
+Error: Cannot find module '../../../../backend/src/modules/user/user.schema.js' imported from [frontend-copy]/src/features/admin/user.schema-parity.test.js
+ ❯ src/features/admin/user.schema-parity.test.js:2:1
+      1| import { expect, it } from 'vitest';
+      2| import * as backend from '../../../../backend/src/modules/user/user.sc…
+       | ^
+      3| import * as frontend from './user.schemas.js';
+      4|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  src/features/admin/user.schema-validation.test.jsx [ src/features/admin/user.schema-validation.test.jsx ]
+ FAIL  src/features/cinema/cinema.ui.test.jsx [ src/features/cinema/cinema.ui.test.jsx ]
+Error: Failed to resolve import "../../../../shared/validation/user.js" from "src/features/admin/user.schemas.js". Does the file exist?
+  Plugin: vite:import-analysis
+  File: [frontend-copy]/src/features/admin/user.schemas.js:3:34
+  1  |  import { z } from "zod";
+  2  |  import { registerSchema } from "../auth/auth.schemas.js";
+  3  |  import { createUserSchemas } from "../../../../shared/validation/user.js";
+     |                                     ^
+  4  |  export const { profileSchema, createStaffSchema, updateSchema, patchSchema, userIdSchema } = createUserSchemas(z, reg...
+  5  |  
+ ❯ TransformPluginContext._formatLog node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform node_modules/vite/dist/node/chunks/node.js:20112:26
+ ❯ fetchModule node_modules/vite/dist/node/chunks/node.js:36229:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+
+ Test Files  10 failed | 5 passed (15)
+      Tests  27 passed (27)
+   Start at  20:56:49
+   Duration  11.99s (transform 2.58s, setup 0ms, import 2.66s, tests 2.65s, environment 11.23s)
+

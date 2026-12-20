@@ -1,0 +1,38 @@
+Command: npx vitest run src/features/home/HomePage.test.jsx src/features/booking/SeatMap.test.jsx --reporter=verbose
+Date UTC: 2026-12-20T10:40:04.386204+00:00 (log recorded immediately after command)
+Source SHA: a40de59025c4fc94ca553887987c1321330a2e04
+Environment: Linux; Node v24.22.3; npm 11.19.1; isolated source
+
+ RUN  v4.1.12 <isolated-copy>/frontend
+
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > renders the supplied availability contract and disables held and sold seats 835ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > disables seats with missing or malformed prices without rendering a NaN total 62ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > reports selected and deselected seats by ID 233ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > selects and deselects reciprocal couple seats atomically 158ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > keeps incomplete or non-reciprocal couple links unselectable 165ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > clears selected seats when updated availability makes them unavailable 51ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > clears both selected couple seats when either seat becomes held 40ms
+ ✓ src/features/home/HomePage.test.jsx > features a bookable editorial film without switching the hero with catalogue tabs 1002ms
+ ✓ src/features/home/HomePage.test.jsx > skips expired, non-sale and no-longer-active screenings before falling back 5ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > clears both selected couple seats when either seat becomes sold 38ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > keeps seats in their actual rows and selects a reciprocal couple pair across rows 47ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > orders unordered seats and rows, and uses one shared horizontal scroll region 157ms
+ ✓ src/features/home/HomePage.test.jsx > does not fabricate a bookable hero when no future on-sale screening exists 227ms
+ ✓ src/features/home/HomePage.test.jsx > distinguishes a failed schedule request from an empty schedule 228ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > aligns sparse seat numbers across rows and types without allocating columns up to the largest number 150ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > disables a seat with no price, while allowing a configured zero price 77ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > disables and reconciles the whole couple pair when prices are missing for 00000000-0000-4000-8000-000000000004 91ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > disables and reconciles the whole couple pair when prices are missing for 00000000-0000-4000-8000-000000000005 69ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > disables and reconciles the whole couple pair when prices are missing for 00000000-0000-4000-8000-000000000004 75ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > removes a selected seat when its price becomes missing and retains other selections 39ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > supports Tab, Shift+Tab, Enter and Space for available seats but skips held/sold seats 282ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMap > shows an empty state when no seat data is supplied 34ms
+ ✓ src/features/booking/SeatMap.test.jsx > SeatMapLegend and SelectedSeatsSummary > shows the legend and sums the price of each selected seat, including both couple seats 24ms
+
+ Test Files  2 passed (2)
+      Tests  23 passed (23)
+   Start at  17:39:49
+   Duration  6.35s (transform 779ms, setup 0ms, import 3.44s, tests 4.11s, environment 3.20s)
+
+
+Exit: 0

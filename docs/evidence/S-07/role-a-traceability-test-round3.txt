@@ -1,0 +1,54 @@
+Command: cd backend && npx vitest run tests/traceability-role-a.test.js
+Date: 2026-12-20T07:50:51+00:00
+Environment: isolated copy; frontend and shared linked to worktree for path checks; Git history referenced from worktree
+Exit: 1
+
+
+ RUN  v4.1.12 <isolated-copy>/backend
+
+ ❯ tests/traceability-role-a.test.js (16 tests | 1 failed) 110ms
+     × dates measured figures and identifies their command and existing commit 32ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/traceability-role-a.test.js > Role A traceability document > dates measured figures and identifies their command and existing commit
+AssertionError: Missing date: - Kiểm tra vòng 3 trên bản sao ngoài repo: `cd backend && npx vitest run tests/traceability-role-a.test.js`, 16/16 test đạt, exit 0; kiểm tra cấu trúc, liên kết và baseline; kết quả tại [log vòng 3](evidence/S-07/role-a-traceability-test-round3.txt). Không kiểm thử runtime.: expected '- Kiểm tra vòng 3 trên bản sao ngoài …' to match /20\d{2}-\d{2}-\d{2}/
+
+- Expected:
+/20\d{2}-\d{2}-\d{2}/
+
++ Received:
+"- Kiểm tra vòng 3 trên bản sao ngoài repo: `cd backend && npx vitest run tests/traceability-role-a.test.js`, 16/16 test đạt, exit 0; kiểm tra cấu trúc, liên kết và baseline; kết quả tại [log vòng 3](evidence/S-07/role-a-traceability-test-round3.txt). Không kiểm thử runtime."
+
+ ❯ tests/traceability-role-a.test.js:108:45
+    106|     expect(measured.length).toBeGreaterThan(0);
+    107|     for (const line of measured) {
+    108|       expect(line, `Missing date: ${line}`).toMatch(/20\d{2}-\d{2}-\d{…
+       |                                             ^
+    109|       expect(line, `Missing command: ${line}`).toMatch(/`(?:cd |npx |n…
+    110|       const hashes = [...line.matchAll(/`([a-f\d]{7,40})`/g)].map((mat…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 passed (16)
+   Start at  14:50:53
+   Duration  638ms (transform 70ms, setup 0ms, import 123ms, tests 110ms, environment 0ms)
+
+
+--- Retry after documenting date and baseline ---
+Command: cd backend && npx vitest run tests/traceability-role-a.test.js
+Date: 2026-12-20T07:51:05+00:00
+Environment: isolated copy; frontend and shared linked to worktree for path checks; Git history referenced from worktree
+Exit: 0
+
+
+ RUN  v4.1.12 <isolated-copy>/backend
+
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  14:51:06
+   Duration  518ms (transform 70ms, setup 0ms, import 105ms, tests 116ms, environment 0ms)
+

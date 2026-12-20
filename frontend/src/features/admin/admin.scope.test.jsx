@@ -159,3 +159,27 @@ it('preserves booking search, status, dates and sort on cinema change while rese
     cinemaId: undefined, query: 'BK-TEST', status: 'confirmed', page: 1,
   }), undefined));
 });
+
+it('keeps the closed mobile sidebar out of the tab order and restores it when opened', async () => {
+  fixture.user = { role: 'admin', cinemaIds: [] };
+  const user = userEvent.setup();
+  const { container } = renderPage('/admin');
+  const aside = container.querySelector('aside');
+  expect(aside.classList.contains('invisible')).toBe(true);
+  expect(aside.classList.contains('md:visible')).toBe(true);
+  await user.click(screen.getByRole('button', { name: 'Toggle sidebar' }));
+  expect(aside.classList.contains('invisible')).toBe(false);
+});
+
+it('returns focus to the visible toggle when the mobile sidebar closes', async () => {
+  fixture.user = { role: 'admin', cinemaIds: [] };
+  const user = userEvent.setup();
+  renderPage('/admin');
+  const toggle = screen.getByRole('button', { name: 'Toggle sidebar' });
+  await user.click(toggle);
+  await user.click(screen.getByRole('button', { name: 'Đóng menu' }));
+  expect(document.activeElement).toBe(toggle);
+  await user.click(toggle);
+  await user.click(screen.getByRole('link', { name: /Báo Cáo Doanh Thu/ }));
+  expect(document.activeElement).toBe(toggle);
+});

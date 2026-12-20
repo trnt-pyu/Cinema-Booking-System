@@ -1,0 +1,23 @@
+{
+  "head179": "b946f7b",
+  "source": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "rows": [
+    {
+      "name": "guest-empty",
+      "status": "PASS",
+      "empty": {
+        "name": true,
+        "email": true,
+        "phone": true
+      }
+    },
+    {
+      "name": "held-seat-conflict",
+      "status": "PASS",
+      "http": 409,
+      "code": "SEAT_ALREADY_HELD",
+      "expectedMessage": true,
+      "seatState": "held"
+    }
+  ]
+}

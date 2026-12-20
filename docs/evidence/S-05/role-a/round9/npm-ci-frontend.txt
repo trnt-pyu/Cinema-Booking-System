@@ -1,0 +1,10 @@
+Command: npm ci --no-audit --no-fund
+Date UTC: 2026-12-20T10:37:34.127681+00:00
+Source SHA: a40de59025c4fc94ca553887987c1321330a2e04
+Environment: Linux; Node v24.22.3; npm 11.19.1; isolated archived source
+npm warn deprecated whatwg-encoding@3.1.1: Use @exodus/bytes instead for a more spec-conformant and faster implementation
+npm warn deprecated eslint@9.39.5: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+added 281 packages in 10s
+
+Exit: 0

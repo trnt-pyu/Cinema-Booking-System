@@ -1,0 +1,19 @@
+Command: npm test
+Date UTC: 2026-12-20T10:38:30.981502+00:00
+Source SHA: a40de59025c4fc94ca553887987c1321330a2e04
+Environment: Linux; Node v24.22.3; npm 11.19.1; archived source; isolated PostgreSQL 17 where relevant
+
+> cinema-frontend@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 <isolated-copy>/frontend
+
+
+ Test Files  50 passed (50)
+      Tests  539 passed (539)
+   Start at  17:38:31
+   Duration  60.78s (transform 4.86s, setup 0ms, import 41.51s, tests 83.38s, environment 36.83s)
+
+
+Exit: 0

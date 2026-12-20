@@ -1,0 +1,453 @@
+2026-12-17T01:37:48+07:00
+8d57521056da97f8f1201cf0fc49432285f33e23
+COMMAND: npm exec -- vitest run --reporter=verbose tests/*booking*.test.js tests/*cancel*.test.js tests/*ticket*.test.js tests/route-authorization-matrix.test.js
+
+ RUN  v4.1.12 <worktree>/backend
+
+ ✓ tests/ticket.unit.test.js > ticket.service pure unit tests > blocks check-in when an active cancellation intent exists and passes when none exists 16ms
+ ✓ tests/ticket.unit.test.js > ticket.service pure unit tests > issues tickets idempotently for confirmed bookings and rejects invalid/mismatched bookings 10ms
+ ✓ tests/ticket.unit.test.js > ticket.service pure unit tests > verifies QR tokens cleanly across malformed, missing, used, and valid states 3ms
+ ✓ tests/ticket.unit.test.js > ticket.service pure unit tests > rotates QR & manual credentials only for valid tickets of confirmed bookings 4ms
+ ✓ tests/ticket.unit.test.js > ticket.service pure unit tests > creates cancellation intents, enforces ticket validity, and reconciles refunded payments 4ms
+ ✓ tests/ticket.unit.test.js > ticket.checkin.service pure unit tests > checks in a valid manual ticket code inside assigned cinema scope 11ms
+ ✓ tests/ticket.unit.test.js > ticket.checkin.service pure unit tests > rejects invalid input (400), forbidden role/scope (403), missing ticket (404), and already-used/cancelling/draft states (409) 8ms
+ ✓ tests/ticket.unit.test.js > ticket.checkin.service pure unit tests > lists check-in showtimes and attendees scoped to staff cinema without PII 7ms
+ ✓ tests/booking.unit.test.js > payment-confirmation.service pure unit tests > returns duplicate confirmed/cancelled payment results and rejects state conflicts 22ms
+ ✓ tests/booking.unit.test.js > payment-confirmation.service pure unit tests > validates applyPaymentResult inputs and rejects missing booking, amount mismatch, and non-pending status 6ms
+ ✓ tests/booking.unit.test.js > payment-confirmation.service pure unit tests > applies failed payment by cancelling booking and releasing held seats, and applies succeeded payment by confirming + issuing tickets 10ms
+ ✓ tests/booking.unit.test.js > payment-confirmation.service pure unit tests > validates getPaymentEligibility ownership, stale customer authVersion, and guest capability 4ms
+ ✓ tests/booking.unit.test.js > SeatMapService pure unit & Booking HTTP routes (Supertest) > returns seat map array from SeatMapService and throws 404 when showtime is missing 7ms
+ ✓ tests/booking.history.test.js > C-08 booking history schemas > parses pagination and filters while rejecting unknown fields and invalid dates 50ms
+ ✓ tests/booking.history.test.js > C-08 BookingService authorization and serialization > always scopes Customer history to the authenticated user and does not expose owner IDs 31ms
+ ✓ tests/booking.history.test.js > C-08 BookingService authorization and serialization > masks short guest email local parts without exposing the full username 2ms
+ ✓ tests/booking.history.test.js > C-08 BookingService authorization and serialization > prevents IDOR on detail by requiring the owner in the repository lookup 4ms
+ ✓ tests/booking.history.test.js > C-08 BookingService authorization and serialization > adds the latest cancellation intent to the owner detail only, never to lists 4ms
+ ✓ tests/booking.history.test.js > C-08 BookingService authorization and serialization > restricts manager lists to all assigned cinemas or one explicitly allowed cinema 3ms
+ ✓ tests/booking.history.test.js > C-08 BookingService authorization and serialization > rejects an unassigned manager and a manager requesting another cinema 1ms
+ ✓ tests/booking.history.test.js > C-08 BookingService authorization and serialization > allows Admin system-wide data and keeps guest PII masked in admin lists 2ms
+ ✓ tests/booking.history.test.js > C-08 BookingService authorization and serialization > keeps Booking status authoritative while exposing independent payment confirmation state 2ms
+ ✓ tests/booking.history.test.js > C-08 BookingService authorization and serialization > fails closed when managed-booking actor context is missing 1ms
+ ✓ tests/ticket.unit.test.js > ticket.lookup.service pure unit tests & Ticket HTTP routes (Supertest) > enforces config validation, generic anti-enumeration request, OTP verification, and rate limiting 134ms
+ ✓ tests/booking.history.test.js > C-08 booking HTTP authorization > requires Customer authentication for history and hides booking details from non-owners 288ms
+ ✓ tests/booking.history.test.js > C-08 booking HTTP authorization > returns validation errors for unsupported sort, invalid ranges and excessive limits 35ms
+ ✓ tests/booking.history.test.js > C-08 booking HTTP authorization > allows Admin and Manager but rejects Staff and Customer on managed booking routes 53ms
+ ✓ tests/ticket.unit.test.js > ticket.lookup.service pure unit tests & Ticket HTTP routes (Supertest) > serves Ticket HTTP endpoints with 410 deprecation, 401/403 RBAC, and no-store headers 1149ms
+ ✓ tests/booking.unit.test.js > SeatMapService pure unit & Booking HTTP routes (Supertest) > enforces RBAC, strict Authorization header, and no-store on booking/products HTTP endpoints 1354ms
+ ✓ tests/booking.unit.test.js > Booking & SeatMap schema pure unit tests > validates createBookingSchema and rejects duplicate seatIds or productIds 10ms
+ ✓ tests/booking.unit.test.js > Booking & SeatMap schema pure unit tests > validates booking query date ranges, referenceCode, and cancelBookingBodySchema 12ms
+ ✓ tests/booking.unit.test.js > Booking & SeatMap schema pure unit tests > validates seat-map showtimeIdParamSchema UUID constraint 3ms
+ ✓ tests/ticket.lookup.test.js > D-06 – Ticket Lookup public API contract > validates booking reference and email 17ms
+ ✓ tests/ticket.lookup.test.js > D-06 – Ticket Lookup public API contract > validates one-time code input 3ms
+ ✓ tests/ticket.lookup.test.js > D-06 – Ticket Lookup public API contract > does not allow unverified legacy GET lookup to expose tickets 85ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /health: Guest 65ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /ready: Guest 18ms
+ ✓ tests/ticket.lookup.test.js > D-06 – Ticket Lookup public API contract > mounts POST request and verification endpoints 62ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/register: Guest 26ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/login: Guest 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/verify-email: Guest 13ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/refresh: Guest 20ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/logout: Guest 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/forgot-password: Guest 13ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/reset-password: Guest 14ms
+ ✓ tests/booking.cancellation.routes.test.js > C-10 cancellation route > requires JWT for a Customer and forwards the authenticated owner 392ms
+ ✓ tests/ticket.lookup.test.js > D-06 – Ticket Lookup public API contract > sets no-store and no-referrer for lookup error responses 81ms
+ ✓ tests/ticket.lookup.test.js > D-06 – Ticket Lookup public API contract > bounds unauthenticated lookup traffic before service access across both POST routes 57ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /users/me: Guest 32ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /users/me: Guest 25ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/users: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users: Guest 14ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 16ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/resend-verification: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas: Guest 15ms
+ ✓ tests/ticket.lookup.test.js > D-06 – Ticket Lookup public API contract > uses a bounded lookup store without evicting blocked keys and releases expired capacity 68ms
+ ✓ tests/booking.cancellation.routes.test.js > C-10 cancellation route > maps completed cancellation through the actual HTTP controller 139ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 21ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms: Guest 15ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms: Guest 19ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats: Guest 20ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas: Guest 13ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 16ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms: Guest 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 13ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies: Guest 14ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/search: Guest 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 11ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /movies: Guest 20ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes: Guest 22ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /prices: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/showtimes: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /showtimes: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /prices: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /prices/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /products: Guest 7ms
+ ✓ tests/booking.cancellation.routes.test.js > C-10 cancellation route > requires a complete Guest OTP and does not trust a booking code 199ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/me: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/REF123: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/bookings: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/products: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/products: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa: Guest 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/revenue: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/occupancy: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/request: Guest 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/verify: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /tickets/lookup: Guest 7ms
+ ✓ tests/booking.cancellation.routes.test.js > C-10 cancellation route > maps ownership and terminal refund errors 182ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/check-in: Guest 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/attendees: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /check-in/showtimes: Guest 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /health as public 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /health as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /health as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /health as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /ready as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /ready as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /ready as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /ready as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/register as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/register as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/register as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/register as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/login as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/login as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/login as public 5ms
+ ✓ tests/booking.cancellation.routes.test.js > C-10 cancellation route > does not downgrade invalid Authorization to Guest 37ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/login as public 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/verify-email as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/verify-email as public 22ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/verify-email as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/verify-email as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/refresh as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/refresh as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/refresh as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/refresh as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/logout as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/logout as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/logout as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/logout as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/forgot-password as public 6ms
+ ✓ tests/booking.cancellation.routes.test.js > C-10 cancellation route > limits cancellation requests even when the router is mounted independently 91ms
+ ✓ tests/booking.cancellation.routes.test.js > C-10 cancellation route > limits malformed cancellation requests before JSON parsing 73ms
+ ✓ tests/booking.cancellation.routes.test.js > C-10 cancellation route > returns cancellation unavailable for invalid notifier configuration 27ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/forgot-password as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/forgot-password as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/forgot-password as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/reset-password as public 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/reset-password as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/reset-password as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /auth/reset-password as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /users/me as any 17ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /users/me as any 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /users/me as any 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /users/me as any 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /users/me as any 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /users/me as any 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /users/me as any 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /users/me as any 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/users as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/users as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/users as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/users as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users as admin 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users as admin 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/resend-verification as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/resend-verification as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/resend-verification as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/users/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/resend-verification as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas as public 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms as public 14ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 14ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas as admin 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 14ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /cinemas/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/rooms as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 16ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PUT /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 13ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /rooms/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/search as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/search as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/search as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/search as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /movies as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /movies as admin 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /movies as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /movies as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 31ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /movies/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes as public 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as public 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /prices as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /prices as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /prices as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /prices as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/showtimes as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/showtimes as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/showtimes as admin,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/showtimes as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /showtimes as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /showtimes as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /showtimes as admin,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /showtimes as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status as admin,manager 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status as admin,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/status as admin,manager 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /prices as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /prices as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /prices as admin,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /prices as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /prices/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /prices/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /prices/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /prices/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 3ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/seats as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /products as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /products as public 3ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /products as public 3ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /products as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings as guest-or-customer 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings as guest-or-customer 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings as guest-or-customer 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings as guest-or-customer 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold as guest-or-customer 11ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold as guest-or-customer 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold as guest-or-customer 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold as guest-or-customer 13ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel as guest-or-customer 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel as guest-or-customer 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel as guest-or-customer 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel as guest-or-customer 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/me as customer 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/me as customer 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/me as customer 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/me as customer 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/REF123 as customer 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/REF123 as customer 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/REF123 as customer 10ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /bookings/REF123 as customer 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/bookings as admin,manager 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/bookings as admin,manager 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/bookings as admin,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/bookings as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/products as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/products as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/products as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /admin/products as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/products as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/products as admin 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/products as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /admin/products as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/booking.cancellation.test.js > booking cancellation contract > uses the D11 adapter without constructing SMTP and fails closed on partial configuration 23ms
+ ✓ tests/booking.cancellation.test.js > booking cancellation contract > accepts an empty Customer body or a complete Guest OTP body 10ms
+ ✓ tests/booking.cancellation.test.js > booking cancellation contract > uses the stable payment refund key and maps confirmed refunds 8ms
+ ✓ tests/booking.cancellation.test.js > booking cancellation contract > treats only explicit REFUND_FAILED as definitive 6ms
+ ✓ tests/booking.cancellation.test.js > booking cancellation contract > keeps lost refund responses indeterminate 2ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > PATCH /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /admin/products/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa as admin 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/revenue as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/revenue as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/revenue as admin,manager 12ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/revenue as admin,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/occupancy as admin,manager 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/occupancy as admin,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/occupancy as admin,manager 8ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /reports/occupancy as admin,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/request as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/request as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/request as public 9ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/request as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/verify as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/verify as public 5ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/verify as public 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/lookup/verify as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /tickets/lookup as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /tickets/lookup as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /tickets/lookup as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /tickets/lookup as public 4ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/check-in as staff,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/check-in as staff,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/check-in as staff,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /tickets/check-in as staff,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/attendees as staff,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/attendees as staff,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/attendees as staff,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /showtimes/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/attendees as staff,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /check-in/showtimes as staff,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /check-in/showtimes as staff,manager 7ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /check-in/showtimes as staff,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > GET /check-in/showtimes as staff,manager 6ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings: a bad token never downgrades to Guest 14ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > DELETE /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/hold: a bad token never downgrades to Guest 28ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > POST /bookings/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/cancel: a bad token never downgrades to Guest 17ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > rejects a token whose role no longer matches the database (live role, not the claim) 26ms
+ ✓ tests/route-authorization-matrix.test.js > A-16 route x role authorization matrix > lists every Core route declared in source, so the table cannot drift 55ms
+ ✓ tests/ticket.contract.test.js > D-03 Ticket contract > accepts a valid confirmed booking payload 8ms
+ ✓ tests/ticket.contract.test.js > D-03 Ticket contract > rejects a pending booking 1ms
+ ✓ tests/ticket.contract.test.js > D-03 Ticket contract > rejects invalid booking IDs 1ms
+ ✓ tests/ticket.contract.test.js > D-03 Ticket contract > rejects empty bookingSeatIds 1ms
+ ✓ tests/ticket.contract.test.js > D-03 Ticket contract > rejects duplicate bookingSeatIds 1ms
+ ✓ tests/ticket.contract.test.js > D-03 Ticket contract > allows valid ticket transitions 1ms
+ ✓ tests/ticket.contract.test.js > D-03 Ticket contract > rejects invalid ticket transitions 1ms
+ ✓ tests/ticket.contract.test.js > D-03 Ticket contract > defines durable cancellation intent states 2ms
+ ✓ tests/ticket.contract.test.js > Ticket contract regressions #77 and #78 > rejects case-insensitive duplicate bookingSeatIds (#77) 1ms
+ ✓ tests/ticket.contract.test.js > Ticket contract regressions #77 and #78 > accepts distinct UUIDs regardless of case 1ms
+ ✓ tests/ticket.contract.test.js > Ticket contract regressions #77 and #78 > rejects malformed UUIDs without throwing 1ms
+ ✓ tests/ticket.contract.test.js > Ticket contract regressions #77 and #78 > returns false for inherited or non-string source states (#78) 1ms
+ ✓ tests/ticket.contract.test.js > Ticket contract regressions #77 and #78 > rejects invalid targets and preserves terminal states 1ms
+stderr | tests/ticket.checkin-limit.test.js > check-in per-account quota > is per account: changing IP or spoofing X-Forwarded-For does not reset it, and another account on the same IP is unaffected
+ValidationError: The 'X-Forwarded-For' header is set but the Express 'trust proxy' setting is false (default). This could indicate a misconfiguration which would prevent express-rate-limit from accurately identifying users. See https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/ for more information.
+    at Object.xForwardedForHeader (file://<worktree>/backend/node_modules/express-rate-limit/dist/index.mjs:360:13)
+    at wrappedValidations.<computed> [as xForwardedForHeader] (file://<worktree>/backend/node_modules/express-rate-limit/dist/index.mjs:685:22)
+    at Object.keyGenerator (file://<worktree>/backend/node_modules/express-rate-limit/dist/index.mjs:795:20)
+    at file://<worktree>/backend/node_modules/express-rate-limit/dist/index.mjs:887:32
+    at async file://<worktree>/backend/node_modules/express-rate-limit/dist/index.mjs:840:5 {
+  code: 'ERR_ERL_UNEXPECTED_X_FORWARDED_FOR',
+  help: 'https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/'
+}
+
+ ✓ tests/ticket.checkin-limit.test.js > check-in per-account quota > blocks the account after its quota with 429 + Retry-After + no-store, and the next window opens again 210ms
+ ✓ tests/ticket.checkin-limit.test.js > check-in per-account quota > is per account: changing IP or spoofing X-Forwarded-For does not reset it, and another account on the same IP is unaffected 51ms
+ ✓ tests/ticket.checkin-limit.test.js > check-in per-account quota > does not spend the quota on 401/403 and never opens a quota for anonymous callers 76ms
+ ✓ tests/ticket.checkin-limit.test.js > check-in per-account quota > only limits check-in itself: the attendee and showtime lists keep their own routes 31ms
+ ✓ tests/ticket.checkin-limit.test.js > check-in per-account quota > is bounded: when the account store is full a new account is shed with 503, an active one stays counted 30ms
+ ✓ tests/ticket.checkin-limit.test.js > protected ticket route ingress > limits requests before authentication across all three protected routes without touching lookup 33ms
+ ✓ tests/ticket.checkin.parser.test.js > D-07 parser security regression (Role C) > malformed JSON returns 400 without logging credentials: /api/v1/tickets/check-in 206ms
+ ✓ tests/ticket.checkin.parser.test.js > D-07 parser security regression (Role C) > malformed JSON returns 400 without logging credentials: /API/v1/TICKETS/CHECK-IN/?source=test 37ms
+ ✓ tests/ticket.checkin.parser.test.js > D-07 parser security regression (Role C) > oversized JSON returns 413 without logging credentials or accessing database 34ms
+ ✓ tests/ticket.checkin.parser.test.js > D-07 parser security regression (Role C) > applies no-store before parsing for /api/v1/check-in/showtimes 28ms
+ ✓ tests/ticket.checkin.parser.test.js > D-07 parser security regression (Role C) > applies no-store before parsing for /api/v1/showtimes/11111111-1111-4111-8111-111111111111/attendees 24ms
+ ✓ tests/ticket.checkin.parser.test.js > D-07 parser security regression (Role C) > well-formed unauthenticated check-in remains 401 and no-store 30ms
+ ✓ tests/ticket.checkin.parser.test.js > D-07 parser security regression (Role C) > malformed JSON on another API is sanitized with global no-store and INVALID_JSON 26ms
+ ✓ tests/booking.hold.test.js > C-04 seat hold > requires guestInfo or authenticated customer 7ms
+ ✓ tests/booking.hold.test.js > C-04 seat hold > accepts Guest and Customer hold payloads 11ms
+ ✓ tests/booking.hold.test.js > C-04 seat hold > rejects guest details on authenticated customer bookings 1ms
+ ✓ tests/booking.hold.test.js > C-04 seat hold > rejects duplicate combo IDs irrespective of UUID casing 3ms
+ ✓ tests/booking.hold.test.js > C-04 seat hold > does not issue a Guest token that expires in the current second 3ms
+ ✓ tests/booking.hold.test.js > C-04 seat hold > uses the supplied database time for the repository token path 2ms
+ ✓ tests/booking.creation.test.js > C-05 booking creation > rejects duplicate seat IDs irrespective of UUID casing 18ms
+ ✓ tests/booking.creation.test.js > C-05 booking creation > rejects client-supplied prices and total amounts 6ms
+ ✓ tests/booking.creation.test.js > C-05 booking creation > rejects duplicate combo IDs and invalid quantities 3ms
+ ✓ tests/booking.creation.test.js > C-05 booking creation > rejects guestInfo on authenticated customer checkout 6ms
+ ✓ tests/booking.creation.test.js > C-05 booking creation > maps product catalog without database column names 3ms
+ ✓ tests/booking.creation.test.js > C-05 booking creation > does not log database details when the product catalog fails 122ms
+ ✓ tests/booking.seat-map.test.js > Showtime seat map API > returns the seat map snapshot without requiring authentication 144ms
+ ✓ tests/booking.seat-map.test.js > Showtime seat map API > rejects invalid IDs before calling the service 31ms
+ ✓ tests/booking.seat-map.test.js > Showtime seat map API > returns a not-found response for an unknown showtime 26ms
+ ✓ tests/booking.seat-map.test.js > Showtime seat map API > returns a generic server error when the service fails 32ms
+ ✓ tests/ticket.issuance.test.js > D-05 QR token > generates a random opaque 256-bit bearer token 7ms
+ ✓ tests/ticket.issuance.test.js > D-05 QR token > generates independent manual credentials and rejects UUIDs and QR tokens 2ms
+ ✓ tests/ticket.issuance.test.js > D-05 QR token > rejects malformed tokens before hashing 0ms
+ ✓ tests/payment.cancellation.client.test.js > Payment cancellation response validation > rejects a reservation with a different booking or malformed amount 102ms
+ ✓ tests/payment.cancellation.client.test.js > Payment cancellation response validation > accepts only a committed refund with the expected binding and valid timestamp 22ms
+ ✓ tests/booking.seats.test.js > C-03 seat availability > validates showtime UUID 8ms
+ ✓ tests/booking.seats.test.js > C-03 seat availability > maps seat rows without PII and includes actual seat status 3ms
+ ✓ tests/ticket.checkin.test.js > D-07 check-in contract and authentication > accepts one credential only and rejects injected fields 11ms
+ ✓ tests/ticket.checkin.test.js > D-07 check-in contract and authentication > rejects unauthenticated requests on all routes and disables caching 78ms
+ ✓ tests/ticket.checkin.test.js > D-07 check-in contract and authentication > rejects forged JWT, customer and admin even when a role header is supplied 30ms
+
+ Test Files  17 passed (17)
+      Tests  429 passed (429)
+   Start at  01:38:19
+   Duration  151.15s (transform 192.99s, setup 0ms, import 416.18s, tests 9.01s, environment 7ms)
+
+EXIT: 0

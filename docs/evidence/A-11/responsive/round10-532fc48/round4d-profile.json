@@ -1,0 +1,29 @@
+{
+  "sha": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "date": "2026-12-20T12:18:35.473Z",
+  "rows": [
+    {
+      "name": "login",
+      "status": "PASS"
+    },
+    {
+      "name": "profile-api-409",
+      "status": "PASS"
+    },
+    {
+      "name": "profile-api-500",
+      "status": "PASS"
+    },
+    {
+      "name": "profile-empty-observed",
+      "editVisible": true,
+      "invalidFields": 0,
+      "saved": true
+    },
+    {
+      "name": "profile-empty",
+      "status": "FAIL",
+      "detail": "Error"
+    }
+  ]
+}

@@ -1,6 +1,8 @@
-# D10 recording runbook — Render Preview + local Docker
+# Hướng dẫn quay demo — Cloud Preview + Docker local
 
-**Decision 20/12/2026:** keep the existing Render Free read-only Preview. No new Render services, databases, external DB access, paid SMTP or changes to its branch/configuration. Record the five integrated flows separately on a local laptop. This is not the full secure cloud deployment or a production release.
+**Bản nền:** main `2537273e76dcba0809464de2c7abfa86c0a007f9` (7 workflow push thành công). Chỉ chọn SHA release cuối cùng sau khi PR này merge, CI của SHA đó và recording smoke thành công. Không gán tag trước khi kiểm chứng.
+
+**Quyết định 20/12/2026:** ngân sách 0 USD. Giữ Render Free Preview đọc; không tạo Vercel project hoặc service/DB trả phí, không đổi nhánh/cấu hình Preview, không mở DB ra ngoài. Quay 5 luồng tích hợp trên máy local qua Docker và kiểm tra email bằng Mailpit. Chưa nghiệm thu email trên cloud; chưa nghiệm thu triển khai cloud đầy đủ 3 service.
 
 ## Start / stop (Windows PowerShell or terminal)
 
@@ -57,4 +59,35 @@ These are a recording checklist, not claimed PASS results. Run existing integrat
 
 Existing Render service: Free, Singapore; original branch `feat/D-08-cloud-staging`; deployed commit `10125493843b9e4099ec461ea07e7113b81f183c` at audit; Dockerfile `deploy/staging/Dockerfile`; auto deploy disabled. Existing Free PostgreSQL remains private with no external allowlist entries. Expiration shown as 28/12/2026 18:48 ICT at audit; verify again before submission. Do **not** change environment variables, branch, DB allowlist, public Auth, SMTP, deployment plans or secrets. HTTPS Preview and observed runtime health do not certify cloud write flows or independent cloud services.
 
-For video: open Preview first, visibly label it read-only; then switch to localhost for live integrated behavior. D10 G7/G8 full cloud multi-service/write acceptance stays deferred; Role B should distinguish source/CI, local observed results and cloud Preview in the final report/diagram, and record the deadline/budget decision. No issue closure by this PR.
+For video: open Preview first, visibly label it read-only; then switch to localhost for live integrated behavior. Không dùng URL localhost làm URL cloud nộp bài. The course requirement for integrated cloud deployment is not satisfied by a split Preview/local recording; this limitation must be stated explicitly. D10 G7/G8 full cloud multi-service/write acceptance stays deferred; Role B should distinguish source/CI, local observed results and cloud Preview in the final report/diagram, and record the deadline/budget decision. No issue closure by this PR.
+
+## Cấu hình YAML
+
+Không cần xóa/đổi tên file chỉ vì nhiều cấu hình. Các file sau phục vụ môi trường khác nhau, không chạy đồng thời một cách tùy tiện.
+
+| File | Mục đích |
+| --- | --- |
+| `../../docker-compose.yml` + `../../docker-compose.override.yml` | Stack local mặc định (D13); override tự nạp khi chạy Compose không dùng `-f`. |
+| `compose.recording.yml` | Overlay cuối cho project quay demo riêng. |
+| `../../docker-compose.staging.yml` | Rehearsal image D08 Preview; không phải stack cloud tích hợp. |
+| `../../docker-compose.d06.mailpit.yml` | Overlay Mailpit cho D06 QA. |
+| `../../docker-compose.notification.yml` | Overlay Notification QA. |
+| `../../docker-compose.restricted.yml` | Overlay quyền DB restricted cho D12 QA. |
+| `../../docker-compose.e2e.yml`, `../../docker-compose.e2e-integrated.yml` | Môi trường E2E test riêng. |
+| `../../.github/workflows/` | GitHub Actions (CI, Compose, staging, E2E, security, OpenAPI, recording smoke và automation). |
+| `../../redocly.yaml`, `../../docs/openapi.yaml` | Lint và hợp đồng OpenAPI, không phải deploy config. |
+
+Các file đã được giữ nguyên để tránh làm hỏng CI/QA hiện có. Không tạo cấu hình Render Blueprint/Vercel chưa thể vận hành dưới ngân sách 0 USD.
+
+## Release checklist
+
+1. Merge PR demo sau khi review và CI xanh; không merge PR QA độc lập để thay thế bản release.
+2. Kiểm tra SHA mới nhất của main và toàn bộ workflow push dành cho SHA đó, bao gồm recording smoke (nếu trigger chạy). Nếu recording smoke chưa chạy, chạy workflow từ GitHub Actions trên main.
+3. Trên máy quay, checkout đúng SHA đã chọn, chạy `node deploy/demo/recording.mjs start` rồi `status`. Nếu đã có project, dừng bằng `stop` trước khi đổi SHA; không xóa dữ liệu khi chưa xác nhận.
+4. Quay đủ năm luồng, kiểm tra Mailpit theo địa chỉ nhận. Dùng dữ liệu và tài khoản giả, giữ mật khẩu ngoài video/Git.
+5. Lưu SHA, URL CI, thời điểm smoke và kết quả thực tế. Đánh dấu rõ phần Preview và Docker trong báo cáo; chỉ tạo release tag sau kiểm chứng. Không đóng hoặc tuyên bố PASS toàn bộ cloud G7/G8 nếu chưa deploy/kiểm thử thật.
+6. Kiểm tra lại Preview trước nộp; thời hạn DB miễn phí có thể khiến link không hoạt động sau khi hết hạn. Không tự động gia hạn hoặc chuyển sang gói trả phí.
+
+### Nếu sau này có ngân sách triển khai cloud
+
+Kiến trúc mong muốn: Vercel SPA HTTPS → gateway public Core HTTPS → Payment/Notification private trên Render; hai PostgreSQL riêng theo phạm vi nghiệp vụ/notification. Đây là mục tiêu, không phải hạ tầng đã tạo. Không chuyển D13 local bootstrap hoặc B12 local account CLI sang production bằng cách bỏ guard. Cần công cụ migration/seed có kiểm soát cho managed DB, runtime role tách quyền, proxy trust đã kiểm chứng, same-origin cookie/CSRF và public routes allowlist, xác thực nội bộ, SMTP TLS, Swagger public có phạm vi hợp lệ. Sau đó mới tạo và duyệt kế hoạch hạ tầng, cấp secrets ngoài Git, triển khai từ SHA đã merge, chạy toàn bộ smoke/5 luồng cloud và kiểm chứng rollback. Không dùng `trust proxy=true`, không dùng admin DB login cho runtime, không mở Payment/Notification public để né chi phí, không bật local SMTP giả trên cloud.

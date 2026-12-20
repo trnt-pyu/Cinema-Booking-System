@@ -1,0 +1,9 @@
+Command: git diff --stat 8d57521 HEAD -- backend/src backend/tests frontend/src
+Date UTC: 2026-12-20T10:43:14.247867+00:00
+Source SHA: a40de59025c4fc94ca553887987c1321330a2e04
+Environment: local Git worktree
+ frontend/src/features/auth/AuthPages.jsx          | 16 ++++++++--------
+ frontend/src/features/auth/ProfilePage.test.jsx   | 14 ++++++++++++--
+ frontend/src/features/cinema/AdminCinemaPages.jsx |  4 ++--
+ 3 files changed, 22 insertions(+), 12 deletions(-)
+Exit: 0

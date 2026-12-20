@@ -1,0 +1,42 @@
+Command: ./node_modules/.bin/vitest run tests/traceability-role-a.test.js (backend, bản sao tách biệt)
+Date: 2026-12-20T10:17:02.965Z
+Source: HEAD 0fec0c5cc734468820cd092b2f316e8968468f43; tài liệu có thay đổi chưa commit
+Exit: 1
+Paths: đường dẫn bản sao được ẩn
+
+
+ RUN  v4.1.12 <bản sao>/backend
+
+ ❯ tests/traceability-role-a.test.js (16 tests | 1 failed) 133ms
+     × references existing relative Markdown links 22ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 15 passed (16)
+   Start at  17:17:02
+   Duration  536ms (transform 53ms, setup 0ms, import 85ms, tests 133ms, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/traceability-role-a.test.js > Role A traceability document > references existing relative Markdown links
+AssertionError: Missing relative links: evidence/S-07/role-a-traceability-test-round8.txt, evidence/S-07/route-inventory-round8.txt: expected [ …(2) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   "evidence/S-07/role-a-traceability-test-round8.txt",
++   "evidence/S-07/route-inventory-round8.txt",
++ ]
+
+ ❯ tests/traceability-role-a.test.js:38:70
+     36|     expect(relative.length).toBeGreaterThan(0);
+     37|     const missing = relative.filter((link) => !existsSync(resolve(ROOT…
+     38|     expect(missing, `Missing relative links: ${missing.join(', ')}`).t…
+       |                                                                      ^
+     39|   });
+     40|   it('references existing brace-expanded repository paths', () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
