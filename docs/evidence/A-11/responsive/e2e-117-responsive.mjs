@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const OUT = process.env.OUT || dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.R117_BASE || 'http://localhost:5173';
 const EMAIL = process.env.R117_EMAIL || 'e2e.customer@example.test';
-const PASSWORD = process.env.R117_PASSWORD || 'E2eCustomer1';
+const PASSWORD = process.env.R117_PASSWORD || (() => { throw new Error('R117_PASSWORD required'); })();
 const EXPECTED_CHECKS_PER_VIEWPORT = 20;
 const results = [];
 function check(width, name, ok, details = {}) {

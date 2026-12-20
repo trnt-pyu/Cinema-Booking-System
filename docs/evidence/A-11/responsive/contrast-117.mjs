@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 const OUT = process.env.OUT || dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.R117_BASE || 'http://localhost:5173';
 const EMAIL = process.env.R117_EMAIL || 'e2e.customer@example.test';
-const PASSWORD = process.env.R117_PASSWORD || 'E2eCustomer1';
+const PASSWORD = process.env.R117_PASSWORD || (() => { throw new Error('R117_PASSWORD required'); })();
 const report = { date: '2026-12-17', base: BASE, browser: 'Chrome headless', viewports: [], errors: [] };
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {

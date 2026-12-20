@@ -11,7 +11,7 @@ const login = async (email, password) => {
   return (await r.json()).data.accessToken;
 };
 const owner = await login('e2e.customer@example.test', (process.env.FIXTURE_PASSWORD ?? (() => { throw new Error('FIXTURE_PASSWORD required'); })()));
-const other = await login('e2e.other@example.test', (process.env.FIXTURE_OTHER_PASSWORD ?? 'E2eOther1234'));
+const other = await login('e2e.other@example.test', (process.env.FIXTURE_OTHER_PASSWORD ?? (() => { throw new Error('FIXTURE_OTHER_PASSWORD required'); })()));
 const ownerUser = await db('users').where({ email: 'e2e.customer@example.test' }).first('id');
 const booking = await db('bookings').where({ user_id: ownerUser.id, status: 'confirmed' }).first(['id']);
 const missing = randomUUID();

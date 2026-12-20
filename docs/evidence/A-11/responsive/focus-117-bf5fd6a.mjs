@@ -8,7 +8,7 @@ try {
  for(const [width,height] of [[360,740],[768,1024],[1280,800]]) {
   const page=await browser.newPage({viewport:{width,height}});
   await page.goto(`${base}/login`); await page.getByLabel('Email').fill('e2e.customer@example.test');
-  await page.getByLabel('Mật khẩu').fill(process.env.FIXTURE_PASSWORD??'E2eCustomer1'); await page.getByRole('button',{name:'Đăng nhập',exact:true}).click(); await page.waitForURL(u=>!u.pathname.startsWith('/login'));
+  await page.getByLabel('Mật khẩu').fill(process.env.FIXTURE_PASSWORD ?? (() => { throw new Error('FIXTURE_PASSWORD required'); })()); await page.getByRole('button',{name:'Đăng nhập',exact:true}).click(); await page.waitForURL(u=>!u.pathname.startsWith('/login'));
   await page.goto(`${base}/account/bookings`); await page.getByRole('link',{name:'Xem chi tiết'}).first().waitFor();
   async function measure(label,loc){
    await loc.focus(); await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab'); await page.waitForTimeout(500);

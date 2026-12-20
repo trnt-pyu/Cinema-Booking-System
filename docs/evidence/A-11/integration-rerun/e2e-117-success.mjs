@@ -53,7 +53,7 @@ const otherCalls = [];
 op.on('response', (r) => { if (/\/bookings\/E2E-/.test(r.url())) otherCalls.push(r.status()); });
 await op.goto(`${BASE}/login`);
 await op.getByLabel('Email').fill('e2e.other@example.test');
-await op.getByLabel('Mật khẩu').fill((process.env.FIXTURE_OTHER_PASSWORD ?? 'E2eOther1234'));
+await op.getByLabel('Mật khẩu').fill((process.env.FIXTURE_OTHER_PASSWORD ?? (() => { throw new Error('FIXTURE_OTHER_PASSWORD required'); })()));
 await op.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
 await op.waitForURL((u) => !u.pathname.startsWith('/login'));
 await op.goto(`${BASE}/account/bookings/${ref}`);
