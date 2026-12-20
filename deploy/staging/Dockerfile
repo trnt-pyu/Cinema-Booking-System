@@ -6,7 +6,7 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 COPY shared /build/shared
 ENV VITE_API_BASE_URL=/api/v1 VITE_DEMO_FALLBACK=false
-RUN npm run build
+RUN npm run build -- --mode cloud-preview
 
 FROM node:22.22.0-alpine AS swagger-build
 WORKDIR /build/backend

@@ -8,10 +8,10 @@ Hệ thống đặt vé rạp phim trực tuyến dành cho khách vãng lai, kh
 
 | Môi trường | Phạm vi | Địa chỉ |
 | --- | --- | --- |
-| Cloud Preview (Render) | Danh mục công khai, thông tin suất chiếu, API đọc và Swagger UI; không nghiệm thu giao dịch ghi | [Website](https://cinema-booking-staging.onrender.com/) · [Swagger UI](https://cinema-booking-staging.onrender.com/docs/) |
+| Cloud Preview (Render; Vercel SPA sau khi nghiệm thu) | Danh mục công khai, thông tin suất chiếu, API đọc và Swagger UI; không nghiệm thu giao dịch ghi | [Website](https://cinema-booking-staging.onrender.com/) · [Swagger UI](https://cinema-booking-staging.onrender.com/docs/) |
 | Docker local (khuyến nghị để demo) | Ba dịch vụ độc lập, dữ liệu demo, 5 luồng nghiệp vụ, email sandbox | http://localhost:56173 (sau khi chạy hướng dẫn dưới đây) |
 
-**Phạm vi bàn giao:** giữ Cloud Preview miễn phí; dùng Docker local để trình diễn tích hợp. Payment là mô phỏng, không xử lý tiền thật. Email trên local được nhận qua Mailpit, không gửi email thật. Chưa có nghiệm thu cloud tích hợp 3 service, cloud Auth/Booking/Payment/Notification hoặc SMTP trên cloud. Không gọi Preview là production release.
+**Phạm vi bàn giao:** Cloud Preview miễn phí cùng revision release với Docker sau triển khai; dùng Docker local để trình diễn tích hợp. Payment là mô phỏng, không xử lý tiền thật. Email trên local được nhận qua Mailpit, không gửi email thật. Chưa có nghiệm thu cloud tích hợp 3 service, cloud Auth/Booking/Payment/Notification hoặc SMTP trên cloud. Không gọi Preview là production release.
 
 ## Kiến trúc
 
@@ -115,9 +115,9 @@ Một số bộ integration test cần PostgreSQL test được cấu hình trư
 - [Quy trình đóng góp](docs/contributing.md) · [Phân công nhóm](docs/roles.md)
 
 <!-- D08-STAGING-BEGIN -->
-## Cloud Preview (D08)
+## Cloud Preview (D08 / D10 demo)
 
 Render: [Website](https://cinema-booking-staging.onrender.com/) · [Health](https://cinema-booking-staging.onrender.com/api/v1/health) · [Readiness](https://cinema-booking-staging.onrender.com/api/v1/ready) · [Swagger UI](https://cinema-booking-staging.onrender.com/docs/).
 
-Đây là bản Preview đọc riêng, không phải bản Docker tích hợp. [D08 evidence](docs/evidence/D-08/README.md) lưu kết quả theo từng revision. Quyết định giữ ngân sách 0 USD: không tạo thêm service/DB trả phí, không thay đổi cấu hình Preview. Các tiêu chí cloud tích hợp chưa được nghiệm thu được ghi trong [runbook](deploy/demo/README.md).
+Đây là bản Preview đọc riêng, không phải bản Docker tích hợp. [D08 evidence](docs/evidence/D-08/README.md) lưu kết quả theo từng revision. Quyết định giữ ngân sách 0 USD: không tạo thêm service/DB trả phí, chỉ nâng cấp Preview từ SHA release đã kiểm thử; Vercel Hobby phục vụ cùng SPA, Render tiếp tục chặn API ghi. URL Vercel sẽ được bổ sung sau smoke thực tế. Các tiêu chí cloud tích hợp chưa được nghiệm thu được ghi trong [runbook](deploy/demo/README.md).
 <!-- D08-STAGING-END -->

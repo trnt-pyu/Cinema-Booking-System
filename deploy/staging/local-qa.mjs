@@ -11,7 +11,7 @@ const rel = report ? relative(root, report) : null;
 const project = `cinema-d08-qa-${randomBytes(6).toString('hex')}`;
 const keys = ['D08_DB_PASSWORD', 'AUTH_JWT_SECRET', 'AUTH_VERIFICATION_PEPPER', 'TICKET_LOOKUP_SECRET'];
 const env = { ...process.env };
-for (const k of Object.keys(env)) if (k.startsWith('COMPOSE_') || [...keys,'D08_PORT','STAGING_SEED_DEMO','STAGING_MIGRATION_MODE'].includes(k)) delete env[k];
+for (const k of Object.keys(env)) if (k.startsWith('COMPOSE_') || [...keys,'D08_PORT','STAGING_SEED_DEMO','STAGING_MIGRATION_MODE','STAGING_CATALOG_UPGRADE','B12_ALLOW_CONTROLLED_UPGRADE'].includes(k)) delete env[k];
 const lines = [];
 let temp, compose, ownsProject = false;
 function note(s) { lines.push(s); console.log(s); }
@@ -48,7 +48,7 @@ try {
   const origin = `http://localhost:${port}`;
   temp = mkdtempSync(join(tmpdir(), 'd08-qa-'));
   const envFile = join(temp, '.env.staging');
-  let raw = [`D08_PORT=${port}`, ...keys.map(k => `${k}=${randomBytes(32).toString('hex')}`), 'STAGING_SEED_DEMO=true', 'STAGING_MIGRATION_MODE=auto', ''].join('\n');
+  let raw = [`D08_PORT=${port}`, ...keys.map(k => `${k}=${randomBytes(32).toString('hex')}`), 'STAGING_SEED_DEMO=true', 'STAGING_MIGRATION_MODE=auto', 'STAGING_CATALOG_UPGRADE=apply', 'B12_ALLOW_CONTROLLED_UPGRADE=1', ''].join('\n');
   writeFileSync(envFile, raw, { flag: 'wx', mode: 0o600 });
   compose = ['compose','--env-file',envFile,'-f','docker-compose.staging.yml','-p',project];
   const qa = readFileSync('deploy/staging/db-qa.mjs','utf8');
@@ -70,7 +70,40 @@ try {
   const initialVerify = docker(['run','--rm','--no-deps','web','node','staging/db-maintenance.mjs','verify']);
   if (!initialVerify.includes('maintenance verify completed; applied=0')) throw new Error('Explicit migration verification failed');
   note('PASS controlled one-off migration applied on fresh database before web startup');
+  // Seed the exact old deployed movie rows into the disposable migrated DB.
+  const fixture = readFileSync('deploy/staging/legacy-catalog-fixture.cjs','utf8');
+  docker(['run','--rm','--no-deps','-T','web','node','--input-type=commonjs','-'], {
+    input: fixture + '\nconst db = require("knex")({client:"pg",connection:process.env.DATABASE_URL}); exports.seed(db).finally(()=>db.destroy());\n',
+  });
+  docker(['run','--rm','--no-deps','-T','web','node','--input-type=module','-'], { input: `
+    import assert from 'node:assert/strict';
+    import {db} from './src/config/db.js';
+    import {loadConfig} from './staging/config.mjs';
+    import {seedCatalog} from './staging/db-maintenance.mjs';
+    try {
+      const id='11111111-1111-4111-8111-111111111111';
+      const old=await db('movies').where({id}).first();
+      await db('movies').where({id}).update({title:'Operator edited title'});
+      const snapshot=await db('movies').orderBy('id');
+      await assert.rejects(seedCatalog(db,loadConfig()), e=>e.code==='D08_CATALOG_CONFLICT');
+      assert.deepEqual(await db('movies').orderBy('id'), snapshot);
+      await db('movies').where({id}).update({title:old.title});
+      console.log('PASS controlled upgrade rejects operator edits without partial movie writes');
+    } finally { await db.destroy(); }
+  ` });
   docker(['up','-d','--wait','--wait-timeout','180']);
+  docker(['exec','-T','web','node','--input-type=module','-'], { input: `
+    import assert from 'node:assert/strict';
+    import {createRequire} from 'node:module';
+    import {db} from './src/config/db.js';
+    const {MODERN_TARGETS,hasModernInstallation,B12_CINEMAS}=createRequire(import.meta.url)('./db/b12-dataset.cjs');
+    try {
+      assert.ok(await hasModernInstallation(db));
+      assert.equal((await db('movies').whereIn('id',MODERN_TARGETS.map(m=>m.id)).whereNull('archived_at')).length,24);
+      assert.equal((await db('cinemas').whereIn('id',B12_CINEMAS.map(c=>c.id))).length,4);
+      console.log('PASS controlled legacy movie upgrade and modern seed');
+    } finally { await db.destroy(); }
+  ` });
   docker(['ps']);
   const seatFixture = docker(['exec','-T','-e','D08_DB_QA=true','-e',`D08_QA_PROJECT=${project}`,'web','node','--input-type=module','-'], { input: readFileSync('deploy/staging/seat-preview-qa.mjs','utf8') });
   const seatMatch = seatFixture.match(/^D08_SEAT_FIXTURE=([a-f0-9-]{36})\r?$/m);
@@ -83,7 +116,7 @@ try {
   const first = dbQa('before');
   const match = first.match(/^D08_SNAPSHOT=([a-f0-9]{64})\r?$/m);
   if (!match) throw new Error('Database snapshot missing');
-  raw = raw.replace('STAGING_SEED_DEMO=true','STAGING_SEED_DEMO=false').replace('STAGING_MIGRATION_MODE=auto','STAGING_MIGRATION_MODE=verify');
+  raw = raw.replace('STAGING_SEED_DEMO=true','STAGING_SEED_DEMO=false').replace('STAGING_MIGRATION_MODE=auto','STAGING_MIGRATION_MODE=verify').replace('STAGING_CATALOG_UPGRADE=apply','STAGING_CATALOG_UPGRADE=off').replace('B12_ALLOW_CONTROLLED_UPGRADE=1','B12_ALLOW_CONTROLLED_UPGRADE=0');
   writeFileSync(envFile, raw, { mode: 0o600 });
   const id = service => docker(['ps','-q',service], { quiet: true }).trim();
   const firstWeb = id('web'), firstDb = id('db');

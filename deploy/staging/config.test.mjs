@@ -251,3 +251,21 @@ test('A-12 Preview: existing security and SPA boundaries preserved', () => {
     false
   );
 });
+
+test('catalog migration opt-in is restricted to explicitly approved staging seed', () => {
+  assert.equal(loadConfig(env).catalogUpgrade, 'off');
+  const approved = {...env, STAGING_SEED_DEMO:'true', STAGING_CATALOG_UPGRADE:'apply', B12_ALLOW_CONTROLLED_UPGRADE:'1'};
+  assert.equal(loadConfig(approved).catalogUpgrade, 'apply');
+  for (const mutation of [{STAGING_SEED_DEMO:'false'}, {B12_ALLOW_CONTROLLED_UPGRADE:'0'}, {STAGING_CATALOG_UPGRADE:'wrong'}]) assert.throws(() => loadConfig({...approved,...mutation}));
+});
+
+test('Vercel preview uses one reviewed HTTPS backend and does not mask API with SPA', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const config = JSON.parse(await readFile(new URL('../../frontend/vercel.json', import.meta.url), 'utf8'));
+  assert.match(config.buildCommand, /--mode cloud-preview/);
+  assert.match(config.buildCommand, /VITE_DEMO_FALLBACK=false/);
+  for (const prefix of ['api','internal','share','docs']) {
+    assert.deepEqual(config.rewrites.find(r => r.source === '/' + prefix + '/:path*'), {source:'/' + prefix + '/:path*', destination:'https://cinema-booking-staging.onrender.com/' + prefix + '/:path*'});
+  }
+  assert.ok(!config.rewrites.some(r=>r.source==='/(.*)' || r.source==='/:path*'));
+});

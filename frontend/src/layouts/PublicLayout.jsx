@@ -126,6 +126,7 @@ export function PublicLayout() {
           )}
         </div>
       </header>
+      {import.meta.env.MODE === 'cloud-preview' && <p role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-900">Cloud Preview · Chỉ xem danh mục và sơ đồ ghế. Các giao dịch, tài khoản và email được demo bằng Docker local.</p>}
       {logoutError && <p role="alert" className="mx-auto mt-4 max-w-7xl px-4 text-sm text-red-700">Không thể thu hồi phiên trên máy chủ. Phiên cục bộ đã kết thúc.</p>}
       <main id="main-content" className="mx-auto w-full min-w-0 max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8"><Outlet /></main>
       <footer className="mt-auto border-t border-slate-800 bg-slate-900 text-slate-300">

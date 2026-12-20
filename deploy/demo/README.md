@@ -2,7 +2,7 @@
 
 **Bản nền:** main `2537273e76dcba0809464de2c7abfa86c0a007f9` (7 workflow push thành công). Chỉ chọn SHA release cuối cùng sau khi PR này merge, CI của SHA đó và recording smoke thành công. Không gán tag trước khi kiểm chứng.
 
-**Quyết định 20/12/2026:** ngân sách 0 USD. Giữ Render Free Preview đọc; không tạo Vercel project hoặc service/DB trả phí, không đổi nhánh/cấu hình Preview, không mở DB ra ngoài. Quay 5 luồng tích hợp trên máy local qua Docker và kiểm tra email bằng Mailpit. Chưa nghiệm thu email trên cloud; chưa nghiệm thu triển khai cloud đầy đủ 3 service.
+**Quyết định 21/12/2026:** ngân sách 0 USD. Nâng cấp Render Free Preview đọc hiện có và triển khai Vercel Hobby SPA từ cùng SHA main đã nghiệm thu; không tạo thêm service/DB, không mở DB ra ngoài. Cho phép migration và nâng cấp catalog mẫu có kiểm soát; dừng nếu có xung đột. Quay 5 luồng tích hợp trên máy local qua Docker và kiểm tra email bằng Mailpit. Chưa nghiệm thu email trên cloud; chưa nghiệm thu triển khai cloud đầy đủ 3 service.
 
 ## Start / stop (Windows PowerShell or terminal)
 
@@ -57,9 +57,21 @@ These are a recording checklist, not claimed PASS results. Run existing integrat
 - https://cinema-booking-staging.onrender.com/api/v1/ready
 - https://cinema-booking-staging.onrender.com/docs/
 
-Existing Render service: Free, Singapore; original branch `feat/D-08-cloud-staging`; deployed commit `10125493843b9e4099ec461ea07e7113b81f183c` at audit; Dockerfile `deploy/staging/Dockerfile`; auto deploy disabled. Existing Free PostgreSQL remains private with no external allowlist entries. Expiration shown as 28/12/2026 18:48 ICT at audit; verify again before submission. Do **not** change environment variables, branch, DB allowlist, public Auth, SMTP, deployment plans or secrets. HTTPS Preview and observed runtime health do not certify cloud write flows or independent cloud services.
+Existing Render service: Free, Singapore; original branch `feat/D-08-cloud-staging`; deployed commit `10125493843b9e4099ec461ea07e7113b81f183c` at audit; Dockerfile `deploy/staging/Dockerfile`; auto deploy disabled. Existing Free PostgreSQL remains private with no external allowlist entries. Expiration shown as 28/12/2026 18:48 ICT at audit; verify again before submission. Không đổi plan, bí mật, DB allowlist, SMTP hoặc mở Auth/ghi. Chỉ đổi branch thành `main` và các flag maintenance sau CI/review. Revision trên là dữ liệu audit, không phải SHA release cuối. HTTPS Preview and observed runtime health do not certify cloud write flows or independent cloud services.
 
 For video: open Preview first, visibly label it read-only; then switch to localhost for live integrated behavior. Không dùng URL localhost làm URL cloud nộp bài. The course requirement for integrated cloud deployment is not satisfied by a split Preview/local recording; this limitation must be stated explicitly. D10 G7/G8 full cloud multi-service/write acceptance stays deferred; Role B should distinguish source/CI, local observed results and cloud Preview in the final report/diagram, and record the deadline/budget decision. No issue closure by this PR.
+
+## Triển khai cloud cùng SHA (0 USD)
+
+Chỉ thực hiện sau khi merge PR, toàn bộ CI của SHA main xanh (bao gồm D08 rehearsal với catalog cũ), và DB Free còn hoạt động. Không tạo thêm database hoặc service. Không bật tính năng/promotion trả phí. Tất cả thao tác Render trên service hiện có, Vercel trên tài khoản cá nhân Hobby. Không ghi credentials vào Git, frontend hoặc video.
+
+1. Chốt SHA main: `git rev-parse origin/main`. Render Dashboard → service `cinema-booking-staging` → Settings: branch `main`, auto-deploy Off, Dockerfile `deploy/staging/Dockerfile`, health check `/api/v1/ready`, instance Free. Không đổi DB networking.
+2. Trước deploy, kiểm tra DB name `cinema_staging`, DB còn hạn, và lưu backup nếu cơ chế miễn phí an toàn sẵn có. Không mở IP allowlist để backup. Migrations có thể thay đổi schema; rollback deployment không tự rollback DB. Nếu không có backup, xác nhận rủi ro trước khi chạy.
+3. Trong Environment (giữ nguyên mọi secret/URL hiện có): `STAGING_MODE=preview`, `STAGING_MIGRATION_MODE=auto`, `STAGING_SEED_DEMO=true`, `STAGING_CATALOG_UPGRADE=apply`, `B12_ALLOW_CONTROLLED_UPGRADE=1`. Lưu không deploy nếu có lựa chọn. Manual Deploy → Deploy a specific commit → SHA đã chốt. Không reset DB. Startup xác minh database và manifest, chỉ thay seed đã biết; catalog upgrade và seed cùng transaction. Nếu log `D08_CATALOG_CONFLICT` hoặc readiness fail, dừng; không bỏ guard hoặc retry mù.
+4. Khi Render healthy, kiểm tra API movies/cinemas/showtimes/seats và poster; kiểm tra 403 khi gọi private/write API, 404 internal. So sánh danh mục và UI với Docker cùng SHA. Chuyển flag về `STAGING_MIGRATION_MODE=verify`, `STAGING_SEED_DEMO=false`, `STAGING_CATALOG_UPGRADE=off`, `B12_ALLOW_CONTROLLED_UPGRADE=0`; deploy lại **cùng SHA** nếu cần để áp dụng và kiểm tra readiness lại. Không tự động seed lại.
+5. Vercel Dashboard → Add New → Project → import repository `trnt-pyu/Cinema-Booking-System` (Hobby cá nhân). Root Directory `frontend`, bật Include source files outside of the Root Directory (cần `shared/`), framework Vite, Node 22.x hoặc 24.x đáp ứng engines. Build, install, output theo `frontend/vercel.json`. Không thêm environment secrets; `/api/v1/*` dùng rewrite HTTPS tới Render. Chọn Production Branch main, chỉ deploy đúng SHA release; không bật add-on, custom domain trả phí, hoặc Vercel Pro. Nếu main đã đổi, dừng thay vì deploy lệch SHA.
+6. Kiểm tra URL Vercel thật: trang chủ, danh sách phim (poster), chi tiết phim, cụm rạp, suất chiếu, ghế, refresh deep link, SSR share, API health/ready, API private/write bị chặn, API unknown không trả SPA, HTTPS. Kiểm tra local cùng SHA không có banner Preview và chạy được 5 luồng. Lưu URL, SHA, CI run IDs và kết quả; chỉ sau đó cập nhật link Vercel và tag release. Render vẫn có URL dự phòng (cùng build mode cloud-preview).
+7. Giữ nguyên gói Free/Hobby; theo dõi quota và hạn DB đến ngày nộp. Cloud chỉ đọc, không nghiệm thu production isolation, SMTP hay thanh toán thực; ghi rõ trong báo cáo. 
 
 ## Cấu hình YAML
 
@@ -77,7 +89,7 @@ Không cần xóa/đổi tên file chỉ vì nhiều cấu hình. Các file sau 
 | `../../.github/workflows/` | GitHub Actions (CI, Compose, staging, E2E, security, OpenAPI, recording smoke và automation). |
 | `../../redocly.yaml`, `../../docs/openapi.yaml` | Lint và hợp đồng OpenAPI, không phải deploy config. |
 
-Các file đã được giữ nguyên để tránh làm hỏng CI/QA hiện có. Không tạo cấu hình Render Blueprint/Vercel chưa thể vận hành dưới ngân sách 0 USD.
+Các file đã được giữ nguyên để tránh làm hỏng CI/QA hiện có. `frontend/vercel.json` chỉ triển khai static SPA trên Hobby; không thêm Blueprint, database hay compute trả phí.
 
 ## Release checklist
 

@@ -1,0 +1,100 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "installCommand": "npm ci --no-audit --no-fund",
+  "buildCommand": "VITE_API_BASE_URL=/api/v1 VITE_DEMO_FALLBACK=false npm run build -- --mode cloud-preview",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://cinema-booking-staging.onrender.com/api/:path*"
+    },
+    {
+      "source": "/share/:path*",
+      "destination": "https://cinema-booking-staging.onrender.com/share/:path*"
+    },
+    {
+      "source": "/internal/:path*",
+      "destination": "https://cinema-booking-staging.onrender.com/internal/:path*"
+    },
+    {
+      "source": "/docs/:path*",
+      "destination": "https://cinema-booking-staging.onrender.com/docs/:path*"
+    },
+    {
+      "source": "/openapi.json",
+      "destination": "https://cinema-booking-staging.onrender.com/openapi.json"
+    },
+    {
+      "source": "/movies/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/cinemas",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/register",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/forgot-password",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/reset-password",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/verify-email",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/profile",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/account/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/booking/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/tickets/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ui-showcase",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/:path*",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
+    }
+  ]
+}

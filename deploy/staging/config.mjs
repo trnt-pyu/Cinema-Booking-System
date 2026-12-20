@@ -33,9 +33,14 @@ export function loadConfig(env = process.env) {
   if (env.STAGING_SEED_DEMO && !['true', 'false'].includes(env.STAGING_SEED_DEMO)) throw new Error('STAGING_SEED_DEMO must be true or false');
   const migrationMode = env.STAGING_MIGRATION_MODE || 'auto';
   if (!['auto', 'verify'].includes(migrationMode)) throw new Error('STAGING_MIGRATION_MODE must be auto or verify');
+  const catalogUpgrade = env.STAGING_CATALOG_UPGRADE || 'off';
+  if (!['off', 'apply'].includes(catalogUpgrade)) throw new Error('Invalid STAGING_CATALOG_UPGRADE');
+  if (catalogUpgrade === 'apply' && (env.STAGING_SEED_DEMO !== 'true' || env.B12_ALLOW_CONTROLLED_UPGRADE !== '1' || databaseName !== 'cinema_staging')) {
+    throw new Error('Catalog upgrade requires explicit seed, operator approval and dedicated cinema_staging database');
+  }
   const port = Number(env.PORT || 3000);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid PORT');
-  return { local, mode, migrationMode, databaseName, origin: origin.origin, port, seed: env.STAGING_SEED_DEMO === 'true' };
+  return { local, mode, migrationMode, catalogUpgrade, databaseName, origin: origin.origin, port, seed: env.STAGING_SEED_DEMO === 'true' };
 }
 
 export const isApi = path => /^\/api(?:\/|$)/i.test(path);
