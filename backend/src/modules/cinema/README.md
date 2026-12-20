@@ -2,7 +2,7 @@
 
 Public cinema/room/seat listing and Admin management.
 
-**Endpoints:** GET `/cinemas`, `/cinemas/:id`, `/cinemas/:cinemaId/rooms`, `/rooms`, `/rooms/:roomId/seats`; authorized POST/PATCH/DELETE cinema and room; PUT/POST room seat replacement. Paths are relative to `/api/v1` for public JSON routes and `/internal/v1` for internal routes unless a full prefix is shown. SSR is served without the API prefix. Consult the [OpenAPI contract](../../../../docs/openapi.yaml) for complete parameters/statuses/authentication.
+**Endpoints:** GET `/cinemas`, `/cinemas/:id`, `/cinemas/:cinemaId/rooms`, `/rooms`, `/rooms/:roomId/seats`; admin POST `/cinemas`, PATCH/DELETE `/cinemas/:id`, POST `/cinemas/:cinemaId/rooms`, PATCH/DELETE `/rooms/:id`, PUT/POST `/rooms/:roomId/seats`. Paths are relative to `/api/v1` for public JSON routes and `/internal/v1` for internal routes unless a full prefix is shown. SSR is served without the API prefix. Consult the [OpenAPI contract](../../../../docs/openapi.yaml) for complete parameters/statuses/authentication.
 
 **Data boundary:** Core: `cinemas`, `rooms`, `seats`.
 

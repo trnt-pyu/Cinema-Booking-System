@@ -1,0 +1,13 @@
+Command: cd backend && npx vitest run tests/traceability-role-a.test.js
+Date: 2026-12-20
+Doc/test source: branch docs/A-S07-traceability-role-a after merging main 8d57521, assertion updated 3ba43d4 -> 8d57521; run in a temp copy outside the repo
+
+ RUN  v4.1.12 /tmp/cbs-s07-work/backend
+
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  14:26:27
+   Duration  414ms (transform 50ms, setup 0ms, import 76ms, tests 64ms, environment 0ms)
+
+exit: 0
