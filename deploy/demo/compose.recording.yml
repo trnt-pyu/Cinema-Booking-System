@@ -1,0 +1,8 @@
+# Recording-only overlay, layered AFTER root docker-compose.override.yml.
+# All host ports stay on loopback; no Render services/credentials.
+services:
+  frontend:
+    environment:
+      VITE_DEMO_FALLBACK: 'false'
+  mailpit:
+    image: axllent/mailpit:v1.33.1
