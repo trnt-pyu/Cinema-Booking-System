@@ -11,7 +11,7 @@ const calls = [];
 page.on('response', (r) => { if (/\/bookings\//.test(r.url()) || r.url().includes('/payments')) calls.push(`${r.request().method()} ${new URL(r.url()).pathname.replace(/[0-9a-f-]{36}/g, ':id')} ${r.status()}`); });
 await page.goto(`${BASE}/login`);
 await page.getByLabel('Email').fill('e2e.customer@example.test');
-await page.getByLabel('Mật khẩu').fill((process.env.FIXTURE_PASSWORD ?? 'E2eCustomer1'));
+await page.getByLabel('Mật khẩu').fill((process.env.FIXTURE_PASSWORD ?? (() => { throw new Error('FIXTURE_PASSWORD required'); })()));
 await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
 await page.waitForURL((u) => !u.pathname.startsWith('/login'));
 await page.goto(`${BASE}/account/bookings`);

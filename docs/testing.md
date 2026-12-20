@@ -826,3 +826,17 @@ SHA `532fc48f025c7af32f260c53aad42ef3bba02634`; [ảnh, log và giới hạn](ev
 | Accessibility | PASS focus select qua Tab/Shift+Tab ở 360/768/1280; các control khác và Enter/Space/Esc chưa chạy, không kết luận WCAG toàn bộ. |
 
 CI tại main `8d57521` là SHA khác, không xác nhận HEAD này. Google Docs và sign-off chưa xác minh – owner A/D; public HTTPS chưa có/chưa xác minh – owner D.
+
+
+### A-11 / #117 — đợt 4D native
+
+Chi tiết, các lượt thất bại và giới hạn: [README vòng 10](evidence/A-11/responsive/round10-532fc48/README.md). Source `532fc48`, HEAD `758748c`; không đồng nhất với CI main `8d57521`.
+
+| AC | Đợt 4D |
+| --- | --- |
+| Profile | 409/500 mô phỏng PASS, giữ dữ liệu; trường rỗng FAIL theo ca bắt buộc, schema hiện cho phép null. Autofill checkout chưa xác minh. |
+| History | Loading PASS với phản hồi trì hoãn; phân trang chưa xác minh. |
+| Detail / ownership | API không gửi Authorization trả 401; khác chủ UI/API và CTA theo trạng thái chưa xác minh. |
+| Phiên | Rotation cookie sau reload và xóa tên khóa storage/cookie khi logout PASS trên HTTP local; HTTPS chưa xác minh – owner D. |
+| Hủy | 202/503 và reconciliation chưa xác minh trong đợt này. |
+| Accessibility | Profile Enter/Space và History ArrowDown/Enter tại 360/768/1280 PASS trong phạm vi script; Detail/dialog, pagination, contrast bổ sung chưa xác minh. |

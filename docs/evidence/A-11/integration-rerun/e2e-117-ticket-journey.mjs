@@ -19,7 +19,7 @@ try {
   const page = await browser.newPage({viewport:{width:1280,height:800}});
   await page.goto(`${base}/login`);
   await page.getByLabel('Email').fill('e2e.customer@example.test');
-  await page.getByLabel('Mật khẩu').fill(process.env.FIXTURE_PASSWORD ?? 'E2eCustomer1');
+  await page.getByLabel('Mật khẩu').fill(process.env.FIXTURE_PASSWORD ?? (() => { throw new Error('FIXTURE_PASSWORD required'); })());
   await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();
   await page.waitForURL(u => !u.pathname.startsWith('/login'));
   await page.goto(`${base}/profile`);

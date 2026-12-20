@@ -68,3 +68,5 @@ Hai commit test đã tích hợp vào #179: `101bf6c` cherry-pick -x từ `f1927
 Bàn giao tài liệu account/history, evidence và giới hạn theo bảng trên; theo thông tin review vòng 7, Role D đã approve `0aafd7f`. Điều này không phải nghiệm thu toàn bộ #117: ảnh Tab sau sửa focus và kiểm lại Profile trên source hợp nhất sau merge #179 chưa có – owner A; Google Docs phần A chưa xác minh – owner A; staging HTTPS chưa có – owner D. TLS QA cô lập không chứng minh cloud hay staging. Sign-off toàn bộ A/D chưa xác minh.
 
 Dọn dẹp lượt `bf5fd6a`: Core, Vite và container PostgreSQL đã dừng; container cùng volume ẩn danh của nó đã xóa, các cổng 3040–3042, 5176 và 55438 không còn listener. Thư mục làm việc tạm được giữ lại theo yêu cầu.
+
+**Cập nhật script evidence 2026-12-20:** Sáu script đăng nhập yêu cầu `FIXTURE_PASSWORD` qua môi trường, không có mật khẩu mặc định. Các log lịch sử giữ nguyên; chưa chạy lại các script sau sửa này.
