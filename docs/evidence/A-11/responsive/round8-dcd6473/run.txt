@@ -1,0 +1,18 @@
+Date: 2026-12-20 (Asia/Ho_Chi_Minh)
+Source attempted: dcd6473bed043b3d67faa3ad50dc298b3a4c7148
+Command: docker compose --env-file <temporary env> -f docker-compose.e2e.yml -f <temporary overlay> -p cbs-a-r8 up -d --no-build --wait --wait-timeout 180
+Exit: 1
+Selected diagnostic (sanitized):
+Batch 1 run: 37 migrations
+Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'compression' imported from /app/src/middleware/public-compression.js
+Browser audit: not started; no screenshot or computed-style result.
+Cleanup command: docker compose --env-file <temporary env> -f docker-compose.e2e.yml -f <temporary overlay> -p cbs-a-r8 down -v --remove-orphans
+Cleanup exit: 0; subsequent docker ps -a, volume ls and network ls filtered by cbs-a-r8 showed no entries.
+Temporary-directory removal: not completed; automatic approval review rejected the requested rm command. Temporary secrets remain in a restricted temporary directory; no secrets are included in this evidence.
+
+Round 8b, Date: 2026-12-20 (Asia/Ho_Chi_Minh)
+Source: dcd6473bed043b3d67faa3ad50dc298b3a4c7148
+Commands: npm ci --no-audit --no-fund (backend, frontend, e2e in isolated source copy); npm run db:migrate; npm run db:seed; node scripts/b12-provision-demo-accounts.mjs; node e2e/audit.mjs; node e2e/detail.mjs; node e2e/profile.mjs
+Exit: each command above 0. The first database initialization attempt exited 1; initialization was subsequently executed directly and completed.
+Method: local HTTP, Chrome headless at 360, 768, 1280; PostgreSQL and Mailpit in isolated containers; source and synthetic data. See JSON for exact scope and first misselected Profile link.
+Cleanup: native service PIDs sent SIGTERM; two cbs-a-r8b containers and their named volume removed. Removal of temporary source/dependencies was rejected by automatic approval review; unresolved.

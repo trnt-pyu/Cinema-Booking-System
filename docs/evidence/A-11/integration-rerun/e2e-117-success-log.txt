@@ -1,0 +1,12 @@
+PASS  117 history lists three real confirmed bookings, none cancelled yet
+PASS  117 double click sends exactly one cancel request  ["POST /api/v1/bookings/:id/cancel 200"]
+PASS  117 real Payment Service answered: cancel returned 200  ["POST /api/v1/bookings/:id/cancel 200"]
+PASS  117 UI shows "Đã hủy đặt vé và hoàn tiền."
+PASS  117 the cancel button is gone after success
+PASS  117 after reload the detail shows cancelled and refunded from the API  E2E-3B3E0491
+PASS  117 no cancel action is offered for a refunded booking
+PASS  117 history shows the cancelled booking as refunded and the other two untouched
+PASS  117 another Customer gets 404 for this booking and sees no booking data  [200,404]
+
+SUMMARY 9/9 passed
+["GET /api/v1/bookings/me 200","GET /api/v1/bookings/E2E-3B3E0491 200","POST /api/v1/bookings/:id/cancel 200","GET /api/v1/bookings/E2E-3B3E0491 200","GET /account/bookings/E2E-3B3E0491 200","GET /api/v1/bookings/E2E-3B3E0491 200","GET /api/v1/bookings/me 200"]

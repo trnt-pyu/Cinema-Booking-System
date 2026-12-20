@@ -1,0 +1,3 @@
+PASS other customer and unknown booking return identical 404 JSON foreign=404 unknown=404 equal=true
+PASS other customer and unknown booking render identical content without booking data equal=true
+SUMMARY 2/2 passed

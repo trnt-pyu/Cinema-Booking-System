@@ -1,0 +1,14 @@
+PASS Profile to History contains the seeded booking
+PASS History to Detail matches the seeded reference
+PASS Detail has no tested QR/token/OTP patterns
+PASS Tab reaches ticket link with focus-visible outline {"style":"solid","width":"2px","color":"oklch(0.488 0.243 264.376)","offset":"2px","visible":true}
+PASS Mouse click activates link at /tickets
+PASS Enter activates link: exact /tickets without query or fragment
+PASS Ticket lookup form visible
+PASS Lookup form has no tested QR/token/OTP patterns
+PASS pending: no ticket CTA
+PASS refund_pending: no ticket CTA
+PASS refunded: no ticket CTA
+PASS cancelled: no ticket CTA
+OTP/QR: NOT RUN — no local mailbox configured; lookup form only.
+SUMMARY 12/12 passed

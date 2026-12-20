@@ -1,0 +1,108 @@
+{
+  "source": "dcd6473bed043b3d67faa3ad50dc298b3a4c7148",
+  "date": "2026-12-20T10:31:24.097Z",
+  "measurements": [
+    {
+      "width": 360,
+      "path": "/profile",
+      "selector": "a[href=\"/account/bookings\"]",
+      "focused": false,
+      "focusVisible": false,
+      "outlineColor": "oklch(0.372 0.044 257.287)",
+      "outlineWidth": "3px",
+      "outlineStyle": "none",
+      "outlineOffset": "0px",
+      "background": "rgba(0, 0, 0, 0)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "width": 360,
+      "path": "/account/bookings",
+      "selector": "main select",
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "background": "rgb(255, 255, 255)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 186,
+        "height": 39
+      }
+    },
+    {
+      "width": 768,
+      "path": "/profile",
+      "selector": "a[href=\"/account/bookings\"]",
+      "focused": false,
+      "focusVisible": false,
+      "outlineColor": "oklch(0.372 0.044 257.287)",
+      "outlineWidth": "3px",
+      "outlineStyle": "none",
+      "outlineOffset": "0px",
+      "background": "rgba(0, 0, 0, 0)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 0,
+        "height": 0
+      }
+    },
+    {
+      "width": 768,
+      "path": "/account/bookings",
+      "selector": "main select",
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "background": "rgb(255, 255, 255)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 186,
+        "height": 39
+      }
+    },
+    {
+      "width": 1280,
+      "path": "/profile",
+      "selector": "a[href=\"/account/bookings\"]",
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "background": "rgba(0, 0, 0, 0)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 92.25,
+        "height": 36
+      }
+    },
+    {
+      "width": 1280,
+      "path": "/account/bookings",
+      "selector": "main select",
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "background": "rgb(255, 255, 255)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 186,
+        "height": 39
+      }
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "source": "dcd6473bed043b3d67faa3ad50dc298b3a4c7148",
+  "date": "2026-12-20T10:31:03.431Z",
+  "measurements": [
+    {
+      "width": 360,
+      "name": "Quay lại lịch sử đặt vé",
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "background": "rgba(0, 0, 0, 0)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 143.15625,
+        "height": 24
+      }
+    },
+    {
+      "width": 360,
+      "name": "Tra cứu vé bảo mật",
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "background": "rgba(0, 0, 0, 0)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 125.75,
+        "height": 24
+      }
+    },
+    {
+      "width": 768,
+      "name": "Quay lại lịch sử đặt vé",
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "background": "rgba(0, 0, 0, 0)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 143.15625,
+        "height": 24
+      }
+    },
+    {
+      "width": 768,
+      "name": "Tra cứu vé bảo mật",
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "background": "rgba(0, 0, 0, 0)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 125.75,
+        "height": 24
+      }
+    },
+    {
+      "width": 1280,
+      "name": "Quay lại lịch sử đặt vé",
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "background": "rgba(0, 0, 0, 0)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 143.15625,
+        "height": 24
+      }
+    },
+    {
+      "width": 1280,
+      "name": "Tra cứu vé bảo mật",
+      "focused": true,
+      "focusVisible": true,
+      "outlineColor": "oklch(0.488 0.243 264.376)",
+      "outlineWidth": "2px",
+      "outlineStyle": "solid",
+      "outlineOffset": "2px",
+      "background": "rgba(0, 0, 0, 0)",
+      "parentBackground": "rgba(0, 0, 0, 0)",
+      "box": {
+        "width": 125.75,
+        "height": 24
+      }
+    }
+  ]
+}

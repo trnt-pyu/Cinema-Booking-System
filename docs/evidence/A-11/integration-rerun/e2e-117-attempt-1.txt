@@ -1,0 +1,12 @@
+PASS  117 history lists the real confirmed booking (no mock data)
+PASS  117 detail page shows movie, cinema and total from the API
+FAIL  confirmed: secure ticket link has exact /tickets href without query
+PASS  confirmed: no QR image, token or OTP values exposed in DOM or URL  {"url":"http://localhost:5175/account/bookings/E2E-3AC0E934","qr":0,"suspicious":false}
+PASS  117 Customer sees the cancel action on a cancellable confirmed booking
+PASS  117 clicking it opens a confirmation dialog (no request yet)
+PASS  117 dismissing the dialog sends no cancellation request
+PASS  117 a double click on confirm sends exactly one cancellation request  ["POST /api/v1/bookings/f4634672-4bde-4dcf-a3c3-fd1b46ad4e01/cancel 202"]
+FAIL  117 the real 503 from Core (Payment service not running) is shown as "Dịch vụ hủy vé tạm thời chưa sẵn sàng" and the dialog stays open for retry  ["POST /api/v1/bookings/f4634672-4bde-4dcf-a3c3-fd1b46ad4e01/cancel 202"]
+PASS  117 no horizontal overflow at 360px
+
+SUMMARY 8/10 passed

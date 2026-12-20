@@ -1,0 +1,1 @@
+{"errors":[],"viewports":[{"viewport":{"width":360,"height":740},"blockedCancelPosts":0,"pages":["history","detail","dialog"]},{"viewport":{"width":768,"height":1024},"blockedCancelPosts":0,"pages":["history","detail","dialog"]},{"viewport":{"width":1280,"height":800},"blockedCancelPosts":0,"pages":["history","detail","dialog"]}]}

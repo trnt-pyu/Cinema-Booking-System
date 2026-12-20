@@ -1,0 +1,16 @@
+PASS  117 start: confirmed booking, succeeded payment, valid ticket  booking=confirmed payment=succeeded intent=none tickets=valid
+PASS  117 the interrupted refund makes Core answer 202 (one cancel request)  [202]
+PASS  117 UI shows "Đã gửi yêu cầu hủy, đang chờ hoàn tiền."
+PASS  117 UI does NOT claim a successful refund before the server confirms it
+PASS  refund_pending: secure ticket link is absent
+PASS  117 database while pending: booking still confirmed, payment still succeeded, intent refund_pending, ticket still valid  booking=confirmed payment=succeeded intent=refund_pending tickets=valid
+PASS  117 reload during the outage still shows no refund (booking not cancelled)
+PASS  117 reload during the outage shows the server pending state "Đã gửi yêu cầu hủy, đang chờ hoàn tiền."
+PASS  117 reload during the outage hides the cancel action (no repeat cancel)
+PASS  117 the detail API reports cancellation.status refund_pending  {"status":"refund_pending"}
+PASS  117 after recovery the database reaches cancelled / refunded / completed / tickets cancelled  booking=cancelled payment=refunded intent=completed tickets=cancelled after 14s
+PASS  117 after recovery the detail shows "Đã hủy" and "Đã hoàn tiền" from the API
+PASS  117 after recovery no cancel action and no pending note
+PASS  117 proof of the interruption: Payment saw no refund while the link was cut, then exactly one after recovery (no duplicate refund)  ["dropped","forwarded"]
+
+SUMMARY 14/14 passed

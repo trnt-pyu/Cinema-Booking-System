@@ -1,0 +1,10 @@
+{
+  "sha": "532fc48f025c7af32f260c53aad42ef3bba02634",
+  "date": "2026-12-20T12:05:07.067Z",
+  "status": "PASS",
+  "httpStatus": 200,
+  "mailSubjects": [
+    "Xác nhận hủy vé – [mã đã che]"
+  ],
+  "mailCount": 1
+}
