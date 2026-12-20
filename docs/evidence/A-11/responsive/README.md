@@ -92,7 +92,9 @@ Mục này trả lời review Role D trên `2c30544`. **Cây mã:** `git diff 97
 
 **Chưa có và vì sao giữ #117 mở:** chưa kiểm tra cờ `Secure` trên HTTPS thật (Role D xác nhận trên staging); kiểu "Payment đã hoàn tiền nhưng response mất" chỉ có test PostgreSQL, chưa chạy trong trình duyệt; chưa có chấp nhận của chủ repo.
 
-## Bảng nghiệm thu #117 theo nhóm (2026-12-17, review Role D)
+## Bảng nghiệm thu #117 theo nhóm — lịch sử 2026-12-17
+
+Bảng này phản ánh thời điểm review Role D ngày 2026-12-17; trạng thái hiện tại theo từng AC ở [bảng đối chiếu](../integration-rerun/README.md#bảng-đối-chiếu-117--chưa-nghiệm-thu-toàn-bộ) và các lượt `bf5fd6a` bên dưới. Hành trình Profile → History → Detail → form vé đã chạy 12/12; OTP/QR nối tiếp chưa chạy.
 
 Tên test lấy từ mã nguồn trên nhánh này; kết quả test component ở `4549d2b`: account và tickets 87/87 (6 file), lint sạch. Run sau merge `8d57521`: [E2E 49825951125](https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125), nhưng mình không đọc lại log từng ca. Đây là đối chiếu, không phải nghiệm thu; #117 vẫn mở.
 
@@ -102,13 +104,27 @@ Tên test lấy từ mã nguồn trên nhánh này; kết quả test component �
 | Refresh rotation, phục hồi phiên | `auth.restore.test.jsx` (5 test: khôi phục đúng một lần, đăng nhập mới thắng, hủy khi đăng xuất, xóa ID); `D10-F09` (xoay vòng cookie), `D10-E2E-02`; browser A-16 và [integration-rerun](../integration-rerun/README.md) (khôi phục phiên 3/3) | Có |
 | History: dữ liệu, phân trang, bộ lọc, loading, lỗi, thử lại, rỗng | `BookingPages.test.jsx` "renders one card and one detail link per booking…", "uses API pagination…", "resets the page on filter changes…", "shows loading, generic error and retry…", "keeps HTML strings inert…" | Có (component, API giả lập); History với dữ liệu thật qua A-16 và integration-rerun |
 | Detail: đúng chủ sở hữu, 400/403/404 | "treats a malformed booking code (HTTP 400) like a missing booking", "can retry a detail request after a server error"; IDOR 7/7 và 404 trên UI 2/2 trong integration-rerun; PostgreSQL `booking.history-check.mjs` | Có |
-| Vé và QR hợp lệ, không lộ credential | "renders detail without ticket credentials or QR…" (khẳng định không có `qrDataUrl` hay token trong DOM); liên kết "Tra cứu vé bảo mật" tới `/tickets` cho booking đã xác nhận, ẩn cho booking pending; luồng OTP/QR ở `ticket.ui.test.jsx` và `D10-E2E-04` | Có; chưa có test điều hướng từ Profile hoặc History sang vé |
+| Vé và QR hợp lệ, không lộ credential | "renders detail without ticket credentials or QR…" (khẳng định không có `qrDataUrl` hay token trong DOM); liên kết "Tra cứu vé bảo mật" tới `/tickets` cho booking đã xác nhận, ẩn cho booking pending; luồng OTP/QR ở `ticket.ui.test.jsx` và `D10-E2E-04` | Lịch sử 2026-12-17: khi đó chưa có test điều hướng; xem hành trình 12/12 `bf5fd6a` bên dưới |
 | Hủy 200, 202, 503, tải lại, trạng thái server | "confirms a 200 cancellation…", "reports a 202 as pending…", "prevents duplicate submission…", "sends one cancellation request for two confirm clicks…", "does not claim success for an unexpected successful response"; integration-rerun: 503 10/10, 200 9/9, 202 và phục hồi 14/14 | Có |
 | 401 | `BookingPages.test.jsx` "offers a login link that returns to %s after a 401" (cho Detail và danh sách trang 2); lỗi 401 khi hủy: "Vui lòng đăng nhập lại để hủy đặt vé." | Có (component) |
 | Responsive, focus, contrast, nhãn truy cập | mục đầu README (60/60) và mục "Contrast và accessibility" ở trên | Có, trong giới hạn Chrome headless; 6 outline `auto` của Chrome chưa đo được, cần xác minh bằng mắt hoặc công cụ khác |
-| Outline `auto` chưa đo được (Role D hỏi) | Cách xác minh trực quan: mở Booking History và Detail ở 360/768/1280, nhấn Tab tới select lọc và liên kết quay lại, kiểm tra có khung focus nhìn thấy. Mình chưa làm bước này ngoài script | Chưa làm bằng mắt |
+| Outline `auto` chưa đo được (Role D hỏi) | Cách xác minh trực quan: mở Booking History và Detail ở 360/768/1280, nhấn Tab tới select lọc và liên kết quay lại, kiểm tra có khung focus nhìn thấy. Mình chưa làm bước này ngoài script | Lịch sử 2026-12-17: khi đó chưa làm bằng mắt; xem ảnh select `bf5fd6a` bên dưới |
 
-**Chưa có:** liên kết điều hướng từ Profile và History sang tra cứu vé (Role D đã yêu cầu regression điều hướng; mới có liên kết ở Detail); `docs/testing.md` đã cập nhật; các tab bàn giao #117 trên Google Docs chưa có – owner nhóm; mô tả PR chưa cập nhật vì lượt này không dùng GitHub.
+**Tại 2026-12-17:** chưa có regression điều hướng từ Profile và History sang tra cứu vé. Sau đó hành trình tới form đã đạt 12/12 ở `bf5fd6a` (xem [log](../integration-rerun/e2e-117-ticket-journey-log.txt)); OTP/QR nối tiếp chưa chạy. Các tab Google Docs 04/05/06/08/11: chưa có – owner nhóm; mô tả PR và yêu cầu review lại: chưa cập nhật – owner A, tác vụ này không dùng GitHub.
+
+## Tình trạng hiện tại theo AC #117
+
+| AC | Bằng chứng và giới hạn hiện tại |
+| --- | --- |
+| Customer xem lịch sử thực tế của mình | [Hành trình 12/12](../integration-rerun/e2e-117-ticket-journey-log.txt) trên `bf5fd6a`: Profile → History có booking fixture qua API. Không chứng minh toàn bộ dữ liệu và trạng thái. |
+| Xem chi tiết và vé hợp lệ | Cùng hành trình đối chiếu Detail và đến form `/tickets`; OTP/QR nối tiếp chưa chạy, xem [lý do](../integration-rerun/README.md#otpqr-nối-tiếp--chưa-chạy-2026-12-20). |
+| Không đọc booking người khác | [IDOR API](../integration-rerun/e2e-idor-404-log.txt) và [UI](../integration-rerun/other-customer-ui-log.txt) tại `4549d2b`; chưa chạy lại đầy đủ trên `bf5fd6a`. |
+| Reload giữ phiên hợp lệ | [Session](../integration-rerun/session-recovery-log.txt) tại `4549d2b`; Secure cookie trên HTTPS thật chưa có – owner D. |
+| UI phản ánh trạng thái server | [503](../integration-rerun/e2e-117-log.txt), [200](../integration-rerun/e2e-117-success-log.txt), [202](../integration-rerun/e2e-117-pending-log.txt) tại `4549d2b`; chưa chạy lại các API này trên `bf5fd6a`. |
+| Hủy vé sau C-10 | Cùng log 200/202/503 tại `4549d2b`; hành trình mới không thực hiện hủy. |
+| Responsive và accessibility | `bf5fd6a`: responsive 60/60 và đo contrast/focus giới hạn ở phần dưới; select `auto` chưa tính contrast, chưa audit WCAG đầy đủ. |
+| Component, integration và CI | [Unit](../integration-rerun/unit-tests-after-guard.txt) 96/96 trên `ceb789e` cộng guard chưa commit; integration theo SHA ở các dòng trên; CI HEAD PR chưa xác minh. |
+| Evidence trên integrated source | Các lượt browser ghi SHA và môi trường trong [integration-rerun](../integration-rerun/README.md); chưa đủ evidence cho OTP/QR nối tiếp và HTTPS. |
 
 ## Giới hạn
 
@@ -118,7 +134,7 @@ Tên test lấy từ mã nguồn trên nhánh này; kết quả test component �
 - Lượt responsive ngày 2026-12-16 chưa đo contrast; phép đo bổ sung và giới hạn được ghi ở mục trên. Chưa thử trình đọc màn hình, chưa chạy Lighthouse; không thay thế audit accessibility đầy đủ.
 - Kiểm tra mục tiêu chỉ gồm các phần tử đang hiển thị trong `main` hoặc dialog.
 - `contrast-117.mjs` chỉ quét trong `main` và `[role="dialog"]` (không gồm `header`, `footer`) và chỉ lấy `button, a` cho phần focus, nên bỏ sót `select`, `input`, `[role="combobox"]`; `e2e-117-responsive.mjs` đọc `getComputedStyle` của outline ngay sau Tab nên có thể ghi màu trung gian của transition. Các giới hạn này chưa được sửa trong script.
-- Sau các lượt đo, hai liên kết ở trang chi tiết (quay lại và "Tra cứu vé bảo mật") được thêm lớp `focus-visible:outline-*` để có khung focus đo được thay cho outline `auto` của Chrome; thay đổi chỉ là lớp CSS, các lượt đo trình duyệt chưa chạy lại sau thay đổi này.
+- Lịch sử 2026-12-17: sau lượt đo cũ, hai liên kết ở Detail được thêm `focus-visible:outline-*` và khi đó chưa chạy lại trình duyệt. Lượt `bf5fd6a` bên dưới đã đo lại hai link và responsive; hành trình 12/12 được ghi ở [integration-rerun](../integration-rerun/README.md).
 - Nguồn đối chiếu thêm trên CI: job B11 live-backend đo Booking History và Booking Detail ở 360, 768 và 1280px nhưng không thay thế dialog hủy và các kiểm tra riêng của script này.
 
 ## Chạy lại HEAD `bf5fd6a` (2026-12-20)
@@ -127,4 +143,4 @@ Cây ứng dụng sao chép từ commit `bf5fd6a01107cd9a33f858c3dce05c4e970b372
 
 [Contrast txt](contrast-117-log-bf5fd6a.txt) / [JSON](contrast-117-log-bf5fd6a.json): tại mỗi viewport, History 25/25 node chữ đo được đạt; Detail 27/27; dialog 4/4. Focus History 2 đạt, 1 không đo được; Detail 3 đạt; dialog 3 đạt. Không có lỗi script và không có POST hủy bị chặn. Phạm vi và các hạn chế quét ở trên vẫn áp dụng; con số không chứng minh WCAG toàn bộ. Trường `date` trong JSON là giá trị cứng cũ của script, không phải ngày chạy này.
 
-[Đo riêng computed style](focus-117-bf5fd6a.txt) / [JSON](focus-117-bf5fd6a.json), cả ba viewport: select History focus-visible, `outline: auto 1px`, không tính được tỷ lệ thực tế của nét Chrome vẽ; hai link Detail có `solid 2px`, offset 2px, cao 24px. [Ảnh select 360](focus-history-select-360-bf5fd6a.png), [link quay lại 768](focus-detail-back-768-bf5fd6a.png), [link vé 768](focus-detail-ticket-768-bf5fd6a.png); ảnh link vé đã xem thấy khung focus. Computed style và ảnh không đủ để tính contrast của `auto`; chưa xác minh bằng mắt trên thiết bị thật.
+[Đo riêng computed style](focus-117-bf5fd6a.txt) / [JSON](focus-117-bf5fd6a.json), cả ba viewport: select History focus-visible, `outline: auto 1px`, không tính được tỷ lệ thực tế của nét Chrome vẽ; hai link Detail có `solid 2px`, offset 2px, cao 24px. [Ảnh select 360](focus-history-select-360-bf5fd6a.png), [link quay lại 768](focus-detail-back-768-bf5fd6a.png), [link vé 768](focus-detail-ticket-768-bf5fd6a.png); review Role B ([PR #179](https://github.com/trnt-pyu/Cinema-Booking-System/pull/179)) ghi nhận ảnh link vé có khung xanh rõ và ảnh select 360 có viền đen Chrome `auto` rõ trên nền sáng. Select tại `BookingHistoryPage.jsx:108` chưa có tỷ lệ contrast tính toán; đề xuất follow-up riêng cho focus style và phép đo, không sửa source trong PR tài liệu này. Chưa xác minh bằng mắt trên thiết bị thật.

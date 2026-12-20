@@ -39,6 +39,10 @@ Lượt mới dùng PostgreSQL 17, 37 migration, Core 3040 và Vite 5176, HTTP, 
 
 Lượt đầu [1/2](ticket-journey-attempt-1.txt) timeout do locator nhầm cấu trúc card; sửa locator theo href. [Lượt 2](ticket-journey-attempt-2.txt) 9/10, FAIL kiểm tra form trước khi lazy route render; [JSON](ticket-journey-attempt-2.json). Sau thêm chờ, [lượt 3](ticket-journey-attempt-3.txt) 11/11; lượt cuối bổ sung kiểm tra DOM form và ảnh. Hai lần migration ban đầu thất bại `Connection terminated unexpectedly` khi PostgreSQL còn khởi động; lần tiếp theo chạy đủ 37 migration. Lần browser ban đầu gặp 403 vì thiếu `FRONTEND_ORIGIN`, sau đó cấu hình origin và chạy lại.
 
+## OTP/QR nối tiếp — chưa chạy (2026-12-20)
+
+Trên HEAD `519d0a7`, kiểm tra `df` cho thấy phân vùng worktree còn khoảng 1,3 GB; Docker báo image frontend hiện có 678 MB và backend 494 MB. D10 dùng Compose build nhiều dịch vụ (`e2e/scripts/run-qa.mjs`, `docker-compose.e2e-integrated.yml`), và dependency Playwright chưa có trong worktree. Theo giới hạn dừng khi Compose quá nặng so với đĩa còn lại, không build, không cài và không khởi tạo container/volume hay tiến trình mới. Đây là đánh giá trước khi chạy, không phải phép đo dung lượng build thực tế. Script hành trình chưa mở rộng; OTP/QR nối tiếp: **chưa chạy**. D10 helper `e2e/fixtures/business.js` có luồng OTP qua Mailpit và kiểm tra QR riêng, nhưng chưa nối từ CTA ở Detail; cần thực hiện và ghi log có SHA khi có đủ dung lượng. Không suy kết quả từ CI D10 sang hành trình này.
+
 ## Bảng đối chiếu #117 — chưa nghiệm thu toàn bộ
 
 | Task / AC | Bằng chứng, SHA và trạng thái | Owner |
