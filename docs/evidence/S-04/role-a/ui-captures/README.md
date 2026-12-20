@@ -7,13 +7,18 @@ Ngày 20/12/2026, Chrome headless 1280×850, dữ liệu tổng hợp trên Post
 | Guest phim → rạp/ngày/suất | [Danh sách](guest-movies.png), [chi tiết](guest-movie.png), [suất](guest-showtime.png) |
 | Guest ghế → combo → thanh toán | [Ghế](guest-seat.png), [combo](guest-combo.png), [payment](guest-payment.png) |
 | Guest success / failed | [Success](guest-success-success.png), [failed](guest-failed.png); là hai lượt đặt riêng |
-| Guest tra cứu | [Form tra cứu](guest-lookup.png); chưa chụp OTP hay vé/QR, chưa xác minh luồng tra cứu đầy đủ |
-| Guest hủy | Chưa chụp/kiểm; cần luồng OTP – owner A |
+| Guest tra cứu | [Form vòng 8b](guest-lookup.png); vòng 10: [trước OTP](round10/guest-before-otp.png), [vé đã che QR/mã](round10/guest-ticket.png), [kết quả](round10/guest-results.json) |
+| Guest hủy | Vòng 10 HTTP 200 sau OTP, [ảnh](round10/guest-cancelled.png), [kết quả](round10/guest-results.json) |
 | Customer phim → rạp/ngày/suất | [Danh sách](customer-movies.png), [chi tiết](customer-movie.png), [suất](customer-showtime.png) |
 | Customer ghế → combo → thanh toán success | [Ghế](customer-seat.png), [combo](customer-combo.png), [payment](customer-payment.png), [xác nhận](customer-success.png) |
 | Customer history/detail | [History](customer-history.png), [Detail](customer-detail.png) |
-| Customer hủy | [Hộp xác nhận](customer-cancel-confirm.png). Sau click, script chờ thông báo hoàn tiền bị timeout; chưa xác minh kết quả hủy/refund, không claim thành công. [Log máy đọc](cancel-results.json). |
+| Customer hủy | Vòng 8b [hộp xác nhận](customer-cancel-confirm.png), sau đó timeout ([log](cancel-results.json)). Vòng 10 HTTP 200, [ảnh hoàn tiền](round10/customer-cancelled.png), [kết quả](round10/results.json); Mailpit ghi hai thư tổng cộng qua hai SHA. |
 
 [Lượt chụp đầu](results.json), [lượt Customer success và Guest failed](buy-results.json), [lượt Guest success](guest-success-results.json). Source script đã bỏ đường dẫn máy và lấy đường dẫn/credentials qua biến môi trường: [chụp](capture-round8b.mjs), [đặt vé](buy-round8b.mjs), [hủy](cancel-round8b.mjs). Lượt Guest success dùng biến thể script đặt vé; xem tên ảnh thực tế ở bảng trên.
 
 [Bản đồ 6 AC và acceptance bổ sung](../acceptance-map.md) phân biệt test lịch sử, việc còn thiếu và owner. Video năm flow chưa có/chưa xác minh – owner D; báo cáo tổng hợp chưa xác minh – owner B; Google Docs tab 06/07/08, Project links và sign-off liên vai trò chưa xác minh – owner A/D; staging HTTPS chưa xác minh – owner D. Không đóng #46 chỉ từ tài liệu này.
+
+
+## Vòng 10 — SHA `b603509c`
+
+[Log, lệnh, các lần lỗi và cleanup](round10/run.txt); [script Guest](round10/guest.mjs), [script Customer](round10/customer-cancel.mjs). Guest checkout xác nhận ([ảnh](round10/guest-confirmation.png)), tra cứu qua OTP Mailpit, có QR được che và hủy HTTP 200. Customer hủy HTTP 200, giao diện xác nhận hoàn tiền; 65 giây là timeout chờ tối đa, không phải thời gian đo. Các ảnh che input, mã và QR. Chưa thử ghế do người khác giữ; ảnh payment failed vòng 8b ở bảng trên. Không chứng minh toàn bộ integrated acceptance #46: video năm flow và public HTTPS chưa có/chưa xác minh – owner D; báo cáo tổng hợp chưa xác minh – owner B; tabs 06/07/08 và sign-off chung chưa xác minh – owner A/D.
