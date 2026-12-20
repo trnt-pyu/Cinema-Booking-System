@@ -111,3 +111,5 @@ Các ảnh sẵn có: [C-07 seat map](../../C-07/booking-desktop.png), [checkout
 ### Sign-off và bàn giao
 
 **Role A xác nhận phạm vi bản đồ này**: đối chiếu evidence và giới hạn đã dẫn cho UI Customer/Guest và các kiểm thử liên quan; đây không phải nghiệm thu toàn bộ #46, xác nhận artifact UI đầy đủ hay xác nhận thay Role D. [Google Docs nguồn cho tab 06, 07, 08](https://docs.google.com/document/d/1LoCRUcsI3rrAAoSOoTdPWV5K61aetstnnOWc9O-pVno/edit?usp=sharing): nội dung phần A **chưa xác minh/chưa cập nhật – owner A**; phần Payment/refund, SMTP, QR, proxy/HTTPS, trigger email, reconciliation và evidence liên dịch vụ **chưa xác minh – owner D**. Không đóng #46 khi shared evidence và sign-off chung chưa đủ.
+
+**Cập nhật vòng 8, 20/12/2026:** chương trình ảnh đã được thử chuẩn bị môi trường nhưng chưa chụp được. Xem [danh mục từng cảnh và lý do](ui-captures/README.md); tài liệu "không khởi động server" trong mục chương trình phía trên mô tả vòng trước. Không có ảnh mới, không có test browser tại HEAD #184 và không xác nhận đóng #46.
