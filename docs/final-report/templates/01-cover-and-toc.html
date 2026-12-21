@@ -66,7 +66,7 @@
         </tr>
         <tr>
           <td><strong>Docker Local</strong><br><span class="badge ok">Tích hợp đầy đủ</span></td>
-          <td><code>{{deployment.localDockerUrl}}</code><br>(Mailpit cục bộ <code>:8025</code>)</td>
+          <td><code>{{deployment.localDockerUrl}}</code> <span class="small">(mặc định; đổi qua <code>FRONTEND_PORT</code>)</span><br>(Mailpit cục bộ <code>:8025</code>)</td>
           <td>Chạy toàn bộ 3 dịch vụ Express (Core, Payment Simulator, Notification), 2 cụm PostgreSQL với tài khoản phân quyền hạn chế, Mailpit SMTP sandbox và đủ <strong>5 luồng nghiệp vụ tích hợp</strong> (kể cả hủy vé/hoàn tiền và check-in QR).</td>
         </tr>
       </tbody>
@@ -77,7 +77,7 @@
   <ul class="toc-list">
     <li><span class="toc-ch">Chương 1 — Giới thiệu, Phân tích Yêu cầu &amp; Use Cases</span><span class="toc-sub">5 vai trò · 5 luồng · User stories · Biểu đồ Use Case</span></li>
     <li><span class="toc-ch">Chương 2 — Kiến trúc Hệ thống SOA &amp; So sánh CSR/SSR</span><span class="toc-sub">3 service Express · Sequence Diagram · Benchmark thực tế</span></li>
-    <li><span class="toc-ch">Chương 3 — Thiết kế API (OpenAPI 3.1) &amp; Cơ sở Dữ liệu</span><span class="toc-sub">75+1 ops · ERD · Constraints · State Machines</span></li>
+    <li><span class="toc-ch">Chương 3 — Thiết kế API (OpenAPI 3.1) &amp; Cơ sở Dữ liệu</span><span class="toc-sub">{{openapi.mountedRestOps}}+{{openapi.ssrRoutes}} ops · ERD · Constraints · State Machines</span></li>
     <li><span class="toc-ch">Chương 4 — Kiến trúc Frontend &amp; Minh chứng Giao diện</span><span class="toc-sub">Route tree · Flux · State · Ảnh Desktop/Tablet/Mobile</span></li>
     <li><span class="toc-ch">Chương 5 — Bảo mật Hệ thống &amp; Chiến lược Kiểm thử</span><span class="toc-sub">Ma trận §3.1 · API Key/HMAC/Ed25519 · Unit/RTL/E2E · Coverage</span></li>
     <li><span class="toc-ch">Chương 6 — Hiệu năng, EXPLAIN ANALYZE, Lighthouse &amp; Khả dụng</span><span class="toc-sub">Latency p50/p95 · Bundle · WCAG AA · Keyboard</span></li>

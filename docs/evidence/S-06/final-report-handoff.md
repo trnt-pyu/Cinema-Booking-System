@@ -32,13 +32,13 @@
 | **Backend Preview (Render Free)** | https://cinema-booking-staging.onrender.com/ | Công khai, HTTPS, **chỉ đọc** |
 | **Swagger UI** | https://cinema-booking-staging.onrender.com/docs/ | Read-only OpenAPI 3.1 |
 | **Health / Readiness** | https://cinenova-cinema-booking.vercel.app/api/v1/health | Verified |
-| **Local Docker Compose** | `docker compose up --build -d --wait` → `http://localhost:56173` | Full 3-service + PostgreSQL + Mailpit + 5 luồng |
+| **Local Docker Compose** | `docker compose up --build -d --wait` → `http://localhost:5173` *(mặc định; đổi qua `FRONTEND_PORT`)* | Full 3-service + 2 PG17 DB + Mailpit + 5 luồng |
 
 ## 4. Ma trận Nghiệm thu 8 Tiêu chí Issue `#48`
 
 | Acceptance Criterion | Owner | Trạng thái | Bằng chứng / Gate còn mở |
 | --- | --- | :---: | --- |
-| Báo cáo PDF đầy đủ | Role B & nhóm | **DONE (PR này)** | `CineNova-Final-Report.pdf` (22 trang, 3.20 MB, SHA-256 `76bd26ca…bb4e2`, `verify-report.mjs` 5/5 PASS) |
+| Báo cáo PDF đầy đủ | Role B & nhóm | **DONE (PR này)** | `CineNova-Final-Report.pdf` (22 trang, 3.23 MB, SHA-256 `dfe9d867…c14c`, `verify-report.mjs` 6/6 PASS) |
 | Video demo ≤15 phút | Role D & nhóm | **OPEN** | Cần quay thực tế trên bản cuối và ghép YouTube playlist có webcam từng thành viên |
 | Repository & link triển khai | Role D & nhóm | **PARTIAL** | Đã có repo + Cloud Preview/Swagger; cần xác minh quyền truy cập giảng viên |
 | Docker Compose & DB nghiệm thu | Role D, B | **CI VERIFIED** | Stack 3 service, dataset B-12 `2026.12-b12.1`, D-13/E2E CI xanh |

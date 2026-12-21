@@ -9,12 +9,12 @@
       <tr><th style="width:18%;">Nhóm tuyến</th><th style="width:42%;">Các route chính</th><th style="width:18%;">Guard / Layout</th><th>Ghi chú Preview</th></tr>
     </thead>
     <tbody>
-      <tr><td><strong>Công khai</strong></td><td><code>/</code>, <code>/movies</code>, <code>/movies/:id</code>, <code>/cinemas</code>, <code>/booking/showtimes/:id/seats</code></td><td>Public · <code>PublicLayout</code></td><td><span class="badge ok">Hoạt động (chỉ đọc)</span></td></tr>
-      <tr><td><strong>Xác thực</strong></td><td><code>/login</code>, <code>/register</code>, <code>/verify-email</code>, <code>/forgot-password</code>, <code>/reset-password</code></td><td>Guest-only / Public</td><td><span class="badge warn">Guard tắt trên Preview</span></td></tr>
-      <tr><td><strong>Booking &amp; Vé</strong></td><td><code>/booking/checkout</code>, <code>/booking/payment</code>, <code>/tickets/lookup</code>, <code>/tickets/detail</code></td><td>Customer / Guest Token</td><td><span class="badge warn">Chỉ Docker Local</span></td></tr>
-      <tr><td><strong>Customer</strong></td><td><code>/account/profile</code>, <code>/account/bookings</code>, <code>/account/bookings/:id</code></td><td>Require <code>customer</code></td><td><span class="badge warn">Chỉ Docker Local</span></td></tr>
-      <tr><td><strong>Staff / Manager</strong></td><td><code>/staff/check-in</code>, <code>/manager/showtimes</code>, <code>/manager/reports</code></td><td><code>DashboardLayout</code> + Scope</td><td><span class="badge warn">Chỉ Docker Local</span></td></tr>
-      <tr><td><strong>Admin</strong></td><td><code>/admin/{cinemas, rooms, movies, showtimes, prices, combos, bookings, reports, users}</code></td><td>Require <code>admin</code></td><td><span class="badge warn">Chỉ Docker Local</span></td></tr>
+      <tr><td><strong>Công khai</strong></td><td><code>/</code>, <code>/movies</code>, <code>/movies/:id</code>, <code>/cinemas</code>, <code>/booking/showtimes/:showtimeId/seats</code></td><td>Public · <code>PublicLayout</code></td><td><span class="badge ok">Hoạt động (chỉ đọc)</span></td></tr>
+      <tr><td><strong>Xác thực</strong></td><td><code>/login</code>, <code>/register</code>, <code>/verify-email</code>, <code>/forgot-password</code>, <code>/reset-password</code></td><td>Public (guest flow)</td><td><span class="badge warn">Guard tắt trên Preview</span></td></tr>
+      <tr><td><strong>Booking &amp; Vé</strong></td><td><code>/booking/checkout</code>, <code>/tickets</code>, <code>/tickets/detail</code></td><td>Customer / Guest Token</td><td><span class="badge warn">Chỉ Docker Local</span></td></tr>
+      <tr><td><strong>Tài khoản</strong></td><td><code>/profile</code> (mọi role đã đăng nhập), <code>/account/bookings</code>, <code>/account/bookings/:referenceCode</code></td><td>Protected / <code>customer</code></td><td><span class="badge warn">Chỉ Docker Local</span></td></tr>
+      <tr><td><strong>Staff / Manager</strong></td><td><code>/admin</code> (index <code>DashboardPage</code>), <code>/admin/checkin</code> (<code>manager/staff</code>), <code>/admin/{showtimes, prices, reports, bookings}</code> (<code>admin/manager</code>)</td><td><code>DashboardLayout</code> + Scope</td><td><span class="badge warn">Chỉ Docker Local</span></td></tr>
+      <tr><td><strong>Admin</strong></td><td><code>/admin/{cinemas, rooms, users, movies, combos}</code> · redirect: <code>/admin/payments &rarr; /admin/bookings</code>, <code>/admin/system &rarr; /admin</code></td><td>Require <code>admin</code></td><td><span class="badge warn">Chỉ Docker Local</span></td></tr>
     </tbody>
   </table>
 </section>

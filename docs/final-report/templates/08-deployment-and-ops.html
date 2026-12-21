@@ -2,7 +2,7 @@
   <h1 class="chapter" style="margin-bottom:8px;"><span class="num">07</span> Docker Compose, CI/CD, Cloud Preview &amp; Tuân thủ</h1>
 
   <h2 style="margin-top:8px;">7.1. Hạ tầng Docker Compose &amp; Bộ dữ liệu Mẫu B-12</h2>
-  <p>Lệnh <code>docker compose up --build -d --wait</code> khởi động đầy đủ hệ thống tích hợp cục bộ trên Compose 2.24.4+: <code>core-service</code>, <code>payment-service</code>, <code>notification-service</code>, 2 cơ sở dữ liệu PostgreSQL 17 với tài khoản hạn chế (restricted logins), một dịch vụ migrator chạy một lần (one-shot), registry seed danh mục và <strong>Mailpit</strong> (<code>:8025</code>) để bắt email OTP/QR mà không gửi thư thật.</p>
+  <p>Lệnh <code>docker compose up --build -d --wait</code> khởi động đầy đủ hệ thống tích hợp cục bộ trên Compose 2.24.4+: <code>core-service</code>, <code>payment-service</code>, <code>notification-service</code>, 2 cơ sở dữ liệu PostgreSQL 17 (<code>cinema_dev</code> cho Core/Payment với tài khoản hạn chế tách biệt và <code>cinema_notification</code> riêng cho Notification), dịch vụ <code>bootstrap</code> chạy một lần (one-shot), registry seed danh mục và <strong>Mailpit</strong> (<code>:8025</code>) để bắt email OTP/QR mà không gửi thư thật.</p>
 
   <table class="data compact">
     <thead>
@@ -47,6 +47,6 @@
 
   <div class="callout crimson" style="padding:6px 10px; font-size:7.6pt; line-height:1.38; margin-top:6px;">
     <strong class="title">Giới hạn bắt buộc phải công bố của bản Cloud Preview miễn phí</strong>
-    Môi trường Cloud chỉ phục vụ trình diễn công khai chế độ <strong>chỉ đọc</strong> (xem phim, cụm rạp, suất chiếu, sơ đồ ghế, ước tính giá, Swagger UI). Các chức năng ghi dữ liệu (đăng ký, đăng nhập, giữ ghế, đặt vé, thanh toán, hoàn tiền, SMTP email, tách độc lập Payment/Notification trên cloud) <strong>chưa triển khai trên gói miễn phí</strong> và được trình diễn đầy đủ trên Docker Compose local cùng cùng mã nguồn. Ngoài ra, gói miễn phí có thể ngủ khi rỗi (cold start) và DB Render Free có thời hạn hết hạn.
+    Môi trường Cloud chỉ phục vụ trình diễn công khai chế độ <strong>chỉ đọc</strong> (xem phim, cụm rạp, suất chiếu, sơ đồ ghế, ước tính giá, Swagger UI). Các chức năng ghi dữ liệu (đăng ký, đăng nhập, giữ ghế, đặt vé, thanh toán, hoàn tiền, SMTP email, tách độc lập Payment/Notification trên cloud) <strong>chưa triển khai trên gói miễn phí</strong> và được trình diễn đầy đủ trên Docker Compose local cùng mã nguồn. Ngoài ra, gói miễn phí có thể ngủ khi rỗi (cold start) và DB Render Free có thời hạn hết hạn.
   </div>
 </section>

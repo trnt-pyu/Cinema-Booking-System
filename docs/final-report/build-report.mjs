@@ -7,10 +7,39 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
+const evidenceRoot = path.resolve(repoRoot, 'docs', 'evidence');
 const metricsPath = path.join(__dirname, 'data', 'metrics.json');
 const templatesDir = path.join(__dirname, 'templates');
 const cssPath = path.join(__dirname, 'report.css');
 const defaultPdfPath = path.join(__dirname, 'CineNova-Final-Report.pdf');
+
+function assertInsideEvidenceDir(relPath) {
+  const absPath = path.resolve(repoRoot, relPath);
+  const rel = path.relative(evidenceRoot, absPath);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+    throw new Error(`Image path must stay inside docs/evidence/: ${relPath}`);
+  }
+  return absPath;
+}
+
+function assertValidImageMagic(buf, absPath, relPath) {
+  const ext = path.extname(absPath).toLowerCase();
+  const isPng =
+    buf.length >= 8 &&
+    buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47 &&
+    buf[4] === 0x0d && buf[5] === 0x0a && buf[6] === 0x1a && buf[7] === 0x0a;
+  const isJpeg = buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (ext === '.png' && !isPng) {
+    throw new Error(`Invalid PNG header signature: ${relPath}`);
+  }
+  if ((ext === '.jpg' || ext === '.jpeg') && !isJpeg) {
+    throw new Error(`Invalid JPEG header signature: ${relPath}`);
+  }
+  if (ext !== '.png' && ext !== '.jpg' && ext !== '.jpeg') {
+    throw new Error(`Unsupported image extension in report: ${relPath}`);
+  }
+  return isPng ? 'png' : 'jpeg';
+}
 
 function resolveToken(obj, dottedPath) {
   const parts = dottedPath.trim().split('.');
@@ -103,12 +132,15 @@ function buildDynamicBlocks(metrics) {
     </svg>`;
   };
 
+  const prMax = Math.max(10, Math.ceil(Math.max(...prBarItems.map((i) => i.value)) * 1.12));
+  const commitMax = Math.max(10, Math.ceil(Math.max(...commitBarItems.map((i) => i.value)) * 1.1));
+
   return {
     'blocks.perfEndpointRows': endpointRows,
     'blocks.explainRows': explainRows,
     'blocks.selfAssessmentRows': selfAssessmentRows,
-    'blocks.prBarChartSvg': svgBarChart(`Phân bố ${metrics.prs.total} Pull Request đã hợp nhất (GitHub)`, prBarItems, 40),
-    'blocks.commitBarChartSvg': svgBarChart(`Phân bố ${metrics.git.nonMergeCommits} commit non-merge (Git log)`, commitBarItems, 450),
+    'blocks.prBarChartSvg': svgBarChart(`Phân bố ${metrics.prs.total} Pull Request đã hợp nhất (GitHub)`, prBarItems, prMax),
+    'blocks.commitBarChartSvg': svgBarChart(`Phân bố ${metrics.git.nonMergeCommits} commit non-merge (Git log)`, commitBarItems, commitMax),
   };
 }
 
@@ -134,19 +166,19 @@ export function assembleReport({ inlineImages = true } = {}) {
 
   let imagesInlined = 0;
   body = body.replace(/<img([^>]*?)data-evidence-src="([^"]+)"([^>]*?)>/g, (_match, pre, relPath, post) => {
-    const absPath = path.resolve(repoRoot, relPath);
+    const absPath = assertInsideEvidenceDir(relPath);
     if (!fs.existsSync(absPath)) {
       throw new Error(`Missing screenshot referenced in report: ${relPath}`);
     }
-    const stat = fs.statSync(absPath);
-    if (stat.size < 1024) {
-      throw new Error(`Screenshot appears empty or invalid (${stat.size} bytes): ${relPath}`);
+    const buf = fs.readFileSync(absPath);
+    if (buf.length < 1024) {
+      throw new Error(`Screenshot appears empty or invalid (${buf.length} bytes): ${relPath}`);
     }
+    const mimeSubtype = assertValidImageMagic(buf, absPath, relPath);
     imagesInlined += 1;
     if (inlineImages) {
-      const ext = path.extname(absPath).toLowerCase() === '.png' ? 'png' : 'jpeg';
-      const b64 = fs.readFileSync(absPath).toString('base64');
-      return `<img${pre}data-evidence-src="${escapeHtml(relPath)}" src="data:image/${ext};base64,${b64}"${post}>`;
+      const b64 = buf.toString('base64');
+      return `<img${pre}data-evidence-src="${escapeHtml(relPath)}" src="data:image/${mimeSubtype};base64,${b64}"${post}>`;
     }
     return `<img${pre}data-evidence-src="${escapeHtml(relPath)}" src="${pathToFileURL(absPath).href}"${post}>`;
   });
@@ -169,14 +201,18 @@ ${body}
 
 function findBrowserExecutable() {
   const candidates = [
+    process.env.CHROME_PATH,
+    process.env.PUPPETEER_EXECUTABLE_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
     'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
     '/usr/bin/google-chrome',
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
-  ];
+  ].filter(Boolean);
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;
   }

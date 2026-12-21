@@ -83,7 +83,7 @@
   },
   "openapi": {
     "version": "3.1",
-    "mountedRestOps": 75,
+    "mountedRestOps": 77,
     "ssrRoutes": 1,
     "runtimeSchemas": 43,
     "jsonBodyBindings": 40,
@@ -128,7 +128,8 @@
     }
   },
   "performance": {
-    "evidenceSha": "7a2710b / merge 11f61a1",
+    "evidenceSha": "ad3f6d9 (CI 49272221676)",
+    "mode": "in-process-isolated-db (loopback single-client baseline, 3 warmups, 20 sequential samples)",
     "dbConfig": "PostgreSQL 17, statement_timeout 10s, pool min 0 / max 5",
     "endpoints": [
       { "endpoint": "GET /api/v1/movies?page=1&limit=10", "p50": 4.05, "p95": 7.73, "target": 200, "gzip": true },
@@ -208,7 +209,7 @@
     "swaggerUrl": "https://cinema-booking-staging.onrender.com/docs/",
     "healthUrl": "https://cinenova-cinema-booking.vercel.app/api/v1/health",
     "readyUrl": "https://cinenova-cinema-booking.vercel.app/api/v1/ready",
-    "localDockerUrl": "http://localhost:56173",
+    "localDockerUrl": "http://localhost:5173",
     "mode": "Cloud Preview (read-only)"
   },
   "submission": {
@@ -233,7 +234,7 @@
       "weightPercent": 15,
       "proposedScore": "90%",
       "status": "Đề xuất (chờ nhóm chốt trước khi nộp Form)",
-      "evidence": "3 service Express tách biệt (core/payment/notification), 75 mounted REST ops + 1 SSR route, OpenAPI 3.1 sinh từ Zod (43 runtime schemas, 40 JSON body bindings, Redocly lint, 0 drift), README đầy đủ cho 3 service và 12 backend module.",
+      "evidence": "3 service Express tách biệt (core/payment/notification), 77 mounted REST ops + 1 SSR route, OpenAPI 3.1 sinh từ Zod (43 runtime schemas, 40 JSON body bindings, Redocly lint, 0 drift), README đầy đủ cho 3 service và 12 backend module.",
       "limitation": "Đối soát response DTO mang tính đại diện ở một số endpoint chính, chưa exhaustively fuzz toàn bộ nhánh lỗi."
     },
     {

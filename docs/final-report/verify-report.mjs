@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
+const evidenceRoot = path.resolve(repoRoot, 'docs', 'evidence');
 const metricsPath = path.join(__dirname, 'data', 'metrics.json');
+const cssPath = path.join(__dirname, 'report.css');
 const templatesDir = path.join(__dirname, 'templates');
 const pdfPath = path.join(__dirname, 'CineNova-Final-Report.pdf');
 
@@ -103,10 +107,25 @@ test('assembled HTML resolves all tokens, images, required sections, and contain
   let match;
   while ((match = imgRegex.exec(html)) !== null) {
     const relPath = match[1];
-    assert.ok(relPath.startsWith('docs/evidence/'), `Image path must stay inside docs/evidence/: ${relPath}`);
     const absPath = path.resolve(repoRoot, relPath);
+    const relToEvidence = path.relative(evidenceRoot, absPath);
+    assert.ok(
+      relToEvidence && !relToEvidence.startsWith('..') && !path.isAbsolute(relToEvidence),
+      `Image path must stay inside docs/evidence/: ${relPath}`
+    );
     assert.ok(fs.existsSync(absPath), `Missing image asset: ${relPath}`);
-    assert.ok(fs.statSync(absPath).size > 1024, `Image asset appears empty/corrupt: ${relPath}`);
+    const imgBuf = fs.readFileSync(absPath);
+    assert.ok(imgBuf.length > 1024, `Image asset appears empty/corrupt: ${relPath}`);
+    const ext = path.extname(absPath).toLowerCase();
+    const isPng =
+      imgBuf.length >= 8 &&
+      imgBuf[0] === 0x89 && imgBuf[1] === 0x50 && imgBuf[2] === 0x4e && imgBuf[3] === 0x47 &&
+      imgBuf[4] === 0x0d && imgBuf[5] === 0x0a && imgBuf[6] === 0x1a && imgBuf[7] === 0x0a;
+    const isJpeg = imgBuf.length >= 3 && imgBuf[0] === 0xff && imgBuf[1] === 0xd8 && imgBuf[2] === 0xff;
+    assert.ok(
+      (ext === '.png' && isPng) || ((ext === '.jpg' || ext === '.jpeg') && isJpeg),
+      `Image asset has invalid magic header: ${relPath}`
+    );
   }
 });
 
@@ -125,17 +144,59 @@ test('compiled CineNova-Final-Report.pdf is valid, sized properly, and has expec
   );
 });
 
-test('docs/final-report markdown docs contain no secrets or local paths', () => {
-  const mdFiles = [
+test('docs/final-report source files and markdown docs contain no secrets or local paths and match PDF checksum', () => {
+  const checkedFiles = [
+    metricsPath,
+    cssPath,
     path.join(__dirname, 'README.md'),
     path.join(repoRoot, 'docs', 'evidence', 'S-06', 'final-report-handoff.md'),
     path.join(repoRoot, 'docs', 'evidence', 'S-06', 'submission-form-checklist.md'),
   ];
-  for (const file of mdFiles) {
-    if (!fs.existsSync(file)) continue;
+  for (const file of checkedFiles) {
+    assert.ok(fs.existsSync(file), `Required handover/source file missing: ${path.relative(repoRoot, file)}`);
     const content = fs.readFileSync(file, 'utf8');
     for (const { name, regex } of FORBIDDEN_PATTERNS) {
       assert.equal(regex.test(content), false, `Forbidden pattern (${name}) in ${path.basename(file)}`);
     }
   }
+
+  const pdfBuf = fs.readFileSync(pdfPath);
+  const sha256 = crypto.createHash('sha256').update(pdfBuf).digest('hex');
+  const bytesFormatted = pdfBuf.length.toLocaleString('en-US');
+  const pages = (pdfBuf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
+
+  const readmeText = fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8');
+  assert.ok(readmeText.includes(sha256), `docs/final-report/README.md SHA-256 mismatch (expected ${sha256})`);
+  assert.ok(readmeText.includes(bytesFormatted), `docs/final-report/README.md byte size mismatch (expected ${bytesFormatted})`);
+  assert.ok(readmeText.includes(`\`${pages}\` trang`), `docs/final-report/README.md page count mismatch (expected ${pages})`);
+
+  const checklistText = fs.readFileSync(path.join(repoRoot, 'docs', 'evidence', 'S-06', 'submission-form-checklist.md'), 'utf8');
+  assert.ok(checklistText.includes(sha256), `submission-form-checklist.md SHA-256 mismatch (expected ${sha256})`);
+  assert.ok(checklistText.includes(`\`${pages}\` trang`), `submission-form-checklist.md page count mismatch (expected ${pages})`);
+});
+
+test('metrics.json matches live repo route inventory and B-11 evidence JSONs', () => {
+  const metrics = JSON.parse(fs.readFileSync(metricsPath, 'utf8'));
+
+  const routeInvRaw = execFileSync(
+    process.execPath,
+    [path.join(repoRoot, 'backend', 'scripts', 'd13-route-inventory.mjs')],
+    { cwd: repoRoot, encoding: 'utf8' }
+  );
+  const routeInv = JSON.parse(routeInvRaw);
+  assert.equal(metrics.openapi.mountedRestOps, routeInv.restRuntimeCount, 'mountedRestOps must match d13-route-inventory.mjs');
+  assert.equal(routeInv.missing.length, metrics.openapi.missingRoutes, 'missingRoutes must match route inventory');
+  assert.equal(routeInv.stale.length, metrics.openapi.staleRoutes, 'staleRoutes must match route inventory');
+
+  const perf = JSON.parse(fs.readFileSync(path.join(repoRoot, 'docs', 'evidence', 'B-11', 'b11-perf-benchmark.json'), 'utf8'));
+  assert.ok(metrics.performance.evidenceSha.includes(perf.sha), `performance.evidenceSha must reference ${perf.sha}`);
+  assert.ok(metrics.performance.mode.includes(perf.paymentHistoryMode), `performance.mode must disclose ${perf.paymentHistoryMode}`);
+
+  const qa = JSON.parse(fs.readFileSync(path.join(repoRoot, 'docs', 'evidence', 'B-11', 'b11-live-browser-qa.json'), 'utf8'));
+  assert.equal(metrics.lighthouse.performance, qa.lighthouse.performance);
+  assert.equal(metrics.lighthouse.accessibility, qa.lighthouse.accessibility);
+  assert.equal(metrics.lighthouse.bestPractices, qa.lighthouse.bestPractices);
+  assert.equal(metrics.lighthouse.seo, qa.lighthouse.seo);
+  assert.equal(metrics.accessibility.cdpChecksPassed, qa.browserChecksPassed);
+  assert.equal(metrics.accessibility.cdpChecksTotal, qa.browserChecksTotal);
 });

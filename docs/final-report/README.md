@@ -8,8 +8,8 @@ Báo cáo đồ án cuối kỳ được biên soạn từ nguồn sự thật t
 | --- | --- |
 | Tệp PDF | [`CineNova-Final-Report.pdf`](CineNova-Final-Report.pdf) |
 | Số trang | `22` trang A4 |
-| Kích thước | `3,356,172` bytes (`3.20 MB`) |
-| SHA-256 | `76bd26cad148130ea4d23d6218ff3ba52f7b2cb5d092294c29401833fa9bb4e2` |
+| Kích thước | `3,391,354` bytes (`3.23 MB`) |
+| SHA-256 | `dfe9d8672aa888a394b73376ff714d442bb71b60ecf979419601b57d2853c14c` |
 | Số ảnh chụp nhúng | `20` ảnh PNG thực tế (`docs/evidence/B-11/screenshots/`, `docs/evidence/B-12/screenshots/`) |
 | Baseline mã nguồn | `00f2bee1d125fb1e65f04293719618ceb051869f` (Cloud Preview: `1af7d19`) |
 | Issue liên quan | [Issue #48 — `[S-06]`](https://github.com/trnt-pyu/Cinema-Booking-System/issues/48) (**giữ OPEN**) |

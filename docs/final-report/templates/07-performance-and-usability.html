@@ -2,7 +2,7 @@
   <h1 class="chapter"><span class="num">06</span> Hiệu năng, EXPLAIN ANALYZE, Lighthouse &amp; Khả dụng</h1>
 
   <h2>6.1. Độ trễ API Thực tế &amp; <code>EXPLAIN (ANALYZE, BUFFERS)</code> (§3.3)</h2>
-  <p class="small">Đo trên live backend (<code>{{performance.dbConfig}}</code>, dữ liệu mẫu B-12: {{dataset.moviesTotal}} phim, {{dataset.cinemasTotal}} rạp, {{dataset.roomsTotal}} phòng, {{dataset.seatsTotal}} ghế, {{dataset.showtimesTotal}} suất chiếu, {{dataset.showtimeSeatsTotal}} <code>showtime_seats</code>), nguồn <code>docs/evidence/B-11/b11-perf-benchmark.json</code> tại SHA <code>{{performance.evidenceSha}}</code>. Lưu ý đối chứng quy mô lớn lịch sử: phép đo của Role D tại <code>928e881</code> trên 150 phim / 300 suất / 14,400 ghế / 300 đơn cũng đạt 6/6 endpoint (list max p95 <code>10.86 ms</code>, seat map p95 <code>6.28 ms</code>).</p>
+  <p class="small">Đo ở chế độ <code>{{performance.mode}}</code> (<code>{{performance.dbConfig}}</code>, dữ liệu mẫu B-12: {{dataset.moviesTotal}} phim, {{dataset.cinemasTotal}} rạp, {{dataset.roomsTotal}} phòng, {{dataset.seatsTotal}} ghế, {{dataset.showtimesTotal}} suất chiếu, {{dataset.showtimeSeatsTotal}} <code>showtime_seats</code>), nguồn <code>docs/evidence/B-11/b11-perf-benchmark.json</code> tại SHA <code>{{performance.evidenceSha}}</code>. Đây là baseline DB cô lập loopback (không phải Payment REST đa dịch vụ). Đối chứng quy mô lớn lịch sử: phép đo của Role D tại <code>928e881</code> trên 150 phim / 300 suất / 14,400 ghế / 300 đơn cũng đạt 6/6 endpoint (list max p95 <code>10.86 ms</code>, seat map p95 <code>6.28 ms</code>).</p>
 
   <table class="data">
     <thead>

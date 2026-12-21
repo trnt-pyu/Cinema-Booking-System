@@ -6,92 +6,113 @@
 
   <table class="data">
     <thead>
-      <tr><th style="width:20%;">Dịch vụ</th><th style="width:9%;">Cổng</th><th style="width:28%;">Quyền sở hữu dữ liệu</th><th>Trách nhiệm nghiệp vụ chính</th></tr>
+      <tr><th style="width:17%;">Dịch vụ</th><th style="width:8%;">Cổng</th><th style="width:36%;">Quyền sở hữu dữ liệu</th><th>Trách nhiệm nghiệp vụ chính</th></tr>
     </thead>
     <tbody>
       <tr>
         <td><strong><code>core-service</code></strong></td>
         <td class="center"><code>:3000</code></td>
-        <td><code>users</code>, <code>refresh_sessions</code>, <code>staff_assignments</code>, <code>cinemas</code>, <code>rooms</code>, <code>seats</code>, <code>movies</code>, <code>showtimes</code>, <code>prices</code>, <code>showtime_seats</code>, <code>products</code>, <code>bookings</code>, <code>booking_items</code>, <code>tickets</code></td>
+        <td><strong>Business DB (<code>cinema_dev</code>):</strong> <code>users</code>, <code>refresh_sessions</code>, <code>staff_assignments</code>, <code>email_verification_tokens</code>, <code>password_reset_tokens</code>, <code>cinemas</code>, <code>rooms</code>, <code>seats</code>, <code>movies</code>, <code>showtimes</code>, <code>prices</code>, <code>showtime_seats</code>, <code>products</code>, <code>bookings</code>, <code>booking_seats</code>, <code>booking_items</code>, <code>booking_cancellation_intents</code>, <code>tickets</code>, <code>ticket_checkins</code>, <code>ticket_lookup_challenges</code>, <code>ticket_lookup_rate_limits</code>, <code>internal_event_receipts</code>, <code>catalog_installations</code></td>
         <td>Xác thực JWT/Cookie, RBAC &amp; cinema scope, danh mục phim/rạp/ghế/suất chiếu, giữ ghế nguyên tử 10 phút, tạo đơn, phát hành vé QR, check-in, tra cứu OTP, báo cáo, SSR <code>/share/movies/:id</code>.</td>
       </tr>
       <tr>
         <td><strong><code>payment-service</code></strong></td>
         <td class="center"><code>:3001</code></td>
-        <td><code>payments</code>, <code>payment_events</code>, <code>payment_outbox</code>, <code>refunds</code> (DB tách biệt)</td>
+        <td><strong>Business DB (<code>cinema_dev</code>, DB role riêng):</strong> <code>payments</code>, <code>payment_confirmation_outbox</code>, <code>payment_refunds</code>, <code>payment_cancellation_reservations</code>, <code>payment_internal_event_receipts</code></td>
         <td>Mô phỏng cổng thanh toán (Payment Simulator: thành công/thất bại), bảo vệ lũy nghiệm qua <code>Idempotency-Key</code>, xử lý hoàn tiền nội bộ và gửi callback ký HMAC raw-body về Core.</td>
       </tr>
       <tr>
         <td><strong><code>notification-service</code></strong></td>
         <td class="center"><code>:3002</code></td>
-        <td>Bảng trạng thái gửi / outbox riêng (không truy cập bảng nghiệp vụ Core)</td>
-        <td>Nhận yêu cầu gửi email đã ký token Ed25519 (&le;60s) cho OTP đăng ký, đặt lại mật khẩu, cảnh báo email tồn tại, vé điện tử QR và gửi lại xác minh; kết nối Mailpit SMTP cục bộ.</td>
+        <td><strong>Notification DB tách biệt (<code>cinema_notification</code>):</strong> <code>notification_receipts</code> (<code>source</code>, <code>event_id</code>, <code>fingerprint</code>, <code>status</code>, <code>updated_at</code>)</td>
+        <td>Nhận yêu cầu gửi email đã ký token Ed25519 (&le;60s) cho OTP đăng ký, đặt lại mật khẩu, cảnh báo email tồn tại, vé điện tử QR và thông báo hủy vé; kết nối Mailpit SMTP cục bộ.</td>
       </tr>
     </tbody>
   </table>
 
   <figure>
-    <svg viewBox="0 0 680 230" width="100%" class="chart-svg" role="img" aria-label="Kiến trúc SOA 3 dịch vụ CineNova">
+    <svg viewBox="0 0 680 248" width="100%" class="chart-svg" role="img" aria-label="Kiến trúc SOA 3 dịch vụ CineNova">
       <!-- Client -->
-      <rect x="14" y="80" width="110" height="72" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
-      <text x="69" y="106" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f172a">React 19 SPA</text>
-      <text x="69" y="121" text-anchor="middle" font-size="7.8" fill="#334155">Vite · Router 8</text>
-      <text x="69" y="133" text-anchor="middle" font-size="7.8" fill="#334155">TanStack Query 5</text>
+      <rect x="12" y="88" width="106" height="72" rx="8" fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5"/>
+      <text x="65" y="114" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0f172a">React 19 SPA</text>
+      <text x="65" y="129" text-anchor="middle" font-size="7.8" fill="#334155">Vite · Router 8</text>
+      <text x="65" y="141" text-anchor="middle" font-size="7.8" fill="#334155">TanStack Query 5</text>
 
       <!-- Core -->
-      <rect x="180" y="68" width="142" height="96" rx="8" fill="#ffe4e6" stroke="#be123c" stroke-width="1.8"/>
-      <text x="251" y="92" text-anchor="middle" font-size="10" font-weight="800" fill="#881337">core-service :3000</text>
-      <text x="251" y="108" text-anchor="middle" font-size="7.8" fill="#334155">Auth · Cinema · Movie · Showtime</text>
-      <text x="251" y="120" text-anchor="middle" font-size="7.8" fill="#334155">Booking · Ticket · Report</text>
-      <text x="251" y="134" text-anchor="middle" font-size="7.8" fill="#0f172a" font-weight="600">SSR /share/movies/:id</text>
-      <text x="251" y="148" text-anchor="middle" font-size="7.5" fill="#64748b">Swagger /docs · /api/v1/*</text>
+      <rect x="172" y="76" width="138" height="96" rx="8" fill="#ffe4e6" stroke="#be123c" stroke-width="1.8"/>
+      <text x="241" y="100" text-anchor="middle" font-size="9.8" font-weight="800" fill="#881337">core-service :3000</text>
+      <text x="241" y="116" text-anchor="middle" font-size="7.6" fill="#334155">Auth · Cinema · Movie · Showtime</text>
+      <text x="241" y="128" text-anchor="middle" font-size="7.6" fill="#334155">Booking · Ticket · Report</text>
+      <text x="241" y="142" text-anchor="middle" font-size="7.6" fill="#0f172a" font-weight="600">SSR /share/movies/:id</text>
+      <text x="241" y="156" text-anchor="middle" font-size="7.3" fill="#64748b">Swagger /docs · /api/v1/*</text>
 
       <!-- Payment -->
-      <rect x="385" y="18" width="142" height="72" rx="8" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
-      <text x="456" y="42" text-anchor="middle" font-size="9.5" font-weight="700" fill="#134e4a">payment-service :3001</text>
-      <text x="456" y="57" text-anchor="middle" font-size="7.8" fill="#334155">Payment Simulator</text>
-      <text x="456" y="70" text-anchor="middle" font-size="7.8" fill="#334155">Idempotency + Refund Outbox</text>
+      <rect x="388" y="16" width="142" height="72" rx="8" fill="#ccfbf1" stroke="#0f766e" stroke-width="1.5"/>
+      <text x="459" y="40" text-anchor="middle" font-size="9.5" font-weight="700" fill="#134e4a">payment-service :3001</text>
+      <text x="459" y="55" text-anchor="middle" font-size="7.7" fill="#334155">Payment Simulator</text>
+      <text x="459" y="68" text-anchor="middle" font-size="7.7" fill="#334155">Idempotency + Refund Outbox</text>
 
       <!-- Notification -->
-      <rect x="385" y="140" width="142" height="72" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
-      <text x="456" y="164" text-anchor="middle" font-size="9.5" font-weight="700" fill="#92400e">notification-service :3002</text>
-      <text x="456" y="179" text-anchor="middle" font-size="7.8" fill="#334155">OTP · Reset · Ticket QR Email</text>
-      <text x="456" y="192" text-anchor="middle" font-size="7.8" fill="#334155">Ed25519 Service Token (&le;60s)</text>
+      <rect x="388" y="154" width="142" height="72" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+      <text x="459" y="178" text-anchor="middle" font-size="9.3" font-weight="700" fill="#92400e">notification-service :3002</text>
+      <text x="459" y="193" text-anchor="middle" font-size="7.7" fill="#334155">OTP · Reset · Ticket QR Email</text>
+      <text x="459" y="206" text-anchor="middle" font-size="7.7" fill="#334155">Ed25519 Service Token (&le;60s)</text>
 
-      <!-- Datastores -->
-      <rect x="572" y="18" width="94" height="58" rx="6" fill="#0f172a"/>
-      <text x="619" y="43" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">Payment DB</text>
-      <text x="619" y="58" text-anchor="middle" font-size="7.2" fill="#cbd5e1">PostgreSQL 17</text>
+      <!-- Datastores (2 PostgreSQL 17 DBs + Mailpit) -->
+      <rect x="564" y="28" width="106" height="82" rx="6" fill="#0f172a"/>
+      <text x="617" y="52" text-anchor="middle" font-size="8.4" font-weight="700" fill="#ffffff">Business DB</text>
+      <text x="617" y="65" text-anchor="middle" font-size="7.2" fill="#cbd5e1">PostgreSQL 17 (cinema_dev)</text>
+      <text x="617" y="79" text-anchor="middle" font-size="6.7" fill="#94a3b8">Tách restricted DB role</text>
+      <text x="617" y="90" text-anchor="middle" font-size="6.7" fill="#94a3b8">Core &amp; Payment</text>
 
-      <rect x="572" y="88" width="94" height="52" rx="6" fill="#0f172a"/>
-      <text x="619" y="111" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">Core DB</text>
-      <text x="619" y="125" text-anchor="middle" font-size="7.2" fill="#cbd5e1">PostgreSQL 17</text>
+      <rect x="564" y="128" width="106" height="48" rx="6" fill="#1e293b" stroke="#d97706" stroke-width="1"/>
+      <text x="617" y="148" text-anchor="middle" font-size="8.1" font-weight="700" fill="#ffffff">Notification DB</text>
+      <text x="617" y="160" text-anchor="middle" font-size="6.8" fill="#cbd5e1">PG 17 (cinema_notification)</text>
 
-      <rect x="572" y="152" width="94" height="58" rx="6" fill="#334155"/>
-      <text x="619" y="177" text-anchor="middle" font-size="8.5" font-weight="700" fill="#ffffff">Mailpit SMTP</text>
-      <text x="619" y="192" text-anchor="middle" font-size="7.2" fill="#cbd5e1">:1025 / UI :8025</text>
+      <rect x="564" y="190" width="106" height="44" rx="6" fill="#334155"/>
+      <text x="617" y="209" text-anchor="middle" font-size="8.2" font-weight="700" fill="#ffffff">Mailpit SMTP</text>
+      <text x="617" y="222" text-anchor="middle" font-size="7" fill="#cbd5e1">:1025 / UI :8025</text>
 
       <!-- Arrows -->
       <defs>
         <marker id="arr" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0 0, 7 3.5, 0 7" fill="#334155"/></marker>
+        <marker id="arrTeal" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0 0, 7 3.5, 0 7" fill="#0f766e"/></marker>
+        <marker id="arrAmber" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0 0, 7 3.5, 0 7" fill="#b45309"/></marker>
       </defs>
-      <line x1="124" y1="116" x2="178" y2="116" stroke="#334155" stroke-width="1.4" marker-end="url(#arr)"/>
-      <text x="151" y="108" text-anchor="middle" font-size="6.8" fill="#475569">REST/JSON</text>
 
-      <line x1="322" y1="90" x2="383" y2="54" stroke="#334155" stroke-width="1.3" marker-end="url(#arr)"/>
-      <text x="348" y="61" text-anchor="middle" font-size="6.5" fill="#0f766e">HMAC / Ed25519</text>
+      <!-- SPA -> Core -->
+      <line x1="118" y1="124" x2="170" y2="124" stroke="#334155" stroke-width="1.4" marker-end="url(#arr)"/>
+      <rect x="122" y="109" width="44" height="12" rx="2" fill="#ffffff"/>
+      <text x="144" y="118" text-anchor="middle" font-size="6.7" fill="#334155">REST/JSON</text>
 
-      <line x1="383" y1="68" x2="322" y2="104" stroke="#0f766e" stroke-width="1.1" stroke-dasharray="4,2" marker-end="url(#arr)"/>
-      <text x="358" y="99" text-anchor="middle" font-size="6.4" fill="#0f766e">Callback HMAC</text>
+      <!-- Core -> Payment -->
+      <line x1="310" y1="92" x2="386" y2="42" stroke="#334155" stroke-width="1.3" marker-end="url(#arr)"/>
+      <rect x="316" y="47" width="62" height="12" rx="2" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.5"/>
+      <text x="347" y="55.5" text-anchor="middle" font-size="6.2" font-weight="600" fill="#0f766e">HMAC / Ed25519</text>
 
-      <line x1="322" y1="142" x2="383" y2="176" stroke="#334155" stroke-width="1.3" marker-end="url(#arr)"/>
-      <text x="349" y="172" text-anchor="middle" font-size="6.5" fill="#92400e">Ed25519 &le;60s</text>
+      <!-- Payment -> Core callback -->
+      <line x1="388" y1="68" x2="312" y2="108" stroke="#0f766e" stroke-width="1.2" stroke-dasharray="4,2" marker-end="url(#arrTeal)"/>
+      <rect x="320" y="92" width="58" height="12" rx="2" fill="#ffffff" stroke="#ccfbf1" stroke-width="0.6"/>
+      <text x="349" y="100.5" text-anchor="middle" font-size="6.1" font-weight="600" fill="#0f766e">Callback HMAC</text>
 
-      <line x1="527" y1="47" x2="570" y2="47" stroke="#334155" stroke-width="1.2" marker-end="url(#arr)"/>
-      <line x1="322" y1="116" x2="570" y2="114" stroke="#334155" stroke-width="1.1" stroke-dasharray="2,2" marker-end="url(#arr)"/>
-      <line x1="527" y1="181" x2="570" y2="181" stroke="#334155" stroke-width="1.2" marker-end="url(#arr)"/>
+      <!-- Core -> Notification -->
+      <line x1="310" y1="152" x2="386" y2="190" stroke="#b45309" stroke-width="1.3" marker-end="url(#arrAmber)"/>
+      <rect x="318" y="172" width="56" height="12" rx="2" fill="#ffffff" stroke="#fde68a" stroke-width="0.6"/>
+      <text x="346" y="180.5" text-anchor="middle" font-size="6.2" font-weight="600" fill="#92400e">Ed25519 &le;60s</text>
+
+      <!-- Payment -> Business DB -->
+      <line x1="530" y1="50" x2="562" y2="54" stroke="#0f766e" stroke-width="1.2" marker-end="url(#arrTeal)"/>
+      <!-- Core -> Business DB -->
+      <line x1="310" y1="124" x2="562" y2="92" stroke="#334155" stroke-width="1.15" stroke-dasharray="3,2" marker-end="url(#arr)"/>
+      <rect x="424" y="102" width="68" height="12" rx="2" fill="#ffffff"/>
+      <text x="458" y="110.5" text-anchor="middle" font-size="6.1" fill="#475569">core_app SQL role</text>
+
+      <!-- Notification -> Notification DB -->
+      <line x1="530" y1="176" x2="562" y2="156" stroke="#b45309" stroke-width="1.2" marker-end="url(#arrAmber)"/>
+      <!-- Notification -> Mailpit -->
+      <line x1="530" y1="204" x2="562" y2="210" stroke="#334155" stroke-width="1.2" marker-end="url(#arr)"/>
     </svg>
-    <figcaption>Hình 2.1 — Kiến trúc SOA 3 dịch vụ tích hợp trên Docker Local. Trên Cloud Preview chỉ chạy SPA (Vercel) + Core chỉ đọc (Render Free).</figcaption>
+    <figcaption>Hình 2.1 — Kiến trúc SOA 3 dịch vụ &amp; 2 PostgreSQL 17 DB (Business DB <code>cinema_dev</code> phân tách restricted role cho Core/Payment; Notification DB <code>cinema_notification</code> tách biệt) trên Docker Local. Trên Cloud Preview chỉ chạy SPA (Vercel) + Core chỉ đọc (Render Free).</figcaption>
   </figure>
 
   <h2>2.2. Sequence Diagram: Đặt vé &rarr; Thanh toán &rarr; Phát hành vé &rarr; Email</h2>
