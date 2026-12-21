@@ -1,0 +1,229 @@
+<section id="openapi" class="page-break">
+  <h1 class="chapter"><span class="num">03</span> Thiết kế API (OpenAPI 3.1) &amp; Cơ sở Dữ liệu</h1>
+
+  <h2>3.1. Quy ước REST API &amp; Tự động hóa OpenAPI 3.1</h2>
+  <p>Toàn bộ 3 dịch vụ tuân thủ chuẩn REST/JSON tại tiền tố <code>/api/v1</code> (các endpoint nội bộ đặt riêng dưới <code>/internal/v1</code> và bị chặn khỏi traffic công khai). Đặc tả <strong>OpenAPI {{openapi.version}}</strong> được sinh tự động từ <strong>shared Zod schemas</strong> qua <code>zod-to-openapi</code>, kiểm tra cú pháp bằng <strong>Redocly CLI</strong> và ép kiểm tra drift trong CI (<code>openapi:check-drift</code>):</p>
+
+  <div class="kpi-grid">
+    <div class="kpi-card navy"><div class="k-val">{{openapi.mountedRestOps}}</div><div class="k-lbl">Mounted REST ops</div><div class="k-note">Trên cả 3 Express services</div></div>
+    <div class="kpi-card teal"><div class="k-val">{{openapi.runtimeSchemas}}</div><div class="k-lbl">Runtime Schemas</div><div class="k-note">OpenAPI 3.1 null unions</div></div>
+    <div class="kpi-card blue"><div class="k-val">{{openapi.jsonBodyBindings}}</div><div class="k-lbl">JSON Body Bindings</div><div class="k-note">Đồng bộ validation server/client</div></div>
+    <div class="kpi-card"><div class="k-val">{{openapi.missingRoutes}} / {{openapi.staleRoutes}}</div><div class="k-lbl">Missing / Stale</div><div class="k-note">0 route lệch đặc tả</div></div>
+  </div>
+
+  <ul>
+    <li><strong>Phong bì JSON thống nhất:</strong> Thành công trả <code>{ data, pagination? }</code>; lỗi trả <code>{ error: { code, message, details?, requestId } }</code> kèm mã HTTP chuẩn (<code>400</code>, <code>401</code>, <code>403</code>, <code>404</code>, <code>409</code>, <code>413</code>, <code>415</code>, <code>422</code>, <code>429</code>, <code>503</code>).</li>
+    <li><strong>Phân trang &amp; chống DoS:</strong> Giới hạn <code>limit &le; 100</code>, body cap JSON, <code>statement_timeout = 10s</code>, giới hạn tốc độ theo IP/tài khoản (<code>Retry-After</code> + <code>no-store</code>). Nén <code>gzip</code> chỉ bật trên GET danh mục công khai ẩn danh.</li>
+    <li><strong>Lũy nghiệm (Idempotency):</strong> Các thao tác tạo giữ chỗ, xử lý thanh toán, phát hành vé và hoàn tiền bắt buộc truyền/đối soát header <code>Idempotency-Key</code> (UUID) để chống ghi trùng khi mạng chập chờn hoặc click đúp.</li>
+  </ul>
+
+  <h3>Trích đoạn OpenAPI 3.1 tiêu biểu (<code>docs/openapi.yaml</code>)</h3>
+  <pre>paths:
+  /api/v1/showtimes/{id}/seats:
+    get:
+      summary: Sơ đồ ghế &amp; giá theo suất chiếu (available / held / sold)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Danh sách ghế + cặp ghế đôi + giá VND theo seatType }
+        "400": { description: VALIDATION_ERROR (UUID không hợp lệ) }
+        "404": { description: RESOURCE_NOT_FOUND }
+  /api/v1/bookings:
+    post:
+      summary: Giữ ghế nguyên tử 10 phút &amp; tạo booking pending (Customer hoặc Guest)
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              required: [showtimeId, seatIds]
+              properties:
+                showtimeId: { type: string, format: uuid }
+                seatIds:    { type: array, items: { type: string, format: uuid }, minItems: 1 }
+                items:      { type: array, description: "Combo bắp nước tùy chọn" }
+                guestEmail: { type: string, format: email }
+      responses:
+        "201": { description: Booking pending + holdExpiresAt + guestCheckoutToken }
+        "409": { description: SEAT_UNAVAILABLE | COUPLE_SEAT_INCOMPLETE | IDEMPOTENCY_CONFLICT }</pre>
+</section>
+
+<section id="database-erd">
+  <h2>3.2. Sơ đồ ERD &amp; Phân vùng Dữ liệu (PostgreSQL 17 · {{dataset.migrationsCount}} migrations)</h2>
+  <figure>
+    <svg viewBox="0 0 680 280" width="100%" class="chart-svg" role="img" aria-label="Sơ đồ ERD CineNova phân theo dịch vụ">
+      <!-- Core DB box -->
+      <rect x="6" y="6" width="490" height="268" rx="8" fill="#f8fafc" stroke="#be123c" stroke-width="1.3" stroke-dasharray="5,3"/>
+      <text x="16" y="21" font-size="9" font-weight="700" fill="#881337">CORE-SERVICE DATABASE (PostgreSQL 17 — core_app restricted role)</text>
+
+      <!-- Payment DB box -->
+      <rect x="508" y="6" width="166" height="156" rx="8" fill="#f0fdfa" stroke="#0f766e" stroke-width="1.3" stroke-dasharray="5,3"/>
+      <text x="518" y="21" font-size="8.6" font-weight="700" fill="#134e4a">PAYMENT-SERVICE DB</text>
+
+      <!-- Notification DB box -->
+      <rect x="508" y="174" width="166" height="100" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.3" stroke-dasharray="5,3"/>
+      <text x="518" y="189" font-size="8.6" font-weight="700" fill="#92400e">NOTIFICATION-SERVICE DB</text>
+
+      <!-- Entity cards helper -->
+      <g font-size="6.9" font-family="Consolas, monospace">
+        <!-- Auth/User -->
+        <rect x="18" y="34" width="104" height="58" rx="4" fill="#fff" stroke="#1d4ed8"/>
+        <rect x="18" y="34" width="104" height="14" rx="4" fill="#1d4ed8"/>
+        <text x="70" y="44" text-anchor="middle" fill="#fff" font-weight="700">users</text>
+        <text x="23" y="57">PK id (uuid)</text>
+        <text x="23" y="67">UQ email, role</text>
+        <text x="23" y="77">password_hash</text>
+        <text x="23" y="87">email_verified_at</text>
+
+        <rect x="18" y="106" width="104" height="44" rx="4" fill="#fff" stroke="#1d4ed8"/>
+        <rect x="18" y="106" width="104" height="14" rx="4" fill="#1d4ed8"/>
+        <text x="70" y="116" text-anchor="middle" fill="#fff" font-weight="700">refresh_sessions</text>
+        <text x="23" y="129">PK id, FK user_id</text>
+        <text x="23" y="139">token_hash, family</text>
+
+        <rect x="18" y="164" width="104" height="44" rx="4" fill="#fff" stroke="#1d4ed8"/>
+        <rect x="18" y="164" width="104" height="14" rx="4" fill="#1d4ed8"/>
+        <text x="70" y="174" text-anchor="middle" fill="#fff" font-weight="700">staff_assignments</text>
+        <text x="23" y="187">FK user_id</text>
+        <text x="23" y="197">FK cinema_id</text>
+
+        <!-- Cinema / Rooms / Seats -->
+        <rect x="140" y="34" width="100" height="46" rx="4" fill="#fff" stroke="#334155"/>
+        <rect x="140" y="34" width="100" height="14" rx="4" fill="#334155"/>
+        <text x="190" y="44" text-anchor="middle" fill="#fff" font-weight="700">cinemas</text>
+        <text x="145" y="57">PK id (uuid)</text>
+        <text x="145" y="67">name, city, addr</text>
+
+        <rect x="140" y="94" width="100" height="46" rx="4" fill="#fff" stroke="#334155"/>
+        <rect x="140" y="94" width="100" height="14" rx="4" fill="#334155"/>
+        <text x="190" y="104" text-anchor="middle" fill="#fff" font-weight="700">rooms</text>
+        <text x="145" y="117">PK id, FK cinema_id</text>
+        <text x="145" y="127">name, formats[]</text>
+
+        <rect x="140" y="154" width="100" height="54" rx="4" fill="#fff" stroke="#334155"/>
+        <rect x="140" y="154" width="100" height="14" rx="4" fill="#334155"/>
+        <text x="190" y="164" text-anchor="middle" fill="#fff" font-weight="700">seats</text>
+        <text x="145" y="177">PK id, FK room_id</text>
+        <text x="145" y="187">row_label, num</text>
+        <text x="145" y="197">type, couple_pair</text>
+
+        <!-- Movies / Showtimes / Prices -->
+        <rect x="258" y="34" width="104" height="52" rx="4" fill="#fff" stroke="#be123c"/>
+        <rect x="258" y="34" width="104" height="14" rx="4" fill="#be123c"/>
+        <text x="310" y="44" text-anchor="middle" fill="#fff" font-weight="700">movies</text>
+        <text x="263" y="57">PK id, title</text>
+        <text x="263" y="67">duration_minutes</text>
+        <text x="263" y="77">status, poster_url</text>
+
+        <rect x="258" y="100" width="104" height="56" rx="4" fill="#fff" stroke="#be123c"/>
+        <rect x="258" y="100" width="104" height="14" rx="4" fill="#be123c"/>
+        <text x="310" y="110" text-anchor="middle" fill="#fff" font-weight="700">showtimes</text>
+        <text x="263" y="123">PK id, FK movie_id</text>
+        <text x="263" y="133">FK room_id, status</text>
+        <text x="263" y="143">starts_at, ends_at</text>
+
+        <rect x="258" y="170" width="104" height="44" rx="4" fill="#fff" stroke="#be123c"/>
+        <rect x="258" y="170" width="104" height="14" rx="4" fill="#be123c"/>
+        <text x="310" y="180" text-anchor="middle" fill="#fff" font-weight="700">prices</text>
+        <text x="263" y="193">FK showtime_id</text>
+        <text x="263" y="203">seat_type, vnd</text>
+
+        <!-- Bookings / Showtime Seats / Tickets / Products -->
+        <rect x="380" y="34" width="106" height="60" rx="4" fill="#fff" stroke="#0f172a"/>
+        <rect x="380" y="34" width="106" height="14" rx="4" fill="#0f172a"/>
+        <text x="433" y="44" text-anchor="middle" fill="#fff" font-weight="700">bookings</text>
+        <text x="385" y="57">PK id, FK user_id?</text>
+        <text x="385" y="67">FK showtime_id</text>
+        <text x="385" y="77">UQ reference_code</text>
+        <text x="385" y="87">status, total_vnd</text>
+
+        <rect x="380" y="108" width="106" height="54" rx="4" fill="#fff" stroke="#0f172a"/>
+        <rect x="380" y="108" width="106" height="14" rx="4" fill="#0f172a"/>
+        <text x="433" y="118" text-anchor="middle" fill="#fff" font-weight="700">showtime_seats</text>
+        <text x="385" y="131">UQ (showtime,seat)</text>
+        <text x="385" y="141">status, hold_exp</text>
+        <text x="385" y="151">FK held_by_booking</text>
+
+        <rect x="380" y="176" width="106" height="52" rx="4" fill="#fff" stroke="#0f172a"/>
+        <rect x="380" y="176" width="106" height="14" rx="4" fill="#0f172a"/>
+        <text x="433" y="186" text-anchor="middle" fill="#fff" font-weight="700">tickets</text>
+        <text x="385" y="199">PK id, FK booking</text>
+        <text x="385" y="209">qr_token_hash (UQ)</text>
+        <text x="385" y="219">manual_hash, used</text>
+
+        <rect x="18" y="220" width="222" height="42" rx="4" fill="#fff" stroke="#475569"/>
+        <text x="26" y="236" font-weight="700" fill="#0f172a">Bảng phụ trợ Core:</text>
+        <text x="26" y="249">products · booking_seats · booking_items</text>
+        <rect x="258" y="226" width="228" height="36" rx="4" fill="#fff" stroke="#475569"/>
+        <text x="266" y="241" font-weight="700" fill="#0f172a">Bảo mật &amp; replay Core:</text>
+        <text x="266" y="253">payment_callback_receipts · cancel_intents</text>
+
+        <!-- Payment tables -->
+        <rect x="520" y="34" width="142" height="52" rx="4" fill="#fff" stroke="#0f766e"/>
+        <rect x="520" y="34" width="142" height="14" rx="4" fill="#0f766e"/>
+        <text x="591" y="44" text-anchor="middle" fill="#fff" font-weight="700">payments</text>
+        <text x="526" y="57">PK id, booking_id</text>
+        <text x="526" y="67">UQ idempotency_key</text>
+        <text x="526" y="77">status, amount_vnd</text>
+
+        <rect x="520" y="98" width="142" height="50" rx="4" fill="#fff" stroke="#0f766e"/>
+        <rect x="520" y="98" width="142" height="14" rx="4" fill="#0f766e"/>
+        <text x="591" y="108" text-anchor="middle" fill="#fff" font-weight="700">payment_outbox / refunds</text>
+        <text x="526" y="121">event_id, payload</text>
+        <text x="526" y="131">delivered_at, retries</text>
+
+        <!-- Notification tables -->
+        <rect x="520" y="200" width="142" height="58" rx="4" fill="#fff" stroke="#d97706"/>
+        <rect x="520" y="200" width="142" height="14" rx="4" fill="#d97706"/>
+        <text x="591" y="210" text-anchor="middle" fill="#fff" font-weight="700">notification_jobs</text>
+        <text x="526" y="223">PK id, dedupe_key</text>
+        <text x="526" y="233">template, recipient</text>
+        <text x="526" y="243">status, sent_at</text>
+      </g>
+
+      <!-- Relationship lines -->
+      <g stroke="#64748b" stroke-width="0.9">
+        <line x1="70" y1="92" x2="70" y2="106"/>
+        <line x1="122" y1="186" x2="140" y2="60" stroke-dasharray="2,2"/>
+        <line x1="190" y1="80" x2="190" y2="94"/>
+        <line x1="190" y1="140" x2="190" y2="154"/>
+        <line x1="310" y1="86" x2="310" y2="100"/>
+        <line x1="310" y1="156" x2="310" y2="170"/>
+        <line x1="240" y1="118" x2="258" y2="128"/>
+        <line x1="362" y1="124" x2="380" y2="132"/>
+        <line x1="362" y1="118" x2="380" y2="62"/>
+        <line x1="433" y1="94" x2="433" y2="108"/>
+        <line x1="486" y1="62" x2="520" y2="60" stroke="#0f766e" stroke-dasharray="4,2"/>
+        <line x1="486" y1="205" x2="520" y2="225" stroke="#d97706" stroke-dasharray="4,2"/>
+      </g>
+    </svg>
+    <figcaption>Hình 3.1 — Sơ đồ thực thể liên kết (ERD) phân vùng theo 3 cơ sở dữ liệu sở hữu riêng biệt (không nối khóa ngoại xuyên service).</figcaption>
+  </figure>
+
+  <h2>3.3. Ràng buộc Toàn vẹn &amp; Máy Trạng thái (State Machines)</h2>
+  <div class="two-col">
+    <div>
+      <h3>Các ràng buộc nghiệp vụ cốt lõi</h3>
+      <ul>
+        <li><strong>Atomic Seat Hold (10 phút):</strong> Khóa dòng <code>SELECT ... FOR UPDATE</code> trên <code>showtime_seats</code> trong transaction DB; ngăn tuyệt đối 2 khách đặt trùng cùng ghế.</li>
+        <li><strong>Cặp ghế đôi (Couple Seats):</strong> Nếu chọn 1 ghế thuộc cặp, server bắt buộc cả 2 ghế <code>couple_pair_id</code> đi cùng nhau, trả <code>409</code> nếu lẻ.</li>
+        <li><strong>Chống trùng lịch phòng chiếu:</strong> Khoảng chiếm phòng = <code>duration_minutes + 15</code> phút dọn phòng; kiểm tra xung đột nguyên tử theo phòng.</li>
+        <li><strong>Vé duy nhất:</strong> Ràng buộc <code>UNIQUE(booking_seat_id)</code>, <code>UNIQUE(qr_token_hash)</code> và <code>UNIQUE(manual_code_hash)</code> (chỉ lưu hash, không lưu plaintext token).</li>
+        <li><strong>Chỉ mục quan trọng:</strong> {{performance.namedIndexesCount}} chỉ mục được kiểm kê tại <code>pg_indexes</code> (gồm composite indexes cho <code>showtimes</code>, <code>bookings</code>, <code>showtime_seats</code> và <code>movies</code>).</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Chuyển trạng thái hợp lệ</h3>
+      <table class="data">
+        <thead><tr><th>Đối tượng</th><th>Luồng trạng thái chuẩn</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Showtime</strong></td><td><code>draft &rarr; on_sale &rarr; started &rarr; completed</code> (ngăn quay ngược)</td></tr>
+          <tr><td><strong>Seat</strong></td><td><code>available &rarr; held (10m) &rarr; sold</code>; hết hạn/hủy &rarr; <code>available</code></td></tr>
+          <tr><td><strong>Booking</strong></td><td><code>pending &rarr; confirmed</code> (khi paid) / <code>cancelled</code> / <code>expired</code> / <code>refunded</code></td></tr>
+          <tr><td><strong>Payment</strong></td><td><code>initiated &rarr; succeeded | failed</code>; <code>succeeded &rarr; refunded</code> (idempotent)</td></tr>
+          <tr><td><strong>Ticket</strong></td><td><code>valid &rarr; used</code> (check-in 1 lần) / <code>voided</code> (khi hủy booking)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>

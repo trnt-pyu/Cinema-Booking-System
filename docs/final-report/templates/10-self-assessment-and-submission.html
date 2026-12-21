@@ -1,0 +1,84 @@
+<section id="self-assessment" class="page-break">
+  <h1 class="chapter"><span class="num">09</span> Tự đánh giá (5 Tiêu chí Đầu) &amp; Hồ sơ Nộp bài</h1>
+
+  <h2>9.1. Kết quả Tự đánh giá theo 5 Tiêu chí Đầu tiên (&ldquo;Tiêu chí đánh giá&rdquo;)</h2>
+  <p>Theo yêu cầu mục 4 của biểu mẫu nộp bài đồ án, bảng dưới đây trình bày kết quả tự đánh giá của nhóm CineNova theo đúng <strong>5 tiêu chí đầu tiên</strong> hiển thị trên biểu mẫu (thang <code>0%–100%</code>, bước <code>10%</code>; tổng tỷ trọng 5 tiêu chí đầu = <strong>85%</strong> theo cơ cấu <code>40/15/10/15/5/10/5%</code> ghi nhận tại <code>docs/d13-requirements-traceability.md</code>):</p>
+
+  <table class="data">
+    <thead>
+      <tr>
+        <th class="center" style="width:4%;">#</th>
+        <th style="width:17%;">Tiêu chí (nguyên văn Form)</th>
+        <th class="num" style="width:8%;">Tỷ trọng</th>
+        <th class="center" style="width:10%;">Mức đề xuất*</th>
+        <th style="width:36%;">Bằng chứng thực tế trong repository</th>
+        <th style="width:25%;">Giới hạn / Ghi chú trung thực</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{blocks.selfAssessmentRows}}
+    </tbody>
+  </table>
+
+  <div class="callout warn">
+    <strong class="title">*Lưu ý xác nhận trước khi nộp Google Form</strong>
+    Các mức phần trăm ở trên (<code>80%</code>, <code>90%</code>, <code>90%</code>, <code>90%</code>, <code>90%</code>) là <strong>đề xuất dựa trên bằng chứng đo thực tế</strong> trong repository tính tới baseline <code>{{meta.baselineSha}}</code>. Trước khi gửi biểu mẫu chính thức, cả 3 thành viên (Role A, B, D) cần thống nhất lần cuối các mức tự đánh giá này và bảo đảm khớp 100% giữa PDF và biểu mẫu Google Form.
+  </div>
+</section>
+
+<section id="submission-pack" class="page-break">
+  <h2>9.2. Danh mục Hồ sơ &amp; Biểu mẫu Nộp bài (Mục 5)</h2>
+  <p>Tổng hợp toàn bộ sản phẩm bàn giao và liên kết phục vụ nộp bài qua biểu mẫu chính thức của môn học:</p>
+
+  <table class="data">
+    <thead>
+      <tr><th class="center" style="width:5%;">STT</th><th style="width:28%;">Hạng mục nộp bài</th><th style="width:47%;">Đường dẫn / Tệp đối chiếu</th><th class="center" style="width:20%;">Trạng thái</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="center"><strong>1</strong></td>
+        <td><strong>Project Contribution Report</strong> (Google Sheets)</td>
+        <td><code>{{submission.contributionSheetUrl}}</code></td>
+        <td class="center"><span class="badge warn">PENDING (cả nhóm điền)</span></td>
+      </tr>
+      <tr>
+        <td class="center"><strong>2</strong></td>
+        <td><strong>YouTube Playlist</strong> (tất cả video thành viên, <em>có khung webcam thấy rõ khuôn mặt</em>)</td>
+        <td>{{submission.youtubePlaylistStatus}}</td>
+        <td class="center"><span class="badge warn">PENDING (quay &amp; ghép)</span></td>
+      </tr>
+      <tr>
+        <td class="center"><strong>3</strong></td>
+        <td><strong>Báo cáo Đồ án Cuối kỳ (PDF)</strong></td>
+        <td><code>docs/final-report/CineNova-Final-Report.pdf</code><br>(tài liệu nguồn &amp; script tái tạo ở cùng thư mục)</td>
+        <td class="center"><span class="badge ok">Sẵn sàng (PR này)</span></td>
+      </tr>
+      <tr>
+        <td class="center"><strong>4</strong></td>
+        <td><strong>Tự đánh giá 5 tiêu chí đầu</strong></td>
+        <td>Trình bày tại Mục 9.1 của báo cáo này &amp; <code>docs/evidence/S-06/submission-form-checklist.md</code></td>
+        <td class="center"><span class="badge info">Chờ nhóm chốt mức %</span></td>
+      </tr>
+      <tr>
+        <td class="center"><strong>5</strong></td>
+        <td><strong>Biểu mẫu nộp bài (Google Form)</strong></td>
+        <td><code>{{submission.googleFormUrl}}</code></td>
+        <td class="center"><span class="badge warn">PENDING (chờ mục 1, 2, 4)</span></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Liên kết kỹ thuật bổ trợ điền biểu mẫu / kiểm tra</h3>
+  <ul>
+    <li><strong>GitHub Repository:</strong> <code>{{meta.repoUrl}}</code> (cấp quyền giảng viên trước khi khóa nộp).</li>
+    <li><strong>Cloud Preview SPA (Vercel):</strong> <code>{{deployment.vercelUrl}}</code> (read-only, SHA <code>{{deployment.cloudSha}}</code>).</li>
+    <li><strong>Backend API &amp; Swagger UI (Render):</strong> <code>{{deployment.swaggerUrl}}</code> · Health: <code>{{deployment.healthUrl}}</code>.</li>
+    <li><strong>Local Docker Demo:</strong> <code>docker compose up --build -d --wait</code> &rarr; <code>{{deployment.localDockerUrl}}</code>.</li>
+    <li><strong>Checklist nộp bài &amp; Issue theo dõi:</strong> <code>docs/evidence/S-06/submission-form-checklist.md</code> · Issue <code>#48</code> (giữ <strong>OPEN</strong> tới khi cả nhóm nộp và xác nhận).</li>
+  </ul>
+
+  <div class="callout" style="margin-top: 14px;">
+    <strong class="title">Lời kết</strong>
+    Đồ án CineNova đã hiện thực đầy đủ nền tảng đặt vé xem phim đa vai trò theo kiến trúc SOA 3 dịch vụ Express, tuân thủ OpenAPI 3.1 tự động, bảo mật nhiều lớp, độ bao phủ <code>services/api</code> vượt ngưỡng 60%, hiệu năng Lighthouse 100/100/100/92 và giao diện responsive không tràn ngang trên cả mobile, tablet và desktop. Mọi giới hạn của môi trường Cloud Preview miễn phí và các đầu việc bàn giao ngoài mã nguồn (video webcam, bảng tính đóng góp, biểu mẫu nộp bài, xác nhận ngoại lệ nhóm 3 người) đều được ghi nhận trung thực để phục vụ buổi chấm cuối kỳ.
+  </div>
+</section>

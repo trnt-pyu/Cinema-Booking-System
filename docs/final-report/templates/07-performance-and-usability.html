@@ -1,0 +1,95 @@
+<section id="performance-explain-lighthouse" class="page-break">
+  <h1 class="chapter"><span class="num">06</span> Hiệu năng, EXPLAIN ANALYZE, Lighthouse &amp; Khả dụng</h1>
+
+  <h2>6.1. Độ trễ API Thực tế &amp; <code>EXPLAIN (ANALYZE, BUFFERS)</code> (§3.3)</h2>
+  <p class="small">Đo trên live backend (<code>{{performance.dbConfig}}</code>, dữ liệu mẫu B-12: {{dataset.moviesTotal}} phim, {{dataset.cinemasTotal}} rạp, {{dataset.roomsTotal}} phòng, {{dataset.seatsTotal}} ghế, {{dataset.showtimesTotal}} suất chiếu, {{dataset.showtimeSeatsTotal}} <code>showtime_seats</code>), nguồn <code>docs/evidence/B-11/b11-perf-benchmark.json</code> tại SHA <code>{{performance.evidenceSha}}</code>. Lưu ý đối chứng quy mô lớn lịch sử: phép đo của Role D tại <code>928e881</code> trên 150 phim / 300 suất / 14,400 ghế / 300 đơn cũng đạt 6/6 endpoint (list max p95 <code>10.86 ms</code>, seat map p95 <code>6.28 ms</code>).</p>
+
+  <table class="data">
+    <thead>
+      <tr><th>Endpoint API</th><th class="num">p50 (median)</th><th class="num">p95</th><th class="num">Mục tiêu</th><th class="center">Nén</th><th class="center">KQ</th></tr>
+    </thead>
+    <tbody>
+      {{blocks.perfEndpointRows}}
+    </tbody>
+  </table>
+
+  <h3>Phân tích <code>EXPLAIN (ANALYZE, BUFFERS)</code> — 6 truy vấn nóng</h3>
+  <table class="data">
+    <thead>
+      <tr><th style="width:28%;">Truy vấn</th><th class="num">Planning</th><th class="num">Execution</th><th>Ghi chú kế hoạch thực thi thực tế</th></tr>
+    </thead>
+    <tbody>
+      {{blocks.explainRows}}
+    </tbody>
+  </table>
+  <p class="small"><strong>Giải thích kỹ thuật:</strong> Tất cả 6 truy vấn có thời gian thực thi &lt; 0.7 ms. Với bảng nhỏ (25 dòng <code>movies</code>, 105 dòng <code>showtimes</code>), bộ tối ưu PostgreSQL chủ động chọn <em>Seq Scan</em> vì chi phí đọc 1–2 page thấp hơn duyệt chỉ mục. Khi quy mô lớn hơn, {{performance.namedIndexesCount}} chỉ mục B-Tree (như <code>movies_status_created_at_idx</code>, <code>showtimes_status_starts_at_idx</code>, <code>showtimes_movie_status_starts_at_idx</code>, <code>showtime_seats_showtime_id_status_hold_expires_at_index</code>, <code>bookings_user_created_at_idx</code>) sẽ đảm bảo kế hoạch Index Scan ổn định.</p>
+
+  <h2>6.2. Ngân sách Bundle Frontend &amp; Live-Backend Lighthouse Desktop</h2>
+  <div class="two-col">
+    <div class="kpi-card blue" style="margin:0;">
+      <div class="k-val">{{performance.bundle.totalGzipKb}} KB gzip</div>
+      <div class="k-lbl">Initial JS Bundle trên <code>/</code></div>
+      <div class="k-note"><code>{{performance.bundle.totalGzipBytes}}</code> bytes gzip / <code>{{performance.bundle.totalRawKb}} KB</code> raw · {{performance.bundle.chunkCount}} chunk (ngân sách &le; {{performance.bundle.budgetKb}} KB). Xác nhận khớp 6 request JS đầu qua Chrome cold-cache.</div>
+    </div>
+    <div class="kpi-card teal" style="margin:0;">
+      <div class="k-val">Giảm 45% ngân sách</div>
+      <div class="k-lbl">Nhờ route-based lazy loading</div>
+      <div class="k-note">Trang Admin, Booking, SeatMap, Ticket được tách chunk riêng; bỏ import <code>zod</code> khỏi chunk tải sớm của <code>AuthProvider</code>; poster dùng lazy-load &amp; tỷ lệ cố định tránh CLS.</div>
+    </div>
+  </div>
+
+  <div class="rings-grid" style="margin-top: 10px;">
+    <div class="ring-box">
+      <svg viewBox="0 0 80 80" width="66" height="66" role="img" aria-label="Lighthouse Performance 100">
+        <circle cx="40" cy="40" r="32" fill="none" stroke="#e2e8f0" stroke-width="7"/>
+        <circle cx="40" cy="40" r="32" fill="none" stroke="#16a34a" stroke-width="7" stroke-dasharray="201" stroke-dashoffset="0" transform="rotate(-90 40 40)"/>
+        <text x="40" y="45" text-anchor="middle" font-size="18" font-weight="800" fill="#166534">{{lighthouse.performance}}</text>
+      </svg>
+      <div style="font-size:8pt; font-weight:700;">Performance</div>
+      <div class="small">Mục tiêu &ge; {{lighthouse.target}}</div>
+    </div>
+    <div class="ring-box">
+      <svg viewBox="0 0 80 80" width="66" height="66" role="img" aria-label="Lighthouse Accessibility 100">
+        <circle cx="40" cy="40" r="32" fill="none" stroke="#e2e8f0" stroke-width="7"/>
+        <circle cx="40" cy="40" r="32" fill="none" stroke="#16a34a" stroke-width="7" stroke-dasharray="201" stroke-dashoffset="0" transform="rotate(-90 40 40)"/>
+        <text x="40" y="45" text-anchor="middle" font-size="18" font-weight="800" fill="#166534">{{lighthouse.accessibility}}</text>
+      </svg>
+      <div style="font-size:8pt; font-weight:700;">Accessibility</div>
+      <div class="small">0 vi phạm WCAG</div>
+    </div>
+    <div class="ring-box">
+      <svg viewBox="0 0 80 80" width="66" height="66" role="img" aria-label="Lighthouse Best Practices 100">
+        <circle cx="40" cy="40" r="32" fill="none" stroke="#e2e8f0" stroke-width="7"/>
+        <circle cx="40" cy="40" r="32" fill="none" stroke="#16a34a" stroke-width="7" stroke-dasharray="201" stroke-dashoffset="0" transform="rotate(-90 40 40)"/>
+        <text x="40" y="45" text-anchor="middle" font-size="18" font-weight="800" fill="#166534">{{lighthouse.bestPractices}}</text>
+      </svg>
+      <div style="font-size:8pt; font-weight:700;">Best Practices</div>
+      <div class="small">Lighthouse {{lighthouse.version}}</div>
+    </div>
+    <div class="ring-box">
+      <svg viewBox="0 0 80 80" width="66" height="66" role="img" aria-label="Lighthouse SEO 92">
+        <circle cx="40" cy="40" r="32" fill="none" stroke="#e2e8f0" stroke-width="7"/>
+        <circle cx="40" cy="40" r="32" fill="none" stroke="#0f766e" stroke-width="7" stroke-dasharray="201" stroke-dashoffset="16" transform="rotate(-90 40 40)"/>
+        <text x="40" y="45" text-anchor="middle" font-size="18" font-weight="800" fill="#0f766e">{{lighthouse.seo}}</text>
+      </svg>
+      <div style="font-size:8pt; font-weight:700;">SEO</div>
+      <div class="small">SSR share hỗ trợ OG</div>
+    </div>
+  </div>
+  <p class="small" style="text-align:center;">Nguồn: <code>docs/evidence/B-11/lighthouse-home-desktop.json</code> (chạy với {{lighthouse.mode}}, SHA <code>{{lighthouse.evidenceSha}}</code>).</p>
+</section>
+
+<section id="responsive-a11y">
+  <h2>6.3. Đánh giá Responsive, Accessibility &amp; Usability (§3.4)</h2>
+  <table class="data">
+    <thead>
+      <tr><th style="width:28%;">Hạng mục kiểm tra</th><th style="width:24%;">Kết quả đo thực tế</th><th>Chi tiết &amp; khắc phục đã áp dụng</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Ma trận Chrome CDP sống</strong></td><td><span class="badge ok">{{accessibility.cdpChecksPassed}}/{{accessibility.cdpChecksTotal}} PASS</span></td><td>Phủ các route công khai, đặt vé, vé QR, tài khoản, Staff check-in và 9 trang Admin ở 3 viewport (<code>360&times;800</code>, <code>768&times;1024</code>, <code>1280&times;900</code>); <code>overflowX: false</code>, 0 lỗi mạng/console ngoài dự kiến.</td></tr>
+      <tr><td><strong>Độ tương phản WCAG AA</strong></td><td><span class="badge ok">{{accessibility.wcagContrastChecks}} kiểm tra (min {{accessibility.minContrastRatio}})</span></td><td>Đạt chuẩn &ge; <code>{{accessibility.wcagTargetRatio}}:1</code> cho văn bản thường. Đã nâng sắc độ liên kết/nút rose-700 (A-14, B-11) để loại bỏ cảnh báo tương phản thấp.</td></tr>
+      <tr><td><strong>Điều hướng bàn phím (Tab)</strong></td><td><span class="badge ok">{{accessibility.keyboardTabStops}}/{{accessibility.keyboardTabStops}} focus stop</span></td><td>Xác minh vòng lặp focus có viền nổi rõ trên <code>/</code>, sơ đồ ghế, checkout, chi tiết vé QR và <code>/admin/movies</code>; dialog có đóng/trả focus đúng chuẩn.</td></tr>
+      <tr><td><strong>Biểu mẫu &amp; Trạng thái UI</strong></td><td><span class="badge ok">Label + Loading/Error</span></td><td>Mọi input gắn <code>label</code>/<code>aria-*</code>, báo lỗi ngay dưới trường nhập, có hộp thoại xác nhận trước thao tác xóa/hủy không thể hoàn tác.</td></tr>
+    </tbody>
+  </table>
+</section>

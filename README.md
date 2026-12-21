@@ -461,6 +461,9 @@ The cloud infrastructure uses free hosting plans. Availability is subject to pro
 | [Media Attribution](docs/evidence/S-08/media.json) | Movie poster, image, and trailer source information. |
 | [B12 Demo Accounts](docs/evidence/B-12/README.md) | Demo account configuration and verification evidence. |
 | [Team Roles](docs/roles.md) | Team responsibilities and task ownership. |
+| [Final PDF Report](docs/final-report/CineNova-Final-Report.pdf) | Compiled 22-page A4 final project report (reproducible build in `docs/final-report/`). |
+| [S-06 Final Handover](docs/evidence/S-06/final-report-handoff.md) | Consolidated Issue `#48` handover matrix, verified 107-PR stats, and open external gates. |
+| [Submission Form Checklist](docs/evidence/S-06/submission-form-checklist.md) | Copy-ready pack for Google Form submission and 5-criterion self-assessment. |
 
 ## 11. Development Workflow and Contributions
 

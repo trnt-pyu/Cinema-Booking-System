@@ -1,0 +1,52 @@
+<section id="docker-cicd-deployment" class="page-break" style="font-size:8.4pt;">
+  <h1 class="chapter" style="margin-bottom:8px;"><span class="num">07</span> Docker Compose, CI/CD, Cloud Preview &amp; Tuân thủ</h1>
+
+  <h2 style="margin-top:8px;">7.1. Hạ tầng Docker Compose &amp; Bộ dữ liệu Mẫu B-12</h2>
+  <p>Lệnh <code>docker compose up --build -d --wait</code> khởi động đầy đủ hệ thống tích hợp cục bộ trên Compose 2.24.4+: <code>core-service</code>, <code>payment-service</code>, <code>notification-service</code>, 2 cơ sở dữ liệu PostgreSQL 17 với tài khoản hạn chế (restricted logins), một dịch vụ migrator chạy một lần (one-shot), registry seed danh mục và <strong>Mailpit</strong> (<code>:8025</code>) để bắt email OTP/QR mà không gửi thư thật.</p>
+
+  <table class="data compact">
+    <thead>
+      <tr><th>Bảng dữ liệu (Seed <code>{{dataset.version}}</code>)</th><th class="num">Bản chất lượng (B-12)</th><th class="num">Legacy (<code>00</code>)</th><th class="num">Tổng trong DB</th><th>Ghi chú toàn vẹn</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>movies</code></td><td class="num">{{dataset.moviesQuality}}</td><td class="num">{{dataset.moviesLegacy}}</td><td class="num"><strong>{{dataset.moviesTotal}}</strong></td><td>14 <code>now_showing</code>, 7 <code>coming_soon</code>, 3 <code>ended</code></td></tr>
+      <tr><td><code>cinemas</code> / <code>rooms</code></td><td class="num">{{dataset.cinemasQuality}} / {{dataset.roomsQuality}}</td><td class="num">{{dataset.cinemasLegacy}} / {{dataset.roomsLegacy}}</td><td class="num"><strong>{{dataset.cinemasTotal}} / {{dataset.roomsTotal}}</strong></td><td>4 cụm rạp CineNova giả lập, mỗi rạp 2 phòng</td></tr>
+      <tr><td><code>seats</code></td><td class="num">{{dataset.seatsQuality}}</td><td class="num">{{dataset.seatsLegacy}}</td><td class="num"><strong>{{dataset.seatsTotal}}</strong></td><td>{{dataset.couplePairs}} cặp ghế đôi hai chiều</td></tr>
+      <tr><td><code>showtimes</code></td><td class="num">{{dataset.showtimesQuality}}</td><td class="num">{{dataset.showtimesLegacy}}</td><td class="num"><strong>{{dataset.showtimesTotal}}</strong></td><td>{{dataset.showtimesOnSale}} <code>on_sale</code>, {{dataset.showtimesDraft}} <code>draft</code>, {{dataset.showtimesCompleted}} <code>completed</code>; 0 overlap</td></tr>
+      <tr><td><code>prices</code> / <code>showtime_seats</code></td><td class="num">{{dataset.pricesTotal}} / {{dataset.showtimeSeatsTotal}}</td><td class="num">0 / 0</td><td class="num"><strong>{{dataset.pricesTotal}} / {{dataset.showtimeSeatsTotal}}</strong></td><td>100% giá nguyên VND cho 3 loại ghế</td></tr>
+      <tr><td><code>products</code> (combo bắp nước)</td><td class="num">{{dataset.combosQuality}}</td><td class="num">{{dataset.combosLegacy}}</td><td class="num"><strong>{{dataset.combosTotal}}</strong></td><td>Tách biệt tài khoản demo (0 credential trong seed)</td></tr>
+    </tbody>
+  </table>
+  <p class="small">Các tài khoản demo (Admin, Manager, Staff, Customer) được cấp phát opt-in qua kênh an toàn; tuyệt đối không commit mật khẩu hay dữ liệu khách hàng thật vào Git/public logs.</p>
+
+  <h2 style="margin-top:9px;">7.2. Quy trình CI/CD GitHub Actions ({{dataset.workflowsCount}} Workflows)</h2>
+  <p>Tất cả action được ghim SHA đầy đủ (Dependabot cập nhật định kỳ) nhằm ngăn chặn tấn công chuỗi cung ứng:</p>
+  <table class="data compact">
+    <thead><tr><th style="width:28%;">Workflow</th><th>Phạm vi kiểm tra tự động</th></tr></thead>
+    <tbody>
+      <tr><td><code>ci.yml</code></td><td>ESLint frontend/backend, Vitest unit/component, PostgreSQL 17 integration, build, bundle budget, B-11 live-backend Lighthouse &amp; Chrome CDP.</td></tr>
+      <tr><td><code>e2e.yml</code> / <code>d10-recording.yml</code></td><td>Playwright E2E 5 luồng trên Docker Compose + Mailpit thật; smoke wrapper quay demo.</td></tr>
+      <tr><td><code>d13-technical.yml</code></td><td>OpenAPI 3.1 generate/check-drift, Redocly lint, <code>services/api</code> coverage, restricted Compose smoke.</td></tr>
+      <tr><td><code>d11-integration.yml</code> / <code>d12-phase2/3.yml</code></td><td>Tích hợp Notification REST, quét bảo mật bắt buộc, cô lập vai trò PostgreSQL &amp; kiểm thử Ed25519.</td></tr>
+      <tr><td><code>staging.yml</code> / <code>d08-cloud-ssr.yml</code> / <code>compose.yml</code></td><td>Build image production staging, smoke HTTPS/SSR &amp; OpenGraph, xác thực Docker Compose.</td></tr>
+      <tr><td><code>project-automation.yml</code></td><td>Tự động hóa trạng thái GitHub Project #4 theo Issue/PR.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 style="margin-top:9px;">7.3. Triển khai Cloud Preview (Zero-Cost · PR #{{deployment.cloudPr}})</h2>
+  <table class="data compact">
+    <thead><tr><th style="width:26%;">Tài nguyên</th><th style="width:46%;">URL / Giá trị xác minh</th><th class="center">Trạng thái</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Frontend SPA (Vercel Hobby)</strong></td><td><code>{{deployment.vercelUrl}}</code></td><td class="center"><span class="badge ok">Live · HTTPS</span></td></tr>
+      <tr><td><strong>Backend Preview (Render Free)</strong></td><td><code>{{deployment.renderUrl}}</code></td><td class="center"><span class="badge ok">Live · HTTPS</span></td></tr>
+      <tr><td><strong>Swagger UI (Read-only)</strong></td><td><code>{{deployment.swaggerUrl}}</code></td><td class="center"><span class="badge ok">Live · HTTPS</span></td></tr>
+      <tr><td><strong>Health / Readiness</strong></td><td><code>/api/v1/health</code> · <code>/api/v1/ready</code> qua Vercel rewrite</td><td class="center"><span class="badge ok">Verified</span></td></tr>
+      <tr><td><strong>Source Revision</strong></td><td><code>{{deployment.cloudSha}}</code> (merge PR #{{deployment.cloudPr}})</td><td class="center"><span class="badge info">Read-only</span></td></tr>
+    </tbody>
+  </table>
+
+  <div class="callout crimson" style="padding:6px 10px; font-size:7.6pt; line-height:1.38; margin-top:6px;">
+    <strong class="title">Giới hạn bắt buộc phải công bố của bản Cloud Preview miễn phí</strong>
+    Môi trường Cloud chỉ phục vụ trình diễn công khai chế độ <strong>chỉ đọc</strong> (xem phim, cụm rạp, suất chiếu, sơ đồ ghế, ước tính giá, Swagger UI). Các chức năng ghi dữ liệu (đăng ký, đăng nhập, giữ ghế, đặt vé, thanh toán, hoàn tiền, SMTP email, tách độc lập Payment/Notification trên cloud) <strong>chưa triển khai trên gói miễn phí</strong> và được trình diễn đầy đủ trên Docker Compose local cùng cùng mã nguồn. Ngoài ra, gói miễn phí có thể ngủ khi rỗi (cold start) và DB Render Free có thời hạn hết hạn.
+  </div>
+</section>
