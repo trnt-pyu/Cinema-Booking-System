@@ -1,0 +1,52 @@
+name: D10 local recording smoke
+"on":
+  pull_request:
+    branches: [main]
+    paths:
+      - 'deploy/demo/**'
+      - 'docker-compose.yml'
+      - 'docker-compose.override.yml'
+      - 'backend/Dockerfile'
+      - 'backend/scripts/b12-provision-demo-accounts.mjs'
+      - '.github/workflows/d10-recording.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/demo/**'
+      - 'docker-compose.yml'
+      - 'docker-compose.override.yml'
+      - 'backend/Dockerfile'
+      - 'backend/scripts/b12-provision-demo-accounts.mjs'
+      - '.github/workflows/d10-recording.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: d10-recording-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  recording:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.22.0'
+      - name: Start and verify local recording project
+        run: |
+          node --check deploy/demo/recording.mjs
+          node deploy/demo/recording.mjs start
+          node deploy/demo/recording.mjs status
+      - name: Restart preserving local volumes and passwords
+        run: |
+          node deploy/demo/recording.mjs stop
+          node deploy/demo/recording.mjs start
+      - name: Stop recording project (preserve volumes until runner disposal)
+        if: always()
+        run: |
+          if test -f "$HOME/.cinema-d10-recording/compose.env"; then
+            node deploy/demo/recording.mjs stop
+          fi

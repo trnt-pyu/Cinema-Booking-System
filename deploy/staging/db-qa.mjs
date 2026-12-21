@@ -15,11 +15,12 @@ assert.equal(url.pathname, '/cinema_staging');
 assert.equal(url.username, 'cinema_staging');
 assert.ok(['before', 'after-web', 'after-db'].includes(phase));
 const { db } = await import('./src/config/db.js');
-const tables = ['cinemas', 'rooms', 'movies', 'showtimes', 'seats', 'bookings', 'payments', 'knex_migrations'];
+const tables = ['cinemas', 'rooms', 'movies', 'showtimes', 'seats', 'bookings', 'payments', 'products', 'prices', 'showtime_seats', 'knex_migrations'];
 const pass = message => console.log(`PASS ${message}`);
 async function snapshot() {
   const data = {};
   for (const table of tables) data[table] = await db(table).select('*').orderBy('id');
+  data.catalog_installations = await db('catalog_installations').select('*').orderBy('version');
   return createHash('sha256').update(JSON.stringify(data)).digest('hex');
 }
 async function expectPgError(action, code) {
@@ -65,6 +66,11 @@ try {
     assert.deepEqual(await db('knex_migrations').select('name').orderBy('name'), history);
     pass(`migration idempotency; ${history.length} unique applied migrations, no pending migrations`);
     await migrationFailureTest();
+    assert.equal(cfg.catalogUpgrade, 'apply');
+    const beforeApplyRerun = await snapshot();
+    await seedCatalog(db, cfg);
+    assert.equal(await snapshot(), beforeApplyRerun);
+    pass('catalog apply-mode rerun is idempotent across catalog, installation, and transaction tables');
 
     const showtime = await db('showtimes').where({ id: 'dddddddd-dddd-4ddd-dddd-dddddddddddd' }).first();
     assert.ok(showtime, 'Expected controlled catalog seed showtime');

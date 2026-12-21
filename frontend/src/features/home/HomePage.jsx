@@ -40,10 +40,10 @@ export function HomePage() {
             <Film aria-hidden="true" className="size-4" /> CineNova
           </p>
           <h1 className="mt-3 text-3xl font-black leading-tight tracking-tight sm:text-4xl lg:text-5xl">
-            Đặt Vé Xem Phim
+            {import.meta.env.MODE === 'cloud-preview' ? 'Khám phá phim chiếu rạp' : 'Đặt Vé Xem Phim'}
           </h1>
           <p className="mt-3 max-w-md text-sm leading-6 text-slate-300 sm:text-base">
-            Chọn suất chiếu, chọn ghế và nhận vé điện tử. Thanh toán mô phỏng, không thu tiền thật.
+            {import.meta.env.MODE === 'cloud-preview' ? 'Xem suất chiếu và thử chọn ghế. Đặt vé và thanh toán chỉ trình diễn trên Docker local.' : 'Chọn suất chiếu, chọn ghế và nhận vé điện tử. Thanh toán mô phỏng, không thu tiền thật.'}
           </p>
           <div className="mt-6 max-w-lg">
             <MovieSearchBar placeholder="Tên phim, diễn viên, thể loại…" />

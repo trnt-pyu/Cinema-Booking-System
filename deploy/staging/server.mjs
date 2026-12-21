@@ -22,7 +22,7 @@ async function main() {
     const applied = await migrateDatabase(db, cfg.migrationMode);
     console.log(`D08: database connected; migrations checked (${cfg.migrationMode}; applied=${applied})`);
     if (cfg.seed) {
-      await seedCatalog(db);
+      await seedCatalog(db, cfg);
       console.log('D08: demo seed completed');
     }
     const { createApp } = await import('../src/app.js');

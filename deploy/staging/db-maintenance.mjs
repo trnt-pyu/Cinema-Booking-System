@@ -23,8 +23,20 @@ export async function migrateDatabase(db, mode) {
   return 0;
 }
 
-export async function seedCatalog(db) {
-  await runCatalogSeeds(db);
+export async function seedCatalog(db, cfg = null, env = process.env) {
+  if (cfg?.catalogUpgrade !== 'apply') return runCatalogSeeds(db);
+  const { validateMaintenanceCliGuard, hasModernInstallation, lockCatalogMaintenance, loadModernCatalog } = require('../db/b12-dataset.cjs');
+  const { expectedDbName } = validateMaintenanceCliGuard(env, { apply: true, confirm: true, operation: 'modern catalogue upgrade' });
+  if (expectedDbName !== cfg.databaseName || expectedDbName !== 'cinema_staging') throw new Error('Unexpected upgrade database');
+  const { runModernUpgrade } = await import('../scripts/s08-modern-upgrade.mjs');
+  await db.transaction(async trx => {
+    await lockCatalogMaintenance(trx);
+    if (!await hasModernInstallation(trx)) {
+      const result = await runModernUpgrade(trx, await loadModernCatalog(), { apply: true, confirm: true, expectedDbName });
+      if (result.blocked) throw Object.assign(new Error('Catalog conflict: operator action required'), { code: 'D08_CATALOG_CONFLICT' });
+    }
+    await runCatalogSeeds(trx);
+  });
 }
 
 // Explicit one-off migration command; never seeds or rolls back automatically.

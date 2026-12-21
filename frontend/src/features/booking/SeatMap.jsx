@@ -303,7 +303,7 @@ export function SelectedSeatsSummary({ seats, selectedSeatIds = [] }) {
             {formatVnd(total)}
           </output>
         </div>
-        <p className="text-xs leading-5 text-slate-500">Tạm tính theo giá ghế hiện tại. Giá cuối cùng được xác nhận ở bước đặt vé.</p>
+        <p className="text-xs leading-5 text-slate-500">{import.meta.env.MODE === 'cloud-preview' ? 'Giá tham khảo theo ghế hiện tại; không giữ ghế hoặc tạo đơn trên Cloud Preview.' : 'Tạm tính theo giá ghế hiện tại. Giá cuối cùng được xác nhận ở bước đặt vé.'}</p>
       </CardContent>
     </Card>
   );

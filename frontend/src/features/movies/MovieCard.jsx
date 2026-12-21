@@ -87,7 +87,7 @@ export function MovieCard({ movie }) {
               to={`/movies/${movie.id}#showtimes`}
               className="flex-1 text-center py-2.5 px-1 rounded-lg bg-blue-700 text-white text-xs font-semibold hover:bg-blue-800 shadow-xs transition"
             >
-              Đặt Vé
+              {import.meta.env.MODE === 'cloud-preview' ? 'Xem lịch chiếu' : 'Đặt Vé'}
             </Link>
           ) : extractYouTubeEmbedUrl(movie.trailerUrl) && !isDemoShowcaseVideo(movie.trailerUrl) && (
             <Link

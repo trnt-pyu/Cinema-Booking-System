@@ -35,6 +35,15 @@ const AdminBookingsPage = lazyNamed(() => import('../features/admin/AdminBooking
 const CheckinPage = lazyNamed(() => import('../features/checkin/CheckinPage.jsx'), 'CheckinPage');
 function withSuspense(element) { return <Suspense fallback={<LoadingState message="Đang tải trang..." />}>{element}</Suspense>; }
 
+function previewGuard(element) {
+  if (import.meta.env.MODE !== 'cloud-preview') return element;
+  return <section className="mx-auto max-w-2xl space-y-4 rounded-xl border border-slate-200 bg-white p-8 text-slate-900">
+    <h1 className="text-2xl font-bold">Chức năng chỉ có trong demo Docker</h1>
+    <p>Cloud Preview chỉ hỗ trợ xem danh mục và sơ đồ ghế. Đăng nhập, đặt vé, thanh toán, tra cứu vé và quản trị được trình diễn trên Docker local.</p>
+    <Link to="/movies" className="font-semibold text-blue-700 underline">Xem danh sách phim</Link>
+  </section>;
+}
+
 export const createAppRoutes = (queryClient) => [
   {
     element: <PublicLayout />,
@@ -49,21 +58,21 @@ export const createAppRoutes = (queryClient) => [
           return createCinemaListLoader(queryClient)(args);
         } : undefined,
       },
-      { path: '/login', element: withSuspense(<AuthForm key="login" mode="login" />) },
-      { path: '/register', element: withSuspense(<AuthForm key="register" mode="register" />) },
-      { path: '/forgot-password', element: withSuspense(<ForgotPasswordPage />) },
-      { path: '/reset-password', element: withSuspense(<ResetPasswordPage />) },
-      { path: '/verify-email', element: withSuspense(<AuthForm key="verify" mode="verify" />) },
-      { path: '/profile', element: <ProtectedRoute>{withSuspense(<ProfilePage />)}</ProtectedRoute> },
-      { path: '/account/bookings', element: <ProtectedRoute roles={['customer']}>{withSuspense(<BookingHistoryPage />)}</ProtectedRoute> },
-      { path: '/account/bookings/:referenceCode', element: <ProtectedRoute roles={['customer']}>{withSuspense(<BookingDetailPage />)}</ProtectedRoute> },
+      { path: '/login', element: previewGuard(withSuspense(<AuthForm key="login" mode="login" />)) },
+      { path: '/register', element: previewGuard(withSuspense(<AuthForm key="register" mode="register" />)) },
+      { path: '/forgot-password', element: previewGuard(withSuspense(<ForgotPasswordPage />)) },
+      { path: '/reset-password', element: previewGuard(withSuspense(<ResetPasswordPage />)) },
+      { path: '/verify-email', element: previewGuard(withSuspense(<AuthForm key="verify" mode="verify" />)) },
+      { path: '/profile', element: previewGuard(<ProtectedRoute>{withSuspense(<ProfilePage />)}</ProtectedRoute>) },
+      { path: '/account/bookings', element: previewGuard(<ProtectedRoute roles={['customer']}>{withSuspense(<BookingHistoryPage />)}</ProtectedRoute>) },
+      { path: '/account/bookings/:referenceCode', element: previewGuard(<ProtectedRoute roles={['customer']}>{withSuspense(<BookingDetailPage />)}</ProtectedRoute>) },
       { path: '/movies', element: withSuspense(<MovieListPage />) },
       { path: '/movies/:id', element: withSuspense(<MovieDetailPage />) },
       { path: '/booking/demo', element: import.meta.env.MODE === 'test' ? withSuspense(<SeatMapPreview />) : <Navigate replace to="/movies" /> },
-      { path: '/booking/checkout', element: withSuspense(<BookingCheckoutRoute />) },
+      { path: '/booking/checkout', element: previewGuard(withSuspense(<BookingCheckoutRoute />)) },
       { path: '/booking/showtimes/:showtimeId/seats', element: withSuspense(<ShowtimeSeatMapPage />) },
-      { path: '/tickets', element: withSuspense(<TicketLookupPage />) },
-      { path: '/tickets/detail', element: withSuspense(<TicketDetailPage />) },
+      { path: '/tickets', element: previewGuard(withSuspense(<TicketLookupPage />)) },
+      { path: '/tickets/detail', element: previewGuard(withSuspense(<TicketDetailPage />)) },
       { path: '/ui-showcase', element: import.meta.env.MODE === 'test' ? withSuspense(<UiShowcase />) : <Navigate replace to="/" /> },
       {
         path: '*',
@@ -81,7 +90,7 @@ export const createAppRoutes = (queryClient) => [
   },
   {
     path: '/admin',
-    element: <ProtectedRoute roles={['admin', 'manager', 'staff']}>{withSuspense(<DashboardLayoutLazy />)}</ProtectedRoute>,
+    element: previewGuard(<ProtectedRoute roles={['admin', 'manager', 'staff']}>{withSuspense(<DashboardLayoutLazy />)}</ProtectedRoute>),
     children: [
       { index: true, element: withSuspense(<DashboardPage />) },
       { path: 'cinemas', element: <ProtectedRoute roles={['admin']}>{withSuspense(<AdminCinemasPage />)}</ProtectedRoute> },
