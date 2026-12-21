@@ -1,0 +1,108 @@
+\chapter{Triển khai và Quy trình Phát triển}
+
+\section{Môi trường Docker Compose}
+Hệ thống tích hợp cục bộ được đóng gói bằng Docker Compose (\code{docker compose up --build -d --wait}), khởi chạy đồng bộ toàn bộ frontend, 3 dịch vụ Express, 2 cụm PostgreSQL 17, bước \code{migrator} chạy một lần và \code{Mailpit} SMTP sandbox. Toàn bộ mật khẩu/khóa runtime được quản lý qua biến môi trường cục bộ, không lưu trong Git.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  ct/.style={rectangle,rounded corners=2.5pt,draw=cnNavy,fill=cnTint,minimum width=2.6cm,minimum height=0.95cm,align=center,font=\scriptsize},
+  arr/.style={-{Stealth[length=4pt]},color=cnSlate,line width=0.65pt}
+]
+  \draw[rounded corners=5pt,dashed,color=cnSlate] (0.0,-0.25) rectangle (15.1,4.25);
+  \node[font=\tiny\bfseries\color{cnSlate},right] at (0.2,3.95) {Docker Compose Internal Network};
+
+  \node[ct,fill=white] (fe) at (1.8,2.05) {\textbf{frontend}\\Vite SPA\\:5173};
+  \node[ct,draw=cnAccent] (core) at (5.3,2.05) {\textbf{core-service}\\REST + SSR\\:3000 (\code{/ready})};
+  \node[ct,draw=cnTeal] (pay) at (9.0,3.25) {\textbf{payment-service}\\Simulator\\:3001 (\code{/ready})};
+  \node[ct,draw=cnAmber] (notif) at (9.0,0.75) {\textbf{notification-service}\\QR + Email\\:3002 (\code{/ready})};
+  \node[ct] (cdb) at (13.0,2.0) {\textbf{postgres-core}\\PG 17\\(\code{core\_app})};
+  \node[ct] (pdb) at (13.0,3.35) {\textbf{postgres-payment}\\PG 17\\(\code{pay\_app})};
+  \node[ct,fill=white] (mp) at (13.0,0.6) {\textbf{Mailpit}\\SMTP :1025\\UI :8025};
+
+  \draw[arr] (fe) -- (core);
+  \draw[arr] (core) -- (pay);
+  \draw[arr] (core) -- (notif);
+  \draw[arr] (core) -- (cdb);
+  \draw[arr] (pay) -- (pdb);
+  \draw[arr] (notif) -- (mp);
+\end{tikzpicture}
+\caption{Sơ đồ triển khai các container trong môi trường Docker Compose cục bộ}
+\label{fig:docker-deploy}
+\end{figure}
+
+Mỗi dịch vụ cung cấp endpoint kiểm tra sức khỏe và sẵn sàng (\code{/api/v1/health}, \code{/api/v1/ready}); cấu hình biến môi trường được kiểm tra khi khởi động (fail-fast nếu thiếu khóa bắt buộc).
+
+\section{Migration và seed dữ liệu mẫu}
+Quá trình khởi tạo cơ sở dữ liệu gồm \textbf{37 tệp migration} chạy tự động qua container \code{migrator} trước khi các dịch vụ nghiệp vụ nhận traffic. Bộ dữ liệu mẫu chất lượng B-12 (\code{2026.12-b12.1}) được nạp thông qua catalog seed registry có kiểm tra toàn vẹn (bảng~\ref{tab:b12-dataset}). Tài khoản demo theo vai trò được tách biệt hoàn toàn khỏi public catalog seed và không commit mật khẩu vào repository.
+
+\begin{table}[H]
+\centering
+\caption{Quy mô bộ dữ liệu mẫu B-12 (\code{2026.12-b12.1}) trên PostgreSQL 17}
+\label{tab:b12-dataset}
+\small
+\begin{tabular}{@{}L{3.5cm}R{2.4cm}R{2.2cm}R{2.2cm}L{4.8cm}@{}}
+\toprule
+\textbf{Bảng dữ liệu} & \textbf{Bản chất lượng} & \textbf{Legacy (\code{00})} & \textbf{Tổng DB} & \textbf{Ghi chú toàn vẹn}\\
+\midrule
+\code{movies} & 24 & 1 & 25 & 14 \code{now\_showing}, 7 \code{coming\_soon}, 3 \code{ended}\\
+\code{cinemas / rooms} & 4 / 8 & 1 / 1 & 5 / 9 & 4 cụm rạp giả lập, mỗi rạp 2 phòng\\
+\code{seats} & 448 & 6 & 454 & 32 cặp ghế đôi hai chiều\\
+\code{showtimes} & 104 & 1 & 105 & 96 \code{on\_sale}, 4 \code{draft}, 4 \code{completed}\\
+\code{prices / showtime\_seats} & 312 / 5{,}968 & 0 / 0 & 312 / 5{,}968 & Giá nguyên VND cho 3 loại ghế\\
+\code{products} & 6 & 2 & 8 & Combo bắp nước; 0 credential trong seed\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Quy trình phát triển}
+Nhóm tuân thủ quy trình cộng tác trên GitHub: mỗi hạng mục gắn một nhánh tính năng (\code{feat/*}, \code{fix/*}, \code{docs/*}), không đẩy trực tiếp lên \code{main}, mở Pull Request có mô tả thay đổi và bằng chứng kiểm tra, thực hiện review chéo giữa các thành viên (CODEOWNERS) và chỉ hợp nhất khi các kiểm tra tự động đạt kết quả xanh.
+
+\section{Quy trình CI/CD}
+Hình~\ref{fig:cicd} tóm tắt luồng kiểm tra tự động qua GitHub Actions (các action được ghim commit SHA đầy đủ và cập nhật định kỳ bằng Dependabot).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  st/.style={rectangle,rounded corners=2.5pt,draw=cnNavy,fill=cnTint,minimum width=2.4cm,minimum height=0.85cm,align=center,font=\scriptsize},
+  arr/.style={-{Stealth[length=4pt]},color=cnNavy,line width=0.7pt}
+]
+  \node[st,fill=white] (pr) at (1.3,1.2) {\textbf{Feature Branch}\\Push / Pull Request};
+  \node[st] (lint) at (4.4,1.2) {\textbf{Lint \& Unit}\\ESLint, Vitest,\\OpenAPI drift};
+  \node[st] (int) at (7.6,1.2) {\textbf{Integration \& Sec}\\PG 17, Role isolation,\\CodeQL, Compose};
+  \node[st] (e2e) at (10.8,1.2) {\textbf{E2E \& Perf}\\Playwright 5 flows,\\Lighthouse, CDP};
+  \node[st,draw=cnTeal] (dep) at (13.9,1.2) {\textbf{Merge \& Deploy}\\Cloud Preview\\(Vercel + Render)};
+
+  \draw[arr] (pr) -- (lint);
+  \draw[arr] (lint) -- (int);
+  \draw[arr] (int) -- (e2e);
+  \draw[arr] (e2e) -- (dep);
+\end{tikzpicture}
+\caption{Quy trình CI/CD tổng quát của CineNova trên GitHub Actions}
+\label{fig:cicd}
+\end{figure}
+
+\section{Triển khai Cloud Preview và phạm vi môi trường}
+Bảng~\ref{tab:env-versions} trình bày rõ các liên kết triển khai và sự khác biệt về phiên bản mã nguồn dùng trong từng bối cảnh xác minh để đảm bảo tính minh bạch, không nhầm lẫn giữa các commit.
+
+\begin{table}[H]
+\centering
+\caption{Phiên bản mã nguồn và phạm vi giữa các môi trường}
+\label{tab:env-versions}
+\small
+\begin{tabular}{@{}L{3.5cm}L{2.2cm}L{4.8cm}L{4.8cm}@{}}
+\toprule
+\textbf{Bối cảnh / Môi trường} & \textbf{Phiên bản SHA} & \textbf{Liên kết truy cập} & \textbf{Phạm vi hỗ trợ}\\
+\midrule
+Repository chính (Public) & \code{00f2bee} & \url{https://github.com/trnt-pyu/Cinema-Booking-System} & Mã nguồn, kiểm thử, tài liệu và lịch sử PR/commit.\\
+Cloud Preview (Vercel + Render Free) & \code{1af7d19} & \url{https://cinenova-cinema-booking.vercel.app/}\newline \url{https://cinema-booking-staging.onrender.com/docs/} & Chỉ đọc qua HTTPS: xem phim, rạp, suất chiếu, sơ đồ ghế, ước tính giá và Swagger UI.\\
+Docker Local (Demo tích hợp) & \code{00f2bee} & \code{http://localhost:5173} (mặc định) & Đầy đủ 3 service, 2 PG 17, Mailpit và 5 luồng nghiệp vụ.\\
+Bằng chứng kiểm thử E2E / Perf / Coverage & \code{8d57521} / \code{ad3f6d9} / \code{7a2710b} & Thư mục \code{docs/evidence/} và GitHub Actions & Ghi rõ SHA từng lần đo ở Chương~6 và Chương~7.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Giới hạn thực tế của Cloud Preview}
+Do sử dụng gói miễn phí (Vercel Hobby và Render Free), môi trường Cloud Preview \textbf{không} bật đăng ký/đăng nhập, giữ ghế, đặt vé, thanh toán, hoàn tiền, gửi email SMTP hay triển khai cô lập Payment/Notification Service trên cloud. Ngoài ra, dịch vụ miễn phí có thể tạm ngủ khi rỗi (\textit{cold start}) và cơ sở dữ liệu Render Free có giới hạn thời gian lưu trữ.

@@ -8,7 +8,7 @@
 
 | Sản phẩm | Liên kết | Trạng thái |
 | --- | --- | :---: |
-| Báo cáo Đồ án Cuối kỳ (PDF, 22 trang) | [`docs/final-report/CineNova-Final-Report.pdf`](../../final-report/CineNova-Final-Report.pdf) | **Đang review (PR #189)** |
+| Báo cáo Đồ án Cuối kỳ (PDF, LaTeX, 35 trang) | [`docs/final-report/CineNova-Final-Report.pdf`](../../final-report/CineNova-Final-Report.pdf) | **Đang review (PR #189)** |
 | Hướng dẫn tái tạo & kiểm thử PDF | [`docs/final-report/README.md`](../../final-report/README.md) | **Cập nhật theo review** |
 | Project Contribution Report (bản của nhóm) | https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit | **Đã tạo (chờ kiểm tra & sign-off)** |
 | Checklist nộp biểu mẫu Google Form & 5 tiêu chí | [`docs/evidence/S-06/submission-form-checklist.md`](submission-form-checklist.md) | **Cập nhật theo tình trạng thực tế** |
@@ -42,7 +42,7 @@
 
 | Acceptance Criterion | Owner | Trạng thái | Bằng chứng / Gate còn mở |
 | --- | --- | :---: | --- |
-| Báo cáo PDF đầy đủ | Role B & nhóm | **IN REVIEW (PR #189)** | `CineNova-Final-Report.pdf` (22 trang, 3.15 MB, SHA-256 `cf551e83…185`, `verify-report.mjs` 6/6 PASS) |
+| Báo cáo PDF đầy đủ | Role B & nhóm | **IN REVIEW (PR #189)** | `CineNova-Final-Report.pdf` (XeLaTeX, 35 trang, 2.78 MB, SHA-256 `3c62396d…30a1`, `verify-report.mjs` 6/6 PASS) |
 | Video demo ≤15 phút | Role D & nhóm | **OPEN** | Cần hoàn tất video từng thành viên (có webcam) và ghép YouTube playlist |
 | Repository & link triển khai | Role D & nhóm | **DONE (Public)** | Repo `PUBLIC` đã gắn link trong báo cáo + Cloud Preview/Swagger HTTPS |
 | Docker Compose & DB nghiệm thu | Role D, B | **CI VERIFIED** | Stack 3 service, dataset B-12 `2026.12-b12.1`, D-13/E2E CI xanh |

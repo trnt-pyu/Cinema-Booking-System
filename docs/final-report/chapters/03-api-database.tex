@@ -1,0 +1,195 @@
+\chapter{Thiết kế API và Cơ sở Dữ liệu}
+
+\section{Quy ước thiết kế REST API}
+Toàn bộ API công khai sử dụng tiền tố \code{/api/v1}, định dạng JSON thống nhất và tách biệt hoàn toàn với các endpoint nội bộ \code{/internal/v1}:
+\begin{itemize}
+  \item \textbf{Phương thức HTTP:} \code{GET} (đọc), \code{POST} (tạo/hành động), \code{PATCH}/\code{PUT} (cập nhật), \code{DELETE} (xóa/giải phóng giữ ghế).
+  \item \textbf{Phong bì phản hồi:} Thành công trả \code{\{ data, pagination? \}}; lỗi trả \code{\{ error: \{ code, message, details?, requestId \} \}} kèm mã HTTP chuẩn (\code{400}, \code{401}, \code{403}, \code{404}, \code{409}, \code{413}, \code{415}, \code{422}, \code{429}, \code{503}).
+  \item \textbf{Phân trang và bảo vệ tài nguyên:} Tham số \code{page}/\code{limit} với trần \code{limit $\le$ 100}, giới hạn kích thước JSON body, \code{statement\_timeout = 10s} và giới hạn tốc độ theo IP/tài khoản (\code{Retry-After}, \code{no-store}). Nén \code{gzip} chỉ áp dụng cho GET danh mục công khai ẩn danh.
+  \item \textbf{Tính lũy đẳng:} Các lệnh tạo giữ chỗ, thanh toán, hoàn tiền và callback bắt buộc truyền/đối soát \code{Idempotency-Key} (UUID).
+\end{itemize}
+
+\section{Đặc tả OpenAPI 3.1}
+Đặc tả OpenAPI 3.1 (\code{docs/openapi.yaml}) được sinh tự động từ shared Zod schemas thông qua \code{zod-to-openapi}, kiểm tra bằng \code{Redocly CLI} và đối chiếu drift trực tiếp với các route đang mount trên cả 3 Express app (\code{backend/scripts/d13-route-inventory.mjs}). Kết quả kiểm kê thực tế ghi nhận \textbf{77 mounted REST operations} (0 missing, 0 stale), \textbf{1 tuyến SSR} (\code{GET /share/movies/:id}), \textbf{43 runtime schemas} và \textbf{40 JSON body bindings}.
+
+\begin{lstlisting}[caption={Trích đoạn OpenAPI 3.1 tiêu biểu cho sơ đồ ghế và tạo booking}]
+paths:
+  /api/v1/showtimes/{id}/seats:
+    get:
+      summary: Lay so do ghe va gia theo suat chieu (available / held / sold)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Danh sach ghe, cap ghe doi va gia VND theo seatType }
+        "400": { description: VALIDATION_ERROR (UUID khong hop le) }
+        "404": { description: RESOURCE_NOT_FOUND }
+  /api/v1/bookings:
+    post:
+      summary: Giu ghe nguyen tu 10 phut va tao booking pending
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              required: [showtimeId, seatIds]
+              properties:
+                showtimeId: { type: string, format: uuid }
+                seatIds:    { type: array, items: { type: string, format: uuid }, minItems: 1 }
+                items:      { type: array, description: "Combo bap nuoc tuy chon" }
+                guestEmail: { type: string, format: email }
+      responses:
+        "201": { description: Booking pending, holdExpiresAt va guestCheckoutToken }
+        "409": { description: SEAT_UNAVAILABLE | COUPLE_SEAT_INCOMPLETE | IDEMPOTENCY_CONFLICT }
+\end{lstlisting}
+
+\section{Thiết kế cơ sở dữ liệu}
+Cơ sở dữ liệu sử dụng \textbf{PostgreSQL 17} với \textbf{37 tệp migration} (\code{backend/db/migrations/}). Để tuân thủ nguyên tắc sở hữu dữ liệu trong SOA, các bảng được tách ranh giới rõ ràng: \code{core-service} sở hữu toàn bộ bảng tài khoản, rạp, phim, suất chiếu, đặt vé và vé; \code{payment-service} quản lý riêng giao dịch thanh toán, outbox và hoàn tiền; \code{notification-service} quản lý biên nhận gửi thông báo. Không tạo ràng buộc khóa ngoại xuyên cơ sở dữ liệu giữa các dịch vụ.
+
+\section{Entity Relationship Diagram (ERD)}
+Áp dụng ký pháp \textbf{Crow's Foot} với đầy đủ thuộc tính chính, khóa chính (\code{PK}), khóa ngoại (\code{FK}), ràng buộc duy nhất (\code{UQ}) và bản số (\code{1}, \code{0..N}). Để đảm bảo độ rõ nét khi in A4, ERD được chia làm hai sơ đồ: phân hệ tài khoản/rạp/phim/suất chiếu (Hình~\ref{fig:erd-core-catalog}) và phân hệ đặt vé/vé điện tử cùng liên kết logic tới dịch vụ thanh toán/thông báo (Hình~\ref{fig:erd-booking}).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  ent/.style={rectangle,draw=cnNavy,fill=white,line width=0.7pt,inner sep=0pt,font=\tiny},
+  fk/.style={color=cnNavy,line width=0.7pt}
+]
+  % Helper macro for entity table
+  \newcommand{\entity}[4]{% x, y, title, body
+    \node[ent] (#1) at (#2) {%
+      \setlength{\tabcolsep}{3.5pt}%
+      \begin{tabular}{@{}l@{}}
+        \rowcolor{cnNavy}\multicolumn{1}{c}{\color{white}\textbf{#3}}\\[-1pt]
+        #4
+      \end{tabular}%
+    };
+  }
+
+  \entity{users}{2.0,5.2}{users}{PK \code{id} (uuid)\\ UQ \code{email}\\ \code{password\_hash}\\ \code{role}, \code{email\_verified}}
+  \entity{rsess}{2.0,2.5}{refresh\_sessions}{PK \code{id} (uuid)\\ FK \code{user\_id}\\ UQ \code{token\_hash}\\ \code{expires\_at}, \code{revoked\_at}}
+  \entity{staff}{6.0,5.2}{staff\_assignments}{PK \code{id} (uuid)\\ FK \code{user\_id, role}\\ FK \code{cinema\_id}\\ UQ \code{(user\_id, cinema\_id)}}
+
+  \entity{cinemas}{10.2,5.2}{cinemas}{PK \code{id} (uuid)\\ \code{name}\\ \code{address}}
+  \entity{rooms}{14.0,5.2}{rooms}{PK \code{id} (uuid)\\ FK \code{cinema\_id}\\ \code{name}\\ UQ \code{(cinema\_id, name)}}
+  \entity{seats}{14.0,2.3}{seats}{PK \code{id} (uuid)\\ FK \code{room\_id}\\ \code{row\_label}, \code{seat\_number}\\ \code{seat\_type}, \code{couple\_pair\_id}}
+
+  \entity{movies}{6.0,1.2}{movies}{PK \code{id} (uuid)\\ \code{title}, \code{status}\\ \code{duration\_minutes}\\ \code{release\_date}, \code{format}}
+  \entity{showtimes}{10.2,2.3}{showtimes}{PK \code{id} (uuid)\\ FK \code{movie\_id}, FK \code{room\_id}\\ \code{starts\_at}, \code{ends\_at}\\ \code{cleaning\_buffer\_minutes}}
+  \entity{prices}{10.2,0.15}{prices}{PK \code{id} (uuid)\\ FK \code{showtime\_id}\\ \code{seat\_type}, \code{amount\_vnd}\\ UQ \code{(showtime\_id, seat\_type)}}
+
+  % Relations with simple Crow's foot markers (1 -- 0..N)
+  \draw[fk] (users.south) -- node[right,font=\tiny]{1 : N} (rsess.north);
+  \draw[fk] (users.east) -- node[above,font=\tiny]{1 : N} (staff.west);
+  \draw[fk] (cinemas.west) -- node[above,font=\tiny]{1 : N} (staff.east);
+  \draw[fk] (cinemas.east) -- node[above,font=\tiny]{1 : N} (rooms.west);
+  \draw[fk] (rooms.south) -- node[right,font=\tiny]{1 : N} (seats.north);
+  \draw[fk] (rooms.south west) -- node[above,sloped,font=\tiny]{1 : N} (showtimes.north east);
+  \draw[fk] (movies.east) -- node[above,sloped,font=\tiny]{1 : N} (showtimes.south west);
+  \draw[fk] (showtimes.south) -- node[right,font=\tiny]{1 : N} (prices.north);
+\end{tikzpicture}
+\caption{ERD (Crow's Foot) --- Phân hệ Xác thực, Rạp chiếu, Phòng, Ghế, Phim và Suất chiếu (Core DB)}
+\label{fig:erd-core-catalog}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  ent/.style={rectangle,draw=cnNavy,fill=white,line width=0.7pt,inner sep=0pt,font=\tiny},
+  fk/.style={color=cnNavy,line width=0.7pt},
+  logi/.style={dashed,color=cnTeal,line width=0.75pt}
+]
+  \newcommand{\entity}[4]{%
+    \node[ent] (#1) at (#2) {%
+      \setlength{\tabcolsep}{3.5pt}%
+      \begin{tabular}{@{}l@{}}
+        \rowcolor{cnNavy}\multicolumn{1}{c}{\color{white}\textbf{#3}}\\[-1pt]
+        #4
+      \end{tabular}%
+    };
+  }
+
+  % Core DB frame
+  \draw[rounded corners=4pt,dashed,color=cnSlate] (-0.1,-0.9) rectangle (10.5,5.3);
+  \node[font=\tiny\bfseries\color{cnSlate},right] at (0.05,5.05) {CORE-SERVICE DB (khóa ngoại vật lý)};
+
+  \entity{stseats}{2.1,3.6}{showtime\_seats}{PK \code{id} (uuid)\\ FK \code{showtime\_id, seat\_id}\\ \code{status}, \code{hold\_expires\_at}\\ UQ \code{(showtime\_id, seat\_id)}}
+  \entity{bookings}{6.2,3.6}{bookings}{PK \code{id} (uuid)\\ FK \code{user\_id} (null), \code{showtime\_id}\\ UQ \code{reference\_code}\\ \code{status}, \code{total\_amount\_vnd}}
+  \entity{bseats}{2.1,1.35}{booking\_seats}{PK \code{id} (uuid)\\ FK \code{booking\_id}\\ FK \code{showtime\_seat\_id}\\ \code{unit\_price\_vnd}}
+  \entity{bitems}{6.0,1.35}{booking\_items}{PK \code{id} (uuid)\\ FK \code{booking\_id}, \code{product\_id}\\ \code{quantity}, \code{unit\_price\_vnd}}
+  \entity{products}{9.1,1.35}{products}{PK \code{id} (uuid)\\ \code{name}\\ \code{price\_vnd}}
+  \entity{tickets}{2.1,-0.3}{tickets}{PK \code{id} (uuid)\\ FK \code{booking\_id}, UQ \code{booking\_seat\_id}\\ UQ \code{qr\_token\_hash}, \code{status}}
+  \entity{checkins}{6.5,-0.3}{ticket\_checkins}{PK \code{id} (uuid)\\ FK \code{ticket\_id}, \code{staff\_user\_id}\\ \code{result}, \code{created\_at}}
+
+  % External service boundaries
+  \draw[rounded corners=4pt,dashed,color=cnTeal] (10.9,2.1) rectangle (15.4,5.3);
+  \node[font=\tiny\bfseries\color{cnTeal},right] at (11.05,5.05) {PAYMENT-SERVICE DB};
+  \entity{payments}{13.15,3.7}{payments}{PK \code{id} (uuid)\\ \code{booking\_id} (logic ref)\\ \code{amount\_vnd}, \code{status}\\ UQ \code{provider\_reference}}
+
+  \draw[rounded corners=4pt,dashed,color=cnAmber] (10.9,-0.9) rectangle (15.4,1.8);
+  \node[font=\tiny\bfseries\color{cnAmber},right] at (11.05,1.55) {NOTIFICATION-SERVICE};
+  \entity{nrec}{13.15,0.45}{notification\_receipts}{PK \code{event\_id}\\ \code{kind}, \code{status}\\ \code{sent\_at}}
+
+  % Physical FKs
+  \draw[fk] (bookings.south west) -- node[above,sloped,font=\tiny]{1:N} (bseats.north east);
+  \draw[fk] (stseats.south) -- node[right,font=\tiny]{1:N} (bseats.north);
+  \draw[fk] (bookings.south) -- node[right,font=\tiny]{1:N} (bitems.north);
+  \draw[fk] (products.west) -- node[above,font=\tiny]{1:N} (bitems.east);
+  \draw[fk] (bseats.south) -- node[right,font=\tiny]{1:1} (tickets.north);
+  \draw[fk] (tickets.east) -- node[above,font=\tiny]{1:N} (checkins.west);
+
+  % Logical cross-service links
+  \draw[logi] (bookings.east) -- node[above,font=\tiny]{logic ref} (payments.west);
+  \draw[logi] (tickets.south) .. controls (8.5,-1.05) and (11.5,-1.05) .. node[below,font=\tiny]{REST/Ed25519 (không có FK DB)} (nrec.south);
+\end{tikzpicture}
+\caption{ERD (Crow's Foot) --- Phân hệ Đặt vé, Vé điện tử và liên kết logic xuyên dịch vụ}
+\label{fig:erd-booking}
+\end{figure}
+
+\section{Mô tả các bảng dữ liệu chính}
+{\renewcommand{\arraystretch}{1.05}
+\begin{table}[H]
+\centering
+\caption{Mô tả các bảng dữ liệu cốt lõi và ràng buộc toàn vẹn chính}
+\label{tab:db-tables}
+\scriptsize
+\begin{tabular}{@{}L{2.8cm}L{3.5cm}L{4.2cm}L{4.8cm}@{}}
+\toprule
+\textbf{Tên bảng} & \textbf{Mục đích} & \textbf{Thuộc tính quan trọng} & \textbf{Ràng buộc và quan hệ}\\
+\midrule
+\code{users} & Lưu tài khoản người dùng & \code{id}, \code{email}, \code{password\_hash}, \code{role}, \code{email\_verified} & PK \code{id}; UQ \code{email}; CHECK \code{role}; UQ \code{(id, role)}\\
+\code{refresh\_sessions} & Quản lý phiên refresh & \code{id}, \code{user\_id}, \code{token\_hash}, \code{revoked\_at} & FK \code{user\_id} (CASCADE); UQ \code{token\_hash}; self-FK rotation\\
+\code{staff\_assignments} & Gán phạm vi rạp Staff/Manager & \code{id}, \code{user\_id}, \code{cinema\_id}, \code{role} & UQ \code{(user\_id, cinema\_id)}; FK kép \code{(user\_id, role)} tới \code{users}\\
+\code{cinemas / rooms / seats} & Hạ tầng rạp, phòng, ghế & \code{cinema\_id}, \code{room\_id}, \code{row\_label}, \code{seat\_type}, \code{couple\_pair\_id} & UQ \code{(cinema\_id, name)}; UQ \code{(room\_id, row\_label, seat\_number)}\\
+\code{movies / showtimes / prices} & Danh mục phim, lịch, giá & \code{duration\_minutes}, \code{starts\_at}, \code{ends\_at}, \code{amount\_vnd} & FK \code{movie\_id}, \code{room\_id}; UQ \code{(showtime\_id, seat\_type)}\\
+\code{showtime\_seats} & Trạng thái ghế theo suất & \code{showtime\_id}, \code{seat\_id}, \code{status}, \code{hold\_expires\_at} & UQ \code{(showtime\_id, seat\_id)}; index \code{(showtime\_id, status, hold\_expires\_at)}\\
+\code{bookings / booking\_seats} & Đơn đặt vé và ghế mua & \code{reference\_code}, \code{user\_id}, \code{status}, \code{total\_amount\_vnd} & UQ \code{reference\_code}; UQ \code{hold\_idempotency\_key}\\
+\code{tickets / ticket\_checkins} & Vé điện tử QR và lịch sử soát vé & \code{qr\_token\_hash}, \code{manual\_code\_hash}, \code{status}, \code{result} & UQ \code{booking\_seat\_id}; UQ \code{qr\_token\_hash}\\
+\code{payments} & Giao dịch thanh toán giả lập & \code{booking\_id}, \code{amount\_vnd}, \code{status}, \code{provider\_reference} & UQ \code{provider\_reference}; sở hữu bởi \code{payment-service}\\
+\bottomrule
+\end{tabular}
+\end{table}}
+
+\section{Ràng buộc toàn vẹn dữ liệu}
+\begin{itemize}
+  \item \textbf{Khóa ghế nguyên tử (Atomic Seat Hold):} Khi tạo đơn, server mở PostgreSQL transaction và khóa dòng \code{SELECT ... FOR UPDATE} trên \code{showtime\_seats}, chỉ giữ các ghế có trạng thái \code{available} (hoặc đã hết hạn \code{hold\_expires\_at}), thiết lập hạn giữ 10 phút.
+  \item \textbf{Cặp ghế đôi (Couple Seats):} Khi một ghế thuộc cặp \code{couple\_pair\_id} được chọn, server bắt buộc cả hai ghế trong cặp phải xuất hiện đồng thời và đều khả dụng; trả HTTP \code{409} nếu chọn lẻ.
+  \item \textbf{Chống trùng lịch chiếu cùng phòng:} Thời gian chiếm phòng bằng \code{duration\_minutes + cleaning\_buffer\_minutes} (mặc định 15 phút); kiểm tra xung đột nguyên tử khi tạo/cập nhật suất chiếu.
+  \item \textbf{Không lưu token/mã vé nhạy cảm dạng rõ:} Mọi mã OTP xác thực, refresh token, QR token và mã thủ công đều lưu dạng băm (hash) kèm ràng buộc \code{UNIQUE}.
+\end{itemize}
+
+\section{Chỉ mục và xử lý đồng thời}
+\small
+Cơ sở dữ liệu duy trì \textbf{26 chỉ mục đặt tên} (kiểm kê từ \code{pg\_indexes}) nhằm tối ưu các truy vấn lọc, sắp xếp và khóa dòng:
+\begin{itemize}
+  \item \code{movies\_status\_created\_at\_idx}: hỗ trợ phân trang danh sách phim theo trạng thái phát hành.
+  \item \code{showtimes\_status\_starts\_at\_idx} và \code{showtimes\_movie\_status\_starts\_at\_idx}: tối ưu tra cứu suất chiếu \code{on\_sale} theo phim và khung thời gian.
+  \item \code{showtimes\_room\_id\_starts\_at\_index}: tăng tốc kiểm tra chồng lịch trong cùng phòng chiếu.
+  \item \code{showtime\_seats\_showtime\_id\_seat\_id\_unique} và \newline \code{showtime\_seats\_showtime\_id\_status\_hold\_expires\_at\_index}: đảm bảo khóa dòng nhanh theo suất chiếu và giải phóng ghế hết hạn giữ.
+  \item \code{bookings\_user\_created\_at\_idx}, \code{bookings\_showtime\_status\_idx}, \newline \code{bookings\_reference\_code\_lower\_idx}: phục vụ lịch sử khách hàng, báo cáo và tra cứu mã đặt chỗ không phân biệt hoa thường.
+\end{itemize}
+\textit{Lưu ý chi phí chỉ mục:} Chỉ mục B-Tree làm tăng nhẹ chi phí ghi (\code{INSERT}/\code{UPDATE}) và dung lượng lưu trữ; với bảng nhỏ trong tập mẫu thử nghiệm, PostgreSQL query planner có thể chọn \textit{Seq Scan} nếu chi phí đọc ít page thấp hơn duyệt chỉ mục.
+\normalsize

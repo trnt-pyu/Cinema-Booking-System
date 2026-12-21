@@ -1,0 +1,134 @@
+% ==================== CineNova Final Report — Preamble ====================
+\usepackage[a4paper,top=22mm,bottom=23mm,left=20mm,right=20mm,headheight=24pt]{geometry}
+\usepackage{fontspec}
+\IfFontExistsTF{Times New Roman}{%
+  \setmainfont{Times New Roman}%
+}{%
+  \setmainfont{TeX Gyre Termes}%
+}
+\IfFontExistsTF{Arial}{%
+  \setsansfont{Arial}[Scale=0.92]%
+}{%
+  \setsansfont{TeX Gyre Heros}[Scale=0.92]%
+}
+\IfFontExistsTF{Consolas}{%
+  \setmonofont{Consolas}[Scale=0.83]%
+}{%
+  \setmonofont{Latin Modern Mono}[Scale=0.88]%
+}
+
+\usepackage[vietnamese]{babel}
+\usepackage{microtype}
+\usepackage{setspace}
+\setstretch{1.15}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+\usepackage{graphicx}
+\graphicspath{{../evidence/}}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=5pt}
+
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=3pt,parsep=1pt}
+
+\usepackage[dvipsnames,table]{xcolor}
+\definecolor{cnNavy}{HTML}{0F172A}
+\definecolor{cnSlate}{HTML}{334155}
+\definecolor{cnMuted}{HTML}{64748B}
+\definecolor{cnLine}{HTML}{CBD5E1}
+\definecolor{cnTint}{HTML}{F8FAFC}
+\definecolor{cnAccent}{HTML}{881337}
+\definecolor{cnTeal}{HTML}{0F766E}
+\definecolor{cnBlue}{HTML}{1D4ED8}
+\definecolor{cnAmber}{HTML}{92400E}
+
+\usepackage{titlesec}
+\titleformat{\chapter}[hang]
+  {\normalfont\Large\bfseries\color{cnNavy}}
+  {Chương \thechapter.\quad}{0pt}{}[\vspace{2pt}\titlerule]
+\titlespacing*{\chapter}{0pt}{-6pt}{12pt}
+
+\titleformat{\section}
+  {\normalfont\large\bfseries\color{cnNavy}}
+  {\thesection.\quad}{0pt}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+
+\titleformat{\subsection}
+  {\normalfont\normalsize\bfseries\color{cnSlate}}
+  {\thesubsection.\quad}{0pt}{}
+\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{cnMuted}CineNova --- Báo cáo Đồ án Cuối kỳ}
+\fancyhead[R]{\small\color{cnMuted}Phát triển Ứng dụng Web (HCMUS)}
+\fancyfoot[L]{\small\color{cnMuted}Hệ thống Đặt vé Xem phim Trực tuyến}
+\fancyfoot[R]{\small\color{cnSlate}Trang \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{cnLine}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{cnLine}\leaders\hrule height \footrulewidth\hfill}}
+
+\fancypagestyle{plain}{%
+  \fancyhf{}
+  \fancyfoot[L]{\small\color{cnMuted}Hệ thống Đặt vé Xem phim Trực tuyến}
+  \fancyfoot[R]{\small\color{cnSlate}Trang \thepage}
+  \renewcommand{\headrulewidth}{0pt}
+  \renewcommand{\footrulewidth}{0.4pt}
+}
+
+\usepackage{listings}
+\lstdefinestyle{cnCode}{
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{cnTint},
+  frame=single,
+  rulecolor=\color{cnLine},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  aboveskip=5pt,
+  belowskip=5pt,
+}
+\lstset{style=cnCode}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc,backgrounds}
+
+\usepackage{tocloft}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\setlength{\cftbeforechapskip}{4pt}
+
+\usepackage[colorlinks=true,linkcolor=cnNavy,urlcolor=cnBlue,citecolor=cnTeal,bookmarks=true,bookmarksnumbered=true]{hyperref}
+\hypersetup{
+  pdftitle={CineNova - Báo cáo Đồ án Cuối kỳ},
+  pdfauthor={Phan Đan Thần, Ngô Trung Nghĩa, Trần Thị Ngọc Trâm},
+  pdfsubject={Phát triển Ứng dụng Web - HCMUS}
+}
+
+% Compact helpers (standard LaTeX escapes so Overleaf & Tectonic render identically without stray backslashes)
+\newcommand{\code}[1]{\texttt{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcommand{\screenshot}[3]{%
+  \begin{figure}[H]
+    \centering
+    \includegraphics[width=#1,keepaspectratio]{#2}
+    \caption{#3}
+  \end{figure}%
+}
+\newcommand{\needspacehint}{\par\vspace{4pt}}
+\sloppy
+\emergencystretch=1.5em

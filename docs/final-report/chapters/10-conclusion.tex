@@ -1,0 +1,45 @@
+\chapter{Tổng kết và Tự đánh giá}
+
+\section{Kết quả đạt được}
+Đồ án \textbf{CineNova} đã hiện thực đầy đủ hệ thống đặt vé xem phim trực tuyến đa vai trò trên kiến trúc SOA gồm 3 dịch vụ Express (\code{core-service}, \code{payment-service}, \code{notification-service}), giao diện React 19 SPA kết hợp một tuyến SSR \code{/share/movies/:id}, đặc tả OpenAPI 3.1 sinh tự động từ Zod (77 REST operations, 0 missing/stale), cơ sở dữ liệu PostgreSQL 17 với 37 migration và bộ dữ liệu mẫu B-12, các cơ chế bảo mật JWT/cookie/RBAC/HMAC/Ed25519, độ bao phủ \code{services/api} vượt ngưỡng 60\%, kiểm thử E2E 5 luồng trên Docker Compose và bản xem trước trực tuyến qua HTTPS.
+
+\section{Hạn chế của đồ án}
+\begin{itemize}
+  \item Bản triển khai Cloud Preview miễn phí (Vercel Hobby và Render Free) vận hành ở chế độ chỉ đọc; các nghiệp vụ ghi dữ liệu, thanh toán, hoàn tiền, gửi email SMTP và tách độc lập Payment/Notification được chạy trên Docker Compose cục bộ.
+  \item Chưa tích hợp cổng thanh toán thương mại thật (chỉ dùng Payment Simulator) và chưa thực hiện kiểm thử xâm nhập (pentest) độc lập từ bên ngoài.
+  \item Đánh giá khả năng tiếp cận (Accessibility) mới dừng ở mức Lighthouse trang chủ và kiểm tra tương phản DOM tự động trên các trang đã đo; chưa hoàn tất kiểm thử thủ công toàn diện trên mọi trạng thái tương tác và trình đọc màn hình.
+  \item Phép đo tải API thực hiện theo mô hình client đơn tuần tự trên môi trường cô lập, chưa đánh giá tải đồng thời cao (stress/load testing) trên hạ tầng cloud đích.
+\end{itemize}
+
+\section{Hướng phát triển}
+\begin{itemize}
+  \item Triển khai đầy đủ 3 dịch vụ Express, 2 cơ sở dữ liệu PostgreSQL và dịch vụ email SMTP trên hạ tầng cloud hỗ trợ dài hạn kèm giám sát tập trung và sao lưu tự động.
+  \item Tích hợp cổng thanh toán trực tuyến (VNPay, MoMo), cập nhật sơ đồ ghế thời gian thực bằng WebSocket/SSE và mở rộng khuyến mãi/hạng thành viên.
+  \item Hoàn thiện kiểm thử khả năng tiếp cận thủ công và đo kiểm tải đồng thời với tập dữ liệu lớn hơn.
+\end{itemize}
+
+\section{Tự đánh giá theo 5 tiêu chí đầu tiên}
+Theo yêu cầu nộp bài của giảng viên, Bảng~\ref{tab:self-eval} trình bày kết quả tự đánh giá của nhóm theo đúng \textbf{5 tiêu chí đầu tiên} trong mục \textit{Tiêu chí đánh giá} (thang \code{0\%--100\%}, bước \code{10\%}). Tổng trọng số của 5 tiêu chí đầu là \textbf{85\%} theo cơ cấu \code{40/15/10/15/5/10/5\%}; tổng điểm quy đổi theo mức đề xuất là \textbf{72.5 / 85}.
+
+\begin{table}[H]
+\centering
+\caption{Tự đánh giá kết quả đồ án theo 5 tiêu chí đầu tiên (tổng trọng số 85\%)}
+\label{tab:self-eval}
+\scriptsize
+\begin{tabular}{@{}C{0.6cm}L{2.5cm}R{1.2cm}R{1.3cm}L{5.6cm}L{3.8cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Tiêu chí} & \textbf{Trọng số} & \textbf{Tự đánh giá} & \textbf{Cơ sở đánh giá} & \textbf{Hạn chế}\\
+\midrule
+1 & Chức năng & 40\% & \textbf{80\%} & 5/5 luồng nghiệp vụ chính hoạt động trên Docker Compose (D-10 E2E 16/16 PASS tại \code{8d57521}), giữ ghế nguyên tử 10 phút, ghế đôi, Payment Simulator, vé QR/email Mailpit, tra cứu OTP, check-in, hủy vé/hoàn tiền và catalog B-12. & Cloud Preview miễn phí chạy chỉ đọc; chưa triển khai auth/payment/SMTP trên cloud.\\[3pt]
+2 & Kiến trúc API và tài liệu & 15\% & \textbf{90\%} & 3 service Express SOA, 77 REST ops + 1 SSR route, OpenAPI 3.1 sinh từ Zod (43 schema, 40 body bindings, 0 drift), Redocly lint, README đủ cho 3 service và 12 module. & Đối soát response DTO mang tính đại diện, chưa fuzz toàn bộ nhánh lỗi.\\[3pt]
+3 & Kiến trúc frontend & 10\% & \textbf{90\%} & React 19, Vite, Router Data Mode, TanStack Query v5, Flux \code{useReducer} booking, lazy routes (137.58 KB gzip $\le$ 250 KB), SSR share benchmark (FCP 412 ms vs 1{,}854.4 ms). & SSR chỉ áp dụng cho tuyến \code{/share/movies/:id} theo thiết kế.\\[3pt]
+4 & Bảo mật và kiểm thử & 15\% & \textbf{90\%} & JWT 15p, HttpOnly refresh reuse, RBAC/IDOR, scrypt timing, HMAC/Ed25519 ($\le$60s), rate limit; 1{,}310 Vitest, D-11 26/26, Ed25519 53/53, \code{services/api} coverage 75.40/64.55/84.11/76.46\%, E2E 16/16. & Chưa pentest độc lập bên ngoài; chưa chạy SMTP thật trên cloud.\\[3pt]
+5 & Giao diện và responsive & 5\% & \textbf{90\%} & Mobile-first 360/768/1280px (60/60 CDP, 0 tràn ngang), Lighthouse Desktop trang chủ 100/100/100/92, kiểm tra tương phản DOM tự động (min 4.53). & Chưa đánh giá WCAG AA đầy đủ toàn hệ thống; admin tối ưu từ tablet ($\ge$768px).\\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Tổng quy đổi (5 tiêu chí đầu)}} & \textbf{85\%} & \textbf{72.5/85} & \multicolumn{2}{l@{}}{Mức tự đánh giá đề xuất căn cứ theo bằng chứng thực tế trong báo cáo.}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Kết luận}
+CineNova cho thấy tính khả thi của việc thiết kế và triển khai một hệ thống đặt vé trực tuyến có độ nhất quán giao dịch cao theo kiến trúc SOA 3 dịch vụ, kết hợp kiểm thử tự động đa tầng và hợp đồng API rõ ràng. Toàn bộ hạn chế về môi trường Cloud Preview miễn phí và phạm vi thực nghiệm đã được trình bày trung thực nhằm phục vụ quá trình đánh giá đồ án cuối kỳ.

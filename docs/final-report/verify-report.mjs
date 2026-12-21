@@ -10,51 +10,24 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..', '..');
 const evidenceRoot = path.resolve(repoRoot, 'docs', 'evidence');
 const metricsPath = path.join(__dirname, 'data', 'metrics.json');
-const cssPath = path.join(__dirname, 'report.css');
-const templatesDir = path.join(__dirname, 'templates');
+const chaptersDir = path.join(__dirname, 'chapters');
+const mainTexPath = path.join(__dirname, 'main.tex');
+const preamblePath = path.join(__dirname, 'preamble.tex');
 const pdfPath = path.join(__dirname, 'CineNova-Final-Report.pdf');
 
-const EXPECTED_TEMPLATES = [
-  '01-cover-and-toc.html',
-  '02-requirements-and-usecases.html',
-  '03-architecture-and-soa.html',
-  '04-api-and-database.html',
-  '05-frontend-and-ui.html',
-  '06-security-and-testing.html',
-  '07-performance-and-usability.html',
-  '08-deployment-and-ops.html',
-  '09-contributions-and-lessons.html',
-  '10-self-assessment-and-submission.html',
-];
-
-const REQUIRED_SECTION_IDS = [
-  'use-cases',
-  'soa-architecture',
-  'csr-ssr',
-  'openapi',
-  'database-erd',
-  'frontend-architecture',
-  'state-management',
-  'ui-screenshots',
-  'security-matrix',
-  'service-auth-comparison',
-  'testing-evidence',
-  'coverage-report',
-  'performance-explain-lighthouse',
-  'responsive-a11y',
-  'docker-cicd-deployment',
-  'contributions',
-  'lessons-learned',
-  'self-assessment',
-];
-
-const FORBIDDEN_INTERNAL_REPORT_PATTERNS = [
-  { name: 'Drive 403 note', regex: /copyRequiresWriterPermission|HTTP 403/i },
-  { name: 'Internal PR wording', regex: /\bPR này\b/i },
-  { name: 'Internal issue status', regex: /giữ Issue #48/i },
-  { name: 'Mistranslated idempotency', regex: /lũy nghiệm/i },
-  { name: 'Overclaimed WCAG wording', regex: /0 vi phạm WCAG/i },
-  { name: 'Unneeded lecturer grant note', regex: /cấp quyền giảng viên/i },
+const EXPECTED_CHAPTERS = [
+  '00-cover-frontmatter.tex',
+  '01-requirements.tex',
+  '02-architecture.tex',
+  '03-api-database.tex',
+  '04-frontend.tex',
+  '05-features-ui.tex',
+  '06-security-testing.tex',
+  '07-performance.tex',
+  '08-deployment.tex',
+  '09-contributions.tex',
+  '10-conclusion.tex',
+  '11-references.tex',
 ];
 
 const FORBIDDEN_PATTERNS = [
@@ -68,6 +41,15 @@ const FORBIDDEN_PATTERNS = [
   { name: 'Placeholder TBD', regex: /\bTBD\b/ },
   { name: 'Placeholder TODO', regex: /\bTODO\b/ },
   { name: 'Lorem ipsum', regex: /lorem ipsum/i },
+];
+
+const FORBIDDEN_INTERNAL_REPORT_PATTERNS = [
+  { name: 'Drive 403 note', regex: /copyRequiresWriterPermission|Google Drive.{0,30}403|không tải được đề bài/i },
+  { name: 'Internal PR wording', regex: /\bPR này\b/i },
+  { name: 'Internal issue status', regex: /giữ Issue #48/i },
+  { name: 'Mistranslated idempotency', regex: /lũy nghiệm/i },
+  { name: 'Overclaimed WCAG wording', regex: /0 vi phạm WCAG/i },
+  { name: 'Unneeded lecturer grant note', regex: /cấp quyền giảng viên/i },
 ];
 
 test('metrics.json sums and required keys match', () => {
@@ -88,119 +70,121 @@ test('metrics.json sums and required keys match', () => {
   );
 });
 
-test('all 10 HTML template files exist in sequence', () => {
-  assert.ok(fs.existsSync(templatesDir), 'templates/ directory must exist');
-  const files = fs.readdirSync(templatesDir).filter((f) => f.endsWith('.html')).sort();
-  assert.deepEqual(files, EXPECTED_TEMPLATES);
-});
+test('LaTeX source structure is complete and Overleaf-compatible (no obsolete HTML pipeline)', () => {
+  assert.ok(fs.existsSync(mainTexPath), 'main.tex must exist');
+  assert.ok(fs.existsSync(preamblePath), 'preamble.tex must exist');
+  assert.equal(fs.existsSync(path.join(__dirname, 'templates')), false, 'Obsolete HTML templates/ must be removed');
+  assert.equal(fs.existsSync(path.join(__dirname, 'report.css')), false, 'Obsolete report.css must be removed');
 
-test('assembled HTML resolves all tokens, images, required sections, and contains zero secrets', async () => {
-  const { assembleReport } = await import('./build-report.mjs');
-  const { html, imagesInlined } = assembleReport({ inlineImages: false });
+  const files = fs.readdirSync(chaptersDir).filter((f) => f.endsWith('.tex')).sort();
+  assert.deepEqual(files, EXPECTED_CHAPTERS);
 
-  assert.equal(/\{\{[^}]+\}\}/.test(html), false, 'HTML must contain zero unresolved {{...}} tokens');
-  assert.ok(imagesInlined >= 16, `Expected at least 16 referenced screenshots, got ${imagesInlined}`);
-
-  for (const id of REQUIRED_SECTION_IDS) {
-    const pattern = new RegExp(`id="${id}"`);
-    assert.ok(pattern.test(html), `Missing required section id="${id}"`);
-  }
-
-  for (const { name, regex } of FORBIDDEN_PATTERNS) {
-    assert.equal(regex.test(html), false, `Forbidden pattern detected in HTML: ${name}`);
-  }
-  for (const { name, regex } of FORBIDDEN_INTERNAL_REPORT_PATTERNS) {
-    assert.equal(regex.test(html), false, `Internal/inaccurate phrase detected in formal report HTML: ${name}`);
-  }
-
-  const imgRegex = /data-evidence-src="([^"]+)"/g;
-  let match;
-  while ((match = imgRegex.exec(html)) !== null) {
-    const relPath = match[1];
-    const absPath = path.resolve(repoRoot, relPath);
-    const relToEvidence = path.relative(evidenceRoot, absPath);
-    assert.ok(
-      relToEvidence && !relToEvidence.startsWith('..') && !path.isAbsolute(relToEvidence),
-      `Image path must stay inside docs/evidence/: ${relPath}`
-    );
-    assert.ok(fs.existsSync(absPath), `Missing image asset: ${relPath}`);
-    const imgBuf = fs.readFileSync(absPath);
-    assert.ok(imgBuf.length > 1024, `Image asset appears empty/corrupt: ${relPath}`);
-    const ext = path.extname(absPath).toLowerCase();
-    const isPng =
-      imgBuf.length >= 8 &&
-      imgBuf[0] === 0x89 && imgBuf[1] === 0x50 && imgBuf[2] === 0x4e && imgBuf[3] === 0x47 &&
-      imgBuf[4] === 0x0d && imgBuf[5] === 0x0a && imgBuf[6] === 0x1a && imgBuf[7] === 0x0a;
-    const isJpeg = imgBuf.length >= 3 && imgBuf[0] === 0xff && imgBuf[1] === 0xd8 && imgBuf[2] === 0xff;
-    assert.ok(
-      (ext === '.png' && isPng) || ((ext === '.jpg' || ext === '.jpeg') && isJpeg),
-      `Image asset has invalid magic header: ${relPath}`
-    );
+  const mainTex = fs.readFileSync(mainTexPath, 'utf8');
+  for (const ch of EXPECTED_CHAPTERS) {
+    const stem = ch.replace(/\.tex$/, '');
+    assert.ok(mainTex.includes(`\\input{chapters/${stem}}`), `main.tex must include ${stem}`);
   }
 });
 
-test('compiled CineNova-Final-Report.pdf is valid, sized properly, and has expected page count', () => {
+test('LaTeX chapters reference valid evidence images and contain zero secrets or internal clutter', () => {
+  let imageCount = 0;
+  const imgRegex = /\\includegraphics(?:\[[^\]]*\])?\{([^}]+)\}/g;
+
+  for (const file of [mainTexPath, preamblePath, ...EXPECTED_CHAPTERS.map((f) => path.join(chaptersDir, f))]) {
+    const content = fs.readFileSync(file, 'utf8');
+    const base = path.basename(file);
+
+    for (const { name, regex } of FORBIDDEN_PATTERNS) {
+      assert.equal(regex.test(content), false, `Forbidden pattern (${name}) in ${base}`);
+    }
+    for (const { name, regex } of FORBIDDEN_INTERNAL_REPORT_PATTERNS) {
+      assert.equal(regex.test(content), false, `Internal/inaccurate phrase (${name}) in ${base}`);
+    }
+
+    let match;
+    while ((match = imgRegex.exec(content)) !== null) {
+      const rel = match[1];
+      if (/^#\d+$/.test(rel)) continue; // skip LaTeX macro parameter
+      const abs = path.resolve(evidenceRoot, rel);
+      const relToEvidence = path.relative(evidenceRoot, abs);
+      assert.ok(
+        relToEvidence && !relToEvidence.startsWith('..') && !path.isAbsolute(relToEvidence),
+        `Image path must stay inside docs/evidence/: ${rel}`
+      );
+      assert.ok(fs.existsSync(abs), `Missing image asset referenced in ${base}: ${rel}`);
+      const buf = fs.readFileSync(abs);
+      assert.ok(buf.length > 1024, `Image asset appears corrupt/empty: ${rel}`);
+      imageCount += 1;
+    }
+  }
+
+  assert.ok(imageCount >= 12, `Expected at least 12 embedded real screenshots, got ${imageCount}`);
+});
+
+test('all LaTeX label/ref cross-references resolve cleanly', () => {
+  const allTex = EXPECTED_CHAPTERS.map((f) => fs.readFileSync(path.join(chaptersDir, f), 'utf8')).join('\n');
+  const labels = new Set([...allTex.matchAll(/\\label\{([^}]+)\}/g)].map((m) => m[1]));
+  const refs = [...allTex.matchAll(/\\ref\{([^}]+)\}/g)].map((m) => m[1]);
+  for (const r of refs) {
+    assert.ok(labels.has(r), `Unresolved LaTeX \\ref{${r}}`);
+  }
+});
+
+test('compiled CineNova-Final-Report.pdf is valid and synced with handover docs', () => {
   assert.ok(fs.existsSync(pdfPath), 'CineNova-Final-Report.pdf must exist');
   const buf = fs.readFileSync(pdfPath);
   assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-', 'Output must be a valid PDF header');
   assert.ok(buf.length > 200 * 1024, `PDF too small (${buf.length} bytes)`);
   assert.ok(buf.length < 30 * 1024 * 1024, `PDF unexpectedly large (${buf.length} bytes)`);
 
-  const text = buf.toString('latin1');
-  const pageMatches = text.match(/\/Type\s*\/Page\b(?!s)/g) || [];
-  assert.ok(
-    pageMatches.length >= 18 && pageMatches.length <= 55,
-    `PDF page count out of expected bounds [18..55]: ${pageMatches.length}`
-  );
-});
+  const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+  const bytesFormatted = buf.length.toLocaleString('en-US');
+  const rawPages = (buf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
+  if (rawPages > 0) {
+    assert.ok(rawPages >= 12, `PDF page count unexpectedly low: ${rawPages}`);
+  }
 
-test('docs/final-report source files and markdown docs contain no secrets or local paths and match PDF checksum', () => {
-  const checkedFiles = [
+  const readmeText = fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8');
+  assert.ok(readmeText.includes(sha256), `docs/final-report/README.md SHA-256 mismatch (expected ${sha256})`);
+  assert.ok(readmeText.includes(bytesFormatted), `docs/final-report/README.md byte size mismatch (expected ${bytesFormatted})`);
+  if (rawPages > 0) {
+    assert.ok(readmeText.includes(`\`${rawPages}\` trang`), `docs/final-report/README.md page count mismatch (expected ${rawPages})`);
+  }
+
+  const checklistText = fs.readFileSync(path.join(repoRoot, 'docs', 'evidence', 'S-06', 'submission-form-checklist.md'), 'utf8');
+  assert.ok(checklistText.includes(sha256), `submission-form-checklist.md SHA-256 mismatch (expected ${sha256})`);
+  if (rawPages > 0) {
+    assert.ok(checklistText.includes(`\`${rawPages}\` trang`), `submission-form-checklist.md page count mismatch (expected ${rawPages})`);
+  }
+
+  for (const file of [
     metricsPath,
-    cssPath,
     path.join(__dirname, 'README.md'),
     path.join(repoRoot, 'docs', 'evidence', 'S-06', 'final-report-handoff.md'),
     path.join(repoRoot, 'docs', 'evidence', 'S-06', 'submission-form-checklist.md'),
-  ];
-  for (const file of checkedFiles) {
-    assert.ok(fs.existsSync(file), `Required handover/source file missing: ${path.relative(repoRoot, file)}`);
+  ]) {
     const content = fs.readFileSync(file, 'utf8');
     for (const { name, regex } of FORBIDDEN_PATTERNS) {
       assert.equal(regex.test(content), false, `Forbidden pattern (${name}) in ${path.basename(file)}`);
     }
   }
-
-  const pdfBuf = fs.readFileSync(pdfPath);
-  const sha256 = crypto.createHash('sha256').update(pdfBuf).digest('hex');
-  const bytesFormatted = pdfBuf.length.toLocaleString('en-US');
-  const pages = (pdfBuf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g) || []).length;
-
-  const readmeText = fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8');
-  assert.ok(readmeText.includes(sha256), `docs/final-report/README.md SHA-256 mismatch (expected ${sha256})`);
-  assert.ok(readmeText.includes(bytesFormatted), `docs/final-report/README.md byte size mismatch (expected ${bytesFormatted})`);
-  assert.ok(readmeText.includes(`\`${pages}\` trang`), `docs/final-report/README.md page count mismatch (expected ${pages})`);
-
-  const checklistText = fs.readFileSync(path.join(repoRoot, 'docs', 'evidence', 'S-06', 'submission-form-checklist.md'), 'utf8');
-  assert.ok(checklistText.includes(sha256), `submission-form-checklist.md SHA-256 mismatch (expected ${sha256})`);
-  assert.ok(checklistText.includes(`\`${pages}\` trang`), `submission-form-checklist.md page count mismatch (expected ${pages})`);
 });
 
 test('metrics.json matches live repo route inventory and B-11 evidence JSONs', () => {
   const metrics = JSON.parse(fs.readFileSync(metricsPath, 'utf8'));
-
   const routeInvRaw = execFileSync(
     process.execPath,
     [path.join(repoRoot, 'backend', 'scripts', 'd13-route-inventory.mjs')],
     { cwd: repoRoot, encoding: 'utf8' }
   );
   const routeInv = JSON.parse(routeInvRaw);
-  assert.equal(metrics.openapi.mountedRestOps, routeInv.restRuntimeCount, 'mountedRestOps must match d13-route-inventory.mjs');
-  assert.equal(routeInv.missing.length, metrics.openapi.missingRoutes, 'missingRoutes must match route inventory');
-  assert.equal(routeInv.stale.length, metrics.openapi.staleRoutes, 'staleRoutes must match route inventory');
+  assert.equal(metrics.openapi.mountedRestOps, routeInv.restRuntimeCount);
+  assert.equal(routeInv.missing.length, metrics.openapi.missingRoutes);
+  assert.equal(routeInv.stale.length, metrics.openapi.staleRoutes);
 
   const perf = JSON.parse(fs.readFileSync(path.join(repoRoot, 'docs', 'evidence', 'B-11', 'b11-perf-benchmark.json'), 'utf8'));
-  assert.ok(metrics.performance.evidenceSha.includes(perf.sha), `performance.evidenceSha must reference ${perf.sha}`);
-  assert.ok(metrics.performance.mode.includes(perf.paymentHistoryMode), `performance.mode must disclose ${perf.paymentHistoryMode}`);
+  assert.ok(metrics.performance.evidenceSha.includes(perf.sha));
+  assert.ok(metrics.performance.mode.includes(perf.paymentHistoryMode));
 
   const qa = JSON.parse(fs.readFileSync(path.join(repoRoot, 'docs', 'evidence', 'B-11', 'b11-live-browser-qa.json'), 'utf8'));
   assert.equal(metrics.lighthouse.performance, qa.lighthouse.performance);

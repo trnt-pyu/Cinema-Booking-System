@@ -11,7 +11,7 @@
 | :---: | --- | --- | :---: |
 | 1 | **Project Contribution Report** (Google Sheets) | `https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit` | `IN REVIEW (xác minh quyền & sign-off)` |
 | 2 | **YouTube Playlist** (tổng hợp video trình bày của tất cả thành viên, **có khung webcam thấy rõ khuôn mặt**, 1080p) | `[CHỜ DÁN URL PLAYLIST YOUTUBE]` | `PENDING` |
-| 3 | **Báo cáo PDF theo yêu cầu đồ án** | `docs/final-report/CineNova-Final-Report.pdf` (`22` trang, `3.15 MB`, SHA-256: `cf551e8304d3082e646a7348abc2219bfebbea0f6a5d81ab47d8cdbfab408185`) | `IN REVIEW (PR #189)` |
+| 3 | **Báo cáo PDF theo yêu cầu đồ án** | `docs/final-report/CineNova-Final-Report.pdf` (`35` trang, `2.78 MB`, SHA-256: `3c62396d649f4033b5a774ac9c2d8cc9c2fd419e3e2d6853e761f5f8615130a1`, mã nguồn XeLaTeX `docs/final-report/main.tex`) | `IN REVIEW (PR #189)` |
 | 4 | **Tự đánh giá theo 5 tiêu chí đầu tiên trong mục "Tiêu chí đánh giá"** | Xem bảng Mục 2 bên dưới (trình bày tại Chương 9.1 của PDF) | `REVIEW (chờ nhóm chốt %)` |
 | 5 | **Nộp bài qua Google Form** | https://forms.gle/tvPxjVSTpphZaPck6 | `PENDING (sau khi đủ 1, 2, 3, 4)` |
 

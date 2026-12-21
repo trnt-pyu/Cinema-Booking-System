@@ -1,0 +1,90 @@
+% ==================== Cover Page & Front Matter ====================
+\pagenumbering{roman}
+\begin{titlepage}
+  \thispagestyle{empty}
+  \begin{tikzpicture}[remember picture,overlay]
+    \draw[line width=1.4pt,color=cnNavy]
+      ([xshift=15mm,yshift=-15mm]current page.north west)
+      rectangle
+      ([xshift=-15mm,yshift=15mm]current page.south east);
+    \draw[line width=0.5pt,color=cnMuted]
+      ([xshift=17mm,yshift=-17mm]current page.north west)
+      rectangle
+      ([xshift=-17mm,yshift=17mm]current page.south east);
+  \end{tikzpicture}
+
+  \centering
+  \vspace*{6mm}
+  {\fontsize{12}{15}\selectfont\bfseries ĐẠI HỌC QUỐC GIA TP. HỒ CHÍ MINH\par}
+  \vspace{2pt}
+  {\fontsize{12.5}{16}\selectfont\bfseries TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN\par}
+  \vspace{2pt}
+  {\fontsize{11}{14}\selectfont KHOA CÔNG NGHỆ THÔNG TIN\par}
+  \vspace{5mm}
+  \rule{5cm}{0.8pt}
+
+  \vspace{16mm}
+  {\fontsize{12}{15}\selectfont\bfseries MÔN HỌC: PHÁT TRIỂN ỨNG DỤNG WEB\par}
+  \vspace{12mm}
+  {\fontsize{14}{18}\selectfont\bfseries\color{cnSlate} BÁO CÁO ĐỒ ÁN CUỐI KỲ\par}
+  \vspace{6mm}
+  {\fontsize{28}{34}\selectfont\bfseries\color{cnNavy} CINENOVA\par}
+  \vspace{5mm}
+  {\fontsize{13}{18}\selectfont\color{cnSlate}
+    Hệ thống Đặt vé Xem phim Trực tuyến theo Kiến trúc Hướng dịch vụ (SOA)\\
+    với React SPA, Express.js, PostgreSQL và Docker Compose\par}
+
+  \vfill
+
+  \begin{minipage}{0.88\textwidth}
+    \rule{\textwidth}{0.8pt}\vspace{4pt}
+    \renewcommand{\arraystretch}{1.28}
+    \begin{tabular}{@{}L{0.34\textwidth}L{0.63\textwidth}@{}}
+      \textbf{Thành viên thực hiện} &
+        \textbf{24127538} --- Phan Đan Thần (Role A)\\
+        & \textbf{19127484} --- Ngô Trung Nghĩa (Role B)\\
+        & \textbf{24127563} --- Trần Thị Ngọc Trâm (Role D)\\
+        & {\small\textit{Đóng góp lịch sử giai đoạn đầu: 21126050 --- Nguyễn Hoàng Anh (Role C)}}\\[4pt]
+      \textbf{Repository (Public)} & \url{https://github.com/trnt-pyu/Cinema-Booking-System}\\
+      \textbf{Cloud Preview} & \url{https://cinenova-cinema-booking.vercel.app/}\\
+      \textbf{Swagger UI} & \url{https://cinema-booking-staging.onrender.com/docs/}\\
+    \end{tabular}
+    \vspace{4pt}\rule{\textwidth}{0.8pt}
+  \end{minipage}
+
+  \vspace{16mm}
+  {\fontsize{10.5}{13}\selectfont TP. Hồ Chí Minh, ngày 21 tháng 12 năm 2026\par}
+  \vspace*{6mm}
+\end{titlepage}
+
+% Table of contents, figures, tables
+\tableofcontents
+\clearpage
+\listoffigures
+\vspace{6mm}
+\listoftables
+
+\vspace{8mm}
+\section*{Danh mục Từ viết tắt}
+\begin{tabular}{@{}L{2.8cm}L{12.8cm}@{}}
+\toprule
+\textbf{Từ viết tắt} & \textbf{Ý nghĩa}\\
+\midrule
+API & Application Programming Interface (Giao diện lập trình ứng dụng)\\
+CORS / CSRF & Cross-Origin Resource Sharing / Cross-Site Request Forgery\\
+CSR / SSR & Client-Side Rendering / Server-Side Rendering\\
+ERD & Entity Relationship Diagram (Sơ đồ thực thể liên kết)\\
+FK / PK / UQ & Foreign Key / Primary Key / Unique Constraint\\
+HMAC & Hash-based Message Authentication Code\\
+IDOR & Insecure Direct Object Reference\\
+JWT & JSON Web Token\\
+OTP & One-Time Password (Mật khẩu dùng một lần)\\
+RBAC & Role-Based Access Control (Kiểm soát truy cập theo vai trò)\\
+REST & Representational State Transfer\\
+RTL & React Testing Library\\
+SOA & Service-Oriented Architecture (Kiến trúc hướng dịch vụ)\\
+TTL & Time To Live (Thời gian sống của dữ liệu/khóa tạm)\\
+WCAG & Web Content Accessibility Guidelines\\
+\bottomrule
+\end{tabular}
+\clearpage

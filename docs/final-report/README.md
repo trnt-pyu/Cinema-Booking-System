@@ -1,39 +1,59 @@
-# CineNova — Final Project Report (`docs/final-report/`)
+# CineNova — Final Project Report (LaTeX / Overleaf)
 
-Thư mục lưu mã nguồn và bản PDF báo cáo đồ án cuối kỳ môn *Phát triển Ứng dụng Web* (HCMUS).
+Thư mục lưu toàn bộ mã nguồn **XeLaTeX** (tương thích Overleaf và Tectonic) cùng bản PDF báo cáo đồ án cuối kỳ môn *Phát triển Ứng dụng Web* (HCMUS). Pipeline HTML/CSS cũ đã được thay thế hoàn toàn bằng một nguồn LaTeX duy nhất.
 
 ## Tệp báo cáo chính thức
 
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Tệp PDF | [`CineNova-Final-Report.pdf`](CineNova-Final-Report.pdf) |
-| Số trang | `22` trang A4 |
-| Kích thước | `3,302,577` bytes (`3.15 MB`) |
-| SHA-256 | `cf551e8304d3082e646a7348abc2219bfebbea0f6a5d81ab47d8cdbfab408185` |
-| Số ảnh chụp nhúng | `20` ảnh PNG thực tế (`docs/evidence/B-11/screenshots/`, `docs/evidence/B-12/screenshots/`) |
-| Baseline mã nguồn | `00f2bee1d125fb1e65f04293719618ceb051869f` (Cloud Preview: `1af7d19`) |
+| Số trang | `35` trang A4 (`5` trang đầu đánh số La Mã + `30` trang nội dung) |
+| Kích thước | `2,912,207` bytes (`2.78 MB`) |
+| SHA-256 | `3c62396d649f4033b5a774ac9c2d8cc9c2fd419e3e2d6853e761f5f8615130a1` |
+| Trình biên dịch | Tectonic `0.17.0` (XeTeX engine; tương thích Overleaf `XeLaTeX`) |
+| Baseline đối chiếu | `00f2bee1d125fb1e65f04293719618ceb051869f` (Cloud Preview: `1af7d19`) |
 
-## Tái tạo & Kiểm tra tự động
+## Hướng dẫn biên dịch
 
-Chạy tại thư mục gốc repository (yêu cầu Node.js 22+ và Google Chrome hoặc Microsoft Edge):
+### 1. Trên máy local (Tectonic hoặc XeLaTeX)
 
 ```powershell
-# Biên dịch PDF từ data/metrics.json + templates/01..10-*.html
+# Chạy từ thư mục gốc repository (tự động phát hiện tectonic hoặc xelatex)
 node docs/final-report/build-report.mjs
 
-# Kiểm tra tự động: tổng PR/commit, đủ 10 template, đủ section kỹ thuật,
-# đối soát route inventory/B-11 evidence, checksum PDF và không lộ secret/nội dung nội bộ
+# Hoặc chạy trực tiếp trong docs/final-report/
+tectonic main.tex
+# (hoặc: xelatex main.tex && xelatex main.tex)
+```
+
+### 2. Trên Overleaf
+
+1. Tải toàn bộ thư mục `docs/final-report/` (giữ nguyên `main.tex`, `preamble.tex`, `chapters/`) và các ảnh được tham chiếu trong `docs/evidence/B-11/screenshots/` và `docs/evidence/B-12/screenshots/` theo đúng đường dẫn tương đối (`../evidence/`).
+2. Trong *Menu → Settings → Compiler*, chọn **`XeLaTeX`** và *Main document* là `main.tex`.
+3. Nhấn *Recompile*. Không cần biến môi trường hay secrets.
+
+## Kiểm tra tự động
+
+```powershell
 node --test docs/final-report/verify-report.mjs
 ```
 
+Bộ kiểm tra xác minh:
+- Không còn pipeline HTML dư thừa (`templates/`, `report.css`).
+- Đủ 12 tệp `.tex` được `\input` trong `main.tex`.
+- Mọi ảnh `\includegraphics` tồn tại, hợp lệ và nằm trong `docs/evidence/`.
+- Toàn bộ tham chiếu `\ref{...}` đều có `\label{...}` tương ứng.
+- Không lộ secrets, đường dẫn máy cá nhân, placeholder hay cụm từ quản lý nội bộ trong PDF/LaTeX.
+- Checksum SHA-256 và dung lượng PDF khớp với tài liệu bàn giao; số liệu `metrics.json` khớp `backend/scripts/d13-route-inventory.mjs` và JSON minh chứng B-11.
+
 ## Cấu trúc thư mục
 
-- `data/metrics.json` — Nguồn số liệu duy nhất đã đối chiếu với repository (107 PR, 839 non-merge commit, 77 REST ops + 1 SSR route, coverage, latency, EXPLAIN, CSR/SSR, Lighthouse, CDP, B-12 dataset, 5 tiêu chí tự đánh giá đầu).
-- `report.css` — Định dạng in A4 phong cách báo cáo học thuật (tiếng Việt UTF-8).
-- `templates/01..10-*.html` — Các phần nội dung báo cáo (trang bìa, yêu cầu, SOA/CSR-SSR, API/ERD, frontend/UI, bảo mật/kiểm thử, hiệu năng, triển khai, đóng góp/bài học, tự đánh giá/kết luận/tham khảo).
-- `build-report.mjs` — Script ghép HTML, nhúng ảnh base64 và xuất PDF qua headless browser.
-- `verify-report.mjs` — Bộ test `node:test` kiểm chứng tự động.
-- `CineNova-Final-Report.pdf` — Bản PDF cuối cùng đã biên dịch.
+- `main.tex`, `preamble.tex` — Tài liệu gốc XeLaTeX, cấu hình font tiếng Việt (`Times New Roman` / fallback `TeX Gyre Termes`), TikZ, `booktabs`, `listings`, `hyperref`.
+- `chapters/00-cover-frontmatter.tex` — Trang bìa chuẩn học thuật, mục lục tự động, danh mục hình/bảng/từ viết tắt.
+- `chapters/01-requirements.tex` … `chapters/11-references.tex` — 10 chương nội dung chính kèm Tài liệu tham khảo và toàn bộ sơ đồ vector TikZ (Use Case UML, SOA, Sequence `alt`, State Machine, Crow's Foot ERD, Component Hierarchy, Flux, Docker Compose, CI/CD).
+- `data/metrics.json` — Nguồn số liệu đối chiếu tự động cho `verify-report.mjs`.
+- `build-report.mjs`, `verify-report.mjs` — Script biên dịch & kiểm tra tự động.
+- `CineNova-Final-Report.pdf` — Bản PDF cuối cùng được biên dịch từ `main.tex`.
 
 ## Tài liệu bàn giao liên quan
 

@@ -1,0 +1,51 @@
+\chapter{Phân công và Đánh giá Đóng góp}
+
+\section{Thành viên và phân công công việc}
+Nhóm hiện có \textbf{3 thành viên hoạt động}. Đóng góp lịch sử giai đoạn đầu của thành viên cũ (\textbf{21126050 --- Nguyễn Hoàng Anh}, Role C) được giữ nguyên attribution trong toàn bộ lịch sử Git và Pull Request; một số hạng mục hồi quy và hoàn thiện tích hợp còn lại (\code{C-09}, \code{S-08}) do Role D tiếp nhận.
+
+\section{Thống kê commit và Pull Request}
+Bảng~\ref{tab:contributions} tổng hợp số liệu từ GitHub API và lịch sử \code{git log} trên nhánh \code{main} tại mốc \code{00f2bee} (ngày 21/12/2026). Tài khoản tự động \code{dependabot[bot]} (5 PR cập nhật phiên bản GitHub Actions, 5 commit) được tách riêng, không tính như thành viên nhóm.
+
+\begin{table}[H]
+\centering
+\caption{Thống kê đóng góp lịch sử trên nhánh \code{main} (tại mốc \code{00f2bee}, 21/12/2026)}
+\label{tab:contributions}
+\scriptsize
+\begin{tabular}{@{}L{3.5cm}R{1.2cm}R{1.6cm}L{3.0cm}L{5.7cm}@{}}
+\toprule
+\textbf{Thành viên (MSSV / Role)} & \textbf{PR} & \textbf{Non-merge} & \textbf{Git author alias} & \textbf{Phạm vi đóng góp kỹ thuật chính}\\
+\midrule
+\textbf{Trần Thị Ngọc Trâm}\\24127563 (Role D) & 36 & 223 & \code{trnt-pyu} (223) & Khởi tạo dự án, Ticket/QR/Check-in (D-03/05/06/07), Notification (D-11), HMAC/Ed25519 (D-09/12), Docker/CI/Cloud Preview (D-08/10/13), S-08 và tiếp nhận C-09.\\[3pt]
+\textbf{Phan Đan Thần}\\24127538 (Role A) & 34 & 82 & \code{Than} (62), \code{thandan1241} (20) & Auth/JWT/Cookie/Reset OTP (A-01/03/04/09/16), Cinema/Room/Seat API \& RBAC \code{staff\_assignments} (A-05/06/07/10), Design System, SSR Share (A-12), Account History (A-11), IDOR \& tài liệu S-03..S-07.\\[3pt]
+\textbf{Ngô Trung Nghĩa}\\19127484 (Role B) & 21 & 114 & \code{ntnghia} (114) & Thiết kế SOA/Contract (S-01/S-02), Movie/Showtime/Pricing/Report API (B-01/03/04/05/07), Layouts \& Admin UI (B-02/06/08/10), sửa RBAC, CODEOWNERS/CI, kiểm thử/coverage/perf (B-11), dữ liệu mẫu B-12 và báo cáo cuối kỳ.\\[3pt]
+\textit{Nguyễn Hoàng Anh*}\\21126050 (Role C) & 11 & 415 & \code{Nguyen Hoang Anh} (270), \code{HoangAnh271} (144), \code{ciroz217} (1) & \textit{(Đóng góp lịch sử)} Booking schema/constraints (C-01), SeatMap UI (C-02), Availability/Atomic Hold/Create (C-03..05), Payment Simulator \& HMAC callback (C-06), Checkout UI (C-07), History (C-08), Cancellation/Refund (C-10).\\
+\midrule
+\textbf{Tổng (thành viên)} & \textbf{102} & \textbf{834} & + 5 PR / 5 commit bot & Toàn nhánh \code{main}: \textbf{107} PR merged; \textbf{839} non-merge + \textbf{209} merge = \textbf{1{,}048} commit.\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Đóng góp của từng thành viên}
+Số lượng commit và Pull Request không phải thước đo duy nhất để đánh giá mức độ đóng góp cá nhân (mỗi thành viên có thói quen gộp commit và phạm vi tác vụ khác nhau). Phần mô tả chi tiết công việc, số giờ và tự đánh giá cá nhân được đồng bộ với bảng \textit{Project Contribution Report} của nhóm tại \url{https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit}.
+
+\section{Khó khăn, giải pháp và bài học kinh nghiệm}
+Bảng~\ref{tab:lessons} trình bày các vấn đề kỹ thuật thực tế phát sinh trong quá trình thực hiện đồ án theo cấu trúc \textit{Vấn đề $\rightarrow$ Nguyên nhân $\rightarrow$ Giải pháp $\rightarrow$ Kết quả $\rightarrow$ Bài học kinh nghiệm}.
+
+\begin{longtable}{@{}L{2.5cm}L{3.2cm}L{3.8cm}L{2.8cm}L{2.7cm}@{}}
+\caption{Khó khăn kỹ thuật, giải pháp và bài học kinh nghiệm}\label{tab:lessons}\\
+\toprule
+\textbf{Vấn đề} & \textbf{Nguyên nhân} & \textbf{Giải pháp áp dụng} & \textbf{Kết quả} & \textbf{Bài học}\\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Vấn đề} & \textbf{Nguyên nhân} & \textbf{Giải pháp áp dụng} & \textbf{Kết quả} & \textbf{Bài học}\\
+\midrule
+\endhead
+Tranh chấp ghế \& ghế đôi lẻ & Nhiều request giữ cùng ghế hoặc client chọn lẻ một ghế đôi & Dùng transaction \code{SELECT FOR UPDATE}, TTL 10p và kiểm tra hai chiều \code{couple\_pair\_id} ở server & Ngăn đặt trùng ghế ở tầng cơ sở dữ liệu & Mọi ràng buộc ghế/tiền phải khóa tại server và DB\\[4pt]
+An toàn liên dịch vụ \& replay & API nội bộ giữa Core, Payment, Notification dễ bị giả mạo/phát lại & Áp dụng HMAC raw-body ($\le$300s + replay receipt) và Ed25519 ($\le$60s); tách role DB & Cô lập đặc quyền giữa 3 service & Phòng thủ theo chiều sâu khi thiết kế SOA\\[4pt]
+Lệch tài liệu OpenAPI \& DTO & Tài liệu viết tay nhanh lỗi thời khi đổi route/schema & Sinh OpenAPI 3.1 từ shared Zod schema + Redocly + kiểm tra drift trong CI & 77 REST ops khớp đặc tả (0 missing/stale) & Tự động hóa hợp đồng API ngay trong CI\\[4pt]
+Giới hạn gói Cloud miễn phí & Vercel Hobby + Render Free không phù hợp mở ghi/SMTP đa service & Giữ Cloud Preview chỉ đọc an toàn; demo đủ 5 luồng trên Docker Compose local & Không lộ bề mặt ghi thiếu bảo vệ trên cloud & Công bố rõ phạm vi từng môi trường triển khai\\[4pt]
+Thay đổi nhân sự giữa kỳ & Role C ngừng tham gia khi các phần hồi quy/tích hợp còn mở & Role D tiếp nhận C-09/S-08; Role A, B duy trì review chéo; giữ nguyên attribution & Dự án hoàn thành luồng tích hợp & PR nhỏ, CI xanh và README module giúp bàn giao mượt\\[4pt]
+Múi giờ Việt Nam \& tương phản UI & Lọc ngày UTC lệch 7 giờ và màu liên kết thiếu tương phản & Chuẩn hóa \code{Asia/Ho\_Chi\_Minh} và kiểm tra tương phản DOM tự động qua Chrome CDP & Giảm lỗi lệch ngày và lỗi hiển thị cơ bản & Kiểm thử trình duyệt thật bổ sung tốt cho unit test\\
+\bottomrule
+\end{longtable}
