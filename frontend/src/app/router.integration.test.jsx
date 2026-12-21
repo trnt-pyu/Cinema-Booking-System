@@ -8,6 +8,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { publicCinemaKeys } from '../features/cinema/cinema.keys.js';
 import { AppProviders } from './AppProviders.jsx';
 import { createAppRoutes } from './router.jsx';
+import vercelConfig from '../../vercel.json';
 
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup(path) {
@@ -360,4 +361,35 @@ it('cloud-preview allows seat inspection but never shows checkout after selectio
   expect(screen.queryByRole('link', { name: 'Tiếp tục đặt vé' })).toBeNull();
   expect(fetchMock).toHaveBeenCalledWith(`/api/v1/showtimes/${showtimeId}/seats`, expect.objectContaining({ cache: 'no-store' }));
   expect(fetchMock.mock.calls.every(([url]) => String(url).endsWith('/seats'))).toBe(true);
+});
+
+it('keeps Vercel SPA deep links aligned with every deployed React Router path', () => {
+  const spaSources = vercelConfig.rewrites
+    .filter(({ destination }) => destination === '/index.html')
+    .map(({ source }) => source);
+  // Only explicit paths and named path-family rewrites; never a global SPA fallback.
+  const covers = (source, path) => {
+    if (!source.endsWith('/:path*')) return source === path;
+    const prefix = source.slice(0, -'/:path*'.length);
+    return Boolean(prefix) && (path === prefix || path.startsWith(prefix + '/'));
+  };
+  const resolved = [];
+  function visit(routes, parent = '') {
+    for (const route of routes) {
+      const path = route.path == null ? parent : route.path.startsWith('/')
+        ? route.path : `${parent.replace(/\/$/, '')}/${route.path}`;
+      if (route.path && route.path !== '*') resolved.push(path);
+      if (route.children) visit(route.children, path);
+    }
+  }
+  visit(createAppRoutes());
+  // Root is served by the index file; UI showcase is deliberately test-only.
+  for (const path of resolved.filter(path => path !== '/' && path !== '/ui-showcase')) {
+    expect(spaSources.some(source => covers(source, path)), `Missing Vercel SPA rewrite for ${path}`).toBe(true);
+  }
+  for (const path of ['/api', '/api/v1/unknown', '/internal', '/internal/v1/payments/refund',
+    '/share', '/share/movies/id', '/docs', '/docs/index.html', '/openapi.json',
+    '/assets/index.js', '/favicon.ico', '/ui-showcase']) {
+    expect(spaSources.some(source => covers(source, path)), `Unexpected SPA rewrite for ${path}`).toBe(false);
+  }
 });
