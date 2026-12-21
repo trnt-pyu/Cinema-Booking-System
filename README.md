@@ -1,7 +1,7 @@
 
 # CineNova — Cinema Booking System
 
-> Đồ án cuối kỳ môn Phát triển ứng dụng Web — Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM (HCMUS).
+> Final Project — Web Application Development — University of Science, Vietnam National University Ho Chi Minh City (HCMUS).
 
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?logo=react&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-Backend-339933?logo=node.js&logoColor=white)
@@ -11,71 +11,73 @@
 ![Vercel](https://img.shields.io/badge/Vercel-Frontend-000000?logo=vercel)
 ![Render](https://img.shields.io/badge/Render-Backend-46E3B7?logo=render&logoColor=white)
 
-CineNova là hệ thống đặt vé xem phim trực tuyến dành cho khách vãng lai, khách hàng có tài khoản và nhân viên vận hành rạp chiếu phim.
+CineNova is an online cinema ticket booking system designed for guests, registered customers, and cinema operations personnel.
 
-Dự án cung cấp các chức năng từ quản lý danh mục phim, rạp, phòng chiếu và suất chiếu đến lựa chọn ghế, đặt vé, thanh toán giả lập, phát hành vé QR, tra cứu vé, hủy vé, check-in và thống kê vận hành.
+The system supports the complete cinema booking lifecycle, including movie catalog management, cinema and auditorium management, showtime scheduling, seat selection, ticket booking, simulated payments, QR ticket issuance, ticket lookup, cancellation, check-in, and operational reporting.
 
-## 1. Trải nghiệm hệ thống
+## 1. Live Demo
 
-| Tài nguyên | Đường dẫn |
+| Resource | URL |
 | --- | --- |
-| Website chính — Vercel | [cinenova-cinema-booking.vercel.app](https://cinenova-cinema-booking.vercel.app/) |
-| Website dự phòng — Render | [cinema-booking-staging.onrender.com](https://cinema-booking-staging.onrender.com/) |
-| Tài liệu API — Swagger UI | [API Documentation](https://cinema-booking-staging.onrender.com/docs/) |
-| API Health | [Health Check](https://cinenova-cinema-booking.vercel.app/api/v1/health) |
-| API Readiness | [Readiness Check](https://cinenova-cinema-booking.vercel.app/api/v1/ready) |
-| Docker local | [http://localhost:56173](http://localhost:56173) |
+| **Main website — Vercel** | [cinenova-cinema-booking.vercel.app](https://cinenova-cinema-booking.vercel.app/) |
+| Alternative website — Render | [cinema-booking-staging.onrender.com](https://cinema-booking-staging.onrender.com/) |
+| API documentation — Swagger UI | [API Documentation](https://cinema-booking-staging.onrender.com/docs/) |
+| API health check | [Health Check](https://cinenova-cinema-booking.vercel.app/api/v1/health) |
+| API readiness check | [Readiness Check](https://cinenova-cinema-booking.vercel.app/api/v1/ready) |
+| Local Docker demo | [http://localhost:56173](http://localhost:56173) |
 
-### Phạm vi triển khai
+### Environment Overview
 
-| Môi trường | Phạm vi chức năng |
+| Environment | Available functionality |
 | --- | --- |
-| **Cloud Preview** | Xem danh mục phim, cụm rạp, chi tiết phim, suất chiếu, sơ đồ ghế và tính giá vé tham khảo. |
-| **Docker local** | Chạy hệ thống tích hợp với Core, Payment, Notification, PostgreSQL và Mailpit; hỗ trợ trình diễn đầy đủ các luồng nghiệp vụ. |
+| **Cloud Preview** | Browse movies, cinemas, movie details, showtimes, seat maps, and estimated ticket prices. |
+| **Local Docker** | Run the complete integrated system with Core, Payment, Notification, PostgreSQL, and Mailpit, supporting full business workflow demonstrations. |
 
-Cloud Preview sử dụng chế độ chỉ đọc nhằm đảm bảo an toàn cho môi trường triển khai công khai. Các chức năng đăng ký, xác thực tài khoản, đặt vé, giữ ghế, thanh toán, phát hành vé và quản trị được trình diễn trên Docker local.
+The Cloud Preview operates in read-only mode to maintain a safe public demonstration environment. Account registration, authentication, seat reservation, booking, payment, ticket issuance, and administrative operations are demonstrated through the local Docker environment.
 
-Thanh toán trong dự án là thanh toán giả lập, không thực hiện giao dịch tài chính thật. Email trên môi trường local được xử lý bằng Mailpit sandbox.
+All payments are simulated. No real financial transactions are processed. Local email delivery is handled through the Mailpit SMTP sandbox.
 
-## 2. Chức năng chính
+## 2. Key Features
 
-| Đối tượng | Chức năng |
+### 2.1. User Roles
+
+| Role | Responsibilities and functionality |
 | --- | --- |
-| Guest | Xem phim, tìm kiếm rạp và suất chiếu, đặt vé không cần tài khoản, tra cứu và hủy vé thông qua cơ chế xác minh phù hợp. |
-| Customer | Đăng ký, xác thực email, đăng nhập, quản lý hồ sơ, đặt vé, thanh toán giả lập, nhận vé QR, xem lịch sử và hủy vé. |
-| Admin | Quản lý danh mục phim, rạp, phòng chiếu, ghế, giá vé, combo và thiết lập hệ thống. |
-| Manager | Quản lý suất chiếu, theo dõi tình trạng vận hành, doanh thu, số lượng vé và tỷ lệ lấp đầy trong phạm vi được phân quyền. |
-| Staff | Tra cứu thông tin vé và thực hiện check-in trong phạm vi rạp được phân quyền. |
+| **Guest** | Browse movies, cinemas, and showtimes; book tickets without an account; retrieve and cancel tickets through appropriate verification mechanisms. |
+| **Customer** | Register, verify email, sign in, manage personal information, book tickets, complete simulated payments, receive QR tickets, view booking history, and cancel eligible bookings. |
+| **Admin** | Manage movies, cinemas, auditoriums, seats, ticket pricing, concession combos, and system configuration. |
+| **Manager** | Manage showtimes and monitor operational performance, revenue, ticket sales, and occupancy within the assigned scope. |
+| **Staff** | Retrieve ticket information and perform ticket check-in within the assigned cinema scope. |
 
-### Các luồng nghiệp vụ tích hợp
+### 2.2. Integrated Business Workflows
 
-1. Admin thiết lập dữ liệu và cấu hình hệ thống rạp chiếu phim.
-2. Customer đăng ký, xác thực email, đăng nhập và quản lý tài khoản.
-3. Customer chọn suất chiếu, giữ ghế, đặt vé, thanh toán giả lập và nhận vé QR.
-4. Guest đặt vé không cần đăng nhập và tra cứu vé bằng OTP.
-5. Manager quản lý suất chiếu, Staff thực hiện check-in và Manager theo dõi kết quả vận hành.
+1. **System administration:** Configure cinema infrastructure, movie catalogs, pricing, and operational data.
+2. **Customer authentication:** Register an account, verify email, sign in, and manage customer information.
+3. **Customer booking:** Select a showtime, reserve seats, create a booking, complete simulated payment, and receive QR tickets.
+4. **Guest booking:** Book tickets without an account and retrieve tickets through OTP verification.
+5. **Cinema operations:** Manage showtimes, validate tickets, perform check-in, and monitor operational reports.
 
-Hệ thống đồng thời hỗ trợ các luồng bổ sung như hủy vé, hoàn tiền giả lập, giải phóng ghế, khôi phục mật khẩu và gửi thông báo.
+Additional workflows include booking cancellation, simulated refunds, seat release, password recovery, and email notifications.
 
-## 3. Công nghệ sử dụng
+## 3. Technology Stack
 
-| Thành phần | Công nghệ |
+| Layer | Technologies |
 | --- | --- |
 | Frontend | React, Vite, React Router |
 | Backend | Node.js, Express, REST API |
 | Database | PostgreSQL 17 |
-| Authentication | JWT, OTP, Role-Based Access Control (RBAC) |
+| Authentication and authorization | JWT, OTP, Role-Based Access Control (RBAC) |
 | Payment | Payment Service, Payment Simulator |
 | Notification | Notification Service, SMTP, Mailpit |
-| API Documentation | OpenAPI, Swagger UI, Redocly |
+| API documentation | OpenAPI, Swagger UI, Redocly |
 | Testing | Vitest, Playwright |
 | Containerization | Docker, Docker Compose |
 | CI/CD | GitHub Actions |
-| Cloud Hosting | Vercel, Render |
+| Cloud hosting | Vercel, Render |
 
-## 4. Kiến trúc hệ thống
+## 4. System Architecture
 
-### 4.1. Kiến trúc tích hợp — Docker local
+### 4.1. Integrated Architecture — Local Docker
 
 ```mermaid
 flowchart TD
@@ -96,17 +98,22 @@ flowchart TD
     N --> M["Mailpit - SMTP Sandbox"]
 ```
 
-| Thành phần | Trách nhiệm |
+The integrated system consists of three independently running backend services.
+
+| Component | Responsibility |
 | --- | --- |
-| Core Service | Xác thực, phân quyền, quản lý danh mục, suất chiếu, ghế, đặt vé và vé. |
-| Payment Service | Xử lý thanh toán, trạng thái giao dịch và hoàn tiền giả lập. |
-| Notification Service | Xử lý thông báo email, OTP và vé điện tử trong các luồng tích hợp. |
-| Business Database | Lưu trữ dữ liệu nghiệp vụ của Core và Payment; sử dụng runtime role riêng cho từng service. |
-| Notification Database | Lưu trữ dữ liệu Notification độc lập với database nghiệp vụ. |
+| **Core Service** | Authentication, authorization, movie catalog management, cinema management, showtime scheduling, seat management, bookings, and tickets. |
+| **Payment Service** | Simulated payment processing, transaction state management, and simulated refunds. |
+| **Notification Service** | Email notifications, OTP delivery, and electronic ticket delivery. |
+| **Business Database** | Stores Core and Payment business data using separate runtime database roles. |
+| **Notification Database** | Stores notification-related data independently from the business database. |
+| **Mailpit** | Provides a local SMTP sandbox for inspecting demonstration emails without sending real messages. |
 
-Các dịch vụ sử dụng cơ chế xác thực nội bộ và phân quyền database phù hợp với trách nhiệm của từng thành phần. Frontend không truy cập trực tiếp database hoặc nhận thông tin xác thực database.
+The services use internal authentication mechanisms and database permissions aligned with their respective responsibilities.
 
-### 4.2. Kiến trúc triển khai thực tế — Cloud Preview
+The frontend communicates with backend APIs and does not directly access databases or receive database credentials.
+
+### 4.2. Cloud Deployment Architecture
 
 ```mermaid
 flowchart LR
@@ -120,165 +127,182 @@ flowchart LR
     R -->|Database Connection| D
 ```
 
-Frontend được triển khai trên Vercel Hobby. Các yêu cầu API được chuyển tiếp qua HTTPS đến Render Free, sử dụng PostgreSQL hiện có.
+The frontend is deployed on Vercel Hobby. API requests are forwarded over HTTPS to the Render Free backend, which connects to the existing PostgreSQL database.
 
-Cloud Preview chỉ cung cấp các chức năng công khai được cho phép. Payment Service và Notification Service chưa được triển khai độc lập trên cloud.
+The Cloud Preview exposes only permitted public functionality. Payment and Notification services are not independently deployed in the current cloud environment.
 
-Chi tiết thiết kế:
+Both environments use the same deployed application source revision, with environment-specific configuration and functionality restrictions.
+
+### Architecture Documentation
 
 - [System Architecture](docs/architecture.md)
 - [Database Design](docs/database.md)
 - [Service Authentication](docs/d12-service-auth.md)
 - [Deployment Guide](docs/deployment.md)
 
-## 5. Cài đặt và chạy hệ thống
+## 5. Getting Started
 
-### 5.1. Yêu cầu môi trường
+### 5.1. Prerequisites
+
+Ensure that the following tools are installed:
 
 - Git.
-- Node.js từ phiên bản `22.22.0` trở lên.
-- Docker Desktop hoặc Docker Engine với Linux containers.
-- Docker Compose từ phiên bản `2.24.4` trở lên.
+- Node.js `22.22.0` or later.
+- Docker Desktop or Docker Engine with Linux containers.
+- Docker Compose `2.24.4` or later.
 
-### 5.2. Clone repository
+### 5.2. Clone the Repository
 
 ```bash
 git clone https://github.com/trnt-pyu/Cinema-Booking-System.git
 cd Cinema-Booking-System
 ```
 
-Để tái lập chính xác phiên bản đã triển khai cloud:
+To reproduce the exact application revision deployed to the cloud:
 
 ```bash
 git checkout --detach 1af7d19d605b1932a2a94540de73d851c7695c59
 ```
 
-### 5.3. Chạy hệ thống demo đầy đủ
+### 5.3. Start the Complete Demo Environment
 
-Khởi động Docker, sau đó thực hiện tại thư mục gốc repository:
+Start Docker and execute the following command from the repository root:
 
 ```bash
 node deploy/demo/recording.mjs start
 ```
 
-Script sử dụng Docker Compose project riêng `cinema-d10-recording`, thực hiện khởi tạo database, khóa xác thực, dữ liệu mẫu, tài khoản demo và kiểm tra trạng thái sẵn sàng của các dịch vụ.
+The demo script uses a dedicated Docker Compose project named `cinema-d10-recording` and handles:
 
-Không cần tự tạo file `.env` hoặc sử dụng thông tin xác thực từ môi trường cloud.
+- Container builds and service startup.
+- Database initialization and migrations.
+- Local authentication key generation.
+- Demo catalog initialization.
+- Demo account provisioning.
+- Service readiness verification.
 
-### 5.4. Địa chỉ truy cập local
+No manual `.env` configuration or cloud credentials are required for the default demo environment.
 
-| Thành phần | Địa chỉ |
+### 5.4. Local Service Endpoints
+
+| Service | URL |
 | --- | --- |
 | Frontend | http://localhost:56173 |
-| Core API Readiness | http://localhost:56000/api/v1/ready |
-| Payment API Readiness | http://localhost:56001/api/v1/ready |
+| Core API readiness | http://localhost:56000/api/v1/ready |
+| Payment API readiness | http://localhost:56001/api/v1/ready |
 | Mailpit Web UI | http://localhost:56825 |
 
-PostgreSQL, Notification REST API và SMTP không được publish ra host trong cấu hình demo mặc định.
+PostgreSQL, the Notification REST API, and SMTP are not published directly to the host in the default demo configuration.
 
-### 5.5. Tài khoản demo
+### 5.5. Demo Accounts
 
-Hệ thống tạo các tài khoản demo theo vai trò Admin, Manager, Staff và Customer.
+The demo environment provisions six accounts covering administrative, managerial, operational, and customer roles.
 
-| Vai trò | Email |
+| Role | Email |
 | --- | --- |
 | Admin | `admin@cinenova-demo.example.invalid` |
-| Manager — Sài Gòn | `manager.sg@cinenova-demo.example.invalid` |
-| Manager — Hà Nội | `manager.hn@cinenova-demo.example.invalid` |
-| Staff — Sài Gòn | `staff.sg@cinenova-demo.example.invalid` |
-| Staff — Hà Nội | `staff.hn@cinenova-demo.example.invalid` |
+| Manager — Ho Chi Minh City | `manager.sg@cinenova-demo.example.invalid` |
+| Manager — Hanoi | `manager.hn@cinenova-demo.example.invalid` |
+| Staff — Ho Chi Minh City | `staff.sg@cinenova-demo.example.invalid` |
+| Staff — Hanoi | `staff.hn@cinenova-demo.example.invalid` |
 | Customer | `customer@cinenova-demo.example.invalid` |
 
-Mật khẩu được tạo riêng trên máy chạy demo và lưu ngoài repository tại:
+Account passwords are generated locally and stored outside the repository at:
 
 ```text
 ~/.cinema-d10-recording/accounts.json
 ```
 
-Không commit, công khai hoặc ghi hình nội dung file chứa mật khẩu.
+Do not commit, publicly share, or expose the contents of this file in screenshots or demonstration recordings.
 
-Chi tiết tài khoản và phạm vi phân quyền: [Demo Runbook](deploy/demo/README.md).
+For detailed account information and authorization scopes, refer to the [Demo Runbook](deploy/demo/README.md).
 
-### 5.6. Kiểm tra và dừng hệ thống
+### 5.6. Manage the Demo Environment
 
-Kiểm tra trạng thái:
+Check service status:
 
 ```bash
 node deploy/demo/recording.mjs status
 ```
 
-Dừng hệ thống:
+Stop the demo environment:
 
 ```bash
 node deploy/demo/recording.mjs stop
 ```
 
-Lệnh dừng giữ nguyên database, dữ liệu và khóa đã tạo. Không sử dụng `docker compose down -v` nếu không chủ động đặt lại dữ liệu của đúng môi trường.
+Stopping the environment preserves its databases, persistent data, and generated keys.
 
-### 5.7. Chạy môi trường phát triển thông thường
+Do not use `docker compose down -v` unless intentionally resetting the data of the corresponding environment.
 
-Ngoài cấu hình dành riêng cho demo, có thể chạy môi trường phát triển mặc định:
+### 5.7. Standard Development Environment
+
+In addition to the dedicated demo environment, the default development stack can be started with:
 
 ```bash
 docker compose up --build -d --wait
 ```
 
-| Thành phần | Địa chỉ mặc định |
+| Service | Default URL |
 | --- | --- |
 | Frontend | http://localhost:5173 |
 | Core API | http://localhost:3000 |
 | Payment API | http://localhost:3001 |
 | Mailpit | http://localhost:8025 |
 
-Docker Compose tự động kết hợp `docker-compose.yml` và `docker-compose.override.yml` khi không chỉ định tùy chọn `-f`.
+Docker Compose automatically combines `docker-compose.yml` and `docker-compose.override.yml` when no explicit `-f` option is provided.
 
-Không cần chạy đồng thời tất cả các file Docker Compose trong repository.
+It is not necessary to run every Docker Compose configuration in the repository simultaneously.
 
-## 6. Cấu trúc repository
+## 6. Repository Structure
 
 ```text
 Cinema-Booking-System/
 ├── .github/
-│   └── workflows/                  # GitHub Actions
-├── backend/                        # Core, Payment, Notification APIs
-├── deploy/                         # Deployment và demo configuration
-├── docs/                           # Thiết kế, API, bảo mật và evidence
-├── e2e/                            # End-to-end testing
-├── frontend/                       # React SPA
-├── scripts/                        # Scripts hỗ trợ dự án
-├── shared/                         # Thành phần dùng chung
-├── docker-compose.yml              # Compose nền tảng
-├── docker-compose.override.yml     # Local demo mặc định
+│   └── workflows/                  # GitHub Actions workflows
+├── backend/                        # Core, Payment, and Notification APIs
+├── deploy/                         # Deployment and demo configuration
+├── docs/                           # Architecture, API, security, and evidence
+├── e2e/                            # End-to-end tests
+├── frontend/                       # React single-page application
+├── scripts/                        # Project automation and utility scripts
+├── shared/                         # Shared components and validation
+├── docker-compose.yml              # Base Docker Compose configuration
+├── docker-compose.override.yml     # Default integrated local environment
 ├── docker-compose.staging.yml      # Cloud Preview rehearsal
-├── docker-compose.e2e.yml          # E2E QA độc lập
+├── docker-compose.e2e.yml          # Isolated E2E environment
 ├── docker-compose.e2e-integrated.yml
 ├── docker-compose.d06.mailpit.yml
 ├── docker-compose.notification.yml
 ├── docker-compose.restricted.yml
-├── redocly.yaml                    # OpenAPI validation
+├── redocly.yaml                    # OpenAPI validation configuration
 └── README.md
 ```
 
-### Phân loại cấu hình Docker và QA
+### Docker Compose and QA Configurations
 
-| File | Mục đích |
+| Configuration | Purpose |
 | --- | --- |
-| `docker-compose.yml` | Cấu hình nền tảng của hệ thống. |
-| `docker-compose.override.yml` | Bổ sung cấu hình local tích hợp, khởi tạo secrets, database và Mailpit. |
-| `docker-compose.staging.yml` | Kiểm thử image Cloud Preview trong môi trường cô lập. |
-| `docker-compose.e2e.yml` | Môi trường End-to-End QA độc lập. |
-| `docker-compose.e2e-integrated.yml` | Overlay phục vụ kiểm thử tích hợp trên stack local. |
-| `docker-compose.d06.mailpit.yml` | SMTP sandbox phục vụ kiểm thử nghiệp vụ D06. |
-| `docker-compose.notification.yml` | Sandbox kiểm thử Notification Service. |
-| `docker-compose.restricted.yml` | Kiểm chứng quyền truy cập database hạn chế theo từng service. |
-| `deploy/demo/compose.recording.yml` | Overlay cho môi trường demo riêng. |
-| `redocly.yaml` | Cấu hình kiểm tra hợp đồng OpenAPI. |
+| `docker-compose.yml` | Base infrastructure and service configuration. |
+| `docker-compose.override.yml` | Integrated local environment, including database initialization, local secrets, and Mailpit. |
+| `docker-compose.staging.yml` | Isolated rehearsal of the Cloud Preview deployment image. |
+| `docker-compose.e2e.yml` | Dedicated end-to-end testing environment. |
+| `docker-compose.e2e-integrated.yml` | Overlay for integrated end-to-end testing against the local stack. |
+| `docker-compose.d06.mailpit.yml` | SMTP sandbox configuration for D06 ticket-related testing. |
+| `docker-compose.notification.yml` | Isolated Notification Service integration testing. |
+| `docker-compose.restricted.yml` | Verification of restricted database permissions and service isolation. |
+| `deploy/demo/compose.recording.yml` | Overlay for the dedicated demonstration environment. |
+| `redocly.yaml` | OpenAPI specification validation and linting configuration. |
 
-Các cấu hình được duy trì riêng để cô lập môi trường phát triển, demo, kiểm thử tích hợp, kiểm thử bảo mật và rehearsal triển khai.
+These configurations are intentionally separated to isolate development, demonstration, integration testing, security verification, and deployment rehearsal environments.
 
-## 7. Kiểm thử và đảm bảo chất lượng
+## 7. Testing and Quality Assurance
 
-### Backend
+The project uses automated testing and continuous integration to verify application functionality, API contracts, security controls, and deployment readiness.
+
+### 7.1. Backend Testing
+
+From the repository root:
 
 ```bash
 cd backend
@@ -287,7 +311,9 @@ npm run lint
 npm run test:ci
 ```
 
-### Frontend
+### 7.2. Frontend Testing
+
+From the repository root:
 
 ```bash
 cd frontend
@@ -297,126 +323,168 @@ npm run test:ci
 npm run build
 ```
 
-Thực hiện các nhóm lệnh từ thư mục gốc repository. Một số bộ integration test yêu cầu database kiểm thử được cấu hình trước.
+Some integration test suites require a dedicated test database and supporting services to be configured before execution.
 
-### End-to-End Testing
+### 7.3. End-to-End Testing
 
-Playwright được sử dụng để kiểm chứng các luồng nghiệp vụ tích hợp trong môi trường QA riêng.
+Playwright is used to verify integrated business workflows within isolated QA environments.
 
-Các nhóm kiểm thử bao gồm:
+The automated testing scope includes:
 
-- Authentication và Role-Based Access Control.
-- Catalog, cinema, showtime và seat management.
-- Booking, payment simulation và ticket issuance.
-- Guest ticket lookup, cancellation và refund.
-- Notification, check-in và operational reporting.
-- Service authentication và database permission.
-- Cloud Preview, API contract và deployment readiness.
+- Authentication and role-based access control.
+- Movie catalog, cinema, auditorium, and showtime management.
+- Seat selection, reservation, and booking.
+- Simulated payments and ticket issuance.
+- Guest ticket lookup, cancellation, and simulated refunds.
+- Notification delivery and ticket check-in.
+- Operational reporting.
+- Internal service authentication.
+- Database permission enforcement.
+- Cloud Preview restrictions and deployment readiness.
+- API contract validation.
 
-Không sử dụng database demo hoặc database cloud để chạy các bộ kiểm thử có khả năng thay đổi dữ liệu.
+Tests that modify data must not be executed against the public Cloud Preview database or the dedicated demonstration database.
 
-Chi tiết:
+### 7.4. Continuous Integration
+
+GitHub Actions provides automated verification for application changes, integration workflows, deployment rehearsal, and technical compliance.
+
+The deployed application revision completed all eight associated GitHub Actions workflows successfully before cloud deployment.
+
+For detailed test commands, results, and supporting evidence:
 
 - [GitHub Actions](https://github.com/trnt-pyu/Cinema-Booking-System/actions)
 - [Testing Guide](docs/testing.md)
 - [D10 QA Infrastructure](docs/d10-qa-infrastructure.md)
 - [D10 Test Evidence](docs/evidence/D-10/README.md)
 
-## 8. Bảo mật hệ thống
+## 8. Security
 
-Các cơ chế bảo mật được xây dựng trong dự án bao gồm:
+The system implements security controls across the frontend, backend services, databases, and deployment environments.
 
-- Xác thực người dùng bằng JWT và xác minh OTP.
-- Phân quyền theo vai trò và phạm vi nghiệp vụ.
-- Xác thực các yêu cầu liên dịch vụ.
-- Kiểm tra và xác thực dữ liệu đầu vào.
-- Phân tách runtime role và quyền truy cập database.
-- Cô lập database và Notification Service trong môi trường Docker tích hợp.
-- Quản lý secrets ngoài source code.
-- HTTPS và giới hạn các API được phép truy cập trên Cloud Preview.
+### Authentication and Authorization
 
-Chi tiết thiết kế và kết quả kiểm chứng:
+- JWT-based user authentication.
+- OTP-based verification for supported workflows.
+- Role-Based Access Control (RBAC).
+- Authorization based on assigned operational scopes.
+- Internal service-to-service authentication.
+
+### Application and Data Security
+
+- Input validation and request verification.
+- Restricted database permissions using separate runtime roles.
+- Isolation of database and Notification Service endpoints.
+- Management of secrets and credentials outside source control.
+- HTTPS communication in the cloud environment.
+- Server-side restrictions on public Cloud Preview API access.
+
+### Security Documentation
 
 - [Security — D09](docs/d09-security.md)
 - [Service Integration — D11/D12](docs/d11-d12-independent-acceptance.md)
 - [Requirements Traceability — D13](docs/d13-requirements-traceability.md)
 
 <!-- D08-STAGING-BEGIN -->
-## 9. Triển khai Cloud Preview
+## 9. Cloud Deployment
 
-### Thông tin bản triển khai
+### 9.1. Deployment Information
 
-| Thuộc tính | Giá trị |
+| Property | Value |
 | --- | --- |
-| Branch nguồn | `main` |
-| Commit đã triển khai | [`1af7d19`](https://github.com/trnt-pyu/Cinema-Booking-System/commit/1af7d19d605b1932a2a94540de73d851c7695c59) |
-| Frontend Hosting | Vercel Hobby |
-| Backend Hosting | Render Free |
+| Source branch | `main` |
+| Deployed revision | [`1af7d19`](https://github.com/trnt-pyu/Cinema-Booking-System/commit/1af7d19d605b1932a2a94540de73d851c7695c59) |
+| Frontend hosting | Vercel Hobby |
+| Backend hosting | Render Free |
 | Database | Render PostgreSQL 17 Free |
-| Deployment Mode | Cloud Preview — Read-only |
-| Pull Request triển khai | [PR #186](https://github.com/trnt-pyu/Cinema-Booking-System/pull/186) |
+| Deployment mode | Cloud Preview — Read-only |
+| Deployment pull request | [PR #186](https://github.com/trnt-pyu/Cinema-Booking-System/pull/186) |
 
-Vercel và Render được triển khai từ cùng commit nguồn. Phiên bản đã được kiểm tra CI trước khi triển khai.
+The Vercel frontend and Render backend were deployed from the same application source revision after successful CI verification.
 
-### Kết quả kiểm chứng cloud
+### 9.2. Deployment Verification
 
-| Hạng mục | Kết quả |
+| Verification item | Result |
 | --- | --- |
-| Vercel deployment | Thành công |
-| Render deployment | Thành công |
-| PostgreSQL connectivity | Đã xác minh |
-| HTTPS website | Đã xác minh |
-| API Health và Readiness | Đã xác minh |
-| Danh mục phim, cụm rạp và suất chiếu | Đã xác minh |
-| Poster, trang chi tiết phim và sơ đồ ghế | Đã xác minh |
-| Chuyển tiếp API qua Vercel | Đã xác minh |
-| Chặn truy cập API riêng tư | Đã kiểm tra |
-| API internal và API không tồn tại | Trả lỗi JSON phù hợp |
+| Vercel frontend deployment | Successful |
+| Render backend deployment | Successful |
+| PostgreSQL connectivity | Verified |
+| Public HTTPS access | Verified |
+| API health and readiness | Verified |
+| Movie catalog, cinemas, and showtimes | Verified |
+| Movie posters, detail pages, and seat maps | Verified |
+| Seat selection and estimated ticket pricing | Verified |
+| API forwarding through Vercel | Verified |
+| Direct navigation to supported frontend routes | Verified |
+| Private API access restrictions | Verified |
+| Internal and unknown API routes | Appropriate JSON error responses |
 
-### Giới hạn triển khai
+The cloud database was upgraded through a controlled migration and catalog initialization process. Existing data was preserved, and automatic migration and seeding flags were disabled after verification.
 
-Cloud Preview không phải môi trường production đầy đủ. Các giao dịch ghi và tài khoản không được mở trên bản Preview. Payment Service, Notification Service và SMTP chưa được nghiệm thu trên cloud.
+### 9.3. Deployment Scope and Limitations
 
-Kiểm chứng nghiệp vụ tích hợp được thực hiện trên Docker local. Việc triển khai đầy đủ ba dịch vụ độc lập trên cloud chưa thuộc phạm vi đã nghiệm thu của bản triển khai miễn phí này.
+The current cloud environment is a public, read-only demonstration and is not a complete production deployment.
 
-Database cloud sử dụng gói miễn phí có thời hạn. Khả năng truy cập website phụ thuộc vào trạng thái hoạt động và giới hạn tài nguyên của nhà cung cấp.
+The following functionality is not enabled or fully validated in the current cloud environment:
 
-Tài liệu triển khai và kiểm chứng:
+- Account registration and authentication workflows.
+- Seat reservation and booking transactions.
+- Payment processing and refund workflows.
+- Independent Payment and Notification Service deployment.
+- Cloud SMTP delivery.
+- Full cloud-based integration of all three backend services.
+
+These integrated workflows are supported by the local Docker environment.
+
+The cloud infrastructure uses free hosting plans. Availability is subject to provider resource limits, service suspension policies, and database expiration.
+
+### 9.4. Deployment Documentation
 
 - [Deployment Guide](docs/deployment.md)
 - [Cloud Preview Evidence](docs/evidence/D-08/README.md)
 - [Demo and Deployment Runbook](deploy/demo/README.md)
 <!-- D08-STAGING-END -->
 
-## 10. Tài liệu dự án
+## 10. Project Documentation
 
-| Tài liệu | Đường dẫn |
+| Document | Description |
 | --- | --- |
-| Yêu cầu đồ án | [Requirements](docs/requirements.md) |
-| Kiến trúc hệ thống | [Architecture](docs/architecture.md) |
-| Thiết kế database | [Database](docs/database.md) |
-| Hợp đồng API | [API Contract](docs/api-contract.md) |
-| OpenAPI Specification | [OpenAPI](docs/openapi.yaml) |
-| Hướng dẫn triển khai | [Deployment](docs/deployment.md) |
-| Hướng dẫn kiểm thử | [Testing](docs/testing.md) |
-| Hướng dẫn demo | [Demo Runbook](deploy/demo/README.md) |
-| Dữ liệu danh mục mẫu | [S08 Catalog](docs/evidence/S-08/README.md) |
-| Nguồn hình ảnh và trailer | [Media Attribution](docs/evidence/S-08/media.json) |
-| Tài khoản demo | [B12 Demo Accounts](docs/evidence/B-12/README.md) |
-| Phân công thành viên | [Team Roles](docs/roles.md) |
+| [Project Requirements](docs/requirements.md) | Functional and technical project requirements. |
+| [System Architecture](docs/architecture.md) | System components, service boundaries, and architectural design. |
+| [Database Design](docs/database.md) | Database structure, relationships, and data management. |
+| [API Contract](docs/api-contract.md) | API conventions, endpoints, and request/response contracts. |
+| [OpenAPI Specification](docs/openapi.yaml) | Machine-readable REST API specification. |
+| [Deployment Guide](docs/deployment.md) | Deployment configuration and operational procedures. |
+| [Testing Guide](docs/testing.md) | Testing strategy, execution instructions, and verification scope. |
+| [Demo Runbook](deploy/demo/README.md) | Demonstration environment setup and operational instructions. |
+| [S08 Catalog](docs/evidence/S-08/README.md) | Demo movie catalog and supporting evidence. |
+| [Media Attribution](docs/evidence/S-08/media.json) | Movie poster, image, and trailer source information. |
+| [B12 Demo Accounts](docs/evidence/B-12/README.md) | Demo account configuration and verification evidence. |
+| [Team Roles](docs/roles.md) | Team responsibilities and task ownership. |
 
-## 11. Tổ chức phát triển và đóng góp
+## 11. Development Workflow and Contributions
 
-Dự án được phát triển thông qua GitHub Issues, feature branches, Pull Requests, cross-review và GitHub Actions.
+The project follows a collaborative development workflow based on GitHub Issues, feature branches, Pull Requests, cross-review, and automated continuous integration.
 
-- [Phân công và trách nhiệm](docs/roles.md)
-- [Quy trình đóng góp](docs/contributing.md)
+Development activities are organized around assigned responsibilities, documented acceptance criteria, implementation evidence, and review feedback.
+
+### Project Resources
+
+- [Team Roles and Responsibilities](docs/roles.md)
+- [Contribution Guidelines](docs/contributing.md)
 - [Code Owners](.github/CODEOWNERS)
 - [GitHub Issues](https://github.com/trnt-pyu/Cinema-Booking-System/issues)
 - [Pull Requests](https://github.com/trnt-pyu/Cinema-Booking-System/pulls)
+- [GitHub Actions](https://github.com/trnt-pyu/Cinema-Booking-System/actions)
 
-## 12. Phạm vi sử dụng
+## 12. Academic Use
 
-CineNova được xây dựng phục vụ mục đích học tập, nghiên cứu và trình diễn đồ án môn Phát triển ứng dụng Web tại HCMUS.
+CineNova was developed for educational, research, and demonstration purposes as part of the Web Application Development course at HCMUS.
 
-Dữ liệu rạp, lịch chiếu và giao dịch trong hệ thống được sử dụng cho mục đích mô phỏng. Hệ thống không cung cấp dịch vụ bán vé thương mại hoặc xử lý thanh toán thực tế.
+Cinema configurations, showtimes, bookings, and transactions are used for demonstration purposes. The application does not provide commercial ticketing services or process real financial transactions.
+
+---
+
+**CineNova — Cinema Booking System**
+
+Web Application Development · HCMUS · 2026
