@@ -2,25 +2,28 @@
 
 > **Baseline `main`:** `00f2bee1d125fb1e65f04293719618ceb051869f` (`21/12/2026`)
 > **Cloud Preview (Read-only):** `1af7d19` (merge [PR #186](https://github.com/trnt-pyu/Cinema-Booking-System/pull/186))
-> **Trạng thái Issue `#48`:** **OPEN** — chỉ đóng khi hoàn tất toàn bộ gate ngoài PR và sign-off của cả nhóm.
+> **Trạng thái Issue `#48`:** **OPEN** — chỉ đóng sau khi hoàn tất toàn bộ sản phẩm nộp bài và sign-off chung.
 
 ## 1. Tài liệu bàn giao chính
 
 | Sản phẩm | Liên kết | Trạng thái |
 | --- | --- | :---: |
-| Báo cáo Đồ án Cuối kỳ (PDF, 22 trang) | [`docs/final-report/CineNova-Final-Report.pdf`](../../final-report/CineNova-Final-Report.pdf) | **Sẵn sàng (PR này)** |
-| Hướng dẫn tái tạo & kiểm thử PDF | [`docs/final-report/README.md`](../../final-report/README.md) | **Sẵn sàng (PR này)** |
-| Checklist nộp biểu mẫu Google Form & 5 tiêu chí | [`docs/evidence/S-06/submission-form-checklist.md`](submission-form-checklist.md) | **Sẵn sàng (chờ điền link/chốt %)** |
+| Báo cáo Đồ án Cuối kỳ (PDF, 22 trang) | [`docs/final-report/CineNova-Final-Report.pdf`](../../final-report/CineNova-Final-Report.pdf) | **Đang review (PR #189)** |
+| Hướng dẫn tái tạo & kiểm thử PDF | [`docs/final-report/README.md`](../../final-report/README.md) | **Cập nhật theo review** |
+| Project Contribution Report (bản của nhóm) | https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit | **Đã tạo (chờ kiểm tra & sign-off)** |
+| Checklist nộp biểu mẫu Google Form & 5 tiêu chí | [`docs/evidence/S-06/submission-form-checklist.md`](submission-form-checklist.md) | **Cập nhật theo tình trạng thực tế** |
 | Kịch bản demo ≤15 phút | [`docs/evidence/S-06/demo-runbook.md`](demo-runbook.md) | **Đã có kịch bản** |
 | Hồ sơ bàn giao kỹ thuật Role A (merged `#181`) | [`docs/evidence/S-06/role-a/final-deliverables-checklist.md`](role-a/final-deliverables-checklist.md) | **Giữ nguyên mốc 20/12** |
 
+*(Mẫu gốc của giảng viên dùng để tham khảo: `https://docs.google.com/spreadsheets/d/1QmNKYdRQfenEnNSCCP6QiiE8zrneVNtaHLKDcc-Epl0/edit?usp=sharing` — không phải bản nộp của nhóm.)*
+
 ## 2. Thống kê Đóng góp Đã Xác minh (`main` `00f2bee`)
 
-- **Tổng Pull Request đã hợp nhất:** **`107`** PR
-  - **Role D (`@trnt-pyu`):** `36` PR · `223` non-merge commits
-  - **Role A (`@thandan1241`):** `34` PR · `82` non-merge commits (`Than`: 62, `thandan1241`: 20)
-  - **Role B (`@ntnghia1612`):** `21` PR · `114` non-merge commits (`ntnghia`: 114)
-  - **Role C (`@ciroz217` — đã rời nhóm, giữ attribution):** `11` PR · `415` non-merge commits (`Nguyen Hoang Anh`: 270, `HoangAnh271`: 144, `ciroz217`: 1)
+- **Tổng Pull Request đã hợp nhất:** **`107`** PR (`102` từ thành viên + `5` từ `dependabot[bot]`)
+  - **Role D — Trần Thị Ngọc Trâm (`24127563`, `@trnt-pyu`):** `36` PR · `223` non-merge commits
+  - **Role A — Phan Đan Thần (`24127538`, `@thandan1241`):** `34` PR · `82` non-merge commits (`Than`: 62, `thandan1241`: 20)
+  - **Role B — Ngô Trung Nghĩa (`19127484`, `@ntnghia1612`):** `21` PR · `114` non-merge commits (`ntnghia`: 114)
+  - **Role C — Nguyễn Hoàng Anh (`21126050`, `@ciroz217` — đóng góp lịch sử, đã ngừng tham gia giữa kỳ):** `11` PR · `415` non-merge commits (`Nguyen Hoang Anh`: 270, `HoangAnh271`: 144, `ciroz217`: 1)
   - **Bot (`app/dependabot`):** `5` PR · `5` non-merge commits
 - **Tổng commit:** `1,048` (`839` non-merge + `209` merge commits).
 
@@ -28,6 +31,7 @@
 
 | Môi trường | URL / Lệnh | Phạm vi |
 | --- | --- | --- |
+| **GitHub Repository (`PUBLIC`)** | https://github.com/trnt-pyu/Cinema-Booking-System | Công khai — không cần cấp quyền riêng cho giảng viên |
 | **Cloud Preview SPA (Vercel Hobby)** | https://cinenova-cinema-booking.vercel.app/ | Công khai, HTTPS, **chỉ đọc** |
 | **Backend Preview (Render Free)** | https://cinema-booking-staging.onrender.com/ | Công khai, HTTPS, **chỉ đọc** |
 | **Swagger UI** | https://cinema-booking-staging.onrender.com/docs/ | Read-only OpenAPI 3.1 |
@@ -38,13 +42,13 @@
 
 | Acceptance Criterion | Owner | Trạng thái | Bằng chứng / Gate còn mở |
 | --- | --- | :---: | --- |
-| Báo cáo PDF đầy đủ | Role B & nhóm | **DONE (PR này)** | `CineNova-Final-Report.pdf` (22 trang, 3.23 MB, SHA-256 `dfe9d867…c14c`, `verify-report.mjs` 6/6 PASS) |
-| Video demo ≤15 phút | Role D & nhóm | **OPEN** | Cần quay thực tế trên bản cuối và ghép YouTube playlist có webcam từng thành viên |
-| Repository & link triển khai | Role D & nhóm | **PARTIAL** | Đã có repo + Cloud Preview/Swagger; cần xác minh quyền truy cập giảng viên |
+| Báo cáo PDF đầy đủ | Role B & nhóm | **IN REVIEW (PR #189)** | `CineNova-Final-Report.pdf` (22 trang, 3.15 MB, SHA-256 `cf551e83…185`, `verify-report.mjs` 6/6 PASS) |
+| Video demo ≤15 phút | Role D & nhóm | **OPEN** | Cần hoàn tất video từng thành viên (có webcam) và ghép YouTube playlist |
+| Repository & link triển khai | Role D & nhóm | **DONE (Public)** | Repo `PUBLIC` đã gắn link trong báo cáo + Cloud Preview/Swagger HTTPS |
 | Docker Compose & DB nghiệm thu | Role D, B | **CI VERIFIED** | Stack 3 service, dataset B-12 `2026.12-b12.1`, D-13/E2E CI xanh |
-| Bằng chứng kiểm thử hợp lệ | A, B, D | **VERIFIED** | `services/api` 75.40/64.55/84.11/76.46%, 1,310 Vitest, D-10 E2E 16/16, Lighthouse 100, 60/60 CDP |
-| PR/commit & giải thích đóng góp | Cả nhóm | **PARTIAL** | Bảng 107 PR / 839 commit đã có trong PDF; cần hoàn thiện Google Sheet & sign-off cá nhân |
+| Bằng chứng kiểm thử hợp lệ | A, B, D | **VERIFIED** | `services/api` 75.40/64.55/84.11/76.46%, 1,310 Vitest, D-10 E2E 16/16, Lighthouse 100 (trang chủ), 60/60 CDP |
+| PR/commit & giải thích đóng góp | Cả nhóm | **PARTIAL** | Đã đối chiếu bảng 107 PR / 839 commit; chờ rà soát & sign-off trên Contribution Report chính thức |
 | Không thiếu dữ liệu, link, ảnh | Cả nhóm | **DONE (trong PDF)** | 20/20 ảnh PNG thực tế nhúng trực tiếp, kiểm tự động không broken link/secret |
-| Cả nhóm xác nhận hoàn thành | Cả nhóm | **OPEN** | Chờ sign-off 3 thành viên hoạt động + xác nhận ngoại lệ nhóm 3 người + nộp Google Form |
+| Cả nhóm xác nhận hoàn thành | Cả nhóm | **OPEN** | Chờ hoàn tất video, sign-off 3 thành viên hiện tại (`A, B, D`) và nộp Google Form |
 
-*(Ghi chú: Theo quyết định ngày 20/12/2026 trên `#48` và PR `#187`, GitHub là nguồn tài liệu kỹ thuật chính thức; Google Docs 13 tabs không còn là gate.)*
+*(Ghi chú: Nhóm hiện có 3 thành viên hoạt động; giữ nguyên attribution lịch sử của Role C. Đề bài không quy định thủ tục riêng cho xác nhận ngoại lệ nhóm 3 người nên không đưa ghi chú nội bộ này vào báo cáo PDF.)*

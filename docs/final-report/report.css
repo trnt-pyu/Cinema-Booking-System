@@ -46,7 +46,7 @@
     margin-bottom: 5pt;
   }
   @bottom-left {
-    content: "Baseline main: 00f2bee · GitHub Docs Source of Truth";
+    content: "CineNova — Hệ thống Đặt vé Xem phim Trực tuyến";
     font-family: "Segoe UI", Arial, "DejaVu Sans", sans-serif;
     font-size: 7.5pt;
     color: #64748b;
@@ -92,154 +92,124 @@ html, body {
   print-color-adjust: exact;
 }
 
-/* Cover Page */
+/* Academic Cover Page */
 .cover-page {
   width: 210mm;
   height: 297mm;
-  background: linear-gradient(155deg, #0b132b 0%, #172554 58%, #4c0519 100%);
-  color: #f8fafc;
-  padding: 24mm 20mm 20mm 20mm;
+  background: #ffffff;
+  color: #0f172a;
+  padding: 18mm 18mm 16mm 18mm;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   position: relative;
-  overflow: hidden;
   break-after: page;
 }
 
-.cover-accent-bar {
-  width: 72px;
-  height: 5px;
-  background: #f43f5e;
-  border-radius: 3px;
-  margin-bottom: 18px;
-}
-
-.cover-org {
-  font-size: 10pt;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #cbd5e1;
-  font-weight: 600;
-  margin-bottom: 6px;
-}
-
-.cover-course {
-  font-size: 11pt;
-  color: #fda4af;
-  font-weight: 600;
-  margin-bottom: 42px;
-}
-
-.cover-badge {
-  display: inline-block;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.08);
-  padding: 4px 12px;
-  border-radius: 999px;
-  font-size: 8.5pt;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  margin-bottom: 14px;
-}
-
-.cover-title {
-  font-size: 32pt;
-  line-height: 1.12;
-  font-weight: 800;
-  margin: 0 0 12px 0;
-  letter-spacing: -0.02em;
-}
-
-.cover-subtitle {
-  font-size: 14pt;
-  line-height: 1.4;
-  color: #e2e8f0;
-  font-weight: 400;
-  max-width: 155mm;
-  margin: 0 0 28px 0;
-}
-
-.cover-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  margin: 22px 0 34px 0;
-}
-
-.cover-kpi {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 8px;
-  padding: 12px 10px;
+.cover-frame {
+  border: 1.5pt solid #1e293b;
+  outline: 0.5pt solid #64748b;
+  outline-offset: -4pt;
+  height: 100%;
+  padding: 18mm 16mm 14mm 16mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
   text-align: center;
 }
 
-.cover-kpi .val {
-  font-size: 16pt;
-  font-weight: 800;
-  color: #ffffff;
-  display: block;
+.cover-org {
+  font-size: 10.5pt;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #0f172a;
+  font-weight: 700;
+  margin-bottom: 4px;
 }
 
-.cover-kpi .lbl {
-  font-size: 7.5pt;
-  color: #cbd5e1;
+.cover-faculty {
+  font-size: 10pt;
+  text-transform: uppercase;
+  color: #334155;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.cover-rule {
+  width: 90px;
+  height: 1.5pt;
+  background: #1e293b;
+  margin: 12px auto 26px auto;
+}
+
+.cover-course {
+  font-size: 11.5pt;
+  color: #1e293b;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  margin-bottom: 10px;
+}
+
+.cover-label {
+  font-size: 13pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #334155;
+  letter-spacing: 0.08em;
+  margin: 18px 0 8px 0;
+}
+
+.cover-title {
+  font-size: 26pt;
+  line-height: 1.18;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0 0 10px 0;
+  text-transform: uppercase;
+}
+
+.cover-subtitle {
+  font-size: 11.5pt;
+  line-height: 1.48;
+  color: #334155;
+  font-weight: 400;
+  max-width: 145mm;
+  margin: 0 auto 24px auto;
 }
 
 .cover-meta-card {
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 10px;
-  padding: 16px 18px;
-}
-
-.cover-meta-card h3 {
-  margin: 0 0 10px 0;
-  font-size: 9pt;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #fda4af;
+  text-align: left;
+  border-top: 1pt solid #334155;
+  border-bottom: 1pt solid #334155;
+  padding: 12px 6px;
+  margin: 12px auto 0 auto;
+  width: 100%;
 }
 
 .cover-meta-grid {
   width: 100%;
   border-collapse: collapse;
-  font-size: 8.5pt;
+  font-size: 9.2pt;
 }
 
 .cover-meta-grid td {
-  padding: 4px 6px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
-  color: #e2e8f0;
+  padding: 4.5px 6px;
+  color: #0f172a;
   vertical-align: top;
 }
 
-.cover-meta-grid tr:last-child td {
-  border-bottom: none;
-}
-
 .cover-meta-grid td.key {
-  width: 32%;
-  color: #94a3b8;
-  font-weight: 600;
-}
-
-.cover-meta-card code {
-  background: rgba(255, 255, 255, 0.14);
-  color: #f8fafc;
-  border: 0.5pt solid rgba(255, 255, 255, 0.22);
+  width: 30%;
+  color: #334155;
+  font-weight: 700;
 }
 
 .cover-footer {
-  display: flex;
-  justify-content: space-between;
-  font-size: 8.5pt;
-  color: #cbd5e1;
-  border-top: 1px solid rgba(255, 255, 255, 0.16);
-  padding-top: 10px;
+  font-size: 9.2pt;
+  font-weight: 600;
+  color: #334155;
+  letter-spacing: 0.02em;
 }
 
 /* Headings & Sections */

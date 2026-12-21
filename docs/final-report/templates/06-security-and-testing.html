@@ -38,12 +38,19 @@
 
 <section id="testing-evidence">
   <h2>5.3. Bằng chứng Kiểm thử Tự động (§3.2)</h2>
-  <div class="kpi-grid">
-    <div class="kpi-card navy"><div class="k-val">{{testing.vitestBackendTests}}</div><div class="k-lbl">Vitest Backend</div><div class="k-note">{{testing.vitestBackendFiles}} file test (0 fail)</div></div>
-    <div class="kpi-card teal"><div class="k-val">{{testing.d11NativeTests}} + {{testing.ed25519NativeTests}}</div><div class="k-lbl">Native node:test</div><div class="k-note">D-11 REST + Ed25519 token</div></div>
-    <div class="kpi-card blue"><div class="k-val">{{testing.pureUnitModulesPassing}}/12</div><div class="k-lbl">Module &ge;{{testing.pureUnitMinPerModule}} unit</div><div class="k-note">100% pure unit không HTTP</div></div>
-    <div class="kpi-card"><div class="k-val">{{testing.e2ePassed}}/{{testing.e2eTotal}}</div><div class="k-lbl">Playwright E2E</div><div class="k-note">5 luồng trên Docker Compose</div></div>
-  </div>
+  <table class="data">
+    <thead>
+      <tr><th class="center">Vitest Backend</th><th class="center">Native node:test</th><th class="center">Module &ge;{{testing.pureUnitMinPerModule}} pure unit</th><th class="center">Playwright E2E (D-10)</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="center"><strong>{{testing.vitestBackendTests}}</strong> tests ({{testing.vitestBackendFiles}} file)</td>
+        <td class="center"><strong>{{testing.d11NativeTests}} + {{testing.ed25519NativeTests}}</strong> (D-11 / Ed25519)</td>
+        <td class="center"><strong>{{testing.pureUnitModulesPassing}}/12</strong> module backend</td>
+        <td class="center"><strong>{{testing.e2ePassed}}/{{testing.e2eTotal}}</strong> PASS (5 luồng, SHA <code>{{testing.e2eEvidenceSha}}</code>)</td>
+      </tr>
+    </tbody>
+  </table>
   <ul>
     <li><strong>Unit &amp; Schema Parity:</strong> Đủ <strong>{{testing.pureUnitModulesPassing}}/12 module backend</strong> có &ge;8 pure unit test case (không HTTP/PG): <code>auth</code> (51), <code>user</code> (8), <code>cinema</code>, <code>movie</code> (15), <code>showtime</code> (14), <code>product</code>, <code>report</code>, <code>booking</code> (13), <code>payment</code> (36), <code>ticket</code>, <code>notification</code>, <code>share</code>. Ngoài ra có bộ schema parity (<code>auth</code> 43, <code>forms</code> 30, <code>user</code> 35 case) đối soát Zod dùng chung.</li>
     <li><strong>API Success/Error Matrix:</strong> Kiểm thử phủ <strong>{{openapi.mountedRestOps}}/{{openapi.mountedRestOps}} endpoint REST</strong> kèm các mã lỗi nghiệp vụ (<code>400</code>, <code>401</code>, <code>403</code>, <code>404</code>, <code>409</code>, <code>413</code>, <code>415</code>, <code>422</code>, <code>429</code>, <code>503</code>), tích hợp PostgreSQL 17 thật cho khóa ghế, hủy vé, hoàn tiền, check-in và RBAC nhiều rạp.</li>

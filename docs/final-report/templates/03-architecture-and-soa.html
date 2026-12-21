@@ -19,7 +19,7 @@
         <td><strong><code>payment-service</code></strong></td>
         <td class="center"><code>:3001</code></td>
         <td><strong>Business DB (<code>cinema_dev</code>, DB role riêng):</strong> <code>payments</code>, <code>payment_confirmation_outbox</code>, <code>payment_refunds</code>, <code>payment_cancellation_reservations</code>, <code>payment_internal_event_receipts</code></td>
-        <td>Mô phỏng cổng thanh toán (Payment Simulator: thành công/thất bại), bảo vệ lũy nghiệm qua <code>Idempotency-Key</code>, xử lý hoàn tiền nội bộ và gửi callback ký HMAC raw-body về Core.</td>
+        <td>Mô phỏng cổng thanh toán (Payment Simulator: thành công/thất bại), bảo vệ tính lũy đẳng qua <code>Idempotency-Key</code>, xử lý hoàn tiền nội bộ và gửi callback ký HMAC raw-body về Core.</td>
       </tr>
       <tr>
         <td><strong><code>notification-service</code></strong></td>

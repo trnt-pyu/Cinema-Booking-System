@@ -2,9 +2,9 @@
   <h1 class="chapter"><span class="num">01</span> Giới thiệu, Phân tích Yêu cầu &amp; Use Cases</h1>
 
   <h2>1.1. Bối cảnh và Mục tiêu Dự án</h2>
-  <p>Trong thực tế vận hành chuỗi rạp chiếu phim tại Việt Nam, việc đặt vé trực tuyến đòi hỏi tính nhất quán dữ liệu cao tại các điểm tranh chấp ghế (hai khách chọn cùng một ghế hoặc mua lẻ một ghế đôi), xác thực an toàn theo phạm vi cụm rạp, thanh toán lũy nghiệm chống trừ tiền trùng, và soát vé nhanh qua mã QR. Đồ án <strong>CineNova</strong> giải quyết toàn bộ vòng đời đặt vé trên nền tảng web hiện đại, đồng thời đáp ứng các tiêu chuẩn học thuật về kiến trúc hướng dịch vụ, bảo mật, kiểm thử tự động, hiệu năng, khả năng tiếp cận (WCAG AA) và triển khai container.</p>
+  <p>Trong thực tế vận hành chuỗi rạp chiếu phim tại Việt Nam, việc đặt vé trực tuyến đòi hỏi tính nhất quán dữ liệu cao tại các điểm tranh chấp ghế (hai khách chọn cùng một ghế hoặc mua lẻ một ghế đôi), xác thực an toàn theo phạm vi cụm rạp, thanh toán có tính lũy đẳng chống trừ tiền trùng, và soát vé nhanh qua mã QR. Đồ án <strong>CineNova</strong> giải quyết toàn bộ vòng đời đặt vé trên nền tảng web hiện đại, đồng thời đáp ứng các yêu cầu học thuật về kiến trúc hướng dịch vụ, bảo mật, kiểm thử tự động, hiệu năng, khả năng tiếp cận và triển khai container.</p>
 
-  <p class="small"><strong>Nguồn đặc tả đối chiếu:</strong> <code>docs/requirements.md</code>, <code>docs/d13-requirements-traceability.md</code>, <code>docs/roles.md</code> và GitHub Issue <code>#48</code>. <em>Lưu ý minh bạch:</em> Tệp PDF đề bài gốc trên Google Drive (<code>web-project-short.pdf</code>) bị bật hạn chế quyền tải (<code>copyRequiresWriterPermission: true</code> / HTTP 403), do đó nhóm đối chiếu trực tiếp qua đặc tả đã tổng hợp trong kho mã nguồn và danh sách 5 tiêu chí đầu từ biểu mẫu nộp bài do người dùng cung cấp.</p>
+  <p class="small">Phạm vi phân tích bám sát các yêu cầu chức năng và phi chức năng của đồ án môn <em>Phát triển Ứng dụng Web</em> (đối chiếu trong <code>docs/requirements.md</code> và <code>docs/d13-requirements-traceability.md</code>).</p>
 
   <h2>1.2. Vai trò Người dùng (RBAC &amp; Cinema Scope)</h2>
   <table class="data">

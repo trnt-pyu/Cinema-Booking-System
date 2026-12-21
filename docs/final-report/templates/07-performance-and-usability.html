@@ -22,7 +22,7 @@
       {{blocks.explainRows}}
     </tbody>
   </table>
-  <p class="small"><strong>Giải thích kỹ thuật:</strong> Tất cả 6 truy vấn có thời gian thực thi &lt; 0.7 ms. Với bảng nhỏ (25 dòng <code>movies</code>, 105 dòng <code>showtimes</code>), bộ tối ưu PostgreSQL chủ động chọn <em>Seq Scan</em> vì chi phí đọc 1–2 page thấp hơn duyệt chỉ mục. Khi quy mô lớn hơn, {{performance.namedIndexesCount}} chỉ mục B-Tree (như <code>movies_status_created_at_idx</code>, <code>showtimes_status_starts_at_idx</code>, <code>showtimes_movie_status_starts_at_idx</code>, <code>showtime_seats_showtime_id_status_hold_expires_at_index</code>, <code>bookings_user_created_at_idx</code>) sẽ đảm bảo kế hoạch Index Scan ổn định.</p>
+  <p class="small"><strong>Giải thích kỹ thuật:</strong> Tất cả 6 truy vấn có thời gian thực thi &lt; 0.7 ms trên bộ dữ liệu mẫu. Với bảng nhỏ (25 dòng <code>movies</code>, 105 dòng <code>showtimes</code>), bộ tối ưu PostgreSQL chủ động chọn <em>Seq Scan</em> vì chi phí đọc 1–2 page thấp hơn duyệt chỉ mục. Khi quy mô lớn hơn, {{performance.namedIndexesCount}} chỉ mục B-Tree (như <code>movies_status_created_at_idx</code>, <code>showtimes_status_starts_at_idx</code>, <code>showtimes_movie_status_starts_at_idx</code>, <code>showtime_seats_showtime_id_status_hold_expires_at_index</code>, <code>bookings_user_created_at_idx</code>) tạo điều kiện cho query planner lựa chọn Index Scan tùy thuộc vào thống kê bảng, độ chọn lọc và chi phí ước lượng thực tế.</p>
 
   <h2>6.2. Ngân sách Bundle Frontend &amp; Live-Backend Lighthouse Desktop</h2>
   <div class="two-col">
@@ -55,7 +55,7 @@
         <text x="40" y="45" text-anchor="middle" font-size="18" font-weight="800" fill="#166534">{{lighthouse.accessibility}}</text>
       </svg>
       <div style="font-size:8pt; font-weight:700;">Accessibility</div>
-      <div class="small">0 vi phạm WCAG</div>
+      <div class="small">Kiểm tra tự động Lighthouse</div>
     </div>
     <div class="ring-box">
       <svg viewBox="0 0 80 80" width="66" height="66" role="img" aria-label="Lighthouse Best Practices 100">
@@ -87,8 +87,8 @@
     </thead>
     <tbody>
       <tr><td><strong>Ma trận Chrome CDP sống</strong></td><td><span class="badge ok">{{accessibility.cdpChecksPassed}}/{{accessibility.cdpChecksTotal}} PASS</span></td><td>Phủ các route công khai, đặt vé, vé QR, tài khoản, Staff check-in và 9 trang Admin ở 3 viewport (<code>360&times;800</code>, <code>768&times;1024</code>, <code>1280&times;900</code>); <code>overflowX: false</code>, 0 lỗi mạng/console ngoài dự kiến.</td></tr>
-      <tr><td><strong>Độ tương phản WCAG AA</strong></td><td><span class="badge ok">{{accessibility.wcagContrastChecks}} kiểm tra (min {{accessibility.minContrastRatio}})</span></td><td>Đạt chuẩn &ge; <code>{{accessibility.wcagTargetRatio}}:1</code> cho văn bản thường. Đã nâng sắc độ liên kết/nút rose-700 (A-14, B-11) để loại bỏ cảnh báo tương phản thấp.</td></tr>
-      <tr><td><strong>Điều hướng bàn phím (Tab)</strong></td><td><span class="badge ok">{{accessibility.keyboardTabStops}}/{{accessibility.keyboardTabStops}} focus stop</span></td><td>Xác minh vòng lặp focus có viền nổi rõ trên <code>/</code>, sơ đồ ghế, checkout, chi tiết vé QR và <code>/admin/movies</code>; dialog có đóng/trả focus đúng chuẩn.</td></tr>
+      <tr><td><strong>Kiểm tra tương phản tự động</strong></td><td><span class="badge info">{{accessibility.wcagContrastChecks}} phép đo (min {{accessibility.minContrastRatio}})</span></td><td>Kiểm tra tương phản DOM tự động trên các trang đã đo, không phát hiện lỗi (ngưỡng tham chiếu <code>{{accessibility.wcagTargetRatio}}:1</code>). Đã nâng sắc độ liên kết/nút rose-700 (A-14, B-11). <em>Chưa đánh giá WCAG AA đầy đủ toàn hệ thống.</em></td></tr>
+      <tr><td><strong>Điều hướng bàn phím (Tab)</strong></td><td><span class="badge info">{{accessibility.keyboardTabStops}} focus stop (luồng chính)</span></td><td>Đã thử nghiệm Tab focus trên <code>/</code>, sơ đồ ghế, checkout, chi tiết vé QR và <code>/admin/movies</code>; riêng focus ring của sidebar mới chỉ đo tự động, chưa kiểm chứng thủ công đầy đủ mọi luồng.</td></tr>
       <tr><td><strong>Biểu mẫu &amp; Trạng thái UI</strong></td><td><span class="badge ok">Label + Loading/Error</span></td><td>Mọi input gắn <code>label</code>/<code>aria-*</code>, báo lỗi ngay dưới trường nhập, có hộp thoại xác nhận trước thao tác xóa/hủy không thể hoàn tác.</td></tr>
     </tbody>
   </table>

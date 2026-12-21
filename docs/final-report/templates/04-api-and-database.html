@@ -4,17 +4,25 @@
   <h2>3.1. Quy ước REST API &amp; Tự động hóa OpenAPI 3.1</h2>
   <p>Toàn bộ 3 dịch vụ tuân thủ chuẩn REST/JSON tại tiền tố <code>/api/v1</code> (các endpoint nội bộ đặt riêng dưới <code>/internal/v1</code> và bị chặn khỏi traffic công khai). Đặc tả <strong>OpenAPI {{openapi.version}}</strong> được sinh tự động từ <strong>shared Zod schemas</strong> qua <code>zod-to-openapi</code>, kiểm tra cú pháp bằng <strong>Redocly CLI</strong> và ép kiểm tra drift trong CI (<code>openapi:check-drift</code>):</p>
 
-  <div class="kpi-grid">
-    <div class="kpi-card navy"><div class="k-val">{{openapi.mountedRestOps}}</div><div class="k-lbl">Mounted REST ops</div><div class="k-note">Trên cả 3 Express services</div></div>
-    <div class="kpi-card teal"><div class="k-val">{{openapi.runtimeSchemas}}</div><div class="k-lbl">Runtime Schemas</div><div class="k-note">OpenAPI 3.1 null unions</div></div>
-    <div class="kpi-card blue"><div class="k-val">{{openapi.jsonBodyBindings}}</div><div class="k-lbl">JSON Body Bindings</div><div class="k-note">Đồng bộ validation server/client</div></div>
-    <div class="kpi-card"><div class="k-val">{{openapi.missingRoutes}} / {{openapi.staleRoutes}}</div><div class="k-lbl">Missing / Stale</div><div class="k-note">0 route lệch đặc tả</div></div>
-  </div>
+  <table class="data">
+    <thead>
+      <tr><th class="center">Mounted REST ops</th><th class="center">SSR route</th><th class="center">Runtime Schemas</th><th class="center">JSON Body Bindings</th><th class="center">Missing / Stale</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="center"><strong>{{openapi.mountedRestOps}}</strong> (3 Express services)</td>
+        <td class="center"><strong>{{openapi.ssrRoutes}}</strong> (<code>/share/movies/:id</code>)</td>
+        <td class="center"><strong>{{openapi.runtimeSchemas}}</strong> (OpenAPI 3.1)</td>
+        <td class="center"><strong>{{openapi.jsonBodyBindings}}</strong></td>
+        <td class="center"><strong>{{openapi.missingRoutes}} / {{openapi.staleRoutes}}</strong></td>
+      </tr>
+    </tbody>
+  </table>
 
   <ul>
     <li><strong>Phong bì JSON thống nhất:</strong> Thành công trả <code>{ data, pagination? }</code>; lỗi trả <code>{ error: { code, message, details?, requestId } }</code> kèm mã HTTP chuẩn (<code>400</code>, <code>401</code>, <code>403</code>, <code>404</code>, <code>409</code>, <code>413</code>, <code>415</code>, <code>422</code>, <code>429</code>, <code>503</code>).</li>
     <li><strong>Phân trang &amp; chống DoS:</strong> Giới hạn <code>limit &le; 100</code>, body cap JSON, <code>statement_timeout = 10s</code>, giới hạn tốc độ theo IP/tài khoản (<code>Retry-After</code> + <code>no-store</code>). Nén <code>gzip</code> chỉ bật trên GET danh mục công khai ẩn danh.</li>
-    <li><strong>Lũy nghiệm (Idempotency):</strong> Các thao tác tạo giữ chỗ, xử lý thanh toán, phát hành vé và hoàn tiền bắt buộc truyền/đối soát header <code>Idempotency-Key</code> (UUID) để chống ghi trùng khi mạng chập chờn hoặc click đúp.</li>
+    <li><strong>Tính lũy đẳng (Idempotency):</strong> Các thao tác tạo giữ chỗ, xử lý thanh toán, phát hành vé và hoàn tiền bắt buộc truyền/đối soát header <code>Idempotency-Key</code> (UUID) để chống ghi trùng khi mạng chập chờn hoặc click đúp.</li>
   </ul>
 
   <h3>Trích đoạn OpenAPI 3.1 tiêu biểu (<code>docs/openapi.yaml</code>)</h3>

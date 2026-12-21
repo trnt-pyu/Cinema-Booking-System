@@ -1,94 +1,71 @@
 <section id="contributions" class="page-break">
   <h1 class="chapter"><span class="num">08</span> Phân công, Thống kê Đóng góp &amp; Bài học Kinh nghiệm</h1>
 
-  <h2>8.1. Cơ cấu Nhóm &amp; Số liệu Git / Pull Request Đã Xác minh</h2>
-  <p class="small">Thống kê trực tiếp từ GitHub API và <code>git log</code> trên nhánh <code>main</code> (baseline <code>{{meta.baselineSha}}</code>, ngày {{meta.reportDateDisplay}}). Nhóm hiện còn <strong>{{meta.activeMemberCount}} thành viên hoạt động</strong>; {{meta.departedMemberNote}}</p>
-
-  <div class="two-col">
-    <div>{{blocks.prBarChartSvg}}</div>
-    <div>{{blocks.commitBarChartSvg}}</div>
-  </div>
+  <h2>8.1. Thành viên Hiện tại &amp; Thống kê Git / Pull Request</h2>
+  <p class="small">Thống kê trên nhánh <code>main</code> tại mốc <code>{{meta.baselineSha}}</code> (ngày {{meta.reportDateDisplay}}), tổng hợp từ GitHub API và lịch sử <code>git log</code>. Nhóm hiện có <strong>{{meta.activeMemberCount}} thành viên hoạt động</strong>; {{meta.departedMemberNote}}</p>
 
   <table class="data">
     <thead>
-      <tr><th style="width:18%;">Role / Thành viên</th><th class="num">PR merged</th><th class="num">Non-merge commit</th><th style="width:26%;">Bí danh Git ghi nhận</th><th>Đóng góp kỹ thuật trọng tâm</th></tr>
+      <tr>
+        <th style="width:24%;">Thành viên (MSSV / Role)</th>
+        <th class="num" style="width:10%;">PR merged</th>
+        <th class="num" style="width:13%;">Non-merge commit</th>
+        <th style="width:20%;">Git author alias</th>
+        <th>Phạm vi đóng góp kỹ thuật chính</th>
+      </tr>
     </thead>
     <tbody>
       <tr>
-        <td><strong>Role D</strong><br>Trâm (<code>@trnt-pyu</code>)</td>
+        <td><strong>Trần Thị Ngọc Trâm</strong><br>24127563 · Role D (<code>@trnt-pyu</code>)</td>
         <td class="num"><strong>36</strong></td>
         <td class="num">223</td>
         <td><code>trnt-pyu</code> (223)</td>
-        <td>Khởi tạo repo, Ticket/QR/Check-in (D-03/05/06/07), Notification (D-11), Ed25519/HMAC (D-09/12), Docker/CI/Cloud Preview (D-08/10/13), S-08 &amp; tiếp nhận C-09.</td>
+        <td>Khởi tạo dự án, Ticket/QR/Check-in (D-03/05/06/07), Notification (D-11), HMAC/Ed25519 (D-09/12), Docker/CI/Cloud Preview (D-08/10/13), S-08 và tiếp nhận hoàn thiện C-09.</td>
       </tr>
       <tr>
-        <td><strong>Role A</strong><br>Đan Thần (<code>@thandan1241</code>)</td>
+        <td><strong>Phan Đan Thần</strong><br>24127538 · Role A (<code>@thandan1241</code>)</td>
         <td class="num"><strong>34</strong></td>
         <td class="num">82</td>
         <td><code>Than</code> (62), <code>thandan1241</code> (20)</td>
-        <td>Auth/JWT/HttpOnly Cookie/Reset OTP (A-01/03/04/09/16), Cinema/Room/Seat API &amp; RBAC <code>staff_assignments</code> (A-05/06/07/10), Design System, SSR Share (A-12), Account History (A-11), IDOR/S-03..S-07 docs.</td>
+        <td>Auth/JWT/HttpOnly Cookie/Reset OTP (A-01/03/04/09/16), Cinema/Room/Seat API &amp; RBAC <code>staff_assignments</code> (A-05/06/07/10), Design System, SSR Share (A-12), Account History (A-11), kiểm thử IDOR &amp; tài liệu S-03..S-07.</td>
       </tr>
       <tr>
-        <td><strong>Role B</strong><br>Ngô Trung Nghĩa (<code>@ntnghia1612</code>)</td>
+        <td><strong>Ngô Trung Nghĩa</strong><br>19127484 · Role B (<code>@ntnghia1612</code>)</td>
         <td class="num"><strong>21</strong></td>
         <td class="num">114</td>
         <td><code>ntnghia</code> (114)</td>
-        <td>S-01/S-02 SOA &amp; Contract, Movie/Showtime/Pricing/Report API (B-01/03/04/05/07), Shared Layouts &amp; Admin UI (B-02/06/08/10), RBAC fix (#68), CODEOWNERS/CI (#71/#84), Testing/Coverage/Perf/WCAG (B-11 #165), Demo Dataset (B-12 #173), Final PDF Report (S-06).</td>
+        <td>Thiết kế SOA &amp; Contract (S-01/S-02), Movie/Showtime/Pricing/Report API (B-01/03/04/05/07), Shared Layouts &amp; Admin UI (B-02/06/08/10), sửa RBAC, CODEOWNERS/CI, kiểm thử/coverage/hiệu năng (B-11), dữ liệu mẫu B-12 và biên soạn báo cáo cuối kỳ.</td>
       </tr>
       <tr>
-        <td><strong>Role C</strong>*<br>Hoàng Anh (<code>@ciroz217</code>)</td>
-        <td class="num"><strong>11</strong></td>
+        <td><em>Nguyễn Hoàng Anh*</em><br>21126050 · Role C (<code>@ciroz217</code>)</td>
+        <td class="num">11</td>
         <td class="num">415</td>
         <td><code>Nguyen Hoang Anh</code> (270), <code>HoangAnh271</code> (144), <code>ciroz217</code> (1)</td>
-        <td><em>(Đã rời nhóm — giữ nguyên attribution)</em> Booking schema/constraints (C-01), SeatMap UI (C-02), Availability/Atomic Hold/Create (C-03..05), Payment Simulator &amp; HMAC callback (C-06), Checkout UI (C-07), History (C-08), Cancellation/Refund (C-10 #143).</td>
+        <td><em>(Đóng góp lịch sử — đã ngừng tham gia giữa kỳ)</em> Booking schema/constraints (C-01), SeatMap UI (C-02), Availability/Atomic Hold/Create (C-03..05), Payment Simulator &amp; HMAC callback (C-06), Checkout UI (C-07), History (C-08), Cancellation/Refund (C-10).</td>
       </tr>
       <tr>
-        <td><strong>Bot</strong> (<code>dependabot</code>)</td>
-        <td class="num">5</td>
-        <td class="num">5</td>
-        <td><code>dependabot[bot]</code> (5)</td>
-        <td>Cập nhật phiên bản GitHub Actions đã ghim SHA (#152–#154, #174, #188).</td>
-      </tr>
-      <tr>
-        <td><strong>Tổng cộng</strong></td>
-        <td class="num"><strong>{{prs.total}}</strong></td>
-        <td class="num"><strong>{{git.nonMergeCommits}}</strong></td>
-        <td>+ {{git.mergeCommits}} merge commit = <strong>{{git.totalCommits}}</strong> tổng</td>
-        <td>Đủ lịch sử review chéo, tách PR theo tính năng trên GitHub.</td>
+        <td><strong>Tổng đóng góp lịch sử</strong></td>
+        <td class="num"><strong>102</strong></td>
+        <td class="num"><strong>834</strong></td>
+        <td>+ 5 PR / 5 commit bot tự động</td>
+        <td>Toàn bộ nhánh <code>main</code>: <strong>{{prs.total}}</strong> PR merged, <strong>{{git.nonMergeCommits}}</strong> non-merge + <strong>{{git.mergeCommits}}</strong> merge = <strong>{{git.totalCommits}}</strong> commit.</td>
       </tr>
     </tbody>
   </table>
-  <p class="small"><em>Lưu ý minh bạch:</em> Số commit và số PR là chỉ số định lượng khác nhau; mỗi thành viên tự chịu trách nhiệm giải thích phần đóng góp cá nhân và ký xác nhận cuối cùng tại Issue <code>#48</code> và bảng tính <em>Project Contribution Report</em>.</p>
+  <p class="small"><em>Ghi chú phương pháp thống kê:</em> Tài khoản tự động <code>dependabot[bot]</code> (5 PR cập nhật phiên bản GitHub Actions, 5 commit) được tách riêng, không tính như thành viên nhóm. Số lượng commit và Pull Request phản ánh khối lượng lịch sử khác nhau và không được dùng làm tiêu chí duy nhất để đánh giá đóng góp cá nhân; thông tin chi tiết giờ làm và phân công từng đầu việc đối chiếu với <em>Project Contribution Report</em> của nhóm.</p>
 </section>
 
 <section id="lessons-learned" class="page-break">
   <h2>8.2. Khó khăn, Giải pháp &amp; Bài học Kinh nghiệm</h2>
   <table class="data">
-    <thead><tr><th style="width:24%;">Khó khăn gặp phải</th><th style="width:38%;">Giải pháp đã áp dụng</th><th>Bài học rút ra</th></tr></thead>
+    <thead><tr><th style="width:22%;">Vấn đề gặp phải</th><th style="width:39%;">Nguyên nhân &amp; Giải pháp áp dụng</th><th>Kết quả &amp; Bài học rút ra</th></tr></thead>
     <tbody>
-      <tr><td><strong>Tranh chấp ghế &amp; ghế đôi lẻ</strong></td><td>Dùng transaction <code>SELECT ... FOR UPDATE</code> trên <code>showtime_seats</code>, TTL 10 phút, và kiểm tra hai chiều cặp <code>couple_pair_id</code> phía server.</td><td>Không bao giờ tin validation chỉ ở client; mọi invariant tiền/ghế phải được khóa ở tầng DB.</td></tr>
-      <tr><td><strong>An toàn liên dịch vụ &amp; replay</strong></td><td>Kết hợp HMAC raw-body (&le;300s + replay receipt) cho Payment callback và Ed25519 token (&le;60s) cho Notification REST; tách quyền DB từng service.</td><td>Áp dụng phòng thủ nhiều lớp và đặc quyền tối thiểu giúp cô lập rủi ro khi mở rộng SOA.</td></tr>
-      <tr><td><strong>Lệch tài liệu OpenAPI &amp; DTO</strong></td><td>Sinh OpenAPI 3.1 trực tiếp từ shared Zod schema + Redocly lint + <code>openapi:check-drift</code> trong CI + test parity đại diện.</td><td>Tài liệu API phải là sản phẩm phụ tự động từ code để không bị cũ sau vài sprint.</td></tr>
-      <tr><td><strong>Cloud miễn phí vs Demo đủ luồng</strong></td><td>Giữ Cloud Preview (Vercel + Render Free) ở chế độ chỉ đọc an toàn cùng SHA với Docker Local đầy đủ 3 service + Mailpit.</td><td>Công bố rõ giới hạn môi trường triển khai quan trọng hơn cố mở auth/payment không an toàn trên free tier.</td></tr>
-      <tr><td><strong>Thay đổi nhân sự giữa kỳ</strong></td><td>Role D tiếp nhận C-09/S-08, Role A &amp; B duy trì review chéo và bổ sung test/docs; giữ nguyên attribution lịch sử của Role C.</td><td>Quy ước PR nhỏ, CI xanh bắt buộc và README module giúp chuyển giao mượt mà khi thiếu người.</td></tr>
-      <tr><td><strong>Múi giờ Việt Nam &amp; WCAG AA</strong></td><td>Chuẩn hóa <code>Asia/Ho_Chi_Minh</code> trong báo cáo/seed và tự động kiểm tra tương phản DOM (2,328 điểm) + focus bàn phím qua Chrome CDP.</td><td>Lỗi ngày chiếu UTC lệch 7 giờ và màu tương phản thấp chỉ lộ rõ khi test E2E/browser thật.</td></tr>
-    </tbody>
-  </table>
-</section>
-
-<section id="final-checklist">
-  <h2>8.3. Đối chiếu Acceptance Criteria Issue #48 (S-06)</h2>
-  <table class="data">
-    <thead><tr><th style="width:34%;">Tiêu chí Issue #48</th><th style="width:16%;">Owner</th><th class="center" style="width:18%;">Trạng thái</th><th>Bằng chứng / Hạng mục còn mở</th></tr></thead>
-    <tbody>
-      <tr><td>Báo cáo PDF đầy đủ</td><td>Role B &amp; nhóm</td><td class="center"><span class="badge ok">Hoàn tất (PR này)</span></td><td><code>docs/final-report/CineNova-Final-Report.pdf</code> (tự kiểm bằng <code>verify-report.mjs</code>).</td></tr>
-      <tr><td>Video demo &le;15 phút (5 luồng)</td><td>Role D &amp; nhóm</td><td class="center"><span class="badge warn">OPEN</span></td><td>Đã có runbook 14:30 &amp; D-10 E2E 16/16; cần quay video thật kèm playlist YouTube có webcam.</td></tr>
-      <tr><td>Repository &amp; link triển khai</td><td>Role D &amp; nhóm</td><td class="center"><span class="badge warn">PARTIAL</span></td><td>Có repo + Cloud Preview/Swagger; cần xác minh quyền truy cập repo cho giảng viên.</td></tr>
-      <tr><td>Docker Compose &amp; DB nghiệm thu</td><td>Role D, B</td><td class="center"><span class="badge ok">CI Verified</span></td><td>Compose 3 service, B-12 dataset <code>{{dataset.version}}</code>, CI D-13 &amp; E2E xanh.</td></tr>
-      <tr><td>Bằng chứng kiểm thử hợp lệ</td><td>A, B, D</td><td class="center"><span class="badge ok">Verified (SHA mốc)</span></td><td><code>services/api</code> 75.40/64.55/84.11/76.46%, 1,310 Vitest, Lighthouse 100, 60/60 CDP.</td></tr>
-      <tr><td>PR/commit &amp; đóng góp từng người</td><td>Cả nhóm</td><td class="center"><span class="badge warn">PARTIAL</span></td><td>Đã chốt bảng 107 PR / 839 commit trong báo cáo; cần điền Google Sheet &amp; sign-off cá nhân.</td></tr>
-      <tr><td>Không thiếu dữ liệu, link, ảnh</td><td>Cả nhóm</td><td class="center"><span class="badge ok">Verified (PDF)</span></td><td>Tất cả ảnh PNG nhúng trực tiếp &amp; kiểm tra bằng script tự động.</td></tr>
-      <tr><td>Cả nhóm xác nhận hoàn thành</td><td>Cả nhóm</td><td class="center"><span class="badge warn">OPEN</span></td><td>Giữ Issue <code>#48</code> <strong>OPEN</strong> đến khi đủ sign-off 3 thành viên + xác nhận ngoại lệ nhóm.</td></tr>
+      <tr><td><strong>Tranh chấp ghế &amp; ghế đôi lẻ</strong></td><td>Nhiều request đồng thời hoặc client chọn 1 ghế thuộc cặp ghế đôi &rarr; dùng transaction <code>SELECT ... FOR UPDATE</code> trên <code>showtime_seats</code>, TTL 10 phút và kiểm tra hai chiều <code>couple_pair_id</code> phía server.</td><td>Ngăn đặt trùng ghế ở mức cơ sở dữ liệu; mọi ràng buộc nghiệp vụ liên quan đến ghế và tiền phải đặt ở tầng server/DB.</td></tr>
+      <tr><td><strong>Bảo mật liên dịch vụ &amp; replay</strong></td><td>Giao tiếp REST nội bộ giữa Core, Payment và Notification có nguy cơ giả mạo/phát lại &rarr; dùng HMAC raw-body (&le;300s + replay receipt) cho Payment callback và Ed25519 token (&le;60s) cho Notification, tách quyền DB từng dịch vụ.</td><td>Áp dụng nguyên tắc đặc quyền tối thiểu giúp cô lập rủi ro giữa các dịch vụ trong kiến trúc SOA.</td></tr>
+      <tr><td><strong>Lệch đặc tả OpenAPI &amp; DTO</strong></td><td>Tài liệu viết tay dễ lỗi thời khi sửa route &rarr; sinh OpenAPI 3.1 trực tiếp từ shared Zod schema kèm Redocly lint và bước kiểm tra drift trong CI.</td><td>Giữ 77 REST operations khớp đặc tả (0 missing/stale) và giảm sai lệch giữa frontend/backend.</td></tr>
+      <tr><td><strong>Giới hạn Cloud miễn phí</strong></td><td>Gói miễn phí Vercel Hobby + Render Free không phù hợp vận hành đủ 3 service ghi dữ liệu &amp; SMTP &rarr; giữ Cloud Preview ở chế độ chỉ đọc an toàn và chạy đầy đủ 5 luồng trên Docker Compose local.</td><td>Trình bày trung thực phạm vi từng môi trường triển khai thay vì mở endpoint ghi thiếu cách ly an toàn.</td></tr>
+      <tr><td><strong>Thay đổi nhân sự giữa kỳ</strong></td><td>Role C ngừng tham gia khi các phần hồi quy/tích hợp còn mở &rarr; Role D tiếp nhận C-09/S-08, Role A và B duy trì review chéo; giữ nguyên attribution lịch sử của Role C.</td><td>Cấu trúc PR nhỏ, kiểm thử tự động và README module giúp bàn giao và tiếp nhận công việc thuận lợi hơn.</td></tr>
+      <tr><td><strong>Múi giờ Việt Nam &amp; tương phản UI</strong></td><td>Ngày lọc UTC lệch 7 giờ so với Việt Nam và một số màu liên kết có độ tương phản thấp &rarr; chuẩn hóa <code>Asia/Ho_Chi_Minh</code> và bổ sung kiểm tra tương phản DOM tự động qua Chrome CDP.</td><td>Kiểm thử trên trình duyệt thực tế phát hiện sớm lỗi hiển thị và lệch ngày mà unit test thuần túy dễ bỏ qua.</td></tr>
     </tbody>
   </table>
 </section>

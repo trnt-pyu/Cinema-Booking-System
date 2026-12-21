@@ -45,9 +45,16 @@ const REQUIRED_SECTION_IDS = [
   'docker-cicd-deployment',
   'contributions',
   'lessons-learned',
-  'final-checklist',
   'self-assessment',
-  'submission-pack',
+];
+
+const FORBIDDEN_INTERNAL_REPORT_PATTERNS = [
+  { name: 'Drive 403 note', regex: /copyRequiresWriterPermission|HTTP 403/i },
+  { name: 'Internal PR wording', regex: /\bPR này\b/i },
+  { name: 'Internal issue status', regex: /giữ Issue #48/i },
+  { name: 'Mistranslated idempotency', regex: /lũy nghiệm/i },
+  { name: 'Overclaimed WCAG wording', regex: /0 vi phạm WCAG/i },
+  { name: 'Unneeded lecturer grant note', regex: /cấp quyền giảng viên/i },
 ];
 
 const FORBIDDEN_PATTERNS = [
@@ -101,6 +108,9 @@ test('assembled HTML resolves all tokens, images, required sections, and contain
 
   for (const { name, regex } of FORBIDDEN_PATTERNS) {
     assert.equal(regex.test(html), false, `Forbidden pattern detected in HTML: ${name}`);
+  }
+  for (const { name, regex } of FORBIDDEN_INTERNAL_REPORT_PATTERNS) {
+    assert.equal(regex.test(html), false, `Internal/inaccurate phrase detected in formal report HTML: ${name}`);
   }
 
   const imgRegex = /data-evidence-src="([^"]+)"/g;

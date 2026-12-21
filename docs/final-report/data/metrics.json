@@ -7,11 +7,12 @@
     "reportDate": "2026-12-21",
     "reportDateDisplay": "21/12/2026",
     "repoUrl": "https://github.com/trnt-pyu/Cinema-Booking-System",
+    "repoVisibility": "PUBLIC",
     "issueUrl": "https://github.com/trnt-pyu/Cinema-Booking-System/issues/48",
     "baselineSha": "00f2bee",
     "baselineFullSha": "00f2bee1d125fb1e65f04293719618ceb051869f",
     "activeMemberCount": 3,
-    "departedMemberNote": "Role C (@ciroz217) đã rời nhóm; toàn bộ commit/PR lịch sử được giữ nguyên attribution. Ngoại lệ quy mô nhóm 3 người chưa có xác nhận từ giảng viên."
+    "departedMemberNote": "Role C — Nguyễn Hoàng Anh (21126050, @ciroz217) đã ngừng tham gia trong giai đoạn giữa kỳ; toàn bộ commit và PR lịch sử được giữ nguyên attribution. Một số hạng mục tích hợp và hoàn thiện sau đó do Role D tiếp nhận."
   },
   "git": {
     "totalCommits": 1048,
@@ -213,7 +214,8 @@
     "mode": "Cloud Preview (read-only)"
   },
   "submission": {
-    "contributionSheetUrl": "https://docs.google.com/spreadsheets/d/1QmNKYdRQfenEnNSCCP6QiiE8zrneVNtaHLKDcc-Epl0/edit?usp=sharing",
+    "contributionSheetUrl": "https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit",
+    "contributionTemplateUrl": "https://docs.google.com/spreadsheets/d/1QmNKYdRQfenEnNSCCP6QiiE8zrneVNtaHLKDcc-Epl0/edit?usp=sharing",
     "googleFormUrl": "https://forms.gle/tvPxjVSTpphZaPck6",
     "youtubePlaylistStatus": "PENDING — cần ghép video có webcam của từng thành viên thành 1 playlist",
     "scaleNote": "Biểu mẫu Google Form hiển thị thang 0%–100% (bước 10%; thanh cuộn ngang vượt quá 80%)."
@@ -224,7 +226,7 @@
       "criterion": "Chức năng",
       "weightPercent": 40,
       "proposedScore": "80%",
-      "status": "Đề xuất (chờ nhóm chốt trước khi nộp Form)",
+      "status": "Đề xuất theo bằng chứng",
       "evidence": "5/5 luồng nghiệp vụ chính hoạt động trên Docker Compose (D-10 E2E 16/16 PASS tại 8d57521), bao gồm ghế đôi, giữ ghế nguyên tử 10 phút, Payment Simulator, QR/email Mailpit, tra cứu OTP, check-in, hủy vé/hoàn tiền và catalog B-12 (2026.12-b12.1).",
       "limitation": "Cloud Preview miễn phí chạy chế độ chỉ đọc; chưa triển khai 3 service có auth/payment/SMTP trực tiếp trên cloud."
     },
@@ -233,16 +235,16 @@
       "criterion": "Kiến trúc API, tài liệu",
       "weightPercent": 15,
       "proposedScore": "90%",
-      "status": "Đề xuất (chờ nhóm chốt trước khi nộp Form)",
+      "status": "Đề xuất theo bằng chứng",
       "evidence": "3 service Express tách biệt (core/payment/notification), 77 mounted REST ops + 1 SSR route, OpenAPI 3.1 sinh từ Zod (43 runtime schemas, 40 JSON body bindings, Redocly lint, 0 drift), README đầy đủ cho 3 service và 12 backend module.",
-      "limitation": "Đối soát response DTO mang tính đại diện ở một số endpoint chính, chưa exhaustively fuzz toàn bộ nhánh lỗi."
+      "limitation": "Đối soát response DTO mang tính đại diện ở một số endpoint chính, chưa fuzz toàn bộ nhánh lỗi."
     },
     {
       "no": 3,
       "criterion": "Kiến trúc front-end",
       "weightPercent": 10,
       "proposedScore": "90%",
-      "status": "Đề xuất (chờ nhóm chốt trước khi nộp Form)",
+      "status": "Đề xuất theo bằng chứng",
       "evidence": "React 19 + Vite + React Router 8 Data Router + TanStack Query v5 + Context/useReducer (Flux BookingFlow), lazy-load route (137.58 KB gzip <= 250 KB), trang chia sẻ phim SSR có benchmark thực tế đối chiếu CSR (FCP 412ms vs 1854.4ms).",
       "limitation": "SSR chỉ áp dụng cho route /share/movies/:id theo thiết kế, các trang khác là CSR."
     },
@@ -251,7 +253,7 @@
       "criterion": "Bảo mật, kiểm thử",
       "weightPercent": 15,
       "proposedScore": "90%",
-      "status": "Đề xuất (chờ nhóm chốt trước khi nộp Form)",
+      "status": "Đề xuất theo bằng chứng",
       "evidence": "JWT 15 phút, HttpOnly refresh cookie 7 ngày + reuse detection, live cinema-scoped RBAC/IDOR, scrypt timing parity, HMAC raw-body & Ed25519 service tokens (<=60s), rate limit bounded store; 85 Vitest files / 1,310 tests, D11 26/26, Ed25519 53/53, coverage services/api 75.40/64.55/84.11/76.46% (>=60%), D-10 E2E 16/16.",
       "limitation": "Chưa thực hiện pentest độc lập bên ngoài và chưa chạy SMTP thật trên môi trường cloud."
     },
@@ -260,9 +262,9 @@
       "criterion": "Giao diện, responsive",
       "weightPercent": 5,
       "proposedScore": "90%",
-      "status": "Đề xuất (chờ nhóm chốt trước khi nộp Form)",
-      "evidence": "Thiết kế mobile-first, kiểm tra 360/768/1280px (60/60 CDP checks PASS, 0 horizontal overflow), 39 ảnh chụp thực tế, Lighthouse Desktop 100/100/100/92, 2,328 kiểm tra tương phản WCAG AA (tối thiểu 4.53 >= 4.5), 5-step keyboard Tab focus.",
-      "limitation": "Các trang quản trị tối ưu từ tablet (>=768px) trở lên theo đặc tả."
+      "status": "Đề xuất theo bằng chứng",
+      "evidence": "Thiết kế mobile-first, kiểm tra 360/768/1280px (60/60 CDP checks PASS, 0 horizontal overflow), 39 ảnh chụp thực tế, Lighthouse Desktop trang chủ 100/100/100/92, kiểm tra tương phản DOM tự động trên các trang đã đo không phát hiện lỗi (min 4.53), kiểm tra Tab focus trên một số luồng chính.",
+      "limitation": "Chưa đánh giá WCAG AA đầy đủ toàn hệ thống (focus ring sidebar mới chỉ đo, bàn phím mới thử trên một số luồng); các trang quản trị tối ưu từ tablet (>=768px) trở lên."
     }
   ]
 }

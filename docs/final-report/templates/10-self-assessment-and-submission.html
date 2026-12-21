@@ -1,84 +1,56 @@
 <section id="self-assessment" class="page-break">
-  <h1 class="chapter"><span class="num">09</span> Tự đánh giá (5 Tiêu chí Đầu) &amp; Hồ sơ Nộp bài</h1>
+  <h1 class="chapter"><span class="num">09</span> Tự đánh giá, Kết luận &amp; Tài liệu Tham khảo</h1>
 
-  <h2>9.1. Kết quả Tự đánh giá theo 5 Tiêu chí Đầu tiên (&ldquo;Tiêu chí đánh giá&rdquo;)</h2>
-  <p>Theo yêu cầu mục 4 của biểu mẫu nộp bài đồ án, bảng dưới đây trình bày kết quả tự đánh giá của nhóm CineNova theo đúng <strong>5 tiêu chí đầu tiên</strong> hiển thị trên biểu mẫu (thang <code>0%–100%</code>, bước <code>10%</code>; tổng tỷ trọng 5 tiêu chí đầu = <strong>85%</strong> theo cơ cấu <code>40/15/10/15/5/10/5%</code> ghi nhận tại <code>docs/d13-requirements-traceability.md</code>):</p>
+  <h2>9.1. Tự đánh giá theo 5 Tiêu chí Đầu tiên (&ldquo;Tiêu chí đánh giá&rdquo;)</h2>
+  <p>Bảng dưới đây trình bày kết quả tự đánh giá của nhóm theo đúng <strong>5 tiêu chí đầu tiên</strong> trong mục <em>Tiêu chí đánh giá</em> (thang <code>0%–100%</code>, bước <code>10%</code>). Tổng trọng số của 5 tiêu chí đầu là <strong>85%</strong> theo cơ cấu <code>40/15/10/15/5/10/5%</code> (không bao gồm 2 tiêu chí còn lại về triển khai/báo cáo).</p>
 
   <table class="data">
     <thead>
       <tr>
         <th class="center" style="width:4%;">#</th>
-        <th style="width:17%;">Tiêu chí (nguyên văn Form)</th>
-        <th class="num" style="width:8%;">Tỷ trọng</th>
-        <th class="center" style="width:10%;">Mức đề xuất*</th>
-        <th style="width:36%;">Bằng chứng thực tế trong repository</th>
-        <th style="width:25%;">Giới hạn / Ghi chú trung thực</th>
+        <th style="width:17%;">Tiêu chí</th>
+        <th class="num" style="width:8%;">Trọng số</th>
+        <th class="center" style="width:10%;">Tự đánh giá</th>
+        <th style="width:36%;">Cơ sở đánh giá (liên hệ minh chứng trong báo cáo)</th>
+        <th style="width:25%;">Hạn chế thực tế</th>
       </tr>
     </thead>
     <tbody>
       {{blocks.selfAssessmentRows}}
     </tbody>
   </table>
+  <p class="small"><strong>Tổng điểm quy đổi theo mức đề xuất (5 tiêu chí đầu):</strong> <code>0.40&times;80 + 0.15&times;90 + 0.10&times;90 + 0.15&times;90 + 0.05&times;90 = 72.5 / 85</code>.</p>
 
-  <div class="callout warn">
-    <strong class="title">*Lưu ý xác nhận trước khi nộp Google Form</strong>
-    Các mức phần trăm ở trên (<code>80%</code>, <code>90%</code>, <code>90%</code>, <code>90%</code>, <code>90%</code>) là <strong>đề xuất dựa trên bằng chứng đo thực tế</strong> trong repository tính tới baseline <code>{{meta.baselineSha}}</code>. Trước khi gửi biểu mẫu chính thức, cả 3 thành viên (Role A, B, D) cần thống nhất lần cuối các mức tự đánh giá này và bảo đảm khớp 100% giữa PDF và biểu mẫu Google Form.
-  </div>
-</section>
+  <h2>9.2. Kết luận, Hạn chế &amp; Hướng Phát triển</h2>
+  <h3>Kết quả đạt được</h3>
+  <p>Đồ án <strong>CineNova</strong> đã xây dựng được nền tảng đặt vé xem phim đa vai trò theo kiến trúc SOA 3 dịch vụ Express (<code>core-service</code>, <code>payment-service</code>, <code>notification-service</code>), giao diện React 19 SPA kết hợp tuyến SSR <code>/share/movies/:id</code>, đặc tả OpenAPI 3.1 tự động sinh từ Zod (77 REST operations, 0 missing/stale), cơ chế giữ ghế nguyên tử chống trùng, bảo mật JWT/cookie/RBAC/HMAC/Ed25519, độ bao phủ <code>services/api</code> vượt ngưỡng 60%, kết quả kiểm thử tự động toàn diện và khả năng triển khai nhất quán qua Docker Compose cùng Cloud Preview chỉ đọc.</p>
 
-<section id="submission-pack" class="page-break">
-  <h2>9.2. Danh mục Hồ sơ &amp; Biểu mẫu Nộp bài (Mục 5)</h2>
-  <p>Tổng hợp toàn bộ sản phẩm bàn giao và liên kết phục vụ nộp bài qua biểu mẫu chính thức của môn học:</p>
-
-  <table class="data">
-    <thead>
-      <tr><th class="center" style="width:5%;">STT</th><th style="width:28%;">Hạng mục nộp bài</th><th style="width:47%;">Đường dẫn / Tệp đối chiếu</th><th class="center" style="width:20%;">Trạng thái</th></tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td class="center"><strong>1</strong></td>
-        <td><strong>Project Contribution Report</strong> (Google Sheets)</td>
-        <td><code>{{submission.contributionSheetUrl}}</code></td>
-        <td class="center"><span class="badge warn">PENDING (cả nhóm điền)</span></td>
-      </tr>
-      <tr>
-        <td class="center"><strong>2</strong></td>
-        <td><strong>YouTube Playlist</strong> (tất cả video thành viên, <em>có khung webcam thấy rõ khuôn mặt</em>)</td>
-        <td>{{submission.youtubePlaylistStatus}}</td>
-        <td class="center"><span class="badge warn">PENDING (quay &amp; ghép)</span></td>
-      </tr>
-      <tr>
-        <td class="center"><strong>3</strong></td>
-        <td><strong>Báo cáo Đồ án Cuối kỳ (PDF)</strong></td>
-        <td><code>docs/final-report/CineNova-Final-Report.pdf</code><br>(tài liệu nguồn &amp; script tái tạo ở cùng thư mục)</td>
-        <td class="center"><span class="badge ok">Sẵn sàng (PR này)</span></td>
-      </tr>
-      <tr>
-        <td class="center"><strong>4</strong></td>
-        <td><strong>Tự đánh giá 5 tiêu chí đầu</strong></td>
-        <td>Trình bày tại Mục 9.1 của báo cáo này &amp; <code>docs/evidence/S-06/submission-form-checklist.md</code></td>
-        <td class="center"><span class="badge info">Chờ nhóm chốt mức %</span></td>
-      </tr>
-      <tr>
-        <td class="center"><strong>5</strong></td>
-        <td><strong>Biểu mẫu nộp bài (Google Form)</strong></td>
-        <td><code>{{submission.googleFormUrl}}</code></td>
-        <td class="center"><span class="badge warn">PENDING (chờ mục 1, 2, 4)</span></td>
-      </tr>
-    </tbody>
-  </table>
-
-  <h3>Liên kết kỹ thuật bổ trợ điền biểu mẫu / kiểm tra</h3>
+  <h3>Hạn chế hiện tại</h3>
   <ul>
-    <li><strong>GitHub Repository:</strong> <code>{{meta.repoUrl}}</code> (cấp quyền giảng viên trước khi khóa nộp).</li>
-    <li><strong>Cloud Preview SPA (Vercel):</strong> <code>{{deployment.vercelUrl}}</code> (read-only, SHA <code>{{deployment.cloudSha}}</code>).</li>
-    <li><strong>Backend API &amp; Swagger UI (Render):</strong> <code>{{deployment.swaggerUrl}}</code> · Health: <code>{{deployment.healthUrl}}</code>.</li>
-    <li><strong>Local Docker Demo:</strong> <code>docker compose up --build -d --wait</code> &rarr; <code>{{deployment.localDockerUrl}}</code>.</li>
-    <li><strong>Checklist nộp bài &amp; Issue theo dõi:</strong> <code>docs/evidence/S-06/submission-form-checklist.md</code> · Issue <code>#48</code> (giữ <strong>OPEN</strong> tới khi cả nhóm nộp và xác nhận).</li>
+    <li>Môi trường Cloud Preview miễn phí (Vercel Hobby + Render Free) chỉ chạy ở chế độ đọc; các luồng đăng nhập, đặt vé, thanh toán, hoàn tiền, gửi email SMTP và tách riêng Payment/Notification được minh họa trên Docker Compose local.</li>
+    <li>Chưa thực hiện kiểm thử xâm nhập (pentest) độc lập bên ngoài và chưa triển khai cổng thanh toán thương mại thật.</li>
+    <li>Tự động hóa kiểm tra tương phản DOM và Lighthouse mới thực hiện trên tập trang đã đo; chưa hoàn tất đánh giá thủ công WCAG AA toàn diện trên mọi trạng thái tương tác.</li>
+    <li>Biện pháp SSR chỉ áp dụng cho tuyến chia sẻ phim <code>/share/movies/:id</code>; phép đo so sánh CSR/SSR thực hiện giữa hai tuyến khác nội dung nên chỉ phản ánh hiệu quả tải nhanh metadata chia sẻ, không suy rộng cho mọi trang ứng dụng.</li>
   </ul>
 
-  <div class="callout" style="margin-top: 14px;">
-    <strong class="title">Lời kết</strong>
-    Đồ án CineNova đã hiện thực đầy đủ nền tảng đặt vé xem phim đa vai trò theo kiến trúc SOA 3 dịch vụ Express, tuân thủ OpenAPI 3.1 tự động, bảo mật nhiều lớp, độ bao phủ <code>services/api</code> vượt ngưỡng 60%, hiệu năng Lighthouse 100/100/100/92 và giao diện responsive không tràn ngang trên cả mobile, tablet và desktop. Mọi giới hạn của môi trường Cloud Preview miễn phí và các đầu việc bàn giao ngoài mã nguồn (video webcam, bảng tính đóng góp, biểu mẫu nộp bài, xác nhận ngoại lệ nhóm 3 người) đều được ghi nhận trung thực để phục vụ buổi chấm cuối kỳ.
-  </div>
+  <h3>Hướng phát triển</h3>
+  <ul>
+    <li>Triển khai đầy đủ 3 dịch vụ Express, 2 cụm PostgreSQL và dịch vụ email SMTP trên hạ tầng cloud có trả phí kèm giám sát tập trung (metrics/tracing) và backup tự động.</li>
+    <li>Bổ sung thanh toán trực tuyến sandbox/chính thức (VNPay, MoMo), cập nhật sơ đồ ghế thời gian thực bằng WebSocket/SSE và mở rộng khuyến mãi, hạng thành viên.</li>
+    <li>Hoàn thiện kiểm thử khả năng tiếp cận thủ công trên toàn bộ luồng điều hướng bàn phím và thiết bị đọc màn hình.</li>
+  </ul>
+
+  <h2>9.3. Tài liệu Tham khảo</h2>
+  <ol class="small">
+    <li>React Team. <em>React Documentation (v19)</em>. <code>https://react.dev/</code></li>
+    <li>TanStack. <em>TanStack Query v5 Documentation</em>. <code>https://tanstack.com/query/latest</code></li>
+    <li>React Router. <em>React Router Data Mode Documentation</em>. <code>https://reactrouter.com/</code></li>
+    <li>PostgreSQL Global Development Group. <em>PostgreSQL 17 Documentation (Concurrency Control, Indexes, EXPLAIN)</em>. <code>https://www.postgresql.org/docs/17/</code></li>
+    <li>OpenAPI Initiative. <em>OpenAPI Specification v3.1.0</em>. <code>https://spec.openapis.org/oas/v3.1.0.html</code></li>
+    <li>Docker Inc. <em>Docker Compose Documentation</em>. <code>https://docs.docker.com/compose/</code></li>
+    <li>Microsoft. <em>Playwright Documentation</em>. <code>https://playwright.dev/</code></li>
+    <li>Vitest. <em>Vitest Documentation &amp; V8 Coverage Provider</em>. <code>https://vitest.dev/</code></li>
+    <li>OWASP Foundation. <em>OWASP Top 10 &amp; Cheat Sheet Series (Authentication, CSRF, REST Security)</em>. <code>https://cheatsheetseries.owasp.org/</code></li>
+    <li>W3C WAI. <em>Web Content Accessibility Guidelines (WCAG) 2.1 Level AA</em>. <code>https://www.w3.org/TR/WCAG21/</code></li>
+  </ol>
 </section>
