@@ -310,7 +310,7 @@ it.each([
   '/booking/checkout', '/tickets', '/tickets/detail', '/admin', '/admin/checkin',
 ])('cloud-preview guards %s without mounting private functionality', async (path) => {
   vi.stubEnv('MODE', 'cloud-preview');
-  sessionStorage.removeItem('cinema.session-user-id');
+  window.sessionStorage.removeItem('cinema.session-user-id');
   const fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
   setup(path);
@@ -322,7 +322,7 @@ it.each([
 it('cloud-preview keeps public movie navigation but hides unavailable desktop, mobile and footer actions', async () => {
   vi.stubEnv('MODE', 'cloud-preview');
   vi.stubEnv('VITE_DEMO_FALLBACK', 'false');
-  sessionStorage.removeItem('cinema.session-user-id');
+  window.sessionStorage.removeItem('cinema.session-user-id');
   const fetchMock = vi.fn(async () => ({
     ok: true,
     json: async () => ({ data: [], pagination: { page: 1, limit: 8, total: 0, totalPages: 1 } }),
@@ -345,7 +345,7 @@ it('cloud-preview keeps public movie navigation but hides unavailable desktop, m
 
 it('cloud-preview allows seat inspection but never shows checkout after selection', async () => {
   vi.stubEnv('MODE', 'cloud-preview');
-  sessionStorage.removeItem('cinema.session-user-id');
+  window.sessionStorage.removeItem('cinema.session-user-id');
   const showtimeId = '22222222-2222-4222-8222-222222222222';
   const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ data: [
     { seatId: 'seat-a1', rowLabel: 'A', seatNumber: 1, seatType: 'standard', status: 'available', amountVnd: 85000, couplePairId: null },
