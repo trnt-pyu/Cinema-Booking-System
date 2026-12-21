@@ -1,17 +1,24 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 const origin = process.argv[2];
 if (!origin || new URL(origin).origin !== origin) throw new Error('Usage: node deploy/staging/smoke.mjs <origin-without-trailing-slash>');
 if (process.argv.length !== 3) throw new Error('Only preview staging is supported');
 let count = 0;
 let pageCsp;
+// Compare real Helmet response with Vercel static config, ignoring the
+// intentional HTTP-only omission of upgrade-insecure-requests.
+const vercelConfig=JSON.parse(readFileSync(new URL('../../frontend/vercel.json',import.meta.url),'utf8'));
+const parseCsp=value=>Object.fromEntries(value.split(';').map(s=>s.trim()).filter(Boolean).map(s=>s.split(/\s+/)).map(([key,...values])=>[key,values.sort()]));
+const vercelCsp=parseCsp(vercelConfig.headers.find(r=>r.source==='/:path*').headers.find(h=>h.key==='Content-Security-Policy').value);
+if(origin.startsWith('http://')) delete vercelCsp['upgrade-insecure-requests'];
 let showtimes = [];
 const noStore = r => assert.match(r.headers.get('cache-control') || '', /\bno-store\b/i);
 const policy = r => {
   const csp = r.headers.get('content-security-policy');
   assert.ok(csp);
   if (pageCsp) assert.equal(csp,pageCsp,'API/static CSP differs from staging HTML');
-  else pageCsp = csp;
+  else { pageCsp = csp; assert.deepEqual(parseCsp(csp),vercelCsp,'Vercel and Render CSP directive parity'); }
   if(origin.startsWith('https://')) assert.ok(r.headers.get('strict-transport-security'),'HTTPS HSTS missing');
   else assert.equal(r.headers.get('strict-transport-security'),null,'HSTS enabled on local HTTP');
 };

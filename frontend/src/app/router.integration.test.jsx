@@ -9,7 +9,7 @@ import { publicCinemaKeys } from '../features/cinema/cinema.keys.js';
 import { AppProviders } from './AppProviders.jsx';
 import { createAppRoutes } from './router.jsx';
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 function setup(path) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(createAppRoutes(client), { initialEntries: [path] });
@@ -302,4 +302,62 @@ it('shows the cinema query retry UI when its loader request fails', async () => 
   await userEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
   expect(await screen.findByRole('heading', { name: 'Rạp đã tải lại' })).toBeTruthy();
   expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  '/login', '/register', '/forgot-password', '/reset-password', '/verify-email',
+  '/profile', '/account/bookings', '/account/bookings/ABC123',
+  '/booking/checkout', '/tickets', '/tickets/detail', '/admin', '/admin/checkin',
+])('cloud-preview guards %s without mounting private functionality', async (path) => {
+  vi.stubEnv('MODE', 'cloud-preview');
+  sessionStorage.removeItem('cinema.session-user-id');
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  setup(path);
+  expect(await screen.findByRole('heading', { name: 'Chức năng chỉ có trong demo Docker' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Đăng nhập' })).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('cloud-preview keeps public movie navigation but hides unavailable desktop, mobile and footer actions', async () => {
+  vi.stubEnv('MODE', 'cloud-preview');
+  vi.stubEnv('VITE_DEMO_FALLBACK', 'false');
+  sessionStorage.removeItem('cinema.session-user-id');
+  const fetchMock = vi.fn(async () => ({
+    ok: true,
+    json: async () => ({ data: [], pagination: { page: 1, limit: 8, total: 0, totalPages: 1 } }),
+  }));
+  vi.stubGlobal('fetch', fetchMock);
+  setup('/movies');
+  expect(await screen.findByRole('heading', { name: 'Danh Mục Phim Chiếu Rạp' }, { timeout: 5000 })).toBeTruthy();
+  expect(screen.getByText(/Cloud Preview · Chỉ xem danh mục và sơ đồ ghế/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Xem phim' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Đăng nhập' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Tra cứu vé' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Đặt vé' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Mở menu' }));
+  const mobile = within(screen.getByRole('navigation', { name: 'Điều hướng di động' }));
+  expect(mobile.getByRole('link', { name: 'Xem phim' })).toBeTruthy();
+  expect(mobile.queryByRole('link', { name: /Đăng nhập|Tra cứu vé|Đặt vé/ })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Tra cứu vé' })).toBeNull();
+  expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/v1/movies'))).toBe(true);
+});
+
+it('cloud-preview allows seat inspection but never shows checkout after selection', async () => {
+  vi.stubEnv('MODE', 'cloud-preview');
+  sessionStorage.removeItem('cinema.session-user-id');
+  const showtimeId = '22222222-2222-4222-8222-222222222222';
+  const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ data: [
+    { seatId: 'seat-a1', rowLabel: 'A', seatNumber: 1, seatType: 'standard', status: 'available', amountVnd: 85000, couplePairId: null },
+  ] }) }));
+  vi.stubGlobal('fetch', fetchMock);
+  setup(`/booking/showtimes/${showtimeId}/seats`);
+  const seat = await screen.findByRole('button', { name: /Ghế thường A1, Còn trống/ }, { timeout: 5000 });
+  await userEvent.click(seat);
+  expect(seat.getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByText(/Cloud Preview: lựa chọn thử, không giữ ghế hoặc tạo đơn/)).toBeTruthy();
+  expect(screen.getByText(/Giá tham khảo theo ghế hiện tại/)).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Tiếp tục đặt vé' })).toBeNull();
+  expect(fetchMock).toHaveBeenCalledWith(`/api/v1/showtimes/${showtimeId}/seats`, expect.objectContaining({ cache: 'no-store' }));
+  expect(fetchMock.mock.calls.every(([url]) => String(url).endsWith('/seats'))).toBe(true);
 });

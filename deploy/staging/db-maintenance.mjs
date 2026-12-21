@@ -23,10 +23,10 @@ export async function migrateDatabase(db, mode) {
   return 0;
 }
 
-export async function seedCatalog(db, cfg = null) {
+export async function seedCatalog(db, cfg = null, env = process.env) {
   if (cfg?.catalogUpgrade !== 'apply') return runCatalogSeeds(db);
   const { validateMaintenanceCliGuard, hasModernInstallation, lockCatalogMaintenance, loadModernCatalog } = require('../db/b12-dataset.cjs');
-  const { expectedDbName } = validateMaintenanceCliGuard(process.env, { apply: true, confirm: true, operation: 'modern catalogue upgrade' });
+  const { expectedDbName } = validateMaintenanceCliGuard(env, { apply: true, confirm: true, operation: 'modern catalogue upgrade' });
   if (expectedDbName !== cfg.databaseName || expectedDbName !== 'cinema_staging') throw new Error('Unexpected upgrade database');
   const { runModernUpgrade } = await import('../scripts/s08-modern-upgrade.mjs');
   await db.transaction(async trx => {

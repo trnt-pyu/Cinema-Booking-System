@@ -72,10 +72,6 @@
     {
       "source": "/admin/:path*",
       "destination": "/index.html"
-    },
-    {
-      "source": "/ui-showcase",
-      "destination": "/index.html"
     }
   ],
   "headers": [
@@ -93,6 +89,10 @@
         {
           "key": "X-Frame-Options",
           "value": "DENY"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self';base-uri 'self';font-src 'self' data: https:;form-action 'self';frame-ancestors 'self';img-src 'self' data: blob: https:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' 'unsafe-inline' https:;connect-src 'self';frame-src https://www.youtube.com https://www.youtube-nocookie.com;worker-src 'self' blob:;media-src 'self' blob: https:;upgrade-insecure-requests"
         }
       ]
     }

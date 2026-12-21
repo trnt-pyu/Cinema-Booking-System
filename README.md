@@ -112,7 +112,7 @@ Một số bộ integration test cần PostgreSQL test được cấu hình trư
 
 - [Yêu cầu đồ án](docs/requirements.md) · [OpenAPI](docs/openapi.yaml) · [API contract](docs/api-contract.md)
 - [Bảo mật D09](docs/d09-security.md) · [D11/D12 integration](docs/d11-d12-independent-acceptance.md) · [D13 compliance](docs/d13-requirements-traceability.md)
-- [Quy trình đóng góp](docs/contributing.md) · [Phân công nhóm](docs/roles.md)
+- [Quy trình đóng góp](docs/contributing.md) · [Phân công nhóm](docs/roles.md) · [CODEOWNERS](.github/CODEOWNERS)
 
 <!-- D08-STAGING-BEGIN -->
 ## Cloud Preview (D08 / D10 demo)

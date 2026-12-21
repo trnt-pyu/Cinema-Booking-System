@@ -277,7 +277,7 @@ export function MovieDetailPage() {
                   href="#showtimes"
                   className="px-6 py-3 rounded-xl bg-blue-700 text-white text-sm font-bold shadow-md hover:bg-blue-800 transition"
                 >
-                  🎟️ Xem Lịch Chiếu & Đặt Vé
+                  {import.meta.env.MODE === 'cloud-preview' ? 'Xem lịch chiếu' : '🎟️ Xem Lịch Chiếu & Đặt Vé'}
                 </a>
               </div>
             ) : (
@@ -294,7 +294,7 @@ export function MovieDetailPage() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
-              Lịch Chiếu & Đặt Vé
+              {import.meta.env.MODE === 'cloud-preview' ? 'Lịch chiếu và sơ đồ ghế' : 'Lịch Chiếu & Đặt Vé'}
             </h2>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
               Chọn ngày, cụm rạp và suất chiếu thuận tiện nhất cho bạn

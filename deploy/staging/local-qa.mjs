@@ -70,11 +70,13 @@ try {
   const initialVerify = docker(['run','--rm','--no-deps','web','node','staging/db-maintenance.mjs','verify']);
   if (!initialVerify.includes('maintenance verify completed; applied=0')) throw new Error('Explicit migration verification failed');
   note('PASS controlled one-off migration applied on fresh database before web startup');
-  // Seed the exact old deployed movie rows into the disposable migrated DB.
-  const fixture = readFileSync('deploy/staging/legacy-catalog-fixture.cjs','utf8');
-  docker(['run','--rm','--no-deps','-T','web','node','--input-type=commonjs','-'], {
-    input: fixture + '\nconst db = require("knex")({client:"pg",connection:process.env.DATABASE_URL}); exports.seed(db).finally(()=>db.destroy());\n',
-  });
+  // Rehearse both exact legacy seed files from the deployed D08 revision.
+  for (const name of ['legacy-base-catalog-fixture.cjs', 'legacy-catalog-fixture.cjs']) {
+    const fixture = readFileSync('deploy/staging/' + name, 'utf8');
+    docker(['run','--rm','--no-deps','-T','web','node','--input-type=commonjs','-'], {
+      input: fixture + '\nconst db = require("knex")({client:"pg",connection:process.env.DATABASE_URL}); exports.seed(db).finally(()=>db.destroy());\n',
+    });
+  }
   docker(['run','--rm','--no-deps','-T','web','node','--input-type=module','-'], { input: `
     import assert from 'node:assert/strict';
     import {db} from './src/config/db.js';
@@ -83,6 +85,9 @@ try {
     try {
       const id='11111111-1111-4111-8111-111111111111';
       const old=await db('movies').where({id}).first();
+      const demo=await db('movies').where({id:'cccccccc-cccc-4ccc-cccc-cccccccccccc'}).first();
+      assert.equal(demo.title,'Phim demo');
+      assert.equal(demo.archived_at,null);
       await db('movies').where({id}).update({title:'Operator edited title'});
       const snapshot=await db('movies').orderBy('id');
       await assert.rejects(seedCatalog(db,loadConfig()), e=>e.code==='D08_CATALOG_CONFLICT');
@@ -101,7 +106,16 @@ try {
       assert.ok(await hasModernInstallation(db));
       assert.equal((await db('movies').whereIn('id',MODERN_TARGETS.map(m=>m.id)).whereNull('archived_at')).length,24);
       assert.equal((await db('cinemas').whereIn('id',B12_CINEMAS.map(c=>c.id))).length,4);
-      console.log('PASS controlled legacy movie upgrade and modern seed');
+      const demo=await db('movies').where({id:'cccccccc-cccc-4ccc-cccc-cccccccccccc'}).first();
+      assert.equal(demo.title,'Phim demo');
+      assert.ok(demo.archived_at,'Legacy demo movie must be archived');
+      assert.equal((await db('cinemas').where({id:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa'}).first()).name,'Rạp mẫu A');
+      assert.equal((await db('seats').where({room_id:'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb'})).length,6);
+      assert.equal((await db('showtimes').where({id:'dddddddd-dddd-4ddd-dddd-dddddddddddd'}).first()).movie_id,demo.id);
+      const combos=await db('products').whereIn('id',['ffffffff-ffff-4fff-8fff-fffffffffff1','ffffffff-ffff-4fff-8fff-fffffffffff2']).orderBy('id');
+      assert.equal(combos.length,2);
+      assert.deepEqual(combos.map(x=>[Number(x.price_vnd),x.description,x.image_url]),[[79000,null,null],[129000,null,null]]);
+      console.log('PASS controlled legacy movie upgrade, demo archive, preserved legacy fixture and modern seed');
     } finally { await db.destroy(); }
   ` });
   docker(['ps']);

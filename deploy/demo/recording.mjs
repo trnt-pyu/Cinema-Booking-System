@@ -63,11 +63,11 @@ async function get(url){
   const r=await fetch(url,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('Readiness failed: '+url);return r;
 }
 async function check(){
-  await get('http://localhost:56173/');
-  await get('http://localhost:56173/api/v1/ready');
-  await get('http://localhost:56000/api/v1/ready');
-  await get('http://localhost:56001/api/v1/ready');
-  await get('http://localhost:56825/api/v1/messages');
+  await get('http://127.0.0.1:56173/');
+  await get('http://127.0.0.1:56173/api/v1/ready');
+  await get('http://127.0.0.1:56000/api/v1/ready');
+  await get('http://127.0.0.1:56001/api/v1/ready');
+  await get('http://127.0.0.1:56825/api/v1/messages');
   compose(['exec','-T','notification-service','node','-e',"fetch('http://127.0.0.1:3002/api/v1/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]);
   console.log('D10 local SPA, Core, Payment, Notification and Mailpit readiness passed.');
 }
