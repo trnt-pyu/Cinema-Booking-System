@@ -1,5 +1,5 @@
 % ==================== Cover Page & Front Matter ====================
-\pagenumbering{roman}
+\hypersetup{pageanchor=false}
 \begin{titlepage}
   \thispagestyle{empty}
   \begin{tikzpicture}[remember picture,overlay]
@@ -8,71 +8,77 @@
       rectangle
       ([xshift=-15mm,yshift=15mm]current page.south east);
     \draw[line width=0.5pt,color=cnMuted]
-      ([xshift=17mm,yshift=-17mm]current page.north west)
+      ([xshift=17.5mm,yshift=-17.5mm]current page.north west)
       rectangle
-      ([xshift=-17mm,yshift=17mm]current page.south east);
+      ([xshift=-17.5mm,yshift=17.5mm]current page.south east);
   \end{tikzpicture}
 
   \centering
   \vspace*{6mm}
-  {\fontsize{12}{15}\selectfont\bfseries ĐẠI HỌC QUỐC GIA TP. HỒ CHÍ MINH\par}
+  {\fontsize{13}{17}\selectfont\bfseries ĐẠI HỌC QUỐC GIA TP. HỒ CHÍ MINH\par}
   \vspace{2pt}
-  {\fontsize{12.5}{16}\selectfont\bfseries TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN\par}
+  {\fontsize{13.5}{18}\selectfont\bfseries TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN\par}
   \vspace{2pt}
-  {\fontsize{11}{14}\selectfont KHOA CÔNG NGHỆ THÔNG TIN\par}
-  \vspace{5mm}
-  \rule{5cm}{0.8pt}
+  {\fontsize{12}{16}\selectfont KHOA CÔNG NGHỆ THÔNG TIN\par}
+  \vspace{6mm}
+  \rule{5.5cm}{0.8pt}
 
   \vspace{16mm}
-  {\fontsize{12}{15}\selectfont\bfseries MÔN HỌC: PHÁT TRIỂN ỨNG DỤNG WEB\par}
+  {\fontsize{13}{17}\selectfont\bfseries MÔN HỌC: PHÁT TRIỂN ỨNG DỤNG WEB\par}
   \vspace{12mm}
-  {\fontsize{14}{18}\selectfont\bfseries\color{cnSlate} BÁO CÁO ĐỒ ÁN CUỐI KỲ\par}
+  {\fontsize{15}{20}\selectfont\bfseries\color{cnSlate} BÁO CÁO ĐỒ ÁN CUỐI KỲ\par}
+  \vspace{7mm}
+  {\fontsize{30}{36}\selectfont\bfseries\color{cnNavy} CINENOVA\par}
   \vspace{6mm}
-  {\fontsize{28}{34}\selectfont\bfseries\color{cnNavy} CINENOVA\par}
-  \vspace{5mm}
-  {\fontsize{13}{18}\selectfont\color{cnSlate}
+  {\fontsize{13.5}{19}\selectfont\color{cnSlate}
     Hệ thống Đặt vé Xem phim Trực tuyến theo Kiến trúc Hướng dịch vụ (SOA)\\
     với React SPA, Express.js, PostgreSQL và Docker Compose\par}
 
   \vfill
 
-  \begin{minipage}{0.88\textwidth}
-    \rule{\textwidth}{0.8pt}\vspace{4pt}
-    \renewcommand{\arraystretch}{1.28}
+  \begin{minipage}{0.90\textwidth}
+    \rule{\textwidth}{0.8pt}\vspace{6pt}
+    \renewcommand{\arraystretch}{1.35}
+    \fontsize{11.5}{15}\selectfont
     \begin{tabular}{@{}L{0.34\textwidth}L{0.63\textwidth}@{}}
+      \textbf{Nhóm thực hiện} & \textbf{Nhóm 02}\\[2pt]
       \textbf{Thành viên thực hiện} &
         \textbf{24127538} --- Phan Đan Thần (Role A)\\
         & \textbf{19127484} --- Ngô Trung Nghĩa (Role B)\\
-        & \textbf{24127563} --- Trần Thị Ngọc Trâm (Role D)\\
-        & {\small\textit{Đóng góp lịch sử giai đoạn đầu: 21126050 --- Nguyễn Hoàng Anh (Role C)}}\\[4pt]
-      \textbf{Repository (Public)} & \url{https://github.com/trnt-pyu/Cinema-Booking-System}\\
-      \textbf{Cloud Preview} & \url{https://cinenova-cinema-booking.vercel.app/}\\
-      \textbf{Swagger UI} & \url{https://cinema-booking-staging.onrender.com/docs/}\\
+        & \textbf{24127563} --- Trần Thị Ngọc Trâm (Role D)\\[3pt]
+      \textbf{Ghi nhận lịch sử} &
+        {\fontsize{10.5}{14}\selectfont\textit{21126050 --- Nguyễn Hoàng Anh (Role C, đóng góp giai đoạn đầu)}}\\
     \end{tabular}
-    \vspace{4pt}\rule{\textwidth}{0.8pt}
+    \vspace{6pt}\rule{\textwidth}{0.8pt}
   \end{minipage}
 
-  \vspace{16mm}
-  {\fontsize{10.5}{13}\selectfont TP. Hồ Chí Minh, ngày 21 tháng 12 năm 2026\par}
+  \vspace{18mm}
+  {\fontsize{11.5}{15}\selectfont TP. Hồ Chí Minh, tháng 12 năm 2026\par}
   \vspace*{6mm}
 \end{titlepage}
+\hypersetup{pageanchor=true}
 
-% Table of contents, figures, tables
+% Roman-numbered front matter starts on page i (after unnumbered cover)
+\pagenumbering{roman}
 \tableofcontents
 \clearpage
 \listoffigures
-\vspace{6mm}
+\clearpage
 \listoftables
+\clearpage
 
-\vspace{8mm}
-\section*{Danh mục Từ viết tắt}
-\begin{tabular}{@{}L{2.8cm}L{12.8cm}@{}}
+\chapter*{Danh mục Từ viết tắt}
+\addcontentsline{toc}{chapter}{Danh mục Từ viết tắt}
+
+{\tblfont
+\begin{tabular}{@{}L{3.2cm}L{13.0cm}@{}}
 \toprule
-\textbf{Từ viết tắt} & \textbf{Ý nghĩa}\\
+\rowcolor{cnTableHead}\tblhead{Từ viết tắt} & \tblhead{Ý nghĩa}\\
 \midrule
 API & Application Programming Interface (Giao diện lập trình ứng dụng)\\
 CORS / CSRF & Cross-Origin Resource Sharing / Cross-Site Request Forgery\\
 CSR / SSR & Client-Side Rendering / Server-Side Rendering\\
+DTO & Data Transfer Object (Đối tượng truyền dữ liệu)\\
 ERD & Entity Relationship Diagram (Sơ đồ thực thể liên kết)\\
 FK / PK / UQ & Foreign Key / Primary Key / Unique Constraint\\
 HMAC & Hash-based Message Authentication Code\\
@@ -86,5 +92,5 @@ SOA & Service-Oriented Architecture (Kiến trúc hướng dịch vụ)\\
 TTL & Time To Live (Thời gian sống của dữ liệu/khóa tạm)\\
 WCAG & Web Content Accessibility Guidelines\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \clearpage

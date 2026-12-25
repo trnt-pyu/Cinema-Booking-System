@@ -1,45 +1,69 @@
 \chapter{Tổng kết và Tự đánh giá}
 
 \section{Kết quả đạt được}
-Đồ án \textbf{CineNova} đã hiện thực đầy đủ hệ thống đặt vé xem phim trực tuyến đa vai trò trên kiến trúc SOA gồm 3 dịch vụ Express (\code{core-service}, \code{payment-service}, \code{notification-service}), giao diện React 19 SPA kết hợp một tuyến SSR \code{/share/movies/:id}, đặc tả OpenAPI 3.1 sinh tự động từ Zod (77 REST operations, 0 missing/stale), cơ sở dữ liệu PostgreSQL 17 với 37 migration và bộ dữ liệu mẫu B-12, các cơ chế bảo mật JWT/cookie/RBAC/HMAC/Ed25519, độ bao phủ \code{services/api} vượt ngưỡng 60\%, kiểm thử E2E 5 luồng trên Docker Compose và bản xem trước trực tuyến qua HTTPS.
+Đồ án CineNova đã hiện thực hệ thống đặt vé xem phim trực tuyến đa vai trò trên kiến trúc SOA gồm 3 dịch vụ Express (\code{core-service}, \code{payment-service}, \code{notification-service}) và 2 cơ sở dữ liệu PostgreSQL 17 vật lý với 3 runtime role phân quyền riêng; giao diện React 19 SPA kết hợp tuyến SSR \code{/share/movies/:id}; đặc tả OpenAPI 3.1 sinh tự động từ Zod (77 REST operations, 0 missing/stale); 37 migration và bộ dữ liệu mẫu B-12; bảo mật nhiều lớp (JWT 15p, HttpOnly refresh cookie, bcrypt + HMAC-SHA384 + pepper tương thích scrypt, RBAC/IDOR theo rạp, HMAC raw-body 300s và Ed25519 TTL 60s); độ bao phủ \code{services/api} vượt ngưỡng 60\%; E2E Playwright 16/16 (5 luồng) trên Docker Compose và Cloud Preview trực tuyến qua HTTPS.
 
-\section{Hạn chế của đồ án}
+\section{Hạn chế thực tế của đồ án}
 \begin{itemize}
-  \item Bản triển khai Cloud Preview miễn phí (Vercel Hobby và Render Free) vận hành ở chế độ chỉ đọc; các nghiệp vụ ghi dữ liệu, thanh toán, hoàn tiền, gửi email SMTP và tách độc lập Payment/Notification được chạy trên Docker Compose cục bộ.
-  \item Chưa tích hợp cổng thanh toán thương mại thật (chỉ dùng Payment Simulator) và chưa thực hiện kiểm thử xâm nhập (pentest) độc lập từ bên ngoài.
-  \item Đánh giá khả năng tiếp cận (Accessibility) mới dừng ở mức Lighthouse trang chủ và kiểm tra tương phản DOM tự động trên các trang đã đo; chưa hoàn tất kiểm thử thủ công toàn diện trên mọi trạng thái tương tác và trình đọc màn hình.
-  \item Phép đo tải API thực hiện theo mô hình client đơn tuần tự trên môi trường cô lập, chưa đánh giá tải đồng thời cao (stress/load testing) trên hạ tầng cloud đích.
+  \item \textbf{Phạm vi triển khai Cloud Preview:} Bản công khai miễn phí (Vercel Hobby và Render Free) hoạt động ở chế độ chỉ đọc; chưa triển khai trực tiếp luồng ghi dữ liệu (auth, đặt vé, thanh toán, SMTP và tách container Payment/Notification) trên cloud.
+  \item \textbf{Phạm vi đối soát API và kiểm thử:} Đối soát response DTO và mã lỗi trên toàn bộ 77 operations mang tính đại diện ở các luồng chính; chưa có bằng chứng kiểm thử đầy đủ mọi biến thể thành công/lỗi cho từng endpoint và chưa kiểm thử tải đồng thời ở quy mô lớn.
+  \item \textbf{Phạm vi xác minh accessibility và giao diện thủ công:} Các phép đo tự động (Lighthouse 100 và kiểm tra tương phản DOM min 4.53:1) chưa thay thế việc xác nhận thủ công toàn bộ nhãn biểu mẫu, thuộc tính \code{alt}, điều hướng bàn phím, \code{focus-visible} và trình đọc màn hình trên mọi trạng thái sau các đợt chỉnh sửa cuối.
 \end{itemize}
 
 \section{Hướng phát triển}
 \begin{itemize}
-  \item Triển khai đầy đủ 3 dịch vụ Express, 2 cơ sở dữ liệu PostgreSQL và dịch vụ email SMTP trên hạ tầng cloud hỗ trợ dài hạn kèm giám sát tập trung và sao lưu tự động.
-  \item Tích hợp cổng thanh toán trực tuyến (VNPay, MoMo), cập nhật sơ đồ ghế thời gian thực bằng WebSocket/SSE và mở rộng khuyến mãi/hạng thành viên.
-  \item Hoàn thiện kiểm thử khả năng tiếp cận thủ công và đo kiểm tải đồng thời với tập dữ liệu lớn hơn.
+  \item Triển khai đầy đủ 3 dịch vụ Express, 2 cơ sở dữ liệu PostgreSQL 17 và dịch vụ gửi email trên hạ tầng cloud hỗ trợ dài hạn kèm giám sát và sao lưu tự động.
+  \item Mở rộng các tính năng nâng cao ngoài phạm vi bắt buộc: cổng thanh toán thương mại thật (VNPay, MoMo), cập nhật sơ đồ ghế thời gian thực bằng WebSocket/SSE, đăng nhập Google OAuth và khuyến mãi/hạng thành viên.
+  \item Hoàn thiện kiểm thử accessibility thủ công toàn hệ thống và kiểm thử tải đồng thời với tập dữ liệu lớn hơn.
 \end{itemize}
 
 \section{Tự đánh giá theo 5 tiêu chí đầu tiên}
-Theo yêu cầu nộp bài của giảng viên, Bảng~\ref{tab:self-eval} trình bày kết quả tự đánh giá của nhóm theo đúng \textbf{5 tiêu chí đầu tiên} trong mục \textit{Tiêu chí đánh giá} (thang \code{0\%--100\%}, bước \code{10\%}). Tổng trọng số của 5 tiêu chí đầu là \textbf{85\%} theo cơ cấu \code{40/15/10/15/5/10/5\%}; tổng điểm quy đổi theo mức đề xuất là \textbf{72.5 / 85}.
+Theo hướng dẫn nộp bài của giảng viên, nhóm tự đánh giá \textbf{5 tiêu chí đầu tiên} trong mục \textit{Tiêu chí đánh giá} với tổng trọng số \textbf{85\%} (hai tiêu chí còn lại là \textit{Quy trình, triển khai 10\%} và \textit{Báo cáo, demo 5\%} không nằm trong bảng tự đánh giá bắt buộc nhưng đã được trình bày minh chứng đầy đủ ở Chương~8 và Chương~9).
 
-\begin{table}[H]
+Bảng~\ref{tab:self-eval} tổng hợp mức tự đánh giá đề xuất hiện tại đạt \textbf{81.00 / 85 điểm} (cần các thành viên xác nhận lần cuối trước khi nộp Google Form). Các mức đề xuất đánh giá đúng yêu cầu bắt buộc của đề bài, tách biệt giới hạn triển khai Cloud Preview với mức độ hoàn thiện chức năng, và không trừ điểm đối với các thiết kế đúng yêu cầu hoặc tính năng mở rộng không bắt buộc (SSR chỉ dùng cho trang chia sẻ, admin tối ưu từ tablet, Mailpit giả lập email, Payment Simulator).
+
+\begin{table}[htbp]
 \centering
-\caption{Tự đánh giá kết quả đồ án theo 5 tiêu chí đầu tiên (tổng trọng số 85\%)}
+\caption{Bảng điểm tự đánh giá đề xuất theo 5 tiêu chí đầu tiên (tổng trọng số 85\%)}
 \label{tab:self-eval}
-\scriptsize
-\begin{tabular}{@{}C{0.6cm}L{2.5cm}R{1.2cm}R{1.3cm}L{5.6cm}L{3.8cm}@{}}
+{\tblfont
+\begin{tabular}{@{}C{0.9cm}L{5.6cm}R{2.3cm}R{3.2cm}R{2.8cm}@{}}
 \toprule
-\textbf{\#} & \textbf{Tiêu chí} & \textbf{Trọng số} & \textbf{Tự đánh giá} & \textbf{Cơ sở đánh giá} & \textbf{Hạn chế}\\
+\rowcolor{cnTableHead}\tblhead{\#} & \tblhead{Tiêu chí đánh giá} & \tblhead{Trọng số} & \tblhead{Tự đánh giá đề xuất} & \tblhead{Điểm quy đổi}\\
 \midrule
-1 & Chức năng & 40\% & \textbf{80\%} & 5/5 luồng nghiệp vụ chính hoạt động trên Docker Compose (D-10 E2E 16/16 PASS tại \code{8d57521}), giữ ghế nguyên tử 10 phút, ghế đôi, Payment Simulator, vé QR/email Mailpit, tra cứu OTP, check-in, hủy vé/hoàn tiền và catalog B-12. & Cloud Preview miễn phí chạy chỉ đọc; chưa triển khai auth/payment/SMTP trên cloud.\\[3pt]
-2 & Kiến trúc API và tài liệu & 15\% & \textbf{90\%} & 3 service Express SOA, 77 REST ops + 1 SSR route, OpenAPI 3.1 sinh từ Zod (43 schema, 40 body bindings, 0 drift), Redocly lint, README đủ cho 3 service và 12 module. & Đối soát response DTO mang tính đại diện, chưa fuzz toàn bộ nhánh lỗi.\\[3pt]
-3 & Kiến trúc frontend & 10\% & \textbf{90\%} & React 19, Vite, Router Data Mode, TanStack Query v5, Flux \code{useReducer} booking, lazy routes (137.58 KB gzip $\le$ 250 KB), SSR share benchmark (FCP 412 ms vs 1{,}854.4 ms). & SSR chỉ áp dụng cho tuyến \code{/share/movies/:id} theo thiết kế.\\[3pt]
-4 & Bảo mật và kiểm thử & 15\% & \textbf{90\%} & JWT 15p, HttpOnly refresh reuse, RBAC/IDOR, scrypt timing, HMAC/Ed25519 ($\le$60s), rate limit; 1{,}310 Vitest, D-11 26/26, Ed25519 53/53, \code{services/api} coverage 75.40/64.55/84.11/76.46\%, E2E 16/16. & Chưa pentest độc lập bên ngoài; chưa chạy SMTP thật trên cloud.\\[3pt]
-5 & Giao diện và responsive & 5\% & \textbf{90\%} & Mobile-first 360/768/1280px (60/60 CDP, 0 tràn ngang), Lighthouse Desktop trang chủ 100/100/100/92, kiểm tra tương phản DOM tự động (min 4.53). & Chưa đánh giá WCAG AA đầy đủ toàn hệ thống; admin tối ưu từ tablet ($\ge$768px).\\
+1 & Chức năng & 40\% & \textbf{95\%} & 38.00\\
+2 & Kiến trúc API và tài liệu & 15\% & \textbf{95\%} & 14.25\\
+3 & Kiến trúc frontend & 10\% & \textbf{100\%} & 10.00\\
+4 & Bảo mật và kiểm thử & 15\% & \textbf{95\%} & 14.25\\
+5 & Giao diện và responsive & 5\% & \textbf{90\%} & 4.50\\
 \midrule
-\multicolumn{2}{@{}l}{\textbf{Tổng quy đổi (5 tiêu chí đầu)}} & \textbf{85\%} & \textbf{72.5/85} & \multicolumn{2}{l@{}}{Mức tự đánh giá đề xuất căn cứ theo bằng chứng thực tế trong báo cáo.}\\
+\multicolumn{2}{@{}l}{\textbf{Tổng cộng (5 tiêu chí đầu tiên)}} & \textbf{85\%} & --- & \textbf{81.00 / 85}\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
+\noindent\textbf{Cơ sở đánh giá và giới hạn thực tế theo từng tiêu chí:}
+\begin{enumerate}
+  \item \textbf{Chức năng (40\% --- đề xuất 95\%):}
+    \textit{Cơ sở:} Hoàn thành 5/5 luồng nghiệp vụ chính trên Docker Compose (D-10 E2E 16/16 PASS tại \code{8d57521}), đủ 5 vai trò, đặt vé Customer và Guest, giữ ghế nguyên tử 10 phút, ghế đôi hai chiều, Payment Simulator, vé QR/Mailpit, tra cứu OTP, check-in, hủy vé/hoàn tiền và quản trị danh mục/báo cáo (dữ liệu B-12).
+    \textit{Giới hạn:} Cloud Preview công khai chạy chế độ chỉ đọc (chưa mở luồng ghi trên cloud) và kết quả 5/5 luồng E2E chưa tự động xác minh trọn vẹn mọi chi tiết chức năng phụ nếu chưa đối chiếu hết traceability.
+
+  \item \textbf{Kiến trúc API và tài liệu (15\% --- đề xuất 95\%):}
+    \textit{Cơ sở:} 3 dịch vụ Express SOA, tổ chức MVC theo 12 module, REST API chuẩn hóa, Zod validation, OpenAPI 3.1 sinh từ Zod kèm Swagger UI (77 REST ops + 1 SSR route, 43 runtime schemas, 40 body bindings, 0 route drift), Redocly lint và README cho 3 dịch vụ cùng 12 module.
+    \textit{Giới hạn:} Đối soát response DTO và nhánh lỗi mới mang tính đại diện ở các endpoint chính; kết quả 0 route drift chưa đồng nghĩa đã xác minh toàn bộ response schema và HTTP status code trên mọi tuyến.
+
+  \item \textbf{Kiến trúc frontend (10\% --- đề xuất 100\%):}
+    \textit{Cơ sở:} React 19, Vite, React Router Data Mode, TanStack Query v5, component tái sử dụng, Context/hooks/\code{useReducer} theo luồng Flux trong booking, React Hook Form + Zod, Tailwind CSS/shadcn/ui, lazy loading với initial JS 137.58 KB gzip ($\le$250 KB) và SSR đúng phạm vi trang chia sẻ \code{/share/movies/:id} theo yêu cầu đề bài.
+    \textit{Giới hạn:} Chưa phát hiện thiếu sót so với các yêu cầu bắt buộc của tiêu chí kiến trúc frontend (chờ nhóm xác nhận chốt lần cuối trên mã nguồn và D-13 traceability).
+
+  \item \textbf{Bảo mật và kiểm thử (15\% --- đề xuất 95\%):}
+    \textit{Cơ sở:} JWT 15p + HttpOnly refresh cookie rotation/reuse detection, \code{bcrypt} + HMAC-SHA384 + pepper (tương thích \code{scrypt}), RBAC/IDOR theo cụm rạp, chống SQLi/XSS/CSRF Origin/rate limit/payload 413, HMAC raw-body (window 300s) và Ed25519 (TTL 60s), cô lập 3 role DB; 12/12 module đạt $\ge$8 pure unit case, 1{,}310 Vitest (mốc B-11; S-08/S-07 ghi nhận mốc mới hơn), \code{services/api} coverage 75.40/64.55/84.11/76.46\% ($\ge$60\%) và E2E 16/16.
+    \textit{Giới hạn:} Cần tiếp tục đối soát đầy đủ nhánh thành công/lỗi cho từng endpoint và xác nhận nhất quán kết quả kiểm thử ở mốc nghiệm thu cuối cùng.
+
+  \item \textbf{Giao diện và responsive (5\% --- đề xuất 90\%):}
+    \textit{Cơ sở:} Mobile-first trên 360/768/1280px (60/60 CDP tại B-11 và 93/93 checks tại S-08, 0 tràn ngang), admin tối ưu từ tablet ($\ge$768px) đúng yêu cầu đề bài, Lighthouse Desktop trang chủ 100/100/100/92, 2{,}328 phép kiểm tương phản văn bản DOM đạt min 4.53:1 ($\ge$4.5:1) và kiểm tra bàn phím trên một số luồng chính.
+    \textit{Giới hạn:} Phạm vi kiểm tra thủ công về label/lỗi biểu mẫu, \code{alt} ảnh, keyboard navigation, \code{focus-visible} và tính nhất quán giao diện sau các đợt remediation cuối cùng chưa được xác nhận đầy đủ trên toàn bộ màn hình.
+\end{enumerate}
+
 \section{Kết luận}
-CineNova cho thấy tính khả thi của việc thiết kế và triển khai một hệ thống đặt vé trực tuyến có độ nhất quán giao dịch cao theo kiến trúc SOA 3 dịch vụ, kết hợp kiểm thử tự động đa tầng và hợp đồng API rõ ràng. Toàn bộ hạn chế về môi trường Cloud Preview miễn phí và phạm vi thực nghiệm đã được trình bày trung thực nhằm phục vụ quá trình đánh giá đồ án cuối kỳ.
+CineNova chứng minh tính khả thi của việc xây dựng hệ thống đặt vé xem phim trực tuyến có độ nhất quán giao dịch cao theo kiến trúc SOA 3 dịch vụ, 2 cơ sở dữ liệu PostgreSQL 17 phân tách quyền chặt chẽ, hợp đồng OpenAPI tự động hóa và kiểm thử đa tầng. Toàn bộ kết quả và giới hạn thực tế của môi trường Cloud Preview cũng như phạm vi xác minh đã được trình bày trung thực phục vụ công tác đánh giá đồ án cuối kỳ.

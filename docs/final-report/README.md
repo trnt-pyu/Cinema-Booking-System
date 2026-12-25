@@ -1,59 +1,24 @@
-# CineNova — Final Project Report (LaTeX / Overleaf)
+# CineNova — Final Project Report (PDF)
 
-Thư mục lưu toàn bộ mã nguồn **XeLaTeX** (tương thích Overleaf và Tectonic) cùng bản PDF báo cáo đồ án cuối kỳ môn *Phát triển Ứng dụng Web* (HCMUS). Pipeline HTML/CSS cũ đã được thay thế hoàn toàn bằng một nguồn LaTeX duy nhất.
+Thư mục lưu tệp PDF báo cáo đồ án cuối kỳ chính thức của **Nhóm 02** (môn *Phát triển Ứng dụng Web*, HCMUS) cùng bộ tệp nguồn LaTeX dùng để biên dịch. Sản phẩm nộp chính thức cho giảng viên là tệp PDF hoàn chỉnh; mã nguồn LaTeX chỉ lưu phục vụ bảo trì nội bộ.
 
 ## Tệp báo cáo chính thức
 
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Tệp PDF | [`CineNova-Final-Report.pdf`](CineNova-Final-Report.pdf) |
-| Số trang | `35` trang A4 (`5` trang đầu đánh số La Mã + `30` trang nội dung) |
-| Kích thước | `2,912,207` bytes (`2.78 MB`) |
-| SHA-256 | `3c62396d649f4033b5a774ac9c2d8cc9c2fd419e3e2d6853e761f5f8615130a1` |
-| Trình biên dịch | Tectonic `0.17.0` (XeTeX engine; tương thích Overleaf `XeLaTeX`) |
+| Số trang | `55` trang A4 (`1` trang bìa không đánh số + `6` trang đầu La Mã `i–vi` + `48` trang nội dung `1–48`) |
+| Kích thước | `3,735,385` bytes (`3.56 MB`) |
+| SHA-256 | `2e342442f1fdb66b438223c44b548681f7bc0c42060d2c4c95c4aed3d5fb5d58` |
+| Trình biên dịch sử dụng | Tectonic `0.17.0` (XeTeX engine) |
 | Baseline đối chiếu | `00f2bee1d125fb1e65f04293719618ceb051869f` (Cloud Preview: `1af7d19`) |
 
-## Hướng dẫn biên dịch
+## Tiện ích nội bộ (tùy chọn)
 
-### 1. Trên máy local (Tectonic hoặc XeLaTeX)
+- Biên dịch lại PDF (khi cần chỉnh sửa nội bộ): `node docs/final-report/build-report.mjs`
+- Kiểm tra cấu trúc tự động: `node --test docs/final-report/verify-report.mjs`
 
-```powershell
-# Chạy từ thư mục gốc repository (tự động phát hiện tectonic hoặc xelatex)
-node docs/final-report/build-report.mjs
-
-# Hoặc chạy trực tiếp trong docs/final-report/
-tectonic main.tex
-# (hoặc: xelatex main.tex && xelatex main.tex)
-```
-
-### 2. Trên Overleaf
-
-1. Tải toàn bộ thư mục `docs/final-report/` (giữ nguyên `main.tex`, `preamble.tex`, `chapters/`) và các ảnh được tham chiếu trong `docs/evidence/B-11/screenshots/` và `docs/evidence/B-12/screenshots/` theo đúng đường dẫn tương đối (`../evidence/`).
-2. Trong *Menu → Settings → Compiler*, chọn **`XeLaTeX`** và *Main document* là `main.tex`.
-3. Nhấn *Recompile*. Không cần biến môi trường hay secrets.
-
-## Kiểm tra tự động
-
-```powershell
-node --test docs/final-report/verify-report.mjs
-```
-
-Bộ kiểm tra xác minh:
-- Không còn pipeline HTML dư thừa (`templates/`, `report.css`).
-- Đủ 12 tệp `.tex` được `\input` trong `main.tex`.
-- Mọi ảnh `\includegraphics` tồn tại, hợp lệ và nằm trong `docs/evidence/`.
-- Toàn bộ tham chiếu `\ref{...}` đều có `\label{...}` tương ứng.
-- Không lộ secrets, đường dẫn máy cá nhân, placeholder hay cụm từ quản lý nội bộ trong PDF/LaTeX.
-- Checksum SHA-256 và dung lượng PDF khớp với tài liệu bàn giao; số liệu `metrics.json` khớp `backend/scripts/d13-route-inventory.mjs` và JSON minh chứng B-11.
-
-## Cấu trúc thư mục
-
-- `main.tex`, `preamble.tex` — Tài liệu gốc XeLaTeX, cấu hình font tiếng Việt (`Times New Roman` / fallback `TeX Gyre Termes`), TikZ, `booktabs`, `listings`, `hyperref`.
-- `chapters/00-cover-frontmatter.tex` — Trang bìa chuẩn học thuật, mục lục tự động, danh mục hình/bảng/từ viết tắt.
-- `chapters/01-requirements.tex` … `chapters/11-references.tex` — 10 chương nội dung chính kèm Tài liệu tham khảo và toàn bộ sơ đồ vector TikZ (Use Case UML, SOA, Sequence `alt`, State Machine, Crow's Foot ERD, Component Hierarchy, Flux, Docker Compose, CI/CD).
-- `data/metrics.json` — Nguồn số liệu đối chiếu tự động cho `verify-report.mjs`.
-- `build-report.mjs`, `verify-report.mjs` — Script biên dịch & kiểm tra tự động.
-- `CineNova-Final-Report.pdf` — Bản PDF cuối cùng được biên dịch từ `main.tex`.
+*(Lưu ý: Script kiểm tra tự động chỉ đối chiếu cấu trúc tệp `.tex`, sự tồn tại ảnh nhúng, tham chiếu `\label`/`\ref`, mẫu chuỗi cấm, checksum PDF và đối soát `d13-route-inventory.mjs` / JSON B-11; không thay thế việc kiểm tra trực quan chất lượng dàn trang PDF hay rà soát từng số liệu.)*
 
 ## Tài liệu bàn giao liên quan
 

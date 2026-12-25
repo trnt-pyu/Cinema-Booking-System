@@ -1,192 +1,192 @@
 \chapter{Giới thiệu và Phân tích Yêu cầu}
 
 \section{Giới thiệu đề tài}
-Trong hoạt động kinh doanh rạp chiếu phim hiện đại, khách hàng có nhu cầu tra cứu lịch chiếu nhanh, chọn ghế trực quan, đặt thêm bắp nước, thanh toán an toàn và nhận vé điện tử qua email mà không phải xếp hàng tại quầy. Từ phía vận hành, chuỗi rạp cần quản lý đồng bộ nhiều cụm rạp, phòng chiếu, sơ đồ ghế (thường, VIP, ghế đôi), chống trùng suất chiếu, kiểm soát phạm vi truy cập theo cụm rạp và soát vé chính xác qua mã QR.
+Trong hoạt động kinh doanh rạp chiếu phim hiện đại, khách hàng có nhu cầu tra cứu lịch chiếu nhanh, chọn ghế trực quan, đặt thêm bắp nước, thanh toán an toàn và nhận vé điện tử qua email mà không phải xếp hàng tại quầy. Về phía vận hành, chuỗi rạp cần quản lý đồng bộ nhiều cụm rạp, phòng chiếu, sơ đồ ghế (thường, VIP, ghế đôi), chống trùng suất chiếu, kiểm soát phạm vi truy cập theo cụm rạp và soát vé chính xác qua mã QR.
 
-\textbf{CineNova} được xây dựng nhằm giải quyết trọn vẹn vòng đời đặt vé xem phim trực tuyến cho cả khách vãng lai không tạo tài khoản (\code{Guest}), khách hàng thành viên (\code{Customer}), nhân viên soát vé (\code{Staff}), quản lý cụm rạp (\code{Manager}) và quản trị viên toàn hệ thống (\code{Admin}). Trọng tâm kỹ thuật của đồ án nằm ở việc đảm bảo tính toàn vẹn dữ liệu khi nhiều người đặt cùng một ghế, tính lũy đẳng trong thanh toán và hoàn tiền, xác thực liên dịch vụ an toàn giữa các service backend, và giao diện nhất quán trên nhiều kích thước màn hình.
+CineNova được xây dựng nhằm giải quyết trọn vẹn vòng đời đặt vé xem phim trực tuyến cho năm nhóm đối tượng: khách vãng lai chưa có tài khoản (\code{Guest}), khách hàng thành viên (\code{Customer}), nhân viên soát vé (\code{Staff}), quản lý cụm rạp (\code{Manager}) và quản trị viên toàn hệ thống (\code{Admin}). Trọng tâm kỹ thuật của đồ án là đảm bảo tính toàn vẹn dữ liệu khi nhiều người cùng đặt một ghế, tính lũy đẳng trong thanh toán và hoàn tiền, xác thực liên dịch vụ an toàn giữa các service backend, cùng giao diện nhất quán trên nhiều kích thước màn hình.
 
 \section{Mục tiêu đồ án}
 \begin{itemize}
-  \item Xây dựng hệ thống đặt vé trực tuyến theo kiến trúc SOA gồm 3 dịch vụ Express tách biệt trách nhiệm (\code{core-service}, \code{payment-service}, \code{notification-service}) và giao diện React 19 SPA kết hợp một tuyến SSR (\code{/share/movies/:id}) cho chia sẻ liên kết phim.
-  \item Đảm bảo an toàn dữ liệu và giao dịch: khóa ghế nguyên tử 10 phút, bắt buộc đặt ghế đôi theo cặp, kiểm tra chống trùng lịch chiếu có khoảng dọn phòng 15 phút, kiểm soát tính lũy đẳng (\code{Idempotency-Key}) khi thanh toán/hoàn tiền và phát hành vé QR duy nhất.
-  \item Đáp ứng các yêu cầu phi chức năng về bảo mật (JWT, refresh cookie \code{HttpOnly}, RBAC theo cụm rạp, HMAC/Ed25519 liên dịch vụ), kiểm thử tự động (Unit, API Integration, Component, E2E, Coverage \code{services/api} $\ge 60\%$), hiệu năng, responsive và khả năng triển khai container.
+  \item Xây dựng hệ thống đặt vé trực tuyến theo kiến trúc hướng dịch vụ (SOA) gồm ba dịch vụ Express tách biệt trách nhiệm (\code{core-service}, \code{payment-service}, \code{notification-service}) và giao diện React 19 SPA kết hợp một tuyến SSR (\code{/share/movies/:id}) cho trang chia sẻ liên kết phim.
+  \item Đảm bảo an toàn dữ liệu và giao dịch: khóa ghế nguyên tử 10 phút, bắt buộc chọn ghế đôi theo cặp, chống trùng lịch chiếu có khoảng đệm dọn phòng 15 phút, kiểm soát tính lũy đẳng (\code{Idempotency-Key}) khi thanh toán/hoàn tiền và phát hành vé QR duy nhất.
+  \item Đáp ứng các yêu cầu phi chức năng về bảo mật (JWT, refresh cookie \code{HttpOnly}, mật khẩu bcrypt + HMAC-SHA384 + pepper tương thích scrypt, RBAC theo cụm rạp, HMAC raw-body và Ed25519), kiểm thử tự động (Unit, API Integration, Component, E2E, Coverage \code{services/api} $\ge 60\%$), hiệu năng, responsive và đóng gói container.
 \end{itemize}
 
 \section{Phạm vi hệ thống}
-Hệ thống bao gồm đầy đủ 5 nhóm nghiệp vụ cốt lõi: quản trị danh mục rạp/phim/giá/suất chiếu/combo; xác thực tài khoản và phân quyền theo cụm rạp; đặt vé cho \code{Customer}; đặt vé cho \code{Guest} kèm tra cứu/hủy vé bằng mã đặt chỗ và OTP email; vận hành suất chiếu, soát vé QR và báo cáo doanh thu/lấp đầy. Cổng thanh toán được triển khai dưới dạng bộ mô phỏng (\textit{Payment Simulator}) hỗ trợ cả kịch bản thành công và thất bại; không xử lý giao dịch tài chính thật. Gửi email trên môi trường Docker Local sử dụng \code{Mailpit} SMTP sandbox.
+Hệ thống bao phủ năm nhóm nghiệp vụ cốt lõi: quản trị danh mục rạp, phòng, ghế, phim, giá, suất chiếu và combo; xác thực tài khoản và phân quyền theo cụm rạp; đặt vé cho \code{Customer}; đặt vé cho \code{Guest} kèm tra cứu/hủy vé bằng mã đặt chỗ và OTP email; vận hành suất chiếu, soát vé QR và báo cáo doanh thu/tỷ lệ lấp đầy. Thanh toán được triển khai bằng bộ mô phỏng (\textit{Payment Simulator}) hỗ trợ cả kịch bản thành công và thất bại; gửi email cục bộ dùng \code{Mailpit} SMTP sandbox.
 
-Môi trường triển khai trực tuyến công khai (\textit{Cloud Preview} trên Vercel Hobby và Render Free) hoạt động ở chế độ \textbf{chỉ đọc} để phục vụ trình diễn danh mục phim, cụm rạp, suất chiếu và sơ đồ ghế qua HTTPS. Toàn bộ luồng ghi dữ liệu (đăng ký, đặt vé, thanh toán, hoàn tiền, gửi email, soát vé và quản trị) được vận hành trên môi trường Docker Compose cục bộ.
+Môi trường triển khai trực tuyến công khai (\textit{Cloud Preview} trên Vercel Hobby và Render Free) vận hành ở chế độ chỉ đọc để trình diễn danh mục phim, cụm rạp, suất chiếu và sơ đồ ghế qua HTTPS. Toàn bộ luồng ghi dữ liệu (đăng ký, đặt vé, thanh toán, hoàn tiền, gửi email, soát vé và quản trị) được chạy và kiểm thử đầy đủ trên môi trường Docker Compose cục bộ.
 
 \section{Các vai trò người dùng}
-Bảng~\ref{tab:roles} tóm tắt 5 vai trò trong hệ thống và ranh giới phân quyền phía server. Mọi endpoint bảo vệ đều kiểm tra quyền và phạm vi cụm rạp (\code{staff\_assignments}) tại server.
+Bảng~\ref{tab:roles} tóm tắt năm vai trò và ranh giới phân quyền phía server. Mọi endpoint bảo vệ đều kiểm tra vai trò và danh sách cụm rạp phân công (\code{staff\_assignments}) trực tiếp ở server.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \caption{Phân quyền 5 vai trò người dùng trong hệ thống CineNova}
 \label{tab:roles}
-\small
-\begin{tabular}{@{}L{2.2cm}L{3.8cm}L{9.4cm}@{}}
+{\tblfont
+\begin{tabular}{@{}L{2.3cm}L{3.7cm}L{10.0cm}@{}}
 \toprule
-\textbf{Vai trò} & \textbf{Mô tả nghiệp vụ} & \textbf{Quyền hạn chính và giới hạn server-side}\\
+\rowcolor{cnTableHead}\tblhead{Vai trò} & \tblhead{Mô tả} & \tblhead{Quyền hạn chính và giới hạn server-side}\\
 \midrule
-Guest & Khách vãng lai chưa đăng nhập & Duyệt phim, rạp, suất chiếu \code{on\_sale}, sơ đồ ghế; đặt vé không cần tài khoản; thanh toán giả lập; tra cứu và hủy vé bằng mã đặt chỗ + OTP email.\\
-Customer & Thành viên đã xác thực email & Kế thừa quyền Guest; quản lý hồ sơ, đặt lại mật khẩu; xem lịch sử đặt vé và vé QR thuộc sở hữu riêng (chặn truy cập chéo đối tượng).\\
-Staff & Nhân viên soát vé tại rạp & Xem các suất chiếu đủ điều kiện soát vé, danh sách khán giả và check-in vé QR/mã thủ công \textbf{chỉ trong các cụm rạp được phân công}.\\
-Manager & Quản lý cụm rạp & Kế thừa quyền Staff; quản lý lịch chiếu, giá vé, chuyển trạng thái suất chiếu, xem đặt chỗ và báo cáo doanh thu/lấp đầy thuộc phạm vi rạp.\\
-Admin & Quản trị viên toàn chuỗi & Quản lý cụm rạp, phòng chiếu, sơ đồ ghế, phim, combo bắp nước, giá vé, suất chiếu, đặt chỗ, tài khoản, phân công cụm rạp và báo cáo toàn hệ thống.\\
+Guest & Khách vãng lai chưa đăng nhập & Duyệt phim, rạp, suất \code{on\_sale}, sơ đồ ghế; đặt vé không cần tài khoản; thanh toán giả lập; tra cứu và hủy vé bằng mã đặt chỗ + OTP email.\\[4pt]
+Customer & Thành viên đã xác thực email & Kế thừa quyền Guest; quản lý hồ sơ, đổi/quên mật khẩu; xem lịch sử đặt vé và vé QR thuộc sở hữu riêng (chặn IDOR chéo tài khoản).\\[4pt]
+Staff & Nhân viên soát vé tại rạp & Xem suất chiếu đủ điều kiện soát vé, danh sách khán giả và check-in vé QR/mã thủ công trong phạm vi cụm rạp được phân công.\\[4pt]
+Manager & Quản lý cụm rạp & Kế thừa quyền Staff; quản lý lịch chiếu, giá vé, chuyển trạng thái suất chiếu, xem đơn đặt chỗ và báo cáo thuộc phạm vi rạp được phân công.\\[4pt]
+Admin & Quản trị viên toàn chuỗi & Quản lý cụm rạp, phòng chiếu, sơ đồ ghế, phim, combo, giá vé, suất chiếu, đơn đặt chỗ, tài khoản, phân công cụm rạp và báo cáo toàn hệ thống.\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \section{User Stories}
-Các User Story được tổng hợp theo nhóm vai trò nghiệp vụ:
-
 \begin{itemize}
   \item \textbf{Khách vãng lai (Guest):}
     \begin{itemize}
-      \item US-01: Là Guest, tôi muốn tìm phim có gợi ý tự động và lọc theo cụm rạp, ngày, định dạng (2D/3D/IMAX) để chọn suất chiếu phù hợp.
-      \item US-02: Là Guest, tôi muốn xem sơ đồ ghế theo thời gian thực, chọn ghế thường/VIP/ghế đôi và combo bắp nước rồi đặt vé mà không cần đăng ký tài khoản.
-      \item US-03: Là Guest, tôi muốn nhận vé QR qua email và tra cứu/hủy vé bằng mã đặt chỗ kết hợp OTP để bảo mật thông tin vé.
+      \item US-01: Tìm kiếm phim có gợi ý tự động và lọc theo cụm rạp, ngày chiếu, định dạng (2D/3D/IMAX) để chọn suất chiếu phù hợp.
+      \item US-02: Xem sơ đồ ghế trực tiếp, chọn ghế thường/VIP/ghế đôi cùng combo bắp nước và đặt vé không cần tạo tài khoản.
+      \item US-03: Nhận vé QR qua email và tra cứu hoặc hủy vé an toàn qua mã đặt chỗ kết hợp OTP email.
     \end{itemize}
   \item \textbf{Khách hàng (Customer):}
     \begin{itemize}
-      \item US-04: Là Customer, tôi muốn đăng ký, xác thực email bằng OTP 6 số, đăng nhập và đặt lại mật khẩu an toàn khi quên.
-      \item US-05: Là Customer, tôi muốn xem hồ sơ, lịch sử đặt vé, trạng thái thanh toán/hoàn tiền và chi tiết vé QR của riêng mình.
-      \item US-06: Là người đặt vé, tôi muốn ghế đã chọn được giữ nguyên tử trong 10 phút và thanh toán chống trừ tiền trùng khi nhấn lặp.
-      \item US-07: Là Customer/Guest, tôi muốn hủy đặt vé đủ điều kiện (trước giờ chiếu tối thiểu 120 phút) và nhận hoàn tiền giả lập có tính lũy đẳng.
+      \item US-04: Đăng ký tài khoản, xác thực email bằng OTP 6 số (hủy mã sau 5 lần sai), đăng nhập và đặt lại mật khẩu khi quên.
+      \item US-05: Xem hồ sơ, lịch sử đặt vé, trạng thái thanh toán/hoàn tiền và chi tiết vé QR của riêng mình.
+      \item US-06: Giữ ghế nguyên tử trong 10 phút và thanh toán có kiểm soát chống trừ tiền trùng khi thao tác lặp.
+      \item US-07: Hủy đơn đặt vé đủ điều kiện (trước giờ chiếu tối thiểu 120 phút) và nhận hoàn tiền giả lập có tính lũy đẳng.
     \end{itemize}
   \item \textbf{Nhân viên và Quản lý (Staff / Manager):}
     \begin{itemize}
-      \item US-08: Là Staff, tôi muốn quét mã QR hoặc nhập mã vé thủ công để soát vé trong cụm rạp mình phụ trách và bị từ chối nếu vé đã sử dụng hoặc sai rạp.
-      \item US-09: Là Manager, tôi muốn mở bán, bắt đầu, kết thúc suất chiếu và xem danh sách đặt chỗ, báo cáo doanh thu/lấp đầy của cụm rạp mình.
+      \item US-08: Quét mã QR hoặc nhập mã thủ công để soát vé trong cụm rạp phụ trách; hệ thống từ chối nếu vé đã dùng hoặc sai rạp.
+      \item US-09: Mở bán, bắt đầu, kết thúc suất chiếu và theo dõi danh sách đặt chỗ, báo cáo doanh thu/lấp đầy thuộc cụm rạp quản lý.
     \end{itemize}
   \item \textbf{Quản trị viên (Admin):}
     \begin{itemize}
-      \item US-10: Là Admin, tôi muốn quản lý cụm rạp, phòng chiếu, sơ đồ ghế (bao gồm cặp ghế đôi), phim, combo bắp nước và bảng giá theo loại ghế.
-      \item US-11: Là Admin, tôi muốn tạo suất chiếu không bị chồng lịch (tính cả 15 phút dọn phòng) và phân công Staff/Manager vào đúng cụm rạp.
-      \item US-12: Là Admin, tôi muốn theo dõi báo cáo doanh thu và tỷ lệ lấp đầy toàn chuỗi rạp theo khoảng ngày và cụm rạp.
+      \item US-10: Quản lý cụm rạp, phòng chiếu, sơ đồ ghế (bao gồm cặp ghế đôi), phim, combo bắp nước và bảng giá theo loại ghế.
+      \item US-11: Tạo lịch chiếu không chồng giờ (kèm 15 phút dọn phòng) và phân công Staff/Manager vào đúng cụm rạp.
+      \item US-12: Theo dõi báo cáo doanh thu và tỷ lệ lấp đầy toàn hệ thống theo khoảng thời gian và cụm rạp.
     \end{itemize}
 \end{itemize}
 
 \section{Use Case Diagram}
-Để đảm bảo sơ đồ rõ ràng khi in khổ A4, biểu đồ Use Case được trình bày theo hai nhóm nghiệp vụ chính với đầy đủ ký pháp UML (\textit{actor}, \textit{system boundary}, \textit{use case}, quan hệ \code{<<include>>}, \code{<<extend>>} và kế thừa actor).
+Biểu đồ Use Case được trình bày theo hai phân hệ nghiệp vụ với đầy đủ ký pháp UML (\textit{actor}, \textit{system boundary}, kế thừa actor, \code{<<include>>} và \code{<<extend>>}). Lưu ý về ngữ nghĩa: tạo đơn đặt vé (\code{pending}) luôn bao gồm bước kiểm tra cặp ghế đôi và khóa dòng ghế (\code{<<include>>}), nhưng không đồng nghĩa đã thanh toán; thanh toán là use case kế tiếp và chỉ kích hoạt phát hành vé QR khi giao dịch thành công (\code{<<extend>>}). Lịch sử đặt vé của Customer tách biệt hoàn toàn với luồng tra cứu vé qua OTP của Guest.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[
   x=1cm, y=1cm,
-  actor/.style={font=\small\bfseries,align=center},
-  uc/.style={ellipse,draw=cnNavy,fill=cnTint,minimum width=3.6cm,minimum height=0.82cm,align=center,font=\scriptsize,inner sep=1.5pt},
-  rel/.style={-{Stealth[length=4pt]},dashed,color=cnSlate,font=\scriptsize},
-  assoc/.style={color=cnSlate,line width=0.65pt}
+  actor/.style={font=\fontsize{10}{12}\selectfont\bfseries,align=center},
+  uc/.style={ellipse,draw=cnNavy,fill=cnTint,minimum width=4.3cm,minimum height=1.05cm,align=center,font=\fontsize{9.5}{11.5}\selectfont,inner sep=2pt,line width=0.75pt},
+  rel/.style={-{Stealth[length=5pt]},dashed,color=cnSlate,line width=0.75pt,font=\fontsize{9}{11}\selectfont},
+  assoc/.style={color=cnSlate,line width=0.75pt}
 ]
   % Boundary
-  \draw[rounded corners=6pt,thick,color=cnNavy,fill=white] (2.4,0.2) rectangle (13.4,7.4);
-  \node[font=\small\bfseries\color{cnNavy}] at (7.9,7.05) {Hệ thống Đặt vé CineNova --- Phân hệ Khách hàng \& Đặt vé};
+  \draw[rounded corners=6pt,thick,color=cnNavy,fill=white] (2.6,0.2) rectangle (16.4,10.2);
+  \node[font=\fontsize{10.5}{13}\selectfont\bfseries\color{cnNavy}] at (9.5,9.75) {Hệ thống CineNova --- Phân hệ Khách hàng, Đặt vé \& Tra cứu};
 
-  % Actors stick figures
+  % Actor macro
   \newcommand{\drawactor}[3]{%
-    \draw[thick,cnNavy] (#1,#2+0.42) circle (0.16);
-    \draw[thick,cnNavy] (#1,#2+0.26) -- (#1,#2-0.18);
-    \draw[thick,cnNavy] (#1-0.22,#2+0.12) -- (#1+0.22,#2+0.12);
-    \draw[thick,cnNavy] (#1,#2-0.18) -- (#1-0.2,#2-0.46);
-    \draw[thick,cnNavy] (#1,#2-0.18) -- (#1+0.2,#2-0.46);
-    \node[actor,below=2pt] at (#1,#2-0.46) {#3};
+    \draw[thick,cnNavy] (#1,#2+0.46) circle (0.18);
+    \draw[thick,cnNavy] (#1,#2+0.28) -- (#1,#2-0.20);
+    \draw[thick,cnNavy] (#1-0.25,#2+0.12) -- (#1+0.25,#2+0.12);
+    \draw[thick,cnNavy] (#1,#2-0.20) -- (#1-0.22,#2-0.52);
+    \draw[thick,cnNavy] (#1,#2-0.20) -- (#1+0.22,#2-0.52);
+    \node[actor,below=2pt] at (#1,#2-0.52) {#3};
   }
-  \drawactor{0.9}{5.2}{Guest}
-  \drawactor{0.9}{2.0}{Customer}
+  \drawactor{1.0}{7.2}{Guest}
+  \drawactor{1.0}{2.6}{Customer}
   % Generalization Customer -> Guest
-  \draw[-{Triangle[open,length=6pt,width=5pt]},thick,cnNavy] (0.9,2.75) -- (0.9,4.22);
+  \draw[-{Triangle[open,length=7pt,width=6pt]},thick,cnNavy] (1.0,3.4) -- (1.0,6.1);
 
-  % Use cases left column
-  \node[uc] (u1) at (5.3,6.1) {Tìm kiếm, lọc phim\\và xem lịch chiếu};
-  \node[uc] (u2) at (5.3,4.9) {Xem sơ đồ ghế\\và chọn ghế/combo};
-  \node[uc] (u3) at (5.3,3.7) {Tạo đơn đặt vé\\(giữ ghế 10 phút)};
-  \node[uc] (u4) at (5.3,2.5) {Tra cứu vé qua\\mã đặt chỗ + OTP};
-  \node[uc] (u5) at (5.3,1.2) {Đăng ký, xác thực OTP,\\đăng nhập \& quên MK};
+  % Left column use cases
+  \node[uc] (u1) at (6.0,8.5) {Tìm kiếm, lọc phim\\và xem lịch chiếu};
+  \node[uc] (u2) at (6.0,6.9) {Xem sơ đồ ghế,\\chọn ghế \& combo};
+  \node[uc] (u3) at (6.0,5.2) {Tạo đơn đặt vé\\(giữ ghế 10 phút)};
+  \node[uc] (u4) at (6.0,3.5) {Thanh toán giả lập\\(Idempotency-Key)};
+  \node[uc] (u5) at (6.0,1.6) {Đăng ký, xác thực OTP,\\đăng nhập \& quên MK};
 
-  % Use cases right column
-  \node[uc] (u6) at (10.7,4.9) {Kiểm tra cặp ghế đôi\\và khóa dòng DB};
-  \node[uc] (u7) at (10.7,3.7) {Thanh toán giả lập\\(Idempotency-Key)};
-  \node[uc] (u8) at (10.7,2.5) {Phát hành vé QR\\\& gửi email xác nhận};
-  \node[uc] (u9) at (10.7,1.2) {Xem hồ sơ, lịch sử\\\& hủy vé / hoàn tiền};
+  % Right column use cases
+  \node[uc] (u6) at (13.3,8.1) {Tra cứu vé Guest\\qua mã đặt chỗ + OTP};
+  \node[uc] (u7) at (13.3,5.8) {Kiểm tra cặp ghế đôi\\và khóa dòng DB};
+  \node[uc] (u8) at (13.3,3.5) {Phát hành vé QR\\\& gửi email xác nhận};
+  \node[uc] (u9) at (13.3,1.6) {Xem hồ sơ, lịch sử\\\& hủy vé / hoàn tiền};
 
-  % Actor associations
-  \draw[assoc] (1.2,5.3) -- (u1.west);
-  \draw[assoc] (1.2,5.15) -- (u2.west);
-  \draw[assoc] (1.2,4.95) -- (u3.west);
-  \draw[assoc] (1.2,4.8) -- (u4.west);
-  \draw[assoc] (1.2,2.05) -- (u5.west);
-  \draw[assoc] (1.2,1.85) .. controls (3.0,0.4) and (7.6,0.4) .. (u9.south west);
+  % Associations
+  \draw[assoc] (1.35,7.35) -- (u1.west);
+  \draw[assoc] (1.35,7.15) -- (u2.west);
+  \draw[assoc] (1.35,6.95) -- (u3.west);
+  \draw[assoc] (1.35,6.75) -- (u4.north west);
+  \draw[assoc] (1.35,7.55) .. controls (3.5,9.3) and (9.5,9.3) .. (u6.north west);
+  \draw[assoc] (1.35,2.6) -- (u5.west);
+  \draw[assoc] (1.35,2.35) .. controls (3.2,0.5) and (9.6,0.5) .. (u9.south west);
 
-  % Include / extend
-  \draw[rel] (u3.east) -- node[above,sloped]{$\ll$include$\gg$} (u6.south west);
-  \draw[rel] (u3.east) -- node[above]{$\ll$include$\gg$} (u7.west);
-  \draw[rel] (u7.south) -- node[right]{$\ll$include$\gg$} (u8.north);
-  \draw[rel] (u9.north west) -- node[below,sloped]{$\ll$extend$\gg$} (u4.south east);
+  % UML include / extend
+  \draw[rel] (u3.east) -- node[above,sloped,fill=white,inner sep=1.5pt]{$\ll$include$\gg$} (u7.west);
+  \draw[rel] (u8.west) -- node[above,fill=white,inner sep=1.5pt]{$\ll$extend$\gg$} node[below,font=\fontsize{8.5}{10}\selectfont,color=cnMuted]{(khi thanh toán đạt)} (u4.east);
 \end{tikzpicture}
 \caption{Biểu đồ Use Case UML --- Phân hệ Khách hàng, Đặt vé, Thanh toán và Tra cứu vé}
 \label{fig:uc-customer}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[
   x=1cm, y=1cm,
-  actor/.style={font=\small\bfseries,align=center},
-  uc/.style={ellipse,draw=cnNavy,fill=cnTint,minimum width=3.8cm,minimum height=0.8cm,align=center,font=\scriptsize,inner sep=1.5pt},
-  assoc/.style={color=cnSlate,line width=0.65pt}
+  actor/.style={font=\fontsize{10}{12}\selectfont\bfseries,align=center},
+  uc/.style={ellipse,draw=cnNavy,fill=cnTint,minimum width=4.4cm,minimum height=1.05cm,align=center,font=\fontsize{9.5}{11.5}\selectfont,inner sep=2pt,line width=0.75pt},
+  assoc/.style={color=cnSlate,line width=0.75pt}
 ]
-  \draw[rounded corners=6pt,thick,color=cnNavy,fill=white] (2.4,0.3) rectangle (13.4,5.4);
-  \node[font=\small\bfseries\color{cnNavy}] at (7.9,5.05) {Hệ thống Đặt vé CineNova --- Phân hệ Vận hành \& Quản trị};
+  \draw[rounded corners=6pt,thick,color=cnNavy,fill=white] (2.5,0.2) rectangle (14.1,6.9);
+  \node[font=\fontsize{10.5}{13}\selectfont\bfseries\color{cnNavy}] at (8.3,6.45) {Hệ thống CineNova --- Phân hệ Vận hành \& Quản trị};
 
   \newcommand{\drawactor}[3]{%
-    \draw[thick,cnNavy] (#1,#2+0.42) circle (0.16);
-    \draw[thick,cnNavy] (#1,#2+0.26) -- (#1,#2-0.18);
-    \draw[thick,cnNavy] (#1-0.22,#2+0.12) -- (#1+0.22,#2+0.12);
-    \draw[thick,cnNavy] (#1,#2-0.18) -- (#1-0.2,#2-0.46);
-    \draw[thick,cnNavy] (#1,#2-0.18) -- (#1+0.2,#2-0.46);
-    \node[actor,below=2pt] at (#1,#2-0.46) {#3};
+    \draw[thick,cnNavy] (#1,#2+0.46) circle (0.18);
+    \draw[thick,cnNavy] (#1,#2+0.28) -- (#1,#2-0.20);
+    \draw[thick,cnNavy] (#1-0.25,#2+0.12) -- (#1+0.25,#2+0.12);
+    \draw[thick,cnNavy] (#1,#2-0.20) -- (#1-0.22,#2-0.52);
+    \draw[thick,cnNavy] (#1,#2-0.20) -- (#1+0.22,#2-0.52);
+    \node[actor,below=2pt] at (#1,#2-0.52) {#3};
   }
-  \drawactor{0.9}{3.8}{Staff}
-  \drawactor{0.9}{1.5}{Manager}
-  \drawactor{14.9}{2.6}{Admin}
-  \draw[-{Triangle[open,length=6pt,width=5pt]},thick,cnNavy] (0.9,2.25) -- (0.9,2.85);
+  \drawactor{1.0}{4.9}{Staff}
+  \drawactor{1.0}{1.7}{Manager}
+  \drawactor{15.6}{3.3}{Admin}
+  \draw[-{Triangle[open,length=7pt,width=6pt]},thick,cnNavy] (1.0,2.5) -- (1.0,3.8);
 
-  \node[uc] (a1) at (5.4,4.0) {Soát vé QR / mã thủ công\\(theo phạm vi rạp)};
-  \node[uc] (a2) at (5.4,2.8) {Xem danh sách khán giả\\suất chiếu phụ trách};
-  \node[uc] (a3) at (5.4,1.3) {Vận hành suất chiếu\\\& xem báo cáo rạp};
-  \node[uc] (a4) at (10.5,4.0) {Quản lý rạp, phòng chiếu\\và sơ đồ ghế (thường/VIP/đôi)};
-  \node[uc] (a5) at (10.5,2.7) {Quản lý phim, combo\\và bảng giá vé};
-  \node[uc] (a6) at (10.5,1.3) {Quản lý tài khoản \& gán\\phạm vi \code{staff\_assignments}};
+  \node[uc] (a1) at (5.5,5.1) {Soát vé QR / mã thủ công\\(theo phạm vi rạp)};
+  \node[uc] (a2) at (5.5,3.4) {Xem danh sách khán giả\\suất chiếu phụ trách};
+  \node[uc] (a3) at (5.5,1.4) {Vận hành suất chiếu\\\& xem báo cáo rạp};
 
-  \draw[assoc] (1.2,3.9) -- (a1.west);
-  \draw[assoc] (1.2,3.6) -- (a2.west);
-  \draw[assoc] (1.2,1.5) -- (a3.west);
-  \draw[assoc] (14.6,2.8) -- (a4.east);
-  \draw[assoc] (14.6,2.65) -- (a5.east);
-  \draw[assoc] (14.6,2.45) -- (a6.east);
-  \draw[assoc] (14.6,2.3) .. controls (12.8,0.5) and (7.8,0.5) .. (a3.south east);
+  \node[uc] (a4) at (11.2,5.1) {Quản lý rạp, phòng chiếu\\và sơ đồ ghế (thường/VIP/đôi)};
+  \node[uc] (a5) at (11.2,3.4) {Quản lý phim, combo\\và bảng giá vé};
+  \node[uc] (a6) at (11.2,1.4) {Quản lý tài khoản \& gán\\phạm vi \code{staff\_assignments}};
+
+  \draw[assoc] (1.35,5.0) -- (a1.west);
+  \draw[assoc] (1.35,4.7) -- (a2.west);
+  \draw[assoc] (1.35,1.7) -- (a3.west);
+  \draw[assoc] (15.25,3.55) -- (a4.east);
+  \draw[assoc] (15.25,3.35) -- (a5.east);
+  \draw[assoc] (15.25,3.15) -- (a6.east);
+  \draw[assoc] (15.25,2.95) .. controls (13.8,0.4) and (8.4,0.4) .. (a3.south east);
 \end{tikzpicture}
 \caption{Biểu đồ Use Case UML --- Phân hệ Nhân viên soát vé, Quản lý rạp và Quản trị viên}
 \label{fig:uc-admin}
 \end{figure}
 
 \section{Các luồng nghiệp vụ chính}
-\begin{table}[H]
+Bảng~\ref{tab:flows} tóm tắt năm luồng tích hợp cốt lõi được kiểm chứng xuyên suốt từ giao diện tới cơ sở dữ liệu.
+
+\begin{table}[htbp]
 \centering
 \caption{Năm luồng nghiệp vụ tích hợp cốt lõi của CineNova}
 \label{tab:flows}
-\small
-\begin{tabular}{@{}C{1.1cm}L{3.5cm}L{10.8cm}@{}}
+{\tblfont
+\begin{tabular}{@{}C{1.3cm}L{3.5cm}L{11.2cm}@{}}
 \toprule
-\textbf{Luồng} & \textbf{Tên luồng} & \textbf{Diễn trình chính và điều kiện hoàn tất}\\
+\rowcolor{cnTableHead}\tblhead{Luồng} & \tblhead{Tên luồng} & \tblhead{Diễn trình chính và điều kiện hoàn tất}\\
 \midrule
-01 & Thiết lập hệ thống & Admin cấu hình cụm rạp, phòng chiếu, sơ đồ ghế, phim, combo, bảng giá theo loại ghế và lịch chiếu; kiểm tra chống trùng lịch (thời lượng phim + 15 phút dọn phòng).\\
-02 & Đăng ký tài khoản & Customer đăng ký (không tiết lộ email đã tồn tại), nhận OTP xác thực 6 số (hủy mã sau 5 lần sai), đăng nhập nhận JWT ngắn hạn + refresh cookie \code{HttpOnly} và hỗ trợ quên mật khẩu.\\
-03 & Customer Booking & Chọn phim/suất/ghế (ghế đôi đi theo cặp) + combo; tạo booking giữ ghế 10 phút; thanh toán qua Payment Simulator với \code{Idempotency-Key}; phát hành vé QR và lưu lịch sử tài khoản.\\
-04 & Guest Booking & Khách nhập thông tin liên hệ, giữ ghế, thanh toán giả lập, nhận email vé QR và tra cứu/hủy vé an toàn qua mã đặt chỗ + OTP email.\\
-05 & Vận hành \& Check-in & Manager chuyển trạng thái suất chiếu (\code{draft} $\rightarrow$ \code{on\_sale} $\rightarrow$ \code{started} $\rightarrow$ \code{completed}) và theo dõi báo cáo; Staff check-in vé QR/mã thủ công theo phạm vi rạp, chặn check-in trùng (\code{409}).\\
+01 & Thiết lập hệ thống & Admin tạo cụm rạp, phòng chiếu, sơ đồ ghế, phim, combo, bảng giá theo loại ghế và lịch chiếu; kiểm tra chống trùng giờ kèm 15 phút dọn phòng.\\[4pt]
+02 & Đăng ký tài khoản & Customer đăng ký không lộ email tồn tại, xác thực OTP 6 số (hủy mã sau 5 lần sai), đăng nhập nhận JWT 15 phút + refresh cookie \code{HttpOnly} và hỗ trợ quên mật khẩu.\\[4pt]
+03 & Customer Booking & Chọn phim, suất chiếu, ghế (ghế đôi theo cặp) và combo; giữ ghế 10 phút; thanh toán qua Payment Simulator với \code{Idempotency-Key}; phát hành vé QR và lưu lịch sử tài khoản.\\[4pt]
+04 & Guest Booking & Khách nhập thông tin liên hệ, giữ ghế, thanh toán giả lập, nhận email vé QR; tra cứu và hủy vé đủ điều kiện qua mã đặt chỗ + OTP email.\\[4pt]
+05 & Vận hành \& Check-in & Manager chuyển trạng thái suất chiếu (\code{draft} $\rightarrow$ \code{on\_sale} $\rightarrow$ \code{started} $\rightarrow$ \code{completed}) và xem báo cáo; Staff soát vé QR/mã thủ công đúng rạp, từ chối soát trùng (\code{409}).\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}

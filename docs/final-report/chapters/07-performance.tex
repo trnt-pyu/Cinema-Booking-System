@@ -1,79 +1,85 @@
 \chapter{Thực nghiệm và Đánh giá Hiệu năng}
 
 \section{Môi trường thực nghiệm}
-Các phép đo API và \code{EXPLAIN (ANALYZE, BUFFERS)} trong chương này được trích từ tệp \code{docs/evidence/B-11/b11-perf-benchmark.json} (mốc \code{ad3f6d9}, CI run \code{49272221676}) chạy ở chế độ \code{in-process-isolated-db} (loopback single-client, 3 lần warmup, 20 mẫu tuần tự) trên PostgreSQL 17 (\code{statement\_timeout = 10s}, pool \code{min: 0 / max: 5}) với bộ dữ liệu B-12 (\textbf{25 phim}, 5 rạp, 9 phòng, 454 ghế, \textbf{105 suất chiếu}, 5{,}968 \code{showtime\_seats}, 1 booking). Số liệu Lighthouse và kiểm tra trình duyệt được trích từ \code{docs/evidence/B-11/b11-live-browser-qa.json} (Lighthouse \code{13.8.0}, chế độ Desktop trên live backend).
+Các phép đo độ trễ API và \code{EXPLAIN (ANALYZE, BUFFERS)} trong chương này được trích từ tệp \codepath{docs/evidence/B-11/b11-perf-benchmark.json} (mốc \code{ad3f6d9}, CI run \code{49272221676}) chạy ở chế độ \code{in-process-isolated-db} (loopback single-client, 3 lần warmup, 20 mẫu tuần tự) trên PostgreSQL 17 (\code{statement\_timeout = 10s}, pool \code{min: 0 / max: 5}) với bộ dữ liệu B-12 (25 phim, 5 rạp, 9 phòng, 454 ghế, 105 suất chiếu, 5{,}968 \code{showtime\_seats}, 1 booking). Số liệu Lighthouse và kiểm tra trình duyệt trích từ \codepath{docs/evidence/B-11/b11-live-browser-qa.json} (Lighthouse \code{13.8.0}, Desktop trên live backend).
 
 \section{Benchmark API}
+Bảng~\ref{tab:perf-api} tách riêng phương thức HTTP và đường dẫn API (bỏ tiền tố chung \code{/api/v1}) để số liệu trên từng hàng dễ đối chiếu và không bị ngắt dòng rời rạc.
+
 \begin{table}[H]
 \centering
-\caption{Độ trễ API thực tế (loopback single-client, PostgreSQL 17)}
+\caption{Độ trễ API thực tế (loopback single-client, PostgreSQL 17, tiền tố chung \code{/api/v1})}
 \label{tab:perf-api}
-\small
-\begin{tabular}{@{}L{6.4cm}R{2.0cm}R{2.0cm}R{2.0cm}C{1.6cm}@{}}
+{\tblfont
+\begin{tabular}{@{}C{1.3cm}L{7.5cm}R{1.8cm}R{1.8cm}R{1.9cm}C{1.2cm}@{}}
 \toprule
-\textbf{Endpoint API} & \textbf{p50 (ms)} & \textbf{p95 (ms)} & \textbf{Ngưỡng} & \textbf{Nén}\\
+\rowcolor{cnTableHead}\tblhead{Method} & \tblhead{Đường dẫn (sau \code{/api/v1})} & \tblhead{p50 (ms)} & \tblhead{p95 (ms)} & \tblhead{Ngưỡng} & \tblhead{Nén}\\
 \midrule
-\code{GET /api/v1/movies?page=1\&limit=10} & 4.05 & 7.73 & $< 200$ ms & gzip\\
-\code{GET /api/v1/showtimes?status=on\_sale\&page=1\&limit=20} & 4.86 & 5.67 & $< 200$ ms & gzip\\
-\code{GET /api/v1/cinemas?page=1\&limit=10} & 1.92 & 3.01 & $< 200$ ms & plain\\
-\code{GET /api/v1/admin/bookings?page=1\&limit=20} & 5.95 & 8.69 & $< 200$ ms & plain\\
-\code{GET /api/v1/bookings/me?page=1\&limit=10} & 4.98 & 6.59 & $< 200$ ms & plain\\
-\code{GET /api/v1/showtimes/:id/seats} & 2.69 & 3.12 & $< 100$ ms & plain\\
+\code{GET} & \codepath{/movies?page=1&limit=10} & 4.05 & 7.73 & $< 200$ ms & gzip\\
+\code{GET} & \codepath{/showtimes?status=on_sale&page=1&limit=20} & 4.86 & 5.67 & $< 200$ ms & gzip\\
+\code{GET} & \codepath{/cinemas?page=1&limit=10} & 1.92 & 3.01 & $< 200$ ms & plain\\
+\code{GET} & \codepath{/admin/bookings?page=1&limit=20} & 5.95 & 8.69 & $< 200$ ms & plain\\
+\code{GET} & \codepath{/bookings/me?page=1&limit=10} & 4.98 & 6.59 & $< 200$ ms & plain\\
+\code{GET} & \codepath{/showtimes/:id/seats} & 2.69 & 3.12 & $< 100$ ms & plain\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
-\textit{Ghi chú phạm vi:} Các con số trên đo trên một client tuần tự trong môi trường cô lập, không phản ánh trực tiếp tải đồng thời cao trên production hay độ trễ mạng Internet. Đối chứng quy mô dữ liệu lớn hơn (phép đo lịch sử của Role D tại \code{928e881}: 150 phim, 300 suất chiếu, 14{,}400 \code{showtime\_seats}, 300 booking) ghi nhận p95 tối đa cho danh sách là \code{10.86 ms} và sơ đồ ghế là \code{6.28 ms}.
+\textit{Phạm vi đo:} Các giá trị trên phản ánh một client tuần tự trong môi trường cô lập, không thay thế kiểm thử tải đồng thời trên hạ tầng production hay độ trễ mạng Internet. Trên tập dữ liệu lớn hơn ở phép đo lịch sử của Role D tại mốc \code{928e881} (150 phim, 300 suất chiếu, 14{,}400 \code{showtime\_seats}, 300 booking), độ trễ p95 tối đa cho danh sách là 10.86 ms và sơ đồ ghế là 6.28 ms.
 
+\Needspace{14\baselineskip}
 \section{Phân tích truy vấn bằng \code{EXPLAIN ANALYZE}}
+Bảng~\ref{tab:explain} trình bày thời gian lập kế hoạch (\textit{Planning}) và thực thi (\textit{Exec}) của 6 truy vấn nghiệp vụ tiêu biểu.
+
 \begin{table}[H]
 \centering
 \caption{Kết quả \code{EXPLAIN (ANALYZE, BUFFERS)} trên 6 truy vấn nghiệp vụ thường gặp}
 \label{tab:explain}
-\small
-\begin{tabular}{@{}L{4.2cm}R{2.2cm}R{2.2cm}L{6.4cm}@{}}
+{\tblfont
+\begin{tabular}{@{}L{4.2cm}R{2.4cm}R{2.2cm}L{6.8cm}@{}}
 \toprule
-\textbf{Truy vấn} & \textbf{Planning (ms)} & \textbf{Exec (ms)} & \textbf{Kế hoạch / chỉ mục ghi nhận}\\
+\rowcolor{cnTableHead}\tblhead{Truy vấn} & \tblhead{Planning (ms)} & \tblhead{Exec (ms)} & \tblhead{Kế hoạch / chỉ mục ghi nhận}\\
 \midrule
 \code{movies\_list} & 0.240 & 0.049 & Seq Scan (bảng mẫu 25 dòng)\\
 \code{showtimes\_on\_sale} & 0.197 & 0.661 & Seq Scan / Hash (105 dòng)\\
-\code{bookings\_admin\_list} & 0.296 & 0.203 & Index \code{showtimes\_pkey}\\
+\code{bookings\_admin\_list} & 0.296 & 0.203 & Index \codepath{showtimes_pkey}\\
 \code{bookings\_by\_showtime} & 0.067 & 0.011 & Empty / 1 dòng\\
-\code{seat\_map\_by\_showtime} & 0.318 & 0.398 & Index \code{showtime\_seats\_showtime\_id\_seat\_id\_unique}\\
+\code{seat\_map\_by\_showtime} & 0.318 & 0.398 & Index \codepath{showtime_seats_showtime_id_seat_id_unique}\\
 \code{tickets\_by\_booking} & 0.041 & 0.038 & Empty / 0 dòng\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
-Toàn bộ 6 truy vấn thực thi dưới \code{0.7 ms} trên tập dữ liệu mẫu. Với các bảng nhỏ (25 dòng \code{movies}, 105 dòng \code{showtimes}), PostgreSQL query planner chủ động chọn \textit{Seq Scan} vì chi phí đọc ít page thấp hơn duyệt chỉ mục. Khi dữ liệu lớn hơn, 26 chỉ mục B-Tree đã định nghĩa cung cấp lựa chọn Index Scan cho planner; tuy nhiên việc thực tế sử dụng Index Scan hay không vẫn phụ thuộc vào thống kê bảng, độ chọn lọc điều kiện lọc và mô hình chi phí của PostgreSQL.
+Toàn bộ 6 truy vấn thực thi dưới 0.7 ms trên bộ dữ liệu mẫu. Với bảng kích thước nhỏ (25 dòng \code{movies}, 105 dòng \code{showtimes}), PostgreSQL query planner chọn \textit{Seq Scan} vì chi phí đọc ít page thấp hơn duyệt chỉ mục. Khi dữ liệu tăng trưởng, 26 chỉ mục B-Tree đã định nghĩa cung cấp lựa chọn Index Scan cho planner; việc thực tế sử dụng Index Scan vẫn phụ thuộc thống kê bảng, độ chọn lọc điều kiện lọc và mô hình chi phí của PostgreSQL.
 
 \section{Dung lượng bundle (Bundle Size)}
-Bản build production tách mã theo route giúp tổng dung lượng JavaScript tải ban đầu trên tuyến \code{/} gồm \textbf{6 chunk} đạt \textbf{438.28 KB chưa nén} (\textbf{137.58 KB gzip} / \code{140,878} bytes), thấp hơn đáng kể so với ngưỡng yêu cầu $\le 250$ KB gzip. Các chunk lớn thuộc trang quản trị, đặt vé và sơ đồ ghế chỉ được tải khi người dùng điều hướng tới tuyến tương ứng.
+Bản build production tách mã theo tuyến giúp tổng dung lượng JavaScript tải ban đầu trên tuyến \code{/} gồm 6 chunk đạt \textbf{438.28 KB chưa nén} (\textbf{137.58 KB gzip}, tương đương 140{,}878 bytes), thấp hơn ngưỡng yêu cầu $\le 250$ KB gzip. Các chunk lớn thuộc cổng quản trị, đặt vé và sơ đồ ghế chỉ tải khi người dùng điều hướng tới tuyến tương ứng.
 
+\Needspace{11\baselineskip}
 \section{Lighthouse Desktop}
 \begin{table}[H]
 \centering
 \caption{Kết quả Lighthouse 13.8.0 (Desktop, trang chủ \code{/}, live backend)}
 \label{tab:lighthouse}
-\small
-\begin{tabular}{@{}L{4.8cm}R{2.4cm}R{2.8cm}L{5.0cm}@{}}
+{\tblfont
+\begin{tabular}{@{}L{4.2cm}R{2.6cm}R{2.8cm}L{6.0cm}@{}}
 \toprule
-\textbf{Danh mục} & \textbf{Điểm số} & \textbf{Ngưỡng đề bài} & \textbf{Phạm vi đánh giá}\\
+\rowcolor{cnTableHead}\tblhead{Danh mục} & \tblhead{Điểm số} & \tblhead{Ngưỡng đề bài} & \tblhead{Phạm vi đánh giá}\\
 \midrule
 Performance & \textbf{100 / 100} & $\ge 80$ & Trang chủ Desktop (dữ liệu thật)\\
 Accessibility & \textbf{100 / 100} & --- & Kiểm tra tự động Lighthouse\\
 Best Practices & \textbf{100 / 100} & --- & Không lỗi console/bảo mật cơ bản\\
 SEO & \textbf{92 / 100} & --- & Meta cơ bản; chia sẻ dùng SSR\\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
-\textit{Lưu ý:} Kết quả Lighthouse chỉ đại diện cho trang chủ \code{/} ở chế độ Desktop trong môi trường đo cục bộ, không suy rộng thành điểm số của toàn bộ các trang trong hệ thống.
+\textit{Lưu ý phạm vi:} Kết quả Lighthouse chỉ đại diện cho trang chủ \code{/} ở chế độ Desktop trong môi trường cục bộ, không suy rộng thành điểm số của mọi trang trong hệ thống.
 
 \section{Khả năng tiếp cận (Accessibility) và Responsive}
-Kiểm tra trình duyệt tự động bằng Chrome CDP (\code{b11-live-browser-qa.json}) đạt \textbf{60/60 lượt kiểm tra} trên các kích thước \code{360$\times$800}, \code{768$\times$1024} và \code{1280$\times$900} với \code{overflowX: false}. Các phép đo tương phản DOM tự động trên tập trang đã kiểm tra (2{,}328 phần tử văn bản) không phát hiện lỗi dưới ngưỡng tham chiếu \code{4.5:1} (mức nhỏ nhất đo được là \code{4.53}). Nhóm cũng đã kiểm tra điều hướng bàn phím (\code{Tab}) trên một số luồng chính (\code{/}, sơ đồ ghế, checkout, chi tiết vé QR, \code{/admin/movies}).
+Kiểm tra trình duyệt tự động bằng Chrome CDP tại mốc B-11 (\codepath{b11-live-browser-qa.json}) đạt \textbf{60/60 lượt kiểm tra} trên các kích thước 360$\times$800, 768$\times$1024 và 1280$\times$900 với \code{overflowX: false}. Ở mốc nghiệm thu S-08 sau đó (\codepath{docs/evidence/S-08/acceptance.md}, commit \code{b9070e6}), bộ kiểm tra B-11 mở rộng đạt \textbf{93/93 checks PASS}. Trên tập trang đã đo tự động (2{,}328 phép kiểm tra tương phản văn bản DOM), tỷ lệ tương phản thấp nhất là \textbf{4.53:1}, vượt ngưỡng 4.5:1 đối với văn bản thường của WCAG AA. Nhóm cũng đã kiểm tra điều hướng bàn phím (\code{Tab}) trên một số luồng chính (\code{/}, sơ đồ ghế, checkout, chi tiết vé QR, \code{/admin/movies}).
 
-\textbf{Giới hạn đánh giá:} Điểm Lighthouse Accessibility và kiểm tra tương phản DOM tự động \textit{không đồng nghĩa} hệ thống đã đạt chuẩn WCAG AA đầy đủ. Ví dụ, focus ring của sidebar mới chỉ được đo tự động và việc điều hướng bằng bàn phím cùng trình đọc màn hình chưa được kiểm thử thủ công trên toàn bộ mọi màn hình và trạng thái tương tác.
+\textbf{Giới hạn đánh giá:} Cần phân biệt giữa việc đạt ngưỡng tương phản văn bản tự động trên các trang đã đo với chứng nhận WCAG AA toàn diện. Lighthouse Accessibility 100 và kiểm tra DOM tự động không thay thế kiểm thử thủ công đầy đủ về label/lỗi biểu mẫu, thuộc tính \code{alt}, điều hướng bàn phím, \code{focus-visible} và trình đọc màn hình trên toàn bộ mọi trạng thái giao diện sau các đợt chỉnh sửa cuối cùng.
 
 \section{Nhận xét kết quả thực nghiệm}
-Tất cả các ngưỡng hiệu năng bắt buộc (API danh sách $< 200$ ms, sơ đồ ghế $< 100$ ms, bundle đầu $\le 250$ KB gzip, Lighthouse Performance Desktop $\ge 80$) đều đạt trong phạm vi môi trường đã đo. Bước tối ưu tiếp theo nếu vận hành thực tế cần đo tải đồng thời (load testing) với dữ liệu quy mô lớn hơn trên hạ tầng cloud đích.
+Tất cả các ngưỡng hiệu năng bắt buộc (API danh sách $< 200$ ms, sơ đồ ghế $< 100$ ms, bundle đầu $\le 250$ KB gzip, Lighthouse Performance Desktop $\ge 80$) đều đạt trong phạm vi môi trường đã đo. Bước tối ưu tiếp theo khi đưa vào vận hành thực tế là đo tải đồng thời (load testing) với tập dữ liệu quy mô lớn hơn trên hạ tầng cloud đích.

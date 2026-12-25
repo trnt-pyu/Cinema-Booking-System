@@ -2,16 +2,16 @@
 
 > **Baseline `main`:** `00f2bee1d125fb1e65f04293719618ceb051869f` (`21/12/2026`)
 > **Cloud Preview (Read-only):** `1af7d19` (merge [PR #186](https://github.com/trnt-pyu/Cinema-Booking-System/pull/186))
-> **Trạng thái Issue `#48`:** **OPEN** — chỉ đóng sau khi hoàn tất toàn bộ sản phẩm nộp bài và sign-off chung.
+> **Trạng thái Issue `#48`:** **OPEN** — chỉ đóng sau khi hoàn tất toàn bộ sản phẩm nộp bài và sign-off chung của nhóm.
 
 ## 1. Tài liệu bàn giao chính
 
 | Sản phẩm | Liên kết | Trạng thái |
 | --- | --- | :---: |
-| Báo cáo Đồ án Cuối kỳ (PDF, LaTeX, 35 trang) | [`docs/final-report/CineNova-Final-Report.pdf`](../../final-report/CineNova-Final-Report.pdf) | **Đang review (PR #189)** |
-| Hướng dẫn tái tạo & kiểm thử PDF | [`docs/final-report/README.md`](../../final-report/README.md) | **Cập nhật theo review** |
+| Báo cáo Đồ án Cuối kỳ (PDF, 55 trang) | [`docs/final-report/CineNova-Final-Report.pdf`](../../final-report/CineNova-Final-Report.pdf) | **Đang review (PR #189)** |
+| Thông tin phiên bản báo cáo PDF | [`docs/final-report/README.md`](../../final-report/README.md) | **Đã đồng bộ checksum** |
 | Project Contribution Report (bản của nhóm) | https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit | **Đã tạo (chờ kiểm tra & sign-off)** |
-| Checklist nộp biểu mẫu Google Form & 5 tiêu chí | [`docs/evidence/S-06/submission-form-checklist.md`](submission-form-checklist.md) | **Cập nhật theo tình trạng thực tế** |
+| Checklist nộp biểu mẫu Google Form & 5 tiêu chí | [`docs/evidence/S-06/submission-form-checklist.md`](submission-form-checklist.md) | **Cập nhật theo review PR #189** |
 | Kịch bản demo ≤15 phút | [`docs/evidence/S-06/demo-runbook.md`](demo-runbook.md) | **Đã có kịch bản** |
 | Hồ sơ bàn giao kỹ thuật Role A (merged `#181`) | [`docs/evidence/S-06/role-a/final-deliverables-checklist.md`](role-a/final-deliverables-checklist.md) | **Giữ nguyên mốc 20/12** |
 
@@ -35,20 +35,25 @@
 | **Cloud Preview SPA (Vercel Hobby)** | https://cinenova-cinema-booking.vercel.app/ | Công khai, HTTPS, **chỉ đọc** |
 | **Backend Preview (Render Free)** | https://cinema-booking-staging.onrender.com/ | Công khai, HTTPS, **chỉ đọc** |
 | **Swagger UI** | https://cinema-booking-staging.onrender.com/docs/ | Read-only OpenAPI 3.1 |
-| **Health / Readiness** | https://cinenova-cinema-booking.vercel.app/api/v1/health | Verified |
-| **Local Docker Compose** | `docker compose up --build -d --wait` → `http://localhost:5173` *(mặc định; đổi qua `FRONTEND_PORT`)* | Full 3-service + 2 PG17 DB + Mailpit + 5 luồng |
+| **Health Check** | https://cinenova-cinema-booking.vercel.app/api/v1/health | Verified |
+| **Readiness Check** | https://cinenova-cinema-booking.vercel.app/api/v1/ready | Verified |
+| **Local Docker Compose** | `docker compose up --build -d --wait` → `http://localhost:5173` *(mặc định; đổi qua `FRONTEND_PORT`)* | Full 3-service + 2 PG17 DB (`cinema_dev` tách role Core/Payment + `cinema_notification`) + Mailpit + 5 luồng |
 
 ## 4. Ma trận Nghiệm thu 8 Tiêu chí Issue `#48`
 
 | Acceptance Criterion | Owner | Trạng thái | Bằng chứng / Gate còn mở |
 | --- | --- | :---: | --- |
-| Báo cáo PDF đầy đủ | Role B & nhóm | **IN REVIEW (PR #189)** | `CineNova-Final-Report.pdf` (XeLaTeX, 35 trang, 2.78 MB, SHA-256 `3c62396d…30a1`, `verify-report.mjs` 6/6 PASS) |
-| Video demo ≤15 phút | Role D & nhóm | **OPEN** | Cần hoàn tất video từng thành viên (có webcam) và ghép YouTube playlist |
-| Repository & link triển khai | Role D & nhóm | **DONE (Public)** | Repo `PUBLIC` đã gắn link trong báo cáo + Cloud Preview/Swagger HTTPS |
-| Docker Compose & DB nghiệm thu | Role D, B | **CI VERIFIED** | Stack 3 service, dataset B-12 `2026.12-b12.1`, D-13/E2E CI xanh |
-| Bằng chứng kiểm thử hợp lệ | A, B, D | **VERIFIED** | `services/api` 75.40/64.55/84.11/76.46%, 1,310 Vitest, D-10 E2E 16/16, Lighthouse 100 (trang chủ), 60/60 CDP |
+| Báo cáo PDF đầy đủ | Role B & nhóm | **IN REVIEW (PR #189)** | `CineNova-Final-Report.pdf` (`55` trang, `3.56 MB`, SHA-256 `2e342442…5d58`); đã chỉnh typography, bảng, sơ đồ, 2 DB vật lý và kiểm trực quan từng trang |
+| Video trình bày cá nhân & Playlist | Cả nhóm | **OPEN** | Mỗi thành viên tự quay video cá nhân (có webcam thấy rõ mặt); tập hợp các video vào 1 YouTube Playlist (không phải ghép thành 1 video) |
+| Repository & link triển khai | Role D & nhóm | **DONE (Public)** | Repo `PUBLIC` + Cloud Preview/Swagger/Health/Readiness HTTPS |
+| Docker Compose & DB nghiệm thu | Role D, B | **CI VERIFIED** | Stack 3 service, 2 PG 17 (`db/cinema_dev` tách role `core`/`payment` + `notification-db/cinema_notification`), dataset B-12 `2026.12-b12.1`, D-13/E2E CI xanh |
+| Bằng chứng kiểm thử hợp lệ | A, B, D | **VERIFIED** | `services/api` `75.40/64.55/84.11/76.46%`, `1,310` Vitest (B-11; S-08/S-07 ghi nhận mốc mới hơn), D-10 E2E `16/16` (`8d57521`), Lighthouse `100` (trang chủ), `60/60` CDP (B-11) / `93/93` checks (S-08) |
 | PR/commit & giải thích đóng góp | Cả nhóm | **PARTIAL** | Đã đối chiếu bảng 107 PR / 839 commit; chờ rà soát & sign-off trên Contribution Report chính thức |
-| Không thiếu dữ liệu, link, ảnh | Cả nhóm | **DONE (trong PDF)** | 20/20 ảnh PNG thực tế nhúng trực tiếp, kiểm tự động không broken link/secret |
-| Cả nhóm xác nhận hoàn thành | Cả nhóm | **OPEN** | Chờ hoàn tất video, sign-off 3 thành viên hiện tại (`A, B, D`) và nộp Google Form |
+| Không thiếu dữ liệu, link, ảnh | Cả nhóm | **IN REVIEW** | Đã bổ sung ảnh đăng ký/OTP, tra cứu Guest OTP, hủy/hoàn tiền và quản trị rạp/phòng/ghế vào PDF; giữ `IN REVIEW` cho đến khi chốt review cuối PR #189 |
+| Cả nhóm xác nhận hoàn thành | Cả nhóm | **OPEN** | Chờ duyệt Contribution Report, chốt mức tự đánh giá đề xuất (`81.00 / 85`), hoàn tất YouTube Playlist và nộp Google Form |
 
-*(Ghi chú: Nhóm hiện có 3 thành viên hoạt động; giữ nguyên attribution lịch sử của Role C. Đề bài không quy định thủ tục riêng cho xác nhận ngoại lệ nhóm 3 người nên không đưa ghi chú nội bộ này vào báo cáo PDF.)*
+## 5. Bước tiếp theo trước khi đóng `#48`
+
+1. Cả nhóm rà soát lại PDF cuối cùng (`55` trang) và chốt mức tự đánh giá đề xuất (`81.00 / 85` cho 5 tiêu chí đầu tiên) tại [submission-form-checklist.md](submission-form-checklist.md).
+2. Mỗi thành viên tự quay video cá nhân có webcam, tập hợp thành 1 YouTube Playlist, kiểm tra quyền xem & nội dung Contribution Report và nộp Google Form (`https://forms.gle/tvPxjVSTpphZaPck6`).
+3. Chỉ đóng Issue `#48` sau khi đủ toàn bộ hồ sơ nộp bài và có sign-off của cả 3 thành viên hoạt động.

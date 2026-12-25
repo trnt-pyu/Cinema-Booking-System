@@ -1,5 +1,5 @@
 % ==================== CineNova Final Report — Preamble ====================
-\usepackage[a4paper,top=22mm,bottom=23mm,left=20mm,right=20mm,headheight=24pt]{geometry}
+\usepackage[a4paper,top=22mm,bottom=22mm,left=20mm,right=18mm,headheight=24pt,footskip=12mm]{geometry}
 \usepackage{fontspec}
 \IfFontExistsTF{Times New Roman}{%
   \setmainfont{Times New Roman}%
@@ -12,24 +12,33 @@
   \setsansfont{TeX Gyre Heros}[Scale=0.92]%
 }
 \IfFontExistsTF{Consolas}{%
-  \setmonofont{Consolas}[Scale=0.83]%
+  \setmonofont{Consolas}[Scale=0.88]%
 }{%
-  \setmonofont{Latin Modern Mono}[Scale=0.88]%
+  \setmonofont{Latin Modern Mono}[Scale=0.90]%
 }
 
 \usepackage[vietnamese]{babel}
 \usepackage{microtype}
 \usepackage{setspace}
-\setstretch{1.15}
-\setlength{\parskip}{4pt}
+\setstretch{1.22}
+\setlength{\parskip}{5pt}
 \setlength{\parindent}{0pt}
+
+% Prevent widow/orphan lines and ugly page breaks
+\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
+\usepackage{needspace}
+\usepackage[section]{placeins}
 
 \usepackage{graphicx}
 \graphicspath{{../evidence/}}
 \usepackage{float}
 \usepackage{subcaption}
 \usepackage{caption}
-\captionsetup{font=small,labelfont=bf,skip=5pt}
+\captionsetup{font={small},labelfont={bf},skip=6pt,justification=centering}
+\captionsetup[table]{position=top,skip=6pt}
+\captionsetup[figure]{position=bottom,skip=6pt}
 
 \usepackage{booktabs}
 \usepackage{longtable}
@@ -37,14 +46,15 @@
 \usepackage{array}
 \usepackage{multirow}
 \usepackage{enumitem}
-\setlist{itemsep=2pt,topsep=3pt,parsep=1pt}
+\setlist{itemsep=3pt,topsep=4pt,parsep=1pt,leftmargin=1.5em}
 
 \usepackage[dvipsnames,table]{xcolor}
-\definecolor{cnNavy}{HTML}{0F172A}
+\definecolor{cnNavy}{HTML}{111827}
 \definecolor{cnSlate}{HTML}{334155}
-\definecolor{cnMuted}{HTML}{64748B}
+\definecolor{cnMuted}{HTML}{475569}
 \definecolor{cnLine}{HTML}{CBD5E1}
 \definecolor{cnTint}{HTML}{F8FAFC}
+\definecolor{cnTableHead}{HTML}{F1F5F9}
 \definecolor{cnAccent}{HTML}{881337}
 \definecolor{cnTeal}{HTML}{0F766E}
 \definecolor{cnBlue}{HTML}{1D4ED8}
@@ -52,27 +62,28 @@
 
 \usepackage{titlesec}
 \titleformat{\chapter}[hang]
-  {\normalfont\Large\bfseries\color{cnNavy}}
-  {Chương \thechapter.\quad}{0pt}{}[\vspace{2pt}\titlerule]
-\titlespacing*{\chapter}{0pt}{-6pt}{12pt}
+  {\normalfont\fontsize{16}{20}\selectfont\bfseries\color{cnNavy}}
+  {Chương \thechapter.\quad}{0pt}{}[\vspace{3pt}{\color{cnLine}\titlerule[0.8pt]}]
+\titlespacing*{\chapter}{0pt}{-10pt}{14pt}
 
 \titleformat{\section}
-  {\normalfont\large\bfseries\color{cnNavy}}
+  {\normalfont\fontsize{13.5}{17}\selectfont\bfseries\color{cnNavy}}
   {\thesection.\quad}{0pt}{}
-\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\section}{0pt}{12pt}{5pt}
 
 \titleformat{\subsection}
-  {\normalfont\normalsize\bfseries\color{cnSlate}}
+  {\normalfont\fontsize{12}{15.5}\selectfont\bfseries\color{cnSlate}}
   {\thesubsection.\quad}{0pt}{}
-\titlespacing*{\subsection}{0pt}{7pt}{3pt}
+\titlespacing*{\subsection}{0pt}{9pt}{4pt}
 
+% Consistent academic header & footer
 \usepackage{fancyhdr}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\small\color{cnMuted}CineNova --- Báo cáo Đồ án Cuối kỳ}
-\fancyhead[R]{\small\color{cnMuted}Phát triển Ứng dụng Web (HCMUS)}
-\fancyfoot[L]{\small\color{cnMuted}Hệ thống Đặt vé Xem phim Trực tuyến}
-\fancyfoot[R]{\small\color{cnSlate}Trang \thepage}
+\fancyhead[L]{\fontsize{9.5}{12}\selectfont\color{cnMuted}CineNova --- Báo cáo Đồ án Cuối kỳ}
+\fancyhead[R]{\fontsize{9.5}{12}\selectfont\color{cnMuted}Nhóm 02 $\cdot$ Phát triển Ứng dụng Web}
+\fancyfoot[L]{\fontsize{9.5}{12}\selectfont\color{cnMuted}Hệ thống Đặt vé Xem phim Trực tuyến}
+\fancyfoot[R]{\fontsize{9.5}{12}\selectfont\color{cnSlate}\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\footrulewidth}{0.4pt}
 \renewcommand{\headrule}{\hbox to\headwidth{\color{cnLine}\leaders\hrule height \headrulewidth\hfill}}
@@ -80,26 +91,27 @@
 
 \fancypagestyle{plain}{%
   \fancyhf{}
-  \fancyfoot[L]{\small\color{cnMuted}Hệ thống Đặt vé Xem phim Trực tuyến}
-  \fancyfoot[R]{\small\color{cnSlate}Trang \thepage}
+  \fancyfoot[L]{\fontsize{9.5}{12}\selectfont\color{cnMuted}Hệ thống Đặt vé Xem phim Trực tuyến}
+  \fancyfoot[R]{\fontsize{9.5}{12}\selectfont\color{cnSlate}\thepage}
   \renewcommand{\headrulewidth}{0pt}
   \renewcommand{\footrulewidth}{0.4pt}
 }
 
 \usepackage{listings}
 \lstdefinestyle{cnCode}{
-  basicstyle=\ttfamily\scriptsize,
+  basicstyle=\ttfamily\fontsize{9.5}{12}\selectfont,
   backgroundcolor=\color{cnTint},
   frame=single,
   rulecolor=\color{cnLine},
   breaklines=true,
+  breakatwhitespace=false,
   columns=fullflexible,
   keepspaces=true,
   showstringspaces=false,
-  xleftmargin=4pt,
-  xrightmargin=4pt,
-  aboveskip=5pt,
-  belowskip=5pt,
+  xleftmargin=5pt,
+  xrightmargin=5pt,
+  aboveskip=6pt,
+  belowskip=6pt,
 }
 \lstset{style=cnCode}
 
@@ -108,27 +120,37 @@
 
 \usepackage{tocloft}
 \renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
-\setlength{\cftbeforechapskip}{4pt}
+\setlength{\cftbeforechapskip}{1.5pt}
+\setlength{\cftbeforesecskip}{0.5pt}
 
-\usepackage[colorlinks=true,linkcolor=cnNavy,urlcolor=cnBlue,citecolor=cnTeal,bookmarks=true,bookmarksnumbered=true]{hyperref}
+\usepackage{xurl}
+\usepackage[colorlinks=true,linkcolor=cnNavy,urlcolor=cnBlue,citecolor=cnTeal,bookmarks=true,bookmarksnumbered=true,breaklinks=true]{hyperref}
 \hypersetup{
-  pdftitle={CineNova - Báo cáo Đồ án Cuối kỳ},
+  pdftitle={CineNova - Báo cáo Đồ án Cuối kỳ (Nhóm 02)},
   pdfauthor={Phan Đan Thần, Ngô Trung Nghĩa, Trần Thị Ngọc Trâm},
   pdfsubject={Phát triển Ứng dụng Web - HCMUS}
 }
 
-% Compact helpers (standard LaTeX escapes so Overleaf & Tectonic render identically without stray backslashes)
+% Helpers for clean wrapping, readable tables & consistent formatting
 \newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\codepath}[1]{{\ttfamily\nolinkurl{#1}}}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
 \newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
-\newcommand{\screenshot}[3]{%
-  \begin{figure}[H]
-    \centering
-    \includegraphics[width=#1,keepaspectratio]{#2}
-    \caption{#3}
-  \end{figure}%
-}
-\newcommand{\needspacehint}{\par\vspace{4pt}}
-\sloppy
-\emergencystretch=1.5em
+
+% Unified academic table defaults (10pt table font, clear row padding)
+\newcommand{\tblfont}{\fontsize{10}{13}\selectfont}
+\newcommand{\tblhead}[1]{\textbf{#1}}
+\renewcommand{\arraystretch}{1.26}
+\setlength{\tabcolsep}{5pt}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{8pt}
+
+% Better line-breaking without stretched word spacing
+\tolerance=1600
+\emergencystretch=2.5em
+\hyphenpenalty=100
+\exhyphenpenalty=50
+
+% Keep chapter breaks natural without forcing half-empty pages
+\newcommand{\keepwithnext}{\Needspace{5\baselineskip}}

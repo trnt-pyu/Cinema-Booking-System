@@ -461,7 +461,7 @@ The cloud infrastructure uses free hosting plans. Availability is subject to pro
 | [Media Attribution](docs/evidence/S-08/media.json) | Movie poster, image, and trailer source information. |
 | [B12 Demo Accounts](docs/evidence/B-12/README.md) | Demo account configuration and verification evidence. |
 | [Team Roles](docs/roles.md) | Team responsibilities and task ownership. |
-| [Final Project Report](docs/final-report/CineNova-Final-Report.pdf) | Final academic report and reproducible report source. |
+| [Final Project Report](docs/final-report/CineNova-Final-Report.pdf) | Final academic project report (PDF). |
 | [Final Handover](docs/evidence/S-06/final-report-handoff.md) | Internal release and submission handover documentation. |
 | [Submission Checklist](docs/evidence/S-06/submission-form-checklist.md) | Internal checklist for final project submission. |
 

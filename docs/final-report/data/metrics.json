@@ -217,54 +217,54 @@
     "contributionSheetUrl": "https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit",
     "contributionTemplateUrl": "https://docs.google.com/spreadsheets/d/1QmNKYdRQfenEnNSCCP6QiiE8zrneVNtaHLKDcc-Epl0/edit?usp=sharing",
     "googleFormUrl": "https://forms.gle/tvPxjVSTpphZaPck6",
-    "youtubePlaylistStatus": "PENDING — cần ghép video có webcam của từng thành viên thành 1 playlist",
-    "scaleNote": "Biểu mẫu Google Form hiển thị thang 0%–100% (bước 10%; thanh cuộn ngang vượt quá 80%)."
+    "youtubePlaylistStatus": "PENDING — mỗi thành viên tự quay video cá nhân có webcam và tập hợp thành 1 YouTube playlist",
+    "scaleNote": "Nhóm tự đánh giá 5 tiêu chí đầu tiên (tổng trọng số 85%); mức điểm dưới đây là đề xuất chờ xác nhận chung trước khi nộp Google Form."
   },
   "selfAssessment": [
     {
       "no": 1,
       "criterion": "Chức năng",
       "weightPercent": 40,
-      "proposedScore": "80%",
-      "status": "Đề xuất theo bằng chứng",
-      "evidence": "5/5 luồng nghiệp vụ chính hoạt động trên Docker Compose (D-10 E2E 16/16 PASS tại 8d57521), bao gồm ghế đôi, giữ ghế nguyên tử 10 phút, Payment Simulator, QR/email Mailpit, tra cứu OTP, check-in, hủy vé/hoàn tiền và catalog B-12 (2026.12-b12.1).",
-      "limitation": "Cloud Preview miễn phí chạy chế độ chỉ đọc; chưa triển khai 3 service có auth/payment/SMTP trực tiếp trên cloud."
+      "proposedScore": "95%",
+      "status": "Đề xuất theo bằng chứng (chờ chốt nhóm)",
+      "evidence": "5/5 luồng nghiệp vụ chính hoạt động trên Docker Compose (D-10 E2E 16/16 PASS tại 8d57521), đủ 5 vai trò, đặt vé Customer và Guest, giữ ghế nguyên tử 10 phút, ghế đôi, Payment Simulator, vé QR/Mailpit, tra cứu OTP, check-in, hủy vé/hoàn tiền và catalog B-12 (2026.12-b12.1).",
+      "limitation": "Cloud Preview công khai chạy chỉ đọc (chưa mở luồng ghi trên cloud); kết quả 5/5 luồng E2E chưa tự động xác minh trọn vẹn mọi chi tiết chức năng phụ ngoài bộ kịch bản E2E."
     },
     {
       "no": 2,
       "criterion": "Kiến trúc API, tài liệu",
       "weightPercent": 15,
-      "proposedScore": "90%",
-      "status": "Đề xuất theo bằng chứng",
-      "evidence": "3 service Express tách biệt (core/payment/notification), 77 mounted REST ops + 1 SSR route, OpenAPI 3.1 sinh từ Zod (43 runtime schemas, 40 JSON body bindings, Redocly lint, 0 drift), README đầy đủ cho 3 service và 12 backend module.",
-      "limitation": "Đối soát response DTO mang tính đại diện ở một số endpoint chính, chưa fuzz toàn bộ nhánh lỗi."
+      "proposedScore": "95%",
+      "status": "Đề xuất theo bằng chứng (chờ chốt nhóm)",
+      "evidence": "3 service Express SOA (core/payment/notification), MVC theo 12 module, 77 mounted REST ops + 1 SSR route, OpenAPI 3.1 sinh từ Zod (43 runtime schemas, 40 JSON body bindings, Redocly lint, 0 route drift), Swagger UI và README cho 3 service cùng 12 module.",
+      "limitation": "Đối soát response DTO và mã lỗi mới mang tính đại diện ở các endpoint chính; kết quả 0 route drift chưa đồng nghĩa xác minh toàn bộ response schema và mọi nhánh lỗi."
     },
     {
       "no": 3,
       "criterion": "Kiến trúc front-end",
       "weightPercent": 10,
-      "proposedScore": "90%",
-      "status": "Đề xuất theo bằng chứng",
-      "evidence": "React 19 + Vite + React Router 8 Data Router + TanStack Query v5 + Context/useReducer (Flux BookingFlow), lazy-load route (137.58 KB gzip <= 250 KB), trang chia sẻ phim SSR có benchmark thực tế đối chiếu CSR (FCP 412ms vs 1854.4ms).",
-      "limitation": "SSR chỉ áp dụng cho route /share/movies/:id theo thiết kế, các trang khác là CSR."
+      "proposedScore": "100%",
+      "status": "Đề xuất theo bằng chứng (chờ chốt nhóm)",
+      "evidence": "React 19, Vite, React Router Data Mode, TanStack Query v5, component tái sử dụng, Context/hooks/useReducer (Flux BookingFlow), React Hook Form + Zod, Tailwind CSS/shadcn/ui, lazy loading (137.58 KB gzip <= 250 KB) và SSR đúng phạm vi trang chia sẻ /share/movies/:id (FCP 412ms vs 1854.4ms).",
+      "limitation": "Chưa phát hiện thiếu sót so với các yêu cầu bắt buộc của tiêu chí kiến trúc frontend (chờ nhóm xác nhận chốt lần cuối trên mã nguồn và D-13 traceability)."
     },
     {
       "no": 4,
       "criterion": "Bảo mật, kiểm thử",
       "weightPercent": 15,
-      "proposedScore": "90%",
-      "status": "Đề xuất theo bằng chứng",
-      "evidence": "JWT 15 phút, HttpOnly refresh cookie 7 ngày + reuse detection, live cinema-scoped RBAC/IDOR, scrypt timing parity, HMAC raw-body & Ed25519 service tokens (<=60s), rate limit bounded store; 85 Vitest files / 1,310 tests, D11 26/26, Ed25519 53/53, coverage services/api 75.40/64.55/84.11/76.46% (>=60%), D-10 E2E 16/16.",
-      "limitation": "Chưa thực hiện pentest độc lập bên ngoài và chưa chạy SMTP thật trên môi trường cloud."
+      "proposedScore": "95%",
+      "status": "Đề xuất theo bằng chứng (chờ chốt nhóm)",
+      "evidence": "JWT 15 phút, HttpOnly refresh cookie 7 ngày + rotation/reuse detection, bcrypt + HMAC-SHA384 + pepper (tương thích scrypt), live cinema-scoped RBAC/IDOR, CSRF Origin, rate limit + payload 413, HMAC raw-body (window 300s) và Ed25519 service token (TTL 60s), 3 role DB cô lập; 12/12 module >= 8 pure unit case, 85 Vitest files / 1,310 tests (mốc B-11; S-08/S-07 ghi mốc mới hơn), D11 26/26, Ed25519 53/53, coverage services/api 75.40/64.55/84.11/76.46% (>=60%), D-10 E2E 16/16.",
+      "limitation": "Chưa xác minh đầy đủ toàn bộ nhánh thành công/lỗi cho từng endpoint và cần đối soát nhất quán phạm vi kiểm thử tại mốc nghiệm thu cuối cùng."
     },
     {
       "no": 5,
       "criterion": "Giao diện, responsive",
       "weightPercent": 5,
       "proposedScore": "90%",
-      "status": "Đề xuất theo bằng chứng",
-      "evidence": "Thiết kế mobile-first, kiểm tra 360/768/1280px (60/60 CDP checks PASS, 0 horizontal overflow), 39 ảnh chụp thực tế, Lighthouse Desktop trang chủ 100/100/100/92, kiểm tra tương phản DOM tự động trên các trang đã đo không phát hiện lỗi (min 4.53), kiểm tra Tab focus trên một số luồng chính.",
-      "limitation": "Chưa đánh giá WCAG AA đầy đủ toàn hệ thống (focus ring sidebar mới chỉ đo, bàn phím mới thử trên một số luồng); các trang quản trị tối ưu từ tablet (>=768px) trở lên."
+      "status": "Đề xuất theo bằng chứng (chờ chốt nhóm)",
+      "evidence": "Thiết kế mobile-first 360/768/1280px (60/60 CDP tại B-11, 93/93 checks tại S-08, 0 tràn ngang), admin tối ưu từ tablet (>=768px) đúng yêu cầu đề bài, Lighthouse Desktop trang chủ 100/100/100/92, 2,328 phép kiểm tương phản văn bản DOM đạt min 4.53:1 (>=4.5:1) và kiểm tra Tab focus trên một số luồng chính.",
+      "limitation": "Phạm vi kiểm tra thủ công về label/lỗi biểu mẫu, alt ảnh, keyboard navigation, focus-visible và tính nhất quán giao diện sau các đợt remediation cuối cùng chưa được xác nhận đầy đủ trên toàn bộ màn hình."
     }
   ]
 }
