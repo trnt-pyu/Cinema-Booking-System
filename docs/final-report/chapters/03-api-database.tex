@@ -1,0 +1,350 @@
+\chapter{Thiết kế API và Cơ sở Dữ liệu}
+
+\section{Quy ước thiết kế REST API}
+Toàn bộ API công khai dùng tiền tố \code{/api/v1}, định dạng JSON thống nhất và tách biệt với các endpoint nội bộ \code{/internal/v1}:
+\begin{itemize}
+  \item \textbf{Phương thức HTTP:} \code{GET} (đọc), \code{POST} (tạo hoặc thực thi hành động), \code{PATCH}/\code{PUT} (cập nhật), \code{DELETE} (xóa hoặc giải phóng giữ ghế).
+  \item \textbf{Phong bì phản hồi:} Phản hồi thành công trả \code{\{ data, pagination? \}}; phản hồi lỗi trả \code{\{ error: \{ code, message, details?, requestId \} \}} kèm mã HTTP chuẩn (\code{400}, \code{401}, \code{403}, \code{404}, \code{409}, \code{410}, \code{413}, \code{415}, \code{422}, \code{429}, \code{503}).
+  \item \textbf{Phân trang và bảo vệ tài nguyên:} Tham số \code{page}/\code{limit} (trần \code{limit $\le$ 100}), giới hạn kích thước JSON body (\code{413}), \code{statement\_timeout = 10s} và giới hạn tốc độ có \code{Retry-After}, \code{Cache-Control: no-store}. Nén \code{gzip} chỉ bật cho yêu cầu \code{GET} danh mục công khai ẩn danh.
+  \item \textbf{Tính lũy đẳng:} Các thao tác tạo giữ chỗ, thanh toán, hoàn tiền và callback bắt buộc truyền và đối soát \code{Idempotency-Key} (UUID).
+\end{itemize}
+
+\section{Đặc tả OpenAPI 3.1}
+Đặc tả OpenAPI 3.1~\cite{openapi} (\codepath{docs/openapi.yaml}) được sinh từ shared Zod schemas qua \code{zod-to-openapi}, kiểm tra cú pháp bằng \code{Redocly CLI} và đối chiếu route trực tiếp với cả ba Express app qua \codepath{backend/scripts/d13-route-inventory.mjs}. Kết quả kiểm kê ghi nhận \textbf{77 tuyến REST đang hoạt động} (0 tuyến thiếu, 0 tuyến thừa, tức không sai lệch tuyến giữa mã nguồn và đặc tả), \textbf{1 tuyến SSR} (\code{GET /share/movies/:id}), \textbf{43 runtime schemas} và \textbf{40 JSON body bindings}. Lưu ý rằng kết quả không sai lệch tuyến (0 route drift) xác nhận sự khớp nhau về phương thức và đường dẫn, không đồng nghĩa đã kiểm chứng tuyệt đối toàn bộ lược đồ phản hồi (response schema) ở mọi nhánh lỗi.
+
+\Needspace{18\baselineskip}
+\begin{lstlisting}[basicstyle=\ttfamily\fontsize{8.8}{10.8}\selectfont\color{cnNavy},caption={Trích đoạn OpenAPI 3.1 tiêu biểu cho sơ đồ ghế và tạo booking}]
+paths:
+  /api/v1/showtimes/{id}/seats:
+    get:
+      summary: Lay so do ghe va gia theo suat chieu (available / held / sold)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Danh sach ghe, cap ghe doi va gia VND theo seatType }
+        "400": { description: VALIDATION_ERROR (UUID khong hop le) }
+        "404": { description: RESOURCE_NOT_FOUND }
+  /api/v1/bookings:
+    post:
+      summary: Giu ghe nguyen tu 10 phut va tao booking pending
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              required: [showtimeId, seatIds]
+              properties:
+                showtimeId: { type: string, format: uuid }
+                seatIds:    { type: array, items: { type: string, format: uuid }, minItems: 1 }
+                items:      { type: array, description: "Combo bap nuoc tuy chon" }
+                guestEmail: { type: string, format: email }
+      responses:
+        "201": { description: Booking pending, holdExpiresAt va guestCheckoutToken }
+        "409": { description: SEAT_UNAVAILABLE | COUPLE_SEAT_INCOMPLETE | IDEMPOTENCY_CONFLICT }
+\end{lstlisting}
+
+\section{Thiết kế cơ sở dữ liệu và phân tách quyền sở hữu}
+Hệ thống sử dụng \textbf{PostgreSQL 17}~\cite{pg17} với \textbf{37 tệp migration} (\codepath{backend/db/migrations/}) trên \textbf{2 cơ sở dữ liệu vật lý}:
+\begin{itemize}
+  \item \textbf{\code{db / cinema\_dev}:} Lưu trữ các bảng nghiệp vụ của \code{core-service} (tài khoản, rạp, phòng, ghế, phim, suất chiếu, đặt vé, vé) và các bảng giao dịch của \code{payment-service} (\code{payments}, \code{payment\_confirmation\_outbox}, \code{payment\_refunds}, \code{payment\_cancellation\_reservations}, \code{payment\_internal\_event\_receipts}). Quyền truy cập được cô lập ở tầng PostgreSQL bằng hai vai trò truy cập cơ sở dữ liệu hạn chế là \code{core} và \code{payment}.
+  \item \textbf{\code{notification-db / cinema\_notification}:} Lưu trữ độc lập bảng biên nhận \codepath{notification_receipts} của \code{notification-service} qua vai trò \code{notification}, tách biệt vật lý và không có khóa ngoại sang \codepath{cinema_dev}.
+\end{itemize}
+
+\clearpage
+\section{Entity Relationship Diagram (ERD)}
+Hai sơ đồ ERD sử dụng ký pháp \textbf{Crow's Foot} với bản số chính xác tại từng đầu quan hệ: vạch đứng đơn (\code{|}) biểu diễn \textit{1}, vòng tròn (\code{o}) biểu diễn \textit{0}, và nhánh chân quạ biểu diễn \textit{nhiều (N)}. Các ký hiệu khóa chính (\code{PK}), khóa ngoại (\code{FK}) và ràng buộc duy nhất (\code{UQ}) được sử dụng thống nhất với Bảng~\ref{tab:db-tables}. Hai sơ đồ trình bày phân hệ tài khoản, rạp, phim, suất chiếu (Hình~\ref{fig:erd-core-catalog}) và phân hệ đặt vé, vé điện tử, biên phân quyền Payment cùng liên kết logic tới Notification (Hình~\ref{fig:erd-booking}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  ent/.style={rectangle,draw=cnNavy,fill=white,line width=0.8pt,inner sep=0pt,font=\fontsize{8.8}{10.8}\selectfont},
+  rel/.style={color=cnNavy,line width=0.8pt},
+  card/.style={font=\fontsize{8.5}{10}\selectfont,color=cnSlate,fill=white,inner sep=1pt}
+]
+  \draw[diagframe] (-0.2,-0.55) rectangle (16.85,16.15);
+
+  \newcommand{\erdbox}[4]{%
+    \node[ent] (#1) at (#2) {%
+      \setlength{\tabcolsep}{4pt}%
+      \renewcommand{\arraystretch}{1.12}%
+      \begin{tabular}{@{}l@{}}
+        \rowcolor{cnNavy}\multicolumn{1}{c}{\color{white}\textbf{#3}}\\[-1pt]
+        #4
+      \end{tabular}%
+    };
+  }
+  \newcommand{\cfOneRightOf}[1]{\draw[rel] ($(#1)+(0.16,-0.14)$) -- ($(#1)+(0.16,0.14)$);}
+  \newcommand{\cfOneLeftOf}[1]{\draw[rel] ($(#1)+(-0.16,-0.14)$) -- ($(#1)+(-0.16,0.14)$);}
+  \newcommand{\cfZeroManyIntoLeft}[1]{%
+    \draw[rel] ($(#1)+(-0.26,0)$) circle (0.07);
+    \draw[rel] ($(#1)+(-0.16,0)$) -- ($(#1)+(0,0.14)$);
+    \draw[rel] ($(#1)+(-0.16,0)$) -- ($(#1)+(0,-0.14)$);
+  }
+  \newcommand{\cfZeroManyIntoRight}[1]{%
+    \draw[rel] ($(#1)+(0.26,0)$) circle (0.07);
+    \draw[rel] ($(#1)+(0.16,0)$) -- ($(#1)+(0,0.14)$);
+    \draw[rel] ($(#1)+(0.16,0)$) -- ($(#1)+(0,-0.14)$);
+  }
+  \newcommand{\cfOneBelow}[1]{\draw[rel] ($(#1)+(-0.14,-0.16)$) -- ($(#1)+(0.14,-0.16)$);}
+  \newcommand{\cfZeroManyIntoTop}[1]{%
+    \draw[rel] ($(#1)+(0,0.26)$) circle (0.07);
+    \draw[rel] ($(#1)+(0,0.16)$) -- ($(#1)+(-0.14,0)$);
+    \draw[rel] ($(#1)+(0,0.16)$) -- ($(#1)+(0.14,0)$);
+  }
+
+  % Row 1: Auth & Cinemas
+  \erdbox{users}{2.3,14.5}{users}{PK \texttt{id} (uuid)\\ UQ \texttt{email}\\ \texttt{password\_hash}\\ \texttt{role}, \texttt{email\_verified}\\ \texttt{authorization\_version}}
+  \erdbox{staff}{8.3,14.5}{staff\_assignments}{PK \texttt{id} (uuid)\\ FK \texttt{user\_id}, \texttt{role}\\ FK \texttt{cinema\_id}\\ UQ \texttt{(user\_id, cinema\_id)}}
+  \erdbox{cinemas}{14.2,14.5}{cinemas}{PK \texttt{id} (uuid)\\ \texttt{name}\\ \texttt{address}\\ \texttt{city}}
+
+  % Row 2: Sessions & Rooms
+  \erdbox{rsess}{2.3,10.1}{refresh\_sessions}{PK \texttt{id} (uuid)\\ FK \texttt{user\_id}\\ UQ \texttt{token\_hash}\\ FK \texttt{replaced\_by\_session\_id}\\ \texttt{expires\_at}, \texttt{revoked\_at}}
+  \erdbox{rooms}{14.2,10.1}{rooms}{PK \texttt{id} (uuid)\\ FK \texttt{cinema\_id}\\ \texttt{name}\\ UQ \texttt{(cinema\_id, name)}}
+
+  % Row 3: Movies, Showtimes, Seats
+  \erdbox{movies}{2.5,5.5}{movies}{PK \texttt{id} (uuid)\\ \texttt{title}, \texttt{status}\\ \texttt{duration\_minutes}\\ \texttt{release\_date}, \texttt{format}\\ \texttt{poster\_url}}
+  \erdbox{showtimes}{8.5,5.5}{showtimes}{PK \texttt{id} (uuid)\\ FK \texttt{movie\_id}\\ FK \texttt{room\_id}\\ \texttt{starts\_at}, \texttt{ends\_at}\\ \texttt{cleaning\_buffer\_minutes}\\ \texttt{status}}
+  \erdbox{seats}{14.2,5.5}{seats}{PK \texttt{id} (uuid)\\ FK \texttt{room\_id}\\ \texttt{row\_label}, \texttt{seat\_number}\\ \texttt{seat\_type}\\ FK \texttt{couple\_pair\_id} (self)}
+
+  % Row 4: Prices
+  \erdbox{prices}{8.5,1.4}{prices}{PK \texttt{id} (uuid)\\ FK \texttt{showtime\_id}\\ \texttt{seat\_type}, \texttt{amount\_vnd}\\ UQ \texttt{(showtime\_id, seat\_type)}}
+
+  % Relations with flush Crow's Foot markers
+  \draw[rel] (users.east) -- node[card,above]{1 : 0..N} (staff.west);
+  \cfOneRightOf{users.east}\cfZeroManyIntoLeft{staff.west}
+
+  \draw[rel] (cinemas.west) -- node[card,above]{0..N : 1} (staff.east);
+  \cfOneLeftOf{cinemas.west}\cfZeroManyIntoRight{staff.east}
+
+  \draw[rel] (users.south) -- node[card,right]{1 : 0..N} (rsess.north);
+  \cfOneBelow{users.south}\cfZeroManyIntoTop{rsess.north}
+
+  \draw[rel] (cinemas.south) -- node[card,right]{1 : 0..N} (rooms.north);
+  \cfOneBelow{cinemas.south}\cfZeroManyIntoTop{rooms.north}
+
+  \draw[rel] (rooms.south) -- node[card,right]{1 : 0..N} (seats.north);
+  \cfOneBelow{rooms.south}\cfZeroManyIntoTop{seats.north}
+
+  \draw[rel] (rooms.west) -| node[card,pos=0.28,above]{1 : 0..N} (showtimes.north);
+  \cfOneLeftOf{rooms.west}\cfZeroManyIntoTop{showtimes.north}
+
+  \draw[rel] (movies.east) -- node[card,above]{1 : 0..N} (showtimes.west);
+  \cfOneRightOf{movies.east}\cfZeroManyIntoLeft{showtimes.west}
+
+  \draw[rel] (showtimes.south) -- node[card,right]{1 : 0..N} (prices.north);
+  \cfOneBelow{showtimes.south}\cfZeroManyIntoTop{prices.north}
+
+  % Self-reference seats.couple_pair_id (0..1)
+  \draw[rel] ([xshift=-0.7cm]seats.south) -- ++(0,-0.75) -| node[card,pos=0.25,below]{0..1 cặp ghế đôi (self FK)} ([xshift=0.9cm]seats.south);
+
+  \node[anchor=west,font=\fontsize{8.5}{11}\selectfont,color=cnMuted] at (0.1,-0.25)
+    {Ghi chú: Toàn bộ các bảng trên thuộc cơ sở dữ liệu vật lý \code{db/cinema\_dev}, phân quyền cho vai trò \code{core}.};
+\end{tikzpicture}
+\caption{ERD (Crow's Foot): Phân hệ Xác thực, Rạp chiếu, Phòng, Ghế, Phim và Suất chiếu (\code{db/cinema\_dev}, role \code{core})}
+\label{fig:erd-core-catalog}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  ent/.style={rectangle,draw=cnNavy,fill=white,line width=0.8pt,inner sep=0pt,font=\fontsize{8.8}{10.8}\selectfont},
+  rel/.style={color=cnNavy,line width=0.8pt},
+  logi/.style={dashed,color=cnTeal,line width=0.9pt,-{Stealth[length=4.5pt]}},
+  card/.style={font=\fontsize{8.4}{10}\selectfont,color=cnSlate,fill=white,inner sep=1pt}
+]
+  \newcommand{\erdbox}[4]{%
+    \node[ent] (#1) at (#2) {%
+      \setlength{\tabcolsep}{4pt}%
+      \renewcommand{\arraystretch}{1.13}%
+      \begin{tabular}{@{}l@{}}
+        \rowcolor{cnNavy}\multicolumn{1}{c}{\color{white}\textbf{#3}}\\[-1pt]
+        #4
+      \end{tabular}%
+    };
+  }
+  \newcommand{\cfOneBelow}[1]{\draw[rel] ($(#1)+(-0.14,-0.16)$) -- ($(#1)+(0.14,-0.16)$);}
+  \newcommand{\cfOneAbove}[1]{\draw[rel] ($(#1)+(-0.14,0.16)$) -- ($(#1)+(0.14,0.16)$);}
+  \newcommand{\cfZeroManyIntoTop}[1]{%
+    \draw[rel] ($(#1)+(0,0.26)$) circle (0.07);
+    \draw[rel] ($(#1)+(0,0.16)$) -- ($(#1)+(-0.14,0)$);
+    \draw[rel] ($(#1)+(0,0.16)$) -- ($(#1)+(0.14,0)$);
+  }
+  \newcommand{\cfZeroManyIntoBottom}[1]{%
+    \draw[rel] ($(#1)+(0,-0.26)$) circle (0.07);
+    \draw[rel] ($(#1)+(0,-0.16)$) -- ($(#1)+(-0.14,0)$);
+    \draw[rel] ($(#1)+(0,-0.16)$) -- ($(#1)+(0.14,0)$);
+  }
+  \newcommand{\cfZeroOneIntoTop}[1]{%
+    \draw[rel] ($(#1)+(0,0.26)$) circle (0.07);
+    \draw[rel] ($(#1)+(-0.14,0.12)$) -- ($(#1)+(0.14,0.12)$);
+  }
+
+  % Physical DB 1 outer frame: db/cinema_dev
+  \draw[rounded corners=6pt,thick,color=cnNavy,fill=cnTint!35] (0.0,4.7) rectangle (16.7,18.5);
+  \node[anchor=west,font=\fontsize{9.5}{12}\selectfont\bfseries\color{cnNavy}] at (0.3,18.05)
+    {Cơ sở dữ liệu vật lý 1: \code{db / cinema\_dev} (tách quyền theo vai trò \code{core} và \code{payment})};
+
+  % Logical Role Core sub-frame
+  \draw[rounded corners=4pt,dashed,color=cnSlate,fill=white] (0.3,5.1) rectangle (10.5,17.5);
+  \node[anchor=west,font=\fontsize{9}{11}\selectfont\bfseries\color{cnSlate}] at (0.55,17.1)
+    {Phạm vi vai trò \code{core} (Core tables, khóa ngoại vật lý)};
+
+  \erdbox{stseats}{2.8,15.1}{showtime\_seats}{PK \texttt{id} (uuid)\\ FK \texttt{showtime\_id}, \texttt{seat\_id}\\ \texttt{status}, \texttt{hold\_expires\_at}\\ UQ \texttt{(showtime\_id, seat\_id)}}
+  \erdbox{bookings}{7.9,15.1}{bookings}{PK \texttt{id} (uuid)\\ FK \texttt{user\_id} (null), \texttt{showtime\_id}\\ UQ \texttt{reference\_code}\\ \texttt{status}, \texttt{total\_amount\_vnd}}
+
+  \erdbox{bseats}{2.8,10.7}{booking\_seats}{PK \texttt{id} (uuid)\\ FK \texttt{booking\_id}\\ FK \texttt{showtime\_seat\_id}\\ \texttt{unit\_price\_vnd}}
+  \erdbox{bitems}{7.9,10.7}{booking\_items}{PK \texttt{id} (uuid)\\ FK \texttt{booking\_id}\\ FK \texttt{product\_id}\\ \texttt{quantity}, \texttt{unit\_price\_vnd}}
+
+  \erdbox{tickets}{2.8,6.7}{tickets}{PK \texttt{id} (uuid)\\ FK \texttt{booking\_id}\\ UQ/FK \texttt{booking\_seat\_id}\\ UQ \texttt{qr\_token\_hash}, \texttt{status}}
+  \erdbox{products}{7.9,6.7}{products}{PK \texttt{id} (uuid)\\ \texttt{name}\\ \texttt{price\_vnd}, \texttt{is\_active}}
+
+  % Logical Role Payment sub-frame inside same physical DB cinema_dev
+  \draw[rounded corners=4pt,dashed,color=cnTeal,fill=white] (11.2,5.1) rectangle (16.4,17.5);
+  \node[anchor=west,font=\fontsize{9}{11}\selectfont\bfseries\color{cnTeal}] at (11.4,17.1)
+    {Phạm vi vai trò \code{payment}};
+
+  \erdbox{payments}{13.8,15.1}{payments}{PK \texttt{id} (uuid)\\ FK \texttt{booking\_id}\\ \texttt{amount\_vnd}, \texttt{status}\\ UQ \texttt{provider\_reference}}
+  \erdbox{refunds}{13.8,10.7}{payment\_refunds}{PK \texttt{id} (uuid)\\ FK \texttt{payment\_id}\\ \texttt{amount\_vnd}, \texttt{status}\\ UQ \texttt{idempotency\_key}}
+  \erdbox{outbox}{13.8,6.7}{payment\_confirmation\_outbox}{PK \texttt{id} (uuid)\\ FK \texttt{payment\_id}\\ \texttt{status}, \texttt{attempts}}
+
+  % Physical DB 2 outer frame: notification-db/cinema_notification
+  \draw[rounded corners=6pt,thick,color=cnAmber,fill=white] (0.0,0.9) rectangle (16.7,4.0);
+  \node[anchor=west,font=\fontsize{9.5}{12}\selectfont\bfseries\color{cnAmber}] at (0.3,3.55)
+    {Cơ sở dữ liệu vật lý 2: \code{notification-db / cinema\_notification} (mạng cô lập, vai trò \code{notification})};
+
+  \erdbox{nrec}{6.4,2.05}{notification\_receipts}{PK \texttt{event\_id} (varchar)\\ \texttt{kind}, \texttt{recipient\_hash}, \texttt{status}, \texttt{sent\_at}}
+  \node[anchor=west,font=\fontsize{8.6}{11}\selectfont,align=left,color=cnSlate] at (10.3,2.05)
+    {Không có FK vật lý sang \code{cinema\_dev};\\giao tiếp qua REST nội bộ (Ed25519 + HMAC).};
+
+  % Physical FKs inside Core
+  \draw[rel] (stseats.south) -- node[card,right]{1 : 0..N} (bseats.north);
+  \cfOneBelow{stseats.south}\cfZeroManyIntoTop{bseats.north}
+
+  \draw[rel] (bookings.south west) -- node[card,above,sloped]{1 : 1..N} (bseats.north east);
+
+  \draw[rel] (bookings.south) -- node[card,right]{1 : 0..N} (bitems.north);
+  \cfOneBelow{bookings.south}\cfZeroManyIntoTop{bitems.north}
+
+  \draw[rel] (products.north) -- node[card,right]{1 : 0..N} (bitems.south);
+  \cfOneAbove{products.north}\cfZeroManyIntoBottom{bitems.south}
+
+  \draw[rel] (bseats.south) -- node[card,right]{1 : 0..1} (tickets.north);
+  \cfOneBelow{bseats.south}\cfZeroOneIntoTop{tickets.north}
+
+  % Physical FKs inside Payment
+  \draw[rel] (payments.south) -- node[card,right]{1 : 0..N} (refunds.north);
+  \cfOneBelow{payments.south}\cfZeroManyIntoTop{refunds.north}
+
+  \draw[rel] (refunds.south) -- node[card,right]{1 : 0..N} (outbox.north);
+  \cfOneBelow{refunds.south}\cfZeroManyIntoTop{outbox.north}
+
+  % Cross-role boundary reference inside cinema_dev
+  \draw[logi] (bookings.east) -- node[card,above]{1 : 0..N} node[card,below]{(biên role)} (payments.west);
+
+  % Cross-DB logical REST link routed into nrec.west with open whitespace
+  \draw[logi,color=cnAmber] (tickets.south) -- ++(0,-0.85) -| (0.9,2.05) -- node[card,above]{REST nội bộ} (nrec.west);
+
+  % Explicit Legend at bottom
+  \draw[diagframe,fill=cnTint] (0.0,-0.25) rectangle (16.7,0.55);
+  \node[anchor=west,font=\fontsize{8.5}{10.5}\selectfont\bfseries\color{cnNavy}] at (0.25,0.15) {Chú giải:};
+  \draw[rel] (2.1,0.15) -- (3.0,0.15);
+  \node[anchor=west,font=\fontsize{8.3}{10}\selectfont,color=cnSlate] at (3.1,0.15) {FK vật lý (cùng vai trò)};
+  \draw[logi] (6.9,0.15) -- (7.8,0.15);
+  \node[anchor=west,font=\fontsize{8.3}{10}\selectfont,color=cnSlate] at (7.9,0.15) {Tham chiếu qua biên role (\code{cinema\_dev})};
+  \draw[logi,color=cnAmber] (13.0,0.15) -- (13.9,0.15);
+  \node[anchor=west,font=\fontsize{8.3}{10}\selectfont,color=cnSlate] at (14.0,0.15) {REST xuyên DB};
+\end{tikzpicture}
+\caption{ERD (Crow's Foot): Phân hệ Đặt vé, Vé điện tử, biên phân quyền Payment và liên kết logic tới Notification}
+\label{fig:erd-booking}
+\end{figure}
+
+\section{Mô tả các bảng dữ liệu chính}
+Bảng~\ref{tab:db-tables} mô tả chi tiết các bảng dữ liệu cốt lõi theo bốn nhóm nghiệp vụ, ghi rõ khóa chính (PK), khóa ngoại (FK) và ràng buộc toàn vẹn (UQ/CHECK) để thuận tiện đối chiếu với Hình~\ref{fig:erd-core-catalog}, Hình~\ref{fig:erd-booking} và thư mục migrations.
+
+{\tblfont\setlength{\tabcolsep}{4pt}%
+\begin{longtable}{|L{3.5cm}|L{2.8cm}|L{4.9cm}|L{4.7cm}|}
+\caption{Mô tả chi tiết các bảng dữ liệu cốt lõi và ràng buộc toàn vẹn chính}\label{tab:db-tables}\\
+\hline
+\rowcolor{cnTableHead}\tblhead{Tên bảng} & \tblhead{Mục đích} & \tblhead{Thuộc tính chính} & \tblhead{Khóa và ràng buộc}\\
+\hline
+\endfirsthead
+\caption[]{Mô tả chi tiết các bảng dữ liệu cốt lõi và ràng buộc toàn vẹn chính (tiếp theo)}\\
+\hline
+\rowcolor{cnTableHead}\tblhead{Tên bảng} & \tblhead{Mục đích} & \tblhead{Thuộc tính chính} & \tblhead{Khóa và ràng buộc}\\
+\hline
+\endhead
+\hline
+\multicolumn{4}{|r|}{\textit{\small (Xem tiếp trang sau)}}\\
+\hline
+\endfoot
+\hline
+\endlastfoot
+\multicolumn{4}{|l|}{\cellcolor{cnTableGroup}\textbf{\textit{Nhóm 1: Xác thực, phiên và phân quyền (vai trò \code{core})}}}\\*
+\hline
+\codepath{users} & Lưu tài khoản người dùng & \codepath{id}, \codepath{email}, \codepath{password_hash}, \codepath{role}, \codepath{email_verified}, \codepath{authorization_version} & PK \codepath{id}; UQ \codepath{email}; CHECK \codepath{role}; UQ \codepath{(id, role)}\\
+\hline
+\codepath{refresh_sessions} & Quản lý phiên refresh & \codepath{id}, \codepath{user_id}, \codepath{token_hash}, \codepath{expires_at}, \codepath{revoked_at} & FK \codepath{user_id} (CASCADE); UQ \codepath{token_hash}; self-FK \codepath{replaced_by_session_id}\\
+\hline
+\codepath{staff_assignments} & Phân công cụm rạp Staff/Manager & \codepath{id}, \codepath{user_id}, \codepath{cinema_id}, \codepath{role} & UQ \codepath{(user_id, cinema_id)}; FK kép \codepath{(user_id, role)} $\rightarrow$ \codepath{users}\\
+\hline
+\multicolumn{4}{|l|}{\cellcolor{cnTableGroup}\textbf{\textit{Nhóm 2: Cụm rạp, phòng chiếu, ghế và danh mục phim (vai trò \code{core})}}}\\*
+\hline
+\codepath{cinemas} & Cụm rạp chiếu phim & \codepath{id}, \codepath{name}, \codepath{address}, \codepath{city} & PK \codepath{id}\\
+\hline
+\codepath{rooms} & Phòng chiếu thuộc rạp & \codepath{id}, \codepath{cinema_id}, \codepath{name} & PK \codepath{id}; FK \codepath{cinema_id}; UQ \codepath{(cinema_id, name)}\\
+\hline
+\codepath{seats} & Sơ đồ ghế cố định & \codepath{id}, \codepath{room_id}, \codepath{row_label}, \codepath{seat_number}, \codepath{seat_type}, \codepath{couple_pair_id} & FK \codepath{room_id}; self-FK \codepath{couple_pair_id}; UQ \codepath{(room_id, row_label, seat_number)}\\
+\hline
+\codepath{movies} & Danh mục phim & \codepath{id}, \codepath{title}, \codepath{duration_minutes}, \codepath{status}, \codepath{format}, \codepath{release_date} & PK \codepath{id}; CHECK \codepath{status}, \codepath{duration_minutes > 0}\\
+\hline
+\codepath{showtimes} & Lịch chiếu theo phòng & \codepath{id}, \codepath{movie_id}, \codepath{room_id}, \codepath{starts_at}, \codepath{ends_at}, \codepath{cleaning_buffer_minutes}, \codepath{status} & FK \codepath{movie_id}, \codepath{room_id}; kiểm tra chống chồng lịch + đệm 15 phút\\
+\hline
+\codepath{prices} & Giá vé theo loại ghế & \codepath{id}, \codepath{showtime_id}, \codepath{seat_type}, \codepath{amount_vnd} & FK \codepath{showtime_id}; UQ \codepath{(showtime_id, seat_type)}\\
+\hline
+\codepath{products} & Combo bắp nước & \codepath{id}, \codepath{name}, \codepath{price_vnd}, \codepath{is_active} & PK \codepath{id}; chặn xóa (HTTP 409) khi đã phát sinh trong đơn\\
+\hline
+\multicolumn{4}{|l|}{\cellcolor{cnTableGroup}\textbf{\textit{Nhóm 3: Đặt vé, vé điện tử và soát vé (vai trò \code{core})}}}\\*
+\hline
+\codepath{showtime_seats} & Trạng thái ghế từng suất & \codepath{id}, \codepath{showtime_id}, \codepath{seat_id}, \codepath{status}, \codepath{hold_expires_at} & FK \codepath{showtime_id}, \codepath{seat_id}; UQ \codepath{(showtime_id, seat_id)}\\
+\hline
+\codepath{bookings} & Đơn đặt vé Customer/Guest & \codepath{id}, \codepath{user_id} (null), \codepath{showtime_id}, \codepath{reference_code}, \codepath{status}, \codepath{total_amount_vnd} & UQ \codepath{reference_code}; UQ \codepath{hold_idempotency_key}\\
+\hline
+\codepath{booking_seats} & Chi tiết ghế trong đơn & \codepath{id}, \codepath{booking_id}, \codepath{showtime_seat_id}, \codepath{unit_price_vnd} & FK \codepath{booking_id}, \codepath{showtime_seat_id}\\
+\hline
+\codepath{booking_items} & Chi tiết combo trong đơn & \codepath{id}, \codepath{booking_id}, \codepath{product_id}, \codepath{quantity}, \codepath{unit_price_vnd} & FK \codepath{booking_id}, \codepath{product_id}\\
+\hline
+\codepath{tickets} & Vé điện tử QR (0..1/ghế) & \codepath{id}, \codepath{booking_id}, \codepath{booking_seat_id}, \codepath{qr_token_hash}, \codepath{manual_code_hash}, \codepath{status} & FK \codepath{booking_id}; UQ/FK \codepath{booking_seat_id}; UQ \codepath{qr_token_hash}\\
+\hline
+\codepath{ticket_checkins} & Nhật ký soát vé tại rạp & \codepath{id}, \codepath{ticket_id}, \codepath{staff_user_id}, \codepath{result}, \codepath{created_at} & FK \codepath{ticket_id}, \codepath{staff_user_id}\\
+\hline
+\multicolumn{4}{|l|}{\cellcolor{cnTableGroup}\textbf{\textit{Nhóm 4: Thanh toán (vai trò \code{payment}) và Thông báo (\code{cinema\_notification})}}}\\*
+\hline
+\codepath{payments} & Giao dịch thanh toán giả lập & \codepath{id}, \codepath{booking_id}, \codepath{amount_vnd}, \codepath{status}, \codepath{provider_reference} & UQ \codepath{provider_reference}; phân quyền riêng cho vai trò \code{payment}\\
+\hline
+\codepath{payment_refunds} & Giao dịch hoàn tiền lũy đẳng & \codepath{id}, \codepath{payment_id}, \codepath{amount_vnd}, \codepath{status}, \codepath{idempotency_key} & FK \codepath{payment_id} (RESTRICT); UQ \codepath{idempotency_key}\\
+\hline
+\codepath{notification_receipts} & Biên nhận chống gửi lặp mail & \codepath{event_id}, \codepath{kind}, \codepath{recipient_hash}, \codepath{status}, \codepath{sent_at} & PK \codepath{event_id}; nằm tại DB vật lý riêng \codepath{cinema_notification}\\
+\end{longtable}}
+
+\section{Ràng buộc toàn vẹn dữ liệu}
+\begin{itemize}
+  \item \textbf{Giữ ghế nguyên tử (Atomic Seat Hold):} Khi tạo đơn, máy chủ mở giao dịch PostgreSQL ngắn hạn~\cite{pg17} và khóa dòng \code{SELECT ... FOR UPDATE} trên \code{showtime\_seats} để kiểm tra, chuyển trạng thái ghế từ \code{available} (hoặc đã quá hạn \code{hold\_expires\_at}) sang \code{held} kèm mốc hết hạn sau 10 phút rồi kết thúc giao dịch ngay, không giữ khóa cơ sở dữ liệu kéo dài trong 10 phút.
+  \item \textbf{Cặp ghế đôi (Couple Seats):} Khi một ghế thuộc cặp \code{couple\_pair\_id} được chọn, máy chủ bắt buộc cả hai ghế trong cặp xuất hiện đồng thời và đều khả dụng; trả HTTP \code{409} nếu chọn lẻ.
+  \item \textbf{Chống trùng lịch chiếu cùng phòng:} Thời gian chiếm phòng bằng \code{duration\_minutes + cleaning\_buffer\_minutes} (mặc định 15 phút); kiểm tra xung đột nguyên tử khi tạo hoặc cập nhật suất chiếu.
+  \item \textbf{Không lưu token hoặc mã vé dạng rõ:} Mọi mã OTP xác thực, refresh token, QR token và mã thủ công đều lưu dạng băm kèm ràng buộc \code{UNIQUE}.
+\end{itemize}
+
+\section{Chỉ mục và xử lý đồng thời}
+Cơ sở dữ liệu duy trì \textbf{26 chỉ mục đặt tên} (kiểm kê từ \code{pg\_indexes}) nhằm tối ưu các truy vấn lọc, sắp xếp và khóa dòng~\cite{pg17}:
+\begin{itemize}
+  \item \codepath{movies_status_created_at_idx}: hỗ trợ phân trang danh sách phim theo trạng thái phát hành.
+  \item \codepath{showtimes_status_starts_at_idx} và \codepath{showtimes_movie_status_starts_at_idx}: tối ưu tra cứu suất chiếu \code{on\_sale} theo phim và khung thời gian.
+  \item \codepath{showtimes_room_id_starts_at_index}: tăng tốc kiểm tra chồng lịch trong cùng phòng chiếu.
+  \item \codepath{showtime_seats_showtime_id_seat_id_unique} và \codepath{showtime_seats_showtime_id_status_hold_expires_at_index}: đảm bảo khóa dòng nhanh theo suất chiếu và giải phóng ghế hết hạn giữ.
+  \item \codepath{bookings_user_created_at_idx}, \codepath{bookings_showtime_status_idx} và \codepath{bookings_reference_code_lower_idx}: phục vụ lịch sử khách hàng, báo cáo và tra cứu mã đặt chỗ không phân biệt chữ hoa, chữ thường.
+\end{itemize}
+\textit{Chi phí chỉ mục:} Chỉ mục B-Tree làm tăng nhẹ chi phí ghi (\code{INSERT}/\code{UPDATE}) và dung lượng lưu trữ; trên tập dữ liệu mẫu kích thước nhỏ, bộ lập kế hoạch truy vấn PostgreSQL có thể chọn \textit{Seq Scan} khi chi phí đọc ít trang thấp hơn duyệt chỉ mục.

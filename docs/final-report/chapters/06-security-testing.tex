@@ -1,0 +1,158 @@
+\chapter{Bảo mật và Kiểm thử Phần mềm}
+
+\section{Ma trận kiểm thử bảo mật (đối chiếu mục 3.1)}
+Bảng~\ref{tab:sec-matrix} tổng hợp đầy đủ các biện pháp bảo mật theo mục 3.1 (tham chiếu hướng dẫn OWASP~\cite{owasp} và MDN Web Docs~\cite{mdn}), trường hợp kiểm thử, kết quả mong đợi, trạng thái xác minh thực tế và mã tham chiếu minh chứng (\code{[M1]}--\code{[M12]} giải thích ngay bên dưới bảng). Chỉ các hạng mục có bằng chứng chạy kiểm thử hoặc kiểm tra CI trực tiếp mới ghi nhận \textit{Đạt}; các điểm chưa chạy kiểm thử tự động riêng được nêu rõ phạm vi.
+
+{\tblfont\setlength{\tabcolsep}{4pt}%
+\begin{longtable}{|L{2.1cm}|L{3.8cm}|L{3.4cm}|L{2.2cm}|L{2.3cm}|C{1.4cm}|}
+\caption{Ma trận bảo mật và kết quả kiểm thử đối chiếu mục 3.1}\label{tab:sec-matrix}\\
+\hline
+\rowcolor{cnTableHead}\tblhead{Yêu cầu} & \tblhead{Biện pháp triển khai} & \tblhead{Trường hợp kiểm thử} & \tblhead{Mong đợi} & \tblhead{Thực tế} & \tblhead{M.chứng}\\
+\hline
+\endfirsthead
+\caption[]{Ma trận bảo mật và kết quả kiểm thử đối chiếu mục 3.1 (tiếp theo)}\\
+\hline
+\rowcolor{cnTableHead}\tblhead{Yêu cầu} & \tblhead{Biện pháp triển khai} & \tblhead{Trường hợp kiểm thử} & \tblhead{Mong đợi} & \tblhead{Thực tế} & \tblhead{M.chứng}\\
+\hline
+\endhead
+\hline
+\multicolumn{6}{|r|}{\textit{\small (Xem tiếp trang sau)}}\\
+\hline
+\endfoot
+\hline
+\endlastfoot
+JWT \& Refresh & Access JWT 15 phút (\code{jose} kiểm \code{HS256/iss/aud/exp}, chặn \code{alg:none}); cookie refresh \code{HttpOnly} 7 ngày + rotation/reuse & Token sai chữ ký, hết hạn, \code{alg:none}; dùng lại refresh token cũ & HTTP 401; thu hồi chuỗi phiên & Đạt (tự động) & \code{[M1]}\\
+\hline
+Mật khẩu \& OTP & \code{bcrypt} (cost 12) + HMAC-SHA384 prehash + \codepath{AUTH_PASSWORD_PEPPER}, chế độ \code{dual} tương thích \code{scrypt}; hủy OTP sau 5 lần sai & Xác minh \code{bcrypt}/\code{scrypt} và pepper; đăng ký trùng email; sai OTP 5 lần & Chống dò email; hủy mã sau 5 lần & Đạt (tự động) & \code{[M2]}\\
+\hline
+RBAC \& Scope & Kiểm role + \code{cinemaIds} live từ \codepath{staff_assignments}; đổi role tăng \codepath{authorization_version} và thu hồi phiên & Ma trận 315 case role$\times$route; Manager/Staff truy cập rạp khác & HTTP 401 / 403 & Đạt (tự động) & \code{[M3]}\\
+\hline
+IDOR & Đối chiếu chủ sở hữu booking, ticket, payment và report tại máy chủ & Customer A đọc/hủy đơn hoặc thanh toán của Customer B & HTTP 404 / 403 & Đạt (tự động) & \code{[M4]}\\
+\hline
+DTO, lỗi \& Cache-Control & Allowlist DTO đầu ra (không trả \codepath{password_hash}, không lộ stack trace); gắn \code{Cache-Control: no-store} cho auth/profile/booking/ticket & Kiểm tập khóa JSON phản hồi auth/user/booking; kiểm header \code{no-store} & Chỉ gồm khóa allowlist; có \code{no-store} & Đạt (tự động) & \code{[M5]}\\
+\hline
+SQLi \& XSS & Truy vấn tham số hóa qua Knex, sắp xếp cố định (không nhận \code{sort} động); escape JSX/SSR + CSP chặt & Payload script trên catalog/SSR; kiểm tham số \code{q} qua Zod/Knex & Không thực thi script / không nội suy SQL & XSS đạt; SQLi kiểm soát tĩnh (chưa fuzz \code{q}) & \code{[M6]}\\
+\hline
+CORS \& CSRF Origin & Allowlist Origin chặt (không wildcard khi gửi cookie), kiểm \code{Origin} cho cookie endpoints, \code{SameSite} cookie & Gọi \code{/login}, \code{/refresh}, \code{/logout} từ Origin lạ hoặc thiếu Origin & HTTP 403; chặn header CORS & Đạt (tự động) & \code{[M7]}\\
+\hline
+Rate Limit \& Payload 413 & \codepath{express-rate-limit} + bounded store, giới hạn JSON body, \codepath{statement_timeout=10s} & Quá hạn mức login/check-in, giả mạo \code{X-Forwarded-For}; gửi payload quá cỡ & HTTP 429 + \code{Retry-After}; HTTP 413 & Đạt (tự động) & \code{[M8]}\\
+\hline
+S2S \& Webhook & HMAC-SHA256 raw-body (cửa sổ $\le 300$ giây + replay receipt) và Ed25519 service token (TTL $\le 60$ giây) & Webhook sai chữ ký/phát lại; token sai \code{aud}/\code{scope} hoặc hết hạn & HTTP 401 / 409 & Đạt (tự động) & \code{[M9]}\\
+\hline
+Phân quyền DB & Tách vai trò \code{core}/\code{payment} trên \codepath{cinema_dev} và vai trò \code{notification} trên \codepath{cinema_notification}; không có DDL & Truy vấn chéo bảng \code{payments}/\code{users} hoặc DDL trên PG 17 & Bị PostgreSQL từ chối & Đạt (CI D-12) & \code{[M10]}\\
+\hline
+Bí mật Git, SPA \code{dist} \& phụ thuộc & Không lưu secret trong Git; rà gói build \codepath{frontend/dist}; rà lỗ hổng phụ thuộc (\code{npm audit}) & Quét lịch sử Git, quét bundle \code{dist} và audit dependencies trên CI & Không lộ bí mật; ghi nhận audit \& khắc phục & Đạt (CI D-12 / Compose) & \code{[M11]}\\
+\hline
+Headers bảo mật \& Logging & Helmet security headers, \code{Referrer-Policy: no-referrer} trên tra cứu vé, redaction log \code{pino} & Kiểm Helmet và không ghi mật khẩu/token/chữ ký ra log & Header hiện diện; log đã redact & Đạt (tự động) & \code{[M12]}\\
+\end{longtable}}
+
+\noindent\textbf{Tham chiếu mã minh chứng (thư mục gốc \codepath{backend/tests/} trừ khi ghi đường dẫn đầy đủ):}
+{\tblfont\raggedright
+\begin{itemize}[leftmargin=2.4em,itemsep=1.5pt,topsep=2pt]
+  \item[\code{[M1]}] \codepath{auth.security.test.js}, \codepath{auth.refresh.test.js}, \codepath{integration/auth.security-check.mjs}
+  \item[\code{[M2]}] \codepath{auth.password-hash.test.js}, \codepath{auth.login-timing.test.js}, \codepath{auth.flow02.test.js}, \codepath{integration/auth.verify-attempts-check.mjs}
+  \item[\code{[M3]}] \codepath{route-authorization-matrix.test.js}, \codepath{integration/a07.rbac-check.mjs}, \codepath{integration/a07.scope-check.mjs}
+  \item[\code{[M4]}] \codepath{booking.history.test.js}, \codepath{integration/s05.idor-check.mjs}, \codepath{integration/payment.process-check.mjs}
+  \item[\code{[M5]}] \codepath{d13-response-contract.test.js}, \codepath{admin-user.routes.test.js}, \codepath{user.profile.test.js}, \codepath{ticket.lookup.test.js}
+  \item[\code{[M6]}] \codepath{frontend/src/features/movies/movie.xss.test.jsx}, \codepath{share.unit.test.js}, \codepath{backend/src/modules/movie/movie.repository.js}, \codepath{vercel.json}
+  \item[\code{[M7]}] \codepath{auth.cookie.test.js}, \codepath{auth.cors.test.js}, \codepath{auth.origin-policy.test.js}
+  \item[\code{[M8]}] \codepath{d09-security.test.js}, \codepath{d13-response-contract.test.js}, \codepath{d13-rate-limit.test.js}, \codepath{ticket.checkin-limit.test.js}
+  \item[\code{[M9]}] \codepath{d09-hmac.test.js}, \codepath{d12-service-token.test.js}, \codepath{integration/d09-replay-check.mjs}, \codepath{integration/d11-notification-check.mjs}
+  \item[\code{[M10]}] \codepath{backend/scripts/d13-bootstrap-demo.mjs}, \codepath{.github/workflows/d12-phase3.yml}
+  \item[\code{[M11]}] \codepath{.github/workflows/d12-phase2.yml} (\codepath{d12-compliance-audit.py}), \codepath{.github/workflows/compose.yml} (D12 SPA \code{dist} secret check), \codepath{.github/workflows/d13-technical.yml}
+  \item[\code{[M12]}] \codepath{d09-security.test.js}, \codepath{d09-correlation.test.js}, \codepath{ticket.lookup.test.js}
+\end{itemize}}
+
+\section{So sánh xác thực server-to-server}
+Bảng~\ref{tab:s2s-compare} so sánh ba phương thức xác thực liên dịch vụ. Cần lưu ý: \textbf{HMAC-SHA256 raw-body} dùng cửa sổ thời gian \textbf{300 giây} (\codepath{backend/src/security/internal-security.js}) để bảo vệ tính toàn vẹn của phương thức, đường dẫn và nội dung gốc; trong khi \textbf{Ed25519 service token} dùng thời hạn ngắn \textbf{TTL tối đa 60 giây} (\codepath{backend/src/security/service-token.js}) để xác thực danh tính dịch vụ gọi và phạm vi (\code{scope}). Bản thân JWT/Ed25519 \textit{không} tự bảo vệ nội dung raw HTTP body nếu không có ràng buộc payload riêng; do đó CineNova kết hợp cả Ed25519 và chữ ký HMAC raw-body trên các lời gọi nội bộ trọng yếu.
+
+\begin{table}[htbp]
+\centering
+\caption{So sánh API Key tĩnh, HMAC-SHA256 Raw-Body và Ed25519 Service Token}
+\label{tab:s2s-compare}
+{\tblfont
+\begin{tabular}{|L{2.6cm}|L{3.3cm}|L{4.8cm}|L{4.9cm}|}
+\hline
+\rowcolor{cnTableHead}\tblhead{Tiêu chí} & \tblhead{API Key tĩnh} & \tblhead{HMAC-SHA256 Raw-Body (cửa sổ 300 giây)} & \tblhead{Ed25519 Service Token (TTL $\le 60$ giây)}\\
+\hline
+Quản lý khóa & Bí mật đối xứng dùng chung & Bí mật đối xứng riêng từng cặp dịch vụ & Bất đối xứng (private key ký, public key xác minh)\\
+\hline
+Bảo vệ raw payload & Không & Có (ký method, path, timestamp, eventId và raw body) & Không tự bảo vệ raw HTTP body nếu không gắn ràng buộc riêng; chỉ bảo vệ claims \code{iss/aud/sub/scope/exp}\\
+\hline
+Chống phát lại & Kém nếu không có cơ chế phụ & Tốt nhờ cửa sổ timestamp $\le 300$ giây kết hợp bảng replay receipt & Rất tốt nhờ TTL ngắn $\le 60$ giây (skew 5 giây) và kiểm \code{aud}/\code{scope}\\
+\hline
+Ảnh hưởng khi lộ bên nhận & Có thể giả mạo ngay & Có thể giả mạo ngược lại bên gửi & Hạn chế: lộ public key không tạo được chữ ký mới\\
+\hline
+Áp dụng tại CineNova & Chỉ làm lớp phụ trợ & Callback Payment $\rightarrow$ Core và kết hợp ký body nội bộ & Xác thực danh tính \& scope gọi nội bộ Core $\leftrightarrow$ Payment, Core $\rightarrow$ Notification\\
+\hline
+\end{tabular}}
+\end{table}
+
+\section{Chiến lược và kết quả kiểm thử phần mềm (mục 3.2)}
+Để đảm bảo tính trung thực theo từng mốc commit, báo cáo tách bạch số liệu của các mốc kiểm chứng bằng Vitest~\cite{vitest} và Playwright~\cite{playwright}:
+\begin{itemize}
+  \item \textbf{Mốc B-11 (\code{7a2710b}, merge \code{11f61a1}):} \textbf{85 tệp / 1.310 bài test Vitest backend}, \textbf{47 tệp / 518 test frontend}, \textbf{26 test native} (\code{test:d11}) và \textbf{53 test native} Ed25519 (\codepath{service-token.native.mjs}).
+  \item \textbf{Các mốc sau khi bổ sung S-08 (\code{b9070e6}) và S-07:} Tài liệu nghiệm thu S-08 ghi nhận 1.342 bài test đơn vị backend, 534 test frontend, 194 test tích hợp PostgreSQL và 93/93 lượt kiểm tra trình duyệt B-11; tài liệu S-07 ghi nhận mốc CI sau đó đạt 1.358 bài test Đạt (PASS). Các số liệu này thuộc các mốc commit khác nhau nên không cộng gộp thành một con số duy nhất.
+\end{itemize}
+
+\subsection{Unit Testing cho 12 module backend}
+Theo kiểm kê tại \codepath{docs/evidence/B-11/README.md}, cả \textbf{12/12 module backend} đều vượt ngưỡng tối thiểu 3 pure unit case (đạt từ 8 đến 51 case mỗi module, không phụ thuộc HTTP hay PostgreSQL), tóm tắt ở Bảng~\ref{tab:unit-modules}.
+
+\begin{table}[htbp]
+\centering
+\caption{Thống kê pure unit test của 12 module backend (nguồn \codepath{docs/evidence/B-11/README.md})}
+\label{tab:unit-modules}
+{\tblfont
+\begin{tabular}{|L{2.4cm}|R{1.6cm}|L{5.1cm}|L{6.5cm}|}
+\hline
+\rowcolor{cnTableHead}\tblhead{Module} & \tblhead{Số case} & \tblhead{Tệp kiểm thử chính} & \tblhead{Trọng tâm kiểm tra}\\
+\hline
+\code{auth} & 51 & \codepath{auth.validation}, \codepath{auth.service} & Email, độ mạnh mật khẩu, OTP hash, chặn login chưa xác thực\\\hline
+\code{payment} & 36 & \codepath{payment.unit}, \codepath{refund-client}, \codepath{internal-signing} & Idempotency, outbox, guest token, ký nội bộ, hoàn tiền\\\hline
+\code{cinema} & 17 & \codepath{cinema.service.test.js} & Rạp/phòng/ghế, cặp ghế đôi hai chiều, xung đột \code{409}\\\hline
+\code{movie} & 15 & \codepath{movie.test.js} & Zod schema, mapper DTO, múi giờ VN, chặn xóa phim có suất\\\hline
+\code{showtime} & 14 & \codepath{showtime.test.js} & Chống chồng lịch + 15 phút đệm, chuyển trạng thái, bảng giá\\\hline
+\code{ticket} & 14 & \codepath{ticket.unit}, \codepath{ticket.checkin.parser} & Phát hành QR idempotent, xoay mã, parser, scope soát vé\\\hline
+\code{booking} & 13 & \codepath{booking.unit}, \codepath{booking.cancellation} & Trùng seatId, trạng thái giữ ghế, hoàn tiền, trạng thái treo\\\hline
+\code{notification} & 13 & \codepath{notification.unit.test.js} & Escape HTML, template email, receipt dedup, rate limit\\\hline
+\code{report} & 10 & \codepath{report.test.js} & Tổng hợp doanh thu UTC+7, tỷ lệ lấp đầy, scope Manager\\\hline
+\code{product} & 10 & \codepath{product.unit.test.js} & DTO combo, CRUD, lỗi FK \code{23503} $\rightarrow$ \code{409}\\\hline
+\code{user} & 8 & \codepath{user.unit.test.js} & Role enum, trùng \code{cinemaIds}, phân trang strict\\\hline
+\code{share} & 8 & \codepath{share.unit.test.js} & Escape HTML SSR, OpenGraph/canonical, xử lý lỗi 400/404/500\\\hline
+\end{tabular}}
+\end{table}
+
+\subsection{API Integration Testing và đối soát endpoint}
+Hệ thống có \textbf{38 tệp kiểm thử tích hợp PostgreSQL 17} (\codepath{backend/tests/integration/*.mjs}) xác minh cả luồng thành công và thất bại (\code{400}, \code{401}, \code{403}, \code{404}, \code{409}, \code{422}, \code{429}, \code{503}) trên cơ sở dữ liệu thật: giữ ghế đồng thời (\codepath{booking.hold-check.mjs}), tạo đơn và combo (\codepath{booking.creation-check.mjs}), payment callback lũy đẳng (\codepath{payment.process-check.mjs}, \codepath{payment.confirmation-check.mjs}), hủy vé và hoàn tiền (\codepath{booking.cancellation-check.mjs}), phát hành và tra cứu vé OTP (\codepath{ticket.issuance-check.mjs}, \codepath{ticket.lookup-check.mjs}), check-in chống trùng (\codepath{ticket.checkin-check.mjs}) và báo cáo theo phạm vi rạp (\codepath{b10.catalog-report-check.mjs}).
+
+Ngoài ra, mục 3 của \codepath{docs/evidence/B-11/README.md} lập bảng đối chiếu thành công và lỗi cho từng nhóm endpoint trên cả 3 dịch vụ (Auth, User, Cinema, Movie, Showtime, Product, Booking, Report, Ticket, Payment, Notification và SSR Share). Tuy nhiên, việc xác minh đầy đủ mọi tổ hợp mã lỗi cho từng endpoint ở tất cả các biến thể tải trọng vẫn là giới hạn phạm vi được ghi nhận trung thực ở mục tự đánh giá.
+
+\subsection{Component Testing (Frontend RTL)}
+Các bộ kiểm thử React Testing Library (hơn 26 tệp RTL trong tổng số 47 tệp kiểm thử frontend tại mốc B-11) xác minh kết xuất giao diện, tương tác người dùng, validation, trạng thái loading/error và phân quyền:
+\begin{itemize}
+  \item \textbf{Biểu mẫu (Form):} \codepath{auth.ui.test.jsx}, \codepath{ProfilePage.test.jsx}, \codepath{user.schema-validation.test.jsx} và các bộ đối soát schema dùng chung (\codepath{auth/forms/user.schema-parity.test.js}).
+  \item \textbf{Sơ đồ ghế (SeatMap):} \codepath{SeatMap.test.jsx} (19 case) và \codepath{ShowtimeSeatMapPage.test.jsx} (chọn và bỏ ghế, cặp ghế đôi hai chiều, trạng thái giữ và bán).
+  \item \textbf{Quản trị và bảng dữ liệu:} \codepath{admin.test.jsx}, \codepath{AdminBookingsPage.test.jsx}, \codepath{AdminCombosPage.test.jsx}, \codepath{AdminUsersPage.test.jsx}, \codepath{DashboardPage.test.jsx}.
+\end{itemize}
+
+\subsection{End-to-End Testing (Playwright)}
+Bộ kiểm thử Playwright~\cite{playwright} (\codepath{.github/workflows/e2e.yml}) chạy trên Docker Compose đầy đủ (2 cụm PostgreSQL 17 và Mailpit) tại commit \code{8d57521} (CI run \code{49825951125}) đạt \textbf{16/16 test Đạt (PASS)} (không skip, không retry), bao phủ cả 5 luồng nghiệp vụ chính.
+
+\section{Độ bao phủ mã nguồn (Code Coverage)}
+Đo bằng Vitest V8 provider~\cite{vitest} tại mốc \code{7a2710b} (merge \code{11f61a1}, CI run \code{49281102019} và D-13 run \code{49281101995}). Phạm vi \code{services/api} theo định nghĩa D-13 gồm \codepath{src/*app.js}, \codepath{src/modules/**/*.service.js}, \code{controller.js}, \code{routes.js} và \codepath{src/modules/notification/**/*.js}. Bảng~\ref{tab:coverage} trình bày tách biệt hai phạm vi.
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả độ bao phủ mã nguồn backend (V8 provider, mốc \code{7a2710b})}
+\label{tab:coverage}
+{\tblfont
+\begin{tabular}{|L{3.3cm}|R{3.2cm}|R{3.3cm}|C{2.8cm}|C{2.4cm}|}
+\hline
+\rowcolor{cnTableHead}\tblhead{Chỉ số} & \tblhead{Broad \code{backend/src}} & \tblhead{D-13 \code{services/api}} & \tblhead{Ngưỡng mục 3.2} & \tblhead{Kết quả}\\
+\hline
+Statements & 72,77\% & \textbf{75,40\%} & $\ge 60\%$ & Đạt\\\hline
+Branches & 67,04\% & \textbf{64,55\%} & $\ge 60\%$ & Đạt\\\hline
+Functions & 77,21\% & \textbf{84,11\%} & $\ge 60\%$ & Đạt\\\hline
+Lines & 74,49\% & \textbf{76,46\%} & $\ge 60\%$ & Đạt\\\hline
+\end{tabular}}
+\end{table}

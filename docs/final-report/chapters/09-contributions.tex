@@ -1,0 +1,60 @@
+\chapter{Phân công và Đánh giá Đóng góp}
+{\setstretch{1.08}\setlength{\parskip}{2pt}
+
+\section{Thành viên và phân công công việc}
+Nhóm 02 hiện gồm \textbf{3 thành viên hoạt động} hoàn thiện và nộp đồ án: Phan Đan Thần (24127538, Role A), Ngô Trung Nghĩa (19127484, Role B) và Trần Thị Ngọc Trâm (24127563, Role D), thống nhất với danh sách thành viên trên trang bìa. Đóng góp lịch sử giai đoạn đầu của thành viên cũ (\textbf{21126050, Nguyễn Hoàng Anh}, Role C) được ghi nhận trung thực trong lịch sử Git, Pull Request và bảng thống kê đóng góp; các hạng mục hồi quy và hoàn thiện tích hợp còn lại (\code{C-09}, \code{S-08}) do Role D tiếp nhận.
+
+\section{Thống kê commit và Pull Request}
+Bảng~\ref{tab:contributions} ghi nhận thống kê tại \textbf{mốc đối chiếu \code{00f2bee} (ngày 21/12/2026)} (không mặc định là HEAD cuối cùng của kho mã nguồn), tách riêng tổng commit trên \code{main} với số lượng Pull Request và non-merge commit của từng thành viên, không đồng nhất issue, task, PR và commit. Tài khoản \code{dependabot[bot]} (5 PR, 5 commit) được tách riêng khỏi đóng góp của nhóm.
+
+\begin{table}[htbp]
+\centering
+\caption{Thống kê Pull Request và commit trên nhánh \code{main} (mốc \code{00f2bee}, 21/12/2026)}
+\label{tab:contributions}
+{\tblfont\renewcommand{\arraystretch}{1.04}%
+\begin{tabular}{|L{4.4cm}|C{1.7cm}|R{1.4cm}|R{2.2cm}|L{5.5cm}|}
+\hline
+\rowcolor{cnTableHead}\tblhead{Thành viên (MSSV)} & \tblhead{Vai trò} & \tblhead{PR} & \tblhead{Non-merge} & \tblhead{Git author alias}\\
+\hline
+Trần Thị Ngọc Trâm (24127563) & Role D & 36 & 223 & \code{trnt-pyu} (223)\\\hline
+Phan Đan Thần (24127538) & Role A & 34 & 82 & \code{Than} (62), \code{thandan1241} (20)\\\hline
+Ngô Trung Nghĩa (19127484) & Role B & 21 & 114 & \code{ntnghia} (114)\\\hline
+\textit{Nguyễn Hoàng Anh* (21126050)} & \textit{Role C*} & 11 & 415 & \code{Nguyen Hoang Anh} (270), \code{HoangAnh271} (144), \code{ciroz217} (1)\\\hline
+\rowcolor{cnTableGroup}\textbf{Tổng thành viên} & & \textbf{102} & \textbf{834} & \\\hline
+\code{dependabot[bot]} & Bot & 5 & 5 & \code{dependabot[bot]} (5)\\\hline
+\rowcolor{cnTableHead}\textbf{Toàn nhánh \code{main}} & & \textbf{107} & \textbf{839} & + 209 merge = \textbf{1.048} commit\\\hline
+\end{tabular}}
+\end{table}
+
+\vspace{-6pt}
+\textit{(*) Role C đã ngừng tham gia giữa kỳ; đóng góp lịch sử được giữ nguyên ghi nhận (attribution), không tính vào tổng tỷ lệ đóng góp của ba thành viên hoàn thiện và nộp đồ án (hạng mục C-09 do Role D tiếp nhận).}
+
+\vspace{-4pt}
+\section{Phạm vi đóng góp của từng thành viên}
+Số lượng commit và PR phản ánh thói quen làm việc khác nhau (gộp commit, quy mô mỗi PR), không phải thước đo duy nhất. Phạm vi kỹ thuật chính của từng thành viên được tổng hợp dưới đây và đối chiếu với \href{https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit}{Project Contribution Report của nhóm}:
+
+\begin{itemize}[itemsep=1pt,topsep=1pt,parsep=0pt]
+  \item \textbf{Trần Thị Ngọc Trâm (24127563, Role D):} Khởi tạo dự án và hạ tầng, phát hành vé QR, tra cứu OTP và check-in (D-03, D-05, D-06, D-07); xây dựng \code{notification-service} (D-11), bảo mật HMAC/Ed25519 và phân tách vai trò DB (D-09, D-12); cấu hình Docker Compose, GitHub Actions CI/CD, E2E Playwright, Cloud Preview và kiểm tuân thủ kỹ thuật (D-08, D-10, D-13); tiếp nhận C-09 và trực tiếp hoàn thiện S-08.
+  \item \textbf{Phan Đan Thần (24127538, Role A):} Thiết kế và cài đặt hệ thống xác thực JWT/HttpOnly refresh/OTP/quên mật khẩu và nâng cấp băm mật khẩu bcrypt (A-01, A-03, A-04, A-09, A-16); kiểm thử bảo mật xác thực và validation API (A-08); API và giao diện cụm rạp, phòng, ghế, quản lý tài khoản và RBAC \code{staff\_assignments} (A-05, A-06, A-07, A-10); Shared Design System (A-02), trang chia sẻ SSR và thực nghiệm CSR/SSR (A-12); lịch sử đặt vé Customer và hủy vé phía UI (A-11), kiểm thử IDOR và tài liệu truy vết S-03--S-07.
+  \item \textbf{Ngô Trung Nghĩa (19127484, Role B):} Thiết kế kiến trúc SOA, hợp đồng API và cơ sở dữ liệu (S-01, S-02, B-01); cài đặt API Phim, Suất chiếu, Giá vé và Báo cáo doanh thu/lấp đầy (B-03, B-04, B-05, B-07); xây dựng khung layout, giao diện danh mục phim, cổng quản trị phim/lịch/combo/đơn/báo cáo (B-02, B-06, B-08, B-10); chuẩn hóa CODEOWNERS, sửa RBAC, bộ kiểm thử coverage/hiệu năng/usability (B-11), dữ liệu mẫu B-12 và biên soạn báo cáo cuối kỳ.
+  \item \textbf{Nguyễn Hoàng Anh (21126050, Role C, đóng góp lịch sử):} Schema và ràng buộc đặt vé (C-01), nền tảng sơ đồ ghế SeatMap UI (C-02), kiểm tra ghế trống, giữ ghế nguyên tử và tạo booking (C-03--C-05), Payment Simulator và HMAC callback (C-06), giao diện Checkout (C-07), lịch sử đơn hàng (C-08) và nền tảng hủy vé/hoàn tiền (C-10).
+\end{itemize}
+
+\vspace{-4pt}
+\section{Khó khăn, giải pháp và bài học kinh nghiệm}
+Các vấn đề kỹ thuật nổi bật trong quá trình thực hiện được đúc kết theo cấu trúc nguyên nhân, giải pháp và bài học:
+
+\begin{enumerate}[itemsep=0.5pt,topsep=1pt,parsep=0pt]
+  \item \textbf{Tranh chấp đặt cùng một ghế và chọn lẻ ghế đôi:} Khi nhiều yêu cầu giữ ghế đồng thời hoặc phía trình duyệt gửi một ghế đơn thuộc cặp ghế đôi, dữ liệu dễ xảy ra xung đột. Nhóm áp dụng giao dịch PostgreSQL với khóa dòng \code{SELECT ... FOR UPDATE}, thời hạn giữ 10 phút và kiểm tra hai chiều \code{couple\_pair\_id} tại máy chủ, qua đó loại bỏ tình trạng đặt trùng ghế ở tầng cơ sở dữ liệu. \textit{Bài học:} Mọi ràng buộc ghế và thanh toán phải được khóa nguyên tử tại máy chủ và cơ sở dữ liệu thay vì chỉ kiểm tra ở giao diện.
+
+  \item \textbf{An toàn giao tiếp liên dịch vụ và chống phát lại:} Các tuyến nội bộ giữa Core, Payment và Notification có nguy cơ bị giả mạo hoặc phát lại gói tin. Nhóm triển khai chữ ký HMAC-SHA256 raw-body (cửa sổ 300 giây kèm bảng replay receipt), Ed25519 service token (TTL $\le 60$ giây) và cô lập quyền DB theo ba vai trò truy cập cơ sở dữ liệu. \textit{Bài học:} Kiến trúc SOA đòi hỏi phòng thủ theo chiều sâu ở cả tầng xác thực thông điệp và phân quyền dữ liệu.
+
+  \item \textbf{Sai lệch đặc tả OpenAPI so với mã nguồn thực tế:} Tài liệu viết tay dễ lạc hậu khi thay đổi tuyến hoặc DTO. Nhóm sinh OpenAPI 3.1 trực tiếp từ shared Zod schema, kết hợp Redocly lint và script đối chiếu route mount trong CI (\codepath{d13-route-inventory.mjs}), duy trì 77 tuyến REST khớp đặc tả (0 thiếu, 0 thừa). \textit{Bài học:} Tự động hóa kiểm tra hợp đồng API trong CI giúp giảm sai lệch giữa backend và frontend.
+
+  \item \textbf{Giới hạn hạ tầng Cloud miễn phí:} Vercel Hobby và Render Free không phù hợp vận hành đầy đủ ba dịch vụ có ghi dữ liệu và SMTP. Nhóm giữ Cloud Preview ở chế độ chỉ đọc an toàn và chuẩn hóa môi trường Docker Compose cục bộ để kiểm thử và trình diễn đủ 5 luồng. \textit{Bài học:} Phân định rõ ranh giới giữa bản preview công khai và bản cục bộ giúp tránh lộ bề mặt ghi.
+
+  \item \textbf{Biến động nhân sự giữa kỳ và bàn giao:} Khi Role C ngừng tham gia, các hạng mục tích hợp và hồi quy còn mở được Role D tiếp nhận, trong khi Role A và B duy trì rà soát chéo và giữ nguyên ghi nhận lịch sử. \textit{Bài học:} Pull Request nhỏ, CI xanh liên tục và tài liệu README rõ ràng cho từng module là điều kiện then chốt để bàn giao không gián đoạn.
+
+  \item \textbf{Lệch múi giờ Việt Nam và tương phản giao diện:} Lọc ngày chiếu theo UTC gây lệch 7 giờ vào khung tối và một số liên kết ban đầu chưa đạt tương phản chữ. Nhóm chuẩn hóa múi giờ \code{Asia/Ho\_Chi\_Minh} ở cả backend và frontend, đồng thời bổ sung kiểm tra tương phản DOM tự động qua Chrome CDP. \textit{Bài học:} Kiểm thử trình duyệt thật trên dữ liệu thực tế bổ sung hiệu quả cho kiểm thử đơn vị.
+\end{enumerate}
+}

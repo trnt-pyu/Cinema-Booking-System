@@ -1,0 +1,277 @@
+\chapter{Cài đặt và Minh họa Chức năng}
+
+Các ảnh minh họa trong chương này được thu thập trực tiếp từ ứng dụng SPA chạy kết nối API thật và PostgreSQL 17 (\code{VITE\_DEMO\_FALLBACK=false}), ghi rõ nguồn từng đợt kiểm chứng: bộ ảnh \code{B-11} (\code{7a2710b}), bộ dữ liệu mẫu \code{B-12} (\code{2026.12-b12.1}), bộ kiểm thử xác thực và quản trị rạp \code{A-09}, luồng tra cứu vé Guest qua OTP \code{D-06} và luồng hủy vé, hoàn tiền \code{A-11}. Toàn bộ ảnh đều sử dụng dữ liệu demo, đã che mã xác thực nhạy cảm và không dùng ảnh dựng giả.
+
+\section{Khám phá phim, rạp và suất chiếu}
+\textbf{Vai trò \& thao tác chính:} \code{Guest} và \code{Customer} duyệt danh mục phim đang chiếu và sắp chiếu, lọc theo cụm rạp, ngày chiếu và định dạng, sau đó mở trang chi tiết phim để chọn suất chiếu \code{on\_sale}.\\
+\textbf{Kết quả nghiệp vụ:} Bộ dữ liệu mẫu B-12 (24 phim chất lượng và 1 phim legacy) hiển thị đúng poster, nhãn định dạng (2D/3D/IMAX) và liên kết trực tiếp tới sơ đồ ghế còn mở bán (Hình~\ref{fig:ui-discovery}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.86\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=9.0cm,keepaspectratio]{B-11/screenshots/home-1280.png}}
+    \caption{Trang chủ CineNova (B-11, 1280$\times$900 px)}
+  \end{subfigure}
+  \caption[Minh họa luồng khám phá phim và chọn suất chiếu]{Minh họa luồng khám phá phim và chọn suất chiếu (phần 1/2)}
+  \label{fig:ui-discovery}
+\end{figure}
+
+\begin{figure}[htbp]\ContinuedFloat
+  \centering
+  \begin{subfigure}[t]{0.88\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=8.8cm,keepaspectratio]{B-12/screenshots/home-movies-1280.png}}
+    \caption{Danh mục phim bộ dữ liệu B-12 (1280$\times$900 px)}
+  \end{subfigure}
+  \vspace{6pt}
+  \begin{subfigure}[t]{0.88\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=8.8cm,keepaspectratio]{B-12/screenshots/movie-detail-1280.png}}
+    \caption{Chi tiết phim và danh sách suất chiếu theo ngày và cụm rạp (B-12, 1280$\times$900 px)}
+  \end{subfigure}
+  \caption[]{Minh họa luồng khám phá phim và chọn suất chiếu (tiếp theo)}
+\end{figure}
+
+\section{Đăng ký tài khoản và xác thực OTP}
+\textbf{Vai trò \& thao tác chính:} \code{Guest} tạo tài khoản \code{Customer}, nhận mã OTP 6 số qua email (Mailpit) và xác thực kích hoạt tài khoản; hệ thống áp dụng phản hồi đồng nhất chống dò email tồn tại và hủy mã sau 5 lần nhập sai.\\
+\textbf{Kết quả nghiệp vụ:} Giao diện đăng ký và xác thực OTP hiển thị rõ ràng nhãn trường nhập, ràng buộc mật khẩu và thông báo lỗi cạnh từng trường; sau khi xác thực OTP thành công và đăng nhập, trang hồ sơ xác nhận trạng thái \textit{Đã xác thực} cùng liên kết tới lịch sử đặt vé của khách hàng (Hình~\ref{fig:ui-auth}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.80\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.5cm,keepaspectratio]{A-09/register-1280.png}}
+    \caption{Biểu mẫu đăng ký tài khoản mới (A-09, 1280 px)}
+  \end{subfigure}
+  \vspace{4pt}
+  \begin{subfigure}[t]{0.80\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.5cm,keepaspectratio]{A-09/verify-email-1280.png}}
+    \caption{Biểu mẫu xác thực email bằng mã OTP 6 số (A-09, 1280 px)}
+  \end{subfigure}
+  \caption[Minh họa luồng đăng ký tài khoản và xác thực OTP email]{Minh họa luồng đăng ký tài khoản và xác thực OTP email (phần 1/2)}
+  \label{fig:ui-auth}
+\end{figure}
+
+\begin{figure}[htbp]\ContinuedFloat
+  \centering
+  \begin{subfigure}[t]{0.82\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.2cm,keepaspectratio]{B-11/screenshots/profile-1280.png}}
+    \caption{Kết quả tài khoản \code{Customer} sau khi đăng ký và xác thực OTP thành công (\textit{Xác thực email: Đã xác thực}, B-11, 1280 px)}
+  \end{subfigure}
+  \caption[]{Minh họa luồng đăng ký tài khoản và xác thực OTP email (tiếp theo)}
+\end{figure}
+
+\section{Đặt vé, chọn ghế đôi và thanh toán giả lập}
+\textbf{Vai trò \& thao tác chính:} \code{Customer} và \code{Guest} chọn ghế trên sơ đồ trực tiếp (thường, VIP, ghế đôi đi theo cặp), thêm combo bắp nước, theo dõi đồng hồ giữ ghế 10 phút và thanh toán qua Payment Simulator kèm \code{Idempotency-Key}.\\
+\textbf{Kết quả nghiệp vụ:} Đơn ở trạng thái \code{pending} trong thời gian giữ ghế; sau callback thành công từ \code{payment-service}, hệ thống chuyển \code{confirmed} và phát hành vé QR duy nhất (Hình~\ref{fig:ui-booking}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.84\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.2cm,keepaspectratio]{B-11/screenshots/seat-map-1280.png}}
+    \caption{Sơ đồ ghế trực tiếp theo suất chiếu (B-11, 1280 px)}
+  \end{subfigure}
+  \caption[Minh họa quy trình chọn ghế, checkout, thanh toán và vé QR]{Minh họa quy trình chọn ghế, checkout, thanh toán giả lập và phát hành vé QR (phần 1/3)}
+  \label{fig:ui-booking}
+\end{figure}
+
+\begin{figure}[htbp]\ContinuedFloat
+  \centering
+  \begin{subfigure}[t]{0.88\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=9.2cm,keepaspectratio]{B-11/screenshots/booking-checkout-1280.png}}
+    \caption{Màn hình Checkout, chọn combo và đồng hồ giữ ghế 10 phút (B-11, 1280 px)}
+  \end{subfigure}
+  \vspace{6pt}
+  \begin{subfigure}[t]{0.88\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=9.2cm,keepaspectratio]{B-11/screenshots/booking-payment-1280.png}}
+    \caption{Giao diện Payment Simulator xác nhận thanh toán giả lập (B-11, 1280 px)}
+  \end{subfigure}
+  \caption[]{Minh họa quy trình chọn ghế, checkout, thanh toán giả lập và phát hành vé QR (phần 2/3)}
+\end{figure}
+
+\begin{figure}[htbp]\ContinuedFloat
+  \centering
+  \begin{subfigure}[t]{0.84\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.3cm,keepaspectratio]{B-11/screenshots/ticket-detail-1280.png}}
+    \caption{Chi tiết vé điện tử có mã QR sau khi xác nhận thanh toán (B-11, 1280 px)}
+  \end{subfigure}
+  \caption[]{Minh họa quy trình chọn ghế, checkout, thanh toán giả lập và phát hành vé QR (tiếp theo)}
+\end{figure}
+
+\section{Tra cứu vé Guest qua OTP, lịch sử Customer và hủy vé / hoàn tiền}
+\textbf{Vai trò \& thao tác chính:} \code{Guest} yêu cầu gửi OTP qua email để mở chi tiết vé QR tại \code{/tickets}; \code{Customer} xem lịch sử đặt vé tại \code{/account/bookings} và thực hiện hủy đơn kèm hoàn tiền giả lập khi còn trước giờ chiếu tối thiểu 120 phút.\\
+\textbf{Kết quả nghiệp vụ:} Dữ liệu đơn và vé chỉ trả cho đúng chủ sở hữu hoặc phiên đã xác minh OTP (Hình~\ref{fig:ui-guest-otp}); thao tác hủy yêu cầu hộp thoại xác nhận, giải phóng ghế, vô hiệu hóa vé và cập nhật trạng thái hoàn tiền (Hình~\ref{fig:ui-cancel-refund}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.84\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.2cm,keepaspectratio]{D-06/01-desktop-lookup.png}}
+    \caption{Biểu mẫu yêu cầu và xác minh OTP tra cứu vé Guest (D-06, desktop)}
+  \end{subfigure}
+  \caption[Minh họa luồng tra cứu vé Guest bằng mã đặt chỗ và OTP email]{Minh họa luồng tra cứu vé Guest bằng mã đặt chỗ kết hợp OTP email (phần 1/2)}
+  \label{fig:ui-guest-otp}
+\end{figure}
+
+\begin{figure}[htbp]\ContinuedFloat
+  \centering
+  \begin{subfigure}[t]{0.88\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=8.8cm,keepaspectratio]{S-06/report-crops/05-mailpit-otp-clean.png}}
+    \caption{Email chứa mã OTP tra cứu vé trên Mailpit (D-06, đã che mã xác thực)}
+  \end{subfigure}
+  \vspace{6pt}
+  \begin{subfigure}[t]{0.88\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=8.8cm,keepaspectratio]{S-06/report-crops/03-desktop-ticket-clean.png}}
+    \caption{Màn hình chi tiết vé điện tử Guest sau khi xác minh OTP thành công (D-06, desktop)}
+  \end{subfigure}
+  \caption[]{Minh họa luồng tra cứu vé Guest bằng mã đặt chỗ kết hợp OTP email (tiếp theo)}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.88\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=8.8cm,keepaspectratio]{B-11/screenshots/customer-bookings-1280.png}}
+    \caption{Lịch sử đặt vé của Customer (B-11, 1280 px)}
+  \end{subfigure}
+  \vspace{6pt}
+  \begin{subfigure}[t]{0.88\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=8.8cm,keepaspectratio]{A-11/integration-rerun/117-confirm-dialog-1280.png}}
+    \caption{Hộp thoại xác nhận hủy đặt vé (A-11, 1280 px)}
+  \end{subfigure}
+  \caption[Minh họa lịch sử đặt vé Customer và hủy vé / hoàn tiền]{Minh họa lịch sử đặt vé Customer và quy trình hủy vé, hoàn tiền lũy đẳng (phần 1/2)}
+  \label{fig:ui-cancel-refund}
+\end{figure}
+
+\begin{figure}[htbp]\ContinuedFloat
+  \centering
+  \begin{subfigure}[t]{0.86\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=8.0cm,keepaspectratio]{A-11/integration-rerun/117-detail-refunded-1280.png}}
+    \caption{Chi tiết đơn đặt vé sau khi hủy và hoàn tiền thành công (A-11, 1280 px)}
+  \end{subfigure}
+  \caption[]{Minh họa lịch sử đặt vé Customer và quy trình hủy vé, hoàn tiền lũy đẳng (tiếp theo)}
+\end{figure}
+
+\section{Quản trị hệ thống, thiết lập rạp/phòng/ghế và soát vé}
+\textbf{Vai trò \& thao tác chính:} \code{Admin} cấu hình cụm rạp, phòng chiếu, sơ đồ ghế (thường, VIP, ghế đôi), phim, combo, bảng giá và tài khoản; \code{Manager} và \code{Admin} quản lý suất chiếu, đơn đặt vé và báo cáo doanh thu, lấp đầy; \code{Staff} và \code{Manager} soát vé QR theo cụm rạp được phân công.\\
+\textbf{Kết quả nghiệp vụ:} Giao diện quản trị rạp, phòng, ghế kiểm tra hợp lệ cặp ghế đôi và ràng buộc xung đột (Hình~\ref{fig:ui-admin-setup}); các màn hình vận hành, báo cáo và soát vé áp dụng đúng phạm vi rạp và chặn check-in trùng bằng HTTP \code{409} (Hình~\ref{fig:ui-admin-ops}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.88\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.8cm,keepaspectratio]{A-09/admin-cinemas-1280.png}}
+    \caption{Quản trị danh sách cụm rạp (A-09, 1280 px)}
+  \end{subfigure}
+  \caption[Minh họa thiết lập cụm rạp, phòng/ghế, phim và lịch chiếu]{Minh họa thiết lập cụm rạp, phòng và sơ đồ ghế, phim và lịch chiếu (phần 1/3)}
+  \label{fig:ui-admin-setup}
+\end{figure}
+
+\begin{figure}[htbp]\ContinuedFloat
+  \centering
+  \begin{subfigure}[t]{0.90\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=9.2cm,keepaspectratio]{A-09/admin-rooms-seats-1280.png}}
+    \caption{Cấu hình phòng chiếu và sơ đồ ghế (A-09, 1280 px)}
+  \end{subfigure}
+  \vspace{6pt}
+  \begin{subfigure}[t]{0.90\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=9.2cm,keepaspectratio]{B-11/screenshots/admin-movies-1280.png}}
+    \caption{Quản trị danh mục phim (B-11, 1280 px)}
+  \end{subfigure}
+  \caption[]{Minh họa thiết lập cụm rạp, phòng và sơ đồ ghế, phim và lịch chiếu (phần 2/3)}
+\end{figure}
+
+\begin{figure}[htbp]\ContinuedFloat
+  \centering
+  \begin{subfigure}[t]{0.90\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=9.0cm,keepaspectratio]{B-11/screenshots/admin-showtimes-1280.png}}
+    \caption{Quản trị lịch chiếu chống trùng giờ (B-11, 1280 px)}
+  \end{subfigure}
+  \caption[]{Minh họa thiết lập cụm rạp, phòng và sơ đồ ghế, phim và lịch chiếu (tiếp theo)}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.90\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=9.0cm,keepaspectratio]{B-11/screenshots/admin-bookings-1280.png}}
+    \caption{Quản lý đơn đặt vé (B-11, 1280 px)}
+  \end{subfigure}
+  \caption[Minh họa quản lý đơn đặt vé, báo cáo vận hành và soát vé]{Minh họa quản lý đơn đặt vé, báo cáo vận hành và soát vé tại rạp (phần 1/2)}
+  \label{fig:ui-admin-ops}
+\end{figure}
+
+\begin{figure}[htbp]\ContinuedFloat
+  \centering
+  \begin{subfigure}[t]{0.90\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=9.2cm,keepaspectratio]{B-11/screenshots/admin-reports-1280.png}}
+    \caption{Báo cáo doanh thu và tỷ lệ lấp đầy (B-11, 1280 px)}
+  \end{subfigure}
+  \vspace{6pt}
+  \begin{subfigure}[t]{0.90\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=9.2cm,keepaspectratio]{B-11/screenshots/staff-checkin-1280.png}}
+    \caption{Giao diện soát vé Staff Check-in theo phạm vi cụm rạp (B-11, 1280 px)}
+  \end{subfigure}
+  \caption[]{Minh họa quản lý đơn đặt vé, báo cáo vận hành và soát vé tại rạp (tiếp theo)}
+\end{figure}
+
+\section{Minh họa Responsive (Mobile 360 px và Tablet 768 px)}
+Các trang công khai và đặt vé áp dụng thiết kế \textit{mobile-first}, còn cổng quản trị được thiết kế tối ưu từ kích thước máy tính bảng ($\ge 768$ px) trở lên đúng yêu cầu đề bài. Hình~\ref{fig:ui-responsive-mobile} và Hình~\ref{fig:ui-responsive-tablet} trình bày các màn hình thực tế ở kích thước 360$\times$800 px và 768$\times$1024 px với tỷ lệ hiển thị dễ đọc và không tràn ngang (\code{overflowX: false}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.31\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.5cm,keepaspectratio]{B-11/screenshots/home-360.png}}
+    \caption{Trang chủ (360$\times$800 px)}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.31\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.5cm,keepaspectratio]{B-11/screenshots/seat-map-360.png}}
+    \caption{Sơ đồ ghế (360$\times$800 px)}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.31\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.5cm,keepaspectratio]{B-11/screenshots/booking-checkout-360.png}}
+    \caption{Checkout (360$\times$800 px)}
+  \end{subfigure}
+  \caption{Minh họa bố cục mobile-first tại kích thước 360$\times$800 px (nguồn B-11)}
+  \label{fig:ui-responsive-mobile}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[t]{0.30\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.1cm,keepaspectratio]{B-11/screenshots/ticket-detail-360.png}}
+    \caption{Vé điện tử QR (360$\times$800 px)}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.30\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.1cm,keepaspectratio]{B-11/screenshots/customer-bookings-360.png}}
+    \caption{Lịch sử đặt vé (360$\times$800 px)}
+  \end{subfigure}\hfill
+  \begin{subfigure}[t]{0.36\textwidth}
+    \centering
+    \uiframe{\includegraphics[width=\textwidth,height=7.1cm,keepaspectratio]{B-11/screenshots/admin-movies-768.png}}
+    \caption{Quản trị phim trên Tablet (768$\times$1024 px)}
+  \end{subfigure}
+  \caption{Minh họa màn hình vé QR, lịch sử khách hàng (360 px) và quản trị trên Tablet (768 px)}
+  \label{fig:ui-responsive-tablet}
+\end{figure}

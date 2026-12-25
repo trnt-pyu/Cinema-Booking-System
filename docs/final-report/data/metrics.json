@@ -1,0 +1,270 @@
+{
+  "meta": {
+    "projectName": "CineNova — Hệ thống Đặt vé Xem phim Trực tuyến",
+    "shortName": "CineNova",
+    "course": "Phát triển Ứng dụng Web (Web Application Development)",
+    "institution": "Trường Đại học Khoa học Tự nhiên — ĐHQG-HCM (HCMUS)",
+    "reportDate": "2026-12-21",
+    "reportDateDisplay": "21/12/2026",
+    "repoUrl": "https://github.com/trnt-pyu/Cinema-Booking-System",
+    "repoVisibility": "PUBLIC",
+    "issueUrl": "https://github.com/trnt-pyu/Cinema-Booking-System/issues/48",
+    "baselineSha": "00f2bee",
+    "baselineFullSha": "00f2bee1d125fb1e65f04293719618ceb051869f",
+    "activeMemberCount": 3,
+    "departedMemberNote": "Role C — Nguyễn Hoàng Anh (21126050, @ciroz217) đã ngừng tham gia trong giai đoạn giữa kỳ; toàn bộ commit và PR lịch sử được giữ nguyên attribution. Một số hạng mục tích hợp và hoàn thiện sau đó do Role D tiếp nhận."
+  },
+  "git": {
+    "totalCommits": 1048,
+    "nonMergeCommits": 839,
+    "mergeCommits": 209,
+    "nonMergeByRole": {
+      "roleC": 415,
+      "roleD": 223,
+      "roleB": 114,
+      "roleA": 82,
+      "bot": 5
+    },
+    "authorAliases": {
+      "roleC": "Nguyen Hoang Anh (270) + HoangAnh271 (144) + ciroz217 (1)",
+      "roleD": "trnt-pyu (223)",
+      "roleB": "ntnghia (114)",
+      "roleA": "Than (62) + thandan1241 (20)",
+      "bot": "dependabot[bot] (5)"
+    }
+  },
+  "prs": {
+    "total": 107,
+    "byAuthor": {
+      "trnt-pyu": 36,
+      "thandan1241": 34,
+      "ntnghia1612": 21,
+      "ciroz217": 11,
+      "app/dependabot": 5
+    },
+    "highlights": {
+      "roleA": [59, 60, 70, 72, 74, 80, 89, 91, 107, 108, 112, 113, 116, 124, 125, 128, 132, 133, 136, 137, 138, 147, 162, 163, 167, 170, 179, 180, 181, 182, 183, 184],
+      "roleB": [50, 51, 52, 53, 54, 55, 56, 57, 58, 68, 71, 81, 83, 84, 101, 106, 131, 134, 164, 165, 173],
+      "roleC": [82, 90, 92, 95, 96, 102, 103, 104, 105, 129, 143],
+      "roleD": [1, 49, 61, 63, 64, 65, 66, 67, 69, 85, 88, 97, 98, 99, 126, 135, 141, 142, 144, 145, 146, 148, 149, 150, 151, 155, 156, 157, 161, 166, 169, 172, 176, 178, 186, 187],
+      "bot": [152, 153, 154, 174, 188]
+    }
+  },
+  "dataset": {
+    "version": "2026.12-b12.1",
+    "referenceDate": "2026-12-14",
+    "moviesQuality": 24,
+    "moviesLegacy": 1,
+    "moviesTotal": 25,
+    "cinemasQuality": 4,
+    "cinemasLegacy": 1,
+    "cinemasTotal": 5,
+    "roomsQuality": 8,
+    "roomsLegacy": 1,
+    "roomsTotal": 9,
+    "seatsQuality": 448,
+    "seatsLegacy": 6,
+    "seatsTotal": 454,
+    "couplePairs": 32,
+    "showtimesQuality": 104,
+    "showtimesLegacy": 1,
+    "showtimesOnSale": 96,
+    "showtimesDraft": 4,
+    "showtimesCompleted": 4,
+    "showtimesTotal": 105,
+    "pricesTotal": 312,
+    "showtimeSeatsTotal": 5968,
+    "combosQuality": 6,
+    "combosLegacy": 2,
+    "combosTotal": 8,
+    "migrationsCount": 37,
+    "workflowsCount": 11,
+    "backendModulesCount": 12,
+    "frontendFeaturesCount": 11
+  },
+  "openapi": {
+    "version": "3.1",
+    "mountedRestOps": 77,
+    "ssrRoutes": 1,
+    "runtimeSchemas": 43,
+    "jsonBodyBindings": 40,
+    "missingRoutes": 0,
+    "staleRoutes": 0
+  },
+  "testing": {
+    "evidenceSha": "7a2710b / merge 11f61a1",
+    "vitestBackendFiles": 85,
+    "vitestBackendTests": 1310,
+    "d11NativeTests": 26,
+    "ed25519NativeTests": 53,
+    "pureUnitModulesPassing": 12,
+    "pureUnitMinPerModule": 8,
+    "e2eEvidenceSha": "8d57521",
+    "e2ePassed": 16,
+    "e2eTotal": 16,
+    "e2eRunUrl": "https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49825951125",
+    "b11CiRunUrl": "https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49281102019",
+    "d13CiRunUrl": "https://github.com/trnt-pyu/Cinema-Booking-System/actions/runs/49281101995"
+  },
+  "coverage": {
+    "evidenceSha": "7a2710b / merge 11f61a1",
+    "gatePercent": 60,
+    "baseline": {
+      "statements": 54.82,
+      "branches": 48.48,
+      "functions": 57.55,
+      "lines": 57.87
+    },
+    "broadBackendSrc": {
+      "statements": 72.77,
+      "branches": 67.04,
+      "functions": 77.21,
+      "lines": 74.49
+    },
+    "servicesApi": {
+      "statements": 75.40,
+      "branches": 64.55,
+      "functions": 84.11,
+      "lines": 76.46
+    }
+  },
+  "performance": {
+    "evidenceSha": "ad3f6d9 (CI 49272221676)",
+    "mode": "in-process-isolated-db (loopback single-client baseline, 3 warmups, 20 sequential samples)",
+    "dbConfig": "PostgreSQL 17, statement_timeout 10s, pool min 0 / max 5",
+    "endpoints": [
+      { "endpoint": "GET /api/v1/movies?page=1&limit=10", "p50": 4.05, "p95": 7.73, "target": 200, "gzip": true },
+      { "endpoint": "GET /api/v1/showtimes?status=on_sale&page=1&limit=20", "p50": 4.86, "p95": 5.67, "target": 200, "gzip": true },
+      { "endpoint": "GET /api/v1/cinemas?page=1&limit=10", "p50": 1.92, "p95": 3.01, "target": 200, "gzip": false },
+      { "endpoint": "GET /api/v1/admin/bookings?page=1&limit=20", "p50": 5.95, "p95": 8.69, "target": 200, "gzip": false },
+      { "endpoint": "GET /api/v1/bookings/me?page=1&limit=10", "p50": 4.98, "p95": 6.59, "target": 200, "gzip": false },
+      { "endpoint": "GET /api/v1/showtimes/:id/seats", "p50": 2.69, "p95": 3.12, "target": 100, "gzip": false }
+    ],
+    "explainPlans": [
+      { "query": "movies_list", "planningMs": 0.240, "execMs": 0.049, "indexesUsed": "Seq Scan (bảng mẫu 25 dòng)" },
+      { "query": "showtimes_on_sale", "planningMs": 0.197, "execMs": 0.661, "indexesUsed": "Seq Scan / Hash (105 dòng)" },
+      { "query": "bookings_admin_list", "planningMs": 0.296, "execMs": 0.203, "indexesUsed": "showtimes_pkey" },
+      { "query": "bookings_by_showtime", "planningMs": 0.067, "execMs": 0.011, "indexesUsed": "Empty/1 row" },
+      { "query": "seat_map_by_showtime", "planningMs": 0.318, "execMs": 0.398, "indexesUsed": "showtime_seats_showtime_id_seat_id_unique" },
+      { "query": "tickets_by_booking", "planningMs": 0.041, "execMs": 0.038, "indexesUsed": "Empty/0 rows" }
+    ],
+    "bundle": {
+      "totalRawKb": 438.28,
+      "totalGzipKb": 137.58,
+      "totalGzipBytes": 140878,
+      "budgetKb": 250,
+      "chunkCount": 6
+    },
+    "namedIndexesCount": 26
+  },
+  "csrSsr": {
+    "source": "docs/evidence/A-12/share-page/csr-ssr-local-throttled.json",
+    "runs": 5,
+    "network": "Fast 3G, 4× CPU throttle",
+    "csr": {
+      "ttfbMs": 154.4,
+      "responseEndMs": 159.3,
+      "fcpMs": 1854.4,
+      "lcpMs": 2637.6,
+      "titleVisibleMs": 2386.1,
+      "requestCount": 15,
+      "transferredBytes": 179120,
+      "htmlContainsTitle": false
+    },
+    "ssr": {
+      "ttfbMs": 155.4,
+      "responseEndMs": 176.0,
+      "fcpMs": 412.0,
+      "lcpMs": 542.4,
+      "titleVisibleMs": 380.3,
+      "requestCount": 2,
+      "transferredBytes": 12825,
+      "htmlContainsTitle": true
+    }
+  },
+  "lighthouse": {
+    "evidenceSha": "7a2710b / merge 11f61a1",
+    "version": "13.8.0",
+    "mode": "Desktop, live backend (PostgreSQL 17 + Core + Payment)",
+    "performance": 100,
+    "accessibility": 100,
+    "bestPractices": 100,
+    "seo": 92,
+    "target": 80
+  },
+  "accessibility": {
+    "cdpChecksPassed": 60,
+    "cdpChecksTotal": 60,
+    "screenshotsCaptured": 39,
+    "wcagContrastChecks": 2328,
+    "minContrastRatio": 4.53,
+    "wcagTargetRatio": 4.5,
+    "keyboardTabStops": 5,
+    "viewports": ["360×800", "768×1024", "1280×900"]
+  },
+  "deployment": {
+    "cloudSha": "1af7d19",
+    "cloudPr": 186,
+    "vercelUrl": "https://cinenova-cinema-booking.vercel.app/",
+    "renderUrl": "https://cinema-booking-staging.onrender.com/",
+    "swaggerUrl": "https://cinema-booking-staging.onrender.com/docs/",
+    "healthUrl": "https://cinenova-cinema-booking.vercel.app/api/v1/health",
+    "readyUrl": "https://cinenova-cinema-booking.vercel.app/api/v1/ready",
+    "localDockerUrl": "http://localhost:5173",
+    "mode": "Cloud Preview (read-only)"
+  },
+  "submission": {
+    "contributionSheetUrl": "https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit",
+    "contributionTemplateUrl": "https://docs.google.com/spreadsheets/d/1QmNKYdRQfenEnNSCCP6QiiE8zrneVNtaHLKDcc-Epl0/edit?usp=sharing",
+    "googleFormUrl": "https://forms.gle/tvPxjVSTpphZaPck6",
+    "youtubePlaylistStatus": "PENDING — mỗi thành viên tự quay video cá nhân có webcam và tập hợp thành 1 YouTube playlist",
+    "scaleNote": "Nhóm tự đánh giá 5 tiêu chí đầu tiên (tổng trọng số 85%) theo thang bước 10% của Google Form nộp bài; tổng điểm quy đổi 81,50/85."
+  },
+  "selfAssessment": [
+    {
+      "no": 1,
+      "criterion": "Chức năng",
+      "weightPercent": 40,
+      "proposedScore": "100%",
+      "status": "Đã thống nhất theo thang bước 10% của Google Form (40,00/40)",
+      "evidence": "5/5 luồng nghiệp vụ bắt buộc hoạt động đầy đủ trên Docker Compose (D-10 E2E 16/16 PASS tại 8d57521) cùng nghiệm thu S-08 (R01–R08, A01–A04): đủ 5 vai trò, đặt vé Customer và Guest, giữ ghế nguyên tử 10 phút, ghế đôi, Payment Simulator, vé QR/Mailpit (6 nhóm email), tra cứu OTP, check-in, hủy vé/hoàn tiền và catalog B-12 (2026.12-b12.1).",
+      "limitation": "Cloud Preview công khai chạy chế độ chỉ đọc do giới hạn hạ tầng miễn phí (tách sang phạm vi triển khai); toàn bộ yêu cầu chức năng bắt buộc đã hoàn thành và kiểm chứng trên Docker Compose cục bộ."
+    },
+    {
+      "no": 2,
+      "criterion": "Kiến trúc API, tài liệu",
+      "weightPercent": 15,
+      "proposedScore": "90%",
+      "status": "Đã thống nhất theo thang bước 10% của Google Form (13,50/15)",
+      "evidence": "3 service Express SOA (core/payment/notification), MVC theo 12 module, 77 mounted REST ops + 1 SSR route, OpenAPI 3.1 sinh từ Zod (43 runtime schemas, 40 JSON body bindings, Redocly lint, 0 route drift), Swagger UI và README cho 3 service cùng 12 module.",
+      "limitation": "Áp dụng bước 10% của biểu mẫu nộp bài: đối soát response DTO và mã lỗi mới mang tính đại diện ở các endpoint chính; 0 route drift chưa đồng nghĩa xác minh toàn bộ response schema và mọi nhánh lỗi."
+    },
+    {
+      "no": 3,
+      "criterion": "Kiến trúc front-end",
+      "weightPercent": 10,
+      "proposedScore": "100%",
+      "status": "Đã thống nhất theo thang bước 10% của Google Form (10,00/10)",
+      "evidence": "React 19, Vite, React Router Data Mode, TanStack Query v5, component tái sử dụng, Context/hooks/useReducer (Flux BookingFlow), React Hook Form + Zod, Tailwind CSS/shadcn/ui, lazy loading (137.58 KB gzip <= 250 KB) và SSR đúng phạm vi trang chia sẻ /share/movies/:id (FCP 412ms vs 1854.4ms).",
+      "limitation": "Trong phạm vi các yêu cầu bắt buộc về kiến trúc frontend và các minh chứng kỹ thuật đã đối chiếu, nhóm chưa ghi nhận thiếu sót cần khấu trừ điểm đối với tiêu chí này."
+    },
+    {
+      "no": 4,
+      "criterion": "Bảo mật, kiểm thử",
+      "weightPercent": 15,
+      "proposedScore": "90%",
+      "status": "Đã thống nhất theo thang bước 10% của Google Form (13,50/15)",
+      "evidence": "JWT 15 phút, HttpOnly refresh cookie 7 ngày + rotation/reuse detection, bcrypt + HMAC-SHA384 + pepper (tương thích scrypt), live cinema-scoped RBAC/IDOR, CSRF Origin, rate limit + payload 413, HMAC raw-body (window 300s) và Ed25519 service token (TTL 60s), 3 role DB cô lập; 12/12 module >= 8 pure unit case, 85 Vitest files / 1,310 tests (mốc B-11; S-08/S-07 ghi mốc mới hơn), D11 26/26, Ed25519 53/53, coverage services/api 75.40/64.55/84.11/76.46% (>=60%), D-10 E2E 16/16.",
+      "limitation": "Áp dụng bước 10% của biểu mẫu nộp bài: cần tiếp tục đối soát đầy đủ toàn bộ nhánh thành công/lỗi cho từng endpoint, bổ sung fuzzing tham số tìm kiếm q và xác nhận nhất quán phạm vi kiểm thử tại mốc nghiệm thu cuối cùng."
+    },
+    {
+      "no": 5,
+      "criterion": "Giao diện, responsive",
+      "weightPercent": 5,
+      "proposedScore": "90%",
+      "status": "Đã thống nhất theo thang bước 10% của Google Form (4,50/5)",
+      "evidence": "Thiết kế mobile-first 360/768/1280px (60/60 CDP tại B-11, 93/93 checks tại S-08, 0 tràn ngang), admin tối ưu từ tablet (>=768px) đúng yêu cầu đề bài, Lighthouse Desktop trang chủ 100/100/100/92, 2,328 phép kiểm tương phản văn bản DOM đạt min 4.53:1 (>=4.5:1) và kiểm tra Tab focus trên một số luồng chính.",
+      "limitation": "Phạm vi kiểm tra thủ công về label/lỗi biểu mẫu, alt ảnh, keyboard navigation, focus-visible và tính nhất quán giao diện sau các đợt khắc phục cuối cùng chưa được xác nhận đầy đủ trên toàn bộ màn hình."
+    }
+  ]
+}

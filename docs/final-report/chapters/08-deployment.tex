@@ -1,0 +1,115 @@
+\chapter{Triển khai và Quy trình Phát triển}
+
+\section{Môi trường Docker Compose cục bộ}
+Hệ thống tích hợp cục bộ được đóng gói bằng Docker Compose~\cite{docker} (\code{docker compose up --build -d --wait} với \codepath{docker-compose.override.yml}), khởi chạy đồng bộ frontend, 3 dịch vụ Express, \textbf{2 container PostgreSQL 17} (\code{db} cho \code{cinema\_dev} và \code{notification-db} cho \code{cinema\_notification}), các bước khởi tạo một lần (\code{demo-secrets}, \code{bootstrap}) và \code{Mailpit} SMTP sandbox. Toàn bộ mật khẩu và khóa runtime được sinh cục bộ trong volume riêng, không lưu trong Git.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=0.86cm,
+  ct/.style={rectangle,rounded corners=3pt,draw=cnNavy,fill=cnTint,minimum width=3.2cm,minimum height=1.1cm,align=center,font=\fontsize{9}{11}\selectfont,line width=0.8pt,inner sep=3pt},
+  arr/.style={-{Stealth[length=4.5pt]},color=cnSlate,line width=0.8pt},
+  lbl/.style={font=\fontsize{8.2}{9.5}\selectfont,fill=white,inner sep=1pt}
+]
+  \draw[rounded corners=5pt,dashed,color=cnSlate] (0.0,0.0) rectangle (16.6,6.5);
+  \node[anchor=west,font=\fontsize{9}{11}\selectfont\bfseries\color{cnSlate}] at (0.3,6.1) {Docker Compose Networks (\code{default} và mạng cô lập \code{notification-store})};
+
+  \node[ct,fill=white,minimum width=2.6cm] (fe) at (1.6,3.6) {\textbf{frontend}\\Vite SPA\\:5173};
+  \node[ct,draw=cnAccent,minimum width=3.1cm] (core) at (5.4,3.6) {\textbf{backend (core)}\\REST + SSR\\:3000 (\code{/ready})};
+
+  \node[ct,draw=cnTeal,minimum width=3.2cm] (pay) at (10.0,4.9) {\textbf{payment-service}\\Simulator\\:3001 (\code{/ready})};
+  \node[ct,draw=cnAmber,minimum width=3.2cm] (notif) at (10.0,1.6) {\textbf{notification-service}\\QR + Email\\:3002 (\code{/ready})};
+
+  \node[ct,fill=white,minimum width=3.6cm,minimum height=1.4cm] (bizdb) at (14.5,4.7) {\textbf{db (PG 17)}\\\code{cinema\_dev}\\Role \code{core} \& \code{payment}};
+
+  \node[ct,fill=white,draw=cnAmber,minimum width=3.6cm,minimum height=1.15cm] (ndb) at (14.5,2.35) {\textbf{notification-db}\\PG 17: \code{cinema\_notification}\\(role \code{notification})};
+
+  \node[ct,fill=white,minimum width=3.6cm,minimum height=0.95cm] (mp) at (14.5,0.8) {\textbf{Mailpit}\\SMTP :1025 / UI :8025};
+
+  \draw[arr] (fe.east) -- (core.west);
+  \draw[arr] ([yshift=4mm]core.east) -- (pay.west);
+  \draw[arr] ([yshift=-4mm]core.east) -- (notif.west);
+  \draw[arr] (core.east) -- ++(0.65,0) |- ([yshift=-3.5mm]bizdb.west);
+  \draw[arr,color=cnTeal] (pay.east) -- ([yshift=2mm]bizdb.west);
+  \draw[arr,color=cnAmber] ([yshift=2mm]notif.east) -- (ndb.west);
+  \draw[arr] ([yshift=-3mm]notif.east) -- (mp.west);
+\end{tikzpicture}
+\caption{Sơ đồ triển khai các container trong Docker Compose cục bộ (3 dịch vụ Express, 2 PostgreSQL 17 và Mailpit)}
+\label{fig:docker-deploy}
+\end{figure}
+
+Mỗi dịch vụ cung cấp tuyến kiểm tra sức khỏe và sẵn sàng (\code{/api/v1/health}, \code{/api/v1/ready}); cấu hình biến môi trường được kiểm tra khi khởi động (dừng sớm nếu thiếu khóa bắt buộc).
+
+\section{Migration và dữ liệu mẫu}
+Container khởi tạo một lần \code{bootstrap} (\codepath{backend/scripts/d13-bootstrap-demo.mjs}) tạo các vai trò truy cập cơ sở dữ liệu hạn chế quyền, thực thi tự động \textbf{37 tệp migration} qua vai trò \code{migrator} và nạp bộ dữ liệu mẫu B-12 (\code{2026.12-b12.1}) trước khi dịch vụ nhận yêu cầu (Bảng~\ref{tab:b12-dataset}). Tài khoản demo theo vai trò được tách khỏi bộ dữ liệu công khai và không lưu mật khẩu trong kho mã nguồn.
+
+\begin{table}[htbp]
+\centering
+\caption{Quy mô bộ dữ liệu mẫu B-12 (\code{2026.12-b12.1}) trên PostgreSQL 17}
+\label{tab:b12-dataset}
+{\tblfont
+\begin{tabular}{|L{3.6cm}|R{2.2cm}|R{2.0cm}|R{2.1cm}|L{5.1cm}|}
+\hline
+\rowcolor{cnTableHead}\tblhead{Bảng dữ liệu} & \tblhead{Chất lượng} & \tblhead{Legacy (\code{00})} & \tblhead{Tổng DB} & \tblhead{Ghi chú toàn vẹn}\\
+\hline
+\code{movies} & 24 & 1 & 25 & 14 \code{now\_showing}, 7 \code{coming\_soon}, 3 \code{ended}\\\hline
+\code{cinemas / rooms} & 4 / 8 & 1 / 1 & 5 / 9 & 4 cụm rạp giả lập, mỗi rạp 2 phòng\\\hline
+\code{seats} & 448 & 6 & 454 & 32 cặp ghế đôi hai chiều\\\hline
+\code{showtimes} & 104 & 1 & 105 & 96 \code{on\_sale}, 4 \code{draft}, 4 \code{completed}\\\hline
+\code{prices / showtime\_seats} & 312 / 5.968 & 0 / 0 & 312 / 5.968 & Giá nguyên VND cho 3 loại ghế\\\hline
+\code{products} & 6 & 2 & 8 & Combo bắp nước; 0 thông tin đăng nhập trong seed\\\hline
+\end{tabular}}
+\end{table}
+
+\section{Quy trình phát triển}
+Nhóm quản lý công việc bằng GitHub Issues và GitHub Projects trên kho mã nguồn~\cite{cinenova}; mỗi hạng mục phát triển trên nhánh riêng (\code{feat/*}, \code{fix/*}, \code{docs/*}), mở Pull Request kèm bằng chứng kiểm thử, thực hiện rà soát chéo giữa các thành viên theo \code{CODEOWNERS} và chỉ hợp nhất vào \code{main} khi các kiểm tra tự động đạt trạng thái xanh.
+
+\section{Quy trình CI/CD}
+Hình~\ref{fig:cicd} tóm tắt luồng kiểm tra tự động qua GitHub Actions (các action ghim commit SHA đầy đủ và cập nhật định kỳ qua Dependabot).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  st/.style={rectangle,rounded corners=3pt,draw=cnNavy,fill=cnTint,minimum width=2.85cm,minimum height=1.05cm,align=center,font=\fontsize{9}{11}\selectfont,line width=0.8pt,inner sep=3pt},
+  arr/.style={-{Stealth[length=4.5pt]},color=cnNavy,line width=0.8pt}
+]
+  \draw[diagframe] (-0.1,0.55) rectangle (16.85,2.25);
+
+  \node[st,fill=white] (pr) at (1.5,1.4) {\textbf{Feature Branch}\\Push / Pull Request};
+  \node[st] (lint) at (4.9,1.4) {\textbf{Lint \& Unit}\\ESLint, Vitest,\\OpenAPI drift};
+  \node[st] (int) at (8.4,1.4) {\textbf{Integration \& Sec}\\PG 17, Role isolation,\\CodeQL, Compose};
+  \node[st] (e2e) at (11.9,1.4) {\textbf{E2E \& Perf}\\Playwright 5 flows,\\Lighthouse, CDP};
+  \node[st,draw=cnTeal] (dep) at (15.2,1.4) {\textbf{Merge \& Deploy}\\Cloud Preview\\(Vercel + Render)};
+
+  \draw[arr] (pr.east) -- (lint.west);
+  \draw[arr] (lint.east) -- (int.west);
+  \draw[arr] (int.east) -- (e2e.west);
+  \draw[arr] (e2e.east) -- (dep.west);
+\end{tikzpicture}
+\caption{Quy trình CI/CD tổng quát của CineNova trên GitHub Actions}
+\label{fig:cicd}
+\end{figure}
+
+\section{Liên kết triển khai và phiên bản môi trường}
+Bảng~\ref{tab:env-versions} tổng hợp toàn bộ liên kết kỹ thuật, mốc phiên bản mã nguồn và phạm vi hỗ trợ của từng môi trường.
+
+\begin{table}[htbp]
+\centering
+\caption{Liên kết triển khai, phiên bản mã nguồn và phạm vi từng môi trường}
+\label{tab:env-versions}
+{\tblfont
+\begin{tabular}{|L{3.6cm}|C{2.1cm}|L{4.5cm}|L{5.3cm}|}
+\hline
+\rowcolor{cnTableHead}\tblhead{Môi trường / Mục} & \tblhead{SHA mốc} & \tblhead{Liên kết truy cập} & \tblhead{Phạm vi hỗ trợ}\\
+\hline
+Kho mã nguồn (Public) & \code{00f2bee} & \href{https://github.com/trnt-pyu/Cinema-Booking-System}{GitHub Cinema-Booking-System} & Mã nguồn, kiểm thử, tài liệu, Issues và lịch sử PR/commit.\\\hline
+Cloud Preview SPA (Vercel Hobby) & \code{1af7d19} & \href{https://cinenova-cinema-booking.vercel.app/}{cinenova-cinema-booking.vercel.app} & Chế độ chỉ đọc qua HTTPS: xem phim, rạp, suất chiếu, sơ đồ ghế và ước tính giá.\\\hline
+Backend Preview \& Swagger (Render) & \code{1af7d19} & \href{https://cinema-booking-staging.onrender.com/}{Backend Staging}, \href{https://cinema-booking-staging.onrender.com/docs/}{Swagger UI} & OpenAPI 3.1 chỉ đọc; tuyến \href{https://cinenova-cinema-booking.vercel.app/api/v1/health}{Health} và \href{https://cinenova-cinema-booking.vercel.app/api/v1/ready}{Readiness}.\\\hline
+Docker Compose (Demo cục bộ) & \code{00f2bee} & \code{http://localhost:5173} & Đầy đủ 3 dịch vụ Express, 2 PostgreSQL 17, Mailpit và 5 luồng nghiệp vụ.\\\hline
+Minh chứng E2E / Perf / Coverage & \code{8d57521} / \code{ad3f6d9} / \code{7a2710b} & Thư mục \codepath{docs/evidence/} & Ghi tách bạch SHA từng lần đo ở Chương~6 và Chương~7.\\\hline
+\end{tabular}}
+\end{table}
+
+\section{Giới hạn thực tế của Cloud Preview}
+Do sử dụng gói miễn phí (Vercel Hobby và Render Free), môi trường Cloud Preview chỉ phục vụ trình diễn trực tuyến ở chế độ chỉ đọc và \textbf{không} phải môi trường triển khai production đầy đủ: không bật đăng ký/đăng nhập, giữ ghế, đặt vé, thanh toán, hoàn tiền, gửi email SMTP hay triển khai cô lập Payment và Notification Service trên cloud. Ngoài ra, dịch vụ miễn phí có thể tạm ngủ khi rỗi (\textit{cold start}) và cơ sở dữ liệu Render Free có giới hạn thời gian lưu trữ.

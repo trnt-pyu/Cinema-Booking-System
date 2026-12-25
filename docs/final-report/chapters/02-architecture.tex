@@ -1,0 +1,293 @@
+\chapter{Thiết kế Kiến trúc Hệ thống}
+
+\section{Tổng quan kiến trúc}
+Hệ thống CineNova tách biệt ba tầng chính: tầng trình diễn (React 19 SPA kết hợp một tuyến SSR \code{/share/movies/:id} cho trang chia sẻ phim), tầng dịch vụ nghiệp vụ theo kiến trúc SOA gồm ba dịch vụ Express 5 (ESM) chạy trên Node.js 22+, và tầng lưu trữ dữ liệu gồm hai cơ sở dữ liệu PostgreSQL 17 vật lý với ba vai trò truy cập cơ sở dữ liệu (runtime role) giới hạn quyền riêng biệt.
+
+Trên môi trường Docker cục bộ (\codepath{docker-compose.override.yml}), cả ba dịch vụ cùng hai cơ sở dữ liệu PostgreSQL 17 (\code{db/cinema\_dev} và \code{notification-db/cinema\_notification}) và \code{Mailpit} SMTP sandbox vận hành trong mạng container nội bộ. Trên môi trường Cloud Preview miễn phí (Vercel Hobby và Render Free), hệ thống chỉ triển khai SPA kết nối tới \code{core-service} ở chế độ chỉ đọc.
+
+\section{Kiến trúc SOA và phân tách lưu trữ}
+Hình~\ref{fig:soa-arch} thể hiện kiến trúc SOA thực tế trên môi trường Docker cục bộ theo \codepath{docker-compose.override.yml} và \codepath{backend/scripts/d13-bootstrap-demo.mjs}. Cần phân biệt rõ \textit{ranh giới sở hữu logic/phân quyền} với \textit{cơ sở dữ liệu vật lý}:
+\begin{itemize}
+  \item \textbf{PostgreSQL 17 nghiệp vụ (\code{db / cinema\_dev}):} Được dùng chung về mặt vật lý cho \code{core-service} và \code{payment-service}, nhưng tách biệt hoàn toàn quyền truy cập bảng thông qua hai vai trò truy cập cơ sở dữ liệu bị giới hạn (\code{core} chỉ có quyền thao tác các bảng nghiệp vụ Core và bị từ chối đọc \code{payments}; \code{payment} chỉ thao tác các bảng Payment và bị từ chối đọc \code{users}). Mọi migration chạy bởi vai trò \code{migrator} riêng trước khi ứng dụng khởi động.
+  \item \textbf{PostgreSQL 17 thông báo (\code{notification-db / cinema\_notification}):} Là cơ sở dữ liệu vật lý thứ hai trên mạng cô lập \code{notification-store}, phục vụ riêng \code{notification-service} qua vai trò hạn chế \code{notification} (chỉ \code{SELECT/INSERT/UPDATE} trên \code{notification\_receipts}, không có quyền \code{DELETE} hay DDL).
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  box/.style={rectangle,rounded corners=3pt,draw=cnNavy,fill=cnTint,minimum width=3.5cm,minimum height=1.55cm,align=center,font=\fontsize{9}{11.5}\selectfont,line width=0.8pt,inner sep=4pt},
+  db/.style={cylinder,shape border rotate=90,aspect=0.2,draw=cnNavy,fill=white,minimum width=3.5cm,minimum height=1.35cm,align=center,font=\fontsize{9}{11.5}\selectfont,line width=0.8pt,inner sep=3pt},
+  arr/.style={-{Stealth[length=5pt]},color=cnNavy,line width=0.85pt},
+  sarr/.style={-{Stealth[length=5pt]},dashed,color=cnTeal,line width=0.85pt},
+  lbl/.style={font=\fontsize{8.5}{10}\selectfont,fill=white,inner sep=1.5pt}
+]
+  \draw[diagframe] (-0.15,-0.25) rectangle (16.95,8.75);
+
+  % Client
+  \node[box,fill=white,minimum width=3.0cm,minimum height=1.7cm] (client) at (1.55,5.6)
+    {\textbf{Browser / Client}\\React 19 SPA\\Vite, Router 8,\\TanStack Query 5};
+
+  % Core
+  \node[box,minimum width=3.8cm,minimum height=2.55cm,draw=cnAccent] (core) at (6.65,5.6)
+    {\textbf{core-service (:3000)}\\Auth $\cdot$ User $\cdot$ Cinema\\Movie $\cdot$ Showtime $\cdot$ Report\\Booking $\cdot$ Ticket $\cdot$ Product\\SSR \code{/share/movies/:id}};
+
+  % Payment & Notification
+  \node[box,minimum width=4.0cm,minimum height=1.6cm,draw=cnTeal] (pay) at (14.2,7.5)
+    {\textbf{payment-service (:3001)}\\Payment Simulator\\Idempotency \& Refunds\\Outbox Callback};
+
+  \node[box,minimum width=4.0cm,minimum height=1.6cm,draw=cnAmber] (notif) at (14.2,3.7)
+    {\textbf{notification-service (:3002)}\\Render OTP / Reset / QR\\Receipt Deduplication\\SMTP Transport};
+
+  % Shared Physical Business DB (db/cinema_dev) with 2 logical roles
+  \node[db,minimum width=4.6cm,minimum height=1.55cm] (bizdb) at (5.75,0.95)
+    {\textbf{PG 17: db / cinema\_dev}\\Role \code{core} (Core tables)\\Role \code{payment} (Payment tables)};
+
+  % Separate Physical Notification DB & Mailpit
+  \node[db,minimum width=3.7cm,minimum height=1.35cm,draw=cnAmber] (ndb) at (11.85,0.95)
+    {\textbf{PG 17: notification-db}\\\code{cinema\_notification}\\(role \code{notification})};
+
+  \node[box,fill=white,minimum width=2.6cm,minimum height=1.15cm] (smtp) at (15.45,0.95)
+    {\textbf{Mailpit SMTP}\\:1025 / UI :8025};
+
+  % Cleanly routed arrows with zero overlap
+  \draw[arr] (client.east) -- node[lbl,above]{REST/JSON} node[lbl,below]{HTTPS/JWT} (core.west);
+  \draw[arr] ([xshift=-0.9cm]core.south) -- node[lbl,left]{SQL (role \code{core})} (bizdb.north);
+
+  \draw[arr] ([yshift=8mm]core.east) -- node[lbl,above,sloped]{Ed25519 (60s) + HMAC} ([yshift=3mm]pay.west);
+  \draw[sarr] ([yshift=-4mm]pay.west) -- node[lbl,below,sloped]{Callback HMAC (300s)} ([yshift=0mm]core.east);
+
+  \draw[arr] ([yshift=-8mm]core.east) -- node[lbl,below,sloped]{Ed25519 (60s) + HMAC} (notif.west);
+
+  % Payment -> shared cinema_dev via clean corridor
+  \draw[arr,color=cnTeal] ([xshift=-1.2cm]pay.south) -- ++(0,-1.15) -| (9.6,2.55) -- node[lbl,above]{SQL (role \code{payment})} (7.7,2.55) |- ([yshift=2mm]bizdb.east);
+
+  \draw[arr,color=cnAmber] ([xshift=-1.0cm]notif.south) -- ++(0,-0.45) -| node[lbl,pos=0.75,left]{SQL} (ndb.north);
+  \draw[arr] ([xshift=1.0cm]notif.south) -- ++(0,-0.45) -| node[lbl,pos=0.75,right]{SMTP} (smtp.north);
+\end{tikzpicture}
+\caption{Kiến trúc SOA trên môi trường Docker cục bộ gồm 3 dịch vụ Express, 2 cơ sở dữ liệu PostgreSQL 17 vật lý và 3 vai trò truy cập cơ sở dữ liệu}
+\label{fig:soa-arch}
+\end{figure}
+
+\subsection{Lý do lựa chọn kiến trúc SOA và đánh đổi}
+Thay vì gom toàn bộ vào một khối đơn nhất (monolith) hoặc chia nhỏ quá mức thành hàng chục dịch vụ, đồ án lựa chọn 3 dịch vụ theo đúng ranh giới nhạy cảm nghiệp vụ:
+\begin{itemize}
+  \item \textbf{Cô lập phạm vi thanh toán (\code{payment-service}):} Tách riêng luồng xử lý giao dịch, khóa lũy đẳng và hoàn tiền giúp cô lập phạm vi ảnh hưởng khi cần thay thế Payment Simulator bằng cổng thanh toán thương mại thật.
+  \item \textbf{Cô lập tác vụ I/O gửi email (\code{notification-service}):} Tác vụ tạo ảnh QR, kết xuất mẫu email và giao tiếp SMTP không làm nghẽn yêu cầu giữ ghế hoặc đăng nhập tại \code{core-service}, đồng thời tách riêng cơ sở dữ liệu biên nhận gửi mail (\code{cinema\_notification}).
+  \item \textbf{Đánh đổi (chi phí phân tán):} Hệ thống cần cơ chế nhất quán cuối cùng (outbox và gửi lại callback), xác thực liên dịch vụ đa lớp (HMAC raw-body kết hợp Ed25519), chống phát lại (replay receipts), tương quan nhật ký (\code{X-Request-Id}) và điều phối nhiều container khi kiểm thử tích hợp.
+\end{itemize}
+
+\section{Tổ chức MVC phân lớp trong backend}
+Mỗi module trong \codepath{backend/src/modules/<module>/} tuân theo cấu trúc phân lớp nhất quán:
+\begin{itemize}
+  \item \textbf{Routes (\code{*.routes.js}):} Khai báo endpoint, middleware xác thực (\code{authenticate}, \code{requireRole}), giới hạn tốc độ và middleware kiểm tra dữ liệu đầu vào bằng Zod.
+  \item \textbf{Controller (\code{*.controller.js}):} Đọc tham số HTTP, gọi tầng Service, định dạng phản hồi JSON và mã HTTP chuẩn.
+  \item \textbf{Service (\code{*.service.js}):} Thực thi quy tắc nghiệp vụ (chống trùng lịch chiếu, giữ ghế nguyên tử, kiểm tra cặp ghế đôi, chuyển trạng thái, kiểm soát phạm vi rạp), tách biệt với đối tượng \code{req/res}.
+  \item \textbf{Validation \& Mapper (\code{*.schema.js}, \code{*.mapper.js}):} Dùng chung Zod schemas từ \codepath{shared/validation/} và ánh xạ cột \code{snake\_case} sang đối tượng truyền dữ liệu (DTO) \code{camelCase}.
+\end{itemize}
+
+\section{Thiết kế giao tiếp liên dịch vụ}
+\begin{itemize}
+  \item \textbf{Payment Callback (\code{payment-service} $\rightarrow$ \code{core-service}):} Ký HMAC-SHA256 trên nội dung gốc (raw request body) kèm \code{X-Internal-Source}, \code{X-Internal-Timestamp} (cửa sổ lệch tối đa \textbf{300 giây}) và \code{X-Internal-Event-Id}; Core ghi nhận chống phát lại trong PostgreSQL (\code{internal\_event\_receipts}).
+  \item \textbf{Gọi nội bộ có Ed25519 (\code{core-service} $\leftrightarrow$ \code{payment-service}, \code{core-service} $\rightarrow$ \code{notification-service}):} Kết hợp API key nội bộ, chữ ký HMAC raw-body (cửa sổ \textbf{300 giây}), mã tương quan \code{X-Request-Id} và \textbf{Ed25519 service token} thời hạn ngắn (\textbf{TTL tối đa 60 giây}, độ lệch \code{iat} 5 giây) ràng buộc theo \code{scope} nghiệp vụ.
+  \item \textbf{Tách quyền cơ sở dữ liệu:} Ba vai trò truy cập cơ sở dữ liệu (\code{core}, \code{payment}, \code{notification}) đều bị thu hồi quyền DDL và giới hạn bảng truy cập theo nguyên tắc đặc quyền tối thiểu.
+\end{itemize}
+
+\section{Sequence Diagram}
+Ba sơ đồ tuần tự dưới đây phản ánh đúng endpoint, phương thức HTTP và các nhánh thành công/thất bại (\code{alt}) trong mã nguồn thực tế: quy trình đặt vé, thanh toán và phát hành vé (Hình~\ref{fig:seq-booking}); quy trình tra cứu vé Guest bằng OTP (Hình~\ref{fig:seq-lookup}); và quy trình hủy đặt vé, hoàn tiền trước giờ chiếu 120 phút (Hình~\ref{fig:seq-cancel}).
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  part/.style={rectangle,draw=cnNavy,fill=cnTint,minimum width=2.7cm,minimum height=0.8cm,align=center,font=\fontsize{9}{11}\selectfont\bfseries},
+  msg/.style={-{Stealth[length=4.5pt]},color=cnNavy,line width=0.75pt},
+  ret/.style={-{Stealth[length=4.5pt]},dashed,color=cnSlate,line width=0.7pt},
+  lbl/.style={font=\fontsize{8.8}{10.5}\selectfont,fill=white,inner sep=1.5pt}
+]
+  \draw[diagframe] (-0.1,-0.1) rectangle (17.0,9.25);
+
+  \node[part] (p1) at (1.45,8.6) {Client (SPA)};
+  \node[part] (p2) at (5.1,8.6) {core-service};
+  \node[part] (p3) at (8.7,8.6) {PG (cinema\_dev)};
+  \node[part] (p4) at (12.2,8.6) {payment-svc};
+  \node[part] (p5) at (15.5,8.6) {notification-svc};
+
+  \foreach \x in {1.45,5.1,8.7,12.2,15.5} {
+    \draw[dashed,color=cnLine] (\x,8.2) -- (\x,0.3);
+  }
+
+  \draw[msg] (1.45,7.55) -- node[lbl,above]{1. POST /api/v1/bookings (Idempotency-Key)} (5.1,7.55);
+  \draw[msg] (5.1,6.75) -- node[lbl,above]{2. TX: SELECT FOR UPDATE, hold 10p} (8.7,6.75);
+  \draw[ret] (5.1,5.95) -- node[lbl,above]{3. 201 pending (+ guestToken nếu Guest)} (1.45,5.95);
+  \draw[msg] (1.45,5.15) -- node[lbl,above]{4. POST /api/v1/payments/process (Idempotency-Key)} (12.2,5.15);
+
+  % alt frame
+  \draw[thick,color=cnSlate] (0.2,0.20) rectangle (16.7,4.65);
+  \fill[cnTableHead] (0.2,4.15) rectangle (1.6,4.65);
+  \node[font=\fontsize{9}{11}\selectfont\bfseries] at (0.9,4.4) {alt};
+  \node[font=\fontsize{9}{11}\selectfont\bfseries,right] at (1.75,4.4) {[Thanh toán thành công]};
+  \draw[msg,color=cnTeal] (12.2,3.55) -- node[lbl,above]{5a. PATCH /internal/v1/bookings/:id/payment-result (HMAC 300s)} (5.1,3.55);
+  \draw[msg] (5.1,2.80) -- node[lbl,above]{6a. confirmed + tạo Ticket QR duy nhất} (8.7,2.80);
+  \draw[msg,color=cnAmber] (5.1,2.05) -- node[lbl,above]{7a. POST /internal/v1/notifications/send-ticket (Ed25519 60s + HMAC)} (15.5,2.05);
+
+  \draw[dashed,color=cnSlate] (0.2,1.60) -- (16.7,1.60);
+  \node[font=\fontsize{9}{11}\selectfont\bfseries,right] at (0.4,1.32) {[Thanh toán thất bại / hết hạn giữ ghế]};
+  \draw[msg,color=cnAccent] (12.2,0.55) -- node[lbl,above]{5b. Callback failed $\rightarrow$ cancelled / giải phóng ghế về available} (5.1,0.55);
+\end{tikzpicture}
+\caption{Sequence Diagram UML: Quy trình giữ ghế, thanh toán giả lập, phát hành vé QR và gửi email}
+\label{fig:seq-booking}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  part/.style={rectangle,draw=cnNavy,fill=cnTint,minimum width=3.0cm,minimum height=0.8cm,align=center,font=\fontsize{9}{11}\selectfont\bfseries},
+  msg/.style={-{Stealth[length=4.5pt]},color=cnNavy,line width=0.75pt},
+  ret/.style={-{Stealth[length=4.5pt]},dashed,color=cnSlate,line width=0.7pt},
+  lbl/.style={font=\fontsize{8.8}{10.5}\selectfont,fill=white,inner sep=1.5pt}
+]
+  \draw[diagframe] (-0.05,-0.15) rectangle (16.6,7.45);
+
+  \node[part] (g) at (1.9,6.8) {Guest (SPA)};
+  \node[part] (c) at (8.3,6.8) {core-service};
+  \node[part] (n) at (14.6,6.8) {notification-service};
+
+  \foreach \x in {1.9,8.3,14.6} {
+    \draw[dashed,color=cnLine] (\x,6.4) -- (\x,0.3);
+  }
+
+  \draw[msg] (1.9,5.8) -- node[lbl,above]{1. POST /api/v1/tickets/lookup/request (referenceCode, email)} (8.3,5.8);
+  \draw[msg,color=cnAmber] (8.3,5.0) -- node[lbl,above]{2. POST send-verification (OTP 6 số, Ed25519 + HMAC)} (14.6,5.0);
+  \draw[ret] (8.3,4.25) -- node[lbl,above]{3. 202 Accepted (phản hồi chung chống dò email)} (1.9,4.25);
+  \draw[msg] (1.9,3.45) -- node[lbl,above]{4. POST /api/v1/tickets/lookup/verify (lookupId, otp)} (8.3,3.45);
+
+  \draw[thick,color=cnSlate] (0.3,0.15) rectangle (16.2,3.05);
+  \fill[cnTableHead] (0.3,2.55) rectangle (1.7,3.05);
+  \node[font=\fontsize{9}{11}\selectfont\bfseries] at (1.0,2.80) {alt};
+  \node[font=\fontsize{9}{11}\selectfont\bfseries,right] at (1.85,2.80) {[OTP hợp lệ và còn hiệu lực (TTL 10 phút)]};
+  \draw[ret,color=cnTeal] (8.3,1.95) -- node[lbl,above]{5a. 200 OK + danh sách vé QR (Cache-Control: no-store)} (1.9,1.95);
+
+  \draw[dashed,color=cnSlate] (0.3,1.50) -- (16.2,1.50);
+  \node[font=\fontsize{9}{11}\selectfont\bfseries,right] at (0.5,1.22) {[OTP sai / quá hạn / vượt hạn mức]};
+  \draw[ret,color=cnAccent] (8.3,0.48) -- node[lbl,above]{5b. 400 / 409 / 429 (từ chối; tuyến GET /tickets/lookup cũ trả 410)} (1.9,0.48);
+\end{tikzpicture}
+\caption{Sequence Diagram UML: Tra cứu vé Guest qua OTP (\code{POST /tickets/lookup/request} và \code{/verify})}
+\label{fig:seq-lookup}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  part/.style={rectangle,draw=cnNavy,fill=cnTint,minimum width=2.9cm,minimum height=0.8cm,align=center,font=\fontsize{9}{11}\selectfont\bfseries},
+  msg/.style={-{Stealth[length=4.5pt]},color=cnNavy,line width=0.75pt},
+  ret/.style={-{Stealth[length=4.5pt]},dashed,color=cnSlate,line width=0.7pt},
+  lbl/.style={font=\fontsize{8.8}{10.5}\selectfont,fill=white,inner sep=1.5pt}
+]
+  \draw[diagframe] (-0.1,-0.15) rectangle (17.05,6.85);
+
+  \node[part] (u) at (1.75,6.2) {Customer / Guest};
+  \node[part] (c) at (6.6,6.2) {core-service};
+  \node[part] (p) at (11.5,6.2) {payment-service};
+  \node[part] (n) at (15.4,6.2) {notification-svc};
+
+  \foreach \x in {1.75,6.6,11.5,15.4} {
+    \draw[dashed,color=cnLine] (\x,5.8) -- (\x,0.3);
+  }
+
+  \draw[msg] (1.75,5.2) -- node[lbl,above]{1. POST /api/v1/bookings/:id/cancel (JWT hoặc Guest OTP)} (6.6,5.2);
+
+  \draw[thick,color=cnSlate] (0.2,0.15) rectangle (16.8,4.85);
+  \fill[cnTableHead] (0.2,4.35) rectangle (1.6,4.85);
+  \node[font=\fontsize{9}{11}\selectfont\bfseries] at (0.9,4.60) {alt};
+  \node[font=\fontsize{9}{11}\selectfont\bfseries,right] at (1.75,4.60) {[Hợp lệ chủ sở hữu, chưa check-in \& trước giờ chiếu $\ge$ 120 phút]};
+  \draw[msg,color=cnTeal] (6.6,3.70) -- node[lbl,above]{2a. POST cancellation-reservations \& cancellation-refunds} (11.5,3.70);
+  \draw[msg,color=cnAmber] (6.6,2.95) -- node[lbl,above]{3a. POST send-cancellation (Ed25519 + HMAC)} (15.4,2.95);
+  \draw[ret] (6.6,2.15) -- node[lbl,above,pos=0.45]{4a. 200 refunded / 202 pending, nhả ghế \& hủy vé} (1.75,2.15);
+
+  \draw[dashed,color=cnSlate] (0.2,1.65) -- (16.8,1.65);
+  \node[font=\fontsize{9}{11}\selectfont\bfseries,right] at (0.4,1.36) {[Trễ hạn $<$ 120 phút / vé đã soát / sai chủ sở hữu hoặc OTP]};
+  \draw[ret,color=cnAccent] (6.6,0.52) -- node[lbl,above,pos=0.45]{2b. 400 / 403 / 404 / 409 / 422 (giữ nguyên vé)} (1.75,0.52);
+\end{tikzpicture}
+\caption{Sequence Diagram UML: Hủy đặt vé và hoàn tiền có tính lũy đẳng trước giờ chiếu $\ge 120$ phút}
+\label{fig:seq-cancel}
+\end{figure}
+
+\section{Thiết kế trạng thái nghiệp vụ (State Machines)}
+Hình~\ref{fig:state-booking} và Bảng~\ref{tab:state-machines} mô tả chuyển đổi trạng thái hợp lệ được kiểm soát tại máy chủ cho năm thực thể cốt lõi.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  x=1cm, y=1cm,
+  st/.style={rectangle,rounded corners=5pt,draw=cnNavy,fill=cnTint,minimum width=2.6cm,minimum height=0.85cm,align=center,font=\fontsize{9.5}{11.5}\selectfont\bfseries,line width=0.8pt},
+  arr/.style={-{Stealth[length=5pt]},color=cnNavy,line width=0.8pt},
+  lbl/.style={font=\fontsize{9}{11}\selectfont,align=center,fill=white,inner sep=1.5pt}
+]
+  \draw[diagframe] (-0.1,-0.55) rectangle (15.1,4.0);
+  \fill[cnNavy] (0.35,2.1) circle (0.16);
+  \node[st] (pend) at (2.8,2.1) {pending};
+  \node[st,fill=white,draw=cnTeal] (conf) at (7.8,3.2) {confirmed};
+  \node[st,fill=white,draw=cnAccent] (canc) at (7.8,1.0) {cancelled};
+  \node[st,fill=white,draw=cnBlue] (ref) at (13.4,3.2) {refunded};
+  \node[st,fill=white,draw=cnAmber] (exp) at (13.4,1.0) {expired};
+
+  \draw[arr] (0.51,2.1) -- (pend.west);
+  \draw[arr] (pend.north east) -- node[lbl,above,sloped]{payment succeeded} (conf.west);
+  \draw[arr] (pend.south east) -- node[lbl,below,sloped]{hủy / payment fail} (canc.west);
+  \draw[arr] (pend.south) .. controls (5.0,-0.25) and (10.5,-0.25) .. node[lbl,below]{hết hạn giữ ghế (TTL 10 phút)} (exp.south);
+  \draw[arr] (conf.east) -- node[lbl,above]{hủy $\ge$ 120p + refund} (ref.west);
+\end{tikzpicture}
+\caption{Sơ đồ trạng thái UML của thực thể \code{Booking}}
+\label{fig:state-booking}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Tổng hợp chuyển trạng thái hợp lệ và quy tắc nghiệp vụ}
+\label{tab:state-machines}
+{\tblfont
+\begin{tabular}{|L{2.3cm}|L{6.5cm}|L{7.0cm}|}
+\hline
+\rowcolor{cnTableHead}\tblhead{Thực thể} & \tblhead{Chuyển trạng thái} & \tblhead{Điều kiện và ràng buộc}\\
+\hline
+Showtime & \code{draft} $\rightarrow$ \code{on\_sale} $\rightarrow$ \code{started} $\rightarrow$ \code{completed} & Không quay ngược trạng thái; kiểm tra chống trùng giờ kèm 15 phút dọn phòng.\\
+\hline
+Seat (suất) & \code{available} $\rightarrow$ \code{held} $\rightarrow$ \code{sold}; hết hạn/hủy $\rightarrow$ \code{available} & Khóa dòng \code{FOR UPDATE}; thời hạn giữ tối đa 600 giây (10 phút).\\
+\hline
+Booking & \code{pending} $\rightarrow$ \code{confirmed} / \code{cancelled} / \code{expired}; \code{confirmed} $\rightarrow$ \code{refunded} & Chỉ xác nhận khi nhận callback thanh toán đạt; hoàn tiền có tính lũy đẳng.\\
+\hline
+Payment & \code{pending} $\rightarrow$ \code{succeeded} / \code{failed}; \code{succeeded} $\rightarrow$ \code{refunded} & Kiểm soát \code{Idempotency-Key} và \code{provider\_reference} duy nhất.\\
+\hline
+Ticket & \code{valid} $\rightarrow$ \code{used} (check-in 1 lần) hoặc \code{voided} (khi hủy vé) & Check-in lần 2 trả HTTP \code{409}; lưu mã băm QR/mã thủ công, không lưu bản rõ.\\
+\hline
+\end{tabular}}
+\end{table}
+
+\Needspace{22\baselineskip}
+\section{So sánh CSR và SSR bằng thực nghiệm}
+Hệ thống sử dụng CSR cho toàn bộ ứng dụng tương tác và triển khai một tuyến SSR (\code{GET /share/movies/:id}) đúng phạm vi trang chia sẻ phim nhằm cung cấp thẻ OpenGraph/canonical và hiển thị nhanh tiêu đề khi chia sẻ liên kết. Thực nghiệm đo bằng Chromium trên mạng giả lập \textit{Fast 3G} và giảm tốc \textit{4$\times$ CPU} (5 lần chạy mỗi tuyến, nguồn \codepath{docs/evidence/A-12/share-page/csr-ssr-local-throttled.json}).
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả đo trung bình 5 lần chạy giữa CSR (\code{/movies/:id}) và SSR (\code{/share/movies/:id})}
+\label{tab:csr-ssr}
+{\tblfont
+\begin{tabular}{|L{5.1cm}|R{2.9cm}|R{3.2cm}|L{4.4cm}|}
+\hline
+\rowcolor{cnTableHead}\tblhead{Chỉ số thực nghiệm} & \tblhead{CSR (\code{/movies/:id})} & \tblhead{SSR (\code{/share/movies/:id})} & \tblhead{Nhận xét}\\
+\hline
+TTFB (ms) & 154,4 & 155,4 & Tương đương (+1,0 ms)\\\hline
+Response End (ms) & 159,3 & 176,0 & SSR kết xuất HTML (+16,7 ms)\\\hline
+FCP (ms) & 1.854,4 & 412,0 & SSR nhanh hơn 4,5$\times$\\\hline
+LCP (ms) & 2.637,6 & 542,4 & SSR nhanh hơn 4,9$\times$\\\hline
+Title Visible (ms) & 2.386,1 & 380,3 & SSR nhanh hơn 6,3$\times$\\\hline
+Số lượng request & 15 & 2 & Giảm 86,7\% request\\\hline
+Dung lượng truyền (bytes) & 179.120 & 12.825 & Giảm 92,8\% bytes\\\hline
+HTML gốc chứa tiêu đề phim & \code{false} & \code{true} & Hỗ trợ crawler/SEO\\\hline
+\end{tabular}}
+\end{table}
+
+\textbf{Giới hạn của phép so sánh:} Hai tuyến không tương đương hoàn toàn về nội dung và chức năng. Tuyến CSR (\code{/movies/:id}) tải gói SPA, lịch chiếu và poster đầy đủ để tương tác đặt vé ngay trên trình duyệt, trong khi tuyến SSR (\code{/share/movies/:id}) trả HTML nhẹ chỉ gồm thông tin giới thiệu phim và metadata OpenGraph. Vì vậy, kết quả chỉ chứng minh lợi thế của SSR cho mục tiêu chia sẻ liên kết và SEO, không suy rộng rằng SSR luôn nhanh hơn CSR trên mọi trang tương tác.
