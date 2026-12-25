@@ -7,54 +7,59 @@
       ([xshift=15mm,yshift=-15mm]current page.north west)
       rectangle
       ([xshift=-15mm,yshift=15mm]current page.south east);
-    \draw[line width=0.5pt,color=cnMuted]
+    \draw[line width=0.5pt,color=cnBorder]
       ([xshift=17.5mm,yshift=-17.5mm]current page.north west)
       rectangle
       ([xshift=-17.5mm,yshift=17.5mm]current page.south east);
   \end{tikzpicture}
 
   \centering
-  \vspace*{6mm}
+  \vspace*{4mm}
   {\fontsize{13}{17}\selectfont\bfseries ĐẠI HỌC QUỐC GIA TP. HỒ CHÍ MINH\par}
   \vspace{2pt}
   {\fontsize{13.5}{18}\selectfont\bfseries TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN\par}
   \vspace{2pt}
-  {\fontsize{12}{16}\selectfont KHOA CÔNG NGHỆ THÔNG TIN\par}
-  \vspace{6mm}
-  \rule{5.5cm}{0.8pt}
+  {\fontsize{12}{16}\selectfont\bfseries KHOA CÔNG NGHỆ THÔNG TIN\par}
 
-  \vspace{16mm}
-  {\fontsize{13}{17}\selectfont\bfseries MÔN HỌC: PHÁT TRIỂN ỨNG DỤNG WEB\par}
-  \vspace{12mm}
-  {\fontsize{15}{20}\selectfont\bfseries\color{cnSlate} BÁO CÁO ĐỒ ÁN CUỐI KỲ\par}
   \vspace{7mm}
-  {\fontsize{30}{36}\selectfont\bfseries\color{cnNavy} CINENOVA\par}
+  \includegraphics[width=3.6cm]{S-06/report-crops/hcmus-logo.png}\par
+
+  \vspace{8mm}
+  {\fontsize{13}{17}\selectfont\bfseries MÔN HỌC: PHÁT TRIỂN ỨNG DỤNG WEB\par}
+  \vspace{7mm}
+  {\fontsize{15}{20}\selectfont\bfseries\color{cnSlate} BÁO CÁO ĐỒ ÁN CUỐI KỲ\par}
   \vspace{6mm}
-  {\fontsize{13.5}{19}\selectfont\color{cnSlate}
-    Hệ thống Đặt vé Xem phim Trực tuyến theo Kiến trúc Hướng dịch vụ (SOA)\\
-    với React SPA, Express.js, PostgreSQL và Docker Compose\par}
+  {\fontsize{28}{34}\selectfont\bfseries\color{cnNavy} CINENOVA\par}
+  \vspace{4mm}
+  {\fontsize{16}{21}\selectfont\bfseries\color{cnNavy} HỆ THỐNG ĐẶT VÉ XEM PHIM TRỰC TUYẾN\par}
+  \vspace{4mm}
+  {\fontsize{11.5}{16}\selectfont\color{cnSlate}
+    Kiến trúc Hướng dịch vụ (SOA) với React, Express.js, PostgreSQL và Docker Compose\par}
 
   \vfill
 
-  \begin{minipage}{0.90\textwidth}
-    \rule{\textwidth}{0.8pt}\vspace{6pt}
+  \begin{minipage}{0.88\textwidth}
+    \centering
     \renewcommand{\arraystretch}{1.35}
     \fontsize{11.5}{15}\selectfont
-    \begin{tabular}{@{}L{0.34\textwidth}L{0.63\textwidth}@{}}
-      \textbf{Nhóm thực hiện} & \textbf{Nhóm 02}\\[2pt]
-      \textbf{Thành viên thực hiện} &
-        \textbf{24127538} --- Phan Đan Thần (Role A)\\
-        & \textbf{19127484} --- Ngô Trung Nghĩa (Role B)\\
-        & \textbf{24127563} --- Trần Thị Ngọc Trâm (Role D)\\[3pt]
-      \textbf{Ghi nhận lịch sử} &
-        {\fontsize{10.5}{14}\selectfont\textit{21126050 --- Nguyễn Hoàng Anh (Role C, đóng góp giai đoạn đầu)}}\\
+    \begin{tabular}{|L{3.3cm}|L{2.8cm}|L{5.0cm}|C{1.9cm}|}
+      \hline
+      \rowcolor{cnTableHead}\multicolumn{4}{|c|}{\textbf{NHÓM THỰC HIỆN: NHÓM 02}}\\
+      \hline
+      \rowcolor{cnTableGroup}\textbf{Thành phần} & \textbf{MSSV} & \textbf{Họ và tên} & \textbf{Vai trò}\\
+      \hline
+      Sinh viên thực hiện & \textbf{24127538} & Phan Đan Thần & Role A\\
+      \hline
+      Sinh viên thực hiện & \textbf{19127484} & Ngô Trung Nghĩa & Role B\\
+      \hline
+      Sinh viên thực hiện & \textbf{24127563} & Trần Thị Ngọc Trâm & Role D\\
+      \hline
     \end{tabular}
-    \vspace{6pt}\rule{\textwidth}{0.8pt}
   \end{minipage}
 
-  \vspace{18mm}
+  \vspace{14mm}
   {\fontsize{11.5}{15}\selectfont TP. Hồ Chí Minh, tháng 12 năm 2026\par}
-  \vspace*{6mm}
+  \vspace*{5mm}
 \end{titlepage}
 \hypersetup{pageanchor=true}
 
@@ -67,30 +72,50 @@
 \listoftables
 \clearpage
 
-\chapter*{Danh mục Từ viết tắt}
-\addcontentsline{toc}{chapter}{Danh mục Từ viết tắt}
+\chapter*{Danh mục từ viết tắt}
+\addcontentsline{toc}{chapter}{Danh mục từ viết tắt}
 
-{\tblfont
-\begin{tabular}{@{}L{3.2cm}L{13.0cm}@{}}
-\toprule
+{\tblfont\renewcommand{\arraystretch}{1.18}%
+\begin{longtable}{|L{3.0cm}|L{13.4cm}|}
+\hline
 \rowcolor{cnTableHead}\tblhead{Từ viết tắt} & \tblhead{Ý nghĩa}\\
-\midrule
-API & Application Programming Interface (Giao diện lập trình ứng dụng)\\
-CORS / CSRF & Cross-Origin Resource Sharing / Cross-Site Request Forgery\\
-CSR / SSR & Client-Side Rendering / Server-Side Rendering\\
-DTO & Data Transfer Object (Đối tượng truyền dữ liệu)\\
-ERD & Entity Relationship Diagram (Sơ đồ thực thể liên kết)\\
-FK / PK / UQ & Foreign Key / Primary Key / Unique Constraint\\
-HMAC & Hash-based Message Authentication Code\\
-IDOR & Insecure Direct Object Reference\\
-JWT & JSON Web Token\\
-OTP & One-Time Password (Mật khẩu dùng một lần)\\
-RBAC & Role-Based Access Control (Kiểm soát truy cập theo vai trò)\\
-REST & Representational State Transfer\\
-RTL & React Testing Library\\
-SOA & Service-Oriented Architecture (Kiến trúc hướng dịch vụ)\\
-TTL & Time To Live (Thời gian sống của dữ liệu/khóa tạm)\\
-WCAG & Web Content Accessibility Guidelines\\
-\bottomrule
-\end{tabular}}
+\hline
+\endfirsthead
+\hline
+\rowcolor{cnTableHead}\tblhead{Từ viết tắt} & \tblhead{Ý nghĩa}\\
+\hline
+\endhead
+\hline
+\endfoot
+\hline
+\endlastfoot
+API & Application Programming Interface (Giao diện lập trình ứng dụng)\\\hline
+CDP & Chrome DevTools Protocol (Giao thức kiểm thử và đo đạc trình duyệt Chrome)\\\hline
+CI/CD & Continuous Integration / Continuous Delivery (Tích hợp và triển khai liên tục)\\\hline
+CORS & Cross-Origin Resource Sharing (Cơ chế chia sẻ tài nguyên khác nguồn)\\\hline
+CSRF & Cross-Site Request Forgery (Tấn công giả mạo yêu cầu liên trang)\\\hline
+CSR & Client-Side Rendering (Kết xuất giao diện phía trình duyệt)\\\hline
+DTO & Data Transfer Object (Đối tượng truyền dữ liệu)\\\hline
+E2E & End-to-End Testing (Kiểm thử tích hợp toàn luồng đầu cuối)\\\hline
+ERD & Entity Relationship Diagram (Sơ đồ thực thể liên kết)\\\hline
+FK & Foreign Key (Khóa ngoại tham chiếu toàn vẹn giữa các bảng)\\\hline
+HMAC & Hash-based Message Authentication Code (Mã xác thực thông điệp dựa trên hàm băm)\\\hline
+IDOR & Insecure Direct Object Reference (Lỗ hổng truy cập trực tiếp đối tượng không kiểm quyền)\\\hline
+JWT & JSON Web Token (Chuỗi mã hóa JSON phục vụ xác thực phiên)\\\hline
+MVC & Model -- View -- Controller (Mô hình tổ chức phân lớp ứng dụng)\\\hline
+OTP & One-Time Password (Mật khẩu dùng một lần có giới hạn thời gian)\\\hline
+PK & Primary Key (Khóa chính định danh duy nhất bản ghi trong bảng)\\\hline
+RBAC & Role-Based Access Control (Kiểm soát truy cập theo vai trò)\\\hline
+REST & Representational State Transfer (Kiểu kiến trúc dịch vụ web theo tài nguyên HTTP)\\\hline
+RTL & React Testing Library (Thư viện kiểm thử giao diện thành phần React)\\\hline
+SOA & Service-Oriented Architecture (Kiến trúc hướng dịch vụ)\\\hline
+SPA & Single-Page Application (Ứng dụng web trang đơn)\\\hline
+SQLi & SQL Injection (Tấn công chèn mã truy vấn SQL)\\\hline
+SSR & Server-Side Rendering (Kết xuất HTML phía máy chủ)\\\hline
+TTL & Time To Live (Thời gian sống tối đa của dữ liệu, phiên hoặc khóa tạm)\\\hline
+UML & Unified Modeling Language (Ngôn ngữ mô hình hóa thống nhất)\\\hline
+UQ & Unique Constraint (Ràng buộc giá trị duy nhất trong cơ sở dữ liệu)\\\hline
+WCAG & Web Content Accessibility Guidelines (Hướng dẫn khả năng tiếp cận nội dung web)\\\hline
+XSS & Cross-Site Scripting (Tấn công chèn mã kịch bản phía trình duyệt)\\
+\end{longtable}}
 \clearpage

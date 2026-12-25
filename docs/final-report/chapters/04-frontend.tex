@@ -1,7 +1,7 @@
 \chapter{Thiết kế Kiến trúc Frontend}
 
 \section{Tổng quan kiến trúc frontend}
-Frontend của CineNova được xây dựng bằng React 19, Vite, React Router (Data Router), TanStack Query v5, Tailwind CSS 4, shadcn/ui, React Hook Form + Zod (dùng chung schema tại \codepath{shared/validation/}) và Recharts. Mã nguồn tổ chức theo 11 feature module (\code{account}, \code{admin}, \code{auth}, \code{booking}, \code{checkin}, \code{cinema}, \code{home}, \code{movies}, \code{payment}, \code{showcase}, \code{tickets}), áp dụng \textit{route-based lazy loading} nhằm kiểm soát dung lượng JavaScript tải ban đầu.
+Frontend của CineNova được xây dựng bằng React 19~\cite{react19}, Vite, React Router Data Mode~\cite{reactrouter}, TanStack Query v5~\cite{tanstack}, Tailwind CSS 4, shadcn/ui, React Hook Form kết hợp Zod (dùng chung schema tại \codepath{shared/validation/}) và Recharts. Mã nguồn tổ chức theo 11 feature module (\code{account}, \code{admin}, \code{auth}, \code{booking}, \code{checkin}, \code{cinema}, \code{home}, \code{movies}, \code{payment}, \code{showcase}, \code{tickets}), áp dụng \textit{route-based lazy loading} nhằm kiểm soát dung lượng JavaScript tải ban đầu.
 
 \section{Cấu trúc module và sơ đồ component}
 Hình~\ref{fig:fe-components} minh họa cây phân cấp component từ tầng provider và định tuyến tới hai khung layout chính (\code{PublicLayout}, \code{DashboardLayout}) và các màn hình nghiệp vụ.
@@ -13,11 +13,13 @@ Hình~\ref{fig:fe-components} minh họa cây phân cấp component từ tầng 
   nd/.style={rectangle,rounded corners=3pt,draw=cnNavy,fill=cnTint,minimum width=3.1cm,minimum height=0.95cm,align=center,font=\fontsize{9}{11}\selectfont,line width=0.75pt,inner sep=4pt},
   arr/.style={-{Stealth[length=4.5pt]},color=cnSlate,line width=0.75pt}
 ]
-  \node[nd,fill=white,minimum width=5.6cm] (app) at (8.3,7.6) {\textbf{AppProviders}\\(QueryClientProvider + AuthProvider)};
-  \node[nd,minimum width=5.6cm] (router) at (8.3,6.1) {\textbf{createAppRouter}\\(Data Router + lazy-loaded routes)};
+  \draw[diagframe] (-0.1,0.0) rectangle (16.55,8.35);
 
-  \node[nd,minimum width=3.6cm] (pub) at (4.2,4.5) {\textbf{PublicLayout}\\(Khách \& Thành viên)};
-  \node[nd,minimum width=3.9cm] (dash) at (12.4,4.5) {\textbf{DashboardLayout}\\(ProtectedRoute theo role)};
+  \node[nd,fill=white,minimum width=5.6cm] (app) at (8.25,7.6) {\textbf{AppProviders}\\(QueryClientProvider + AuthProvider)};
+  \node[nd,minimum width=5.6cm] (router) at (8.25,6.1) {\textbf{createAppRouter}\\(React Router Data Mode + lazy routes)};
+
+  \node[nd,minimum width=3.6cm] (pub) at (4.15,4.5) {\textbf{PublicLayout}\\(Khách \& Thành viên)};
+  \node[nd,minimum width=3.9cm] (dash) at (12.35,4.5) {\textbf{DashboardLayout}\\(ProtectedRoute theo role)};
 
   \node[nd,minimum width=3.3cm] (home) at (1.9,2.5) {HomePage /\\MovieListPage /\\CinemaListPage};
   \node[nd,minimum width=3.5cm] (bseat) at (6.0,2.5) {ShowtimeSeatMapPage\\(\code{SeatMap} + Legend)\\$\rightarrow$ BookingFlowPage};
@@ -25,8 +27,8 @@ Hình~\ref{fig:fe-components} minh họa cây phân cấp component từ tầng 
   \node[nd,minimum width=3.5cm] (adm) at (10.5,2.5) {Admin*Pages\\(Cinemas, Rooms,\\Movies, Showtimes, Reports)};
   \node[nd,minimum width=3.1cm] (chk) at (14.6,2.5) {CheckinPage\\(Staff / Manager)};
 
-  \node[nd,minimum width=4.6cm] (tkt) at (4.2,0.7) {AccountBookingsPage /\\TicketLookupPage / TicketDetailPage};
-  \node[nd,fill=white,minimum width=5.4cm] (com) at (12.4,0.7) {Shared UI Components\\(\code{LoadingState}, \code{ErrorState}, \code{EmptyState}, Dialog)};
+  \node[nd,minimum width=4.6cm] (tkt) at (4.15,0.7) {AccountBookingsPage /\\TicketLookupPage / TicketDetailPage};
+  \node[nd,fill=white,minimum width=5.4cm] (com) at (12.35,0.7) {Shared UI Components\\(\code{LoadingState}, \code{ErrorState}, \code{EmptyState}, Dialog)};
 
   \draw[arr] (app.south) -- (router.north);
   \draw[arr] (router.south) -- ++(0,-0.28) -| (pub.north);
@@ -46,28 +48,27 @@ Hình~\ref{fig:fe-components} minh họa cây phân cấp component từ tầng 
 \end{figure}
 
 \section{Cây định tuyến (Route Tree)}
-Để tăng độ rõ ràng, cấu hình \code{createAppRoutes()} tại \codepath{frontend/src/app/router.jsx} được trình bày thành hai bảng tách biệt: nhóm tuyến công khai và khách hàng (Bảng~\ref{tab:route-public}) và nhóm tuyến quản trị, vận hành (Bảng~\ref{tab:route-admin}).
+Để tăng độ rõ ràng, cấu hình \code{createAppRoutes()} tại \codepath{frontend/src/app/router.jsx} theo React Router Data Mode~\cite{reactrouter} được trình bày thành hai bảng tách biệt: nhóm tuyến công khai và khách hàng (Bảng~\ref{tab:route-public}) và nhóm tuyến quản trị, vận hành (Bảng~\ref{tab:route-admin}).
 
 \begin{table}[htbp]
 \centering
 \caption{Cây định tuyến Công khai và Khách hàng (\code{PublicLayout})}
 \label{tab:route-public}
 {\tblfont
-\begin{tabular}{@{}L{6.2cm}L{3.2cm}L{6.4cm}@{}}
-\toprule
+\begin{tabular}{|L{6.1cm}|L{3.1cm}|L{6.4cm}|}
+\hline
 \rowcolor{cnTableHead}\tblhead{Đường dẫn đầy đủ} & \tblhead{Quyền / Guard} & \tblhead{Chức năng chính}\\
-\midrule
-\code{/}, \code{/movies}, \code{/movies/:id} & Công khai & Trang chủ, danh mục phim và chi tiết phim.\\
-\code{/cinemas} & Công khai (loader) & Danh sách cụm rạp có preload TanStack Query.\\
-\code{/booking/showtimes/:showtimeId/seats} & Công khai & Sơ đồ ghế theo suất chiếu và ước tính giá.\\
-\code{/login}, \code{/register}, \code{/verify-email} & \code{previewGuard} & Đăng nhập, đăng ký và xác thực email OTP.\\
-\code{/forgot-password}, \code{/reset-password} & \code{previewGuard} & Khôi phục và đặt lại mật khẩu qua token.\\
-\code{/profile} & \code{ProtectedRoute} & Hồ sơ tài khoản người dùng đã đăng nhập.\\
-\code{/account/bookings} & role: \code{customer} & Lịch sử đặt vé của khách hàng.\\
-\code{/account/bookings/:referenceCode} & role: \code{customer} & Chi tiết đơn, hủy vé/hoàn tiền và xem vé QR.\\
-\code{/booking/checkout} & \code{previewGuard} & Xác nhận combo, giữ ghế, thanh toán giả lập.\\
-\code{/tickets}, \code{/tickets/detail} & \code{previewGuard} & Tra cứu vé Guest qua OTP và hiển thị vé QR.\\
-\bottomrule
+\hline
+\code{/}, \code{/movies}, \code{/movies/:id} & Công khai & Trang chủ, danh mục phim và chi tiết phim.\\\hline
+\code{/cinemas} & Công khai (loader) & Danh sách cụm rạp có tải trước bằng TanStack Query.\\\hline
+\code{/booking/showtimes/:showtimeId/seats} & Công khai & Sơ đồ ghế theo suất chiếu và ước tính giá.\\\hline
+\code{/login}, \code{/register}, \code{/verify-email} & \code{previewGuard} & Đăng nhập, đăng ký và xác thực email OTP.\\\hline
+\code{/forgot-password}, \code{/reset-password} & \code{previewGuard} & Khôi phục và đặt lại mật khẩu qua token.\\\hline
+\code{/profile} & \code{ProtectedRoute} & Hồ sơ tài khoản người dùng đã đăng nhập.\\\hline
+\code{/account/bookings} & role: \code{customer} & Lịch sử đặt vé của khách hàng.\\\hline
+\code{/account/bookings/:referenceCode} & role: \code{customer} & Chi tiết đơn, hủy vé/hoàn tiền và xem vé QR.\\\hline
+\code{/booking/checkout} & \code{previewGuard} & Xác nhận combo, giữ ghế, thanh toán giả lập.\\\hline
+\code{/tickets}, \code{/tickets/detail} & \code{previewGuard} & Tra cứu vé Guest qua OTP và hiển thị vé QR.\\\hline
 \end{tabular}}
 \end{table}
 
@@ -76,46 +77,44 @@ Hình~\ref{fig:fe-components} minh họa cây phân cấp component từ tầng 
 \caption{Cây định tuyến Quản trị và Vận hành (\code{DashboardLayout}, tiền tố \code{/admin})}
 \label{tab:route-admin}
 {\tblfont
-\begin{tabular}{@{}L{6.2cm}L{3.2cm}L{6.4cm}@{}}
-\toprule
+\begin{tabular}{|L{6.1cm}|L{3.1cm}|L{6.4cm}|}
+\hline
 \rowcolor{cnTableHead}\tblhead{Đường dẫn đầy đủ} & \tblhead{Quyền / Guard} & \tblhead{Chức năng chính}\\
-\midrule
-\code{/admin} (index) & \code{admin}, \code{manager}, \code{staff} & Tổng quan vận hành theo vai trò.\\
-\code{/admin/cinemas}, \code{/admin/rooms} & role: \code{admin} & Quản lý cụm rạp, phòng chiếu và sơ đồ ghế.\\
-\code{/admin/users} & role: \code{admin} & Quản lý tài khoản và phân công cụm rạp.\\
-\code{/admin/movies}, \code{/admin/combos} & role: \code{admin} & Quản lý danh mục phim và combo bắp nước.\\
-\code{/admin/showtimes}, \code{/admin/prices} & \code{admin}, \code{manager} & Quản lý lịch chiếu và bảng giá theo loại ghế.\\
-\code{/admin/bookings}, \code{/admin/reports} & \code{admin}, \code{manager} & Theo dõi đơn đặt vé và báo cáo doanh thu/lấp đầy.\\
-\code{/admin/checkin} & \code{manager}, \code{staff} & Soát vé QR/mã thủ công trong cụm rạp phân công.\\
-\code{/admin/payments}, \code{/admin/system} & role: \code{admin} & Chuyển hướng về \code{/admin/bookings} và \code{/admin}.\\
-\bottomrule
+\hline
+\code{/admin} (index) & \code{admin}, \code{manager}, \code{staff} & Tổng quan vận hành theo vai trò.\\\hline
+\code{/admin/cinemas}, \code{/admin/rooms} & role: \code{admin} & Quản lý cụm rạp, phòng chiếu và sơ đồ ghế.\\\hline
+\code{/admin/users} & role: \code{admin} & Quản lý tài khoản và phân công cụm rạp.\\\hline
+\code{/admin/movies}, \code{/admin/combos} & role: \code{admin} & Quản lý danh mục phim và combo bắp nước.\\\hline
+\code{/admin/showtimes}, \code{/admin/prices} & \code{admin}, \code{manager} & Quản lý lịch chiếu và bảng giá theo loại ghế.\\\hline
+\code{/admin/bookings}, \code{/admin/reports} & \code{admin}, \code{manager} & Theo dõi đơn đặt vé và báo cáo doanh thu/lấp đầy.\\\hline
+\code{/admin/checkin} & \code{manager}, \code{staff} & Soát vé QR/mã thủ công trong cụm rạp phân công.\\\hline
+\code{/admin/payments}, \code{/admin/system} & role: \code{admin} & Chuyển hướng về \code{/admin/bookings} và \code{/admin}.\\\hline
 \end{tabular}}
 \end{table}
 
 \textit{Ghi chú:} Các tuyến \code{/booking/demo} và \code{/ui-showcase} chỉ bật trong \code{MODE === 'test'}, tự động chuyển hướng ở bản production. Trên Cloud Preview chỉ đọc, \code{previewGuard} khóa các tuyến ghi dữ liệu và xác thực.
 
 \section{Quản lý trạng thái (State Management)}
-Ứng dụng phân tách bốn loại trạng thái nhằm tránh trộn lẫn \textit{Server State} với \textit{Client State} (Bảng~\ref{tab:state-mgmt}).
+Ứng dụng phân tách rõ bốn nhóm trạng thái nhằm tránh trộn lẫn trạng thái máy chủ (\textit{Server State}) với trạng thái phía trình duyệt (\textit{Client State}) như tổng hợp trong Bảng~\ref{tab:state-mgmt}.
 
 \begin{table}[htbp]
 \centering
 \caption{Phân loại và cơ chế quản lý trạng thái phía frontend}
 \label{tab:state-mgmt}
 {\tblfont
-\begin{tabular}{@{}L{3.3cm}L{3.6cm}L{8.9cm}@{}}
-\toprule
-\rowcolor{cnTableHead}\tblhead{Loại State} & \tblhead{Công cụ} & \tblhead{Phạm vi và lý do lựa chọn}\\
-\midrule
-Local State & \code{useState} & Trạng thái đóng/mở dialog, input tạm và điều khiển giao diện nội bộ của từng component.\\[4pt]
-Context / Reducer & \code{AuthProvider}, \code{useReducer} & Phiên đăng nhập (access token trong bộ nhớ, khôi phục qua cookie \code{HttpOnly}) và state machine đặt vé nhiều bước (\code{booking-flow.reducer.js}).\\[4pt]
-Server State & TanStack Query v5 & Dữ liệu bất đồng bộ từ API (phim, rạp, suất chiếu, sơ đồ ghế, báo cáo); tự động caching, đồng bộ loading/error và invalidate sau mutation.\\[4pt]
-URL State & \code{useSearchParams} & Từ khóa tìm kiếm, cụm rạp, ngày chiếu, định dạng (2D/3D/IMAX) và số trang; bảo đảm tải lại hoặc chia sẻ URL vẫn giữ nguyên bộ lọc.\\
-\bottomrule
+\begin{tabular}{|L{3.2cm}|L{3.5cm}|L{8.9cm}|}
+\hline
+\rowcolor{cnTableHead}\tblhead{Loại trạng thái} & \tblhead{Công cụ} & \tblhead{Phạm vi và lý do lựa chọn}\\
+\hline
+Local State (Client) & \code{useState} & Trạng thái đóng/mở hộp thoại, dữ liệu nhập tạm và điều khiển giao diện nội bộ của từng component.\\\hline
+Context / Reducer (Client) & \code{AuthProvider}, \code{useReducer} & Phiên đăng nhập (access token trong bộ nhớ, khôi phục qua cookie \code{HttpOnly}) và máy trạng thái đặt vé nhiều bước (\code{booking-flow.reducer.js}).\\\hline
+Server State & TanStack Query v5~\cite{tanstack} & Dữ liệu bất đồng bộ từ API (phim, rạp, suất chiếu, sơ đồ ghế, báo cáo); tự động lưu đệm (caching), đồng bộ loading/error và làm mới sau mutation.\\\hline
+URL State & \code{useSearchParams} & Từ khóa tìm kiếm, cụm rạp, ngày chiếu, định dạng (2D/3D/IMAX) và số trang; bảo đảm tải lại hoặc chia sẻ URL vẫn giữ nguyên bộ lọc.\\\hline
 \end{tabular}}
 \end{table}
 
 \section{Luồng dữ liệu Flux}
-Quy trình đặt vé trong \code{BookingFlowPage} sử dụng \code{booking-flow.reducer.js} theo luồng dữ liệu một chiều (Hình~\ref{fig:flux}). Mọi thao tác chọn ghế, điều chỉnh combo hay nhận kết quả tạo đơn/thanh toán đều phát action có kiểu xác định qua \code{dispatch()}. Reducer thuần túy cập nhật state chuyển bước (\code{SeatStep} $\rightarrow$ \code{CheckoutStep} $\rightarrow$ \code{PaymentStep} $\rightarrow$ \code{ResultStep}), đồng hồ giữ ghế 10 phút và các trạng thái lỗi/thành công.
+Quy trình đặt vé trong \code{BookingFlowPage} sử dụng \code{booking-flow.reducer.js} kết hợp \code{useReducer} và Context theo luồng dữ liệu một chiều Flux (Hình~\ref{fig:flux}). Mọi thao tác chọn ghế, điều chỉnh combo hay nhận kết quả tạo đơn và thanh toán đều phát hành động (action) có kiểu xác định qua \code{dispatch()}. Reducer thuần túy cập nhật trạng thái chuyển bước (\code{SeatStep} $\rightarrow$ \code{CheckoutStep} $\rightarrow$ \code{PaymentStep} $\rightarrow$ \code{ResultStep}), đồng hồ giữ ghế 10 phút và các trạng thái lỗi hoặc thành công.
 
 \begin{figure}[htbp]
 \centering
@@ -124,6 +123,8 @@ Quy trình đặt vé trong \code{BookingFlowPage} sử dụng \code{booking-flo
   bx/.style={rectangle,rounded corners=3pt,draw=cnNavy,fill=cnTint,minimum width=3.3cm,minimum height=1.25cm,align=center,font=\fontsize{9}{11.5}\selectfont,line width=0.8pt,inner sep=4pt},
   arr/.style={-{Stealth[length=5pt]},color=cnNavy,line width=0.85pt}
 ]
+  \draw[diagframe] (-0.1,0.0) rectangle (16.3,2.9);
+
   \node[bx,fill=white] (act) at (1.8,2.0) {\textbf{UI Action}\\Chọn ghế / combo\\Nhấn thanh toán};
   \node[bx] (disp) at (6.0,2.0) {\textbf{dispatch(action)}\\Typed Action\\(vd. \code{SELECT\_SEATS})};
   \node[bx] (red) at (10.2,2.0) {\textbf{Reducer}\\(\code{booking-flow.reducer})\\Cập nhật thuần túy};
@@ -132,11 +133,11 @@ Quy trình đặt vé trong \code{BookingFlowPage} sử dụng \code{booking-flo
   \draw[arr] (act.east) -- (disp.west);
   \draw[arr] (disp.east) -- (red.west);
   \draw[arr] (red.east) -- (st.west);
-  \draw[arr] (st.south) -- ++(0,-0.85) -| node[pos=0.25,below,font=\fontsize{8.8}{10.5}\selectfont,color=cnSlate]{Render lại \& nhận thao tác tiếp theo (đồng bộ API tại mutation/effect)} (act.south);
+  \draw[arr] (st.south) -- ++(0,-0.8) -| node[pos=0.25,below,font=\fontsize{8.8}{10.5}\selectfont,color=cnSlate]{Render lại \& nhận thao tác tiếp theo (đồng bộ API tại mutation/effect)} (act.south);
 \end{tikzpicture}
 \caption{Luồng dữ liệu một chiều (Flux) trong quy trình đặt vé \code{BookingFlowPage}}
 \label{fig:flux}
 \end{figure}
 
 \section{Tích hợp frontend và backend}
-Định dạng tiền tệ dùng \code{Intl.NumberFormat('vi-VN')} (số nguyên VND), thời gian hiển thị theo múi giờ \code{Asia/Ho\_Chi\_Minh} (UTC+7). Toàn bộ yêu cầu API đi qua lớp \code{*.api.js} tập trung có gắn \code{Authorization: Bearer <token>} và \code{credentials: 'include'} cho cookie refresh; các truy vấn dùng khóa chuẩn TanStack Query để tránh gọi lặp và tự làm mới sơ đồ ghế sau mỗi thay đổi.
+Định dạng tiền tệ dùng \code{Intl.NumberFormat('vi-VN')}~\cite{mdn} (số nguyên VND), thời gian hiển thị theo múi giờ \code{Asia/Ho\_Chi\_Minh} (UTC+7). Toàn bộ yêu cầu API đi qua lớp \code{*.api.js} tập trung có gắn \code{Authorization: Bearer <token>} và \code{credentials: 'include'} cho cookie làm mới phiên; các truy vấn dùng khóa chuẩn TanStack Query để tránh gọi lặp và tự làm mới sơ đồ ghế sau mỗi thay đổi. Tuyến SSR (\code{GET /share/movies/:id}) được triển khai đúng phạm vi trang chia sẻ phim để phục vụ thẻ OpenGraph và liên kết xem trước.

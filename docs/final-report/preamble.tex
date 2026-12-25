@@ -12,15 +12,15 @@
   \setsansfont{TeX Gyre Heros}[Scale=0.92]%
 }
 \IfFontExistsTF{Consolas}{%
-  \setmonofont{Consolas}[Scale=0.88]%
+  \setmonofont{Consolas}[Scale=0.86]%
 }{%
-  \setmonofont{Latin Modern Mono}[Scale=0.90]%
+  \setmonofont{Latin Modern Mono}[Scale=0.88]%
 }
 
 \usepackage[vietnamese]{babel}
 \usepackage{microtype}
 \usepackage{setspace}
-\setstretch{1.22}
+\setstretch{1.20}
 \setlength{\parskip}{5pt}
 \setlength{\parindent}{0pt}
 
@@ -53,8 +53,10 @@
 \definecolor{cnSlate}{HTML}{334155}
 \definecolor{cnMuted}{HTML}{475569}
 \definecolor{cnLine}{HTML}{CBD5E1}
+\definecolor{cnBorder}{HTML}{94A3B8}
 \definecolor{cnTint}{HTML}{F8FAFC}
-\definecolor{cnTableHead}{HTML}{F1F5F9}
+\definecolor{cnTableHead}{HTML}{EFF3F8}
+\definecolor{cnTableGroup}{HTML}{F8FAFC}
 \definecolor{cnAccent}{HTML}{881337}
 \definecolor{cnTeal}{HTML}{0F766E}
 \definecolor{cnBlue}{HTML}{1D4ED8}
@@ -64,23 +66,31 @@
 \titleformat{\chapter}[hang]
   {\normalfont\fontsize{16}{20}\selectfont\bfseries\color{cnNavy}}
   {Chương \thechapter.\quad}{0pt}{}[\vspace{3pt}{\color{cnLine}\titlerule[0.8pt]}]
-\titlespacing*{\chapter}{0pt}{-10pt}{14pt}
+\titlespacing*{\chapter}{0pt}{-10pt}{13pt}
 
 \titleformat{\section}
   {\normalfont\fontsize{13.5}{17}\selectfont\bfseries\color{cnNavy}}
   {\thesection.\quad}{0pt}{}
-\titlespacing*{\section}{0pt}{12pt}{5pt}
+\titlespacing*{\section}{0pt}{11pt}{5pt}
 
 \titleformat{\subsection}
   {\normalfont\fontsize{12}{15.5}\selectfont\bfseries\color{cnSlate}}
   {\thesubsection.\quad}{0pt}{}
-\titlespacing*{\subsection}{0pt}{9pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{4pt}
+
+% Consistent Vietnamese frontmatter names
+\addto\captionsvietnamese{%
+  \renewcommand{\contentsname}{Mục lục}%
+  \renewcommand{\listfigurename}{Danh mục hình vẽ}%
+  \renewcommand{\listtablename}{Danh mục bảng}%
+  \renewcommand{\bibname}{Tài liệu tham khảo}%
+}
 
 % Consistent academic header & footer
 \usepackage{fancyhdr}
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\fontsize{9.5}{12}\selectfont\color{cnMuted}CineNova --- Báo cáo Đồ án Cuối kỳ}
+\fancyhead[L]{\fontsize{9.5}{12}\selectfont\color{cnMuted}CineNova: Báo cáo Đồ án Cuối kỳ}
 \fancyhead[R]{\fontsize{9.5}{12}\selectfont\color{cnMuted}Nhóm 02 $\cdot$ Phát triển Ứng dụng Web}
 \fancyfoot[L]{\fontsize{9.5}{12}\selectfont\color{cnMuted}Hệ thống Đặt vé Xem phim Trực tuyến}
 \fancyfoot[R]{\fontsize{9.5}{12}\selectfont\color{cnSlate}\thepage}
@@ -99,10 +109,15 @@
 
 \usepackage{listings}
 \lstdefinestyle{cnCode}{
-  basicstyle=\ttfamily\fontsize{9.5}{12}\selectfont,
+  basicstyle=\ttfamily\fontsize{9}{11.2}\selectfont\color{cnNavy},
+  keywordstyle=\bfseries\color{cnBlue},
+  stringstyle=\color{cnTeal},
+  commentstyle=\itshape\color{cnMuted},
   backgroundcolor=\color{cnTint},
   frame=single,
-  rulecolor=\color{cnLine},
+  framerule=0.5pt,
+  framesep=5pt,
+  rulecolor=\color{cnBorder},
   breaklines=true,
   breakatwhitespace=false,
   columns=fullflexible,
@@ -118,33 +133,51 @@
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,calc,backgrounds}
 
+% Compact 2-page Table of Contents (Chapter + Section depth)
+\setcounter{tocdepth}{1}
 \usepackage{tocloft}
 \renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
 \setlength{\cftbeforechapskip}{1.5pt}
-\setlength{\cftbeforesecskip}{0.5pt}
+\setlength{\cftbeforesecskip}{0.2pt}
+\setlength{\cftbeforefigskip}{1.2pt}
+\setlength{\cftbeforetabskip}{1.2pt}
 
 \usepackage{xurl}
 \usepackage[colorlinks=true,linkcolor=cnNavy,urlcolor=cnBlue,citecolor=cnTeal,bookmarks=true,bookmarksnumbered=true,breaklinks=true]{hyperref}
 \hypersetup{
-  pdftitle={CineNova - Báo cáo Đồ án Cuối kỳ (Nhóm 02)},
+  pdftitle={CineNova - Hệ thống Đặt vé Xem phim Trực tuyến (Báo cáo Đồ án Cuối kỳ - Nhóm 02)},
   pdfauthor={Phan Đan Thần, Ngô Trung Nghĩa, Trần Thị Ngọc Trâm},
-  pdfsubject={Phát triển Ứng dụng Web - HCMUS}
+  pdfsubject={Đồ án cuối kỳ môn Phát triển Ứng dụng Web - Trường Đại học Khoa học Tự nhiên, ĐHQG-HCM}
 }
 
-% Helpers for clean wrapping, readable tables & consistent formatting
+% Helpers for clean wrapping, full-grid framed tables & framed screenshots
 \newcommand{\code}[1]{\texttt{#1}}
 \newcommand{\codepath}[1]{{\ttfamily\nolinkurl{#1}}}
 \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
 \newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
 
-% Unified academic table defaults (10pt table font, clear row padding)
+% Unified full-grid academic table defaults (10pt table font, thin crisp borders, padded cells)
 \newcommand{\tblfont}{\fontsize{10}{13}\selectfont}
 \newcommand{\tblhead}[1]{\textbf{#1}}
-\renewcommand{\arraystretch}{1.26}
+\renewcommand{\arraystretch}{1.28}
+\setlength{\extrarowheight}{1.5pt}
 \setlength{\tabcolsep}{5pt}
+\setlength{\arrayrulewidth}{0.45pt}
+\arrayrulecolor{cnBorder}
 \setlength{\LTpre}{6pt}
 \setlength{\LTpost}{8pt}
+
+% Framed screenshot wrapper (thin border separating white UI from white A4 page)
+\newcommand{\uiframe}[1]{%
+  {\setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.5pt}%
+   \fcolorbox{cnBorder}{white}{#1}}%
+}
+
+% Subtle outer frame for TikZ diagrams
+\tikzset{
+  diagframe/.style={rounded corners=4pt,draw=cnLine,line width=0.6pt}
+}
 
 % Better line-breaking without stretched word spacing
 \tolerance=1600
@@ -152,5 +185,4 @@
 \hyphenpenalty=100
 \exhyphenpenalty=50
 
-% Keep chapter breaks natural without forcing half-empty pages
 \newcommand{\keepwithnext}{\Needspace{5\baselineskip}}
