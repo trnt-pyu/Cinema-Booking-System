@@ -11,23 +11,23 @@
 | :---: | --- | --- | :---: |
 | 1 | **Project Contribution Report** (Google Sheets) | `https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit` | `IN REVIEW (xác minh quyền & sign-off)` |
 | 2 | **YouTube Playlist** (tập hợp video trình bày cá nhân của từng thành viên, **có khung webcam thấy rõ khuôn mặt**, 1080p) | `[CHỜ DÁN URL PLAYLIST YOUTUBE]` | `PENDING` |
-| 3 | **Báo cáo PDF theo yêu cầu đồ án** | Liên kết tệp PDF cuối cùng: `docs/final-report/CineNova-Final-Report.pdf` (`58` trang, `3.78 MB`, SHA-256: `f57d19760c4c480d22b7e1488be708c8ea1c6a7c5b6c54cbaa7755be8160a9c9`) | `IN REVIEW (PR #189)` |
+| 3 | **Báo cáo PDF theo yêu cầu đồ án** | Liên kết tệp PDF cuối cùng: `docs/final-report/CineNova-Final-Report.pdf` (`58` trang, `3.78 MB`, SHA-256: `798a9952b7fbb0b8b4796b1beafdafe6d598bc86aefab500922e7e8ef620939b`) | `IN REVIEW (PR #189)` |
 | 4 | **Tự đánh giá theo 5 tiêu chí đầu tiên trong mục "Tiêu chí đánh giá"** | Xem bảng Mục 2 bên dưới (trình bày tại Mục 10.4 / Bảng 10.1 của PDF) | `REVIEW (chờ nhóm chốt %)` |
 | 5 | **Nộp bài qua Google Form** | https://forms.gle/tvPxjVSTpphZaPck6 | `PENDING (sau khi đủ 1, 2, 3, 4)` |
 
 *(Lưu ý: Hạng mục 3 chỉ yêu cầu liên kết tệp báo cáo PDF cuối cùng; mã nguồn báo cáo không phải sản phẩm nộp bắt buộc.)*
 
-## 2. Giá trị tự đánh giá đề xuất (5 tiêu chí đầu tiên — tổng trọng số 85%)
+## 2. Giá trị tự đánh giá theo thang bước 10% của Google Form (5 tiêu chí đầu tiên — tổng trọng số 85%)
 
-> *Tổng trọng số 5 tiêu chí đầu = `85%`. Điểm quy đổi theo mức đề xuất = **`81.00 / 85`**. Nhóm cần đối chiếu và thống nhất lần cuối trước khi nhập lên Google Form.*
+> *Google Form nộp bài của giảng viên chỉ cho phép chọn theo **bước 10%** (không có 95%). Tổng trọng số 5 tiêu chí đầu = `85%`, điểm quy đổi thống nhất = **`81,50 / 85`**, trùng khớp hoàn toàn với Mục 10.4 / Bảng 10.1 của PDF.*
 
-| # | Tiêu chí (mục Tiêu chí đánh giá) | Tỷ trọng | Mức đề xuất | Quy đổi | Căn cứ chính & giới hạn thực tế |
+| # | Tiêu chí (mục Tiêu chí đánh giá) | Tỷ trọng | Mức tự đánh giá | Quy đổi | Căn cứ chính & giới hạn thực tế |
 | :---: | --- | :---: | :---: | :---: | --- |
-| 1 | **Chức năng** | `40%` | **`95%`** | `38.00` | 5/5 luồng nghiệp vụ đầy đủ trên Docker Compose (`D-10` 16/16 PASS tại `8d57521`), 5 vai trò, giữ ghế nguyên tử 10p, ghế đôi, Payment Simulator, vé QR/Mailpit, tra cứu OTP, check-in, hủy vé/hoàn tiền, B-12 catalog. *Giới hạn:* Cloud Preview chạy chỉ đọc; 5/5 luồng E2E chưa tự động xác minh mọi chi tiết phụ. |
-| 2 | **Kiến trúc API, tài liệu** | `15%` | **`95%`** | `14.25` | 3 service Express SOA, MVC theo 12 module, `77` REST ops + `1` SSR route, OpenAPI 3.1 sinh từ Zod (`43` schema, `40` body bindings, `0` route drift), Swagger UI, Redocly lint, README đủ cho 3 service và 12 module. *Giới hạn:* đối soát response DTO mới mang tính đại diện ở các endpoint chính. |
-| 3 | **Kiến trúc front-end** | `10%` | **`100%`** | `10.00` | React 19, Vite, Router Data Mode, TanStack Query v5, component tái sử dụng, Context/hooks/`useReducer` (Flux booking), React Hook Form + Zod, Tailwind/shadcn, lazy routes (`137.58 KB` gzip `<= 250 KB`), SSR đúng phạm vi trang chia sẻ `/share/movies/:id` (FCP `412 ms` vs `1,854.4 ms`). |
-| 4 | **Bảo mật, kiểm thử** | `15%` | **`95%`** | `14.25` | JWT 15p + HttpOnly refresh rotation/reuse detection, `bcrypt` + HMAC-SHA384 + pepper (tương thích `scrypt`), RBAC/IDOR theo rạp, CSRF Origin, rate limit + payload 413, **HMAC raw-body (window 300s)** và **Ed25519 (TTL 60s)**, 3 role DB cô lập; 12/12 module `>= 8` pure unit case, `1,310` Vitest (B-11; S-08/S-07 ghi mốc mới hơn), `services/api` coverage `75.40/64.55/84.11/76.46%`, D-10 `16/16` E2E. *Giới hạn:* cần đối soát đầy đủ nhánh thành công/lỗi từng endpoint ở mốc nghiệm thu cuối. |
-| 5 | **Giao diện, responsive** | `5%` | **`90%`** | `4.50` | Mobile-first `360/768/1280px` (`60/60` CDP tại B-11, `93/93` checks tại S-08, `0` tràn ngang), admin tối ưu từ tablet (`>=768px`) đúng yêu cầu, Lighthouse Desktop trang chủ `100/100/100/92`, `2,328` phép kiểm tương phản văn bản DOM đạt min `4.53:1`. *Giới hạn:* kiểm tra thủ công về label/lỗi form, `alt`, keyboard navigation và `focus-visible` sau các đợt sửa cuối chưa xác nhận đủ mọi màn hình. |
+| 1 | **Chức năng** | `40%` | **`100%`** | `40,00` | 5/5 luồng nghiệp vụ bắt buộc đầy đủ trên Docker Compose (`D-10` 16/16 PASS tại `8d57521`) và nghiệm thu S-08 (`R01–R08`, `A01–A04`), đủ 5 vai trò, giữ ghế nguyên tử 10p, ghế đôi, Payment Simulator, vé QR/Mailpit (6 nhóm email), tra cứu OTP, check-in, hủy vé/hoàn tiền, B-12 catalog. *Giới hạn:* Cloud Preview chạy chỉ đọc do hạ tầng miễn phí (tách sang phạm vi triển khai). |
+| 2 | **Kiến trúc API, tài liệu** | `15%` | **`90%`** | `13,50` | 3 service Express SOA, MVC theo 12 module, `77` REST ops + `1` SSR route, OpenAPI 3.1 sinh từ Zod (`43` schema, `40` body bindings, `0` route drift), Swagger UI, Redocly lint, README đủ cho 3 service và 12 module. *Giới hạn (bước 10%):* đối soát response DTO mới mang tính đại diện ở các endpoint chính. |
+| 3 | **Kiến trúc front-end** | `10%` | **`100%`** | `10,00` | React 19, Vite, Router Data Mode, TanStack Query v5, component tái sử dụng, Context/hooks/`useReducer` (Flux booking), React Hook Form + Zod, Tailwind/shadcn, lazy routes (`137,58 KB` gzip `<= 250 KB`), SSR đúng phạm vi trang chia sẻ `/share/movies/:id` (FCP `412 ms` vs `1.854,4 ms`). |
+| 4 | **Bảo mật, kiểm thử** | `15%` | **`90%`** | `13,50` | JWT 15p + HttpOnly refresh rotation/reuse detection, `bcrypt` + HMAC-SHA384 + pepper (tương thích `scrypt`), RBAC/IDOR theo rạp, CSRF Origin, rate limit + payload 413, **HMAC raw-body (window 300s)** và **Ed25519 (TTL 60s)**, 3 role DB cô lập; 12/12 module `>= 8` pure unit case, `1.310` Vitest (B-11; S-08/S-07 ghi mốc mới hơn), `services/api` coverage `75,40/64,55/84,11/76,46%`, D-10 `16/16` E2E. *Giới hạn (bước 10%):* cần đối soát đầy đủ nhánh thành công/lỗi từng endpoint và bổ sung fuzzing `q` ở mốc nghiệm thu cuối. |
+| 5 | **Giao diện, responsive** | `5%` | **`90%`** | `4,50` | Mobile-first `360/768/1280 px` (`60/60` CDP tại B-11, `93/93` checks tại S-08, `0` tràn ngang), admin tối ưu từ tablet (`>=768 px`) đúng yêu cầu, Lighthouse Desktop trang chủ `100/100/100/92`, `2.328` phép kiểm tương phản văn bản DOM đạt min `4,53:1`. *Giới hạn:* kiểm tra thủ công về label/lỗi form, `alt`, keyboard navigation và `focus-visible` sau các đợt sửa cuối chưa xác nhận đủ mọi màn hình. |
 
 ## 3. Liên kết kỹ thuật sẵn dùng khi điền biểu mẫu
 

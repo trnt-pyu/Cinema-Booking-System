@@ -218,53 +218,53 @@
     "contributionTemplateUrl": "https://docs.google.com/spreadsheets/d/1QmNKYdRQfenEnNSCCP6QiiE8zrneVNtaHLKDcc-Epl0/edit?usp=sharing",
     "googleFormUrl": "https://forms.gle/tvPxjVSTpphZaPck6",
     "youtubePlaylistStatus": "PENDING — mỗi thành viên tự quay video cá nhân có webcam và tập hợp thành 1 YouTube playlist",
-    "scaleNote": "Nhóm tự đánh giá 5 tiêu chí đầu tiên (tổng trọng số 85%); mức điểm dưới đây là đề xuất chờ xác nhận chung trước khi nộp Google Form."
+    "scaleNote": "Nhóm tự đánh giá 5 tiêu chí đầu tiên (tổng trọng số 85%) theo thang bước 10% của Google Form nộp bài; tổng điểm quy đổi 81,50/85."
   },
   "selfAssessment": [
     {
       "no": 1,
       "criterion": "Chức năng",
       "weightPercent": 40,
-      "proposedScore": "95%",
-      "status": "Đề xuất theo bằng chứng (chờ chốt nhóm)",
-      "evidence": "5/5 luồng nghiệp vụ chính hoạt động trên Docker Compose (D-10 E2E 16/16 PASS tại 8d57521), đủ 5 vai trò, đặt vé Customer và Guest, giữ ghế nguyên tử 10 phút, ghế đôi, Payment Simulator, vé QR/Mailpit, tra cứu OTP, check-in, hủy vé/hoàn tiền và catalog B-12 (2026.12-b12.1).",
-      "limitation": "Cloud Preview công khai chạy chỉ đọc (chưa mở luồng ghi trên cloud); kết quả 5/5 luồng E2E chưa tự động xác minh trọn vẹn mọi chi tiết chức năng phụ ngoài bộ kịch bản E2E."
+      "proposedScore": "100%",
+      "status": "Đã thống nhất theo thang bước 10% của Google Form (40,00/40)",
+      "evidence": "5/5 luồng nghiệp vụ bắt buộc hoạt động đầy đủ trên Docker Compose (D-10 E2E 16/16 PASS tại 8d57521) cùng nghiệm thu S-08 (R01–R08, A01–A04): đủ 5 vai trò, đặt vé Customer và Guest, giữ ghế nguyên tử 10 phút, ghế đôi, Payment Simulator, vé QR/Mailpit (6 nhóm email), tra cứu OTP, check-in, hủy vé/hoàn tiền và catalog B-12 (2026.12-b12.1).",
+      "limitation": "Cloud Preview công khai chạy chế độ chỉ đọc do giới hạn hạ tầng miễn phí (tách sang phạm vi triển khai); toàn bộ yêu cầu chức năng bắt buộc đã hoàn thành và kiểm chứng trên Docker Compose cục bộ."
     },
     {
       "no": 2,
       "criterion": "Kiến trúc API, tài liệu",
       "weightPercent": 15,
-      "proposedScore": "95%",
-      "status": "Đề xuất theo bằng chứng (chờ chốt nhóm)",
+      "proposedScore": "90%",
+      "status": "Đã thống nhất theo thang bước 10% của Google Form (13,50/15)",
       "evidence": "3 service Express SOA (core/payment/notification), MVC theo 12 module, 77 mounted REST ops + 1 SSR route, OpenAPI 3.1 sinh từ Zod (43 runtime schemas, 40 JSON body bindings, Redocly lint, 0 route drift), Swagger UI và README cho 3 service cùng 12 module.",
-      "limitation": "Đối soát response DTO và mã lỗi mới mang tính đại diện ở các endpoint chính; kết quả 0 route drift chưa đồng nghĩa xác minh toàn bộ response schema và mọi nhánh lỗi."
+      "limitation": "Áp dụng bước 10% của biểu mẫu nộp bài: đối soát response DTO và mã lỗi mới mang tính đại diện ở các endpoint chính; 0 route drift chưa đồng nghĩa xác minh toàn bộ response schema và mọi nhánh lỗi."
     },
     {
       "no": 3,
       "criterion": "Kiến trúc front-end",
       "weightPercent": 10,
       "proposedScore": "100%",
-      "status": "Đề xuất theo bằng chứng (chờ chốt nhóm)",
+      "status": "Đã thống nhất theo thang bước 10% của Google Form (10,00/10)",
       "evidence": "React 19, Vite, React Router Data Mode, TanStack Query v5, component tái sử dụng, Context/hooks/useReducer (Flux BookingFlow), React Hook Form + Zod, Tailwind CSS/shadcn/ui, lazy loading (137.58 KB gzip <= 250 KB) và SSR đúng phạm vi trang chia sẻ /share/movies/:id (FCP 412ms vs 1854.4ms).",
-      "limitation": "Chưa phát hiện thiếu sót so với các yêu cầu bắt buộc của tiêu chí kiến trúc frontend (chờ nhóm xác nhận chốt lần cuối trên mã nguồn và D-13 traceability)."
+      "limitation": "Trong phạm vi các yêu cầu bắt buộc về kiến trúc frontend và các minh chứng kỹ thuật đã đối chiếu, nhóm chưa ghi nhận thiếu sót cần khấu trừ điểm đối với tiêu chí này."
     },
     {
       "no": 4,
       "criterion": "Bảo mật, kiểm thử",
       "weightPercent": 15,
-      "proposedScore": "95%",
-      "status": "Đề xuất theo bằng chứng (chờ chốt nhóm)",
+      "proposedScore": "90%",
+      "status": "Đã thống nhất theo thang bước 10% của Google Form (13,50/15)",
       "evidence": "JWT 15 phút, HttpOnly refresh cookie 7 ngày + rotation/reuse detection, bcrypt + HMAC-SHA384 + pepper (tương thích scrypt), live cinema-scoped RBAC/IDOR, CSRF Origin, rate limit + payload 413, HMAC raw-body (window 300s) và Ed25519 service token (TTL 60s), 3 role DB cô lập; 12/12 module >= 8 pure unit case, 85 Vitest files / 1,310 tests (mốc B-11; S-08/S-07 ghi mốc mới hơn), D11 26/26, Ed25519 53/53, coverage services/api 75.40/64.55/84.11/76.46% (>=60%), D-10 E2E 16/16.",
-      "limitation": "Chưa xác minh đầy đủ toàn bộ nhánh thành công/lỗi cho từng endpoint và cần đối soát nhất quán phạm vi kiểm thử tại mốc nghiệm thu cuối cùng."
+      "limitation": "Áp dụng bước 10% của biểu mẫu nộp bài: cần tiếp tục đối soát đầy đủ toàn bộ nhánh thành công/lỗi cho từng endpoint, bổ sung fuzzing tham số tìm kiếm q và xác nhận nhất quán phạm vi kiểm thử tại mốc nghiệm thu cuối cùng."
     },
     {
       "no": 5,
       "criterion": "Giao diện, responsive",
       "weightPercent": 5,
       "proposedScore": "90%",
-      "status": "Đề xuất theo bằng chứng (chờ chốt nhóm)",
+      "status": "Đã thống nhất theo thang bước 10% của Google Form (4,50/5)",
       "evidence": "Thiết kế mobile-first 360/768/1280px (60/60 CDP tại B-11, 93/93 checks tại S-08, 0 tràn ngang), admin tối ưu từ tablet (>=768px) đúng yêu cầu đề bài, Lighthouse Desktop trang chủ 100/100/100/92, 2,328 phép kiểm tương phản văn bản DOM đạt min 4.53:1 (>=4.5:1) và kiểm tra Tab focus trên một số luồng chính.",
-      "limitation": "Phạm vi kiểm tra thủ công về label/lỗi biểu mẫu, alt ảnh, keyboard navigation, focus-visible và tính nhất quán giao diện sau các đợt remediation cuối cùng chưa được xác nhận đầy đủ trên toàn bộ màn hình."
+      "limitation": "Phạm vi kiểm tra thủ công về label/lỗi biểu mẫu, alt ảnh, keyboard navigation, focus-visible và tính nhất quán giao diện sau các đợt khắc phục cuối cùng chưa được xác nhận đầy đủ trên toàn bộ màn hình."
     }
   ]
 }
