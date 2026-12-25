@@ -332,7 +332,7 @@ Bảng~\ref{tab:db-tables} mô tả chi tiết các bảng dữ liệu cốt lõ
 
 \section{Ràng buộc toàn vẹn dữ liệu}
 \begin{itemize}
-  \item \textbf{Khóa ghế nguyên tử (Atomic Seat Hold):} Khi tạo đơn, máy chủ mở giao dịch PostgreSQL~\cite{pg17} và khóa dòng \code{SELECT ... FOR UPDATE} trên \code{showtime\_seats}, chỉ giữ các ghế có trạng thái \code{available} (hoặc đã quá hạn \code{hold\_expires\_at}), thiết lập hạn giữ 10 phút.
+  \item \textbf{Giữ ghế nguyên tử (Atomic Seat Hold):} Khi tạo đơn, máy chủ mở giao dịch PostgreSQL ngắn hạn~\cite{pg17} và khóa dòng \code{SELECT ... FOR UPDATE} trên \code{showtime\_seats} để kiểm tra, chuyển trạng thái ghế từ \code{available} (hoặc đã quá hạn \code{hold\_expires\_at}) sang \code{held} kèm mốc hết hạn sau 10 phút rồi kết thúc giao dịch ngay, không giữ khóa cơ sở dữ liệu kéo dài trong 10 phút.
   \item \textbf{Cặp ghế đôi (Couple Seats):} Khi một ghế thuộc cặp \code{couple\_pair\_id} được chọn, máy chủ bắt buộc cả hai ghế trong cặp xuất hiện đồng thời và đều khả dụng; trả HTTP \code{409} nếu chọn lẻ.
   \item \textbf{Chống trùng lịch chiếu cùng phòng:} Thời gian chiếm phòng bằng \code{duration\_minutes + cleaning\_buffer\_minutes} (mặc định 15 phút); kiểm tra xung đột nguyên tử khi tạo hoặc cập nhật suất chiếu.
   \item \textbf{Không lưu token hoặc mã vé dạng rõ:} Mọi mã OTP xác thực, refresh token, QR token và mã thủ công đều lưu dạng băm kèm ràng buộc \code{UNIQUE}.

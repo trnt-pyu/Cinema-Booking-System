@@ -18,9 +18,9 @@
 \end{itemize}
 
 \section{Tự đánh giá theo 5 tiêu chí đầu tiên}
-Theo hướng dẫn nộp bài của giảng viên, nhóm thực hiện tự đánh giá năm tiêu chí đầu tiên với tổng trọng số \textbf{85\%} theo thang bước \textbf{10\%} của biểu mẫu nộp bài. Hai tiêu chí còn lại, gồm \textit{Quy trình và triển khai (10\%)} và \textit{Báo cáo, demo (5\%)}, không thuộc phạm vi bảng tự đánh giá bắt buộc nhưng đã được trình bày minh chứng đầy đủ ở Chương~8 và Chương~9.
+Theo hướng dẫn nộp bài của giảng viên, nhóm thực hiện tự đánh giá năm tiêu chí đầu tiên với tổng trọng số \textbf{85\%}. Mức tự đánh giá của từng tiêu chí được lựa chọn theo thang tỷ lệ với bước \textbf{10\%}, phù hợp với Google Form nộp bài. Hai tiêu chí còn lại, gồm \textit{Quy trình và triển khai (10\%)} và \textit{Báo cáo, demo (5\%)}, không thuộc phạm vi bảng tự đánh giá bắt buộc nhưng đã được trình bày minh chứng đầy đủ ở Chương~8 và Chương~9.
 
-Trên cơ sở đối chiếu các yêu cầu của đề bài với chức năng đã triển khai, kiến trúc hệ thống, kết quả kiểm thử và các minh chứng kỹ thuật, nhóm tự đánh giá đạt \textbf{81,50/85 điểm}. Cơ sở đánh giá và các giới hạn thực tế được trình bày trong Bảng~\ref{tab:self-eval} và các nội dung phân tích dưới đây.
+Trên cơ sở đối chiếu các yêu cầu của đề bài với chức năng đã triển khai, kiến trúc hệ thống, kết quả kiểm thử và các minh chứng kỹ thuật, nhóm tự đánh giá đạt \textbf{81,50/85 điểm}. Cơ sở đánh giá và các giới hạn thực tế được trình bày trong Bảng~\ref{tab:self-eval} và phần phân tích tiếp theo.
 
 \begin{table}[htbp]
 \centering
@@ -43,8 +43,8 @@ Trên cơ sở đối chiếu các yêu cầu của đề bài với chức năn
 \noindent\textbf{Phân tích cơ sở đánh giá và giới hạn thực tế theo từng tiêu chí:}
 \begin{enumerate}[itemsep=5pt,topsep=3pt]
   \item \textbf{Chức năng (trọng số 40\%, tự đánh giá 100\%, quy đổi 40,00 điểm):}\\*[2pt]
-    \textbf{Cơ sở đánh giá:} Hoàn thành đầy đủ 5/5 luồng nghiệp vụ bắt buộc trên Docker Compose (E2E D-10 đạt 16/16 Đạt (PASS) tại mốc \code{8d57521}) và các hạng mục nghiệm thu S-08 (R01--R08, A01--A04): đủ 5 vai trò với phân quyền theo cụm rạp, đặt vé Customer và Guest tách biệt sở hữu, giữ ghế nguyên tử 10 phút, ràng buộc cặp ghế đôi hai chiều, Payment Simulator, phát hành vé QR cùng 6 nhóm email Mailpit, tra cứu OTP, soát vé chống trùng, hủy vé và hoàn tiền lũy đẳng, quản trị danh mục và báo cáo doanh thu, lấp đầy trên bộ dữ liệu B-12.\\[2pt]
-    \textbf{Giới hạn thực tế:} Bản Cloud Preview công khai vận hành ở chế độ chỉ đọc do giới hạn hạ tầng miễn phí (được tách riêng sang phạm vi triển khai); toàn bộ yêu cầu chức năng bắt buộc của 5 luồng nghiệp vụ đã được hiện thực và kiểm chứng đầy đủ trên môi trường tích hợp cục bộ.
+    \textbf{Cơ sở đánh giá:} Hoàn thành đầy đủ 5/5 luồng nghiệp vụ chính bắt buộc trên Docker Compose, được xác minh qua bộ kiểm thử E2E D-10 đạt 16/16 Đạt (PASS) tại mốc \code{8d57521} cùng hồ sơ nghiệm thu S-08 (R01--R08, A01--A04): đủ 5 vai trò người dùng, đặt vé Customer và Guest tách biệt sở hữu, giữ ghế nguyên tử qua giao dịch cơ sở dữ liệu với thời hạn 10 phút, ràng buộc cặp ghế đôi hai chiều, Payment Simulator, phát hành vé QR cùng 6 nhóm email Mailpit, tra cứu OTP, soát vé chống trùng, hủy vé và hoàn tiền lũy đẳng, quản trị danh mục và báo cáo doanh thu, lấp đầy trên bộ dữ liệu B-12.\\[2pt]
+    \textbf{Giới hạn thực tế:} Bản Cloud Preview công khai vận hành ở chế độ chỉ đọc do giới hạn hạ tầng miễn phí (trình bày tại Mục 8.6 và Mục 10.2); kết quả E2E 16/16 xác nhận 5 luồng nghiệp vụ chính tại mốc nghiệm thu và không khẳng định đã kiểm thử tự động mọi nhánh phụ chi tiết, trong khi phạm vi chức năng bắt buộc đã được triển khai đầy đủ trên môi trường tích hợp cục bộ.
 
   \item \textbf{Kiến trúc API và tài liệu (trọng số 15\%, tự đánh giá 90\%, quy đổi 13,50 điểm):}\\*[2pt]
     \textbf{Cơ sở đánh giá:} Xây dựng 3 dịch vụ Express theo kiến trúc SOA, tổ chức MVC theo 12 module, chuẩn hóa REST API, kiểm tra đầu vào bằng Zod, sinh OpenAPI 3.1 từ Zod kèm Swagger UI (77 tuyến REST và 1 tuyến SSR, 43 runtime schemas, 40 JSON body bindings, không sai lệch tuyến), kiểm tra bằng Redocly lint và tài liệu README đầy đủ cho 3 dịch vụ cùng 12 module.\\[2pt]
@@ -56,7 +56,7 @@ Trên cơ sở đối chiếu các yêu cầu của đề bài với chức năn
 
   \item \textbf{Bảo mật và kiểm thử (trọng số 15\%, tự đánh giá 90\%, quy đổi 13,50 điểm):}\\*[2pt]
     \textbf{Cơ sở đánh giá:} Triển khai JWT 15 phút và cookie refresh \code{HttpOnly} có rotation/reuse detection, băm mật khẩu \code{bcrypt} + HMAC-SHA384 + pepper (tương thích \code{scrypt}), kiểm soát RBAC/IDOR theo cụm rạp, chống SQLi/XSS/CSRF Origin/giới hạn tốc độ/giới hạn payload 413, HMAC raw-body (cửa sổ 300 giây) và Ed25519 (TTL 60 giây), cô lập 3 vai trò truy cập cơ sở dữ liệu; cả 12/12 module đạt $\ge 8$ pure unit case, 1.310 test Vitest (mốc B-11; S-08/S-07 ghi nhận mốc mới hơn), độ bao phủ \code{services/api} đạt 75,40/64,55/84,11/76,46\% ($\ge 60\%$) và E2E 16/16.\\[2pt]
-    \textbf{Giới hạn thực tế:} Theo thang bước 10\% của biểu mẫu nộp bài, nhóm tự đánh giá mức 90\% do cần tiếp tục đối soát đầy đủ toàn bộ nhánh thành công và lỗi cho từng endpoint, bổ sung fuzzing tham số tìm kiếm \code{q} và xác nhận nhất quán kết quả trên mốc nghiệm thu sau cùng.
+    \textbf{Giới hạn thực tế:} Theo thang bước 10\% của biểu mẫu nộp bài, nhóm tự đánh giá mức 90\% do phạm vi xác minh kiểm thử theo từng endpoint, từng module và từng trường hợp thành công/thất bại chưa được chứng minh đầy đủ ở mốc nghiệm thu sau cùng (cùng phạm vi kiểm soát tĩnh đối với tham số tìm kiếm \code{q}).
 
   \item \textbf{Giao diện và responsive (trọng số 5\%, tự đánh giá 90\%, quy đổi 4,50 điểm):}\\*[2pt]
     \textbf{Cơ sở đánh giá:} Thiết kế mobile-first trên các kích thước 360 px, 768 px và 1280 px (60/60 lượt kiểm tra CDP tại B-11 và 93/93 lượt kiểm tra tại S-08, không tràn ngang), cổng quản trị tối ưu từ máy tính bảng ($\ge 768$ px) đúng yêu cầu đề bài, điểm Lighthouse Desktop trang chủ đạt 100/100/100/92 (Performance, Accessibility, Best Practices, SEO), 2.328 phép kiểm tra tương phản văn bản DOM đạt thấp nhất 4,53:1 ($\ge 4,5:1$) và kiểm tra điều hướng bàn phím trên một số luồng chính.\\[2pt]

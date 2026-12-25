@@ -8,8 +8,8 @@ Thư mục lưu tệp PDF báo cáo đồ án cuối kỳ chính thức của **
 | --- | --- |
 | Tệp PDF | [`CineNova-Final-Report.pdf`](CineNova-Final-Report.pdf) |
 | Số trang | `58` trang A4 (`1` trang bìa không đánh số + `5` trang đầu La Mã `i–v` + `52` trang nội dung `1–52`) |
-| Kích thước | `3,960,513` bytes (`3.78 MB`) |
-| SHA-256 | `798a9952b7fbb0b8b4796b1beafdafe6d598bc86aefab500922e7e8ef620939b` |
+| Kích thước | `3,961,844` bytes (`3.78 MB`) |
+| SHA-256 | `2ca39b8a336d9fbb04d397395b07742a624d8fd3a2426b3a439ab8e8e0f63caa` |
 | Trình biên dịch sử dụng | Tectonic `0.17.0` (XeTeX engine) |
 | Baseline đối chiếu | `00f2bee1d125fb1e65f04293719618ceb051869f` (Cloud Preview: `1af7d19`) |
 

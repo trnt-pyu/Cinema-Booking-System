@@ -43,7 +43,7 @@
 
 | Acceptance Criterion | Owner | Trạng thái | Bằng chứng / Gate còn mở |
 | --- | --- | :---: | --- |
-| Báo cáo PDF đầy đủ | Role B & nhóm | **IN REVIEW (PR #189)** | `CineNova-Final-Report.pdf` (`58` trang, `3.78 MB`, SHA-256 `798a9952…939b`); đã hoàn thiện logo HCMUS, đóng khung toàn bộ bảng/hình/code, chuẩn hóa Mục lục 2 trang, đồng bộ mục 10.4 thang bước 10% (`81,50/85`) và kiểm trực quan đủ 58/58 trang |
+| Báo cáo PDF đầy đủ | Role B & nhóm | **IN REVIEW (PR #189)** | `CineNova-Final-Report.pdf` (`58` trang, `3.78 MB`, SHA-256 `2ca39b8a…3caa`); đã hoàn thiện logo HCMUS, đóng khung toàn bộ bảng/hình/code, chuẩn hóa Mục lục 2 trang, đồng bộ mục 10.4 thang bước 10% (`81,50/85`), chuẩn hóa thuật ngữ kỹ thuật và kiểm trực quan đủ 58/58 trang |
 | Video trình bày cá nhân & Playlist | Cả nhóm | **OPEN** | Mỗi thành viên tự quay video cá nhân (có webcam thấy rõ mặt); tập hợp các video vào 1 YouTube Playlist (không phải ghép thành 1 video) |
 | Repository & link triển khai | Role D & nhóm | **DONE (Public)** | Repo `PUBLIC` + Cloud Preview/Swagger/Health/Readiness HTTPS |
 | Docker Compose & DB nghiệm thu | Role D, B | **CI VERIFIED** | Stack 3 service, 2 PG 17 (`db/cinema_dev` tách role `core`/`payment` + `notification-db/cinema_notification`), dataset B-12 `2026.12-b12.1`, D-13/E2E CI xanh |
