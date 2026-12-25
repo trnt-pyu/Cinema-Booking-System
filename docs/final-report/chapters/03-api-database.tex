@@ -53,20 +53,20 @@ Hệ thống sử dụng \textbf{PostgreSQL 17} với \textbf{37 tệp migration
 \end{itemize}
 
 \section{Entity Relationship Diagram (ERD)}
-Hai sơ đồ ERD sử dụng ký pháp \textbf{Crow's Foot} với bản số chính xác tại từng đầu quan hệ: vạch đứng đơn (\code{|}) biểu diễn \textit{1}, vòng tròn (\code{o}) biểu diễn \textit{0}, và nhánh chân quạ biểu diễn \textit{nhiều (N)}. Để đảm bảo cỡ chữ tối thiểu 9 pt trên khổ A4, mỗi phân hệ được trình bày trọn một trang riêng: phân hệ tài khoản--rạp--phim--suất chiếu (Hình~\ref{fig:erd-core-catalog}) và phân hệ đặt vé--vé điện tử cùng biên phân quyền Payment và liên kết logic tới Notification (Hình~\ref{fig:erd-booking}).
+Hai sơ đồ ERD sử dụng ký pháp \textbf{Crow's Foot} với bản số chính xác tại từng đầu quan hệ: vạch đứng đơn (\code{|}) biểu diễn \textit{1}, vòng tròn (\code{o}) biểu diễn \textit{0}, và nhánh chân quạ biểu diễn \textit{nhiều (N)}. Để đảm bảo cỡ chữ tối thiểu 9 pt trên khổ A4, mỗi phân hệ được trình bày rõ ràng theo từng sơ đồ riêng: phân hệ tài khoản--rạp--phim--suất chiếu (Hình~\ref{fig:erd-core-catalog}) và phân hệ đặt vé--vé điện tử cùng biên phân quyền Payment và liên kết logic tới Notification (Hình~\ref{fig:erd-booking}).
 
-\begin{figure}[p]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[
   x=1cm, y=1cm,
-  ent/.style={rectangle,draw=cnNavy,fill=white,line width=0.8pt,inner sep=0pt,font=\fontsize{8.8}{11}\selectfont},
+  ent/.style={rectangle,draw=cnNavy,fill=white,line width=0.8pt,inner sep=0pt,font=\fontsize{8.8}{10.8}\selectfont},
   rel/.style={color=cnNavy,line width=0.8pt},
   card/.style={font=\fontsize{8.5}{10}\selectfont,color=cnSlate,fill=white,inner sep=1pt}
 ]
   \newcommand{\erdbox}[4]{%
     \node[ent] (#1) at (#2) {%
       \setlength{\tabcolsep}{4pt}%
-      \renewcommand{\arraystretch}{1.15}%
+      \renewcommand{\arraystretch}{1.12}%
       \begin{tabular}{@{}l@{}}
         \rowcolor{cnNavy}\multicolumn{1}{c}{\color{white}\textbf{#3}}\\[-1pt]
         #4
@@ -94,21 +94,21 @@ Hai sơ đồ ERD sử dụng ký pháp \textbf{Crow's Foot} với bản số ch
   }
 
   % Row 1: Auth & Cinemas
-  \erdbox{users}{2.3,16.8}{users}{PK \texttt{id} (uuid)\\ UQ \texttt{email}\\ \texttt{password\_hash}\\ \texttt{role}, \texttt{email\_verified}\\ \texttt{authorization\_version}}
-  \erdbox{staff}{8.3,16.8}{staff\_assignments}{PK \texttt{id} (uuid)\\ FK \texttt{user\_id}, \texttt{role}\\ FK \texttt{cinema\_id}\\ UQ \texttt{(user\_id, cinema\_id)}}
-  \erdbox{cinemas}{14.2,16.8}{cinemas}{PK \texttt{id} (uuid)\\ \texttt{name}\\ \texttt{address}\\ \texttt{city}}
+  \erdbox{users}{2.3,14.6}{users}{PK \texttt{id} (uuid)\\ UQ \texttt{email}\\ \texttt{password\_hash}\\ \texttt{role}, \texttt{email\_verified}\\ \texttt{authorization\_version}}
+  \erdbox{staff}{8.3,14.6}{staff\_assignments}{PK \texttt{id} (uuid)\\ FK \texttt{user\_id}, \texttt{role}\\ FK \texttt{cinema\_id}\\ UQ \texttt{(user\_id, cinema\_id)}}
+  \erdbox{cinemas}{14.2,14.6}{cinemas}{PK \texttt{id} (uuid)\\ \texttt{name}\\ \texttt{address}\\ \texttt{city}}
 
   % Row 2: Sessions & Rooms
-  \erdbox{rsess}{2.3,11.9}{refresh\_sessions}{PK \texttt{id} (uuid)\\ FK \texttt{user\_id}\\ UQ \texttt{token\_hash}\\ FK \texttt{replaced\_by\_session\_id}\\ \texttt{expires\_at}, \texttt{revoked\_at}}
-  \erdbox{rooms}{14.2,11.9}{rooms}{PK \texttt{id} (uuid)\\ FK \texttt{cinema\_id}\\ \texttt{name}\\ UQ \texttt{(cinema\_id, name)}}
+  \erdbox{rsess}{2.3,10.2}{refresh\_sessions}{PK \texttt{id} (uuid)\\ FK \texttt{user\_id}\\ UQ \texttt{token\_hash}\\ FK \texttt{replaced\_by\_session\_id}\\ \texttt{expires\_at}, \texttt{revoked\_at}}
+  \erdbox{rooms}{14.2,10.2}{rooms}{PK \texttt{id} (uuid)\\ FK \texttt{cinema\_id}\\ \texttt{name}\\ UQ \texttt{(cinema\_id, name)}}
 
   % Row 3: Movies, Showtimes, Seats
-  \erdbox{movies}{2.5,6.6}{movies}{PK \texttt{id} (uuid)\\ \texttt{title}, \texttt{status}\\ \texttt{duration\_minutes}\\ \texttt{release\_date}, \texttt{format}\\ \texttt{poster\_url}}
-  \erdbox{showtimes}{8.5,6.6}{showtimes}{PK \texttt{id} (uuid)\\ FK \texttt{movie\_id}\\ FK \texttt{room\_id}\\ \texttt{starts\_at}, \texttt{ends\_at}\\ \texttt{cleaning\_buffer\_minutes}\\ \texttt{status}}
-  \erdbox{seats}{14.2,6.6}{seats}{PK \texttt{id} (uuid)\\ FK \texttt{room\_id}\\ \texttt{row\_label}, \texttt{seat\_number}\\ \texttt{seat\_type}\\ FK \texttt{couple\_pair\_id} (self)}
+  \erdbox{movies}{2.5,5.6}{movies}{PK \texttt{id} (uuid)\\ \texttt{title}, \texttt{status}\\ \texttt{duration\_minutes}\\ \texttt{release\_date}, \texttt{format}\\ \texttt{poster\_url}}
+  \erdbox{showtimes}{8.5,5.6}{showtimes}{PK \texttt{id} (uuid)\\ FK \texttt{movie\_id}\\ FK \texttt{room\_id}\\ \texttt{starts\_at}, \texttt{ends\_at}\\ \texttt{cleaning\_buffer\_minutes}\\ \texttt{status}}
+  \erdbox{seats}{14.2,5.6}{seats}{PK \texttt{id} (uuid)\\ FK \texttt{room\_id}\\ \texttt{row\_label}, \texttt{seat\_number}\\ \texttt{seat\_type}\\ FK \texttt{couple\_pair\_id} (self)}
 
   % Row 4: Prices
-  \erdbox{prices}{8.5,1.8}{prices}{PK \texttt{id} (uuid)\\ FK \texttt{showtime\_id}\\ \texttt{seat\_type}, \texttt{amount\_vnd}\\ UQ \texttt{(showtime\_id, seat\_type)}}
+  \erdbox{prices}{8.5,1.5}{prices}{PK \texttt{id} (uuid)\\ FK \texttt{showtime\_id}\\ \texttt{seat\_type}, \texttt{amount\_vnd}\\ UQ \texttt{(showtime\_id, seat\_type)}}
 
   % Relations with flush Crow's Foot markers
   \draw[rel] (users.east) -- node[card,above]{1 : 0..N} (staff.west);
@@ -136,7 +136,7 @@ Hai sơ đồ ERD sử dụng ký pháp \textbf{Crow's Foot} với bản số ch
   \cfOneBelow{showtimes.south}\cfZeroManyIntoTop{prices.north}
 
   % Self-reference seats.couple_pair_id (0..1)
-  \draw[rel] ([xshift=-0.7cm]seats.south) -- ++(0,-0.85) -| node[card,pos=0.25,below]{0..1 cặp ghế đôi (self FK)} ([xshift=0.9cm]seats.south);
+  \draw[rel] ([xshift=-0.7cm]seats.south) -- ++(0,-0.75) -| node[card,pos=0.25,below]{0..1 cặp ghế đôi (self FK)} ([xshift=0.9cm]seats.south);
 
   % Clean bottom note well clear of prices box
   \node[anchor=west,font=\fontsize{8.5}{11}\selectfont,color=cnMuted] at (0.2,-0.15)

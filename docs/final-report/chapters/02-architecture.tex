@@ -253,10 +253,11 @@ Ticket & \code{valid} $\rightarrow$ \code{used} (check-in 1 lần) hoặc \code{
 \end{tabular}}
 \end{table}
 
+\clearpage
 \section{So sánh CSR và SSR bằng thực nghiệm}
 Hệ thống dùng CSR cho toàn bộ ứng dụng tương tác và triển khai một tuyến SSR (\code{GET /share/movies/:id}) đúng phạm vi trang chia sẻ phim nhằm cung cấp thẻ OpenGraph/canonical và hiển thị nhanh tiêu đề khi chia sẻ liên kết. Thực nghiệm đo bằng Chromium trên mạng giả lập \textit{Fast 3G} và giảm tốc \textit{4$\times$ CPU} (5 lần chạy mỗi tuyến, nguồn \codepath{docs/evidence/A-12/share-page/csr-ssr-local-throttled.json}).
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \caption{Kết quả đo trung bình 5 lần chạy giữa CSR (\code{/movies/:id}) và SSR (\code{/share/movies/:id})}
 \label{tab:csr-ssr}

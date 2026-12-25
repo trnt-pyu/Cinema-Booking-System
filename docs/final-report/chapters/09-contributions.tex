@@ -1,4 +1,5 @@
 \chapter{Phân công và Đánh giá Đóng góp}
+{\setstretch{1.15}\setlength{\parskip}{3pt}
 
 \section{Thành viên và phân công công việc}
 Nhóm 02 hiện có \textbf{3 thành viên hoạt động}. Đóng góp lịch sử giai đoạn đầu của thành viên cũ (\textbf{21126050 --- Nguyễn Hoàng Anh}, Role C) được giữ nguyên attribution trong toàn bộ lịch sử Git và Pull Request; các hạng mục hồi quy và hoàn thiện tích hợp còn lại (\code{C-09}, \code{S-08}) do Role D tiếp nhận.
@@ -10,7 +11,7 @@ Bảng~\ref{tab:contributions} tách riêng số liệu Pull Request, non-merge 
 \centering
 \caption{Thống kê Pull Request và commit trên nhánh \code{main} (mốc \code{00f2bee}, 21/12/2026)}
 \label{tab:contributions}
-{\tblfont
+{\tblfont\renewcommand{\arraystretch}{1.12}%
 \begin{tabular}{@{}L{4.5cm}C{1.8cm}R{1.6cm}R{2.3cm}L{5.2cm}@{}}
 \toprule
 \rowcolor{cnTableHead}\tblhead{Thành viên (MSSV)} & \tblhead{Vai trò} & \tblhead{PR} & \tblhead{Non-merge} & \tblhead{Git author alias}\\
@@ -28,14 +29,15 @@ Ngô Trung Nghĩa (19127484) & Role B & 21 & 114 & \code{ntnghia} (114)\\
 \end{tabular}}
 \end{table}
 
+\vspace{-4pt}
 \textit{(*) Role C đã ngừng tham gia giai đoạn giữa kỳ; số liệu lịch sử được giữ nguyên attribution.}
 
 \section{Phạm vi đóng góp của từng thành viên}
 Số lượng commit và PR phản ánh thói quen làm việc khác nhau (gộp commit, quy mô mỗi PR), không phải thước đo duy nhất. Phạm vi kỹ thuật chính của từng thành viên được tóm tắt dưới đây và đối chiếu với bảng \href{https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit}{Project Contribution Report của nhóm}:
 
-\begin{itemize}
+\begin{itemize}[itemsep=1pt,topsep=1pt,parsep=0pt]
   \item \textbf{Trần Thị Ngọc Trâm (24127563 --- Role D):} Khởi tạo dự án và hạ tầng, phát hành vé QR, tra cứu OTP và check-in (D-03, D-05, D-06, D-07); xây dựng \code{notification-service} (D-11), bảo mật HMAC/Ed25519 và phân tách role DB (D-09, D-12); cấu hình Docker Compose, GitHub Actions CI/CD, E2E Playwright, Cloud Preview và kiểm tuân thủ kỹ thuật (D-08, D-10, D-13); tiếp nhận C-09 và trực tiếp hoàn thiện S-08.
-  \item \textbf{Phan Đan Thần (24127538 --- Role A):} Thiết kế và cài đặt hệ thống xác thực JWT/HttpOnly refresh/OTP/quên mật khẩu và nâng cấp băm mật khẩu bcrypt (A-01, A-03, A-04, A-09, A-16); API và giao diện cụm rạp, phòng, ghế, quản lý tài khoản và RBAC \code{staff\_assignments} (A-05, A-06, A-07, A-10); Shared Design System (A-02), trang chia sẻ SSR và thực nghiệm CSR/SSR (A-12); lịch sử đặt vé Customer và hủy vé phía UI (A-11), kiểm thử IDOR và tài liệu truy vết S-03--S-07.
+  \item \textbf{Phan Đan Thần (24127538 --- Role A):} Thiết kế và cài đặt hệ thống xác thực JWT/HttpOnly refresh/OTP/quên mật khẩu và nâng cấp băm mật khẩu bcrypt (A-01, A-03, A-04, A-09, A-16); kiểm thử bảo mật xác thực và validation API (A-08); API và giao diện cụm rạp, phòng, ghế, quản lý tài khoản và RBAC \code{staff\_assignments} (A-05, A-06, A-07, A-10); Shared Design System (A-02), trang chia sẻ SSR và thực nghiệm CSR/SSR (A-12); lịch sử đặt vé Customer và hủy vé phía UI (A-11), kiểm thử IDOR và tài liệu truy vết S-03--S-07.
   \item \textbf{Ngô Trung Nghĩa (19127484 --- Role B):} Thiết kế kiến trúc SOA, hợp đồng API và cơ sở dữ liệu (S-01, S-02, B-01); cài đặt API Phim, Suất chiếu, Giá vé và Báo cáo doanh thu/lấp đầy (B-03, B-04, B-05, B-07); xây dựng khung layout, giao diện danh mục phim, cổng quản trị phim/lịch/combo/đơn/báo cáo (B-02, B-06, B-08, B-10); chuẩn hóa CODEOWNERS, sửa RBAC, bộ kiểm thử coverage/hiệu năng/usability (B-11), dữ liệu mẫu B-12 và biên soạn báo cáo cuối kỳ.
   \item \textbf{Nguyễn Hoàng Anh (21126050 --- Role C, đóng góp lịch sử):} Schema và ràng buộc đặt vé (C-01), nền tảng sơ đồ ghế SeatMap UI (C-02), kiểm tra ghế trống, giữ ghế nguyên tử và tạo booking (C-03--C-05), Payment Simulator và HMAC callback (C-06), giao diện Checkout (C-07), lịch sử đơn hàng (C-08) và nền tảng hủy vé/hoàn tiền (C-10).
 \end{itemize}
@@ -43,7 +45,7 @@ Số lượng commit và PR phản ánh thói quen làm việc khác nhau (gộp
 \section{Khó khăn, giải pháp và bài học kinh nghiệm}
 Các vấn đề kỹ thuật nổi bật trong quá trình thực hiện được đúc kết theo mạch nguyên nhân, giải pháp và bài học:
 
-\begin{enumerate}[itemsep=2pt,topsep=2pt]
+\begin{enumerate}[itemsep=1pt,topsep=1pt,parsep=0pt]
   \item \textbf{Tranh chấp đặt cùng một ghế và chọn lẻ ghế đôi:} Khi nhiều yêu cầu giữ ghế đồng thời hoặc client gửi một ghế đơn thuộc cặp ghế đôi, dữ liệu dễ bị xung đột. Nhóm áp dụng transaction PostgreSQL với khóa dòng \code{SELECT ... FOR UPDATE}, thời hạn giữ 10 phút và kiểm tra hai chiều \code{couple\_pair\_id} ở server. Kết quả loại bỏ tình trạng đặt trùng ghế ở tầng cơ sở dữ liệu. \textit{Bài học:} Mọi ràng buộc ghế và thanh toán phải khóa nguyên tử tại server/DB, không chỉ kiểm tra ở giao diện.
 
   \item \textbf{An toàn giao tiếp liên dịch vụ và chống phát lại:} API nội bộ giữa Core, Payment và Notification có nguy cơ bị giả mạo hoặc phát lại gói tin. Nhóm triển khai chữ ký HMAC-SHA256 raw-body (cửa sổ 300s kèm bảng replay receipt), Ed25519 service token (TTL $\le$60s) và cô lập quyền DB theo ba runtime role. \textit{Bài học:} Kiến trúc SOA cần phòng thủ theo chiều sâu ở cả tầng xác thực thông điệp và phân quyền dữ liệu.
@@ -56,3 +58,4 @@ Các vấn đề kỹ thuật nổi bật trong quá trình thực hiện đư�
 
   \item \textbf{Lệch múi giờ Việt Nam và tương phản giao diện:} Lọc ngày chiếu theo UTC gây lệch 7 giờ vào khung tối và một số liên kết ban đầu chưa đạt tương phản chữ. Nhóm chuẩn hóa múi giờ \code{Asia/Ho\_Chi\_Minh} ở cả backend/frontend và bổ sung kiểm tra tương phản DOM tự động qua Chrome CDP. \textit{Bài học:} Kiểm thử trình duyệt thật trên dữ liệu thực tế bổ sung hiệu quả cho unit test.
 \end{enumerate}
+}

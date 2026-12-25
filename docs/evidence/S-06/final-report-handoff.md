@@ -8,7 +8,7 @@
 
 | Sản phẩm | Liên kết | Trạng thái |
 | --- | --- | :---: |
-| Báo cáo Đồ án Cuối kỳ (PDF, 55 trang) | [`docs/final-report/CineNova-Final-Report.pdf`](../../final-report/CineNova-Final-Report.pdf) | **Đang review (PR #189)** |
+| Báo cáo Đồ án Cuối kỳ (PDF, 58 trang) | [`docs/final-report/CineNova-Final-Report.pdf`](../../final-report/CineNova-Final-Report.pdf) | **Đang review (PR #189)** |
 | Thông tin phiên bản báo cáo PDF | [`docs/final-report/README.md`](../../final-report/README.md) | **Đã đồng bộ checksum** |
 | Project Contribution Report (bản của nhóm) | https://docs.google.com/spreadsheets/d/1oDnD_-jUxwlZuD5UF3x3YeyPGa7vE4cAfnwW7rsrLng/edit | **Đã tạo (chờ kiểm tra & sign-off)** |
 | Checklist nộp biểu mẫu Google Form & 5 tiêu chí | [`docs/evidence/S-06/submission-form-checklist.md`](submission-form-checklist.md) | **Cập nhật theo review PR #189** |
@@ -43,7 +43,7 @@
 
 | Acceptance Criterion | Owner | Trạng thái | Bằng chứng / Gate còn mở |
 | --- | --- | :---: | --- |
-| Báo cáo PDF đầy đủ | Role B & nhóm | **IN REVIEW (PR #189)** | `CineNova-Final-Report.pdf` (`55` trang, `3.56 MB`, SHA-256 `2e342442…5d58`); đã chỉnh typography, bảng, sơ đồ, 2 DB vật lý và kiểm trực quan từng trang |
+| Báo cáo PDF đầy đủ | Role B & nhóm | **IN REVIEW (PR #189)** | `CineNova-Final-Report.pdf` (`58` trang, `3.63 MB`, SHA-256 `01b5cbbc…2e08`); đã chỉnh typography, bảng, sơ đồ, 2 DB vật lý, phóng to ảnh desktop và kiểm trực quan từng trang |
 | Video trình bày cá nhân & Playlist | Cả nhóm | **OPEN** | Mỗi thành viên tự quay video cá nhân (có webcam thấy rõ mặt); tập hợp các video vào 1 YouTube Playlist (không phải ghép thành 1 video) |
 | Repository & link triển khai | Role D & nhóm | **DONE (Public)** | Repo `PUBLIC` + Cloud Preview/Swagger/Health/Readiness HTTPS |
 | Docker Compose & DB nghiệm thu | Role D, B | **CI VERIFIED** | Stack 3 service, 2 PG 17 (`db/cinema_dev` tách role `core`/`payment` + `notification-db/cinema_notification`), dataset B-12 `2026.12-b12.1`, D-13/E2E CI xanh |
@@ -54,6 +54,6 @@
 
 ## 5. Bước tiếp theo trước khi đóng `#48`
 
-1. Cả nhóm rà soát lại PDF cuối cùng (`55` trang) và chốt mức tự đánh giá đề xuất (`81.00 / 85` cho 5 tiêu chí đầu tiên) tại [submission-form-checklist.md](submission-form-checklist.md).
+1. Cả nhóm rà soát lại PDF cuối cùng (`58` trang) và chốt mức tự đánh giá đề xuất (`81.00 / 85` cho 5 tiêu chí đầu tiên) tại [submission-form-checklist.md](submission-form-checklist.md).
 2. Mỗi thành viên tự quay video cá nhân có webcam, tập hợp thành 1 YouTube Playlist, kiểm tra quyền xem & nội dung Contribution Report và nộp Google Form (`https://forms.gle/tvPxjVSTpphZaPck6`).
 3. Chỉ đóng Issue `#48` sau khi đủ toàn bộ hồ sơ nộp bài và có sign-off của cả 3 thành viên hoạt động.
